@@ -208,6 +208,19 @@ window.ForecastTopdown=(()=>{
    raw.map((x,i)=>({i,f:x.v-base[i],id:x.id})).sort((a,b)=>b.f-a.f||a.id.localeCompare(b.id)).forEach(x=>{if(left>0){base[x.i]++;left--;}});
    ids.forEach((id,i)=>{cells[id][p]=base[i];});}
  }
+ // Kenaikan terarah "hati-hati" (owner 2026-11-30, otomatis tanpa notifikasi): outlet x produk yang 14 hari
+ // terakhir habis >=70% hari dan sisa (waste) <=10% hari, minimal 7 hari terdata, ditambah setengah rata-rata
+ // lost-nya, maks 3 pcs. Uji mundur 9-25 Nov (aturan dipilih 22 Okt-8 Nov): +29 pcs/hari, untung +Rp1,5 jt
+ // per 17 hari, waste +0,21 poin. Mini tidak ikut (rencana Mini memakai logika stok/angkatan sendiri).
+ const RAISE_P=[0,1,2,3,7,8,9,10,11],RAISE_LAB=[0,1,2,3,null,null,null,7,8,9,11,12];
+ function applyTargetedRaise(cells){
+  const S=window.STOCK_DAILY?.days,L=window.ForecastLostDaily?.days;if(!S||!L||!date)return;
+  const sh=k=>new Date(Date.parse(date+'T00:00:00Z')+k*864e5).toISOString().slice(0,10);
+  for(const id of Object.keys(cells))for(const p of RAISE_P){const lab=RAISE_LAB[p];let n=0,so=0,wd=0,lost=0;
+   for(let k=1;k<=14;k++){const d=sh(-k),x=S[d]?.[id]?.[lab],nx=S[sh(-k+1)]?.[id]?.[lab],lo=L[d]?.[id]?.[lab];
+    if(!x||x[5]!==1||!(x[1]>0)||!S[sh(-k+1)])continue;n++;if(x[4]<=0)so++;if((nx?.[6]||0)>0)wd++;lost+=lo?.[1]||0;}
+   if(n<7||so/n<.7||wd/n>.1)continue;const add=Math.min(3,Math.round(.5*lost/n));if(add>0)cells[id][p]=(Number(cells[id][p])||0)+add;}
+ }
  // Tambahan dari list habis harian (owner 2026-11-23). Isinya angka tujuan per outlet & produk dari dokumen
  // privat. Tidak pernah menimpa rencana tersimpan sendiri: forecaster menekan tombol, meneliti, lalu menyimpan.
  function boostLeft(){const day=window.ForecastStockBoost?.dates?.[date];if(!day||!draft)return null;let pcs=0;const outlets=new Set(),by=[0,0,0,0];for(const [id,row] of Object.entries(day)){const cells=draft.cells[id];if(!cells)continue;for(const [p,want] of Object.entries(row)){const gap=Number(want)-(Number(cells[p])||0);if(gap>0){pcs+=gap;outlets.add(id);by[+p<2?0:+p<4?1:+p<7?2:3]+=gap;}}}return {pcs,outlets:outlets.size,by};}
@@ -220,6 +233,7 @@ window.ForecastTopdown=(()=>{
   for(const x of frac){if(val+x.pr/2>target)continue;cells[x.id][x.p]++;val+=x.pr;}
   applyModelSplit(cells,c,wOf);
   applyCenters(cells);
+  applyTargetedRaise(cells);
   for(const id in cells)cells[id]=cells[id].map(String);
   return cells;
  }
