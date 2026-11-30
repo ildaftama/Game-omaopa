@@ -171,3 +171,13 @@
 .ap-press em{font-style:normal;font-weight:700;margin-left:4px}
 .ap-press span.up em{color:#b4541f}
 .ap-press span.down em{color:#23835a}
+
+.ap-short{margin:4px 0 14px;padding:12px 14px;background:#fff;border:1px solid #e0e7ed;border-left:5px solid #c08a1e;border-radius:10px}
+.ap-short h3{margin:0 0 2px;color:#172b42;font-size:15px}
+.ap-short h3 small{margin-left:6px;color:#6d7d8d;font-weight:500}
+.ap-short p{margin:0 0 8px;color:#6d7d8d;font-size:12px}
+.ap-table{width:100%;border-collapse:collapse;font-size:13px}
+.ap-table th{padding:6px 8px;color:#6d7d8d;font-size:12px;font-weight:600;text-align:left;border-bottom:1px solid #e0e7ed;white-space:nowrap}
+.ap-table td{padding:7px 8px;color:#172b42;border-bottom:1px solid #eef2f5;white-space:nowrap}
+.ap-table td:last-child,.ap-table th:last-child{text-align:right}
+.ap-table td:last-child b{color:#9a5b12}

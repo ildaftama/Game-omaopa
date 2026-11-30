@@ -66,9 +66,14 @@ window.ForecastStock=(()=>{
  // terakhir, reguler + pesanan). 16-30 Nov rencana = kiriman Daily Report pada 93% sel (97% selisih <=2 pcs,
  // total selisih 0,3%). Begitu Daily Report outlet itu berisi kiriman, angka Daily Report yang dipakai.
  const PLAN_LAB=[0,1,2,3,6,6,6,7,8,9,11,12];
+ function planRec(id,d){const c=window.ForecastPlanCloud;let r=null;for(const x of (c?.allRecords||c?.records||[]))if(!x.deleted&&x.outlet===id&&x.date===d&&(!r||(x.revision||0)>(r.revision||0)))r=x;return r;}
+ const byLab=arr=>{const out={};(arr||[]).forEach((q,i)=>{const l=PLAN_LAB[i];if(l!=null&&q>0)out[l]=(out[l]||0)+q;});return out;};
+ // Owner (aturan demand vs pesanan): penjualan ESB termasuk pengambilan pesanan. Untuk laju jual, habis,
+ // dan lost, pesanan hari itu dikeluarkan dari terjual; bila rencana forecaster memasukkan pesanan ke
+ // kiriman, kue pesanan itu juga dikeluarkan dari stok jual (dipesan, bukan untuk pembeli umum).
+ function todayOrders(id,d){const r=(window.PcsPanels?.data?.()?.orders?.days||[]).find(x=>x.date===d&&x.id===id);return r?byLab(r.qty):null;}
  function planKirim(id,d){
-  const c=window.ForecastPlanCloud;let r=null;
-  for(const x of (c?.allRecords||c?.records||[]))if(!x.deleted&&x.outlet===id&&x.date===d&&(!r||(x.revision||0)>(r.revision||0)))r=x;
+  const r=planRec(id,d);
   const pl=r?.plan;if(!pl)return null;const out={};
   (pl.regular||[]).forEach((q,i)=>{const l=PLAN_LAB[i],v=(q||0)+(pl.orders?.[i]||0);if(l!=null&&v>0)out[l]=(out[l]||0)+v;});
   for(const it of pl.customItems||[]){const l=LABELS.indexOf(String(it.name||'').trim()),v=(it.regular||0)+(it.orders||0);if(l>=0&&v>0)out[l]=(out[l]||0)+v;}
@@ -86,16 +91,17 @@ window.ForecastStock=(()=>{
   for(const id of ids){
    const dr=L.daily?.[id]||null,drKirim=!!dr&&Object.values(dr).some(x=>x[1]>0),plan=drKirim?null:planKirim(id,d);
    let day=dr;if(plan){day={};for(let l=0;l<LABELS.length;l++){const x=dr?.[l],a=x?x[0]:prevEnd(id,l,d);if(x||a>0||plan[l])day[l]=[a,plan[l]||0,x?.[2]||0,x?.[3]||0,x?.[4]||0,x?.[5]??null];}}
+   const O=todayOrders(id,d),PO=byLab(planRec(id,d)?.plan?.orders);
    const soldNow=[...snaps].reverse().find(s=>s.s[id])?.s[id]||null,wasteIn=!!day&&Object.values(day).some(x=>x[4]>0||x[5]!=null),items=[];
    for(let lab=0;lab<LABELS.length;lab++){
-    const x=day?.[lab],S=soldNow?.[lab]||0,W=webEv.get(id+'|'+lab)||[];if(!x&&!S&&!W.length)continue;
-    const [awal,kirim,tfIn,tfOut,waste]=x||[0,0,0,0,0],old=wasteIn?Math.max(0,awal-waste):MALMIL.has(lab)?0:awal,ev=mergeTf(W,tfIn,tfOut),base=old+kirim,sell=base+ev.reduce((s,e)=>s+e.d,0);
+    const x=day?.[lab],ord=O?.[lab]||0,S=Math.max(0,(soldNow?.[lab]||0)-ord),W=webEv.get(id+'|'+lab)||[];if(!x&&!S&&!W.length)continue;
+    const [awal,kirim,tfIn,tfOut,waste]=x||[0,0,0,0,0],old=wasteIn?Math.max(0,awal-waste):MALMIL.has(lab)?0:awal,ev=mergeTf(W,tfIn,tfOut),inK=Math.min(ord,PO[lab]||0),base=old+kirim-inK,sell=base+ev.reduce((s,e)=>s+e.d,0);
     if(sell<=0&&!S)continue;
-    const p=profile(id,lab,d),D0=prior(id,lab,d,sell),it={lab,sell,old,oldPending:!wasteIn&&!MALMIL.has(lab)&&awal>0,kirim,tf:sell-base,ev,sold:S,left:sell-S,noSales:NO_SALES.has(lab),noDaily:!x,planKirim:!!plan};
+    const p=profile(id,lab,d),D0=prior(id,lab,d,sell),it={lab,sell,old,oldPending:!wasteIn&&!MALMIL.has(lab)&&awal>0,kirim,tf:sell-base,ev,sold:S,left:sell-S,noSales:NO_SALES.has(lab),noDaily:!x,planKirim:!!plan,ord};
     // Jam habis: tarikan pertama dengan stok <= 0, diambil titik tengah dari tarikan sebelumnya.
     if(it.noSales||it.noDaily||!p||!D0){it.st=it.noSales||it.noDaily?'na':'baru';it.price=priceOf(prices,id,lab);items.push(it);continue;}
     // Owner 2026-11-26: stok bisa habis lalu terisi lagi oleh transfer. Lost hanya dihitung selama stok kosong.
-    const stockAt=(h,v)=>base+ev.reduce((s,e)=>s+(e.h<=h?e.d:0),0)-v,gaps=[];let hAt=null,start=null,first=null,prev=OPEN;
+    const stockAt=(h,v)=>base+ev.reduce((s,e)=>s+(e.h<=h?e.d:0),0)-Math.max(0,v-ord),gaps=[];let hAt=null,start=null,first=null,prev=OPEN;
     for(const s of snaps){const v=s.s[id]?.[lab];if(v==null)continue;const st=stockAt(s.h,v);
      if(st<=0&&start==null){start=(prev+s.h)/2;first=prev===OPEN?s.h:null;}
      else if(st>0&&start!=null){const inn=ev.find(e=>e.d>0&&e.h>prev-1e-9&&e.h<=s.h);gaps.push([start,Math.max(start,inn?inn.h:(prev+s.h)/2)]);start=null;first=null;}
@@ -138,7 +144,7 @@ window.ForecastStock=(()=>{
    const tfTxt=it.ev?.length?` Transfer hari ini: ${it.ev.map(e=>`${e.d>0?'+':'−'}${nf(Math.abs(e.d))}${e.src==='daily'?' (Daily Report)':` jam ${hm(e.h)}`}`).join(', ')}.`:'';
    const gapTxt=it.gaps?.length?` Sempat kosong ${it.gaps.map(([a,b])=>`±${hm(a)}–${hm(b)}`).join(', ')} sebelum transfer masuk.`:'';
    const why2=why+gapTxt+tfTxt+(it.st!=='habis'&&it.lostNow>0?` Lost saat kosong ±${nf(it.lostNow)} pcs${it.price?` (${rp(it.lostNow*it.price)})`:''}.`:'');
-   return `<tr><th scope="row">${esc(LABELS[it.lab])}</th><td>${pill(it.st)}</td><td>${nf(it.sell)}${it.old?`<small>${it.oldPending?'termasuk ':''}${nf(it.old)} kemarin</small>`:''}${it.planKirim&&it.kirim?`<small>kiriman ${nf(it.kirim)} dari rencana</small>`:''}</td><td>${nf(it.sold)}</td><td><b>${nf(Math.max(0,it.left))}</b></td><td>${it.st==='habis'||it.st==='baru'?'—':`${(it.rate||0).toLocaleString('id-ID',{maximumFractionDigits:1})}/jam`}</td><td>${it.st==='baru'?'—':nf(it.rest)}</td><td class="st-why">${why2}</td></tr>`;}).join('');
+   return `<tr><th scope="row">${esc(LABELS[it.lab])}</th><td>${pill(it.st)}</td><td>${nf(it.sell)}${it.old?`<small>${it.oldPending?'termasuk ':''}${nf(it.old)} kemarin</small>`:''}${it.planKirim&&it.kirim?`<small>kiriman ${nf(it.kirim)} dari rencana</small>`:''}</td><td>${nf(it.sold)}${it.ord?`<small>pesanan ${nf(it.ord)} tidak dihitung</small>`:''}</td><td><b>${nf(Math.max(0,it.left))}</b></td><td>${it.st==='habis'||it.st==='baru'?'—':`${(it.rate||0).toLocaleString('id-ID',{maximumFractionDigits:1})}/jam`}</td><td>${it.st==='baru'?'—':nf(it.rest)}</td><td class="st-why">${why2}</td></tr>`;}).join('');
   return `<div class="st-detail"><table><thead><tr><th>Produk</th><th>Status</th><th>Stok jual hari ini</th><th>Terjual</th><th>Sisa</th><th>Laju sekarang</th><th>Perkiraan laku s.d. tutup</th><th>Keterangan</th></tr></thead><tbody>${rows}</tbody></table>${o.wasteIn?'':'<p class="st-note">Kolom waste hari ini belum diisi. Sisa kemarin Malmil dianggap dibuang; sisa kemarin produk lain masih dihitung bisa dijual.</p>'}</div>`;
  }
  // ---------- Rekomendasi transfer (owner 2026-11-26) ----------
