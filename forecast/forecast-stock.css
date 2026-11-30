@@ -467,3 +467,9 @@
 .ap-combo span{color:#172b42;font-size:13px}
 .ap-combo em{color:#1c6b49;font-style:normal;font-size:12px}
 .ap-combo button{margin-left:auto}
+
+.ap-sum .ap-table td{white-space:normal;vertical-align:top}
+.ap-sum .ap-table td:last-child,.ap-sum .ap-table th:last-child{text-align:left}
+.ap-why{color:#4b5b6a;font-size:12px}
+.ap-why.no{color:#9a4b23}
+.ap-why.rain{color:#2c4a68}
