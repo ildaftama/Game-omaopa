@@ -586,7 +586,8 @@
   function outletBackup(){ var own=String((profile&&profile.outlet)||'').toLowerCase().trim(), seen={};
     return (window.OMA_OUTLETS||[]).filter(function(o){ return !o.internalOnly && o.hrisAbsen!==false && typeof o.lat==='number'; }).map(function(o){ return String(o.name||'').replace(/^Oma Opa Cakery\s*/i,''); })
       .filter(function(n){ var k=n.toLowerCase().trim(); if(!n||k===own||seen[k]) return false; seen[k]=1; return true; }).sort(); }
-  function adalahAtasan(){ var l=(hrProfile&&hrProfile.strukturalLevel)||(profile&&profile.strukturalLevel)||''; return ['gm','manajer','spv','kepalaOutlet'].indexOf(l)>=0; }
+  var atasanServer=false;
+  function adalahAtasan(){ if(atasanServer) return true; var l=(hrProfile&&hrProfile.strukturalLevel)||(profile&&profile.strukturalLevel)||''; return ['gm','manajer','spv','kepalaOutlet'].indexOf(l)>=0; }
   function lampiranHtml(x){
     var f=[]; if(x.buktiPath) f.push({ p:x.buktiPath, l:'Persetujuan atasan' }); (x.dokumenPaths||[]).forEach(function(p,i){ f.push({ p:p, l:'Dokumen '+(i+1) }); });
     if(!f.length) return '<span class="pill neutral">tanpa lampiran</span>';
@@ -1062,7 +1063,7 @@
     if(baru.length){ toast(baru[0].title+(baru.length>1?' (+'+(baru.length-1)+' pesan lain)':'')); if(baru.some(function(m){ return m.link==='timku'; })) hitungTimku(); }
     updateBell(); drawLatestMsg(); }
   // jumlah pengajuan tim yang menunggu keputusan → angka di tab "Tim saya"
-  async function hitungTimku(){ if(!adalahAtasan()) return; try{ var r=await O.timSaya(); var n=r&&r.atasan?(r.cuti.length+r.lembur.length):0; timkuMenunggu=n; pasangBadgeTimku(); }catch(e){} }
+  async function hitungTimku(){ try{ var r=await O.timSaya(); if(r&&r.atasan&&!adalahAtasan()){ atasanServer=true; renderShell(); } var n=r&&r.atasan?(r.cuti.length+r.lembur.length+((r.backup||[]).length)):0; timkuMenunggu=n; pasangBadgeTimku(); }catch(e){} }
   var timkuMenunggu=0;
   function pasangBadgeTimku(){ var b=main.querySelector('[data-tab="timku"]'); if(!b) return; var c=b.querySelector('.count'); if(!c){ c=document.createElement('span'); c.className='count'; b.appendChild(c); } c.textContent=timkuMenunggu?String(timkuMenunggu):''; }
   setInterval(function(){ if(!document.hidden && typeof inbox!=='undefined' && document.getElementById('inboxCount')) refreshInbox(); },60000);

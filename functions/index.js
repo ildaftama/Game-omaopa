@@ -504,7 +504,8 @@ const AREA_OUTLET = [
 ];
 function areaOutlet(nama) { const n = String(nama || ''); for (const [a, re] of AREA_OUTLET) if (re.test(n)) return a; return 0; }
 // SPV outlet bawaan per area (dipakai bila HRD belum mengatur cakupan sendiri)
-const SPV_AREA = { dita: 1, abdil: 2, anjani: 2, berliana: 3, edho: 3 };
+// dicocokkan dengan NAMA LENGKAP (huruf kecil, tanpa spasi ganda) supaya tidak tertukar dengan karyawan bernama depan sama
+const SPV_AREA = { 'dita ariyani putri': 1, 'rizqon abdillah': 2, 'rinjani avivah ayusiwi haryanto': 2, 'berliana putri sukmajati': 3, 'edho gani har': 3 };
 function lingkupDari(kw, hr) {
   const lvl = (hr && hr.strukturalLevel) || kw.strukturalLevel || 'staff';
   const c = kw.cakupan || {}, div = (c.divisi || []).filter(Boolean), out = (c.outlet || []).filter(Boolean);
@@ -513,7 +514,7 @@ function lingkupDari(kw, hr) {
   if (div.length || out.length) return { lvl, divisi: div, outlet: out };
   if (lvl === 'kepalaOutlet') return { lvl, divisi: [], outlet: kw.outlet ? [kw.outlet] : [] };
   if (lvl === 'manajer') return { lvl, divisi: DIVISI_PABRIK.includes(myDiv) ? DIVISI_PABRIK.slice() : DIVISI_OUTLET.includes(myDiv) ? DIVISI_OUTLET.slice() : (myDiv ? [myDiv] : []), outlet: [] };
-  if (lvl === 'spv' && myDiv === 'Outlet Operations') { const a = SPV_AREA[String(kw.namaLengkap || '').trim().split(/\s+/)[0].toLowerCase()]; if (a) return { lvl, divisi: [], outlet: [], area: a, spv: true }; }
+  if (myDiv === 'Outlet Operations' && lvl !== 'manajer') { const a = SPV_AREA[String(kw.namaLengkap || '').trim().toLowerCase().replace(/\s+/g, ' ')]; if (a) return { lvl: 'spv', divisi: [], outlet: [], area: a, spv: true }; }   // SPV area outlet (walau level di sheet belum "Supervisor")
   if (lvl === 'spv') return { lvl, divisi: myDiv ? [myDiv] : [], outlet: [], spv: true };   // SPV memimpin divisinya; HRD bisa mempersempit lewat cakupan (mis. per area)
   return { lvl, kosong: true };
 }
