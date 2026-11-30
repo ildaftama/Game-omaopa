@@ -1256,3 +1256,8 @@ input,select,textarea{transition:border-color .2s,box-shadow .2s}
 .fso-row b{color:#172b42;font-size:13px}
 .fso-row small{color:#4d5d6c;font-size:12px}
 .fso-note{margin-top:10px}
+
+.fpl .fso-row{grid-template-columns:minmax(190px,1.6fr) repeat(3,minmax(110px,1fr)) repeat(2,minmax(70px,.6fr)) 34px;min-width:820px}
+.fpl input{font:inherit;font-size:13px;border:1px solid #d3dce4;border-radius:8px;padding:6px 8px;box-sizing:border-box}
+.fpl .fpl-x{display:block;color:#a06a2c;font-size:11px;margin-top:2px}
+.fpl-up{cursor:pointer;white-space:nowrap}
