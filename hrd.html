@@ -8,8 +8,8 @@
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=19">
-<link rel="stylesheet" href="hrd-chat.css?v=1">
-<link rel="stylesheet" href="hrd-layout.css?v=1">
+<link rel="stylesheet" href="hrd-chat.css?v=2">
+<link rel="stylesheet" href="hrd-layout.css?v=2">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -30,7 +30,7 @@
 <script type="module" src="core-omaopa.js?v=183"></script>
 <script type="module" src="core-hrd.js?v=31"></script>
 <script src="hris-import.js?v=2"></script>
-<script src="hrd-chat.js?v=1"></script>
+<script src="hrd-chat.js?v=2"></script>
 <script>
 (function(){
   var O=null, main=document.getElementById('mainArea'), busy=false;
@@ -804,7 +804,7 @@
     var shown=list.slice(0,state.kLimit), sel=state.kSel;
     box.innerHTML=shown.map(function(k){ var s=statusOf(k);
       return '<div class="hris-row clickable'+(sel&&sel[k.id]?' selected':'')+'" data-k="'+esc(k.id)+'" tabindex="0">'+(sel?'<span class="row-check" aria-hidden="true">'+(sel[k.id]?ico('check'):'')+'</span>':'')+avatar(k.namaLengkap)
-        +'<div class="grow"><div class="nm">'+esc(k.namaLengkap||'(tanpa nama)')+(k.nomorPegawai?'<span class="id">#'+esc(k.nomorPegawai)+'</span>':'')+(k.isDummy?'<span class="pill neutral">Contoh</span>':'')+(s==='aktif'&&!punyaAkun(k)?'<span class="pill info">Belum punya akun</span>':'')+(k.loginId?'<span class="id">@'+esc(k.loginId)+'</span>':'')+(k.peran?'<span class="pill info">'+esc(namaPeran(k.peran))+'</span>':'')+'</div>'
+        +'<div class="grow"><div class="nm">'+esc(k.namaLengkap||'(tanpa nama)')+(k.nomorPegawai?'<span class="id">#'+esc(k.nomorPegawai)+'</span>':'')+(k.isDummy?'<span class="pill neutral">Contoh</span>':'')+(s==='aktif'&&!punyaAkun(k)?'<span class="pill info no-akun">Belum punya akun</span>':'')+(k.loginId?'<span class="id">@'+esc(k.loginId)+'</span>':'')+(k.peran?'<span class="pill info">'+esc(namaPeran(k.peran))+'</span>':'')+'</div>'
         +'<div class="sub">'+esc(orgLabelOf(k))+' · '+esc(k.outlet||'Lokasi belum diatur')+(s==='pending'&&k.ts?' · daftar '+fmtTgl(new Date(k.ts).toISOString().slice(0,10)):'')+'</div></div>'
         +'<div class="kcol"><b>'+esc(k.divisi||k.claimDivisi||'—')+'</b><small>'+esc(k.subDivisi||k.claimSubDivisi||'')+'</small></div>'
         +'<div class="kcol"><b>'+esc(k.outlet||'—')+'</b><small>'+esc(k.posisi||k.claimPosisi||'')+'</small></div>'

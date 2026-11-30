@@ -82,3 +82,25 @@
 .hc-bell-item strong{display:block;margin-top:2px;font-size:13px}
 .hc-bell-item p{margin:2px 0 0;font-size:13px;color:#22313f;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:640px){.hc{right:12px;bottom:12px}.hc-panel{position:fixed;right:8px;left:8px;bottom:78px;width:auto;height:calc(100vh - 100px)}}
+
+/* daftar siapa yang online */
+.hc-people{display:block;max-height:none;overflow:visible;padding:8px 12px}
+.hc-onbtn{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:1px solid #d6efe2;border-radius:10px;background:#f1faf5;color:#174f37;font-family:inherit;font-size:12.5px;cursor:pointer;text-align:left}
+.hc-onbtn:hover{background:#e6f6ee}
+.hc-onbtn i{flex:none;width:9px;height:9px;border-radius:50%;background:#22b36b;box-shadow:0 0 0 3px #c4ecd6}
+.hc-onbtn b{flex:none}
+.hc-onbtn span{flex:1;min-width:0;color:#3d6b55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hc-onbtn em{flex:none;font-style:normal;font-weight:600;color:var(--accent,#244c78);font-size:11.5px}
+.hc-plist{margin-top:8px;max-height:260px;overflow-y:auto;border:1px solid var(--line-2,#eef2f6);border-radius:10px;scrollbar-width:thin}
+.hc-psec{position:sticky;top:0;padding:6px 10px;background:#f8fafc;font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#8a97a5;border-bottom:1px solid var(--line-2,#eef2f6)}
+.hc-prow{display:flex;align-items:center;gap:9px;padding:7px 10px;border-bottom:1px solid #f2f5f8;font-size:12.5px}
+.hc-prow:last-child{border-bottom:0}
+.hc-prow i{flex:none;width:8px;height:8px;border-radius:50%;background:#c2ccd5}
+.hc-prow.on i{background:#22b36b;box-shadow:0 0 0 2px #c4ecd6}
+.hc-prow div{flex:1;min-width:0}
+.hc-prow b{display:block;color:var(--ink,#172b4d);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hc-prow small{display:block;color:#8a97a5;font-size:11px}
+.hc-prow>span{flex:none;color:#8a97a5;font-size:11px}
+.hc-prow.on>span{color:#1f7a53;font-weight:600}
+.hc-pnone{margin:0;padding:10px;color:#8a97a5;font-size:12px}
+.hc-online{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);padding:1px 6px;border-radius:999px;background:#22b36b;color:#fff;font-size:9.5px;font-weight:700;font-style:normal;white-space:nowrap;line-height:15px}
