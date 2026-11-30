@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=4">
+<link rel="stylesheet" href="hris-theme.css?v=5">
 </head>
 <body>
 <div class="hris-shell">
@@ -25,8 +25,8 @@
 <div class="hris-toast" id="toast" role="status" hidden></div>
 
 <script type="module" src="core-omaopa.js?v=164"></script>
-<script type="module" src="core-hrd.js?v=6"></script>
-<script src="hris-import.js?v=1"></script>
+<script type="module" src="core-hrd.js?v=7"></script>
+<script src="hris-import.js?v=2"></script>
 <script>
 (function(){
   var O=null, main=document.getElementById('mainArea'), busy=false;
@@ -307,7 +307,8 @@
     document.getElementById('addBtn').onclick=openKaryawanCreate;
     document.getElementById('expBtn').onclick=openExport;
     document.getElementById('impBtn').onclick=openImport;
-    body.innerHTML='<div class="card" style="margin-bottom:16px"><div class="filters">'
+    showSyncStatus(act);
+    body.innerHTML='<div id="kSync"></div><div class="card" style="margin-bottom:16px"><div class="filters">'
       +'<div class="f wide"><span>Cari</span><div class="search">'+ico('search')+'<input id="kq" type="search" placeholder="Nama, nomor HP, atau nomor pegawai" autocomplete="off"></div></div>'
       +'<div class="f"><span>Lokasi</span><select id="kOut"><option value="">Semua lokasi</option></select></div>'
       +'<div class="f"><span>Divisi</span><select id="kDiv"><option value="">Semua divisi</option></select></div>'
@@ -320,6 +321,21 @@
     document.getElementById('kDiv').innerHTML+=Object.keys(divs).sort().map(function(o){return '<option>'+esc(o)+'</option>';}).join('');
     ['kq','kOut','kDiv'].forEach(function(id){ document.getElementById(id).addEventListener('input',function(){ state.kLimit=60; drawKaryawan(); }); });
     drawKaryawan();
+  }
+  function agoText(ms){ var m=Math.max(0,Math.round((Date.now()-ms)/60000)); if(m<1) return 'baru saja'; if(m<60) return m+' menit lalu'; var h=Math.round(m/60); if(h<48) return h+' jam lalu'; return Math.round(h/24)+' hari lalu'; }
+  async function showSyncStatus(act){
+    var st=O.getHrisSyncStatus?await O.getHrisSyncStatus():null;
+    var box=document.getElementById('kSync'), imp=document.getElementById('impBtn');
+    if(!st||!st.lastRunAt||!imp) return;
+    var fresh=Date.now()-st.lastRunAt<30*60000, ok=fresh&&!st.error;
+    var chip=document.createElement('span');
+    chip.className='pill '+(ok?'ok':'warn'); chip.style.alignSelf='center';
+    chip.title=(st.lastChangeAt?'Perubahan terakhir dari sheet: '+new Date(st.lastChangeAt).toLocaleString('id-ID')+'. ':'')+'Sheet dicek otomatis tiap 5 menit.';
+    chip.innerHTML=ok?'<span class="dot live"></span>Tersambung ke sheet · dicek '+agoText(st.lastRunAt):(st.error?'Sinkron sheet bermasalah':'Sinkron sheet tertunda');
+    act.insertBefore(chip, act.firstChild);
+    if(ok) imp.hidden=true;
+    if(box && (st.error||!fresh)) box.innerHTML='<div class="alert warn" style="margin:0 0 16px"><div><b>Sinkron sheet '+(st.error?'berhenti':'tertunda')+'.</b> '
+      +(st.error?esc(st.error):'Terakhir berjalan '+agoText(st.lastRunAt)+'. Cek pemicu di Apps Script.')+' Data di web tetap aman; perubahan sheet akan masuk lagi setelah sinkron jalan.</div></div>';
   }
   function drawKaryawan(){
     var all=state.all||[], box=document.getElementById('kList'); if(!box) return;
@@ -410,6 +426,18 @@
         : '<button class="btn quiet sm" id="eToggle">'+(k.active===false?'Aktifkan lagi':'Nonaktifkan')+'</button><button class="btn quiet sm" id="ePrivy">Kirim notif kontrak Privy</button><span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="eSave">Simpan perubahan</button>' });
     d.q('#eOut').value=k.outlet||''; d.q('#eKj').value=hr.kontrakJenis||'';
     var readOrg=wireOrgFields(d,'e',ref,grades);
+    // karyawan dari sheet: kolom yang diatur sheet dikunci supaya tidak tertimpa sinkron berikutnya
+    var fromSheet=k.source==='sheet', locked={};
+    if(fromSheet){
+      ['eNm','eBpjs','ePrivy','eJoin','eKj','eKm','eKs','eDiv','eSub','ePos','eGrade'].forEach(function(id){ locked[id]=1; });
+      if(hr.nomorDariSheet!==false && k.nomorPegawai) locked.eNo=1;
+      if(hr.outletDariSheet || (hr.outletDariSheet==null && hr.sheetLocation && k.outlet)) locked.eOut=1;
+      Object.keys(locked).forEach(function(id){ var el=d.q('#'+id); if(el){ el.disabled=true; el.title='Diatur dari sheet Metavest Employees'; } });
+      var note=document.createElement('div'); note.className='alert info'; note.style.marginTop='0';
+      note.innerHTML='<div><b>Diatur dari sheet.</b> Nama, posisi, kontrak, BPJS, PrivyID'+(locked.eOut?', lokasi':'')+' dan status aktif mengikuti sheet <b>Metavest Employees</b> dan diperbarui otomatis. Ubah di sheet kalau ada yang salah.'+(locked.eOut?'':' Lokasi absen belum ada di sheet, jadi bisa diatur di sini.')+'</div>';
+      d.q('#eMsg').parentNode.insertBefore(note, d.q('#eMsg').parentNode.firstChild);
+      var tg=d.q('#eToggle'); if(tg) tg.hidden=true;
+    }
     function dur(){ var x=hitungDurasi(d.q('#eKm').value,d.q('#eKs').value); d.q('#eDur').textContent=x?('Durasi kontrak: '+x):''; }
     d.q('#eKm').onchange=dur; d.q('#eKs').onchange=dur; dur();
     d.q('[data-cancel]').onclick=d.close;
@@ -418,8 +446,13 @@
       if(busy) return; var nm=d.q('#eNm').value.trim(); if(!nm){ msg.textContent='Nama wajib diisi.'; return; }
       var org=readOrg(); var btn=this; busy=true; btn.disabled=true; btn.textContent='Menyimpan…'; msg.textContent='';
       try{
-        await O.updateKaryawanProfile(k.id,{ namaLengkap:nm, nomorPegawai:d.q('#eNo').value.trim(), outlet:d.q('#eOut').value });
-        await O.updateKaryawanHR(k.id, Object.assign({ kontrakJenis:d.q('#eKj').value, kontrakMulai:d.q('#eKm').value, kontrakSelesai:d.q('#eKs').value, tanggalMasuk:d.q('#eJoin').value, bpjsTk:d.q('#eBpjs').value.trim(), privyId:d.q('#ePrivy').value.trim() }, org));
+        var prof={ namaLengkap:nm, nomorPegawai:d.q('#eNo').value.trim(), outlet:d.q('#eOut').value };
+        var hrUp=Object.assign({ kontrakJenis:d.q('#eKj').value, kontrakMulai:d.q('#eKm').value, kontrakSelesai:d.q('#eKs').value, tanggalMasuk:d.q('#eJoin').value, bpjsTk:d.q('#eBpjs').value.trim(), privyId:d.q('#ePrivy').value.trim() }, org);
+        if(fromSheet){ prof={}; hrUp={};
+          if(!locked.eNo) prof.nomorPegawai=d.q('#eNo').value.trim();
+          if(!locked.eOut) prof.outlet=d.q('#eOut').value; }
+        if(Object.keys(prof).length) await O.updateKaryawanProfile(k.id,prof);
+        if(Object.keys(hrUp).length) await O.updateKaryawanHR(k.id, hrUp);
         if(pending) await O.approveKaryawan(k.id);
         if(!pending && org.strukturalLevel==='staff' && (org.grade||'')!==(hr.grade||'')){ try{ await O.sendKaryawanNotif(k.id,'Grade Diperbarui','Grade posisi kamu diperbarui jadi: '+(org.grade||'(kosong)')+'.'); await O.sendEventEmail(k.id,'grade_changed',{nama:nm,grade:org.grade||'(kosong)'}); }catch(e){} }
         d.close(); toast(pending?(nm+' disetujui dan sudah bisa absen.'):'Perubahan disimpan.'); await afterKaryawanChange();

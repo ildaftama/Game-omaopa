@@ -54,6 +54,7 @@
     if(hi<0) throw {message:'Kolom Name / Join / STATUS KARYAWAN tidak ditemukan di tab All Employee.'};
     var H=all[hi].map(function(x){ return txt(x); });
     function col(name){ return H.indexOf(name); }
+    var idCol=['ID Karyawan','ID','Employee ID','NIP'].map(function(n){ return H.indexOf(n); }).filter(function(i){ return i>=0; })[0];
     function cell(r,name){ var i=col(name); return i<0?null:r[i]; }
 
     // BPJS TK hanya ada di tab per area
@@ -78,12 +79,14 @@
       var loc=txt(cell(r,'Location')), om=match(loc);
       var div=txt(cell(r,'Division')), team=txt(cell(r,'Team')), pos=txt(cell(r,'Position'));
       var lvl=levelOf(div,pos);
-      var key=norm(name)+'|'+join;
-      if(seen[key]){ dupKeys.push(name); key+='|'+(seen[key]+1); }
+      var legacy=norm(name)+'|'+join;
+      if(seen[legacy]){ dupKeys.push(name); legacy+='|'+(seen[norm(name)+'|'+join]+1); }
       seen[norm(name)+'|'+join]=(seen[norm(name)+'|'+join]||0)+1;
+      var empId=idCol!=null?txt(r[idCol]):'';
+      var key=empId?('id:'+norm(empId)):legacy;
       var desc=txt(cell(r,'Description'));
       items.push({
-        key:key, docId:docIdFor(key), namaLengkap:name, aktif:aktif,
+        key:key, legacyKey:legacy, docId:docIdFor(key), nomorPegawai:empId, namaLengkap:name, aktif:aktif,
         outlet:om.name, outletOk:om.ok, sheetLocation:loc,
         divisi:div, subDivisi:team, posisi:lvl==='staff'?team:'', grade:(lvl==='staff' && pos && norm(pos)!=='staff')?pos:'',
         strukturalLevel:lvl, sheetPosition:pos,
@@ -110,18 +113,44 @@
     };
   }
 
-  // tautkan ke akun yang sudah daftar sendiri (nama sama persis setelah dinormalkan, dan unik di kedua sisi)
+  // Cari dokumen tujuan tiap baris:
+  // 1) dokumen yang dulu pernah dibuat dari sheet (cocok lewat importKey, termasuk kunci lama nama|tanggal masuk),
+  // 2) akun yang sudah daftar sendiri dengan nama sama persis (unik di kedua sisi),
+  // 3) selain itu dokumen baru "imp_…".
   function linkAccounts(items, accounts){
-    var byName={}, sheetCount={};
+    var byKey={}, byName={}, sheetCount={};
     items.forEach(function(it){ var n=norm(it.namaLengkap); sheetCount[n]=(sheetCount[n]||0)+1; });
-    (accounts||[]).forEach(function(a){ if(!a || !a.id || String(a.id).indexOf('imp_')===0 || a.isDummy) return; var n=norm(a.namaLengkap); (byName[n]=byName[n]||[]).push(a); });
+    (accounts||[]).forEach(function(a){
+      if(!a || !a.id || a.isDummy) return;
+      if(a.importKey){ byKey[a.importKey]=a; return; }
+      if(String(a.id).indexOf('imp_')===0) return;
+      var n=norm(a.namaLengkap); (byName[n]=byName[n]||[]).push(a);
+    });
     var linked=0, used={};
     items.forEach(function(it){
+      var prev=byKey[it.key]||byKey[it.legacyKey];
+      if(prev){ it.docId=prev.id; it.existing=true; it.linkedAccount=String(prev.id).indexOf('imp_')!==0; used[prev.id]=1; if(it.linkedAccount) linked++; return; }
       var n=norm(it.namaLengkap), c=byName[n];
-      if(c && c.length===1 && sheetCount[n]===1){ it.docId=c[0].id; it.linkedAccount=true; used[c[0].id]=1; linked++; }
+      if(c && c.length===1 && sheetCount[n]===1 && !used[c[0].id]){ it.docId=c[0].id; it.existing=true; it.linkedAccount=true; used[c[0].id]=1; linked++; }
     });
-    var unmatched=(accounts||[]).filter(function(a){ return a && a.id && String(a.id).indexOf('imp_')!==0 && !a.isDummy && !used[a.id]; });
+    var unmatched=(accounts||[]).filter(function(a){ return a && a.id && !a.importKey && String(a.id).indexOf('imp_')!==0 && !a.isDummy && !used[a.id]; });
     return { linked:linked, unmatched:unmatched };
+  }
+
+  // isi dokumen karyawan (data dasar) dan karyawanHR (data HR) untuk satu baris sheet
+  function payloadOf(it){
+    var s=function(v){ return v==null?'':String(v); };
+    var basic={ namaLengkap:s(it.namaLengkap), divisi:s(it.divisi), subDivisi:s(it.subDivisi), posisi:s(it.posisi), strukturalLevel:s(it.strukturalLevel)||'staff',
+      approvalStatus:'approved', active:!!it.aktif, source:'sheet', importKey:s(it.key), sheetMissing:false };
+    if(it.outlet) basic.outlet=s(it.outlet);
+    if(it.nomorPegawai) basic.nomorPegawai=s(it.nomorPegawai);
+    var hr={ divisi:basic.divisi, subDivisi:basic.subDivisi, posisi:basic.posisi, strukturalLevel:basic.strukturalLevel, grade:s(it.grade),
+      tanggalMasuk:s(it.tanggalMasuk), kontrakJenis:s(it.kontrakJenis), kontrakMulai:s(it.kontrakMulai), kontrakSelesai:s(it.kontrakSelesai), kontrakKe:Number(it.kontrakKe)||0,
+      riwayatKontrak:(it.riwayatKontrak||[]).map(function(k){ return {ke:Number(k.ke)||0, mulai:s(k.mulai), selesai:s(k.selesai)}; }),
+      statusKaryawan:s(it.statusKaryawan), statusTermination:s(it.statusTermination), tanggalKeluar:s(it.tanggalKeluar), alasanKeluar:s(it.alasanKeluar),
+      catatanSheet:s(it.catatanSheet), pengajuanPerpanjangan:s(it.pengajuanPerpanjangan), keteranganKontrak:s(it.keteranganKontrak),
+      bpjsTk:s(it.bpjsTk), privyId:s(it.privyId), sheetLocation:s(it.sheetLocation), sheetPosition:s(it.sheetPosition), outletDariSheet:!!it.outlet, nomorDariSheet:!!it.nomorPegawai };
+    return { basic:basic, hr:hr };
   }
 
   // struktur organisasi gabungan: divisi -> sub-divisi (tim) -> posisi
@@ -138,5 +167,5 @@
     return org;
   }
 
-  root.HrisImport={ parse:parse, linkAccounts:linkAccounts, orgFrom:orgFrom, toYmd:toYmd, norm:norm };
+  root.HrisImport={ parse:parse, linkAccounts:linkAccounts, payloadOf:payloadOf, orgFrom:orgFrom, toYmd:toYmd, norm:norm };
 })(typeof window!=='undefined'?window:globalThis);

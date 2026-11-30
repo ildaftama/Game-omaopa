@@ -169,30 +169,30 @@ async function createKaryawanAccountByHRD(data){
 //      (2 dokumen per orang, di bawah batas 500 operasi per batch).
 async function importKaryawanBatch(items, onProgress){
   if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
+  if(!window.HrisImport) throw {message:'Modul impor belum termuat. Muat ulang halaman.'};
   const list=items||[]; let done=0;
-  const s=v=>v==null?'':String(v);
   for(let i=0;i<list.length;i+=200){
     const batch=writeBatch(db);
     list.slice(i,i+200).forEach(it=>{
-      const basic={ namaLengkap:s(it.namaLengkap), outlet:s(it.outlet), divisi:s(it.divisi), subDivisi:s(it.subDivisi), posisi:s(it.posisi), strukturalLevel:s(it.strukturalLevel)||'staff',
-        approvalStatus:'approved', active:!!it.aktif, source:'sheet', importKey:s(it.key), updatedAt:serverTimestamp() };
-      if(!it.linkedAccount){ basic.registeredAt=serverTimestamp(); basic.phone=''; basic.fotoProfil=''; }
+      const p=window.HrisImport.payloadOf(it);
+      const basic=Object.assign(p.basic, { updatedAt:serverTimestamp() });
+      if(!it.existing){ basic.registeredAt=serverTimestamp(); basic.phone=''; basic.fotoProfil=''; }
       batch.set(doc(db,'karyawan',it.docId), basic, {merge:true});
-      batch.set(doc(db,'karyawanHR',it.docId), {
-        divisi:basic.divisi, subDivisi:basic.subDivisi, posisi:basic.posisi, strukturalLevel:basic.strukturalLevel, grade:s(it.grade),
-        tanggalMasuk:s(it.tanggalMasuk), kontrakJenis:s(it.kontrakJenis), kontrakMulai:s(it.kontrakMulai), kontrakSelesai:s(it.kontrakSelesai), kontrakKe:Number(it.kontrakKe)||0,
-        riwayatKontrak:(it.riwayatKontrak||[]).map(k=>({ke:Number(k.ke)||0, mulai:s(k.mulai), selesai:s(k.selesai)})),
-        statusKaryawan:s(it.statusKaryawan), statusTermination:s(it.statusTermination), tanggalKeluar:s(it.tanggalKeluar), alasanKeluar:s(it.alasanKeluar),
-        catatanSheet:s(it.catatanSheet), pengajuanPerpanjangan:s(it.pengajuanPerpanjangan), keteranganKontrak:s(it.keteranganKontrak),
-        bpjsTk:s(it.bpjsTk), privyId:s(it.privyId), sheetLocation:s(it.sheetLocation), sheetPosition:s(it.sheetPosition),
-        importedAt:serverTimestamp(), updatedAt:serverTimestamp()
-      }, {merge:true});
+      batch.set(doc(db,'karyawanHR',it.docId), Object.assign(p.hr, { importedAt:serverTimestamp(), updatedAt:serverTimestamp() }), {merge:true});
     });
     await batch.commit();
     done=Math.min(list.length,i+200);
     if(onProgress) try{ onProgress(done, list.length); }catch(e){}
   }
   return { ok:done };
+}
+
+// status sinkron otomatis sheet → web (ditulis Apps Script "Sinkron Karyawan dari Sheet")
+async function getHrisSyncStatus(){
+  try{ const snap=await getDoc(doc(db,'settings','hrisSheetSync')); if(!snap.exists()) return null; const x=snap.data();
+    const ms=t=>(t&&t.seconds)?t.seconds*1000:0;
+    return { lastRunAt:ms(x.lastRunAt), lastChangeAt:ms(x.lastChangeAt), changed:x.changed||0, total:x.total||0, aktif:x.aktif||0, error:x.error||'', deactivated:x.deactivated||0 };
+  }catch(e){ return null; }
 }
 
 async function getKaryawanProfile(){
@@ -208,7 +208,7 @@ async function listKaryawan(){
     snap.forEach(d=>{ const x=d.data()||{}; arr.push({ id:d.id, namaLengkap:x.namaLengkap||'', phone:x.phone||'', outlet:x.outlet||'', jabatan:x.jabatan||'', shift:x.shift||'', status:x.status||'', approvalStatus:x.approvalStatus||'pending', active:x.active!==false, fotoProfil:x.fotoProfil||'', nomorPegawai:x.nomorPegawai||'',
       email:x.email||'', divisi:x.divisi||'', subDivisi:x.subDivisi||'', posisi:x.posisi||'', strukturalLevel:x.strukturalLevel||'',
       claimDivisi:x.claimDivisi||'', claimSubDivisi:x.claimSubDivisi||'', claimPosisi:x.claimPosisi||'', claimStrukturalLevel:x.claimStrukturalLevel||'',
-      isDummy:x.isDummy===true, source:x.source||'', ts:(x.registeredAt&&x.registeredAt.seconds)?x.registeredAt.seconds*1000:0 }); });
+      isDummy:x.isDummy===true, source:x.source||'', importKey:x.importKey||'', ts:(x.registeredAt&&x.registeredAt.seconds)?x.registeredAt.seconds*1000:0 }); });
     arr.sort((a,b)=>(a.outlet||'').localeCompare(b.outlet||'')||(a.namaLengkap||'').localeCompare(b.namaLengkap||''));
     return arr;
   }catch(e){ return []; }
@@ -1170,7 +1170,7 @@ async function listMyPayslips(){
 
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
-  registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
+  registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
   getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, getManajerEmailForDivisi,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
