@@ -306,6 +306,15 @@ async function listKontrakExpiringSoon(){
   }catch(e){ return []; }
 }
 
+// Kontrak yang perlu diperbarui: sudah lewat atau berakhir dalam `days` hari. Tanpa baca dokumen karyawan satu per satu —
+// halaman menggabungkan sendiri dengan daftar karyawan (nama, status aktif) yang sudah dimuat.
+async function listKontrakPerluTindakan(days){
+  if(!(await isHRD())) return [];
+  const until=new Date(); until.setDate(until.getDate()+(days||45));
+  const snap=await getDocs(query(collection(db,'karyawanHR'), where('kontrakSelesai','>',''), where('kontrakSelesai','<=',until.toISOString().slice(0,10))));
+  return snap.docs.map(d=>{ const x=d.data(); return { uid:d.id, kontrakSelesai:x.kontrakSelesai||'', kontrakMulai:x.kontrakMulai||'', kontrakJenis:x.kontrakJenis||'', kontrakKe:x.kontrakKe||0, divisi:x.divisi||'', subDivisi:x.subDivisi||'', pengajuanPerpanjangan:x.pengajuanPerpanjangan||'' }; });
+}
+
 async function getManajerEmailForDivisi(divisi){
   if(!divisi) return '';
   try{
@@ -1173,7 +1182,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, getManajerEmailForDivisi,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,

@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=5">
+<link rel="stylesheet" href="hris-theme.css?v=6">
 </head>
 <body>
 <div class="hris-shell">
@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=182"></script>
-<script type="module" src="core-hrd.js?v=8"></script>
+<script type="module" src="core-hrd.js?v=9"></script>
 <script src="hris-import.js?v=2"></script>
 <script>
 (function(){
@@ -239,71 +239,135 @@
   async function renderRingkasan(body,act){
     act.innerHTML='<button class="btn primary" id="addBtn">'+ico('plus')+'Tambah karyawan</button>';
     document.getElementById('addBtn').onclick=openKaryawanCreate;
-    body.innerHTML='<div class="kpis" id="kpis">'+skKpis(6)+'</div>'
-      +'<div class="grid-2"><div class="stack">'
-      +'<div class="card"><div class="card-head"><div><h3>Perlu tindakan</h3><p>Diurutkan dari yang paling mendesak.</p></div></div><div class="attn" id="attn">'+skRows(3)+'</div></div>'
-      +'<div class="card flush" id="kontrakCard"><div class="card-head"><div><h3>Kontrak berakhir dalam 45 hari</h3><p>Ingatkan manajer divisi sebelum kontrak habis.</p></div></div><div class="list" id="kontrakList" style="margin-top:6px">'+skRows(2)+'</div></div>'
-      +'</div><div class="card"><div class="card-head"><div><h3>Sebaran karyawan aktif</h3><p>Berdasarkan lokasi absen</p></div></div><div class="bars" id="sebaran">'+skRows(4)+'</div></div></div>';
+    body.innerHTML='<div class="kpis" id="kpis">'+skKpis(4)+'</div>'
+      +'<div class="grid-2">'
+      +'<div class="card drill-card" id="tindakanCard"><div class="card-head"><div><h3>Perlu tindakan</h3><p>Ketuk salah satu untuk melihat rinciannya.</p></div></div><div id="tindakan">'+skRows(3)+'</div></div>'
+      +'<div class="card drill-card" id="sebaranCard"><div class="card-head"><div><h3>Sebaran karyawan aktif</h3><p>Per divisi. Ketuk divisi untuk melihat per lokasi.</p></div></div><div id="sebaran">'+skRows(4)+'</div></div>'
+      +'</div>';
 
     var res=await Promise.all([
       loadAll(true),
-      O.listKontrakExpiringSoon().catch(function(){return [];}),
+      O.listKontrakPerluTindakan(45).catch(function(){return [];}),
       O.listCutiHRD({status:'pending'}).catch(function(){return {items:[]};}),
       O.listLemburHRD({status:'pending'}).catch(function(){return {items:[]};}),
       O.listCutiHRD({status:'approved'}).catch(function(){return {items:[]};}),
       O.countAttendanceToday().catch(function(){return {hadir:null};})
     ]);
     if(!document.getElementById('kpis')) return;
-    var all=res[0], kontrak=res[1], cutiP=res[2], lemburP=res[3], cutiA=res[4], hadir=res[5].hadir;
+    var all=res[0], cutiP=res[2], lemburP=res[3], cutiA=res[4], hadir=res[5].hadir;
+    var byId={}; all.forEach(function(k){ byId[k.id]=k; });
     var aktif=all.filter(function(k){return statusOf(k)==='aktif';}), pending=all.filter(function(k){return statusOf(k)==='pending';});
-    var outlets={}; aktif.forEach(function(k){ var o=k.outlet||'Belum diatur'; outlets[o]=(outlets[o]||0)+1; });
+    // kontrak: hanya karyawan aktif dengan kontrak (bukan Tetap) yang sudah lewat / berakhir ≤45 hari
+    var kontrak=res[1].map(function(x){ var k=byId[x.uid]; if(!k || statusOf(k)!=='aktif' || /tetap/i.test(x.kontrakJenis)) return null;
+      return Object.assign({}, x, { k:k, nama:k.namaLengkap||'(tanpa nama)', divisi:x.divisi||k.divisi||k.claimDivisi||'', outlet:k.outlet||'', sisa:sisaHari(x.kontrakSelesai) }); }).filter(Boolean)
+      .sort(function(a,b){ return a.kontrakSelesai.localeCompare(b.kontrakSelesai); });
+    var nLewat=kontrak.filter(function(x){return x.sisa<0;}).length, nDekat=kontrak.filter(function(x){return x.sisa>=0&&x.sisa<=14;}).length;
     var nCutiP=(cutiP.items||[]).length, nLemburP=(lemburP.items||[]).length;
     var belumVal=(cutiA.items||[]).filter(function(c){return !c.validatedByHRD;}).length;
     setCount('karyawan', pending.length); setCount('izin', nCutiP, cutiP.hasMore);
 
     document.getElementById('kpis').innerHTML=
-      kpi({label:'Karyawan aktif', value:aktif.length, note:'di '+Object.keys(outlets).length+' lokasi', go:'karyawan'})
+      kpi({label:'Karyawan aktif', value:aktif.length, note:'lihat sebaran per divisi', go:'sebaran'})
       +kpi({label:'Hadir hari ini', value:hadir==null?'–':hadir, note:hadir==null?'belum bisa dihitung':('dari '+aktif.length+' karyawan aktif'), tone:'info'})
-      +kpi({label:'Pendaftar baru', value:pending.length, note:'menunggu persetujuan HRD', tone:pending.length?'warn':'', go:'karyawan:pending'})
-      +kpi({label:'Cuti menunggu atasan', value:nCutiP+(cutiP.hasMore?'+':''), note:'belum diputuskan atasan', go:'izin:cuti'})
-      +kpi({label:'Lembur menunggu', value:nLemburP+(lemburP.hasMore?'+':''), note:'belum diputuskan atasan', go:'izin:lembur'})
-      +kpi({label:'Kontrak segera habis', value:kontrak.length, note:'dalam 45 hari ke depan', tone:kontrak.length?'bad':''});
-    document.querySelectorAll('#kpis [data-go]').forEach(function(b){ b.onclick=function(){ var g=b.getAttribute('data-go').split(':');
-      if(g[0]==='karyawan') goTab('karyawan',{kStatus:g[1]||'aktif'}); else goTab('izin',{izinMode:g[1]||'cuti'}); }; });
+      +kpi({label:'Kontrak perlu diperbarui', value:kontrak.length, note:nLewat?(nLewat+' sudah lewat masa kontrak'):'berakhir dalam 45 hari', tone:nLewat?'bad':kontrak.length?'warn':'', go:'kontrak'})
+      +kpi({label:'Menunggu keputusan', value:pending.length+nCutiP+nLemburP+((cutiP.hasMore||lemburP.hasMore)?'+':''), note:'pendaftar, cuti, dan lembur', tone:(pending.length+nCutiP+nLemburP)?'warn':'', go:'tindakan'});
 
-    var items=[];
-    kontrak.forEach(function(k){ var s=sisaHari(k.kontrakSelesai); if(s!=null && s<=14) items.push({tone:'bad', html:'<b>Kontrak '+esc(k.namaKaryawan)+'</b> berakhir '+(s<=0?'hari ini':('dalam '+s+' hari'))+'<small>'+esc(k.kontrakJenis||'Kontrak')+' · '+fmtTgl(k.kontrakSelesai)+'</small>', btn:'<button class="btn sm" data-attn="kontrak">Lihat</button>'}); });
-    if(pending.length) items.push({tone:'warn', html:'<b>'+pending.length+' pendaftar baru</b> menunggu persetujuan<small>Periksa posisi yang mereka pilih, perbaiki bila perlu, lalu setujui.</small>', btn:'<button class="btn sm primary" data-attn="pending">Tinjau</button>'});
-    if(belumVal) items.push({tone:'info', html:'<b>'+belumVal+' cuti</b> sudah disetujui atasan, belum divalidasi<small>Validasi supaya tercatat rapi untuk payroll.</small>', btn:'<button class="btn sm" data-attn="validasi">Buka</button>'});
-    if(nCutiP) items.push({tone:'', html:'<b>'+nCutiP+(cutiP.hasMore?'+':'')+' pengajuan cuti</b> belum diputuskan atasan<small>Ingatkan SPV, manajer, atau kepala outlet terkait bila sudah lama.</small>', btn:'<button class="btn sm" data-attn="cuti">Lihat</button>'});
-    var attn=document.getElementById('attn');
-    attn.innerHTML = items.length ? items.map(function(it){ return '<div class="attn-item"><span class="dot '+it.tone+'"></span><div class="txt">'+it.html+'</div>'+it.btn+'</div>'; }).join('')
-      : empty('check','Semua beres','Tidak ada yang perlu ditindaklanjuti sekarang.');
-    attn.querySelectorAll('[data-attn]').forEach(function(b){ b.onclick=function(){ var a=b.getAttribute('data-attn');
-      if(a==='pending') goTab('karyawan',{kStatus:'pending'});
-      else if(a==='validasi'){ state.izinStatus='approved'; goTab('izin',{izinMode:'cuti'}); }
-      else if(a==='cuti'){ state.izinStatus='pending'; goTab('izin',{izinMode:'cuti'}); }
-      else document.getElementById('kontrakCard').scrollIntoView({behavior:'smooth',block:'center'}); }; });
+    // ---------- Perlu tindakan: ringkasan → per divisi → orang
+    var actions=[];
+    if(kontrak.length) actions.push({ id:'kontrak', tone:nLewat?'bad':'warn', n:kontrak.length, title:'Kontrak perlu diperbarui',
+      note:[nLewat?nLewat+' sudah lewat':'', nDekat?nDekat+' habis ≤14 hari':'', (kontrak.length-nLewat-nDekat)?(kontrak.length-nLewat-nDekat)+' habis ≤45 hari':''].filter(Boolean).join(' · '),
+      open:function(push){ push(kontrakDivisiView(kontrak)); } });
+    if(pending.length) actions.push({ id:'pending', tone:'warn', n:pending.length, title:'Pendaftar baru', note:'menunggu persetujuan HRD', open:function(){ goTab('karyawan',{kStatus:'pending'}); } });
+    if(belumVal) actions.push({ id:'validasi', tone:'info', n:belumVal, title:'Cuti belum divalidasi', note:'sudah disetujui atasan', open:function(){ state.izinStatus='approved'; goTab('izin',{izinMode:'cuti'}); } });
+    if(nCutiP) actions.push({ id:'cuti', tone:'', n:nCutiP+(cutiP.hasMore?'+':''), title:'Cuti belum diputuskan', note:'menunggu atasan', open:function(){ state.izinStatus='pending'; goTab('izin',{izinMode:'cuti'}); } });
+    if(nLemburP) actions.push({ id:'lembur', tone:'', n:nLemburP+(lemburP.hasMore?'+':''), title:'Lembur belum diputuskan', note:'menunggu atasan', open:function(){ goTab('izin',{izinMode:'lembur'}); } });
+    var tindakan=mountDrill(document.getElementById('tindakan'), {
+      title:'Perlu tindakan',
+      html:function(){ return actions.length ? '<div class="sum-list">'+actions.map(function(a){ return sumRow(a.id,a.n,a.title,a.note,a.tone); }).join('')+'</div>'
+        : empty('check','Semua beres','Tidak ada yang perlu ditindaklanjuti sekarang.'); },
+      bind:function(el,push){ el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var a=actions.filter(function(x){return x.id===b.getAttribute('data-sum');})[0]; if(a) a.open(push); }; }); }
+    });
 
-    var kl=document.getElementById('kontrakList');
-    kl.innerHTML = kontrak.length ? kontrak.map(function(k){ var s=sisaHari(k.kontrakSelesai);
-      return '<div class="hris-row">'+avatar(k.namaKaryawan)+'<div class="grow"><div class="nm">'+esc(k.namaKaryawan)+'</div><div class="sub">'+esc(k.kontrakJenis||'Kontrak')+' · berakhir '+fmtTgl(k.kontrakSelesai)+(k.divisi?' · '+esc(k.divisi):'')+'</div></div>'
-        +'<div class="meta"><span class="pill '+(s<=14?'bad':s<=30?'warn':'neutral')+'">'+(s<=0?'Hari ini':s+' hari lagi')+'</span><button class="btn ghost sm" data-remind="'+esc(k.uid)+'">Ingatkan manajer</button></div></div>'; }).join('')
-      : empty('file','Tidak ada kontrak yang segera habis','Kontrak yang berakhir dalam 45 hari akan muncul di sini.');
-    kl.querySelectorAll('[data-remind]').forEach(function(b){ b.onclick=async function(){
-      var k=kontrak.filter(function(x){return x.uid===b.getAttribute('data-remind');})[0]; if(!k||busy) return;
-      busy=true; b.disabled=true; b.textContent='Mengirim…';
-      try{ var email=await O.getManajerEmailForDivisi(k.divisi);
-        if(!email) toast('Email manajer divisi '+(k.divisi||'ini')+' belum terdaftar.',true);
-        else{ await O.sendEmailNotif(email,'Kontrak Karyawan Akan Berakhir','Kontrak kerja '+k.namaKaryawan+' akan berakhir pada '+fmtTgl(k.kontrakSelesai)+'. Mohon ditindaklanjuti.'); toast('Pengingat terkirim ke '+email); }
-      }catch(e){ toast(errMsg(e,'Gagal mengirim'),true); }
-      b.disabled=false; b.textContent='Ingatkan manajer'; busy=false; }; });
+    // ---------- Sebaran: per divisi → per lokasi
+    var sebaran=mountDrill(document.getElementById('sebaran'), sebaranView(aktif));
 
-    var arr=Object.keys(outlets).map(function(k){return [k,outlets[k]];}).sort(function(a,b){return b[1]-a[1];});
-    var max=arr.length?arr[0][1]:1, top=arr.slice(0,8), rest=arr.slice(8).reduce(function(s,x){return s+x[1];},0);
-    if(rest) top.push(['Lainnya',rest]);
-    document.getElementById('sebaran').innerHTML = top.length ? top.map(function(x){ return '<div class="bar-row"><span title="'+esc(x[0])+'">'+esc(x[0])+'</span><div class="bar-track"><i style="width:'+Math.max(4,Math.round(x[1]/max*100))+'%"></i></div><b>'+x[1]+'</b></div>'; }).join('')
-      : empty('users','Belum ada karyawan aktif','Setujui pendaftar atau tambah karyawan baru.');
+    document.querySelectorAll('#kpis [data-go]').forEach(function(b){ b.onclick=function(){ var g=b.getAttribute('data-go');
+      if(g==='kontrak'){ tindakan.reset(); if(kontrak.length) tindakan.push(kontrakDivisiView(kontrak)); focusCard('tindakanCard'); }
+      else if(g==='tindakan'){ tindakan.reset(); focusCard('tindakanCard'); }
+      else { sebaran.reset(); focusCard('sebaranCard'); } }; });
+  }
+
+  function focusCard(id){ var c=document.getElementById(id); if(!c) return; c.scrollIntoView({behavior:'smooth',block:'center'}); c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
+  function sumRow(id,n,title,note,tone){
+    return '<button type="button" class="sum-row" data-sum="'+esc(id)+'"><span class="sum-n '+(tone||'')+'">'+n+'</span><span class="sum-t"><b>'+esc(title)+'</b>'+(note?'<small>'+esc(note)+'</small>':'')+'</span><span class="chev">›</span></button>';
+  }
+  function groupCount(list, keyFn){ var m={}; list.forEach(function(x){ var k=keyFn(x)||''; (m[k]=m[k]||[]).push(x); }); return Object.keys(m).map(function(k){ return {key:k, items:m[k]}; }).sort(function(a,b){ return b.items.length-a.items.length || a.key.localeCompare(b.key); }); }
+
+  // Panel bertingkat di dalam kartu: setiap klik menambah satu tingkat, jejak di atas untuk kembali.
+  function mountDrill(el, root){
+    var stack=[root];
+    function draw(){
+      var v=stack[stack.length-1];
+      var crumbs = stack.length>1 ? '<div class="drill-crumbs"><button type="button" class="btn quiet sm" data-back>‹ Kembali</button><span>'+stack.map(function(s,i){ return i<stack.length-1?'<a href="#" data-lv="'+i+'">'+esc(s.title)+'</a>':'<b>'+esc(s.title)+'</b>'; }).join(' <i>/</i> ')+'</span></div>' : '';
+      el.innerHTML=crumbs+'<div class="drill-body fx-rise">'+v.html()+'</div>';
+      var back=el.querySelector('[data-back]'); if(back) back.onclick=function(){ stack.pop(); draw(); };
+      el.querySelectorAll('[data-lv]').forEach(function(a){ a.onclick=function(e){ e.preventDefault(); stack=stack.slice(0,+a.getAttribute('data-lv')+1); draw(); }; });
+      if(v.bind) v.bind(el.querySelector('.drill-body'), push);
+    }
+    function push(v){ stack.push(v); draw(); }
+    draw();
+    return { push:push, reset:function(){ stack=[root]; draw(); } };
+  }
+
+  function urgencyNote(items){
+    var l=items.filter(function(x){return x.sisa<0;}).length, d=items.filter(function(x){return x.sisa>=0&&x.sisa<=14;}).length, r=items.length-l-d;
+    return [l?l+' sudah lewat':'', d?d+' habis ≤14 hari':'', r?r+' habis ≤45 hari':''].filter(Boolean).join(' · ');
+  }
+  function kontrakDivisiView(kontrak){
+    var groups=groupCount(kontrak, function(x){ return x.divisi||'Tanpa divisi'; });
+    return { title:'Kontrak perlu diperbarui',
+      html:function(){ return '<p class="drill-lead"><b>'+kontrak.length+' karyawan</b> di '+groups.length+' divisi. Ketuk divisi untuk melihat siapa saja.</p><div class="sum-list">'
+        +groups.map(function(g){ var tone=g.items.some(function(x){return x.sisa<0;})?'bad':g.items.some(function(x){return x.sisa<=14;})?'warn':''; return sumRow(g.key,g.items.length,g.key,urgencyNote(g.items),tone); }).join('')+'</div>'; },
+      bind:function(el,push){ el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var g=groups.filter(function(x){return x.key===b.getAttribute('data-sum');})[0]; if(g) push(kontrakOrangView(g.key,g.items)); }; }); }
+    };
+  }
+  function kontrakOrangView(divisi, items){
+    return { title:divisi,
+      html:function(){ return '<p class="drill-lead"><b>'+items.length+' karyawan</b> · '+esc(urgencyNote(items))+'</p><div class="list">'
+        +items.map(function(x){ var s=x.sisa;
+          return '<div class="hris-row clickable" data-k="'+esc(x.uid)+'" tabindex="0">'+avatar(x.nama)+'<div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+(x.kontrakKe?'Kontrak ke-'+x.kontrakKe+' · ':'')+(s<0?'berakhir ':'berakhir ')+fmtTgl(x.kontrakSelesai)+(x.outlet?' · '+esc(x.outlet):'')+'</div></div>'
+            +'<div class="meta"><span class="pill '+(s<0?'bad':s<=14?'warn':'neutral')+'">'+(s<0?('lewat '+(-s)+' hari'):s===0?'hari ini':(s+' hari lagi'))+'</span><span class="chev">›</span></div></div>'; }).join('')
+        +'</div><div class="drill-foot"><span class="muted">Kontrak diperbarui di sheet Metavest Employees; web ikut berubah otomatis.</span><button class="btn sm" data-remind>'+ico('mail')+'Ingatkan manajer divisi</button></div>'; },
+      bind:function(el){
+        el.querySelectorAll('[data-k]').forEach(function(r){ function open(){ var x=items.filter(function(i){return i.uid===r.getAttribute('data-k');})[0]; if(x) openKaryawanEdit(x.k); } r.onclick=open; r.onkeydown=function(e){ if(e.key==='Enter') open(); }; });
+        var b=el.querySelector('[data-remind]'); if(divisi==='Tanpa divisi') b.hidden=true;
+        b.onclick=async function(){ if(busy) return; busy=true; b.disabled=true; var label=b.innerHTML; b.textContent='Mengirim…';
+          try{ var email=await O.getManajerEmailForDivisi(divisi);
+            if(!email) toast('Email manajer divisi '+divisi+' belum terdaftar. Atur di Pengaturan › Email manajer.',true);
+            else{ await O.sendEmailNotif(email,'Kontrak karyawan perlu diperbarui ('+items.length+' orang)','Kontrak karyawan berikut di divisi '+divisi+' sudah atau akan segera berakhir:\n\n'+items.map(function(x){ return '- '+x.nama+': '+fmtTgl(x.kontrakSelesai)+(x.sisa<0?' (sudah lewat)':''); }).join('\n')+'\n\nMohon ditindaklanjuti.'); toast('Pengingat terkirim ke '+email); }
+          }catch(e){ toast(errMsg(e,'Gagal mengirim'),true); }
+          b.disabled=false; b.innerHTML=label; busy=false; };
+      }
+    };
+  }
+  function sebaranView(aktif){
+    var groups=groupCount(aktif, function(k){ return k.divisi||k.claimDivisi||(k.strukturalLevel==='kepalaOutlet'?'Kepala Outlet':'Tanpa divisi'); });
+    var max=groups.length?groups[0].items.length:1;
+    return { title:'Semua divisi',
+      html:function(){ return aktif.length ? '<p class="drill-lead"><b>'+aktif.length+' karyawan aktif</b> di '+groups.length+' divisi</p><div class="bars">'
+        +groups.map(function(g){ return '<button type="button" class="bar-row clickable" data-g="'+esc(g.key)+'"><span title="'+esc(g.key)+'">'+esc(g.key)+'</span><div class="bar-track"><i style="width:'+Math.max(4,Math.round(g.items.length/max*100))+'%"></i></div><b>'+g.items.length+'</b></button>'; }).join('')+'</div>'
+        : empty('users','Belum ada karyawan aktif','Setujui pendaftar atau tambah karyawan baru.'); },
+      bind:function(el,push){ el.querySelectorAll('[data-g]').forEach(function(b){ b.onclick=function(){ var g=groups.filter(function(x){return x.key===b.getAttribute('data-g');})[0]; if(g) push(sebaranLokasiView(g.key,g.items)); }; }); }
+    };
+  }
+  function sebaranLokasiView(divisi, items){
+    var groups=groupCount(items, function(k){ return k.outlet||'Lokasi belum diatur'; }), max=groups.length?groups[0].items.length:1;
+    return { title:divisi,
+      html:function(){ return '<p class="drill-lead"><b>'+items.length+' karyawan</b> di '+groups.length+' lokasi</p><div class="bars">'
+        +groups.map(function(g){ return '<div class="bar-row"><span title="'+esc(g.key)+'">'+esc(g.key)+'</span><div class="bar-track"><i style="width:'+Math.max(4,Math.round(g.items.length/max*100))+'%"></i></div><b>'+g.items.length+'</b></div>'; }).join('')
+        +'</div><div class="drill-foot"><span></span><button class="btn sm" data-list>Lihat daftar karyawan ›</button></div>'; },
+      bind:function(el){ el.querySelector('[data-list]').onclick=function(){ state.kPreset={divisi:divisi}; goTab('karyawan',{kStatus:'aktif'}); }; }
+    };
   }
 
   // ---------------------------------------------------------------- Karyawan
@@ -326,6 +390,7 @@
     document.getElementById('kOut').innerHTML+=Object.keys(outs).sort().map(function(o){return '<option>'+esc(o)+'</option>';}).join('');
     document.getElementById('kDiv').innerHTML+=Object.keys(divs).sort().map(function(o){return '<option>'+esc(o)+'</option>';}).join('');
     ['kq','kOut','kDiv'].forEach(function(id){ document.getElementById(id).addEventListener('input',function(){ state.kLimit=60; drawKaryawan(); }); });
+    if(state.kPreset){ if(state.kPreset.divisi) document.getElementById('kDiv').value=state.kPreset.divisi; if(state.kPreset.outlet) document.getElementById('kOut').value=state.kPreset.outlet; state.kPreset=null; }
     drawKaryawan();
   }
   function agoText(ms){ var m=Math.max(0,Math.round((Date.now()-ms)/60000)); if(m<1) return 'baru saja'; if(m<60) return m+' menit lalu'; var h=Math.round(m/60); if(h<48) return h+' jam lalu'; return Math.round(h/24)+' hari lalu'; }
