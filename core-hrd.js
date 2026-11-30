@@ -592,12 +592,14 @@ async function submitCuti(data){
   const hr = hrSnap.exists() ? hrSnap.data() : {};
   let outlet='';
   try{ const kwSnap=await getDoc(doc(db,'karyawan',auth.currentUser.uid)); if(kwSnap.exists()) outlet=kwSnap.data().outlet||''; }catch(e){}
-  await addDoc(collection(db,'cuti'), {
+  const ref = await addDoc(collection(db,'cuti'), {
     karyawanUid: auth.currentUser.uid,
     jenisCuti: jenisCuti, tanggalMulai: tanggalMulai, tanggalSelesai: tanggalSelesai, alasan:(alasan||'').trim(), buktiPath: buktiPath, dokumenPaths:(dokumenPaths||[]).slice(0,3),
     divisi: hr.divisi||'', subDivisi: hr.subDivisi||'', outlet: outlet,
     status:'pending', createdAt: serverTimestamp()
   });
+  try{ await panggil('beritahuAtasan', { jenis:'cuti', id:ref.id }); }catch(e){}   // notif ke SPV / manajer / atasan di /tim
+  return ref.id;
 }
 
 async function listMyCuti(){
@@ -630,7 +632,7 @@ async function listCutiHRD(opts){
     for(const d of snap.docs){
       const x=d.data(); let nama='(tidak ditemukan)';
       try{ const kw=await getDoc(doc(db,'karyawan',x.karyawanUid)); if(kw.exists()) nama=kw.data().namaLengkap||nama; }catch(e){}
-      arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', namaKaryawan:nama, jenisCuti:x.jenisCuti||'', buktiPath:x.buktiPath||'', dokumenPaths:x.dokumenPaths||[], tanggalMulai:x.tanggalMulai||'', tanggalSelesai:x.tanggalSelesai||'', alasan:x.alasan||'', status:x.status||'pending', catatanHRD:x.catatanHRD||'', validatedByHRD:x.validatedByHRD===true, ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 });
+      arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', namaKaryawan:nama, jenisCuti:x.jenisCuti||'', buktiPath:x.buktiPath||'', dokumenPaths:x.dokumenPaths||[], tanggalMulai:x.tanggalMulai||'', tanggalSelesai:x.tanggalSelesai||'', alasan:x.alasan||'', status:x.status||'pending', catatanHRD:x.catatanHRD||'', validatedByHRD:x.validatedByHRD===true, diputuskanOleh:x.diputuskanOlehNama?(x.diputuskanOlehNama+' ('+(x.diputuskanOlehPeran||'Atasan')+')'):'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 });
     }
     if(perStatus) return { items:arr, hasMore: mulaiKe+20<semuaDok.length, cursor: mulaiKe+20<semuaDok.length ? mulaiKe+20 : null };
     const lastDoc = snap.docs.length ? snap.docs[snap.docs.length-1] : null;
@@ -730,7 +732,7 @@ async function listMyKaryawanNotif(){
   try{
     const q=query(collection(db,'karyawanNotif'), where('karyawanUid','==',auth.currentUser.uid), orderBy('createdAt','desc'), limit(50));
     const snap=await getDocs(q); const arr=[];
-    snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, title:x.title||'', body:x.body||'', isRead:x.isRead===true, ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }); });
+    snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, title:x.title||'', body:x.body||'', link:x.link||'', isRead:x.isRead===true, ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }); });
     return arr;
   }catch(e){ return []; }
 }
@@ -1227,7 +1229,7 @@ async function listLemburHRD(opts){
     for(const d of snap.docs){
       const x=d.data(); let nama='';
       try{ const kw=await getDoc(doc(db,'karyawan',x.karyawanUid)); if(kw.exists()) nama=kw.data().namaLengkap||''; }catch(e){}
-      arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', namaKaryawan:nama, tanggal:x.tanggal||'', jamKeluarAktual:x.jamKeluarAktual||'', jamSelesaiJadwal:x.jamSelesaiJadwal||'', durasiLemburMenit:x.durasiLemburMenit||0, status:x.status||'pending', validatedByHRD:x.validatedByHRD===true });
+      arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', namaKaryawan:nama, tanggal:x.tanggal||'', jamKeluarAktual:x.jamKeluarAktual||'', jamSelesaiJadwal:x.jamSelesaiJadwal||'', durasiLemburMenit:x.durasiLemburMenit||0, status:x.status||'pending', validatedByHRD:x.validatedByHRD===true, diputuskanOleh:x.diputuskanOlehNama?(x.diputuskanOlehNama+' ('+(x.diputuskanOlehPeran||'Atasan')+')'):'' });
     }
     if(perStatus) return { items:arr, hasMore: mulaiKe+20<semuaDok.length, cursor: mulaiKe+20<semuaDok.length ? mulaiKe+20 : null };
     const lastDoc = snap.docs.length ? snap.docs[snap.docs.length-1] : null;

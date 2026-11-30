@@ -81,7 +81,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=34"></script>
+<script type="module" src="core-hrd.js?v=35"></script>
 <script src="outlets-data.js"></script>
 <script>
 (function(){
@@ -269,7 +269,7 @@
     try{ hrProfile=await O.getKaryawanHRProfile(); }catch(e){ hrProfile={}; } hrProfile=hrProfile||{};
     try{ scope=await O.getMyOrgScope(); }catch(e){ scope=null; }
     if(profile.fotoProfil){ try{ profile._fotoUrl=await O.getKaryawanProfilePhotoUrl(profile.fotoProfil); }catch(e){} }
-    showTop(true); renderShell(); refreshInbox();
+    showTop(true); renderShell(); refreshInbox(); hitungTimku();
   }
   function showTop(v){ document.getElementById('kyTopbar').hidden=!v; main.classList.toggle('gate-mode',!v); }
   function renderState(t,icon,title,text){
@@ -292,7 +292,7 @@
     main.innerHTML='<div class="hello"><div><span class="eyebrow">Tim Oma Opa</span><h1>Halo, '+esc(first)+'</h1><p>'+esc(orgLabel())+' · '+esc(profile.outlet||'-')+'</p></div>'+avatarHtml('xl','heroAvatar')+'</div>'
       +'<nav class="hris-tabs" style="width:100%">'+TABS.filter(function(t){ return t[0]!=='timku' || adalahAtasan(); }).map(function(t){ return '<button class="hris-tab'+(t[0]===activeTab?' active':'')+'" data-tab="'+t[0]+'">'+t[1]+'</button>'; }).join('')+'</nav><div id="tabBody"></div>'
       +'<div class="foot-links"><a href="index.html">Beranda Oma Opa</a></div>';
-    main.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick=function(){ setTab(b.getAttribute('data-tab')); }; });
+    main.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick=function(){ setTab(b.getAttribute('data-tab')); }; }); pasangBadgeTimku();
     document.getElementById('heroAvatar').onclick=function(){ setTab('profil'); };
     drawTab();
   }
@@ -588,7 +588,7 @@
     function pasangPutus(el){ muatThumb(el); el.querySelectorAll('[data-setuju],[data-tolak]').forEach(function(b){ b.onclick=async function(){ if(busy) return;
       var v=(b.getAttribute('data-setuju')||b.getAttribute('data-tolak')).split(':'), setuju=b.hasAttribute('data-setuju'), cat='';
       if(!setuju){ cat=window.prompt('Alasan penolakan (dikirim ke karyawan):',''); if(cat===null) return; }
-      busy=true; b.disabled=true; try{ await O.putuskanTim(v[0],v[1],setuju,cat); toast((v[0]==='cuti'?'Cuti':'Lembur')+(setuju?' disetujui.':' ditolak.')); busy=false; renderTimku(body); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; }); }
+      busy=true; b.disabled=true; try{ await O.putuskanTim(v[0],v[1],setuju,cat); toast((v[0]==='cuti'?'Cuti':'Lembur')+(setuju?' disetujui — tinggal divalidasi HRD.':' ditolak.')); busy=false; renderTimku(body); hitungTimku(); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; }); }
     mountDrill(document.getElementById('tmPutus'),{ title:'Perlu keputusan',
       html:function(){ return menunggu?'<div class="sum-list">'+(r.cuti.length?sumRow('cuti',r.cuti.length,'Pengajuan cuti','lengkap dengan foto persetujuan & dokumen','warn'):'')+(r.lembur.length?sumRow('lembur',r.lembur.length,'Lembur','tercatat otomatis dari absen keluar','warn'):'')+'</div>':empty('leaf','Tidak ada yang menunggu','Pengajuan cuti dan lembur timmu sudah diputuskan semua.'); },
       bind:function(el,push){ bindSums(el,{ cuti:function(){ push({ title:'Pengajuan cuti', html:function(){ return r.cuti.map(rowCuti).join(''); }, bind:pasangPutus }); }, lembur:function(){ push({ title:'Lembur', html:function(){ return r.lembur.map(rowLembur).join(''); }, bind:pasangPutus }); } }); } });
@@ -904,9 +904,20 @@
   function msgRows(list){ return list.map(function(m){ var t=m.ts?new Date(m.ts):null;
     return '<div class="msg-row" data-id="'+esc(m.id)+'">'+(m.isRead?'<span class="dot" style="opacity:0;margin-top:6px"></span>':'<span class="dot bad" style="margin-top:6px"></span>')+'<div class="grow"><b>'+esc(m.title||'Pesan')+'</b><p>'+esc(m.body)+'</p><small>'+(t?t.getDate()+' '+BLN[t.getMonth()]+' '+t.getFullYear()+' · '+jam(m.ts):'')+'</small></div></div>'; }).join(''); }
   function wireMsgs(root){ root.querySelectorAll('[data-id]').forEach(function(r){ r.onclick=function(){ var m=inbox.filter(function(x){return x.id===r.getAttribute('data-id');})[0];
-    if(m&&!m.isRead){ m.isRead=true; try{ O.markKaryawanNotifRead(m.id); }catch(e){} var d=r.querySelector('.dot'); if(d) d.style.opacity=0; updateBell(); } }; }); }
+    if(m&&!m.isRead){ m.isRead=true; try{ O.markKaryawanNotifRead(m.id); }catch(e){} var d=r.querySelector('.dot'); if(d) d.style.opacity=0; updateBell(); }
+    if(m&&m.link==='timku'&&adalahAtasan()){ var bd=document.querySelector('.hris-backdrop [data-x]'); if(bd) bd.click(); setTab('timku'); } }; }); }
   function updateBell(){ var n=inbox.filter(function(m){return !m.isRead;}).length, c=document.getElementById('inboxCount'); c.hidden=!n; c.textContent=n>9?'9+':String(n); }
-  async function refreshInbox(){ try{ inbox=(await O.listMyKaryawanNotif())||[]; }catch(e){ inbox=[]; } inbox.sort(function(a,b){return b.ts-a.ts;}); updateBell(); drawLatestMsg(); }
+  var inboxAwal=true, timkuTimer=null;
+  async function refreshInbox(){ var lama={}; inbox.forEach(function(m){ lama[m.id]=1; });
+    try{ inbox=(await O.listMyKaryawanNotif())||[]; }catch(e){ return; } inbox.sort(function(a,b){return b.ts-a.ts;});
+    var baru=inboxAwal?[]:inbox.filter(function(m){ return !lama[m.id] && !m.isRead; }); inboxAwal=false;
+    if(baru.length){ toast(baru[0].title+(baru.length>1?' (+'+(baru.length-1)+' pesan lain)':'')); if(baru.some(function(m){ return m.link==='timku'; })) hitungTimku(); }
+    updateBell(); drawLatestMsg(); }
+  // jumlah pengajuan tim yang menunggu keputusan → angka di tab "Tim saya"
+  async function hitungTimku(){ if(!adalahAtasan()) return; try{ var r=await O.timSaya(); var n=r&&r.atasan?(r.cuti.length+r.lembur.length):0; timkuMenunggu=n; pasangBadgeTimku(); }catch(e){} }
+  var timkuMenunggu=0;
+  function pasangBadgeTimku(){ var b=main.querySelector('[data-tab="timku"]'); if(!b) return; var c=b.querySelector('.count'); if(!c){ c=document.createElement('span'); c.className='count'; b.appendChild(c); } c.textContent=timkuMenunggu?String(timkuMenunggu):''; }
+  setInterval(function(){ if(!document.hidden && typeof inbox!=='undefined' && document.getElementById('inboxCount')) refreshInbox(); },60000);
   function drawLatestMsg(){ var box=document.getElementById('latestMsg'); if(!box) return; var l=inbox.slice(0,2);
     box.innerHTML=l.length? msgRows(l) : empty('mail','Belum ada pesan','Kabar dari HRD dan atasan akan muncul di sini.'); wireMsgs(box); }
   function openInbox(){

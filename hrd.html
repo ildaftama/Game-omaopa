@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=34"></script>
+<script type="module" src="core-hrd.js?v=35"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=2"></script>
 <script>
@@ -1250,7 +1250,7 @@
         ? esc(x.jenisCuti||'Cuti')+' · '+fmtRange(x.tanggalMulai,x.tanggalSelesai)+' · '+hariAntara(x.tanggalMulai,x.tanggalSelesai)+' hari'+(x.alasan?' · “'+esc(x.alasan)+'”':'')+'<div style="margin-top:6px">'+tombolBukti(x)+'</div>'
         : fmtTgl(x.tanggal)+' · keluar '+esc(x.jamKeluarAktual)+' (jadwal s/d '+esc(x.jamSelesaiJadwal)+') · lembur '+fmtMenit(x.durasiLemburMenit);
       var canVal=x.status==='approved' && !x.validatedByHRD, canPutus=false;   // cuti hanya diputuskan atasan lewat /tim (pemilik 30 Nov); HRD memvalidasi sesudahnya
-      return '<div class="hris-row">'+avatar(x.namaKaryawan)+'<div class="grow"><div class="nm">'+esc(x.namaKaryawan||'(tidak ditemukan)')+'</div><div class="sub">'+detail+'</div>'+(x.catatanHRD?'<div class="sub">Catatan atasan: '+esc(x.catatanHRD)+'</div>':'')+'</div>'
+      return '<div class="hris-row">'+avatar(x.namaKaryawan)+'<div class="grow"><div class="nm">'+esc(x.namaKaryawan||'(tidak ditemukan)')+'</div><div class="sub">'+detail+'</div>'+(x.diputuskanOleh&&x.status!=='pending'?'<div class="sub">'+(x.status==='ditolak'?'Ditolak':'Disetujui')+' oleh '+esc(x.diputuskanOleh)+'</div>':'')+(x.catatanHRD?'<div class="sub">Catatan atasan: '+esc(x.catatanHRD)+'</div>':'')+'</div>'
         +'<div class="meta">'+(x.status==='pending'?'<span class="pill warn" title="Atasan menyetujui atau menolak di omaopa.fun/tim, tab Tim saya">Menunggu atasan (/tim)</span>':(IZIN_PILL[x.status]||''))+(x.validatedByHRD?'<span class="pill info">Tervalidasi</span>':'')+(canVal?'<button class="btn success sm" data-val="'+esc(x.id)+'">'+ico('check')+'Validasi</button>':'')+(canPutus?'<button class="btn danger sm" data-tolak="'+esc(x.id)+'">Tolak</button><button class="btn success sm" data-setuju="'+esc(x.id)+'">'+ico('check')+'Setujui</button>':'')+(boleh('hapusAbsensi')?'<button class="btn quiet sm icon danger-text" data-hapusizin="'+esc(x.id)+'" title="Hapus" aria-label="Hapus">'+ico('trash')+'</button>':'')+'</div></div>';
     }).join('');
     foot.hidden=false; foot.innerHTML='<span>'+izinAccum.length+' '+(isCuti?'pengajuan':'catatan')+' ditampilkan</span>'+(res.hasMore?'<button class="btn sm" id="izMore">Muat lebih banyak</button>':'');
@@ -1473,7 +1473,7 @@
     var semuaK=(await loadAll())||[], divisiSet={}; semuaK.forEach(function(x){ var dv=x.divisi||x.claimDivisi; if(dv) divisiSet[dv]=1; }); (_orgCache.divisi||[]).forEach(function(dv){ divisiSet[dv]=1; });
     var cak=k.cakupan||{}, cakDiv=cak.divisi||[], cakOut=cak.outlet||[], lokasi=lokasiAbsenHris();
     d.q('.dialog-body').innerHTML='<div class="peran-pilih">'+list.map(function(r){ return '<label class="peran-opsi"><input type="radio" name="prPilih" value="'+esc(r.id)+'"'+(r.id===kini?' checked':'')+'><span><b>'+esc(r.nama)+'</b><small>'+esc(ringkas(r))+'</small></span></label>'; }).join('')+'</div>'
-      +'<div id="prCak" class="form-section" hidden><span class="label-caps">Tim yang dipimpin</span><p class="hint" style="margin:6px 0 10px">Kosongkan semua untuk memakai aturan bawaan: manajer memimpin divisinya (manajer pabrik: Production, Logistics, Operasional Pabrik), SPV memimpin sub-divisinya, Kepala Outlet memimpin outletnya.</p>'
+      +'<div id="prCak" class="form-section" hidden><span class="label-caps">Tim yang dipimpin</span><p class="hint" style="margin:6px 0 10px">Kosongkan semua untuk memakai aturan bawaan: manajer memimpin divisinya (manajer pabrik: Production, Logistics, Operasional Pabrik), SPV memimpin divisinya (atur per area untuk SPV outlet), Kepala Outlet memimpin outletnya.</p>'
       +'<label style="margin-top:0">Divisi</label><div class="cak-grid">'+Object.keys(divisiSet).sort().map(function(dv){ return '<label class="izin-row"><input type="checkbox" data-cdiv="'+esc(dv)+'"'+(cakDiv.indexOf(dv)>=0?' checked':'')+'><span>'+esc(dv)+'</span></label>'; }).join('')+'</div>'
       +'<label>Outlet / lokasi</label><div class="cak-grid">'+lokasi.map(function(o){ return '<label class="izin-row"><input type="checkbox" data-cout="'+esc(o.nama)+'"'+(cakOut.indexOf(o.nama)>=0?' checked':'')+'><span>'+esc(o.nama)+' <small class="muted">'+esc(o.area)+'</small></span></label>'; }).join('')+'</div></div>'
       +'<div class="alert bad" id="prMsg"></div>';
