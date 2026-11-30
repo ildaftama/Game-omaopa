@@ -697,6 +697,10 @@
         var best=-1, bestSkor=-1;
         if(rw.length){ for(var f=0;f<C;f++){ var sk=0; for(var t=0;t<rw.length;t++){ var pos=((f-rw.length+t)%C+C)%C; if(rw[t]===siklus[pos]) sk++; } if(sk>bestSkor||(sk===bestSkor&&hitung[f]<hitung[best])){ bestSkor=sk; best=f; } } }
         if(best<0||bestSkor<Math.ceil(rw.length/2)){ best=hitung.indexOf(Math.min.apply(null,hitung)); }   // tanpa riwayat jelas: isi fase paling sepi
+        if(opsi.pagiMalamLibur){   // mode ketat: sebar merata ke semua fase siklus 14 hari, hormati shift terakhir (malam→pagi / pagi→malam wajib libur)
+          var akhirK=rw.length?rw[rw.length-1]:null, okF=[]; for(var f2=0;f2<C;f2++){ var k0=siklus[f2]; if((akhirK==='malam'&&k0==='pagi')||(akhirK==='pagi'&&k0==='malam')) continue; okF.push(f2); }
+          if(!okF.length) okF=[siklus.indexOf('L')];
+          best=okF.sort(function(x,y){ return hitung[x]-hitung[y] || (siklus[x]===akhirK?-1:0)+(siklus[y]===akhirK?1:0); })[0]; }
         hitung[best]++; hasil[u]=hari.map(function(h,i){ return siklus[(best+i)%C]; }); });
       // pemeriksaan: hari dengan pagi / malam jauh di bawah kebutuhan
       hari.forEach(function(h,i){ var c={pagi:0,malam:0}; ids.forEach(function(u){ if(c[hasil[u][i]]!=null) c[hasil[u][i]]++; }); var kb=ilmu.kebutuhan[h.getDay()]||{};
