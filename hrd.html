@@ -340,7 +340,7 @@
     body.innerHTML='<div class="kpis" id="kpis">'+skKpis(4)+'</div>'
       +'<div class="grid-2">'
       +'<div class="card drill-card" id="tindakanCard"><div class="card-head"><div><h3>Perlu tindakan</h3><p>Ketuk salah satu untuk melihat rinciannya.</p></div></div><div id="tindakan">'+skRows(3)+'</div></div>'
-      +'<div class="card drill-card" id="sebaranCard"><div class="card-head"><div><h3>Sebaran karyawan aktif</h3><p>Per divisi. Ketuk divisi untuk melihat per lokasi.</p></div></div><div id="sebaran">'+skRows(4)+'</div></div>'
+      +'<div class="card drill-card" id="sebaranCard"><div class="card-head"><div><h3>Sebaran karyawan aktif</h3><p>Outlet, pabrik, dan divisi kantor. Ketuk untuk melihat tim di dalamnya.</p></div></div><div id="sebaran">'+skRows(4)+'</div></div>'
       +'</div>';
 
     var res=await Promise.all([
@@ -365,7 +365,7 @@
     refreshCounts(true);
 
     document.getElementById('kpis').innerHTML=
-      kpi({label:'Karyawan aktif', value:aktif.length, note:'lihat sebaran per divisi', go:'sebaran'})
+      kpi({label:'Karyawan aktif', value:aktif.length, note:'lihat sebaran outlet, pabrik & divisi', go:'sebaran'})
       +kpi({label:'Hadir hari ini', value:hadir==null?'–':hadir, note:hadir==null?'belum bisa dihitung':('dari '+aktif.length+' karyawan aktif'), tone:'info'})
       +kpi({label:'Kontrak perlu diperbarui', value:kontrak.length, note:nLewat?(nLewat+' sudah lewat masa kontrak'):'berakhir dalam 45 hari', tone:nLewat?'bad':kontrak.length?'warn':'', go:'kontrak'})
       +kpi({label:'Menunggu keputusan', value:pending.length+nCutiP+nLemburP+((cutiP.hasMore||lemburP.hasMore)?'+':''), note:'pendaftar, cuti, dan lembur', tone:(pending.length+nCutiP+nLemburP)?'warn':'', go:'tindakan'});
@@ -492,16 +492,66 @@
       }
     };
   }
-  function sebaranView(aktif){
-    var groups=groupCount(aktif, function(k){ return k.divisi||k.claimDivisi||(k.strukturalLevel==='kepalaOutlet'?'Kepala Outlet':'Tanpa divisi'); });
-    var max=groups.length?groups[0].items.length:1;
-    return { title:'Semua divisi',
-      html:function(){ return aktif.length ? '<p class="drill-lead"><b>'+aktif.length+' karyawan aktif</b> di '+groups.length+' divisi</p><div class="bars">'
-        +groups.map(function(g){ return '<button type="button" class="bar-row clickable" data-g="'+esc(g.key)+'"><span title="'+esc(g.key)+'">'+esc(g.key)+'</span><div class="bar-track"><i style="width:'+Math.max(4,Math.round(g.items.length/max*100))+'%"></i></div><b>'+g.items.length+'</b></button>'; }).join('')+'</div>'
-        : empty('users','Belum ada karyawan aktif','Setujui pendaftar atau tambah karyawan baru.'); },
-      bind:function(el,push){ el.querySelectorAll('[data-g]').forEach(function(b){ b.onclick=function(){ var g=groups.filter(function(x){return x.key===b.getAttribute('data-g');})[0]; if(g) push(sebaranLokasiView(g.key,g.items)); }; }); }
-    };
+  // Struktur sebaran (permintaan pemilik 30 Nov): Outlet & Pabrik digabung per kelompok kerja, divisi kantor per sub-divisi.
+  //   Outlet → Manajemen (manajer + SPV) · Admin · CS · Area 1 Jogja / 2 Solo / 3 Semarang (→ per outlet) → orang
+  //   Pabrik → Manajemen · Produksi / Logistik (→ tim kecil: Baker, Packing, Driver, Forecaster, …) → orang
+  //   Divisi lain (Marketing, FBA, HRD, …) → sub-divisi → orang
+  var NAMA_DIVISI={ 'Finance and Business Analyst':'FBA', 'Human Resources Development':'HRD', 'Risk Management & Customer Experience':'Risk & CX' };
+  var AREA_DARI_SUB={ 'Cashier Jogja':'Area 1 · Jogja', 'Cashier Solo':'Area 2 · Solo', 'Cashier Semarang':'Area 3 · Semarang' };
+  function divOf(k){ return k.divisi||k.claimDivisi||''; }
+  function subOf(k){ return k.subDivisi||k.claimSubDivisi||''; }
+  function posOf(k){ return k.posisi||k.claimPosisi||''; }
+  function manajemen(k){ return k.strukturalLevel==='manajer'||k.strukturalLevel==='spv'||k.strukturalLevel==='gm'||/management/i.test(subOf(k)); }
+  function simpul(judul, items, anak, ket){ return { judul:judul, items:items, anak:anak||null, ket:ket||'' }; }
+  function kelompok(items, keyFn, urut, anakFn){
+    var g=groupCount(items, keyFn); if(urut) g.sort(function(a,b){ var ia=urut.indexOf(a.key), ib=urut.indexOf(b.key); return (ia<0?99:ia)-(ib<0?99:ib) || b.items.length-a.items.length; });
+    return g.map(function(x){ return simpul(x.key||'Lainnya', x.items, anakFn?anakFn(x.key, x.items):null); });
   }
+  function pohonSebaran(aktif){
+    var outlet=[], pabrik=[], lain={};
+    aktif.forEach(function(k){ var d=divOf(k);
+      if(d==='Outlet Operations'||(!d&&k.strukturalLevel==='kepalaOutlet')) outlet.push(k);
+      else if(d==='Production'||d==='Logistics'||d==='Operasional Pabrik') pabrik.push(k);
+      else (lain[d||'Tanpa divisi']=lain[d||'Tanpa divisi']||[]).push(k); });
+    // Outlet
+    var oMan=outlet.filter(manajemen), oSisa=outlet.filter(function(k){ return !manajemen(k); });
+    var oAdmin=oSisa.filter(function(k){ return /admin outlet/i.test(subOf(k)); }), oCS=oSisa.filter(function(k){ return /admin cs|^cs$|customer service/i.test(subOf(k)); });
+    var oKasir=oSisa.filter(function(k){ return oAdmin.indexOf(k)<0 && oCS.indexOf(k)<0; });
+    var anakOutlet=[ simpul('Manajemen', oMan, kelompok(oMan, function(k){ return k.strukturalLevel==='manajer'?'Manajer':k.strukturalLevel==='spv'?'Supervisor (SPV)':'Manajemen lain'; }, ['Manajer','Supervisor (SPV)']), 'manajer & SPV'),
+      simpul('Admin', oAdmin, null, 'admin outlet'), simpul('CS', oCS, null, 'customer service') ]
+      .concat(kelompok(oKasir, function(k){ return AREA_DARI_SUB[subOf(k)]||'Area lain'; }, ['Area 1 · Jogja','Area 2 · Solo','Area 3 · Semarang'], function(area, items){ return kelompok(items, function(k){ return k.outlet||'Outlet belum diatur'; }); }))
+      .filter(function(n){ return n.items.length; });
+    // Pabrik
+    var pMan=pabrik.filter(manajemen), pSisa=pabrik.filter(function(k){ return !manajemen(k); });
+    var prod=pSisa.filter(function(k){ return divOf(k)==='Production'; }), logi=pSisa.filter(function(k){ return divOf(k)==='Logistics'; });
+    var anakPabrik=[ simpul('Manajemen', pMan, kelompok(pMan, function(k){ var d=divOf(k); return k.strukturalLevel==='manajer'?'Manajer':'SPV '+(d==='Production'?'Produksi':d==='Logistics'?'Logistik':d); }), 'manajer & SPV'),
+      simpul('Produksi', prod, kelompok(prod, function(k){ return subOf(k)||posOf(k)||'Lainnya'; })),
+      simpul('Logistik', logi, kelompok(logi, function(k){ return subOf(k)||posOf(k)||'Lainnya'; })),
+      simpul('Lainnya', pSisa.filter(function(k){ return prod.indexOf(k)<0 && logi.indexOf(k)<0; })) ].filter(function(n){ return n.items.length; });
+    var akar=[ simpul('Outlet', outlet, anakOutlet), simpul('Pabrik', pabrik, anakPabrik) ].filter(function(n){ return n.items.length; });
+    Object.keys(lain).forEach(function(d){ var it=lain[d], nm=NAMA_DIVISI[d]||d; akar.push(simpul(nm, it, kelompok(it, function(k){ return manajemen(k)?'Manajemen':(subOf(k)||'Lainnya'); }, ['Manajemen']), nm!==d?d:'')); });
+    akar.sort(function(a,b){ var t=['Outlet','Pabrik']; var ia=t.indexOf(a.judul), ib=t.indexOf(b.judul); return (ia<0?9:ia)-(ib<0?9:ib) || b.items.length-a.items.length; });
+    return simpul('Semua', aktif, akar);
+  }
+  function viewSimpul(n, root){
+    var anak=(n.anak||[]).filter(function(c){ return c.items.length; });
+    // hanya satu kelompok berisi orang yang sama → langsung tampilkan orangnya
+    if(anak.length===1 && anak[0].items.length===n.items.length && !anak[0].anak) anak=[];
+    var max=anak.reduce(function(m,c){ return Math.max(m,c.items.length); },1);
+    return { title:root?'Semua':n.judul,
+      html:function(){
+        if(!n.items.length) return empty('users','Belum ada karyawan aktif','Setujui pendaftar atau tambah karyawan baru.');
+        if(anak.length) return '<p class="drill-lead"><b>'+n.items.length+' karyawan aktif</b>'+(root?' · '+anak.length+' kelompok':' di '+esc(n.judul))+'</p><div class="bars">'
+          +anak.map(function(c,i){ return '<button type="button" class="bar-row clickable" data-i="'+i+'"><span title="'+esc(c.ket?c.judul+' — '+c.ket:c.judul)+'">'+esc(c.judul)+'</span><div class="bar-track"><i style="width:'+Math.max(4,Math.round(c.items.length/max*100))+'%"></i></div><b>'+c.items.length+'</b></button>'; }).join('')+'</div>';
+        return '<p class="drill-lead"><b>'+n.items.length+' orang</b> · '+esc(n.judul)+'</p>'+n.items.slice().sort(function(a,b){ return (a.namaLengkap||'').localeCompare(b.namaLengkap||''); }).map(function(k){
+          return '<div class="hris-row clickable" data-kid="'+esc(k.id)+'" tabindex="0">'+avatar(k.namaLengkap)+'<div class="grow"><div class="nm">'+esc(k.namaLengkap||'(tanpa nama)')+'</div><div class="sub">'+esc([posOf(k)||subOf(k), k.outlet].filter(Boolean).join(' · '))+'</div></div><span class="chev">›</span></div>'; }).join('');
+      },
+      bind:function(el,push){
+        el.querySelectorAll('[data-i]').forEach(function(b){ b.onclick=function(){ push(viewSimpul(anak[+b.getAttribute('data-i')])); }; });
+        el.querySelectorAll('[data-kid]').forEach(function(r){ function buka(){ var k=n.items.filter(function(x){ return x.id===r.getAttribute('data-kid'); })[0]; if(k) openKaryawanEdit(k); } r.onclick=buka; r.onkeydown=function(e){ if(e.key==='Enter') buka(); }; });
+      } };
+  }
+  function sebaranView(aktif){ return viewSimpul(pohonSebaran(aktif), true); }
   function sebaranLokasiView(divisi, items){
     var groups=groupCount(items, function(k){ return k.outlet||'Lokasi belum diatur'; }), max=groups.length?groups[0].items.length:1;
     return { title:divisi,
