@@ -507,6 +507,7 @@
   var AREA_DARI_SUB={ 'Cashier Jogja':'Area 1 · Jogja', 'Cashier Solo':'Area 2 · Solo', 'Cashier Semarang':'Area 3 · Semarang' };
   // area menurut outlet (sama dengan AREA_OUTLET di functions/index.js); sub-divisi kasir hanya cadangan
   var AREA_OUTLET=[['Area 1 · Jogja',/nusa ?indah|jakal|tajem|godean|umy|rajawali|merbabu|muntilan|magelang|temanggung/i],['Area 2 · Solo',/solo|\bums\b|\buns\b|makamhaji|boyolali|sukoharjo|sragen|karanganyar|laweyan|nusukan/i],['Area 3 · Semarang',/semarang|unnes|undip|udinus|unimus|kedungmundu|uksw|salatiga|ambarawa|ngaliyan|sampangan|gajah/i]];
+  function kategoriLokasi(o){ var n=String(o||''); if(!n) return 'Lainnya'; if(/office|kantor/i.test(n)) return 'Office'; if(/factory|pabrik|gudang|warehouse/i.test(n)) return 'Pabrik'; for(var i=0;i<AREA_OUTLET.length;i++) if(AREA_OUTLET[i][1].test(n)) return AREA_OUTLET[i][0]; return 'Lainnya'; }
   function areaDari(k){ var n=String(k.outlet||''); for(var i=0;i<AREA_OUTLET.length;i++) if(AREA_OUTLET[i][1].test(n)) return AREA_OUTLET[i][0]; return AREA_DARI_SUB[subOf(k)]||'Area lain'; }
   function divOf(k){ return k.divisi||k.claimDivisi||''; }
   function subOf(k){ return k.subDivisi||k.claimSubDivisi||''; }
@@ -829,7 +830,12 @@
     var all=await loadAll();
     if(!document.getElementById('kList')) return;
     var outs={}; all.forEach(function(k){ if(k.outlet && k.active!==false && k.approvalStatus==='approved') outs[k.outlet]=1; });   // lokasi tanpa karyawan aktif disembunyikan
-    document.getElementById('kOut').innerHTML+=Object.keys(outs).sort().map(function(o){return '<option>'+esc(o)+'</option>';}).join('');
+    // lokasi dikelompokkan: Office, Pabrik, Area 1–3 (bisa pilih satu kelompok atau satu outlet)
+    var grpLok={}; Object.keys(outs).forEach(function(o){ var g=kategoriLokasi(o); (grpLok[g]=grpLok[g]||[]).push(o); });
+    var URUT_LOK=['Office','Pabrik','Area 1 · Jogja','Area 2 · Solo','Area 3 · Semarang','Lainnya'];
+    document.getElementById('kOut').innerHTML='<option value="">Semua lokasi</option>'
+      +'<optgroup label="Kelompok lokasi">'+URUT_LOK.filter(function(g){ return grpLok[g]; }).map(function(g){ return '<option value="grp:'+esc(g)+'">'+esc(g)+' (semua)</option>'; }).join('')+'</optgroup>'
+      +URUT_LOK.filter(function(g){ return grpLok[g]; }).map(function(g){ return '<optgroup label="'+esc(g)+'">'+grpLok[g].sort().map(function(o){ return '<option value="'+esc(o)+'">'+esc(o)+'</option>'; }).join('')+'</optgroup>'; }).join('');
     // filter bertingkat: Kelompok (Outlet / Pabrik / divisi kantor) → bagian (area, produksi, logistik, …) → tim (baker, packing, outlet, …)
     state.kTree=pohonSebaran(all.filter(function(k){ return k.approvalStatus==='approved'; }));
     state.kJalur={}; (function jalan(n, path){ (n.anak||[]).forEach(function(c){ var p=path.concat([c.judul]); c.items.forEach(function(k){ if(!state.kJalur[k.id] || state.kJalur[k.id].length<p.length) state.kJalur[k.id]=p; }); jalan(c,p); }); })(state.kTree, []);
@@ -875,7 +881,7 @@
       if(v1!==''){ pilih=akt(state.kTree)[v1]; if(pilih&&v2!==''){ pilih=akt(pilih)[v2]||pilih; if(v3!=='') pilih=akt(pilih)[v3]||pilih; } } }
     var dalam=null; if(pilih){ dalam={}; pilih.items.forEach(function(k){ dalam[k.id]=1; }); }
     var base=all.filter(function(k){
-      if(fo && k.outlet!==fo) return false;
+      if(fo && (fo.indexOf('grp:')===0 ? kategoriLokasi(k.outlet)!==fo.slice(4) : k.outlet!==fo)) return false;
       if(dalam && !dalam[k.id]) return false;
       if(q && ((k.namaLengkap||'')+' '+(k.phone||'')+' '+(k.nomorPegawai||'')).toLowerCase().indexOf(q)<0) return false;
       return true; });
