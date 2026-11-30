@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=32"></script>
+<script type="module" src="core-hrd.js?v=33"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=2"></script>
 <script>
@@ -375,6 +375,10 @@
     if(kontrak.length) actions.push({ id:'kontrak', tone:nLewat?'bad':'warn', n:kontrak.length, title:'Kontrak perlu diperbarui',
       note:[nLewat?nLewat+' sudah lewat':'', nDekat?nDekat+' habis ≤14 hari':'', (kontrak.length-nLewat-nDekat)?(kontrak.length-nLewat-nDekat)+' habis ≤45 hari':''].filter(Boolean).join(' · '),
       open:function(push){ push(kontrakDivisiView(kontrak)); } });
+    var perluCek=(all||[]).filter(function(k){ return k.perluCek && k.perluCek.alasan && k.approvalStatus==='approved'; });
+    if(perluCek.length && boleh('ubahKaryawan')) actions.push({ id:'perluCek', tone:'warn', n:perluCek.length, title:'Data karyawan perlu dicek', note:'nomor pegawai / data ganda — hilang setelah datanya diperbarui',
+      open:function(push){ push({ title:'Perlu dicek HRD', html:function(){ return perluCek.map(function(k){ return '<div class="hris-row clickable" data-pc="'+esc(k.id)+'" tabindex="0">'+avatar(k.namaLengkap)+'<div class="grow"><div class="nm">'+esc(k.namaLengkap)+(k.nomorPegawai?'<span class="id">#'+esc(k.nomorPegawai)+'</span>':'')+'<span class="pill '+(k.active===false?'neutral':'ok')+'">'+(k.active===false?'Nonaktif':'Aktif')+'</span></div><div class="sub">'+esc(k.perluCek.alasan)+'</div></div><span class="chev">›</span></div>'; }).join(''); },
+        bind:function(el){ el.querySelectorAll('[data-pc]').forEach(function(r){ function buka(){ var k=perluCek.filter(function(x){ return x.id===r.getAttribute('data-pc'); })[0]; if(k) openKaryawanEdit(k); } r.onclick=buka; r.onkeydown=function(e){ if(e.key==='Enter') buka(); }; }); } }); } });
     if(pending.length) actions.push({ id:'pending', tone:'warn', n:pending.length, title:'Pendaftar baru', note:'menunggu persetujuan HRD', open:function(){ goTab('karyawan',{kStatus:'pending'}); } });
     if(belumVal) actions.push({ id:'validasi', tone:'info', n:belumVal, title:'Cuti belum divalidasi', note:'sudah disetujui atasan', open:function(){ state.izinStatus='approved'; goTab('izin',{izinMode:'cuti'}); } });
     if(nCutiP) actions.push({ id:'cuti', tone:'', n:nCutiP+(cutiP.hasMore?'+':''), title:'Cuti belum diputuskan', note:'menunggu atasan', open:function(){ state.izinStatus='pending'; goTab('izin',{izinMode:'cuti'}); } });
@@ -925,7 +929,7 @@
     var ref={ level:hr.strukturalLevel||k.strukturalLevel||k.claimStrukturalLevel||'staff', divisi:hr.divisi||k.divisi||k.claimDivisi||'', sub:hr.subDivisi||k.subDivisi||k.claimSubDivisi||'', posisi:hr.posisi||k.posisi||k.claimPosisi||'', grade:hr.grade||'' };
     var kontak=[k.loginId?'ID '+k.loginId:'', k.phone, hr.email||k.email].filter(Boolean).map(esc).join(' · ');
     var d=openDialog({ wide:true, head:avatar(k.namaLengkap,'lg'), title:k.namaLengkap||'(tanpa nama)', sub:STATUS_PILL[s]+(kontak?' &nbsp;<span>'+kontak+'</span>':''),
-      body:(pending?'<div class="alert warn" style="margin-top:0">Pendaftaran mandiri. Posisi di bawah sudah terisi dari pilihan karyawan — periksa dan perbaiki bila perlu sebelum menyetujui.</div>':'')
+      body:(k.perluCek&&k.perluCek.alasan?'<div class="alert warn" style="margin-top:0;display:block"><b>Perlu dicek HRD:</b> '+esc(k.perluCek.alasan)+'<div class="hint" style="margin-top:4px">Periksa lalu klik <b>Simpan perubahan</b> — tanda ini hilang setelah datanya diperbarui.</div></div>':'')+(pending?'<div class="alert warn" style="margin-top:0">Pendaftaran mandiri. Posisi di bawah sudah terisi dari pilihan karyawan — periksa dan perbaiki bila perlu sebelum menyetujui.</div>':'')
         +(s==='nonaktif'&&(hr.tanggalKeluar||hr.statusTermination||hr.alasanKeluar)?'<div class="alert info" style="margin-top:0">Keluar'+(hr.tanggalKeluar?' '+fmtTgl(hr.tanggalKeluar):'')+(hr.statusTermination||hr.statusKaryawan?' · '+esc(hr.statusTermination||hr.statusKaryawan):'')+(hr.alasanKeluar?' · '+esc(hr.alasanKeluar):'')+'</div>':'')
         +'<div class="form-section"><span class="label-caps">Identitas</span><div class="field-row"><div><label>Nama lengkap</label><input id="eNm" value="'+esc(k.namaLengkap||'')+'"></div><div><label>Nomor pegawai</label><input id="eNo" value="'+esc(k.nomorPegawai||'')+'" placeholder="mis. EMP-2026-001"></div></div>'
         +'<div class="field-row"><div><label>Nomor BPJS TK</label><input id="eBpjs" value="'+esc(hr.bpjsTk||'')+'" inputmode="numeric" placeholder="Belum ada"></div><div><label>PrivyID</label><input id="ePrivy" value="'+esc(hr.privyId||'')+'" placeholder="Belum ada"></div></div></div>'
@@ -972,7 +976,9 @@
           if(!locked.eNo) prof.nomorPegawai=d.q('#eNo').value.trim();
           if(!locked.eOut) prof.outlet=d.q('#eOut').value; }
         prof.absenMode=d.q('#eAbsen').value;
+        if(k.perluCek){ prof.perluCek=null; prof.perluCekSelesai={ alasan:k.perluCek.alasan||'', pada:new Date().toISOString() }; }
         if(Object.keys(prof).length) await O.updateKaryawanProfile(k.id,prof);
+        if(k.perluCek){ k.perluCek=null; }
         if(Object.keys(hrUp).length) await O.updateKaryawanHR(k.id, hrUp);
         if(pending) await O.approveKaryawan(k.id);
         if(!pending && org.strukturalLevel==='staff' && (org.grade||'')!==(hr.grade||'')){ try{ await O.sendKaryawanNotif(k.id,'Grade Diperbarui','Grade posisi kamu diperbarui jadi: '+(org.grade||'(kosong)')+'.'); await O.sendEventEmail(k.id,'grade_changed',{nama:nm,grade:org.grade||'(kosong)'}); }catch(e){} }
