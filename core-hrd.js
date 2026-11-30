@@ -6,7 +6,7 @@
 // ============================================================
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
 import {
-  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile
+  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, signOut as fbSignOut
 } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, deleteDoc, addDoc, serverTimestamp,
@@ -31,7 +31,7 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
-const PHONE_DOMAIN = '@phone.omaopa.fun';
+const KARYAWAN_DOMAIN = '@karyawan.omaopa.fun'; // domain khusus karyawan, sengaja terpisah dari akun member
 
 // ---- helper kecil yang didup dari core-omaopa.js (stabil, jarang berubah) ----
 function normPhone(raw){
@@ -43,21 +43,21 @@ function normPhone(raw){
   else s = '62'+s;
   return s;
 }
-function phoneEmail(raw){ return normPhone(raw) + PHONE_DOMAIN; }
+function karyawanEmail(raw){ return normPhone(raw) + KARYAWAN_DOMAIN; }
 function validPin(p){ return /^\d{6}$/.test(String(p||'')); }
 async function createOrReuseAuthAccount(phone, pin, displayName){
   try{
-    const res = await createUserWithEmailAndPassword(auth, phoneEmail(phone), pin);
+    const res = await createUserWithEmailAndPassword(auth, karyawanEmail(phone), pin);
     const u = res.user;
     try{ if(displayName) await updateProfile(u,{displayName:displayName}); }catch(e){}
     return { uid:u.uid, isNew:true, user:u };
   }catch(err){
     if(err && err.code==='auth/email-already-in-use'){
       try{
-        const res2 = await signInWithEmailAndPassword(auth, phoneEmail(phone), pin);
+        const res2 = await signInWithEmailAndPassword(auth, karyawanEmail(phone), pin);
         return { uid:res2.user.uid, isNew:false, user:res2.user };
       }catch(err2){
-        throw {message:'Nomor HP ini sudah terdaftar. Kalau ini nomor kamu, masukkan PIN yang sama seperti akun kamu sebelumnya buat lanjut.'};
+        throw {message:'Nomor HP ini sudah terdaftar jadi karyawan. Kalau ini nomor kamu, masukkan PIN yang sama seperti akun karyawan kamu sebelumnya buat lanjut.'};
       }
     }
     throw err;
@@ -107,7 +107,46 @@ async function registerKaryawan(data){
 async function loginKaryawan(phone, pin){
   if(!normPhone(phone)) throw {message:'Nomor HP belum benar.'};
   if(!validPin(pin)) throw {message:'PIN harus 6 angka.'};
-  await signInWithEmailAndPassword(auth, phoneEmail(phone), pin);
+  await signInWithEmailAndPassword(auth, karyawanEmail(phone), pin);
+}
+
+// ---- HRD bikin akun karyawan langsung (gak lewat pendaftaran mandiri), approved otomatis.
+//      Pakai Firebase app kedua biar sesi login HRD yang lagi aktif gak ikut keganti.
+async function createKaryawanAccountByHRD(data){
+  if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
+  const { phone, pin, name, outlet, divisi, subDivisi, posisi, strukturalLevel, email } = data||{};
+  if(!name || name.trim().length<2) throw {message:'Isi nama lengkap dulu ya.'};
+  if(!normPhone(phone)) throw {message:'Nomor HP belum benar.'};
+  if(!validPin(pin)) throw {message:'PIN awal harus 6 angka.'};
+  if(!outlet) throw {message:'Pilih lokasi absen dulu ya.'};
+  const secondaryName='karyawanAdminCreate';
+  const secondaryApp = getApps().find(a=>a.name===secondaryName) || initializeApp(firebaseConfig, secondaryName);
+  const secondaryAuth = getAuth(secondaryApp);
+  let newUser;
+  try{
+    const res = await createUserWithEmailAndPassword(secondaryAuth, karyawanEmail(phone), pin);
+    newUser = res.user;
+    try{ if(name) await updateProfile(newUser, {displayName:name.trim()}); }catch(e){}
+  }catch(err){
+    try{ await fbSignOut(secondaryAuth); }catch(e){}
+    if(err && err.code==='auth/email-already-in-use') throw {message:'Nomor HP ini sudah punya akun karyawan.'};
+    throw err;
+  }
+  const uid=newUser.uid;
+  try{
+    await setDoc(doc(db,'karyawan',uid), {
+      namaLengkap:name.trim(), phone:normPhone(phone), outlet:outlet, shift:'', fotoProfil:'',
+      divisi:(divisi||'').trim(), subDivisi:(subDivisi||'').trim(), posisi:(posisi||'').trim(), strukturalLevel:(strukturalLevel||'staff').trim(),
+      approvalStatus:'approved', approvedBy:(auth.currentUser&&auth.currentUser.uid)||'', approvedAt:serverTimestamp(),
+      active:true, registeredAt:serverTimestamp(), updatedAt:serverTimestamp()
+    });
+    const hrPatch={ divisi:(divisi||'').trim(), subDivisi:(subDivisi||'').trim(), posisi:(posisi||'').trim(), strukturalLevel:(strukturalLevel||'staff').trim(), updatedAt:serverTimestamp() };
+    if((email||'').trim()) hrPatch.email=email.trim();
+    await setDoc(doc(db,'karyawanHR',uid), hrPatch, {merge:true});
+  }finally{
+    try{ await fbSignOut(secondaryAuth); }catch(e){}
+  }
+  return { uid:uid };
 }
 
 async function getKaryawanProfile(){
@@ -158,9 +197,10 @@ async function getKaryawanHRProfile(){
   }catch(e){ return {}; }
 }
 
-function computeOrgLabel(h){
+function computeOrgLabel(h, outlet){
   h=h||{}; const lvl=h.strukturalLevel||'staff';
   if(lvl==='gm') return 'General Manager';
+  if(lvl==='kepalaOutlet') return 'Kepala Outlet'+(outlet?(' — '+outlet):'');
   if(lvl==='manajer') return 'Manajer'+(h.divisi?(' '+h.divisi):'');
   if(lvl==='spv') return 'SPV'+(h.subDivisi?(' '+h.subDivisi):'');
   var base=h.posisi||'';
@@ -232,7 +272,7 @@ async function listKaryawanHR(opts){
         posisi:h.posisi||'', divisi:h.divisi||'', subDivisi:h.subDivisi||'', strukturalLevel:h.strukturalLevel||'', grade:h.grade||'',
         kontrakJenis:h.kontrakJenis||'', kontrakMulai:h.kontrakMulai||'', kontrakSelesai:h.kontrakSelesai||'',
         dob:h.dob||'', alamat:h.alamat||'', noKtp:h.noKtp||'', kontakDaruratNama:h.kontakDaruratNama||'', kontakDaruratHp:h.kontakDaruratHp||'', email:h.email||'', customFields:h.customFields||{} };
-      item.orgLabel = computeOrgLabel(h);
+      item.orgLabel = computeOrgLabel(h, b.outlet);
       arr.push(item);
     }
     const lastDoc = basicSnap.docs.length ? basicSnap.docs[basicSnap.docs.length-1] : null;
@@ -314,10 +354,12 @@ async function submitCuti(data){
   if(!tanggalMulai || !tanggalSelesai) throw {message:'Isi tanggal mulai & selesai.'};
   const hrSnap = await getDoc(doc(db,'karyawanHR',auth.currentUser.uid));
   const hr = hrSnap.exists() ? hrSnap.data() : {};
+  let outlet='';
+  try{ const kwSnap=await getDoc(doc(db,'karyawan',auth.currentUser.uid)); if(kwSnap.exists()) outlet=kwSnap.data().outlet||''; }catch(e){}
   await addDoc(collection(db,'cuti'), {
     karyawanUid: auth.currentUser.uid,
     jenisCuti: jenisCuti, tanggalMulai: tanggalMulai, tanggalSelesai: tanggalSelesai, alasan:(alasan||'').trim(),
-    divisi: hr.divisi||'', subDivisi: hr.subDivisi||'',
+    divisi: hr.divisi||'', subDivisi: hr.subDivisi||'', outlet: outlet,
     status:'pending', createdAt: serverTimestamp()
   });
 }
@@ -360,6 +402,7 @@ async function listCutiToApprove(){
   try{
     let q;
     if(scope.strukturalLevel==='gm') q=collection(db,'cuti');
+    else if(scope.strukturalLevel==='kepalaOutlet') q=query(collection(db,'cuti'), where('outlet','==',scope.outlet));
     else if(scope.strukturalLevel==='manajer') q=query(collection(db,'cuti'), where('divisi','==',scope.divisi));
     else q=query(collection(db,'cuti'), where('divisi','==',scope.divisi), where('subDivisi','==',scope.subDivisi));
     const snap=await getDocs(q); const arr=[];
@@ -521,7 +564,7 @@ async function recordAttendance(outlet, type, lat, lng, akurasi, jarak, photoPat
             const hr = hrSnap.exists() ? hrSnap.data() : {};
             await addDoc(collection(db,'lembur'), {
               karyawanUid:auth.currentUser.uid, tanggal:tglHariIni, jamKeluarAktual:jamKeluarAktual, jamSelesaiJadwal:jd.jamSelesai,
-              durasiLemburMenit:durasiMenit, divisi:hr.divisi||'', subDivisi:hr.subDivisi||'',
+              durasiLemburMenit:durasiMenit, divisi:hr.divisi||'', subDivisi:hr.subDivisi||'', outlet:outlet||'',
               status:'pending', createdAt:serverTimestamp()
             });
           }
@@ -629,7 +672,12 @@ async function listWfaLaporanHRD(opts){
 async function getMyOrgScope(){
   if(!auth.currentUser) return null;
   try{ const snap=await getDoc(doc(db,'karyawanHR',auth.currentUser.uid)); if(!snap.exists()) return null;
-    const x=snap.data(); return { strukturalLevel:x.strukturalLevel||'staff', divisi:x.divisi||'', subDivisi:x.subDivisi||'' };
+    const x=snap.data(); const lvl=x.strukturalLevel||'staff';
+    let outlet='';
+    if(lvl==='kepalaOutlet'){
+      try{ const kw=await getDoc(doc(db,'karyawan',auth.currentUser.uid)); if(kw.exists()) outlet=kw.data().outlet||''; }catch(e){}
+    }
+    return { strukturalLevel:lvl, divisi:x.divisi||'', subDivisi:x.subDivisi||'', outlet:outlet };
   }catch(e){ return null; }
 }
 
@@ -640,6 +688,7 @@ async function listTeamKaryawan(){
   try{
     let q;
     if(scope.strukturalLevel==='gm') q=collection(db,'karyawan');
+    else if(scope.strukturalLevel==='kepalaOutlet') q=query(collection(db,'karyawan'), where('outlet','==',scope.outlet));
     else if(scope.strukturalLevel==='manajer') q=query(collection(db,'karyawan'), where('divisi','==',scope.divisi));
     else q=query(collection(db,'karyawan'), where('divisi','==',scope.divisi), where('subDivisi','==',scope.subDivisi));
     const snap=await getDocs(q); const arr=[];
@@ -647,7 +696,7 @@ async function listTeamKaryawan(){
       if(x.approvalStatus!=='approved') return;
       if(d.id===myUid) return; // jangan tampilin diri sendiri
       const lvl=x.strukturalLevel||'staff';
-      if(lvl==='manajer' || lvl==='gm') return; // jam kerja fleksibel, gak perlu dijadwalin
+      if(lvl==='manajer' || lvl==='gm' || lvl==='kepalaOutlet') return; // jam kerja fleksibel, gak perlu dijadwalin
       arr.push({ uid:d.id, namaLengkap:x.namaLengkap||'', divisi:x.divisi||'', subDivisi:x.subDivisi||'', posisi:x.posisi||'', strukturalLevel:lvl });
     });
     arr.sort((a,b)=>(a.namaLengkap||'').localeCompare(b.namaLengkap||''));
@@ -661,10 +710,15 @@ async function listTeamKaryawanPaged(opts){
   opts=opts||{};
   const myUid = auth.currentUser ? auth.currentUser.uid : null;
   try{
-    let constraints=[orderBy('subDivisi'), orderBy('namaLengkap')];
-    if(scope.strukturalLevel==='manajer') constraints.unshift(where('divisi','==',scope.divisi));
-    else if(scope.strukturalLevel==='spv'){ constraints.unshift(where('subDivisi','==',scope.subDivisi)); constraints.unshift(where('divisi','==',scope.divisi)); }
-    if(opts.subDivisi) constraints.push(where('subDivisi','==',opts.subDivisi));
+    let constraints;
+    if(scope.strukturalLevel==='kepalaOutlet'){
+      constraints=[where('outlet','==',scope.outlet), orderBy('namaLengkap')];
+    } else {
+      constraints=[orderBy('subDivisi'), orderBy('namaLengkap')];
+      if(scope.strukturalLevel==='manajer') constraints.unshift(where('divisi','==',scope.divisi));
+      else if(scope.strukturalLevel==='spv'){ constraints.unshift(where('subDivisi','==',scope.subDivisi)); constraints.unshift(where('divisi','==',scope.divisi)); }
+      if(opts.subDivisi) constraints.push(where('subDivisi','==',opts.subDivisi));
+    }
     if(opts.cursor) constraints.push(startAfter(opts.cursor));
     constraints.push(limit(10));
     const snap=await getDocs(query(collection(db,'karyawan'), ...constraints));
@@ -673,7 +727,7 @@ async function listTeamKaryawanPaged(opts){
       if(x.approvalStatus!=='approved') return;
       if(d.id===myUid) return;
       const lvl=x.strukturalLevel||'staff';
-      if(lvl==='manajer' || lvl==='gm') return;
+      if(lvl==='manajer' || lvl==='gm' || lvl==='kepalaOutlet') return;
       arr.push({ uid:d.id, namaLengkap:x.namaLengkap||'', divisi:x.divisi||'', subDivisi:x.subDivisi||'', posisi:x.posisi||'', strukturalLevel:lvl });
     });
     const lastDoc = snap.docs.length ? snap.docs[snap.docs.length-1] : null;
@@ -746,7 +800,7 @@ async function saveJadwal(karyawanUid, tanggal, jamMulai, jamSelesai){
   const id=karyawanUid+'_'+tanggal;
   await setDoc(doc(db,'jadwal',id), {
     karyawanUid:karyawanUid, tanggal:tanggal, jamMulai:jamMulai, jamSelesai:jamSelesai,
-    divisi:kw.divisi||'', subDivisi:kw.subDivisi||'',
+    divisi:kw.divisi||'', subDivisi:kw.subDivisi||'', outlet:kw.outlet||'',
     createdBy:auth.currentUser.uid, createdAt:serverTimestamp()
   }, {merge:true});
 }
@@ -789,7 +843,8 @@ async function listJadwalSummary(fromDate, toDate){
   if(!scope || scope.strukturalLevel==='staff') return [];
   try{
     let constraints=[where('tanggal','>=',fromDate), where('tanggal','<=',toDate)];
-    if(scope.strukturalLevel==='manajer') constraints.unshift(where('divisi','==',scope.divisi));
+    if(scope.strukturalLevel==='kepalaOutlet') constraints.unshift(where('outlet','==',scope.outlet));
+    else if(scope.strukturalLevel==='manajer') constraints.unshift(where('divisi','==',scope.divisi));
     else if(scope.strukturalLevel==='spv'){ constraints.unshift(where('subDivisi','==',scope.subDivisi)); constraints.unshift(where('divisi','==',scope.divisi)); }
     const snap = await getDocs(query(collection(db,'jadwal'), ...constraints));
     const arr=[];
@@ -820,6 +875,7 @@ async function listLemburToApprove(){
   try{
     let q;
     if(scope.strukturalLevel==='gm') q=collection(db,'lembur');
+    else if(scope.strukturalLevel==='kepalaOutlet') q=query(collection(db,'lembur'), where('outlet','==',scope.outlet));
     else if(scope.strukturalLevel==='manajer') q=query(collection(db,'lembur'), where('divisi','==',scope.divisi));
     else q=query(collection(db,'lembur'), where('divisi','==',scope.divisi), where('subDivisi','==',scope.subDivisi));
     const snap=await getDocs(q); const arr=[];
@@ -881,9 +937,172 @@ async function validateLemburHRD(id){
   await setDoc(doc(db,'lembur',id), { validatedByHRD:true, validatedBy:(auth.currentUser&&auth.currentUser.uid)||'', validatedAt:serverTimestamp() }, {merge:true});
 }
 
+// ============================================================
+//  PAYROLL (gaji pokok + kehadiran + lembur + bonus/komponen custom)
+//  Satu dokumen per karyawan per periode (format periode: "YYYY-MM"), id = `${uid}_${periode}`.
+//  Draft bisa digenerate ulang & diedit manual (gajiPokok/bonus/komponen custom) sampai di-"finalisasi" HRD.
+// ============================================================
+function periodeRange(periode){
+  const parts=String(periode||'').split('-'); const y=Number(parts[0]), m=Number(parts[1]);
+  if(!y || !m) return null;
+  const start=new Date(y, m-1, 1, 0,0,0,0);
+  const end=new Date(y, m, 0, 23,59,59,999);
+  return { start, end };
+}
+
+async function getPayrollConfig(){
+  const def={ lemburRatePerJam:0, potonganAlphaPerHari:0 };
+  try{ const snap=await getDoc(doc(db,'settings','payrollConfig')); return snap.exists() ? Object.assign({}, def, snap.data()) : def; }catch(e){ return def; }
+}
+
+async function savePayrollConfig(cfg){
+  if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
+  await setDoc(doc(db,'settings','payrollConfig'), {
+    lemburRatePerJam: Number((cfg||{}).lemburRatePerJam)||0,
+    potonganAlphaPerHari: Number((cfg||{}).potonganAlphaPerHari)||0,
+    updatedAt: serverTimestamp()
+  }, {merge:true});
+}
+
+async function listPayrollComponents(){
+  try{ const snap=await getDoc(doc(db,'settings','payrollComponents')); return snap.exists() ? (snap.data().list||[]) : []; }catch(e){ return []; }
+}
+
+async function savePayrollComponents(list){
+  if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
+  await setDoc(doc(db,'settings','payrollComponents'), { list:(list||[]).filter(Boolean), updatedAt:serverTimestamp() }, {merge:true});
+}
+
+async function setGajiPokok(uid, nominal){
+  if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
+  if(!uid) throw {message:'ID kosong.'};
+  await setDoc(doc(db,'karyawanHR',uid), { gajiPokok:Number(nominal)||0, updatedAt:serverTimestamp() }, {merge:true});
+}
+
+function computePayrollTotal(p){
+  p=p||{};
+  const tambahan=(p.komponenTambahan||[]).reduce(function(s,k){ return s+(Number(k.nominal)||0); },0);
+  const potongan=(p.komponenPotongan||[]).reduce(function(s,k){ return s+(Number(k.nominal)||0); },0);
+  return (Number(p.gajiPokok)||0) + (Number(p.lemburNominal)||0) + (Number(p.bonus)||0) + tambahan - (Number(p.potonganAbsen)||0) - potongan;
+}
+
+async function generatePayrollDraft(periode){
+  if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
+  const range=periodeRange(periode); if(!range) throw {message:'Format periode harus YYYY-MM, misal 2026-11.'};
+  const fromStr=range.start.toISOString().slice(0,10), toStr=range.end.toISOString().slice(0,10);
+  const cfg=await getPayrollConfig();
+  const kwSnap=await getDocs(query(collection(db,'karyawan'), where('approvalStatus','==','approved')));
+  let ok=0, skip=0;
+  for(const d of kwSnap.docs){
+    const uid=d.id; const kw=d.data()||{};
+    if(kw.active===false){ skip++; continue; }
+    const id=uid+'_'+periode;
+    let existing=null; try{ const eSnap=await getDoc(doc(db,'payroll',id)); existing = eSnap.exists() ? eSnap.data() : null; }catch(e){}
+    if(existing && existing.status==='final'){ skip++; continue; } // udah final, jangan ditimpa
+
+    let hr={}; try{ const hSnap=await getDoc(doc(db,'karyawanHR',uid)); if(hSnap.exists()) hr=hSnap.data(); }catch(e){}
+
+    let hariKerja=0, hariHadir=0;
+    try{
+      const jSnap=await getDocs(query(collection(db,'jadwal'), where('karyawanUid','==',uid), where('tanggal','>=',fromStr), where('tanggal','<=',toStr)));
+      hariKerja=jSnap.size;
+    }catch(e){}
+    try{
+      const aSnap=await getDocs(query(collection(db,'attendance'), where('karyawanUid','==',uid), where('type','==','masuk'), where('createdAt','>=',range.start), where('createdAt','<=',range.end)));
+      const days=new Set();
+      aSnap.forEach(function(ad){ const x=ad.data(); const t=(x.createdAt && x.createdAt.toDate) ? x.createdAt.toDate() : null; if(t) days.add(t.toISOString().slice(0,10)); });
+      hariHadir=days.size;
+    }catch(e){}
+    const hariAlpha=Math.max(0, hariKerja-hariHadir);
+    const potonganAbsen=hariAlpha*(cfg.potonganAlphaPerHari||0);
+
+    let lemburMenit=0;
+    try{
+      const lSnap=await getDocs(query(collection(db,'lembur'), where('karyawanUid','==',uid), where('status','==','approved'), where('tanggal','>=',fromStr), where('tanggal','<=',toStr)));
+      lSnap.forEach(function(ld){ lemburMenit += (ld.data().durasiLemburMenit||0); });
+    }catch(e){}
+    const lemburNominal=Math.round((lemburMenit/60)*(cfg.lemburRatePerJam||0));
+
+    const payload={
+      karyawanUid:uid, periode:periode,
+      gajiPokok: existing && typeof existing.gajiPokok==='number' ? existing.gajiPokok : (hr.gajiPokok||0),
+      hariKerja:hariKerja, hariHadir:hariHadir, hariAlpha:hariAlpha, potonganAbsen:potonganAbsen,
+      lemburMenit:lemburMenit, lemburNominal:lemburNominal,
+      bonus: existing ? (existing.bonus||0) : 0,
+      komponenTambahan: existing ? (existing.komponenTambahan||[]) : [],
+      komponenPotongan: existing ? (existing.komponenPotongan||[]) : [],
+      catatan: existing ? (existing.catatan||'') : '',
+      status:'draft',
+      updatedAt: serverTimestamp()
+    };
+    payload.totalGaji = computePayrollTotal(payload);
+    if(!existing) payload.createdAt=serverTimestamp();
+    try{ await setDoc(doc(db,'payroll',id), payload, {merge:true}); ok++; }catch(e){ skip++; }
+  }
+  return { ok:ok, skip:skip };
+}
+
+async function listPayrollHRD(periode){
+  if(!(await isHRD())) return [];
+  if(!periode) return [];
+  try{
+    const snap=await getDocs(query(collection(db,'payroll'), where('periode','==',periode)));
+    const arr=[];
+    for(const d of snap.docs){
+      const x=d.data(); let nama='(tidak ditemukan)', outlet='';
+      try{ const kw=await getDoc(doc(db,'karyawan',x.karyawanUid)); if(kw.exists()){ nama=kw.data().namaLengkap||nama; outlet=kw.data().outlet||''; } }catch(e){}
+      arr.push(Object.assign({ id:d.id, namaKaryawan:nama, outlet:outlet }, x));
+    }
+    arr.sort(function(a,b){ return (a.namaKaryawan||'').localeCompare(b.namaKaryawan||''); });
+    return arr;
+  }catch(e){ return []; }
+}
+
+async function updatePayrollItem(uid, periode, patch){
+  if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
+  if(!uid || !periode) throw {message:'Data gak lengkap.'};
+  const id=uid+'_'+periode;
+  const snap=await getDoc(doc(db,'payroll',id));
+  if(!snap.exists()) throw {message:'Data payroll belum di-generate buat periode ini.'};
+  const cur=snap.data();
+  if(cur.status==='final') throw {message:'Slip ini udah final, gak bisa diedit lagi.'};
+  const allowed=['gajiPokok','bonus','komponenTambahan','komponenPotongan','potonganAbsen','lemburNominal','catatan'];
+  const clean={}; Object.keys(patch||{}).forEach(function(k){ if(allowed.indexOf(k)>=0) clean[k]=patch[k]; });
+  const merged=Object.assign({}, cur, clean);
+  clean.totalGaji=computePayrollTotal(merged);
+  clean.updatedAt=serverTimestamp();
+  await setDoc(doc(db,'payroll',id), clean, {merge:true});
+}
+
+async function finalizePayroll(periode){
+  if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
+  if(!periode) throw {message:'Periode kosong.'};
+  const snap=await getDocs(query(collection(db,'payroll'), where('periode','==',periode), where('status','==','draft')));
+  let count=0;
+  for(const d of snap.docs){
+    try{
+      await setDoc(doc(db,'payroll',d.id), { status:'final', finalizedAt:serverTimestamp(), finalizedBy:(auth.currentUser&&auth.currentUser.uid)||'' }, {merge:true});
+      const x=d.data();
+      try{ await sendKaryawanNotif(x.karyawanUid, 'Slip Gaji Tersedia', 'Slip gaji periode '+periode+' kamu udah tersedia, cek di halaman Profil Karyawan → Slip Gaji.'); }catch(e){}
+      count++;
+    }catch(e){}
+  }
+  return count;
+}
+
+async function listMyPayslips(){
+  if(!auth.currentUser) return [];
+  try{
+    const snap=await getDocs(query(collection(db,'payroll'), where('karyawanUid','==',auth.currentUser.uid), where('status','==','final')));
+    const arr=[]; snap.forEach(function(d){ arr.push(Object.assign({id:d.id}, d.data())); });
+    arr.sort(function(a,b){ return (b.periode||'').localeCompare(a.periode||''); });
+    return arr;
+  }catch(e){ return []; }
+}
+
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
-  registerKaryawan, loginKaryawan, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
+  registerKaryawan, loginKaryawan, createKaryawanAccountByHRD, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
   getKaryawanHRProfile, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, getManajerEmailForDivisi,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
@@ -896,5 +1115,7 @@ Object.assign(window.OmaOpa, {
   getMyOrgScope, listTeamKaryawan, listTeamKaryawanPaged, generateDummyKaryawan, deleteAllDummyKaryawan,
   saveJadwal, deleteJadwal, deleteJadwalByDateShift, getPriorDayJadwal, listJadwalSummary, listJadwalForKaryawan, listMyJadwal,
   listLemburToApprove, approveLembur, rejectLembur, listMyLembur, listLemburHRD, validateLemburHRD,
+  getPayrollConfig, savePayrollConfig, listPayrollComponents, savePayrollComponents, setGajiPokok,
+  generatePayrollDraft, listPayrollHRD, updatePayrollItem, finalizePayroll, listMyPayslips,
 });
 console.log('core-hrd.js dimuat, fungsi HRD siap.');

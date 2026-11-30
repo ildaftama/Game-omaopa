@@ -1,0 +1,132 @@
+/* ============================================================
+   Oma Opa Cakery — HRIS shared theme
+   Sama palet & tipografi dengan game-omaopa/forecast (sage green/cream,
+   DM Sans + Manrope). Dipakai bareng oleh hrd.html & karyawan.html.
+   ============================================================ */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root{
+  --bg:#f7f5ef; --paper:#fffefb; --ink:#292d27; --sub:#6d7268; --line:#e3e5da;
+  --green:#395745; --green-d:#284434; --green-light:#e9eee6;
+  --orange:#b25d38; --red:#9e402d; --red-light:#fbeae6; --purple:#76658d; --cream:#eee9dc;
+  --font:'DM Sans',system-ui,sans-serif; --font-head:Manrope,system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--font)}
+button,input,select,textarea{font:inherit}
+button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ab7855;outline-offset:2px}
+a{color:var(--green);text-decoration:none}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:var(--font-head)}
+h2{font-size:19px;letter-spacing:-.4px;font-weight:700}
+h3{font-size:15px;font-weight:700}
+button[disabled]{opacity:.5;cursor:default}
+
+/* ---- shell / topbar ---- */
+.hris-shell{min-height:100vh;padding-bottom:40px}
+.hris-topbar{height:72px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:var(--paper);position:sticky;top:0;z-index:40;gap:12px}
+.hris-brand{display:flex;align-items:center;gap:11px;font-size:19px;font-weight:700;letter-spacing:-.5px;color:var(--green);line-height:1.1;text-decoration:none}
+.hris-brand-logo{width:38px;height:38px;border-radius:9px;object-fit:cover;flex-shrink:0;background:#fff}
+.hris-brand small{display:block;font-size:9px;letter-spacing:1.6px;margin-top:3px;font-weight:600;color:var(--sub)}
+@media(max-width:600px){.hris-brand-logo{width:30px;height:30px}}
+.hris-badge{font-size:10px;font-weight:700;letter-spacing:.4px;background:var(--green-light);color:var(--green);padding:3px 9px;border-radius:999px;white-space:nowrap}
+.hris-header-right{display:flex;gap:8px;align-items:center;flex-shrink:0}
+
+.hris-main{max-width:1100px;margin:0 auto;padding:22px 16px 10px}
+.hris-main.wide{max-width:1400px}
+
+/* ---- buttons ---- */
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:9px;padding:10px 15px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;color:var(--ink)}
+.btn:hover{background:var(--green-light)}
+.btn.primary{background:var(--green);color:#fff;border-color:var(--green)}
+.btn.primary:hover{background:var(--green-d)}
+.btn.quiet{background:transparent;border-color:transparent}
+.btn.danger{background:var(--red-light);color:var(--red);border-color:#f0d3cb}
+.btn.danger:hover{background:#f6ddd4}
+.btn.block{width:100%}
+.btn.sm{padding:6px 11px;font-size:12px;min-height:32px}
+.btn.icon{width:36px;height:36px;padding:0;border-radius:50%}
+
+/* ---- cards ---- */
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card + .card{margin-top:14px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.card-head h3{font-size:15px}
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.muted{color:var(--sub);font-weight:500;font-size:13px}
+.eyebrow{font-size:10px;letter-spacing:1.6px;font-weight:700;color:var(--green);text-transform:uppercase}
+
+/* ---- forms ---- */
+label{display:block;font-size:12px;color:var(--sub);font-weight:600;margin:12px 0 5px}
+label:first-child{margin-top:0}
+input,select,textarea{display:block;width:100%;border:1px solid var(--line);padding:11px 12px;border-radius:8px;background:var(--paper);color:var(--ink);font-size:14px;min-height:42px}
+input:focus,select:focus,textarea:focus{outline:2px solid #9cae91;outline-offset:1px}
+input[data-pin]{font-family:monospace;letter-spacing:3px;font-weight:700}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.field-row{grid-template-columns:1fr}}
+
+/* ---- tags / badges / status ---- */
+.tag{display:inline-block;border-radius:5px;padding:3px 8px;font-size:11px;font-weight:600}
+.tag.pending{background:#f8eee0;color:#885826}
+.tag.approved,.tag.final{background:var(--green-light);color:var(--green)}
+.tag.rejected,.tag.alert{background:var(--red-light);color:var(--red)}
+.tag.off{background:#f0f1eb;color:var(--sub)}
+
+/* ---- tabs ---- */
+.hris-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px;overflow-x:auto;scrollbar-width:none}
+.hris-tabs::-webkit-scrollbar{display:none}
+.hris-tab{background:none;border:0;border-bottom:3px solid transparent;padding:11px 14px;font-weight:600;color:var(--sub);font-size:13px;white-space:nowrap;flex-shrink:0}
+.hris-tab.active{border-color:var(--green);color:var(--green)}
+.hris-tab .count{display:inline-block;background:var(--green-light);border-radius:20px;padding:1px 7px;font-size:11px;margin-left:5px}
+
+/* ---- rows / lists ---- */
+.hris-row{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
+.hris-row:first-child{border-top:none}
+.hris-row .grow{flex:1;min-width:0}
+.hris-row .nm{font-weight:700}
+.hris-row .sub{font-size:12px;color:var(--sub);margin-top:2px}
+.hris-row-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;width:100%}
+
+/* ---- tables ---- */
+.hris-table-wrap{overflow-x:auto}
+.hris-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px;min-width:560px}
+.hris-table th,.hris-table td{padding:10px 12px;border-bottom:1px solid var(--line)}
+.hris-table th{color:var(--sub);font-weight:600;font-size:11px;letter-spacing:.3px;text-transform:uppercase}
+.hris-table tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:none}
+
+/* ---- alerts / toast ---- */
+.alert{border-radius:10px;padding:12px 14px;font-size:13px;margin-top:12px}
+.alert.ok{background:var(--green-light);color:var(--green-d)}
+.alert.bad{background:var(--red-light);color:var(--red)}
+.alert.warn{background:#f8eee0;color:#885826}
+.hris-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);max-width:90vw;z-index:2000;background:var(--green);color:#fff;padding:12px 20px;border-radius:8px;box-shadow:0 5px 25px rgba(27,48,33,.2);font-size:13px}
+
+/* ---- gate / login ---- */
+.hris-gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.hris-gate-inline{min-height:50vh;display:flex;align-items:center;justify-content:center;padding:20px 0}
+.hris-login-card{max-width:380px;width:100%;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:30px 26px;text-align:center}
+.hris-login-card .hris-brand{justify-content:center;margin-bottom:6px}
+.hris-login-card p{color:var(--sub);font-size:13px;margin-top:4px}
+
+/* ---- dialogs ---- */
+.hris-backdrop{position:fixed;inset:0;background:rgba(23,37,22,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px}
+.hris-dialog{background:var(--paper);border-radius:14px;padding:22px;max-width:420px;width:100%;max-height:88vh;overflow:auto;box-shadow:0 20px 70px rgba(21,33,17,.2)}
+.hris-dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:12px}
+
+/* ---- misc ---- */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+[hidden]{display:none!important}
+.hris-toggle-head{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
+.hris-stat{padding:14px 15px;background:var(--green-light);border-radius:10px}
+.hris-stat strong{display:block;font-size:22px;font-family:var(--font-head);margin-top:4px}
+.hris-stat small{color:var(--sub);font-size:11px}
+.hris-stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+
+@media(max-width:650px){
+  .hris-topbar{height:62px;padding:0 14px}
+  .hris-brand{font-size:16px}
+  .hris-main{padding:16px 12px 10px}
+  .card{padding:14px}
+}
