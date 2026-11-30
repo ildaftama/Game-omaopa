@@ -11,7 +11,13 @@ const db = admin.firestore();
 const bucket = () => admin.storage().bucket();
 setGlobalOptions({ region: 'asia-southeast2', memory: '1GiB', timeoutSeconds: 60, maxInstances: 10 });
 
-const RADIUS_ABSEN = 75;              // meter, sama dengan aturan lama di halaman Tim
+const RADIUS_ABSEN = 75;              // meter, cadangan bila pengaturan belum ada
+// radius absen: per lokasi (outlets.radiusM) → bawaan di settings/absen.radiusBawaan → 75 m
+async function radiusUntuk(o) {
+  const r = Number(o && o.radiusM); if (r >= 5 && r <= 2000) return r;
+  try { const s = await db.doc('settings/absen').get(); const v = Number(s.exists && s.get('radiusBawaan')); if (v >= 5 && v <= 2000) return v; } catch (e) { /* pakai cadangan */ }
+  return RADIUS_ABSEN;
+}
 const RADIUS_DEKAT_BEBAS = 150;       // absen bebas lokasi: outlet terdekat dicatat bila ≤ 150 m
 const MASTER_PHONE = '6287820498399';
 
@@ -627,13 +633,13 @@ exports.absenWajah = onCall(async (req) => {
   const lat = typeof d.lat === 'number' ? d.lat : null, lng = typeof d.lng === 'number' ? d.lng : null;
   const bebas = bebasLokasi(kw, hr);
   const outs = (await db.collection('outlets').get()).docs.map((x) => x.data()).filter((o) => o.active !== false && typeof o.lat === 'number' && typeof o.lng === 'number');
-  let outlet = kw.outlet || '', jarakM = null;
+  let outlet = kw.outlet || '', jarakM = null, radiusMaks = null;
   if (!bebas) {
     const o = outs.find((x) => norm(x.name) === norm(kw.outlet));
     if (!o) throw new HttpsError('failed-precondition', 'Titik lokasi ' + (kw.outlet || '(belum diatur)') + ' belum diatur. Minta HRD melengkapinya.');
     if (lat == null) throw new HttpsError('failed-precondition', 'Lokasi GPS belum terbaca. Nyalakan GPS dan izinkan akses lokasi.');
-    jarakM = haversine(lat, lng, o.lat, o.lng);
-    if (jarakM > RADIUS_ABSEN) return { ok: false, alasan: 'di_luar_radius', jarak: Math.round(jarakM), outlet: kw.outlet, maks: RADIUS_ABSEN };
+    jarakM = haversine(lat, lng, o.lat, o.lng); radiusMaks = await radiusUntuk(o);
+    if (jarakM > radiusMaks) return { ok: false, alasan: 'di_luar_radius', jarak: Math.round(jarakM), outlet: kw.outlet, maks: radiusMaks };
   } else if (lat != null) {
     let best = null; outs.filter((x) => x.hrisAbsen !== false).forEach((x) => { const j = haversine(lat, lng, x.lat, x.lng); if (j != null && (!best || j < best.j)) best = { n: String(x.name).replace(/^Oma Opa Cakery\s*/i, ''), j }; });
     if (best) { jarakM = best.j; if (best.j <= RADIUS_DEKAT_BEBAS) outlet = best.n; }
@@ -646,7 +652,7 @@ exports.absenWajah = onCall(async (req) => {
   await db.collection('attendance').add({
     karyawanUid: uid, outlet, type, mode: bebas ? 'bebas' : 'normal',
     lokasi: { lat, lng, akurasi: typeof d.akurasi === 'number' ? d.akurasi : null },
-    jarak: jarakM == null ? null : Math.round(jarakM), photoPath, faceCheckFailed: false,
+    jarak: jarakM == null ? null : Math.round(jarakM), radiusMaks, photoPath, faceCheckFailed: false,
     wajah, kedip: d.kedip === true, diverifikasiServer: true,
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
   });

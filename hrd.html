@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=19">
 <link rel="stylesheet" href="hrd-chat.css?v=2">
-<link rel="stylesheet" href="hrd-layout.css?v=2">
+<link rel="stylesheet" href="hrd-layout.css?v=3">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -27,8 +27,8 @@
 <div class="hris-toast" id="toast" role="status" hidden></div>
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
-<script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=35"></script>
+<script type="module" src="core-omaopa.js?v=184"></script>
+<script type="module" src="core-hrd.js?v=36"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=2"></script>
 <script>
@@ -689,7 +689,7 @@
     absen.slice().sort(function(a,b){ return a.ts-b.ts; }).forEach(function(a){ if(!a.karyawanUid) return; var p=person(a.karyawanUid);
       (p.semua=p.semua||[]).push(a);
       if(a.type==='masuk'){ if(!p.masuk) p.masuk=a; } else if(a.type==='keluar') p.keluar=a;
-      if(a.faceCheckFailed) p.cek=true; if(a.wajah && a.wajah.status==='tidak_cocok') p.wajahTidakCocok=true; if(a.wajah && a.wajah.status==='belum_terdaftar') p.wajahBelum=true; if(a.mode==='wfa') p.wfa=true; else if(a.mode==='bebas') p.bebas=true; else if(a.jarak!=null && a.jarak>RADIUS_ABSEN) p.jauh=true; });
+      if(a.faceCheckFailed) p.cek=true; if(a.wajah && a.wajah.status==='tidak_cocok') p.wajahTidakCocok=true; if(a.wajah && a.wajah.status==='belum_terdaftar') p.wajahBelum=true; if(a.mode==='wfa') p.wfa=true; else if(a.mode==='bebas') p.bebas=true; else if(a.jarak!=null && a.jarak>(a.radiusMaks||RADIUS_ABSEN)) p.jauh=true; });
     jadwal.forEach(function(j){ if(j.karyawanUid) person(j.karyawanUid); });
     var now=new Date(), nowMin=now.getHours()*60+now.getMinutes();
     var list=Object.keys(orang).map(function(u){ var p=orang[u];
@@ -740,7 +740,7 @@
       {id:'tidak', n:tidak.length, title:'Tidak hadir', note:'terjadwal tapi tidak absen masuk', tone:'bad', items:tidak},
       {id:'belum', n:belumMulai.length, title:'Belum mulai', note:'jadwalnya belum tiba', tone:'', items:belumMulai},
       {id:'izin', n:izinJadwal.length, title:'Cuti, sakit, izin', note:'tercatat di sheet jadwal', tone:'info', items:izinJadwal.map(function(j){ var p=person(j.karyawanUid); p.ketJadwal=j.keterangan; return p; })},
-      {id:'dicek', n:dicek.length, title:'Perlu dicek', note:'wajah tidak cocok atau absen di luar radius '+RADIUS_ABSEN+' m', tone:'warn', items:dicek}
+      {id:'dicek', n:dicek.length, title:'Perlu dicek', note:'wajah tidak cocok atau absen di luar radius lokasi', tone:'warn', items:dicek}
     ].filter(function(g){ return g.n>0 || g.id==='hadir'; });
     var main=mountDrill(document.getElementById('aMain'), { title:'Kehadiran',
       html:function(){ if(!list.length) return empty('clock','Belum ada absensi','Tidak ada absen masuk maupun jadwal pada '+fmtTgl(tanggal)+'.');
@@ -965,7 +965,7 @@
         +'<div class="form-section"><span class="label-caps">Identitas</span><div class="field-row"><div><label>Nama lengkap</label><input id="eNm" value="'+esc(k.namaLengkap||'')+'"></div><div><label>Nomor pegawai</label><input id="eNo" value="'+esc(k.nomorPegawai||'')+'" placeholder="mis. EMP-2026-001"></div></div>'
         +'<div class="field-row"><div><label>Nomor BPJS TK</label><input id="eBpjs" value="'+esc(hr.bpjsTk||'')+'" inputmode="numeric" placeholder="Belum ada"></div><div><label>PrivyID</label><input id="ePrivy" value="'+esc(hr.privyId||'')+'" placeholder="Belum ada"></div></div></div>'
         +'<div class="form-section"><span class="label-caps">Posisi & lokasi</span>'+orgFieldsHtml('e')+'<label>Lokasi absen</label><select id="eOut">'+buildOutletOpts()+'</select>'
-        +'<label>Cara absen</label><select id="eAbsen"><option value="">Otomatis menurut jabatan</option><option value="lokasi">Wajib di lokasi absen (radius 75 m)</option><option value="bebas">Bebas lokasi (seperti WFA, tanpa bukti izin)</option></select><div class="hint" id="eAbsenHint"></div></div>'
+        +'<label>Cara absen</label><select id="eAbsen"><option value="">Otomatis menurut jabatan</option><option value="lokasi">Wajib di lokasi absen (sesuai radius lokasi)</option><option value="bebas">Bebas lokasi (seperti WFA, tanpa bukti izin)</option></select><div class="hint" id="eAbsenHint"></div></div>'
         +'<div class="form-section"><span class="label-caps">Kontrak</span><div class="field-row"><div><label>Tanggal masuk</label><input type="date" id="eJoin" value="'+esc(hr.tanggalMasuk||'')+'"></div><div><label>Jenis kontrak</label><select id="eKj"><option value="">Belum diatur</option><option>Training</option><option>Kontrak</option><option>Tetap</option></select></div></div>'
         +'<div class="field-row"><div><label>Kontrak berjalan mulai</label><input type="date" id="eKm" value="'+esc(hr.kontrakMulai||'')+'"></div><div><label>Berakhir</label><input type="date" id="eKs" value="'+esc(hr.kontrakSelesai||'')+'"></div></div><div class="hint" id="eDur"></div>'
         +((hr.riwayatKontrak||[]).length>1?'<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Riwayat kontrak ('+hr.riwayatKontrak.length+' kali)</summary><div class="info-list" style="margin-top:6px">'+hr.riwayatKontrak.map(function(c){ return '<div class="info-row"><span>Kontrak ke-'+c.ke+'</span><b>'+fmtRange(c.mulai,c.selesai)+'</b></div>'; }).join('')+'</div></details>':'')+'</div>'
@@ -1611,7 +1611,8 @@
   // ---------- Pengaturan › Semua lokasi absen: ringkasan per area → daftar lokasi → ubah ----------
   DISC_LOADERS.lokasi=async function(box){
     box.innerHTML=skRows(3);
-    var r=await Promise.all([O.listOutlets().catch(function(){return [];}), loadAll()]), arr=r[0], all=r[1]||[];
+    var r=await Promise.all([O.listOutlets().catch(function(){return [];}), loadAll(), O.getRadiusBawaan?O.getRadiusBawaan():75]), arr=r[0], all=r[1]||[], radBawaan=r[2]||75;
+    RADIUS_ABSEN=radBawaan;
     var norm=function(s){ return String(s||'').replace(/^Oma Opa Cakery\s*/i,'').toLowerCase().replace(/\s+/g,' ').trim(); };
     var jml={}; all.forEach(function(k){ if(statusOf(k)!=='aktif') return; var n=norm(k.outlet); if(n) jml[n]=(jml[n]||0)+1; });
     arr=arr.filter(function(o){ return o.active!==false; });
@@ -1625,7 +1626,7 @@
       return { title:judul,
         html:function(){ return '<div class="list">'+list.map(function(o){ var n=jml[norm(o.name)]||0;
           return '<div class="hris-row clickable" data-o="'+esc(o.id)+'" tabindex="0"><span class="avatar '+(o.internalOnly?'t5':'t2')+'">'+ico(o.internalOnly?'home':'pin')+'</span><div class="grow"><div class="nm">'+esc(o.name.replace(/^Oma Opa Cakery\s*/i,''))+(o.hrisAbsen===false?' <span class="pill neutral">manajemen lain</span>':'')+'</div>'
-            +'<div class="sub">'+(adaTitik(o)?o.lat.toFixed(6)+', '+o.lng.toFixed(6):'<span style="color:var(--bad)">belum ada titik koordinat</span>')+' · '+n+' karyawan</div></div><div class="meta"><span class="chev">›</span></div></div>'; }).join('')+'</div>'; },
+            +'<div class="sub">'+(adaTitik(o)?o.lat.toFixed(6)+', '+o.lng.toFixed(6):'<span style="color:var(--bad)">belum ada titik koordinat</span>')+' · '+n+' karyawan · radius '+(o.radiusM?'<b>'+o.radiusM+' m</b>':radBawaan+' m (bawaan)')+'</div></div><div class="meta"><span class="chev">›</span></div></div>'; }).join('')+'</div>'; },
         bind:function(el){ el.querySelectorAll('[data-o]').forEach(function(rw){ function open(){ var o=arr.filter(function(x){ return x.id===rw.getAttribute('data-o'); })[0]; if(o) ubahLokasi(o); } rw.onclick=open; rw.onkeydown=function(e){ if(e.key==='Enter') open(); }; }); } };
     }
     var grup=grupArea(kita);
@@ -1633,12 +1634,16 @@
       html:function(){ return '<p class="drill-lead"><b>'+kita.length+' lokasi absen</b> di '+grup.length+' area. Ketuk area untuk melihat titik tiap lokasi.</p><div class="sum-list">'
         +grup.map(function(g){ var tanpa=g.list.some(function(o){ return !adaTitik(o); }); return sumRow('a:'+g.area,g.list.length,g.area,noteArea(g.list),tanpa?'warn':'info'); }).join('')
         +(lain.length?sumRow('lain',lain.length,'Milik manajemen lain','tidak dipakai untuk absen HRIS',''):'')+'</div>'
+        +'<div class="radius-box"><div><b>Radius absen bawaan</b><small>Jarak maksimal dari titik lokasi saat absen. Lokasi yang punya radius sendiri memakai angkanya sendiri.</small></div><div class="radius-in"><input id="radB" type="number" min="5" max="2000" step="5" value="'+radBawaan+'" inputmode="numeric"><span>meter</span><button class="btn sm primary" id="radSimpan">Simpan</button></div></div>'
         +'<button class="btn sm" id="lokAdd" style="margin-top:12px">'+ico('plus')+'Tambah lokasi</button>'; },
       bind:function(el,push){
         el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var k=b.getAttribute('data-sum');
           if(k==='lain') push(daftarView('Milik manajemen lain', lain.sort(function(x,y){ return x.name.localeCompare(y.name); })));
           else { var g=grup.filter(function(x){ return 'a:'+x.area===k; })[0]; if(g) push(daftarView(g.area,g.list)); } }; });
         el.querySelector('#lokAdd').onclick=function(){ ubahLokasi(null); };
+        el.querySelector('#radSimpan').onclick=async function(){ var v=Math.round(Number(el.querySelector('#radB').value)); if(!(v>=5&&v<=2000)){ toast('Radius 5–2000 meter.',true); return; }
+          if(v<30 && !(await confirmDialog({ title:'Radius '+v+' meter?', text:'GPS HP di dalam ruangan / mal sering meleset 10–30 m. Dengan radius sekecil ini sebagian karyawan bisa tertolak walau sudah di lokasi. Lokasi tertentu bisa diberi radius sendiri.', ok:'Tetap simpan' }))) return;
+          this.disabled=true; try{ await O.saveRadiusBawaan(v); toast('Radius bawaan sekarang '+v+' m. Berlaku untuk absen berikutnya.'); DISC_LOADERS.lokasi(box); }catch(e){ toast(errMsg(e),true); this.disabled=false; } };
       } });
 
     function ubahLokasi(o){
@@ -1649,6 +1654,7 @@
           +'<div class="field-row"><div><label>Latitude</label><input id="uLat" value="'+(typeof o.lat==='number'?o.lat:'')+'" placeholder="-7.xxxxxx" inputmode="decimal"></div><div><label>Longitude</label><input id="uLng" value="'+(typeof o.lng==='number'?o.lng:'')+'" placeholder="110.xxxxxx" inputmode="decimal"></div></div>'
           +(typeof o.lat==='number'?'<a class="btn ghost sm" style="margin-top:10px" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+o.lat+','+o.lng+'">'+ico('pin')+'Lihat titik di Google Maps</a>':'')
           +(o.koordinatLama?'<div class="hint">Titik sebelumnya: '+esc(o.koordinatLama.lat)+', '+esc(o.koordinatLama.lng)+'</div>':'')
+          +'<label>Radius absen <span class="muted" style="font-weight:500">(kosongkan = pakai bawaan '+radBawaan+' m)</span></label><div class="radius-in"><input id="uR" type="number" min="5" max="2000" step="5" value="'+(o.radiusM||'')+'" placeholder="'+radBawaan+'" inputmode="numeric"><span>meter</span></div><div class="hint">Mis. lebih besar untuk outlet di dalam mal/kampus yang sinyal GPS-nya lemah.</div>'
           +'<label class="check-row"><input type="checkbox" id="uH"'+(o.hrisAbsen!==false?' checked':'')+'> Dipakai sebagai lokasi absen HRIS</label>'
           +'<div class="alert bad" id="uMsg"></div>',
         foot:(!baru&&o.internalOnly?'<button class="btn quiet sm danger-text" id="uDel">'+ico('trash')+'Hapus lokasi</button>':'')+'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="uOk">Simpan</button>' });
@@ -1659,11 +1665,13 @@
       d.q('#uOk').onclick=async function(){ if(busy) return; var msg=d.q('#uMsg'); msg.textContent='';
         var lat=parseFloat(String(d.q('#uLat').value).replace(',','.')), lng=parseFloat(String(d.q('#uLng').value).replace(',','.'));
         if(isNaN(lat)||isNaN(lng)||Math.abs(lat)>90||Math.abs(lng)>180){ msg.textContent='Koordinat belum benar.'; return; }
+        var rv=String(d.q('#uR').value).trim(), rad=rv===''?null:Math.round(Number(rv)); if(rad!==null && !(rad>=5&&rad<=2000)){ msg.textContent='Radius 5–2000 meter, atau kosongkan.'; return; }
         busy=true; this.disabled=true;
         try{
           if(baru){ var nm=d.q('#uN').value.trim(); if(!nm) throw {message:'Isi nama lokasi dulu.'};
-            await O.addOutlet({ name:nm, area:'Kantor & pabrik', internalOnly:true, lat:lat, lng:lng, maps:d.q('#uM').value.trim()||(O.buildMapsLink?O.buildMapsLink(lat,lng):'') }); }
-          else { var p={ lat:lat, lng:lng, maps:d.q('#uM').value.trim()||o.maps||'', hrisAbsen:d.q('#uH').checked };
+            await O.addOutlet({ name:nm, area:'Kantor & pabrik', internalOnly:true, lat:lat, lng:lng, maps:d.q('#uM').value.trim()||(O.buildMapsLink?O.buildMapsLink(lat,lng):'') });
+            if(rad!==null && O.updateOutlet && O.listOutlets){ var semua=await O.listOutlets(), ba=semua.filter(function(x){ return x.name===nm; })[0]; if(ba) await O.updateOutlet(ba.id,{ radiusM:rad }); } }
+          else { var p={ lat:lat, lng:lng, maps:d.q('#uM').value.trim()||o.maps||'', hrisAbsen:d.q('#uH').checked, radiusM:rad };
             if(typeof o.lat==='number' && (Math.abs(o.lat-lat)>1e-7 || Math.abs(o.lng-lng)>1e-7)) p.koordinatLama={ lat:o.lat, lng:o.lng };
             await O.updateOutlet(o.id,p); }
           d.close(); toast('Lokasi disimpan.'); busy=false; DISC_LOADERS.lokasi(box);

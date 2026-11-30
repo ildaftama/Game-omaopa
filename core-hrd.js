@@ -336,6 +336,10 @@ async function getJadwalSumber(){
     return { sumber:x.sumber||[], office:Object.assign({ aktif:true, kataLokasi:'Office', jamMulai:'08:00', jamSelesai:'17:00', hari:[1,2,3,4,5] }, x.office||{}), alias:x.alias||{} };
   }catch(e){ return { sumber:[], office:{ aktif:true, kataLokasi:'Office', jamMulai:'08:00', jamSelesai:'17:00', hari:[1,2,3,4,5] }, alias:{} }; }
 }
+// radius absen bawaan (meter); per lokasi bisa diganti lewat outlets.radiusM
+async function getRadiusBawaan(){ try{ const s=await getDoc(doc(db,'settings','absen')); const v=s.exists()?Number(s.data().radiusBawaan):0; return v>=5&&v<=2000?v:75; }catch(e){ return 75; } }
+async function saveRadiusBawaan(m){ if(!(await isHRD())) throw {message:'Khusus HRD/Master.'}; m=Math.round(Number(m)); if(!(m>=5&&m<=2000)) throw {message:'Radius 5–2000 meter.'};
+  await setDoc(doc(db,'settings','absen'), { radiusBawaan:m, updatedAt:serverTimestamp() }, {merge:true}); }
 async function saveJadwalSumber(data){
   if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
   const sumber=(data.sumber||[]).map(x=>({ id:String(x.id||Date.now().toString(36)), nama:String(x.nama||'').trim(), sheetId:String(x.sheetId||'').trim(), aktif:x.aktif!==false, durasiJam:Number(x.durasiJam)||8 })).filter(x=>x.nama&&x.sheetId);
@@ -1409,7 +1413,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, getRadiusBawaan, saveRadiusBawaan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,
