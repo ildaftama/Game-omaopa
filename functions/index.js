@@ -622,6 +622,53 @@ exports.beritahuAtasan = onCall(async (req) => {
   return { ok: true, n };
 });
 
+// ---------------------------------------------------------------- jadwal tim (SPV / manajer di /tim)
+// Jadwal awalnya dari sheet (Apps Script). Atasan bisa mengubahnya di web → dokumen ditandai source:'web' beserta
+// sheetHashSaatEdit (cap jadwal sheet saat diedit). Sinkron sheet tidak menimpa editan web selama jadwal di sheet
+// untuk sel itu belum berubah; kalau sel di sheet diubah sesudahnya, versi sheet yang dipakai (yang terakhir menang).
+const KOLOM_JADWAL = ['karyawanUid', 'tanggal', 'jamMulai', 'jamSelesai', 'keterangan', 'libur', 'tugas', 'sumber', 'divisi', 'subDivisi', 'outlet', 'source'];
+function hashSheet(s) { return require('crypto').createHash('md5').update(s, 'utf8').digest('base64').replace(/\+/g, '-').replace(/\//g, '_').slice(0, 22); }
+function capJadwal(x) { return hashSheet(JSON.stringify(KOLOM_JADWAL.map((c) => (x[c] == null ? (c === 'libur' ? false : '') : x[c])))); }
+const YMD = /^\d{4}-\d{2}-\d{2}$/, JAM = /^([01]\d|2[0-3]):[0-5]\d$/;
+exports.jadwalTim = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {};
+  if (!YMD.test(d.dari || '') || !YMD.test(d.sampai || '') || d.sampai < d.dari) throw new HttpsError('invalid-argument', 'Rentang tanggal tidak valid.');
+  if ((new Date(d.sampai) - new Date(d.dari)) / 864e5 > 42) throw new HttpsError('invalid-argument', 'Rentang maksimal 6 minggu.');
+  const { lingkup, anggota } = await timDari(uid);
+  if (lingkup.kosong) return { atasan: false };
+  const ids = new Set(anggota.map((a) => a.uid));
+  const snap = await db.collection('jadwal').where('tanggal', '>=', d.dari).where('tanggal', '<=', d.sampai).get();
+  const jadwal = [];
+  snap.forEach((x) => { const v = x.data(); if (!ids.has(v.karyawanUid)) return;
+    jadwal.push({ uid: v.karyawanUid, tanggal: v.tanggal, jamMulai: v.jamMulai || '', jamSelesai: v.jamSelesai || '', libur: v.libur === true, keterangan: v.keterangan || '', tugas: v.tugas || '', web: v.source === 'web', webOleh: v.webOlehNama || '' }); });
+  return { atasan: true, lingkup, anggota, jadwal };
+});
+exports.simpanJadwalTim = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, items = Array.isArray(d.items) ? d.items.slice(0, 200) : [];
+  if (!items.length) throw new HttpsError('invalid-argument', 'Tidak ada jadwal yang disimpan.');
+  const { anggota } = await timDari(uid), tim = {}; anggota.forEach((a) => { tim[a.uid] = a; });
+  const saya = (await db.doc('karyawan/' + uid).get()).get('namaLengkap') || 'Atasan', now = admin.firestore.FieldValue.serverTimestamp();
+  const perOrang = {}; let batch = db.batch(), n = 0;
+  for (const it of items) {
+    const a = tim[it.uid]; if (!a) throw new HttpsError('permission-denied', 'Ada karyawan yang bukan anggota timmu.');
+    if (!YMD.test(it.tanggal || '')) throw new HttpsError('invalid-argument', 'Tanggal tidak valid.');
+    const libur = it.libur === true;
+    if (!libur && (!JAM.test(it.jamMulai || '') || !JAM.test(it.jamSelesai || ''))) throw new HttpsError('invalid-argument', 'Jam mulai & selesai harus format JJ:MM.');
+    const ref = db.doc('jadwal/' + it.uid + '_' + it.tanggal), lama = await ref.get(), lv = lama.exists ? lama.data() : null;
+    const cap = lv ? (lv.source === 'web' ? (lv.sheetHashSaatEdit || '') : (lv.sheetHash || capJadwal(lv))) : '';
+    batch.set(ref, { karyawanUid: it.uid, tanggal: it.tanggal, jamMulai: libur ? '' : it.jamMulai, jamSelesai: libur ? '' : it.jamSelesai, libur,
+      keterangan: String(it.keterangan || (libur ? 'Libur' : '')).slice(0, 60), tugas: lv ? (lv.tugas || '') : '', sumber: lv ? (lv.sumber || '') : 'Web',
+      divisi: a.divisi || '', subDivisi: a.subDivisi || '', outlet: a.outlet || '', source: 'web', sheetHashSaatEdit: cap,
+      webOleh: uid, webOlehNama: saya, webPada: now, updatedAt: now }, { merge: true });
+    (perOrang[it.uid] = perOrang[it.uid] || []).push(it.tanggal.slice(8) + '/' + it.tanggal.slice(5, 7) + ' ' + (libur ? 'libur' : it.jamMulai + '–' + it.jamSelesai));
+    if (++n >= 400) { await batch.commit(); batch = db.batch(); n = 0; }
+  }
+  Object.keys(perOrang).forEach((u) => { const l = perOrang[u].sort();
+    batch.set(db.collection('karyawanNotif').doc(), { karyawanUid: u, isRead: false, createdAt: now, title: 'Jadwal kamu diubah', body: saya + ' mengubah jadwalmu: ' + l.slice(0, 7).join(', ') + (l.length > 7 ? ' (+' + (l.length - 7) + ' hari lagi)' : '') + '.' }); });
+  await batch.commit();
+  return { ok: true, n: items.length };
+});
+
 // HRD: atur cakupan tim seorang atasan (divisi & outlet yang dipimpin)
 exports.aturCakupan = onCall(async (req) => {
   await pastikanIzin(req, 'aturPeran');

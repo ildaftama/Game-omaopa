@@ -91,10 +91,16 @@ function jalankanJadwal_(force) {
     var ada = bacaJadwalRentang_(dari, sampai), writes = [], ubah = 0, hapus = 0, gagal = {};
     laporan.forEach(function (l) { if (l.error) gagal[l.nama] = 1; });
     var KOLOM = ['karyawanUid', 'tanggal', 'jamMulai', 'jamSelesai', 'keterangan', 'libur', 'tugas', 'sumber', 'divisi', 'subDivisi', 'outlet', 'source'];
+    var webDipertahankan = 0;
     Object.keys(mau).forEach(function (id) {
       var m = mau[id], e = ada[id];
-      if (e && KOLOM.every(function (c) { return String(e[c] == null ? '' : e[c]) === String(m[c]); })) return;
-      ubah++; writes.push(tulisDok_('jadwal', id, m, { createdBy: 'sheet-sync' }, ['updatedAt']));
+      // cap = sidik jadwal sel ini di sheet (sama persis dengan capJadwal di functions/index.js)
+      var cap = hash_(JSON.stringify(KOLOM.map(function (c) { return m[c] == null ? (c === 'libur' ? false : '') : m[c]; })));
+      if (e && e.source === 'web') {
+        // diedit atasan di web: dipertahankan selama sel di sheet belum berubah sejak diedit; kalau sheet berubah, sheet yang menang
+        if ((e.sheetHashSaatEdit || '') === cap) { webDipertahankan++; return; }
+      } else if (e && e.sheetHash === cap && KOLOM.every(function (c) { return String(e[c] == null ? '' : e[c]) === String(m[c]); })) return;
+      ubah++; writes.push(tulisDok_('jadwal', id, Object.assign({}, m, { sheetHash: cap }), { createdBy: 'sheet-sync' }, ['updatedAt']));
     });
     Object.keys(ada).forEach(function (id) {
       if (mau[id] || ada[id].source !== 'sheet') return;
@@ -178,7 +184,7 @@ function bacaJadwalRentang_(dari, sampai) {
     where: { compositeFilter: { op: 'AND', filters: [
       { fieldFilter: { field: { fieldPath: 'tanggal' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: dari } } },
       { fieldFilter: { field: { fieldPath: 'tanggal' }, op: 'LESS_THAN_OR_EQUAL', value: { stringValue: sampai } } } ] } },
-    select: { fields: ['karyawanUid', 'tanggal', 'jamMulai', 'jamSelesai', 'keterangan', 'libur', 'tugas', 'sumber', 'divisi', 'subDivisi', 'outlet', 'source'].map(function (f) { return { fieldPath: f }; }) } } };
+    select: { fields: ['karyawanUid', 'tanggal', 'jamMulai', 'jamSelesai', 'keterangan', 'libur', 'tugas', 'sumber', 'divisi', 'subDivisi', 'outlet', 'source', 'sheetHash', 'sheetHashSaatEdit'].map(function (f) { return { fieldPath: f }; }) } } };
   var res = cek_(fetch_(FS + ':runQuery', { method: 'post', contentType: 'application/json', payload: JSON.stringify(body) })), out = {};
   (res || []).forEach(function (x) { if (!x.document) return; var o = {}, f = x.document.fields || {}; Object.keys(f).forEach(function (k) { o[k] = dariFs_(f[k]); }); out[x.document.name.split('/').pop()] = o; });
   return out;
