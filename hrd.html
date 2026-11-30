@@ -825,7 +825,7 @@
     state.kJalur={}; (function jalan(n, path){ (n.anak||[]).forEach(function(c){ var p=path.concat([c.judul]); c.items.forEach(function(k){ if(!state.kJalur[k.id] || state.kJalur[k.id].length<p.length) state.kJalur[k.id]=p; }); jalan(c,p); }); })(state.kTree, []);
     var g1=document.getElementById('kG1'), g2=document.getElementById('kG2'), g3=document.getElementById('kG3');
     function anakAktif(n){ return (n&&n.anak||[]).filter(function(c){ return c.items.length; }); }
-    function opsi(list, semua){ return '<option value="">'+semua+'</option>'+list.map(function(c,i){ return '<option value="'+i+'">'+esc(c.judul)+' ('+c.items.length+')</option>'; }).join(''); }
+    function opsi(list, semua){ return '<option value="">'+semua+'</option>'+list.map(function(c,i){ return '<option value="'+i+'">'+esc(c.judul)+' ('+c.items.filter(function(k){ return k.active!==false; }).length+' aktif)</option>'; }).join(''); }
     g1.innerHTML=opsi(anakAktif(state.kTree),'Semua kelompok');
     function isiTurunan(lvl){
       var n1=anakAktif(state.kTree)[g1.value], a2=g1.value===''?[]:anakAktif(n1);
