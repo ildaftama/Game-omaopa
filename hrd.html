@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=184"></script>
-<script type="module" src="core-hrd.js?v=37"></script>
+<script type="module" src="core-hrd.js?v=38"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=2"></script>
 <script>
@@ -969,6 +969,11 @@
         +(s==='nonaktif'&&(hr.tanggalKeluar||hr.statusTermination||hr.alasanKeluar)?'<div class="alert info" style="margin-top:0">Keluar'+(hr.tanggalKeluar?' '+fmtTgl(hr.tanggalKeluar):'')+(hr.statusTermination||hr.statusKaryawan?' · '+esc(hr.statusTermination||hr.statusKaryawan):'')+(hr.alasanKeluar?' · '+esc(hr.alasanKeluar):'')+'</div>':'')
         +'<div class="form-section"><span class="label-caps">Identitas</span><div class="field-row"><div><label>Nama lengkap</label><input id="eNm" value="'+esc(k.namaLengkap||'')+'"></div><div><label>Nomor pegawai</label><input id="eNo" value="'+esc(k.nomorPegawai||'')+'" placeholder="mis. EMP-2026-001"></div></div>'
         +'<div class="field-row"><div><label>Nomor BPJS TK</label><input id="eBpjs" value="'+esc(hr.bpjsTk||'')+'" inputmode="numeric" placeholder="Belum ada"></div><div><label>PrivyID</label><input id="ePrivy" value="'+esc(hr.privyId||'')+'" placeholder="Belum ada"></div></div></div>'
+        +(function(){ var kr=O.dataDiriKurang?O.dataDiriKurang(hr,k):[], hp=hr.noHp||k.phone||'';
+            function r(l,v){ return '<div class="info-row"><span>'+l+'</span><b>'+(v?esc(v):'<span class="muted" style="font-weight:500">belum diisi</span>')+'</b></div>'; }
+            return '<div class="form-section"><span class="label-caps">Data diri (diisi karyawan)</span> '+(kr.length?'<span class="pill warn">belum lengkap</span>':'<span class="pill ok">lengkap</span>')
+              +'<div class="info-list" style="margin-top:8px">'+r('Tanggal lahir',hr.dob?fmtTgl(hr.dob):'')+r('Nomor HP',hp)+r('Email',hr.email||k.email)+r('NIK',hr.noKtp)+r('Alamat',hr.alamat)+r('Kontak darurat',[hr.kontakDaruratNama,hr.kontakDaruratHp].filter(Boolean).join(' · '))+'</div>'
+              +(kr.length?'<div class="hint">Kurang: '+esc(kr.join(', '))+'. Karyawan belum bisa absen sebelum datanya lengkap.</div>':'')+'</div>'; })()
         +'<div class="form-section"><span class="label-caps">Posisi & lokasi</span>'+orgFieldsHtml('e')+'<label>Lokasi absen</label><select id="eOut">'+buildOutletOpts()+'</select>'
         +'<label>Cara absen</label><select id="eAbsen"><option value="">Otomatis menurut jabatan</option><option value="lokasi">Wajib di lokasi absen (sesuai radius lokasi)</option><option value="bebas">Bebas lokasi (seperti WFA, tanpa bukti izin)</option></select><div class="hint" id="eAbsenHint"></div></div>'
         +'<div class="form-section"><span class="label-caps">Kontrak</span><div class="field-row"><div><label>Tanggal masuk</label><input type="date" id="eJoin" value="'+esc(hr.tanggalMasuk||'')+'"></div><div><label>Jenis kontrak</label><select id="eKj"><option value="">Belum diatur</option><option>Training</option><option>Kontrak</option><option>Tetap</option></select></div></div>'
@@ -1101,7 +1106,7 @@
   function sarankanId(k){ var nm=String(k.namaLengkap||'').toLowerCase().replace(/[^a-z\s]/g,'').trim().split(/\s+/), base=(nm[0]||'karyawan')+(nm[1]?'.'+nm[1]:'');
     if(k.nomorPegawai) return String(k.nomorPegawai).toLowerCase().replace(/[^a-z0-9._-]/g,'').slice(0,30)||base; return base.slice(0,30); }
   function sarankanPassword(){ var h='abcdefghjkmnpqrstuvwxyz', a='23456789', out=''; for(var i=0;i<6;i++) out+=h[Math.floor(Math.random()*h.length)]; for(var j=0;j<3;j++) out+=a[Math.floor(Math.random()*a.length)]; return out.charAt(0).toUpperCase()+out.slice(1); }
-  function punyaAkun(k){ return !!k.loginId || String(k.id).indexOf('imp_')!==0; }
+  function punyaAkun(k){ if(k.akunDihapus) return false; return !!k.loginId || String(k.id).indexOf('imp_')!==0; }
   function openAkun(k, sesudah){
     var ada=punyaAkun(k), id=k.loginId||sarankanId(k), pw=sarankanPassword();
     // data karyawan yang masih menempel di akun Master (nomor HP) sendiri → simpan = buat akun GM terpisah
@@ -1115,7 +1120,11 @@
         +'<label>'+(ada?'Password baru <span class="muted" style="font-weight:500">(kosongkan bila tidak diganti)</span>':'Password awal')+'</label><div style="display:flex;gap:6px"><input id="akPw" value="'+(ada?'':esc(pw))+'" autocomplete="new-password" spellcheck="false" style="flex:1"><button class="btn sm" type="button" id="akGen">Buat acak</button></div>'
         +'<div class="hint">Minimal 8 karakter, berisi huruf dan angka. Karyawan diminta menggantinya sendiri setelah masuk pertama kali.</div>'
         +'<div class="alert bad" id="akMsg"></div>',
-      foot:'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="akOk">'+(ada?'Simpan':'Buat akun')+'</button>' });
+      foot:(ada&&boleh('buatAkun')?'<button class="btn quiet sm danger-text" id="akHapus">'+ico('trash')+'Hapus akun</button>':'')+'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="akOk">'+(ada?'Simpan':'Buat akun')+'</button>' });
+    var akH=d.q('#akHapus'); if(akH) akH.onclick=async function(){ if(busy) return;
+      if(!(await confirmDialog({ title:'Hapus akun login '+(k.namaLengkap||'')+'?', text:'Karyawan tidak bisa masuk ke /tim sampai akunnya dibuat ulang lewat "Buat akun" di data karyawannya. Data karyawan, absen, cuti, dan payroll tetap tersimpan.', ok:'Hapus akun', tone:'danger' }))) return;
+      busy=true; this.disabled=true; try{ await O.hapusAkunKaryawan(k.id); k.loginId=''; k.akunDihapus=true; d.close(); busy=false; toast('Akun '+(k.namaLengkap||'')+' dihapus. Buat ulang lewat "Buat akun".'); if(sesudah) sesudah(); await afterKaryawanChange(); }
+      catch(e){ busy=false; this.disabled=false; d.q('#akMsg').textContent=errMsg(e); } };
     d.q('[data-cancel]').onclick=d.close;
     d.q('#akGen').onclick=function(){ d.q('#akPw').value=sarankanPassword(); };
     if(pisahGM){ d.q('#akOk').textContent='Buat akun GM'; d.q('#akOk').onclick=async function(){ if(busy) return; var msg=d.q('#akMsg'); msg.textContent='';

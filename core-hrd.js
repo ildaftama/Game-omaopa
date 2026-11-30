@@ -236,7 +236,7 @@ async function listKaryawan(){
     snap.forEach(d=>{ const x=d.data()||{}; arr.push({ id:d.id, namaLengkap:x.namaLengkap||'', phone:x.phone||'', outlet:x.outlet||'', jabatan:x.jabatan||'', shift:x.shift||'', status:x.status||'', approvalStatus:x.approvalStatus||'pending', active:x.active!==false, fotoProfil:x.fotoProfil||'', nomorPegawai:x.nomorPegawai||'',
       email:x.email||'', divisi:x.divisi||'', subDivisi:x.subDivisi||'', posisi:x.posisi||'', strukturalLevel:x.strukturalLevel||'',
       claimDivisi:x.claimDivisi||'', claimSubDivisi:x.claimSubDivisi||'', claimPosisi:x.claimPosisi||'', claimStrukturalLevel:x.claimStrukturalLevel||'',
-      isDummy:x.isDummy===true, source:x.source||'', importKey:x.importKey||'', absenMode:x.absenMode||'', perluCek:x.perluCek||null, peran:x.peran||'', cakupan:x.cakupan||null, loginId:x.loginId||'', punyaAkun:x.punyaAkun===true, ts:(x.registeredAt&&x.registeredAt.seconds)?x.registeredAt.seconds*1000:0 }); });
+      isDummy:x.isDummy===true, source:x.source||'', importKey:x.importKey||'', absenMode:x.absenMode||'', perluCek:x.perluCek||null, peran:x.peran||'', cakupan:x.cakupan||null, loginId:x.loginId||'', punyaAkun:x.punyaAkun===true, akunDihapus:x.akunDihapus===true, ts:(x.registeredAt&&x.registeredAt.seconds)?x.registeredAt.seconds*1000:0 }); });
     arr.sort((a,b)=>(a.outlet||'').localeCompare(b.outlet||'')||(a.namaLengkap||'').localeCompare(b.namaLengkap||''));
     return arr;
   }catch(e){ return []; }
@@ -567,8 +567,18 @@ async function saveJabatanList(list){
   await setDoc(doc(db,'settings','jabatanList'), { list: (list||[]).filter(Boolean), updatedAt:serverTimestamp() }, {merge:true});
 }
 
+// data diri wajib (sama dengan functions/index.js)
+function hpNorm(s){ let v=String(s||'').replace(/\D/g,''); if(v.startsWith('62')) v='0'+v.slice(2); return v; }
+function dataDiriKurang(hr, kw){ const h=hr||{}, out=[];
+  if(!h.dob) out.push('tanggal lahir'); if(!String(h.alamat||'').trim()) out.push('alamat');
+  const hp=hpNorm(h.noHp||(kw&&kw.phone)); if(hp.length<9) out.push('nomor HP');
+  if(String(h.noKtp||'').replace(/\D/g,'').length!==16) out.push('NIK 16 digit');
+  if(!String(h.kontakDaruratNama||'').trim()) out.push('nama kontak darurat');
+  const kd=hpNorm(h.kontakDaruratHp); if(kd.length<9) out.push('HP kontak darurat'); else if(kd===hp) out.push('HP kontak darurat (tidak boleh sama dengan HP sendiri)');
+  return out; }
 async function updateKaryawanOwnProfile(patch){
   if(!auth.currentUser) throw {message:'Belum login.'};
+  if(patch && ('kontakDaruratHp' in patch) && hpNorm(patch.kontakDaruratHp) && hpNorm(patch.kontakDaruratHp)===hpNorm(patch.noHp)) throw {message:'Nomor HP kontak darurat tidak boleh sama dengan nomor HP-mu sendiri.'};
   const allowed=['dob','alamat','noKtp','kontakDaruratNama','kontakDaruratHp','email','noHp','customFields'];
   const clean={}; Object.keys(patch||{}).forEach(k=>{ if(allowed.indexOf(k)>=0) clean[k]=patch[k]; });
   clean.updatedAt=serverTimestamp();
@@ -791,6 +801,7 @@ async function aturCakupan(uid, divisi, outlet){ return panggil('aturCakupan', {
 // chat HRD (lewat fungsi server)
 const pisahkanAkunGM=(loginId,password)=>panggil('pisahkanAkunGM', { loginId, password });
 const aturAktifKaryawan=(uids,aktif)=>panggil('aturAktifKaryawan', { uids:[].concat(uids), aktif:!!aktif });
+const hapusAkunKaryawan=(uid)=>panggil('hapusAkunKaryawan', { uid });
 const gabungKaryawan=(dari,ke)=>panggil('gabungKaryawan', { dari, ke });
 const chatAmbil=(d)=>panggil('chatAmbil', d||{}), chatKirim=(d)=>panggil('chatKirim', d||{}), chatEdit=(d)=>panggil('chatEdit', d||{}), chatHapus=(d)=>panggil('chatHapus', d||{});
 async function hapusData(jenis, data){ return panggil('hapusData', Object.assign({ jenis }, data||{})); }
@@ -1414,7 +1425,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, getRadiusBawaan, saveRadiusBawaan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, hapusAkunKaryawan, dataDiriKurang, getRadiusBawaan, saveRadiusBawaan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,

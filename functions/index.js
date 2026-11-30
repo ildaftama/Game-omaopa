@@ -191,7 +191,7 @@ exports.buatAkunKaryawan = onCall(async (req) => {
       registeredAt: admin.firestore.FieldValue.serverTimestamp(), createdByHRD: hrd }, org));
     await db.doc('karyawanHR/' + uid).set(Object.assign({ grade: d.grade || '', updatedAt: admin.firestore.FieldValue.serverTimestamp() }, org), { merge: true });
   }
-  await db.doc('karyawan/' + uid).set({ loginId, punyaAkun: true, akunDibuatPada: admin.firestore.FieldValue.serverTimestamp(), akunDibuatOleh: hrd, wajibGantiPassword: true }, { merge: true });
+  await db.doc('karyawan/' + uid).set({ loginId, punyaAkun: true, akunDihapus: false, akunDibuatPada: admin.firestore.FieldValue.serverTimestamp(), akunDibuatOleh: hrd, wajibGantiPassword: true }, { merge: true });
   return { ok: true, uid, loginId, baru };
 });
 
@@ -243,6 +243,19 @@ exports.aturAktifKaryawan = onCall(async (req) => {
   return { ok: true, n: uids.length };
 });
 
+// data diri yang wajib diisi karyawan (sama dengan dataDiriKurang di core-hrd.js)
+const hpNorm = (s) => { let v = String(s || '').replace(/\D/g, ''); if (v.startsWith('62')) v = '0' + v.slice(2); return v; };
+function dataDiriKurang(hr, kw) {
+  const h = hr || {}, out = [];
+  if (!h.dob) out.push('tanggal lahir');
+  if (!String(h.alamat || '').trim()) out.push('alamat');
+  const hp = hpNorm(h.noHp || (kw && kw.phone)); if (hp.length < 9) out.push('nomor HP');
+  if (String(h.noKtp || '').replace(/\D/g, '').length !== 16) out.push('NIK 16 digit');
+  if (!String(h.kontakDaruratNama || '').trim()) out.push('nama kontak darurat');
+  const kd = hpNorm(h.kontakDaruratHp); if (kd.length < 9) out.push('HP kontak darurat'); else if (kd === hp) out.push('HP kontak darurat (tidak boleh sama dengan HP sendiri)');
+  return out;
+}
+
 // Pisahkan akun Master & GM (permintaan pemilik 30 Nov): akun nomor HP pemilik tetap jadi Master (juga dipakai web forecast,
 // jadi uid-nya TIDAK diubah). Data karyawan yang menempel di akun itu dipindah ke akun baru ber-ID (mis. fadli.ambartama) berperan GM.
 // Password akun baru diketik sendiri oleh pemilik di layar. Sinkron sheet membaca settings/karyawanPindah agar menulis ke dokumen baru.
@@ -269,6 +282,21 @@ exports.pisahkanAkunGM = onCall(async (req) => {
   await Promise.all([db.doc('karyawan/' + lama).delete(), db.doc('karyawanHR/' + lama).delete(), wj.exists ? db.doc('karyawanWajah/' + lama).delete() : null]);
   await db.doc('staff/' + lama).set({ master: true, hrd: true }, { merge: true });
   return { ok: true, uid: baru, loginId, dipindah: n };
+});
+
+// Hapus akun login seorang karyawan. Data karyawan, absen, cuti, dll. tetap; akun bisa dibuat ulang lewat "Buat akun".
+exports.hapusAkunKaryawan = onCall(async (req) => {
+  const hrd = await pastikanIzin(req, 'buatAkun');
+  const uid = String((req.data && req.data.uid) || ''); if (!uid) throw new HttpsError('invalid-argument', 'Karyawan kosong.');
+  if (uid === hrd) throw new HttpsError('failed-precondition', 'Tidak bisa menghapus akunmu sendiri.');
+  const st = await db.doc('staff/' + uid).get(), kw = await db.doc('karyawan/' + uid).get();
+  if ((st.exists && st.get('master') === true) || (kw.exists && ['master', 'gm'].includes(kw.get('peran')))) throw new HttpsError('failed-precondition', 'Akun Master/GM tidak bisa dihapus dari sini.');
+  let u = null; try { u = await admin.auth().getUser(uid); } catch (e) { /* sudah tidak ada */ }
+  if (u && u.email && !u.email.endsWith(ID_DOMAIN) && !u.email.endsWith('@karyawan.omaopa.fun')) throw new HttpsError('failed-precondition', 'Akun ini juga dipakai untuk web lain (forecast/HRD), jadi tidak dihapus dari sini.');
+  if (u) await admin.auth().deleteUser(uid);
+  await db.doc('karyawan/' + uid).set({ loginId: '', punyaAkun: false, akunDihapus: true, wajibGantiPassword: false, akunDihapusPada: admin.firestore.FieldValue.serverTimestamp(), akunDihapusOleh: hrd }, { merge: true });
+  if (st.exists) await st.ref.set({ hrd: false }, { merge: true });
+  return { ok: true };
 });
 
 exports.aturAkunKaryawan = onCall(async (req) => {
@@ -630,6 +658,10 @@ exports.absenWajah = onCall(async (req) => {
   if (!kwS.exists) throw new HttpsError('permission-denied', 'Akun karyawan tidak ditemukan.');
   const kw = kwS.data(), hr = hrS.exists ? hrS.data() : {};
   if (kw.approvalStatus !== 'approved' || kw.active === false) throw new HttpsError('permission-denied', 'Akun karyawan belum aktif.');
+
+  // 0. data diri wajib lengkap sebelum bisa absen (pemilik 30 Nov)
+  const kurang = dataDiriKurang(hr, kw);
+  if (kurang.length) throw new HttpsError('failed-precondition', 'Lengkapi data diri dulu di tab Profil (' + kurang.join(', ') + '), lalu absen lagi.');
 
   // a. wajah
   const buf = fotoDariBase64(d.foto);
