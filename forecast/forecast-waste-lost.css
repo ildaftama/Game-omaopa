@@ -174,3 +174,4 @@
 .wl-d{font-weight:700;color:#6d7d8d}
 .wl-cmp-prod{margin-top:10px}
 .wl-cmp-prod summary{cursor:pointer;color:#172b42;font-weight:600;font-size:13px;padding:6px 0}
+.wl-cmp-t thead th:first-child{text-align:left}
