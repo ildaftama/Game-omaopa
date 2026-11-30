@@ -204,3 +204,9 @@
 .ap-area[open]>summary{border-bottom:1px solid #eef2f5}
 .ap-area .ap-table{margin:0}
 .st-ctag{margin-left:4px;padding:1px 6px;border-radius:999px;background:#e8f1f6;color:#2e6f86;font-style:normal;font-size:10px;font-weight:700;vertical-align:1px}
+
+.st-vs{display:grid;gap:3px;margin-top:6px}
+.st-vs p{margin:0;padding:5px 8px;border-radius:7px;font-size:12px;line-height:1.35}
+.st-vs p b{margin-right:4px}
+.st-vs .yes{background:#eef7f2;color:#1c6b49}
+.st-vs .no{background:#fbf3ec;color:#8a4a17}

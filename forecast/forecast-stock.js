@@ -194,6 +194,16 @@ window.ForecastStock=(()=>{
  function tfRng(seed){let a=seed>>>0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
  const tfGauss=r=>{let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
  const tfPois=(r,m)=>{if(m<=0)return 0;if(m>40)return Math.max(0,Math.round(m+Math.sqrt(m)*tfGauss(r)));const L=Math.exp(-m);let k=0,p=1;do{k++;p*=r();}while(p>L);return k-1;};
+ // Porsi kue sisa yang akhirnya dibuang (waste) per keluarga produk, 28 hari Daily Report; Malmil selalu 1.
+ let wrCache=null;
+ function wasteRate(fam){const S=window.STOCK_DAILY,t=today(),key=(S?.updatedAt||'')+t;
+  if(wrCache?.key!==key){const from=new Date(Date.parse(t+'T00:00:00Z')-28*864e5).toISOString().slice(0,10),acc={};
+   for(const [d,day] of Object.entries(S?.days||{})){if(d>=t||d<from)continue;for(const cells of Object.values(day))for(const [k,x] of Object.entries(cells)){const f=FAM[+k];const aw=x[0]-x[1]-x[2]+x[3];if(f==null||aw<=0)continue;const a=acc[f]||(acc[f]=[0,0]);a[0]+=x[6]||0;a[1]+=aw;}}
+   wrCache={key,acc};}
+  if(fam===1)return 1;const a=wrCache.acc[fam];return Math.min(1,Math.max(.15,a&&a[1]>=20?a[0]/a[1]:.5));}
+ // Owner 2026-11-30: pengirim harus benar-benar kelebihan -- tiap kue yang dikirim peluang lakunya di pengirim
+ // paling tinggi 30%, jadi outlet pengirim tidak dipaksa saat ia sendiri masih bisa menjualnya.
+ const DONOR_MAX_SELL=.3;
  const tfMemo=new WeakMap();
  function transfers(c){
   if(tfMemo.has(c))return tfMemo.get(c);
@@ -221,10 +231,14 @@ window.ForecastStock=(()=>{
       const items=[],prof=new Float64Array(TF_N).fill(-cost);let ev=-cost;
       for(let lab=0;lab<LABELS.length;lab++){const rv=S.get(to+'|'+lab),gv=S.get(from+'|'+lab);if(!rv||!gv)continue;const avail=gv.left-gv.out;if(avail<1)continue;
        const u0=sold(rv,arr,999);let mu=0;for(let s=0;s<TF_N;s++)mu+=u0[s];if(mu/TF_N<.3)continue;
-       const m=cf.unitMargin(lab,to);if(!(m>0))continue;let bestV=0,bestQ=0,bs=null,bl=null;
-       for(let n=1;n<=Math.min(avail,40);n++){const sv=sold(rv,arr,n),lv=lose(gv,n);let v=0;for(let s=0;s<TF_N;s++)v+=sv[s]-lv[s];v=v/TF_N*m;if(v>bestV+1e-6){bestV=v;bestQ=n;bs=sv;bl=lv;}else if(n-bestQ>=3)break;}
+       // Owner 2026-11-30: untung transfer juga memperhitungkan WASTE kalau tidak dipindah. Per sampel:
+       // (margin penerima + biaya waste) x tambahan laku di penerima - (margin pengirim + biaya waste) x penjualan
+       // pengirim yang hilang. Biaya waste = harga pabrik->outlet x porsi sisa yang biasanya dibuang.
+       const m=cf.unitMargin(lab,to),md=cf.unitMargin(lab,from);if(!(m>0))continue;const po=cf.priceOf?.(lab,from)?.outlet||0,wr=wasteRate(FAM[lab]),wc=po*wr;let bestV=0,bestQ=0,bs=null,bl=null,prevL=0;
+       for(let n=1;n<=Math.min(avail,40);n++){const sv=sold(rv,arr,n),lv=lose(gv,n);let sl=0;for(let s=0;s<TF_N;s++)sl+=lv[s];sl/=TF_N;if(sl-prevL>DONOR_MAX_SELL)break;prevL=sl;let v=0;for(let s=0;s<TF_N;s++)v+=(m+wc)*sv[s]-(md+wc)*lv[s];v/=TF_N;if(v>bestV+1e-6){bestV=v;bestQ=n;bs=sv;bl=lv;}else if(n-bestQ>=3)break;}
        if(bestQ<1)continue;
-       items.push({lab,qty:bestQ,recv:rv.x,give:gv.x,val:bestV,gain:bs.reduce((x,y)=>x+y,0)/TF_N,loss:bl.reduce((x,y)=>x+y,0)/TF_N});ev+=bestV;for(let s=0;s<TF_N;s++)prof[s]+=m*(bs[s]-bl[s]);}
+       const gain=bs.reduce((x,y)=>x+y,0)/TF_N,loss=bl.reduce((x,y)=>x+y,0)/TF_N,end=cf.priceOf?.(lab,to)?.end||cf.plainOf(lab,to);
+       items.push({lab,qty:bestQ,recv:rv.x,give:gv.x,val:bestV,gain,loss,pLaku:gain/bestQ,left:bestQ-loss,pSisa:(bestQ-loss)/bestQ,wastePcs:(bestQ-loss)*wr,wasteRp:(bestQ-loss)*wc,lostRp:gain*end,wr});ev+=bestV;for(let s=0;s<TF_N;s++)prof[s]+=(m+wc)*bs[s]-(md+wc)*bl[s];}
       if(!items.length||ev<=0)continue;let win=0;for(let s=0;s<TF_N;s++)if(prof[s]>0)win++;const pw=win/TF_N*100;if(pw<cf.minProb)continue;
       if(!best||ev>best.ev)best={from,to,k,arr,cost,ev,p:pw,items};}}
     if(!best)break;
@@ -240,7 +254,8 @@ window.ForecastStock=(()=>{
  }
  const tripText=t=>`${name(t.from)} → ${name(t.to)}: ${t.items.map(i=>`${LABELS[i.lab]} ${nf(i.qty)}`).join(', ')}`;
  function tripCard(t,i){
-  const lines=t.items.map(x=>`<li><div><b>${esc(LABELS[x.lab])}</b><strong>${nf(x.qty)} pcs</strong></div><span>${esc(name(t.to))} ${x.recv.st==='habis'?'sudah habis':x.recv.at?`diperkirakan habis ±${hm(x.recv.at)}`:'stok tipis'}; perkiraan laku ±${nf(x.gain)} dari ${nf(x.qty)}. ${esc(name(t.from))} sisa ${nf(x.give.left)}, perkiraan laku ${nf(x.give.rest)} s.d. tutup</span></li>`).join('');
+  const pc=v=>Math.round(Math.max(0,Math.min(1,v))*100)+'%';
+  const lines=t.items.map(x=>`<li><div><b>${esc(LABELS[x.lab])}</b><strong>${nf(x.qty)} pcs</strong></div><span>${esc(name(t.to))} ${x.recv.st==='habis'?'sudah habis':x.recv.at?`diperkirakan habis ±${hm(x.recv.at)}`:'stok tipis'} · ${esc(name(t.from))} sisa ${nf(x.give.left)}, perkiraan laku ${nf(x.give.rest)} s.d. tutup</span>${x.pLaku!=null?`<div class="st-vs"><p class="yes"><b>Dikirim</b> peluang laku ±${pc(x.pLaku)} di ${esc(name(t.to))} · untung ±${rp(x.val)}</p><p class="no"><b>Tidak dikirim</b> ${esc(name(t.from))} sisa ±${nf(x.left)} pcs (peluang ${pc(x.pSisa)})${x.wastePcs>=.5?`, waste ±${nf(x.wastePcs)} pcs (${rp(x.wasteRp)})`:''} · ${esc(name(t.to))} lost ±${nf(x.gain)} pembeli (${rp(x.lostRp)})</p></div>`:''}</li>`).join('');
   return `<article class="st-trip"><header><div class="st-route"><b>${esc(name(t.from))}</b><i aria-hidden="true">→</i><b>${esc(name(t.to))}</b></div><span>${t.km.toLocaleString('id-ID',{maximumFractionDigits:1})} km · tiba ±${hm(t.arr)}</span></header><ul>${lines}</ul><footer><span>Untung ±${rp(t.ev)} · ongkir ${rp(t.cost)} · peluang untung ${nf(t.p)}%</span><span class="st-trip-acts">${window.ForecastTransferAPI?.canWrite?.()?`<button type="button" class="st-copy st-rec" data-st-record="${i}" title="Catat transfer ini setelah dikirim">Catat</button>`:''}<button type="button" class="st-copy" data-st-copy="${i}">Salin pesan</button></span></footer></article>`;
  }
  function transferView(c,ids){
@@ -255,7 +270,7 @@ window.ForecastStock=(()=>{
   const gRow=(g,cs)=>`<tr><td>${outletTag(g.id,cs)}</td><td>${esc(LABELS[g.lab])}</td><td>${g.x.st==='habis'?`sudah habis${g.x.at?` ${hm(g.x.at)}`:''}`:g.x.at?`habis ±${hm(g.x.at)}`:'stok tipis'}</td><td><b>±${nf(g.need)} pcs</b></td></tr>`;
   const gGroups=areaGroups([...gaps].sort((a,b)=>b.need-a.need),g=>g.id);
   const gapList=gaps.length?`<section class="ap-short"><h3>Kurang, tapi tidak ada pengirim <small>${nf(gaps.length)} outlet-produk · ±${nf(gaps.reduce((s,g)=>s+g.need,0))} pcs</small></h3><p>Tidak ada outlet satu area yang kelebihannya cukup, atau transfernya tidak menutup ongkir. Catat untuk rencana kirim besok.</p>${gGroups.map((g,i)=>areaBlock(g,i,`${nf(new Set(g.items.map(x=>x.id)).size)} outlet · ${nf(g.items.length)} produk · ±${nf(g.items.reduce((s,x)=>s+x.need,0))} pcs`,`<table class="ap-table">${gHead}<tbody>${g.items.map(x=>gRow(x,g.centers)).join('')}</tbody></table>`)).join('')}</section>`:'';
-  return head+cards+gapList+`<p class="wl-foot">Transfer hanya antar-outlet satu area (Center area itu ikut menjadi pengirim); Stand Alone tidak diikutkan. Transfer hanya disarankan bila <b>untung setelah ongkir</b>: margin outlet per produk dari Daftar harga & HPP (harga end user polos − harga pabrik ke outlet; harga khusus outlet bila ada) × (peluang kue laku di penerima − peluang kue itu laku di pengirim) dikurangi ongkir kurir area (bawaan Rp10 rb s.d. 4 km + Rp2.500/km), dengan peluang untung minimal 70%. Jadi kue yang di pengirim kemungkinan sisa lebih layak dipindah, dan transfer kecil yang ongkirnya lebih mahal dari marginnya tidak disarankan. Angka-angka ini diatur di Pengaturan › Operasional. Jarak dari koordinat outlet (×1,35 untuk jalan), 25 km/jam + 15 menit persiapan. Produk baru tidak direkomendasikan karena belum ada estimasinya. Transfer yang sudah <b>dicatat di web</b> langsung mengurangi stok pengirim dan menambah stok penerima, jadi saran ikut berubah. Klik <b>Catat</b> setelah kue benar-benar dikirim.</p>`;
+  return head+cards+gapList+`<p class="wl-foot">Transfer hanya antar-outlet satu area (Center area itu ikut menjadi pengirim); Stand Alone tidak diikutkan. Pengirim harus benar-benar kelebihan: tiap kue yang dikirim peluang lakunya di pengirim paling tinggi 30%. Untung transfer memperhitungkan waste yang terhindar di pengirim. Transfer hanya disarankan bila <b>untung setelah ongkir</b>: margin outlet per produk dari Daftar harga & HPP (harga end user polos − harga pabrik ke outlet; harga khusus outlet bila ada) × (peluang kue laku di penerima − peluang kue itu laku di pengirim) dikurangi ongkir kurir area (bawaan Rp10 rb s.d. 4 km + Rp2.500/km), dengan peluang untung minimal 70%. Jadi kue yang di pengirim kemungkinan sisa lebih layak dipindah, dan transfer kecil yang ongkirnya lebih mahal dari marginnya tidak disarankan. Angka-angka ini diatur di Pengaturan › Operasional. Jarak dari koordinat outlet (×1,35 untuk jalan), 25 km/jam + 15 menit persiapan. Produk baru tidak direkomendasikan karena belum ada estimasinya. Transfer yang sudah <b>dicatat di web</b> langsung mengurangi stok pengirim dan menambah stok penerima, jadi saran ikut berubah. Klik <b>Catat</b> setelah kue benar-benar dikirim.</p>`;
  }
  // ---------- Tampilan ----------
  let lastTrips=[];
