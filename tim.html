@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=21">
-<link rel="stylesheet" href="tim-layout.css?v=5">
+<link rel="stylesheet" href="tim-layout.css?v=6">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -372,7 +372,7 @@
     var shift=list.filter(function(x){ return !x.libur && x.jamMulai; }), next=shift[0]||list[0], dn=toDate(next.tanggal), nLibur=list.length-shift.length;
     var peta7={}; list.forEach(function(x){ peta7[x.tanggal]=x; }), strip='';
     for(var i7=0;i7<7;i7++){ var d7=new Date(); d7.setDate(d7.getDate()+i7); var y7=ymd(d7), j7=peta7[y7], kl=!j7?'kosong':j7.libur?'libur':(menitOf(j7.jamMulai)<600?'pagi':menitOf(j7.jamMulai)<840?'siang':'malam');
-      strip+='<div class="wk-day'+(i7===0?' today':'')+'"><span>'+(i7===0?'Hari ini':HARI[d7.getDay()].slice(0,3))+'</span><b>'+d7.getDate()+'</b><i class="'+kl+'">'+(!j7?'—':j7.libur?'Libur':esc(j7.jamMulai)+'<br>'+esc(j7.jamSelesai))+'</i></div>'; }
+      strip+='<div class="wk-day'+(i7===0?' today':'')+'"><span>'+HARI[d7.getDay()].slice(0,3)+'</span><b>'+d7.getDate()+'</b><i class="'+kl+'">'+(!j7?'—':j7.libur?'Libur':esc(j7.jamMulai)+'<br>'+esc(j7.jamSelesai))+'</i></div>'; }
     mountDrill(box,{ title:'Jadwal', html:function(){ return '<div class="wk-strip">'+strip+'</div><div class="sum-list" style="margin-top:12px">'+sumRow('all',shift.length,shift.length+' shift ke depan',(shift.length?'berikutnya '+(next.tanggal===today?'hari ini':HARI[dn.getDay()]+' '+dn.getDate()+' '+BLN[dn.getMonth()])+' · '+next.jamMulai+'–'+next.jamSelesai:'belum ada shift')+(nLibur?' · '+nLibur+' hari libur/cuti':''),'info')+'</div>'; },
       bind:function(el,push){ bindSums(el,{ all:function(){ push({ title:'Shift ke depan', html:function(){ return list.map(function(x){ return dayRow({tanggal:x.tanggal,jadwal:x,status:''}); }).join(''); } }); } }); } });
   }

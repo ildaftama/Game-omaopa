@@ -147,3 +147,5 @@
   body.tim-lebar #tabBody>.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media (min-width:1400px){ body.tim-lebar #ringkas.sum-list{grid-template-columns:repeat(3,minmax(0,1fr))} }
+.wk-day.today span{color:var(--navy)}
+.wk-day.today b{background:var(--navy);color:#fff;border-radius:999px;width:28px;height:28px;line-height:28px;font-size:15px}
