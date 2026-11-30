@@ -537,9 +537,9 @@
       simpul('Produksi', prod, kelompok(prod, function(k){ return subOf(k)||posOf(k)||'Lainnya'; })),
       simpul('Logistik', logi, kelompok(logi, function(k){ return subOf(k)||posOf(k)||'Lainnya'; })),
       simpul('Lainnya', pSisa.filter(function(k){ return prod.indexOf(k)<0 && logi.indexOf(k)<0; })) ].filter(function(n){ return n.items.length; });
-    var akar=[ simpul('Outlet', outlet, anakOutlet), simpul('Pabrik', pabrik, anakPabrik) ].filter(function(n){ return n.items.length; });
+    var akar=[ simpul('Outlet & BD', outlet, anakOutlet), simpul('Pabrik', pabrik, anakPabrik) ].filter(function(n){ return n.items.length; });
     Object.keys(lain).forEach(function(d){ var it=lain[d], nm=NAMA_DIVISI[d]||d; akar.push(simpul(nm, it, kelompok(it, function(k){ return manajemen(k)?'Manajemen':(subOf(k)||'Lainnya'); }, ['Manajemen']), nm!==d?d:'')); });
-    akar.sort(function(a,b){ var t=['Outlet','Pabrik']; var ia=t.indexOf(a.judul), ib=t.indexOf(b.judul); return (ia<0?9:ia)-(ib<0?9:ib) || b.items.length-a.items.length; });
+    akar.sort(function(a,b){ var t=['Outlet & BD','Pabrik']; var ia=t.indexOf(a.judul), ib=t.indexOf(b.judul); return (ia<0?9:ia)-(ib<0?9:ib) || b.items.length-a.items.length; });
     return simpul('Semua', aktif, akar);
   }
   function viewSimpul(n, root){
@@ -834,7 +834,7 @@
       if(lvl<2){ document.getElementById('kG2w').hidden=!a2.length; g2.innerHTML=opsi(a2,'Semua di '+(n1?n1.judul:'')); }
       var n2=a2[g2.value], a3=g2.value===''?[]:anakAktif(n2);
       document.getElementById('kG3w').hidden=!a3.length; g3.innerHTML=opsi(a3,'Semua di '+(n2?n2.judul:''));
-      document.getElementById('kG2l').textContent=n1&&n1.judul==='Outlet'?'Bagian / area':n1&&n1.judul==='Pabrik'?'Bagian':'Sub-divisi';
+      document.getElementById('kG2l').textContent=n1&&n1.judul==='Outlet & BD'?'Bagian / area':n1&&n1.judul==='Pabrik'?'Bagian':'Sub-divisi';
       document.getElementById('kG3l').textContent=n2&&/^Area/.test(n2.judul)?'Outlet':'Tim';
     }
     g1.addEventListener('change',function(){ g2.value=''; g3.value=''; isiTurunan(1); });
