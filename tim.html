@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=21">
-<link rel="stylesheet" href="tim-layout.css?v=17">
+<link rel="stylesheet" href="tim-layout.css?v=18">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -83,13 +83,13 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=184"></script>
-<script type="module" src="core-hrd.js?v=45"></script>
+<script type="module" src="core-hrd.js?v=46"></script>
 <script src="outlets-data.js"></script>
 <script>
 (function(){
   var main=document.getElementById('mainArea'), O=null, busy=false;
   var authMode='login', profile=null, hrProfile=null, scope=null, inbox=[];
-  var TABS=[['beranda','Beranda'],['timku','Tim saya'],['buatjadwal','Buat jadwal'],['hadir','Kehadiran'],['performa','Performa'],['pengajuan','Cuti & lembur'],['gaji','Slip gaji'],['profil','Profil']];
+  var TABS=[['beranda','Beranda'],['timku','Tim saya'],['buatjadwal','Buat jadwal'],['performatim','Performa tim'],['hadir','Kehadiran'],['performa','Performa'],['pengajuan','Cuti & lembur'],['gaji','Slip gaji'],['profil','Profil']];
   var TAB_IDS=TABS.map(function(t){ return t[0]; });
   var activeTab=(function(){ var h=(location.hash||'').slice(1); return TAB_IDS.indexOf(h)>=0?h:'beranda'; })();
   var RADIUS_METERS=75, faceDetectorPromise=null, pendingType=null;
@@ -286,12 +286,12 @@
   // ---------------------------------------------------------------- shell
   function orgLabel(){ var l=O.computeOrgLabel?O.computeOrgLabel(hrProfile||{},profile.outlet):''; return (!l||l==='-')?'Tim Oma Opa':l; }
   function teamLink(){ return null; }   // /tim berdiri sendiri, tanpa pintasan ke web lain
-  var TAB_ICO={ beranda:'home', timku:'users', buatjadwal:'plus', hadir:'clock', performa:'chart', pengajuan:'leaf', gaji:'wallet', profil:'user' };
+  var TAB_ICO={ beranda:'home', timku:'users', buatjadwal:'plus', performatim:'star', hadir:'clock', performa:'chart', pengajuan:'leaf', gaji:'wallet', profil:'user' };
   function renderShell(){
     document.body.classList.toggle('tim-lebar', adalahAtasan());   // SPV & manajer: tata letak web (menu samping) di layar laptop
     var first=String(profile.namaLengkap||'').trim().split(/\s+/)[0]||'';
     main.innerHTML='<div class="hello"><div><span class="eyebrow">Tim Oma Opa · '+HARI[new Date().getDay()]+', '+new Date().getDate()+' '+BULAN[new Date().getMonth()]+'</span><h1>Halo, '+esc(first)+' 👋</h1><p>'+esc(orgLabel())+' · '+esc(profile.outlet||'-')+'</p></div>'+avatarHtml('xl','heroAvatar')+'</div>'
-      +'<nav class="hris-tabs" style="width:100%"><div class="side-me">'+avatarHtml('','sideAvatar')+'<div><b>'+esc(profile.namaLengkap||'')+'</b><small>'+esc(orgLabel())+'</small></div></div>'+TABS.filter(function(t){ return (t[0]!=='timku'&&t[0]!=='buatjadwal') || adalahAtasan(); }).map(function(t){ return '<button class="hris-tab'+(t[0]===activeTab?' active':'')+'" data-tab="'+t[0]+'">'+ico(TAB_ICO[t[0]]||'file')+'<span>'+t[1]+'</span></button>'; }).join('')+'</nav><div id="tabBody"></div>'
+      +'<nav class="hris-tabs" style="width:100%"><div class="side-me">'+avatarHtml('','sideAvatar')+'<div><b>'+esc(profile.namaLengkap||'')+'</b><small>'+esc(orgLabel())+'</small></div></div>'+TABS.filter(function(t){ return (t[0]!=='timku'&&t[0]!=='buatjadwal'&&t[0]!=='performatim') || adalahAtasan(); }).map(function(t){ return '<button class="hris-tab'+(t[0]===activeTab?' active':'')+'" data-tab="'+t[0]+'">'+ico(TAB_ICO[t[0]]||'file')+'<span>'+t[1]+'</span></button>'; }).join('')+'</nav><div id="tabBody"></div>'
       ;
     main.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick=function(){ setTab(b.getAttribute('data-tab')); }; }); pasangBadgeTimku();
     document.getElementById('heroAvatar').onclick=function(){ setTab('profil'); };
@@ -300,15 +300,15 @@
   var bukaBuatOtomatis=false;
   function setTab(t,after){ if(t==='buatjadwal'){ timkuMode='jadwal'; bukaBuatOtomatis=true; t='timku'; } activeTab=t; history.replaceState(null,'','#'+t); main.querySelectorAll('[data-tab]').forEach(function(b){ b.classList.toggle('active',b.getAttribute('data-tab')===t); var a=main.querySelector('.hris-tab.active'); if(a&&a.scrollIntoView) a.scrollIntoView({block:'nearest',inline:'center'}); }); drawTab(after); window.scrollTo({top:0,behavior:'smooth'}); }
   // judul halaman per tab (tampilan web): Beranda tetap menyapa, tab lain menampilkan judul & keterangan
-  var JUDUL_TAB={ timku:['Tim saya','Persetujuan, monitoring absen, dan jadwal timmu.'], hadir:['Kehadiran','Rekap absen, keterlambatan, dan lembur per bulan.'], performa:['Performa','Skor KPI, disiplin kerja, dan catatan dari HRD.'],
+  var JUDUL_TAB={ timku:['Tim saya','Persetujuan, monitoring absen, dan jadwal timmu.'], performatim:['Performa tim','Siapa yang sering terlambat, tidak hadir, kena SP, dan bagaimana KPI-nya.'], hadir:['Kehadiran','Rekap absen, keterlambatan, dan lembur per bulan.'], performa:['Performa','Skor KPI, disiplin kerja, dan catatan dari HRD.'],
     pengajuan:['Cuti & lembur','Ajukan cuti atau lembur dan pantau statusnya.'], gaji:['Slip gaji','Slip gaji yang sudah difinalisasi HRD.'], profil:['Profil','Data kepegawaian, kontrak, data diri, dan keamanan akun.'] };
   function judulHalaman(){ var h=document.querySelector('#mainArea>.hello'); if(!h) return; var j=JUDUL_TAB[activeTab], d=new Date(), first=String(profile.namaLengkap||'').trim().split(/\s+/)[0]||'';
     h.querySelector('h1').innerHTML=j?esc(j[0]):'Halo, '+esc(first)+' 👋'; h.querySelector('p').textContent=j?j[1]:(orgLabel()+' · '+(profile.outlet||'-')); }
   function drawTab(after){ var b=document.getElementById('tabBody'); if(!b) return;
     if(activeTab==='buatjadwal'){ timkuMode='jadwal'; bukaBuatOtomatis=true; activeTab='timku'; }
-    if(activeTab==='timku' && !adalahAtasan()) activeTab='beranda';
+    if((activeTab==='timku'||activeTab==='performatim') && !adalahAtasan()) activeTab='beranda';
     judulHalaman(); b.className=(activeTab==='profil'||activeTab==='performa')?'two-col':'';
-    ({ timku:renderTimkuShell, hadir:renderHadir, performa:renderPerforma, pengajuan:renderPengajuan, gaji:renderGaji, profil:renderProfil }[activeTab]||renderBeranda)(b, after); }
+    ({ timku:renderTimkuShell, performatim:renderPerformaTim, hadir:renderHadir, performa:renderPerforma, pengajuan:renderPengajuan, gaji:renderGaji, profil:renderProfil }[activeTab]||renderBeranda)(b, after); }
 
   // ---------------------------------------------------------------- Beranda
   async function renderBeranda(body){
@@ -636,6 +636,120 @@
     body.innerHTML='<div class="seg block" style="margin-bottom:16px"><button data-tm="ringkas" class="'+(timkuMode==='ringkas'?'active':'')+'">Ringkasan & persetujuan</button><button data-tm="monitor" class="'+(timkuMode==='monitor'?'active':'')+'">Monitoring absen</button><button data-tm="jadwal" class="'+(timkuMode==='jadwal'?'active':'')+'">Jadwal tim</button></div><div id="tmBody"></div>';
     body.querySelectorAll('[data-tm]').forEach(function(b){ b.onclick=function(){ timkuMode=b.getAttribute('data-tm'); renderTimkuShell(body); }; });
     var c=document.getElementById('tmBody'); if(timkuMode==='jadwal') return renderJadwalTim(c); if(timkuMode==='monitor') return renderMonitoring(c); return renderTimku(c);
+  }
+  // ---------------------------------------------------------------- Performa tim (SPV / Manajer / Captain / GM)
+  // ringkas dulu (angka tim) → peringkat per masalah → rincian satu orang
+  var ptBulan=null, ptCache={}, ptKel='';
+  function ptKelOf(a){ return a.divisi==='Outlet Operations'||a.divisi==='Business Development'?(a.outlet||'Outlet'):(a.subDivisi||a.divisi||'Lainnya'); }
+  function ptTgl(y){ var d=new Date(y+'T12:00:00'); return HARI[d.getDay()].slice(0,3)+' '+d.getDate()+' '+BLN[d.getMonth()]; }
+  function ptBlnLbl(ym){ var x=ym.split('-'); return BULAN[+x[1]-1]+' '+x[0]; }
+  function ptGeser(ym,n){ var x=ym.split('-'), d=new Date(+x[0], +x[1]-1+n, 1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+  function ptJam(m){ m=Math.round(m||0); return m>=60?Math.floor(m/60)+' j '+(m%60?m%60+' m':''):m+' mnt'; }
+  // tanda masalah per orang, urut dari yang paling berat
+  function ptMasalah(o){ var l=[];
+    if(o.sp.length) l.push({ t:'bad', k:'SP'+o.sp[0].ke+' aktif', w:30+o.sp[0].ke*5 });
+    if(o.tidak) l.push({ t:o.tidak>=2?'bad':'warn', k:o.tidak+'× tidak hadir', w:o.tidak*8 });
+    if(o.telat) l.push({ t:o.telat>=4?'bad':'warn', k:o.telat+'× terlambat', w:o.telat*3+Math.min(o.telatMenit,300)/30 });
+    if(o.kpi && o.kpi.skor<70) l.push({ t:o.kpi.skor<55?'bad':'warn', k:'KPI '+o.kpi.skor, w:(70-o.kpi.skor)/2+5 });
+    if(o.dendaTotal) l.push({ t:'warn', k:'Denda '+ringkasRp(o.dendaTotal), w:4 });
+    return l; }
+  async function renderPerformaTim(body){
+    if(!ptBulan) ptBulan=ymdLokal(new Date()).slice(0,7);
+    var bulanIni=ymdLokal(new Date()).slice(0,7);
+    body.innerHTML='<div class="pt-wrap"><div class="card pt-bar"><div class="jt-nav"><button class="btn sm icon" id="ptPrev" aria-label="Bulan sebelumnya">‹</button><b>'+ptBlnLbl(ptBulan)+'</b><button class="btn sm icon" id="ptNext" aria-label="Bulan berikutnya"'+(ptBulan>=bulanIni?' disabled':'')+'>›</button></div>'
+      +'<select id="ptKel" class="pt-sel" aria-label="Kelompok"><option value="">Semua anggota</option></select><span class="pt-note" id="ptNote"></span></div><div id="ptIsi"><div class="card pt-load"><span class="spin"></span> Menghitung performa tim…</div></div></div>';
+    document.getElementById('ptPrev').onclick=function(){ ptBulan=ptGeser(ptBulan,-1); renderPerformaTim(body); };
+    document.getElementById('ptNext').onclick=function(){ if(ptBulan<bulanIni){ ptBulan=ptGeser(ptBulan,1); renderPerformaTim(body); } };
+    var r=ptCache[ptBulan];
+    if(!r || (ptBulan===bulanIni && Date.now()-r._at>5*60e3)){
+      try{ r=await O.performaTim(ptBulan); r._at=Date.now(); ptCache[ptBulan]=r; }
+      catch(e){ var isi=document.getElementById('ptIsi'); if(isi) isi.innerHTML='<div class="alert bad" style="display:block">'+esc(errMsg(e))+'</div>'; return; } }
+    if(!document.getElementById('ptIsi')) return;
+    if(!r.atasan){ document.getElementById('ptIsi').innerHTML='<div class="card empty">Kamu belum memimpin tim.</div>'; return; }
+    var info={}; r.anggota.forEach(function(a){ info[a.uid]=a; });
+    var kel={}; r.anggota.forEach(function(a){ var k=ptKelOf(a); kel[k]=(kel[k]||0)+1; });
+    var kunci=Object.keys(kel).sort(); if(ptKel && !kel[ptKel]) ptKel='';
+    var sel=document.getElementById('ptKel'); sel.innerHTML='<option value="">Semua anggota ('+r.anggota.length+')</option>'+kunci.map(function(k){ return '<option'+(k===ptKel?' selected':'')+' value="'+esc(k)+'">'+esc(k)+' ('+kel[k]+')</option>'; }).join('');
+    sel.onchange=function(){ ptKel=this.value; gambar(); };
+    document.getElementById('ptNote').textContent=ptBulan===bulanIni?'s.d. hari ini · diperbarui '+new Date(r._at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'satu bulan penuh';
+    function gambar(){
+      var L=r.performa.filter(function(o){ return info[o.uid] && (!ptKel || ptKelOf(info[o.uid])===ptKel); });
+      var nm=function(o){ return info[o.uid].nama; };
+      var T={ terjadwal:0, hadir:0, telat:0, telatMenit:0, tidak:0, cuti:0, lembur:0, denda:0 }, oTelat=0, oTidak=0, oSp=0, kpiL=[];
+      L.forEach(function(o){ T.terjadwal+=o.terjadwal; T.hadir+=o.hadir; T.telat+=o.telat; T.telatMenit+=o.telatMenit; T.tidak+=o.tidak; T.cuti+=o.cutiHari; T.lembur+=o.lemburMenit; T.denda+=o.dendaTotal;
+        if(o.telat) oTelat++; if(o.tidak) oTidak++; if(o.sp.length) oSp++; if(o.kpi) kpiL.push(o.kpi.skor); });
+      var pHadir=T.terjadwal?Math.round(T.hadir/T.terjadwal*1000)/10:null, rKpi=kpiL.length?Math.round(kpiL.reduce(function(a,b){ return a+b; },0)/kpiL.length):null;
+      var tile=function(id,t,l,n,sm){ return '<button type="button" class="stat t-'+t+'" data-pt="'+id+'"><span class="st-l">'+l+'</span><span class="st-n">'+n+'</span><small>'+sm+'</small></button>'; };
+      var tiles='<div class="stat-grid pt-tiles">'
+        +tile('hadir', pHadir==null?'info':pHadir>=97?'ok':pHadir>=92?'warn':'bad','Kehadiran', pHadir==null?'–':String(pHadir).replace('.',',')+'%', T.hadir+' dari '+T.terjadwal+' hari terjadwal')
+        +tile('telat', T.telat?(oTelat>=3?'bad':'warn'):'ok','Terlambat', T.telat+'×', T.telat?oTelat+' orang · total '+ptJam(T.telatMenit):'tidak ada yang terlambat')
+        +tile('tidak', T.tidak?'bad':'ok','Tidak hadir', T.tidak+' hari', T.tidak?oTidak+' orang tanpa absen masuk':'semua hadir sesuai jadwal')
+        +tile('sp', oSp?'bad':'ok','SP aktif', oSp+' orang', oSp?'masih dalam masa berlaku':'tidak ada SP berjalan')
+        +tile('kpi', rKpi==null?'info':rKpi>=85?'ok':rKpi>=70?'info':'warn','Rata-rata KPI', rKpi==null?'–':rKpi, kpiL.length?kpiL.length+' dari '+L.length+' orang sudah dinilai':'belum ada penilaian KPI')
+        +tile('denda', T.denda?'warn':'ok','Denda', T.denda?ringkasRp(T.denda):'Rp0', T.cuti+' hari cuti/izin/sakit · lembur '+ptJam(T.lembur))
+        +'</div>';
+      // perlu perhatian: orang dengan masalah, urut dari yang paling berat
+      var perhatian=L.map(function(o){ var m=ptMasalah(o); return { o:o, m:m, w:m.reduce(function(a,x){ return a+x.w; },0) }; }).filter(function(x){ return x.m.length; }).sort(function(a,b){ return b.w-a.w; });
+      var orangRow=function(o, kanan){ var a=info[o.uid]; return '<button type="button" class="pt-row" data-orang="'+o.uid+'"><span class="pt-av">'+esc(String(a.nama).trim().charAt(0).toUpperCase())+'</span><span class="pt-nm"><b>'+esc(a.nama)+(kaptenTim(a)?'<span class="kap-tag">Captain</span>':'')+'</b><small>'+esc([a.posisi||a.subDivisi, ptKelOf(a)].filter(Boolean).join(' · '))+'</small></span>'+kanan+'<span class="chev">›</span></button>'; };
+      var chips=function(m){ return '<span class="pt-chips">'+m.map(function(x){ return '<em class="pt-chip c-'+x.t+'">'+esc(x.k)+'</em>'; }).join('')+'</span>'; };
+      var blokPerhatian='<div class="card pt-card pt-att"><div class="pt-h"><div><h3>Perlu perhatian</h3><p>'+(perhatian.length?perhatian.length+' orang punya catatan bulan ini':'Tidak ada catatan disiplin bulan ini')+'</p></div>'+(perhatian.length>6?'<button type="button" class="btn quiet sm" data-semua="att">Lihat semua</button>':'')+'</div>'
+        +(perhatian.length?perhatian.slice(0,6).map(function(x){ return orangRow(x.o, chips(x.m)); }).join(''):'<div class="pt-calm">✓ Tim berjalan baik: tidak ada yang terlambat, absen, kena SP, atau KPI rendah.</div>')+'</div>';
+      // peringkat per masalah
+      var RANK={
+        telat:{ judul:'Sering terlambat', kosong:'Tidak ada yang terlambat.', l:L.filter(function(o){ return o.telat; }).sort(function(a,b){ return b.telat-a.telat||b.telatMenit-a.telatMenit; }), val:function(o){ return '<span class="pt-val"><b>'+o.telat+'×</b><small>'+ptJam(o.telatMenit)+'</small></span>'; } },
+        tidak:{ judul:'Tidak hadir', kosong:'Semua hadir sesuai jadwal.', l:L.filter(function(o){ return o.tidak; }).sort(function(a,b){ return b.tidak-a.tidak; }), val:function(o){ return '<span class="pt-val"><b>'+o.tidak+' hari</b><small>'+esc(o.tidakList.slice(-2).map(function(x){ return ptTgl(x.tgl); }).join(', '))+'</small></span>'; } },
+        sp:{ judul:'SP aktif', kosong:'Tidak ada SP yang berlaku.', l:L.filter(function(o){ return o.sp.length; }).sort(function(a,b){ return b.sp[0].ke-a.sp[0].ke; }), val:function(o){ return '<span class="pt-val"><b class="pt-sp">SP'+o.sp[0].ke+'</b><small>s.d. '+esc(o.sp[0].sampai?ptTgl(o.sp[0].sampai):'–')+'</small></span>'; } },
+        kpi:{ judul:'KPI', kosong:'Belum ada penilaian KPI.', l:L.filter(function(o){ return o.kpi; }).sort(function(a,b){ return a.kpi.skor-b.kpi.skor; }), val:function(o){ return '<span class="pt-val"><b class="pt-skor s-'+(toneSkor(o.kpi.skor)||'mid')+'">'+o.kpi.skor+'</b><small>'+esc(periodeLabel(o.kpi.periode))+'</small></span>'; } },
+        denda:{ judul:'Denda', kosong:'Tidak ada denda bulan ini.', l:L.filter(function(o){ return o.dendaTotal; }).sort(function(a,b){ return b.dendaTotal-a.dendaTotal; }), val:function(o){ return '<span class="pt-val"><b>'+fmtRp(o.dendaTotal)+'</b><small>'+o.denda.length+' catatan</small></span>'; } },
+        cuti:{ judul:'Cuti, izin & sakit', kosong:'Tidak ada cuti bulan ini.', l:L.filter(function(o){ return o.cutiHari; }).sort(function(a,b){ return b.cutiHari-a.cutiHari; }), val:function(o){ var c={}; o.cutiList.forEach(function(x){ c[x.label]=(c[x.label]||0)+1; }); return '<span class="pt-val"><b>'+o.cutiHari+' hari</b><small>'+esc(Object.keys(c).map(function(k){ return k+' '+c[k]; }).join(' · '))+'</small></span>'; } }
+      };
+      var kartu=function(id){ var k=RANK[id], n=k.l.length; return '<div class="card pt-card"><div class="pt-h"><div><h3>'+k.judul+'</h3><p>'+(n?n+' orang':'')+'</p></div>'+(n>5?'<button type="button" class="btn quiet sm" data-semua="'+id+'">Semua '+n+'</button>':'')+'</div>'
+        +(n?k.l.slice(0,5).map(function(o){ return orangRow(o, k.val(o)); }).join(''):'<div class="pt-calm">'+k.kosong+'</div>')+'</div>'; };
+      // per kelompok (hanya saat melihat semua anggota dan ada lebih dari satu kelompok)
+      var blokKel='';
+      if(!ptKel && kunci.length>1){
+        var rows=kunci.map(function(k){ var g=L.filter(function(o){ return ptKelOf(info[o.uid])===k; }), t=0, h=0, tl=0, td=0, sp=0, kk=[];
+          g.forEach(function(o){ t+=o.terjadwal; h+=o.hadir; tl+=o.telat; td+=o.tidak; if(o.sp.length) sp++; if(o.kpi) kk.push(o.kpi.skor); });
+          var ph=t?Math.round(h/t*100):null, rk=kk.length?Math.round(kk.reduce(function(a,b){ return a+b; },0)/kk.length):null;
+          return { k:k, n:g.length, ph:ph, tl:tl, td:td, sp:sp, rk:rk }; }).sort(function(a,b){ return (a.ph==null?101:a.ph)-(b.ph==null?101:b.ph); });
+        blokKel='<div class="card pt-card pt-kel"><div class="pt-h"><div><h3>Per kelompok</h3><p>Urut dari kehadiran terendah · klik untuk melihat kelompoknya saja</p></div></div><div class="pt-tbl-wrap"><table class="pt-tbl"><thead><tr><th>Kelompok</th><th>Orang</th><th>Kehadiran</th><th>Terlambat</th><th>Tidak hadir</th><th>SP aktif</th><th>KPI rata-rata</th></tr></thead><tbody>'
+          +rows.map(function(x){ return '<tr data-kel="'+esc(x.k)+'"><td><b>'+esc(x.k)+'</b></td><td>'+x.n+'</td><td><span class="pt-bar-in"><i style="width:'+(x.ph||0)+'%" class="'+(x.ph==null?'':x.ph>=97?'ok':x.ph>=92?'warn':'bad')+'"></i></span>'+(x.ph==null?'–':x.ph+'%')+'</td><td'+(x.tl?' class="v-warn"':'')+'>'+x.tl+'×</td><td'+(x.td?' class="v-bad"':'')+'>'+x.td+'</td><td'+(x.sp?' class="v-bad"':'')+'>'+x.sp+'</td><td>'+(x.rk==null?'–':x.rk)+'</td></tr>'; }).join('')+'</tbody></table></div></div>';
+      }
+      var isi=document.getElementById('ptIsi'); if(!isi) return;
+      isi.innerHTML=tiles+'<div class="pt-grid">'+blokPerhatian+kartu('telat')+kartu('tidak')+kartu('sp')+kartu('kpi')+kartu('denda')+kartu('cuti')+'</div>'+blokKel
+        +'<p class="pt-foot">Terlambat = absen masuk lewat dari jam mulai jadwal. Tidak hadir = terjadwal masuk tetapi tanpa absen masuk (absen backup yang ditolak tidak dihitung). SP, denda & KPI dari catatan HRD.</p>';
+      isi.onclick=function(e){ var b=e.target.closest('[data-orang]'); if(b){ ptOrang(b.getAttribute('data-orang')); return; }
+        var s2=e.target.closest('[data-semua]'); if(s2){ var id=s2.getAttribute('data-semua'); ptSemua(id); return; }
+        var tr=e.target.closest('[data-kel]'); if(tr){ ptKel=tr.getAttribute('data-kel'); sel.value=ptKel; gambar(); window.scrollTo({top:0,behavior:'smooth'}); return; }
+        var t=e.target.closest('[data-pt]'); if(t){ var m={ hadir:'tidak', telat:'telat', tidak:'tidak', sp:'sp', kpi:'kpi', denda:'denda' }[t.getAttribute('data-pt')]; if(m) ptSemua(m); } };
+      function ptSemua(id){
+        var judul, rowsH;
+        if(id==='att'){ judul='Perlu perhatian'; rowsH=perhatian.map(function(x){ return orangRow(x.o, chips(x.m)); }).join(''); }
+        else { var k=RANK[id]; judul=k.judul; rowsH=k.l.length?k.l.map(function(o){ return orangRow(o, k.val(o)); }).join(''):'<div class="pt-calm">'+k.kosong+'</div>'; }
+        var d=openDialog({ title:judul, sub:esc(ptBlnLbl(ptBulan)+(ptKel?' · '+ptKel:'')), body:'<div class="pt-dlg-list">'+rowsH+'</div>' });
+        d.el.querySelector('.pt-dlg-list').onclick=function(e){ var b=e.target.closest('[data-orang]'); if(b){ d.close(); ptOrang(b.getAttribute('data-orang')); } };
+      }
+    }
+    function ptOrang(uid){
+      var a=info[uid], o=r.performa.filter(function(x){ return x.uid===uid; })[0]; if(!a||!o) return;
+      var ph=o.terjadwal?Math.round(o.hadir/o.terjadwal*100):null;
+      var tiles='<div class="pt-mini">'
+        +'<div><span>Kehadiran</span><b class="'+(ph==null?'':ph>=97?'v-ok':ph>=92?'v-warn':'v-bad')+'">'+(ph==null?'–':ph+'%')+'</b><small>'+o.hadir+'/'+o.terjadwal+' hari</small></div>'
+        +'<div><span>Terlambat</span><b class="'+(o.telat?'v-warn':'v-ok')+'">'+o.telat+'×</b><small>'+(o.telat?ptJam(o.telatMenit):'tepat waktu')+'</small></div>'
+        +'<div><span>Tidak hadir</span><b class="'+(o.tidak?'v-bad':'v-ok')+'">'+o.tidak+'</b><small>hari</small></div>'
+        +'<div><span>KPI</span><b class="'+(o.kpi?'v-'+(toneSkor(o.kpi.skor)||'mid'):'')+'">'+(o.kpi?o.kpi.skor:'–')+'</b><small>'+(o.kpi?esc(periodeLabel(o.kpi.periode)):'belum dinilai')+'</small></div></div>';
+      var sek=function(j, isi){ return '<div class="pt-sec"><h4>'+j+'</h4>'+isi+'</div>'; };
+      var html=tiles
+        +(o.sp.length?sek('SP aktif', o.sp.map(function(x){ return '<div class="pt-li bad"><b>SP'+x.ke+'</b><span>'+(x.tanggal?fmtTgl(x.tanggal):'')+' s.d. '+(x.sampai?fmtTgl(x.sampai):'–')+(x.alasan?'<br><small>'+esc(x.alasan)+'</small>':'')+'</span></div>'; }).join('')):'')
+        +sek('Terlambat', o.telatList.length?o.telatList.map(function(x){ return '<div class="pt-li"><b>'+ptTgl(x.tgl)+'</b><span>masuk '+esc(x.jam)+' · jadwal '+esc(x.mulai)+'</span><em class="c-warn">+'+x.m+' mnt</em></div>'; }).join(''):'<div class="pt-calm">Tidak pernah terlambat bulan ini.</div>')
+        +sek('Tidak hadir', o.tidakList.length?o.tidakList.map(function(x){ return '<div class="pt-li"><b>'+ptTgl(x.tgl)+'</b><span>terjadwal '+esc(x.mulai||'-')+', tanpa absen masuk</span><em class="c-bad">absen</em></div>'; }).join(''):'<div class="pt-calm">Selalu hadir sesuai jadwal.</div>')
+        +(o.kpiRiwayat.length?sek('Riwayat KPI', '<div class="pt-kpi">'+o.kpiRiwayat.slice().reverse().map(function(x){ return '<div><i class="s-'+(toneSkor(x.skor)||'mid')+'" style="height:'+Math.max(6,Math.min(100,x.skor))+'%"></i><b>'+x.skor+'</b><small>'+esc(BLN[+String(x.periode).slice(5,7)-1]||'')+'</small></div>'; }).join('')+'</div>'):'')
+        +(o.denda.length?sek('Denda bulan ini', o.denda.map(function(x){ return '<div class="pt-li"><b>'+(x.tanggal?ptTgl(x.tanggal):'')+'</b><span>'+esc(x.alasan||'-')+'</span><em class="c-warn">'+fmtRp(x.nominal)+'</em></div>'; }).join('')):'')
+        +(o.cutiList.length?sek('Cuti, izin & sakit', '<div class="pt-tags">'+o.cutiList.map(function(x){ return '<span>'+ptTgl(x.tgl)+' · '+esc(x.label)+'</span>'; }).join('')+'</div>'):'')
+        +'<div class="pt-extra">Libur '+o.libur+' hari · Lembur disetujui '+o.lemburN+'× ('+ptJam(o.lemburMenit)+')'+(o.tanpaJadwal?' · Masuk tanpa jadwal '+o.tanpaJadwal+'×':'')+'</div>';
+      openDialog({ title:a.nama, sub:esc([a.posisi||a.subDivisi, ptKelOf(a), ptBlnLbl(ptBulan)].filter(Boolean).join(' · ')), body:html });
+    }
+    gambar();
   }
   // ---------------------------------------------------------------- Buat jadwal & rancang otomatis
   // Belajar dari jadwal 5 minggu terakhir kelompok yang dipilih (outlet / sub-divisi):

@@ -699,6 +699,59 @@ exports.jadwalTim = onCall(async (req) => {
   }
   return { atasan: true, lingkup, anggota, jadwal, absen };
 });
+// ---------------------------------------------------------------- performa tim (SPV / Manajer / Captain / GM di /tim)
+// Satu bulan: kehadiran dihitung dari jadwal + absen masuk (aturan sama dengan tanda di grid Jadwal tim),
+// ditambah SP aktif, denda bulan itu, KPI terakhir, cuti/izin/sakit & lembur yang disetujui.
+function menitDari(j) { const m = /^(\d{1,2}):(\d{2})/.exec(String(j || '')); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+exports.performaTim = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {};
+  const hariIni = tanggalJkt(new Date()), bulan = /^\d{4}-\d{2}$/.test(d.bulan || '') ? d.bulan : hariIni.slice(0, 7);
+  const [th, bl] = bulan.split('-').map(Number), akhirBulan = new Date(Date.UTC(th, bl, 0)).toISOString().slice(0, 10), dari = bulan + '-01';
+  const { lingkup, anggota } = await timDari(uid);
+  if (lingkup.kosong) return { atasan: false };
+  const ids = new Set(anggota.map((a) => a.uid)), nowJ = jamJkt(new Date()), nowMin = menitDari(nowJ);
+  const mulai = new Date(dari + 'T00:00:00+07:00'), akhir = new Date(new Date(akhirBulan + 'T00:00:00+07:00').getTime() + 30 * 3600e3);
+  const [js, as, cs, ls] = await Promise.all([
+    db.collection('jadwal').where('tanggal', '>=', dari).where('tanggal', '<=', akhirBulan).get(),
+    db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<', akhir).get(),
+    db.collection('cuti').where('status', '==', 'approved').get(),
+    db.collection('lembur').where('tanggal', '>=', dari).where('tanggal', '<=', akhirBulan).get(),
+  ]);
+  const hrRefs = anggota.map((a) => db.doc('karyawanHR/' + a.uid)), hrDocs = hrRefs.length ? await db.getAll(...hrRefs) : [];
+  const hrMap = {}; hrDocs.forEach((x) => { if (x.exists) hrMap[x.id] = x.data(); });
+  // absen masuk pertama per orang per tanggal (backup yang ditolak tidak dihitung)
+  const masuk = {};
+  as.docs.map((x) => x.data()).filter((v) => ids.has(v.karyawanUid) && v.createdAt && v.type === 'masuk' && !(v.mode === 'backup' && v.backupStatus === 'ditolak'))
+    .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis())
+    .forEach((v) => { const t = v.createdAt.toDate(), k = v.karyawanUid + '_' + tanggalJkt(t); if (!masuk[k]) masuk[k] = { jam: jamJkt(t), backup: v.mode === 'backup' ? (v.backupStatus || 'menunggu') : '' }; });
+  const per = {};
+  anggota.forEach((a) => { per[a.uid] = { uid: a.uid, terjadwal: 0, hadir: 0, telat: 0, telatMenit: 0, tidak: 0, libur: 0, cutiHari: 0, tanpaJadwal: 0, lemburMenit: 0, lemburN: 0,
+    telatList: [], tidakList: [], cutiList: [], sp: [], denda: [], dendaTotal: 0, kpi: null, kpiRiwayat: [] }; });
+  const adaJadwal = new Set();
+  js.forEach((x) => { const v = x.data(), o = per[v.karyawanUid]; if (!o) return; const tgl = v.tanggal; adaJadwal.add(v.karyawanUid + '_' + tgl);
+    if (v.libur === true) { if (v.cuti && v.cuti.label) { o.cutiHari++; o.cutiList.push({ tgl, label: v.cuti.label }); } else o.libur++; return; }
+    if (tgl > hariIni) return;
+    const mm = menitDari(v.jamMulai), a = masuk[v.karyawanUid + '_' + tgl];
+    if (a) { o.terjadwal++; o.hadir++;
+      if (mm != null && a.backup !== 'menunggu') { let tl = menitDari(a.jam) - mm; if (tl < -720) tl += 1440; if (tl > 0) { o.telat++; o.telatMenit += tl; o.telatList.push({ tgl, jam: a.jam, mulai: v.jamMulai, m: tl }); } }
+      return; }
+    if (tgl < hariIni || (mm != null && nowMin > mm + 15)) { o.terjadwal++; o.tidak++; o.tidakList.push({ tgl, mulai: v.jamMulai || '' }); } });
+  Object.keys(masuk).forEach((k) => { if (!adaJadwal.has(k)) { const u = k.slice(0, k.lastIndexOf('_')); if (per[u]) per[u].tanpaJadwal++; } });
+  // cuti disetujui yang belum tercermin di jadwal (mis. cuti lama sebelum fitur jadwal otomatis)
+  cs.forEach((x) => { const v = x.data(), o = per[v.karyawanUid]; if (!o) return; const a = String(v.tanggalMulai || ''), b = String(v.tanggalSelesai || a);
+    if (!a || b < dari || a > akhirBulan) return; if (o.cutiList.length) return;
+    for (let t = new Date((a < dari ? dari : a) + 'T12:00:00Z'); t <= new Date((b > akhirBulan ? akhirBulan : b) + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1)) { o.cutiHari++; o.cutiList.push({ tgl: t.toISOString().slice(0, 10), label: labelCuti(v.jenisCuti) }); } });
+  ls.forEach((x) => { const v = x.data(), o = per[v.karyawanUid]; if (!o || v.status !== 'approved') return; o.lemburN++; o.lemburMenit += Number(v.durasiLemburMenit) || 0; });
+  anggota.forEach((a) => { const h = hrMap[a.uid] || {}, o = per[a.uid];
+    o.sp = (h.sp || []).filter((x) => !x.berlakuSampai || x.berlakuSampai >= hariIni).map((x) => ({ ke: x.ke || 0, tanggal: x.tanggal || '', sampai: x.berlakuSampai || '', alasan: String(x.alasan || '').slice(0, 160) })).sort((p, q) => q.ke - p.ke);
+    o.denda = (h.denda || []).filter((x) => String(x.tanggal || '').slice(0, 7) === bulan).map((x) => ({ tanggal: x.tanggal || '', nominal: Number(x.nominal) || 0, alasan: String(x.alasan || '').slice(0, 160) }));
+    o.dendaTotal = o.denda.reduce((s2, x) => s2 + x.nominal, 0);
+    const kp = (h.kpi || []).filter((x) => x.periode && x.periode <= bulan).sort((p, q) => String(q.periode).localeCompare(String(p.periode)));
+    o.kpi = kp[0] ? { periode: kp[0].periode, skor: Number(kp[0].skor) || 0 } : null;
+    o.kpiRiwayat = kp.slice(0, 6).map((x) => ({ periode: x.periode, skor: Number(x.skor) || 0 }));
+    o.telatList.sort((p, q) => p.tgl.localeCompare(q.tgl)); o.tidakList.sort((p, q) => p.tgl.localeCompare(q.tgl)); o.cutiList.sort((p, q) => p.tgl.localeCompare(q.tgl)); });
+  return { atasan: true, lingkup, bulan, hariIni, anggota: anggota.map((a) => ({ uid: a.uid, nama: a.nama, outlet: a.outlet, divisi: a.divisi, subDivisi: a.subDivisi, posisi: a.posisi, strukturalLevel: a.strukturalLevel, peran: a.peran })), performa: anggota.map((a) => per[a.uid]) };
+});
 exports.simpanJadwalTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {}, items = Array.isArray(d.items) ? d.items.slice(0, 200) : [];
   if (!items.length) throw new HttpsError('invalid-argument', 'Tidak ada jadwal yang disimpan.');
