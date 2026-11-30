@@ -172,6 +172,8 @@ exports.buatAkunKaryawan = onCall(async (req) => {
   } else {
     // karyawan baru yang belum ada di sheet
     const nama = String(d.namaLengkap || '').trim(); if (!nama) throw new HttpsError('invalid-argument', 'Nama wajib diisi.');
+    const kembar = await db.collection('karyawan').where('namaLengkap', '==', nama).limit(1).get();
+    if (!kembar.empty && !d.tetapBaru) throw new HttpsError('already-exists', 'Karyawan bernama "' + nama + '" sudah ada. Buka data karyawannya lalu pakai "Buat akun", supaya tidak tercatat dua kali.');
     const u = await admin.auth().createUser({ email: loginId + ID_DOMAIN, password, displayName: nama }); uid = u.uid;
     const org = { divisi: d.divisi || '', subDivisi: d.subDivisi || '', posisi: d.posisi || '', strukturalLevel: d.strukturalLevel || 'staff' };
     await db.doc('karyawan/' + uid).set(Object.assign({ namaLengkap: nama, outlet: d.outlet || '', phone: d.phone || '', email: d.email || '', approvalStatus: 'approved', active: true, fotoProfil: '',
@@ -180,6 +182,37 @@ exports.buatAkunKaryawan = onCall(async (req) => {
   }
   await db.doc('karyawan/' + uid).set({ loginId, punyaAkun: true, akunDibuatPada: admin.firestore.FieldValue.serverTimestamp(), akunDibuatOleh: hrd, wajibGantiPassword: true }, { merge: true });
   return { ok: true, uid, loginId, baru };
+});
+
+// pindahkan semua catatan (absen, cuti, lembur, notif, payroll, WFA, jadwal) dari karyawanUid lama ke baru
+async function pindahReferensi(lama, baru) {
+  let n = 0;
+  for (const c of ['attendance', 'cuti', 'lembur', 'karyawanNotif', 'payroll', 'wfaLaporan']) {
+    const snap = await db.collection(c).where('karyawanUid', '==', lama).get();
+    for (let i = 0; i < snap.docs.length; i += 400) { const b = db.batch(); snap.docs.slice(i, i + 400).forEach((x) => { b.update(x.ref, { karyawanUid: baru }); n++; }); await b.commit(); }
+  }
+  const js = await db.collection('jadwal').where('karyawanUid', '==', lama).get();
+  for (let i = 0; i < js.docs.length; i += 200) { const b = db.batch(); js.docs.slice(i, i + 200).forEach((x) => { const v = x.data(); b.set(db.doc('jadwal/' + baru + '_' + v.tanggal), Object.assign({}, v, { karyawanUid: baru }), { merge: true }); b.delete(x.ref); n++; }); await b.commit(); }
+  return n;
+}
+// Gabungkan dua data karyawan yang ganda (mis. dibuat ulang lewat "Tambah karyawan" padahal sudah ada dari sheet).
+// Yang dipertahankan = data yang punya akun login; isi yang kosong diisi dari data satunya; sinkron sheet diarahkan ke data ini.
+exports.gabungKaryawan = onCall(async (req) => {
+  await pastikanIzin(req, 'hapusKaryawan');
+  const d = req.data || {}, dari = String(d.dari || ''), ke = String(d.ke || '');
+  if (!dari || !ke || dari === ke) throw new HttpsError('invalid-argument', 'Pilih dua data karyawan yang berbeda.');
+  const [a, b, ah, bh, aw, bw] = await Promise.all(['karyawan/' + dari, 'karyawan/' + ke, 'karyawanHR/' + dari, 'karyawanHR/' + ke, 'karyawanWajah/' + dari, 'karyawanWajah/' + ke].map((x) => db.doc(x).get()));
+  if (!a.exists || !b.exists) throw new HttpsError('not-found', 'Data karyawan tidak ditemukan.');
+  let akunDari = false; try { await admin.auth().getUser(dari); akunDari = true; } catch (e) { /* tanpa akun */ }
+  if (akunDari) throw new HttpsError('failed-precondition', 'Data yang akan dihapus masih punya akun login. Balik arah penggabungannya.');
+  const isiKosong = (tujuan, sumber) => { const out = {}; Object.keys(sumber || {}).forEach((k) => { const v = tujuan[k]; if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) out[k] = sumber[k]; }); return out; };
+  await db.doc('karyawan/' + ke).set(Object.assign(isiKosong(b.data(), a.data()), { digabungDari: admin.firestore.FieldValue.arrayUnion(dari), sheetMissing: false }), { merge: true });
+  if (ah.exists) await db.doc('karyawanHR/' + ke).set(isiKosong(bh.exists ? bh.data() : {}, ah.data()), { merge: true });
+  if (aw.exists && !bw.exists) await db.doc('karyawanWajah/' + ke).set(aw.data());
+  const n = await pindahReferensi(dari, ke);
+  await db.doc('settings/karyawanPindah').set({ ids: { [dari]: ke }, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  await Promise.all([db.doc('karyawan/' + dari).delete(), ah.exists ? db.doc('karyawanHR/' + dari).delete() : null, aw.exists ? db.doc('karyawanWajah/' + dari).delete() : null]);
+  return { ok: true, dipindah: n };
 });
 
 // Pisahkan akun Master & GM (permintaan pemilik 30 Nov): akun nomor HP pemilik tetap jadi Master (juga dipakai web forecast,
@@ -202,14 +235,7 @@ exports.pisahkanAkunGM = onCall(async (req) => {
   if (wj.exists) await db.doc('karyawanWajah/' + baru).set(wj.data());
   await db.doc('staff/' + baru).set({ master: true, super: true, admin: true, hrd: true, peran: 'gm', name: kw.namaLengkap || '' }, { merge: true });   // setara Master di web (sama dengan aturPeran)
   // 2. pindahkan catatan yang merujuk karyawanUid lama
-  const kol = ['attendance', 'cuti', 'lembur', 'karyawanNotif', 'payroll', 'wfaLaporan'];
-  let n = 0;
-  for (const c of kol) {
-    const snap = await db.collection(c).where('karyawanUid', '==', lama).get();
-    for (let i = 0; i < snap.docs.length; i += 400) { const b = db.batch(); snap.docs.slice(i, i + 400).forEach((x) => { b.update(x.ref, { karyawanUid: baru }); n++; }); await b.commit(); }
-  }
-  const js = await db.collection('jadwal').where('karyawanUid', '==', lama).get();
-  for (let i = 0; i < js.docs.length; i += 200) { const b = db.batch(); js.docs.slice(i, i + 200).forEach((x) => { const v = x.data(); b.set(db.doc('jadwal/' + baru + '_' + v.tanggal), Object.assign({}, v, { karyawanUid: baru })); b.delete(x.ref); n++; }); await b.commit(); }
+  const n = await pindahReferensi(lama, baru);
   // 3. hapus dokumen karyawan lama (akun Master tetap ada, hanya tidak lagi tercatat sebagai karyawan) + catat pemindahan untuk sinkron sheet
   await db.doc('settings/karyawanPindah').set({ ids: { [lama]: baru }, updatedAt: now }, { merge: true });
   await Promise.all([db.doc('karyawan/' + lama).delete(), db.doc('karyawanHR/' + lama).delete(), wj.exists ? db.doc('karyawanWajah/' + lama).delete() : null]);

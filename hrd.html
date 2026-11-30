@@ -27,7 +27,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=28"></script>
+<script type="module" src="core-hrd.js?v=29"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=1"></script>
 <script>
@@ -749,7 +749,7 @@
     document.getElementById('impBtn').onclick=openImport;
     showSyncStatus(act);
     body.innerHTML='<div id="kSync"></div><div class="card" style="margin-bottom:16px"><div class="filters">'
-      +'<div class="f wide"><span>Cari</span><div class="search">'+ico('search')+'<input id="kq" type="search" placeholder="Nama, nomor HP, atau nomor pegawai" autocomplete="off"></div></div>'
+      +'<div class="f wide"><span>Cari</span><div class="search">'+ico('search')+'<input id="kq" type="search" placeholder="Nama, nomor HP, atau nomor pegawai" autocomplete="off" name="cari-1" readonly onfocus="this.readOnly=false"></div></div>'
       +'<div class="f"><span>Lokasi</span><select id="kOut"><option value="">Semua lokasi</option></select></div>'
       +'<div class="f"><span>Divisi</span><select id="kDiv"><option value="">Semua divisi</option></select></div>'
       +'</div><div style="margin-top:14px"><div class="seg" id="kSeg"></div></div></div>'
@@ -1202,7 +1202,7 @@
     var per=state.pyPeriode||nowPeriode(); state.pyPeriode=per;
     act.innerHTML='<input type="month" id="pyPer" value="'+per+'" style="width:auto;min-height:38px" aria-label="Periode"><button class="btn" id="pyGen">Hitung draft</button><button class="btn success" id="pyFin">'+ico('check')+'Finalisasi</button>'+(boleh('hapusAbsensi')?'<button class="btn quiet danger-text" id="pyDel">'+ico('trash')+'Hapus periode</button>':'');
     body.innerHTML='<div class="kpis" id="pyKpis">'+skKpis(4)+'</div>'
-      +'<div class="card flush"><div class="card-head"><div><h3>Rincian per karyawan</h3><p id="pySub">'+esc(periodeLabel(per))+'</p></div><div class="search" style="min-width:220px">'+ico('search')+'<input id="pyQ" type="search" placeholder="Cari nama" style="min-height:36px"></div></div>'
+      +'<div class="card flush"><div class="card-head"><div><h3>Rincian per karyawan</h3><p id="pySub">'+esc(periodeLabel(per))+'</p></div><div class="search" style="min-width:220px">'+ico('search')+'<input id="pyQ" type="search" placeholder="Cari nama" style="min-height:36px" autocomplete="off" name="cari-2" readonly onfocus="this.readOnly=false"></div></div>'
       +'<div class="hris-table-wrap" style="margin-top:6px"><table class="hris-table"><thead><tr><th>Karyawan</th><th class="r">Gaji pokok</th><th class="r">Kehadiran</th><th class="r">Lembur</th><th class="r">Bonus & tambahan</th><th class="r">Potongan</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody id="pyBody"></tbody></table></div><div id="pyEmpty"></div></div>'
       +'<details class="disc" style="margin-top:16px"><summary><span class="d-ico">'+ico('wallet')+'</span><span><b>Tarif lembur & potongan</b><small>Dipakai otomatis saat menghitung draft</small></span><span class="chev">›</span></summary><div class="d-body">'
       +'<div class="field-row"><div><label>Upah lembur per jam (Rp)</label><input type="number" id="pyRate" min="0" step="500"></div><div><label>Potongan per hari tidak hadir (Rp)</label><input type="number" id="pyAlpha" min="0" step="1000"></div></div>'
