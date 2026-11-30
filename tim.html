@@ -270,6 +270,7 @@
     try{ scope=await O.getMyOrgScope(); }catch(e){ scope=null; }
     if(profile.fotoProfil){ try{ profile._fotoUrl=await O.getKaryawanProfilePhotoUrl(profile.fotoProfil); }catch(e){} }
     showTop(true); renderShell(); refreshInbox(); hitungTimku();
+    setTimeout(tawarDataDiri, 600);   // data diri belum lengkap → langsung diminta melengkapi
   }
   function showTop(v){ document.getElementById('kyTopbar').hidden=!v; main.classList.toggle('gate-mode',!v); }
   function renderState(t,icon,title,text){
@@ -321,7 +322,7 @@
     document.getElementById('wfaMode').onchange=function(){ document.getElementById('wfaHint').hidden=!this.checked; var b=document.getElementById('backupMode'); if(this.checked&&b){ b.checked=false; document.getElementById('backupBox').hidden=true; } };
     var bmode=document.getElementById('backupMode'); if(bmode) bmode.onchange=function(){ document.getElementById('backupBox').hidden=!this.checked; if(this.checked){ var w=document.getElementById('wfaMode'); w.checked=false; document.getElementById('wfaHint').hidden=true; } };
     // absen biasa & bebas lokasi: kamera langsung + kedip, diperiksa server. WFA tetap memakai tangkapan layar izin atasan.
-    var ddb=document.getElementById('ddIsi'); if(ddb) ddb.onclick=function(){ setTab('profil'); setTimeout(function(){ var c=document.getElementById('ddCard'); if(c){ c.open=true; c.scrollIntoView({behavior:'smooth',block:'start'}); } },150); };
+    var ddb=document.getElementById('ddIsi'); if(ddb) ddb.onclick=function(){ tawarDataDiri(); };
     document.getElementById('absenMasuk').onclick=function(){ if(ddKurang().length){ toast('Lengkapi data diri dulu di tab Profil.',true); if(ddb) ddb.click(); return; } pendingType='masuk'; if(document.getElementById('wfaMode').checked) document.getElementById('wfaInput').click(); else absenServer('masuk'); };
     document.getElementById('absenKeluar').onclick=function(){ if(ddKurang().length){ toast('Lengkapi data diri dulu di tab Profil.',true); if(ddb) ddb.click(); return; } pendingType='keluar'; if(document.getElementById('wfaMode').checked) doAbsen('keluar',null,true); else absenServer('keluar'); };
     document.getElementById('selfieInput').onchange=function(e){ var f=e.target.files&&e.target.files[0]; e.target.value=''; if(f&&pendingType) doAbsen(pendingType,f,false); };
@@ -554,6 +555,29 @@
 
   // ---------------------------------------------------------------- Tim saya (khusus atasan)
   // Data tim diambil lewat server sesuai cakupan tim (diatur HRD); persetujuan cuti/lembur dicek ulang di server.
+  // jendela "Lengkapi data diri": hanya kolom yang kurang; absen tetap terkunci sampai lengkap
+  function tawarDataDiri(){
+    var kr=ddKurang(); if(!kr.length || document.querySelector('.hris-backdrop')) return;
+    var h=Object.assign({},hrProfile||{}), hp=h.noHp||(profile&&profile.phone)||'', has=function(k){ return kr.some(function(x){ return x.indexOf(k)===0; }); };
+    var f=function(id,label,val,attr){ return '<label>'+label+'</label><input id="'+id+'" value="'+esc(val||'')+'" autocomplete="off" name="dd2-'+id+'" readonly onfocus="this.readOnly=false" '+(attr||'')+'>'; };
+    var d=openDialog({ title:'Lengkapi data diri', sub:'Wajib diisi sebelum kamu bisa absen. Data ini hanya dilihat HRD.',
+      body:'<div class="alert info" style="margin-top:0;display:block">Kurang: <b>'+esc(kr.join(', '))+'</b></div>'
+        +(has('tanggal lahir')?'<label>Tanggal lahir</label><input type="date" id="d2Dob" value="'+esc(h.dob||'')+'">':'')
+        +(has('nomor HP')?f('d2Hp','Nomor HP-mu',hp,'type="tel" inputmode="tel" placeholder="08xxxxxxxxxx"'):'')
+        +(has('NIK')?f('d2Ktp','Nomor KTP (NIK)',h.noKtp,'inputmode="numeric" maxlength="16" placeholder="16 digit"'):'')
+        +(has('alamat')?'<label>Alamat</label><textarea id="d2Alamat" placeholder="Alamat tinggal sekarang">'+esc(h.alamat||'')+'</textarea>':'')
+        +(has('nama kontak darurat')||has('HP kontak darurat')?'<div class="field-row"><div>'+f('d2KdNama','Nama kontak darurat',h.kontakDaruratNama,'placeholder="mis. Ibu / suami / saudara"')+'</div><div>'+f('d2KdHp','HP kontak darurat',h.kontakDaruratHp,'type="tel" inputmode="tel" placeholder="bukan nomormu sendiri"')+'</div></div>':'')
+        +'<div class="alert bad" id="d2Msg"></div>',
+      foot:'<span class="spacer"></span><button class="btn" data-no>Nanti</button><button class="btn primary" id="d2Ok">Simpan</button>' });
+    d.q('[data-no]').onclick=function(){ d.close(); toast('Absen terkunci sampai data diri lengkap.',true); };
+    d.q('#d2Ok').onclick=async function(){ var g=function(id){ var e=d.q('#'+id); return e?e.value.trim():undefined; }, patch={};
+      [['dob','d2Dob'],['noHp','d2Hp'],['noKtp','d2Ktp'],['alamat','d2Alamat'],['kontakDaruratNama','d2KdNama'],['kontakDaruratHp','d2KdHp']].forEach(function(x){ var v=g(x[1]); if(v!==undefined) patch[x[0]]=v; });
+      var gabung=Object.assign({},hrProfile||{},patch), kr2=O.dataDiriKurang(gabung,profile||{});
+      if(kr2.length){ d.q('#d2Msg').textContent='Masih kurang: '+kr2.join(', ')+'.'; return; }
+      if(!('noHp' in patch)) patch.noHp=gabung.noHp||hp;
+      this.disabled=true; try{ await O.updateKaryawanOwnProfile(patch); hrProfile=gabung; d.close(); toast('Data diri lengkap. Sekarang kamu bisa absen.'); var bn=document.getElementById('ddBanner'); if(bn) bn.innerHTML=''; }
+      catch(e){ this.disabled=false; d.q('#d2Msg').textContent=errMsg(e,'Gagal menyimpan.'); } };
+  }
   function ddKurang(){ return O&&O.dataDiriKurang?O.dataDiriKurang(hrProfile||{}, profile||{}):[]; }
   function bisaBackup(){ var hp=hrProfile||{}, p=profile||{}, dv=hp.divisi||p.divisi||'', jab=[hp.subDivisi,p.subDivisi,hp.posisi,p.posisi].join(' '); return dv==='Outlet Operations' && /cashier|kasir/i.test(jab); }   // hanya kasir
   function outletBackup(){ var own=String((profile&&profile.outlet)||'').toLowerCase().trim(), seen={};
