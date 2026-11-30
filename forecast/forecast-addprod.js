@@ -56,7 +56,10 @@ window.ForecastAddProd=(()=>{
  const gauss=r=>{let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
  const pois=(r,m)=>{if(m<=0)return 0;if(m>40)return Math.max(0,Math.round(m+Math.sqrt(m)*gauss(r)));const L=Math.exp(-m);let k=0,p=1;do{k++;p*=r();}while(p>L);return k-1;};
  // Nilai pcs ke-n untuk satu kandidat: laku dengan peluang P(U>=n), sisa dengan peluang P(U<n).
- const marg=(x,n)=>x.fm+(n<x.ge.length?x.margin*x.ge[n]-x.carry*(1-x.ge[n]):-x.carry);
+ // Total perusahaan per kue ke-n: laku -> margin outlet + margin pabrik; sisa -> porsi yang dibuang rugi
+ // HPP - margin pabrik (= biaya pabrik). Sisa yang dijual besok menggantikan pesanan besok, jadi tidak
+ // menambah margin pabrik maupun rugi.
+ const marg=(x,n)=>{const g=n<x.ge.length?x.ge[n]:0;return (x.margin+x.fm)*g-x.carryCo*(1-g);};
  function candidates(c,cf){
   const F=window.ForecastStock,d=F.today(),now=c.now,start=Math.max(now,cf.ovenFree),ready=start+cf.cycle;
   const base={cf,now,start,ready,cands:[],pressure:[]};
@@ -83,7 +86,7 @@ window.ForecastAddProd=(()=>{
      mean/=N;if(mean<.5)continue;
      const cnt=new Array(mx+2).fill(0);for(let s=0;s<N;s++)cnt[un[s]]++;const ge=new Array(mx+2).fill(0);let acc=0;for(let n=mx+1;n>=0;n--){acc+=cnt[n]||0;ge[n]=acc/N;}
      const h=u[2].reduce((s,i)=>s+(hpp[i]||0),0)/u[2].length;
-     base.cands.push({id,lab:it.lab,fam:u[1],route:route.name,arr,un,ge,mean,mx,price:plain,hpp:h,margin:um,carry:h*carry(u[1]),fm:h*cf.factoryMargin/100,it,left,tf,soldOut:it.st==='habis'?it.at:it.st==='kurang'?it.at:null});
+     base.cands.push({id,lab:it.lab,fam:u[1],route:route.name,arr,un,ge,mean,mx,price:plain,hpp:h,margin:um,carry:h*carry(u[1]),wr:carry(u[1]),fm:h*cf.factoryMargin/100,carryCo:(h-h*cf.factoryMargin/100)*carry(u[1]),it,left,tf,soldOut:it.st==='habis'?it.at:it.st==='kurang'?it.at:null});
     }}
    if(dem>0)base.pressure.push({route:route.name,dem,stock});
   }
@@ -101,8 +104,10 @@ window.ForecastAddProd=(()=>{
  }
  function evaluate(alloc,cf){
   const used=new Set(alloc.map(a=>a.x.route)),cost=[...used].reduce((s,rn)=>s+cf.routes[rn].cost,0),outl=new Float64Array(N);let sold=0,left=0,rev=0,hppAll=0,waste=0,fac=0,wasteRp=0;
-  for(const {x,q} of alloc){hppAll+=q*x.hpp;fac+=q*x.fm;for(let s=0;s<N;s++){const u=Math.min(q,x.un[s]);outl[s]+=x.margin*u-x.carry*(q-u);sold+=u;left+=q-u;rev+=u*x.price;wasteRp+=x.carry*(q-u);if(x.fam==='malmil')waste+=q-u;}}
-  let ev=0,win=0,oev=0,owin=0;const prof=outl.map(v=>v+fac-cost);for(let s=0;s<N;s++){ev+=prof[s];if(prof[s]>0)win++;oev+=outl[s];if(outl[s]>0)owin++;}
+  const facS=new Float64Array(N);
+  for(const {x,q} of alloc){hppAll+=q*x.hpp;for(let s=0;s<N;s++){const u=Math.min(q,x.un[s]);facS[s]+=x.fm*u+x.fm*x.wr*(q-u);outl[s]+=x.margin*u-x.carry*(q-u);sold+=u;left+=q-u;rev+=u*x.price;wasteRp+=x.carry*(q-u);if(x.fam==='malmil')waste+=q-u;}}
+  for(let s=0;s<N;s++)fac+=facS[s];fac/=N;
+  let ev=0,win=0,oev=0,owin=0;const prof=outl.map((v,s)=>v+facS[s]-cost);for(let s=0;s<N;s++){ev+=prof[s];if(prof[s]>0)win++;oev+=outl[s];if(outl[s]>0)owin++;}
   const sorted=[...prof].sort((a,b)=>a-b),os=[...outl].sort((a,b)=>a-b);
   return {ev:ev/N,p:win/N*100,p10:sorted[Math.floor(N*.1)],sold:sold/N,left:left/N,rev:rev/N,hpp:hppAll,cost,used:[...used],waste:waste/N,factory:fac,outlet:oev/N,outletP:owin/N*100,outletP10:os[Math.floor(N*.1)],wasteRp:wasteRp/N};
  }
@@ -127,7 +132,8 @@ window.ForecastAddProd=(()=>{
     if(alloc.every(a=>sub.includes(a.x.route))&&new Set(alloc.map(a=>a.x.route)).size===sub.length){
      const e=evaluate(alloc,cf);tried++;const pl={units:units.filter(u=>u.k).map(u=>({lab:u.lab,k:u.k,size:u.size})),alloc,e};
      if(!bestAny||e.ev>bestAny.e.ev)bestAny=pl;
-     if(e.ev>0&&e.p>=cf.minProb&&(!best||e.ev>best.e.ev))best=pl;
+     // Owner: risiko terbesar di outlet -> outlet juga harus diperkirakan untung, bukan hanya total.
+     if(e.ev>0&&e.p>=cf.minProb&&e.outlet>=0&&(!best||e.ev>best.e.ev))best=pl;
     }
     let w=null,wv=Infinity;for(const u of units)if(u.k){const v=val(u)(u.k);if(v<wv){wv=v;w=u;}}if(!w)break;w.k--;
    }
@@ -147,7 +153,7 @@ window.ForecastAddProd=(()=>{
  function view(c,ids){
   const r=plan(c);last=r;const cf=r.cf;
   const timing=`Oven dipakai mulai <b>${hm(r.start)}</b>${r.start>r.now+.01?` (produksi pagi selesai ±${hm(cf.ovenFree)})`:''}, kue siap kirim <b>±${hm(r.ready)}</b>.`;
-  const foot=`<p class="wl-foot">Saran dihitung ulang tiap tarikan data (15 menit) dari laju jual hari ini per outlet × produk dan pola jam outlet itu sendiri. Hanya outlet × produk yang <b>penjualannya melebihi stok hari ini</b>: sudah habis, atau laju jual sejauh ini akan menghabiskan stok sebelum tutup (dinilai setelah minimal ±12% porsi harian lewat, jadi pagi-pagi saran belum muncul). Kekurangan = permintaan <b>setelah kue tiba</b> yang tidak tertutup sisa stok dan transfer yang disarankan (transfer dianggap jalan dulu karena lebih murah). Untung pabrik = margin pabrik (bawaan 34%) × HPP outlet untuk setiap kue tambahan (pasti) − ongkos kirim. Untung outlet = margin outlet (persen dari harga jual polos tanpa topping, per produk) × perkiraan laku − rugi kue sisa; inilah risikonya. Saran memakai total keduanya. Sisa Malmil dihitung waste; sisa produk lain dijual besok, biayanya HPP × porsi sisa kemarin yang biasanya akhirnya dibuang. Risiko memakai simulasi ${N} kemungkinan (penjualan sore bisa melambat atau naik bersamaan di semua outlet); saran hanya muncul bila peluang untung ≥ ${nf(cf.minProb)}%. Siklus ${String(cf.cycle).replace('.',',')} jam, maksimal ${nf(cf.cap)} angkatan; penuh-tidaknya oven tetap diputuskan forecaster. Ongkos & waktu tempuh per rute diatur di Pengaturan › Produk.</p>`;
+  const foot=`<p class="wl-foot">Saran dihitung ulang tiap tarikan data (15 menit) dari laju jual hari ini per outlet × produk dan pola jam outlet itu sendiri. Hanya outlet × produk yang <b>penjualannya melebihi stok hari ini</b>: sudah habis, atau laju jual sejauh ini akan menghabiskan stok sebelum tutup (dinilai setelah minimal ±12% porsi harian lewat, jadi pagi-pagi saran belum muncul). Kekurangan = permintaan <b>setelah kue tiba</b> yang tidak tertutup sisa stok dan transfer yang disarankan (transfer dianggap jalan dulu karena lebih murah). Untung pabrik = margin pabrik (bawaan 34%) × HPP outlet untuk kue tambahan yang laku atau terbuang − ongkos kirim (kue sisa yang dijual besok menggantikan pesanan outlet besok, jadi tidak menambah margin pabrik). Untung outlet = margin outlet (persen dari harga jual polos tanpa topping, per produk) × perkiraan laku − rugi kue sisa; inilah risikonya. Saran keluar bila total untung, peluang untung total memenuhi ambang, dan outlet juga diperkirakan tidak rugi. Sisa Malmil dihitung waste; sisa produk lain dijual besok, biayanya HPP × porsi sisa kemarin yang biasanya akhirnya dibuang. Risiko memakai simulasi ${N} kemungkinan (penjualan sore bisa melambat atau naik bersamaan di semua outlet); saran hanya muncul bila peluang untung ≥ ${nf(cf.minProb)}%. Siklus ${String(cf.cycle).replace('.',',')} jam, maksimal ${nf(cf.cap)} angkatan; penuh-tidaknya oven tetap diputuskan forecaster. Ongkos & waktu tempuh per rute diatur di Pengaturan › Produk.</p>`;
   const press=r.pressure?.length?`<div class="ap-press">${r.pressure.map(p=>{const d=p.stock>0?(p.dem/p.stock-1)*100:0;return `<span class="${d>5?'up':d<-5?'down':''}"><b>${esc(p.route)}</b> perkiraan laku ${nf(p.dem)} pcs vs stok ${nf(p.stock)} pcs <em>${d>=0?'+':''}${nf(d)}%</em></span>`;}).join('')}</div>`:'';
   if(r.late)return `<div class="st-empty"><b>Sudah terlalu sore untuk tambah produksi.</b><span>Produksi mulai ${hm(r.start)} baru siap ±${hm(r.ready)}; kue tidak sempat terjual sebelum tutup. ${timing}</span></div>${foot}`;
   const rows=(r.cands||[]).filter(x=>!ids||ids.has(x.id)).sort((a,b)=>b.mean*b.margin-a.mean*a.margin);
@@ -158,7 +164,7 @@ window.ForecastAddProd=(()=>{
   const e=b.e,batches=b.units.reduce((s,u)=>s+u.k,0);
   const head=`<div class="st-thead ap-yes"><div><strong>Tambah produksi: ${nf(batches)} angkatan</strong><span>${b.units.map(u=>`${esc(lab(u.lab))} ${u.k}× (${nf(u.k*u.size)} pcs)`).join(' · ')}</span></div><button type="button" class="st-copy" data-ap-copy>Salin pesan</button></div>
    <p class="ap-time">${timing}</p>
-   <div class="ap-money"><div><span>Total untung (pabrik + outlet)</span><strong>${rp(e.ev)}</strong><small>peluang untung ${nf(e.p)}% · 1 dari 10 terburuk ${rp(e.p10)}</small></div><div><span>Pabrik · pasti</span><strong>${rp(e.factory-e.cost)}</strong><small>margin ${nf(cf.factoryMargin)}% dari HPP ${rp(e.hpp)} − ongkir ${rp(e.cost)}</small></div><div class="${e.outletP<cf.minProb?'risk':''}"><span>Outlet · menunggu pembeli</span><strong>${rp(e.outlet)}</strong><small>peluang outlet untung ${nf(e.outletP)}% · terburuk ${rp(e.outletP10)}</small></div><div><span>Risiko di outlet</span><strong>±${nf(e.left)} pcs sisa</strong><small>±${nf(e.sold)} pcs laku (omzet ${rp(e.rev)}); ${e.waste>=.5?`Malmil ±${nf(e.waste)} pcs jadi waste, `:''}rugi sisa ±${rp(e.wasteRp)}</small></div></div>`;
+   <div class="ap-money"><div><span>Total untung (pabrik + outlet)</span><strong>${rp(e.ev)}</strong><small>peluang untung ${nf(e.p)}% · 1 dari 10 terburuk ${rp(e.p10)}</small></div><div><span>Pabrik · pasti</span><strong>${rp(e.factory-e.cost)}</strong><small>margin ${nf(cf.factoryMargin)}% dari kue yang laku/terbuang − ongkir ${rp(e.cost)}; kue sisa yang dijual besok menggantikan pesanan besok</small></div><div class="${e.outletP<cf.minProb?'risk':''}"><span>Outlet · menunggu pembeli</span><strong>${rp(e.outlet)}</strong><small>peluang outlet untung ${nf(e.outletP)}% · terburuk ${rp(e.outletP10)}</small></div><div><span>Risiko di outlet</span><strong>±${nf(e.left)} pcs sisa</strong><small>±${nf(e.sold)} pcs laku (omzet ${rp(e.rev)}); ${e.waste>=.5?`Malmil ±${nf(e.waste)} pcs jadi waste, `:''}rugi sisa ±${rp(e.wasteRp)}</small></div></div>`;
   const cards=e.used.map(rn=>{const rows=b.alloc.filter(a=>a.x.route===rn).sort((a,b)=>a.x.arr-b.x.arr),route=cf.routes[rn],outs=[...new Set(rows.map(a=>a.x.id))];
    return `<article class="st-trip"><header><div class="st-route"><b>Pabrik</b><i aria-hidden="true">→</i><b>${esc(rn)}</b></div><span>berangkat ±${hm(r.ready)} · tiba ±${hm(Math.min(...rows.map(a=>a.x.arr)))}–${hm(Math.max(...rows.map(a=>a.x.arr)))} · ongkir ${rp(route.cost)}</span></header><ul>${outs.map(id=>{const its=rows.filter(a=>a.x.id===id);return `<li><div><b>${esc(name(id))}</b><strong>${nf(its.reduce((s,a)=>s+a.q,0))} pcs</strong></div><span>${its.map(a=>`${esc(lab(a.x.lab))} ${a.q} (kurang ±${nf(a.x.mean)}${a.x.soldOut?`, habis ±${hm(a.x.soldOut)}`:''})`).join(' · ')} · tiba ±${hm(its[0].x.arr)}</span></li>`;}).join('')}</ul></article>`;}).join('');
   return head+press+`<div class="st-trips">${cards}</div>`+gapList+foot;
