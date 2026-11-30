@@ -826,7 +826,7 @@
     state.kTree=pohonSebaran(all.filter(function(k){ return k.approvalStatus==='approved'; }));
     state.kJalur={}; (function jalan(n, path){ (n.anak||[]).forEach(function(c){ var p=path.concat([c.judul]); c.items.forEach(function(k){ if(!state.kJalur[k.id] || state.kJalur[k.id].length<p.length) state.kJalur[k.id]=p; }); jalan(c,p); }); })(state.kTree, []);
     var g1=document.getElementById('kG1'), g2=document.getElementById('kG2'), g3=document.getElementById('kG3');
-    function anakAktif(n){ return (n&&n.anak||[]).filter(function(c){ return c.items.length; }); }
+    function anakAktif(n){ return (n&&n.anak||[]).filter(function(c){ return c.items.some(function(k){ return k.active!==false; }); }); }   // kelompok/tim tanpa karyawan aktif disembunyikan
     function opsi(list, semua){ return '<option value="">'+semua+'</option>'+list.map(function(c,i){ return '<option value="'+i+'">'+esc(c.judul)+' ('+c.items.filter(function(k){ return k.active!==false; }).length+' aktif)</option>'; }).join(''); }
     g1.innerHTML=opsi(anakAktif(state.kTree),'Semua kelompok');
     function isiTurunan(lvl){
@@ -862,7 +862,7 @@
     var all=state.all||[], box=document.getElementById('kList'); if(!box) return;
     var q=(document.getElementById('kq').value||'').toLowerCase().trim(), fo=document.getElementById('kOut').value;
     // simpul terdalam yang dipilih di filter bertingkat
-    var pilih=null, akt=function(n){ return (n&&n.anak||[]).filter(function(c){ return c.items.length; }); };
+    var pilih=null, akt=function(n){ return (n&&n.anak||[]).filter(function(c){ return c.items.some(function(k){ return k.active!==false; }); }); };
     if(state.kTree){ var v1=document.getElementById('kG1').value, v2=document.getElementById('kG2').value, v3=document.getElementById('kG3').value;
       if(v1!==''){ pilih=akt(state.kTree)[v1]; if(pilih&&v2!==''){ pilih=akt(pilih)[v2]||pilih; if(v3!=='') pilih=akt(pilih)[v3]||pilih; } } }
     var dalam=null; if(pilih){ dalam={}; pilih.items.forEach(function(k){ dalam[k.id]=1; }); }
