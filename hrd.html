@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=23"></script>
+<script type="module" src="core-hrd.js?v=24"></script>
 <script src="hris-import.js?v=2"></script>
 <script>
 (function(){
@@ -290,6 +290,40 @@
       if(baru.length) toast('Baru masuk: '+baru.join(', ')+'.'); }
     countsPrev=Object.assign({ wajah:wajah }, n);
     if(!countsTimer) countsTimer=setInterval(function(){ if(document.getElementById('hrdTopbar') && !document.getElementById('hrdTopbar').hidden) refreshCounts(true); },60000);
+    mulaiPantau();
+  }
+
+  // ---------- real-time: perubahan di database langsung tampil tanpa refresh ----------
+  var pantauStop=null, pantauJumlah={}, segarkanTimer=null;
+  function adaDialogTerbuka(){ return !!document.querySelector('.hris-backdrop'); }
+  function sedangMenelusur(){ return !!document.querySelector('#tabBody .drill-crumbs') || !!(state.kSel); }
+  function tandaiAdaBaru(){ var a=document.getElementById('pageActions'); if(!a || document.getElementById('dataBaru')) return;
+    var b=document.createElement('button'); b.className='btn sm primary'; b.id='dataBaru'; b.innerHTML='<span class="dot live" style="background:#fff"></span> Ada data baru · perbarui';
+    b.onclick=function(){ renderHRDApp(); }; a.insertBefore(b,a.firstChild); }
+  // muat ulang isi tab yang sedang dibuka; kalau pengguna sedang di dialog/rincian, cukup beri tanda
+  function segarkanTab(jenis){
+    var t=state.tab, relevan = t==='ringkasan' || (t==='izin' && (jenis==='cuti'||jenis==='lembur')) || (t==='karyawan' && jenis==='pendaftar') || (t==='absensi' && jenis==='absen' && state.absDate===ymdOf(new Date())) || (t==='kelengkapan' && jenis==='pendaftar');
+    if(!relevan) return;
+    // Ringkasan membaca banyak data: untuk absen masuk cukup diperbarui paling sering 2 menit sekali
+    if(t==='ringkasan' && jenis==='absen'){ if(Date.now()-(state.ringkasanSegarAt||0)<120000) return; state.ringkasanSegarAt=Date.now(); }
+    clearTimeout(segarkanTimer);
+    segarkanTimer=setTimeout(function(){ if(adaDialogTerbuka() || sedangMenelusur() || busy){ tandaiAdaBaru(); return; } renderHRDApp(); },700);
+  }
+  async function mulaiPantau(){
+    if(pantauStop || !O.pantauHRD) return;
+    pantauStop=await O.pantauHRD(function(jenis, info){
+      var lama=pantauJumlah[jenis]; pantauJumlah[jenis]=info.jumlah;
+      if(jenis!=='absen'){
+        var n=pantauJumlah; setCount('izin', boleh('setujuiCuti')?(n.cuti||0)+(n.lembur||0):0); setCount('karyawan', boleh('ubahKaryawan')?(n.pendaftar||0):0);
+        var total=(boleh('setujuiCuti')?(n.cuti||0)+(n.lembur||0):0)+(boleh('ubahKaryawan')?(n.pendaftar||0):0)+(parseInt(state.counts.kelengkapan,10)||0);
+        document.title=(total?'('+total+') ':'')+'HRD — Oma Opa Cakery';
+      }
+      if(info.pertama) return;                         // muatan awal, bukan perubahan
+      if(jenis==='cuti' && info.jumlah>(lama||0)) toast('Pengajuan cuti baru masuk.');
+      if(jenis==='lembur' && info.jumlah>(lama||0)) toast('Lembur baru menunggu keputusan.');
+      if(jenis==='pendaftar' && info.jumlah>(lama||0)) toast('Ada pendaftar karyawan baru.');
+      segarkanTab(jenis);
+    });
   }
 
   // ---------------------------------------------------------------- Ringkasan

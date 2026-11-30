@@ -12,7 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, deleteDoc, addDoc, serverTimestamp, writeBatch,
-  collection, getDocs, getCountFromServer, query, orderBy, where, limit, startAfter
+  collection, getDocs, getCountFromServer, query, orderBy, where, limit, startAfter, onSnapshot
 } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
 import {
   getStorage, ref as storageRef, uploadBytes, getBytes, getDownloadURL
@@ -753,6 +753,21 @@ async function hitungMenungguHRD(){
   ]);
   return { cuti, lembur, pendaftar:daftar, cutiBelumValidasi:cutiSetuju };
 }
+// ---- pantauan real-time untuk halaman HRD: dipanggil sekali, memanggil cb(jenis, info) tiap ada perubahan ----
+// jenis: 'cuti' | 'lembur' | 'pendaftar' (jumlah yang menunggu) dan 'absen' (absen hari ini) / 'cutiSemua' (pengajuan apa pun berubah)
+async function pantauHRD(cb){
+  if(!(await isHRD())) return function(){};
+  const henti=[], awal={};
+  function dengar(nama, q, ambil){
+    henti.push(onSnapshot(q, snap=>{ const pertama=!awal[nama]; awal[nama]=1; try{ cb(nama, Object.assign({ pertama, jumlah:snap.size, berubah:snap.docChanges().length }, ambil?ambil(snap):{})); }catch(e){} }, ()=>{}));
+  }
+  dengar('cuti', query(collection(db,'cuti'), where('status','==','pending')));
+  dengar('lembur', query(collection(db,'lembur'), where('status','==','pending')));
+  dengar('pendaftar', query(collection(db,'karyawan'), where('approvalStatus','==','pending')));
+  const mulai=new Date(); mulai.setHours(0,0,0,0);
+  dengar('absen', query(collection(db,'attendance'), where('createdAt','>=',mulai)), snap=>({ masukBaru: snap.docChanges().filter(c=>c.type==='added').length }));
+  return function(){ henti.forEach(f=>{ try{ f(); }catch(e){} }); };
+}
 async function hapusData(jenis, data){ return panggil('hapusData', Object.assign({ jenis }, data||{})); }
 async function hapusAbsensi(data){ return panggil('hapusAbsensi', data); }
 async function uploadBuktiCuti(blob){
@@ -1373,7 +1388,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, hitungMenungguHRD,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, hitungMenungguHRD,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,
