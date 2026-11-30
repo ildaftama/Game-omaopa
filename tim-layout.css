@@ -96,3 +96,11 @@
 @media (max-width:520px){ .se-days{grid-template-columns:repeat(4,1fr)} .se-time input{width:110px} }
 .se-lbl .muted{font-weight:500}
 .se-quick{margin-left:auto}
+
+/* buat jadwal */
+.hris-dialog.bj-dialog{max-width:880px;width:calc(100vw - 32px)}
+.bj-ilmu-box{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fafbfd}
+.bj-ilmu-box b{display:block;font-size:13px;margin-bottom:6px}.bj-ilmu-box small{display:block;color:var(--sub);font-size:12px;margin-top:6px}
+.bj-chips{display:flex;flex-wrap:wrap;gap:6px}
+.bj-dialog .jt-cell small{font-size:10px;opacity:.8}
+.jt-bar #jtBuat{order:3}
