@@ -23,7 +23,7 @@ const BAWAAN = {
   master:       { nama: 'Master',        tingkat: 'gm',           urut: 1, terkunci: true, izin: SEMUA },
   manajerHrd:   { nama: 'Manajer HRD',   tingkat: 'manajer',      urut: 2, izin: dengan('aksesHrd', 'lihatKaryawan', 'ubahKaryawan', 'buatAkun', 'aturPeran', 'verifikasiWajah', 'lihatAbsensi', 'setujuiCuti', 'catatDisiplin', 'kelolaPayroll', 'pengaturan', 'hapusAbsensi') },
   hrd:          { nama: 'HRD',           tingkat: 'staff',        urut: 3, izin: dengan('aksesHrd', 'lihatKaryawan', 'ubahKaryawan', 'buatAkun', 'verifikasiWajah', 'lihatAbsensi', 'setujuiCuti', 'catatDisiplin', 'kelolaPayroll') },
-  gm:           { nama: 'General Manager', tingkat: 'gm',         urut: 4, izin: dengan('aksesHrd', 'lihatKaryawan', 'lihatAbsensi') },
+  gm:           { nama: 'General Manager', tingkat: 'gm',         urut: 2, terkunci: true, izin: SEMUA },   // setara Master (permintaan pemilik)
   manajer:      { nama: 'Manajer',       tingkat: 'manajer',      urut: 5, izin: kosong() },
   spv:          { nama: 'Supervisor',    tingkat: 'spv',          urut: 6, izin: kosong() },
   kepalaOutlet: { nama: 'Kepala Outlet', tingkat: 'kepalaOutlet', urut: 7, izin: kosong() },
@@ -34,7 +34,7 @@ function daftarPeran(simpanan) {
   const out = {};
   Object.keys(BAWAAN).forEach((id) => { out[id] = JSON.parse(JSON.stringify(BAWAAN[id])); });
   Object.keys(simpanan || {}).forEach((id) => {
-    const s = simpanan[id] || {}; if (id === 'master') return;            // Master selalu punya semua izin
+    const s = simpanan[id] || {}; if (id === 'master' || id === 'gm') return;   // Master & GM selalu punya semua izin
     const b = out[id] || { nama: s.nama || id, tingkat: 'staff', urut: 8, izin: kosong(), kustom: true };
     if (s.nama && !b.terkunciNama) b.nama = String(s.nama).slice(0, 40);
     if (s.tingkat && ['staff', 'spv', 'manajer', 'gm', 'kepalaOutlet'].includes(s.tingkat)) b.tingkat = s.tingkat;

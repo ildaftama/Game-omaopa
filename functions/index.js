@@ -216,7 +216,7 @@ exports.daftarPeranAkses = onCall(async (req) => {
 });
 exports.simpanPeranAkses = onCall(async (req) => {
   const p = await peranPengguna(req);
-  if (p.peran !== 'master') throw new HttpsError('permission-denied', 'Hanya Master yang bisa mengubah otoritas peran.');
+  if (p.peran !== 'master' && p.peran !== 'gm') throw new HttpsError('permission-denied', 'Hanya Master atau GM yang bisa mengubah otoritas peran.');
   const masuk = (req.data && req.data.peran) || {}, simpan = {};
   Object.keys(masuk).forEach((id) => {
     if (id === 'master' || !/^[a-zA-Z][a-zA-Z0-9]{1,29}$/.test(id)) return;
@@ -241,7 +241,8 @@ exports.aturPeran = onCall(async (req) => {
   const [kw, st] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('staff/' + uid).get()]);
   if (!kw.exists) throw new HttpsError('not-found', 'Data karyawan tidak ditemukan.');
   const targetMaster = st.exists && st.data().master === true;
-  if ((peran === 'master' || targetMaster) && p.peran !== 'master') throw new HttpsError('permission-denied', 'Hanya Master yang bisa mengangkat atau menurunkan Master.');
+  const puncak = (x) => x === 'master' || x === 'gm';
+  if ((puncak(peran) || targetMaster || puncak(kw.data().peran)) && !puncak(p.peran)) throw new HttpsError('permission-denied', 'Hanya Master atau GM yang bisa mengangkat atau menurunkan Master/GM.');
   if (peran === 'kepalaOutlet' && !kw.data().outlet) throw new HttpsError('failed-precondition', 'Atur lokasi absen karyawan ini dulu sebelum dijadikan Kepala Outlet.');
   const batch = db.batch(), now = admin.firestore.FieldValue.serverTimestamp();
   batch.set(db.doc('karyawan/' + uid), { peran: peran === 'karyawan' ? '' : peran, strukturalLevel: role.tingkat, peranDiubahOleh: p.uid, peranDiubahPada: now }, { merge: true });

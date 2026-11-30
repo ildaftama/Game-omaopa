@@ -734,6 +734,18 @@ async function markKaryawanNotifRead(id){
 }
 
 // foto/tangkapan layar persetujuan atasan untuk pengajuan cuti (folder yang sama dengan foto absen)
+// jumlah yang menunggu tindakan HRD, dihitung di server (tanpa membaca dokumennya)
+async function hitungMenungguHRD(){
+  if(!(await isHRD())) return {};
+  const hitung=async q=>{ try{ return (await getCountFromServer(q)).data().count; }catch(e){ return 0; } };
+  const [cuti, lembur, daftar, cutiSetuju]=await Promise.all([
+    hitung(query(collection(db,'cuti'), where('status','==','pending'))),
+    hitung(query(collection(db,'lembur'), where('status','==','pending'))),
+    hitung(query(collection(db,'karyawan'), where('approvalStatus','==','pending'))),
+    hitung(query(collection(db,'cuti'), where('status','==','approved'), where('validatedByHRD','==',false)))
+  ]);
+  return { cuti, lembur, pendaftar:daftar, cutiBelumValidasi:cutiSetuju };
+}
 async function hapusAbsensi(data){ return panggil('hapusAbsensi', data); }
 async function uploadBuktiCuti(blob){
   if(!auth.currentUser) throw {message:'Belum login.'};
@@ -1347,7 +1359,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hitungMenungguHRD,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,
