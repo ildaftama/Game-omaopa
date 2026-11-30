@@ -49,9 +49,8 @@ function hapusSinkron() {
 function cekKoneksi() {
   var id = props_().getProperty('SHEET_ID');
   if (!id) throw new Error('Isi dulu script property SHEET_ID (Project Settings → Script Properties).');
-  var sh = SpreadsheetApp.openById(id).getSheetByName('All Employee');
-  if (!sh) throw new Error('Tab "All Employee" tidak ditemukan di sheet.');
-  Logger.log('Sheet terbaca: tab All Employee berisi ' + sh.getLastRow() + ' baris.');
+  var sheets = bacaSheet_(id);
+  Logger.log('Sheet terbaca: tab All Employee berisi ' + sheets['All Employee'].length + ' baris, ' + (Object.keys(sheets).length - 1) + ' tab area untuk BPJS.');
   var j = getJson_(FS + '/karyawan?pageSize=1&mask.fieldPaths=namaLengkap');
   Logger.log('Firestore terbaca: ' + ((j.documents || []).length ? 'koleksi karyawan bisa diakses.' : 'koleksi karyawan masih kosong, tapi akses berhasil.'));
   Logger.log('Semua beres. Lanjut jalankan sinkronKaryawan, lalu pasangSinkron.');
@@ -120,19 +119,33 @@ function jalankan_(force) {
   }
 }
 
+// Dibaca lewat Sheets API (izin spreadsheets.readonly cukup) — SpreadsheetApp.openById menuntut izin edit penuh.
+// Tanggal datang sebagai nomor seri (sama seperti Excel), dipetakan toYmd di hris-import.js.
 function bacaSheet_(sheetId) {
-  var ss = SpreadsheetApp.openById(sheetId), out = {};
-  ss.getSheets().forEach(function (sh) {
-    var lastRow = sh.getLastRow(), lastCol = sh.getLastColumn();
-    if (lastRow < 2 || lastCol < 2) return;
-    var head = sh.getRange(1, 1, Math.min(6, lastRow), lastCol).getValues();
-    var flat = head.map(function (r) { return r.map(String).join('|'); }).join('|');
-    var isMaster = sh.getName() === 'All Employee';
-    if (!isMaster && flat.indexOf('BPJS TK') < 0) return;   // tab per area dipakai hanya untuk BPJS TK
-    out[sh.getName()] = sh.getRange(1, 1, lastRow, lastCol).getValues();
+  var base = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(sheetId);
+  var meta = sheetsJson_(base + '?fields=sheets.properties.title');
+  var titles = (meta.sheets || []).map(function (s) { return s.properties.title; });
+  if (titles.indexOf('All Employee') < 0) throw new Error('Tab "All Employee" tidak ditemukan di sheet.');
+  var url = base + '/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER&majorDimension=ROWS' +
+    titles.map(function (t) { return '&ranges=' + encodeURIComponent("'" + t.replace(/'/g, "''") + "'"); }).join('');
+  var res = sheetsJson_(url), out = {};
+  (res.valueRanges || []).forEach(function (vr, i) {
+    var name = titles[i], rows = vr.values || [];
+    if (rows.length < 2) return;
+    var flat = rows.slice(0, 6).map(function (r) { return r.map(String).join('|'); }).join('|');
+    if (name !== 'All Employee' && flat.indexOf('BPJS TK') < 0) return;   // tab per area dipakai hanya untuk BPJS TK
+    var w = 0; rows.forEach(function (r) { if (r.length > w) w = r.length; });
+    out[name] = rows.map(function (r) { var x = r.slice(); while (x.length < w) x.push(''); return x; });
   });
-  if (!out['All Employee']) throw new Error('Tab "All Employee" tidak ditemukan di sheet.');
+  if (!out['All Employee']) throw new Error('Tab "All Employee" kosong.');
   return out;
+}
+
+function sheetsJson_(url) {
+  var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+  var code = r.getResponseCode();
+  if (code < 200 || code >= 300) throw new Error('Sheet tidak bisa dibaca (' + code + '): ' + r.getContentText().slice(0, 300));
+  return JSON.parse(r.getContentText());
 }
 
 function ambilOutlet_() {
