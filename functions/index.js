@@ -496,6 +496,15 @@ exports.hapusData = onCall(async (req) => {
 // GM = semua; Kepala Outlet = outletnya; Manajer = divisinya (manajer pabrik: Production + Logistics + Operasional Pabrik); SPV = divisi & sub-divisinya.
 const DIVISI_PABRIK = ['Production', 'Logistics', 'Operasional Pabrik'];
 const DIVISI_OUTLET = ['Outlet Operations', 'Business Development'];   // Business Development termasuk Outlet (pemilik 30 Nov)
+// Area outlet (pemilik 30 Nov). Area 1 Jogja & sekitarnya, Area 2 Solo Raya, Area 3 Semarang & sekitarnya.
+const AREA_OUTLET = [
+  [1, /nusa ?indah|jakal|tajem|godean|umy|rajawali|merbabu|muntilan|magelang|temanggung/i],
+  [2, /solo|\bums\b|\buns\b|makamhaji|boyolali|sukoharjo|sragen|karanganyar|laweyan|nusukan/i],
+  [3, /semarang|unnes|undip|udinus|unimus|kedungmundu|uksw|salatiga|ambarawa|ngaliyan|sampangan|gajah/i],
+];
+function areaOutlet(nama) { const n = String(nama || ''); for (const [a, re] of AREA_OUTLET) if (re.test(n)) return a; return 0; }
+// SPV outlet bawaan per area (dipakai bila HRD belum mengatur cakupan sendiri)
+const SPV_AREA = { dita: 1, abdil: 2, anjani: 2, berliana: 3, edho: 3 };
 function lingkupDari(kw, hr) {
   const lvl = (hr && hr.strukturalLevel) || kw.strukturalLevel || 'staff';
   const c = kw.cakupan || {}, div = (c.divisi || []).filter(Boolean), out = (c.outlet || []).filter(Boolean);
@@ -504,6 +513,7 @@ function lingkupDari(kw, hr) {
   if (div.length || out.length) return { lvl, divisi: div, outlet: out };
   if (lvl === 'kepalaOutlet') return { lvl, divisi: [], outlet: kw.outlet ? [kw.outlet] : [] };
   if (lvl === 'manajer') return { lvl, divisi: DIVISI_PABRIK.includes(myDiv) ? DIVISI_PABRIK.slice() : DIVISI_OUTLET.includes(myDiv) ? DIVISI_OUTLET.slice() : (myDiv ? [myDiv] : []), outlet: [] };
+  if (lvl === 'spv' && myDiv === 'Outlet Operations') { const a = SPV_AREA[String(kw.namaLengkap || '').trim().split(/\s+/)[0].toLowerCase()]; if (a) return { lvl, divisi: [], outlet: [], area: a, spv: true }; }
   if (lvl === 'spv') return { lvl, divisi: myDiv ? [myDiv] : [], outlet: [], spv: true };   // SPV memimpin divisinya; HRD bisa mempersempit lewat cakupan (mis. per area)
   return { lvl, kosong: true };
 }
@@ -513,6 +523,7 @@ function masukTim(l, o) {
   if (l.lvl === 'manajer' && ['manajer', 'gm'].includes(o.strukturalLevel)) return false;
   if ((l.divisi || []).includes(o.divisi)) return true;
   if ((l.outlet || []).includes(o.outlet)) return true;
+  if (l.area && o.divisi === 'Outlet Operations' && areaOutlet(o.outlet) === l.area) return true;
   if (l.divSub && o.divisi === l.divSub[0] && (o.subDivisi || '') === (l.divSub[1] || '')) return true;
   return false;
 }
