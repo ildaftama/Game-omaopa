@@ -238,7 +238,7 @@ window.ForecastAddProd=(()=>{
  const loadSticky=d=>{try{const v=JSON.parse(localStorage.getItem(STICKY_KEY)||'null');return v&&v.date===d&&Array.isArray(v.units)?v:null;}catch{return null;}};
  const saveSticky=v=>{try{if(v)localStorage.setItem(STICKY_KEY,JSON.stringify(v));else localStorage.removeItem(STICKY_KEY);}catch{}};
  function planFromUnits(base,cf,units,routes){
-  const alloc=[];for(const u of units){const cs=base.cands.filter(x=>x.src==='prod'&&x.lab===u.lab&&(!routes||routes.includes(x.route)));if(!cs.length)return null;const seq=sequence(cs,u.size,u.k);if(seq.pick.length<u.k*u.size)return null;const q=new Map();for(let n=0;n<u.k*u.size;n++){const x=cs[seq.pick[n]];q.set(x,(q.get(x)||0)+1);}for(const [x,v] of q)alloc.push({x,q:v});}
+  const alloc=[];for(const u of units){const cs=base.cands.filter(x=>x.src==='prod'&&x.lab===u.lab&&(!routes||routes.includes(x.route)));if(!cs.length)return null;const seq=sequence(cs,u.size,u.k);const q=new Map();for(let n=0;n<Math.min(u.k*u.size,seq.pick.length);n++){const x=cs[seq.pick[n]];q.set(x,(q.get(x)||0)+1);}for(const [x,v] of q)alloc.push({x,q:v});}
   if(!alloc.length)return null;const e=evaluate(alloc,cf),ls=e.sold+e.left>0?e.left/(e.sold+e.left)*100:0;return {alloc,e,leftShare:ls,units:unitsOf(alloc)};
  }
  const relaxedOk=(pl,cf)=>pl&&pl.e.ev>0&&pl.e.outlet>=0&&pl.e.p>=cf.minProb-10&&pl.e.outletP>=cf.minProb-10&&pl.leftShare<=cf.maxLeft+10;
@@ -258,6 +258,11 @@ window.ForecastAddProd=(()=>{
  function areaPlan(c,ids){
   const cf=cfg(),base=candidates(c,cf,0,ids);base.only=ids;if(base.late||!base.cands.length)return base;
   let {best,bestAny}=search(base,cf);if(best)best.ok=true;else if(bestAny){best=bestAny;best.units=unitsOf(best.alloc);best.ok=false;}
+  // Belum ada rencana sama sekali: tetap hitung "kalau tambah 1 angkatan" untuk kue yang kurangnya paling banyak, supaya
+  // forecaster melihat untung/ruginya.
+  if(!best){const sizes=window.ForecastProduction?.sizes?.()||{},need=new Map();for(const x of base.cands.filter(x=>x.src==='prod'))need.set(x.lab,(need.get(x.lab)||0)+x.mean);
+   const units=[...need].filter(([,v])=>v>=3).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([lab])=>({lab,k:1,size:sizes[UNIT.get(lab)[1]]||12}));
+   if(units.length){const pl=planFromUnits(base,cf,units,null);if(pl){best=pl;best.ok=false;best.trial=true;}}}
   return {...base,best,bestAny,infoBy:deadline(c,cf,base,best)};
  }
  function plan0(c,ids){
@@ -342,7 +347,7 @@ window.ForecastAddProd=(()=>{
   const strong=b.ok!==false&&e.p>=95&&e.outletP>=95&&b.leftShare<=cf.maxLeft*.6,unsafe=b.ok===false;
   const arrs=b.alloc.map(a=>a.x.arr),deadline=r.infoBy!=null&&r.infoBy>r.now+.05?r.infoBy:null;
   const hero=`<section class="ap-hero"><div class="ap-hero-main">
-    <div class="ap-hero-top"><span class="ap-tag">Tambah produksi${r.areaView?` · saran utama, ditampilkan untuk area ${esc(r.area||'terpilih')}`:r.area?` · khusus area ${esc(r.area)}`:''}</span><span class="ap-verdict2${strong?' strong':''}${unsafe?' bad':''}">${unsafe?'Belum aman':strong?'Sangat direkomendasikan':'Direkomendasikan'}</span>${r.manual?'<span class="ap-kept2">pembagian manual</span>':r.forced?'<span class="ap-kept2">rute dipilih manual</span>':''}${r.kept?`<span class="ap-kept2" title="Saran dipertahankan supaya tidak berubah-ubah; berubah hanya bila kondisi jelas memburuk atau ada rencana yang jauh lebih menguntungkan.">dipertahankan sejak ±${hm(r.keptSince)}</span>`:''}</div>
+    <div class="ap-hero-top"><span class="ap-tag">Tambah produksi${r.areaView?` · saran utama, ditampilkan untuk area ${esc(r.area||'terpilih')}`:r.area?` · khusus area ${esc(r.area)}`:''}</span><span class="ap-verdict2${strong?' strong':''}${unsafe?' bad':''}">${b.trial?(e.ev<0?'Rugi, tidak disarankan':'Belum aman'):unsafe?'Belum aman':strong?'Sangat direkomendasikan':'Direkomendasikan'}</span>${r.manual?'<span class="ap-kept2">pembagian manual</span>':r.forced?'<span class="ap-kept2">rute dipilih manual</span>':''}${r.kept?`<span class="ap-kept2" title="Saran dipertahankan supaya tidak berubah-ubah; berubah hanya bila kondisi jelas memburuk atau ada rencana yang jauh lebih menguntungkan.">dipertahankan sejak ±${hm(r.keptSince)}</span>`:''}</div>
     <h2>${nf(batches)} angkatan · ${nf(pcs)} pcs</h2>
     <p class="ap-say2">Berpeluang menghasilkan omzet <b>±${rp(e.rev)}</b> dengan untung bersih <b>±${rp(e.ev)}</b>. Namun ada peluang <b>±${nf(e.left)} pcs tidak laku</b>${e.waste>=.5?` (Malmil ±${nf(e.waste)} pcs jadi waste)`:''}, rugi ±${rp(e.wasteRp)}.</p>
     ${unsafe?`<p class="ap-note warn">Belum aman: peluang untung outlet ${nf(e.outletP)}% (ambang ${nf(cf.minProb)}%), perkiraan sisa ${nf(b.leftShare)}% (batas ${nf(cf.maxLeft)}%). Tetap bisa dikirim bila forecaster yakin.</p>`:''}<div class="ap-prodlist">${prodU.map(u=>`<div class="ap-prod-i"><i class="dot k${u.lab}"></i><b>${esc(lab(u.lab))}</b><span>${nf(u.k)} angkatan</span><em>${nf(u.k*u.size)} pcs${u.spare?` · ${nf(u.spare)} lebih`:''}</em></div>`).join('')}</div>
