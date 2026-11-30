@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=21">
-<link rel="stylesheet" href="tim-layout.css?v=11">
+<link rel="stylesheet" href="tim-layout.css?v=12">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -365,9 +365,10 @@
     if(last && last.ts && ymd(new Date(last.ts))===today){
       inNow=last.type==='masuk';
       st.innerHTML=inNow?'<span class="dot ok live"></span>Sudah masuk pukul '+jam(last.ts):'<span class="dot"></span>Sudah keluar pukul '+jam(last.ts);
-    } else st.innerHTML='<span class="dot warn"></span>Belum absen hari ini';
-    var m=document.getElementById('absenMasuk'), k=document.getElementById('absenKeluar');
-    m.className='btn '+(inNow?'outline':'light'); k.className='btn '+(inNow?'light':'outline');
+    } else st.innerHTML=j&&j.libur?'<span class="dot"></span>'+(/^(cuti|sakit|izin)/i.test(j.keterangan||'')?'Selamat istirahat — tidak perlu absen':'Hari libur — tidak perlu absen'):'<span class="dot warn"></span>Belum absen hari ini';
+    var m=document.getElementById('absenMasuk'), k=document.getElementById('absenKeluar'), off=!!(j&&j.libur&&!inNow);
+    m.className='btn '+(inNow||off?'outline':'light'); k.className='btn '+(inNow?'light':'outline');
+    var tc=s.closest('.today'); if(tc) tc.classList.toggle('t-off', off);   // hari cuti/libur: kartu lebih tenang, tombol tetap bisa dipakai
   }
   async function loadJadwal(){
     var box=document.getElementById('jadwal'); if(!box) return;

@@ -230,3 +230,6 @@ td.jt-pm.pm-bad{background:#fdf1ef!important}
 .ag-main b{display:block;font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ag-main small{display:block;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ag-row:has(.ag-dot.libur) .ag-main b,.ag-row:has(.ag-dot.kosong) .ag-main b{color:var(--sub);font-weight:600}
+/* kartu hari ini saat cuti / libur */
+.today.t-off{background:linear-gradient(135deg,#3b5876,#55708c)}
+.today.t-off .t-actions .btn{opacity:.75}
