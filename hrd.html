@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=19">
+<link rel="stylesheet" href="hris-theme.css?v=20">
 <link rel="stylesheet" href="hrd-chat.css?v=2">
 <link rel="stylesheet" href="hrd-layout.css?v=3">
 </head>
@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=184"></script>
-<script type="module" src="core-hrd.js?v=36"></script>
+<script type="module" src="core-hrd.js?v=37"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=2"></script>
 <script>
@@ -688,7 +688,9 @@
       return orang[uid]; }
     absen.slice().sort(function(a,b){ return a.ts-b.ts; }).forEach(function(a){ if(!a.karyawanUid) return; var p=person(a.karyawanUid);
       (p.semua=p.semua||[]).push(a);
-      if(a.type==='masuk'){ if(!p.masuk) p.masuk=a; } else if(a.type==='keluar') p.keluar=a;
+      if(a.mode==='backup'){ p.backup=a.backupStatus==='disetujui'?'ok':a.backupStatus==='ditolak'?'tolak':(a.type==='masuk'?'menunggu':(p.backup||'')); p.backupAsal=a.outletAsal; p.backupDi=a.outlet; p.backupOleh=a.backupOlehNama||p.backupOleh; }
+      if(a.type==='masuk' && a.mode==='backup' && a.backupStatus!=='disetujui'){ p.masukBackup=a; }   // belum terhitung masuk sebelum di-ACC
+      else if(a.type==='masuk'){ if(!p.masuk) p.masuk=a; } else if(a.type==='keluar') p.keluar=a;
       if(a.faceCheckFailed) p.cek=true; if(a.wajah && a.wajah.status==='tidak_cocok') p.wajahTidakCocok=true; if(a.wajah && a.wajah.status==='belum_terdaftar') p.wajahBelum=true; if(a.mode==='wfa') p.wfa=true; else if(a.mode==='bebas') p.bebas=true; else if(a.jarak!=null && a.jarak>(a.radiusMaks||RADIUS_ABSEN)) p.jauh=true; });
     jadwal.forEach(function(j){ if(j.karyawanUid) person(j.karyawanUid); });
     var now=new Date(), nowMin=now.getHours()*60+now.getMinutes();
@@ -699,7 +701,7 @@
     var hadir=list.filter(function(p){return p.masuk;}), telat=hadir.filter(function(p){return p.telat>0;});
     var tidak=list.filter(function(p){ if(p.masuk||!p.jadwal) return false; if(tanggal<today || p.jadwal.keterangan==='ALPHA') return true; var m=menitOf(p.jadwal.jamMulai); return m!=null && nowMin>m; });
     var belumMulai=list.filter(function(p){ return !p.masuk && p.jadwal && tanggal===today && tidak.indexOf(p)<0; });
-    var dicek=list.filter(function(p){ return p.cek||p.jauh||p.wajahTidakCocok; }), wfa=hadir.filter(function(p){return p.wfa;});
+    var dicek=list.filter(function(p){ return p.cek||p.jauh||p.wajahTidakCocok||p.backup==='menunggu'; }), wfa=hadir.filter(function(p){return p.wfa;});
     var terjadwal=list.filter(function(p){return p.jadwal;}).length;
 
     document.getElementById('aKpis').innerHTML=
@@ -718,6 +720,9 @@
       if(p.wajahTidakCocok) tags.push('<span class="pill bad">wajah tidak cocok</span>');
       if(p.wajahBelum) tags.push('<span class="pill neutral">wajah belum terdaftar</span>');
       if(p.jauh) tags.push('<span class="pill bad">di luar radius</span>');
+      if(p.backup==='menunggu') tags.push('<span class="pill warn">backup di '+esc(p.backupDi||'')+' · menunggu ACC</span>');
+      else if(p.backup==='ok') tags.push('<span class="pill info">backup di '+esc(p.backupDi||'')+(p.backupOleh?' · ACC '+esc(p.backupOleh):'')+'</span>');
+      else if(p.backup==='tolak') tags.push('<span class="pill bad">backup ditolak</span>');
       if(p.ketJadwal) tags.push('<span class="pill info">'+esc(p.ketJadwal.toLowerCase())+'</span>');
       else if(!p.masuk && p.jadwal) tags.push('<span class="pill neutral">belum absen</span>');
       var jam=p.masuk?('Masuk '+jamOf(p.masuk.ts)+(p.keluar?' · keluar '+jamOf(p.keluar.ts):'')):(p.jadwal?'Jadwal '+p.jadwal.jamMulai+'–'+p.jadwal.jamSelesai:'');

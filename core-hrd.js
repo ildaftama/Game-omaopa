@@ -394,7 +394,7 @@ async function listAbsensiHari(tanggal){
     getDocs(query(collection(db,'attendance'), where('createdAt','>=',start), where('createdAt','<=',end))),
     getDocs(query(collection(db,'jadwal'), where('tanggal','==',tanggal))).catch(()=>({docs:[]}))
   ]);
-  const absen=aSnap.docs.map(d=>{ const x=d.data(); return { id:d.id, wajah:x.wajah||null, kedip:x.kedip===true, diverifikasiServer:x.diverifikasiServer===true, karyawanUid:x.karyawanUid||'', outlet:x.outlet||'', type:x.type||'', mode:x.mode||'normal',
+  const absen=aSnap.docs.map(d=>{ const x=d.data(); return { id:d.id, wajah:x.wajah||null, kedip:x.kedip===true, diverifikasiServer:x.diverifikasiServer===true, karyawanUid:x.karyawanUid||'', outlet:x.outlet||'', type:x.type||'', mode:x.mode||'normal', outletAsal:x.outletAsal||'', backupStatus:x.backupStatus||'', backupOlehNama:x.backupOlehNama||'', radiusMaks:(typeof x.radiusMaks==='number'?x.radiusMaks:null),
     jarak:(typeof x.jarak==='number'?x.jarak:null), faceCheckFailed:x.faceCheckFailed===true, photoPath:x.photoPath||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }; });
   const jadwal=jSnap.docs.map(d=>{ const x=d.data(); return { karyawanUid:x.karyawanUid||'', jamMulai:x.jamMulai||'', jamSelesai:x.jamSelesai||'', outlet:x.outlet||'', divisi:x.divisi||'', libur:x.libur===true, keterangan:x.keterangan||'', tugas:x.tugas||'' }; });
   return { absen, jadwal };
@@ -413,7 +413,7 @@ async function countAttendanceToday(){
     const start=new Date(); start.setHours(0,0,0,0);
     const snap=await getDocs(query(collection(db,'attendance'), where('createdAt','>=',start)));
     const seen=new Set();
-    snap.forEach(d=>{ const x=d.data(); if(x.type==='masuk' && x.karyawanUid) seen.add(x.karyawanUid); });
+    snap.forEach(d=>{ const x=d.data(); if(x.type==='masuk' && x.karyawanUid && !(x.mode==='backup' && x.backupStatus!=='disetujui')) seen.add(x.karyawanUid); });
     return { hadir:seen.size };
   }catch(e){ return { hadir:null }; }
 }
@@ -893,7 +893,7 @@ async function listAttendance(){
   if(!(await isHRD())) return [];
   try{
     const snap=await getDocs(collection(db,'attendance')); const arr=[];
-    snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', outlet:x.outlet||'', type:x.type||'', mode:x.mode||'normal', jarak:(typeof x.jarak==='number'?x.jarak:null), faceCheckFailed:x.faceCheckFailed===true, ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }); });
+    snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', outlet:x.outlet||'', type:x.type||'', mode:x.mode||'normal', outletAsal:x.outletAsal||'', backupStatus:x.backupStatus||'', backupOlehNama:x.backupOlehNama||'', radiusMaks:(typeof x.radiusMaks==='number'?x.radiusMaks:null), jarak:(typeof x.jarak==='number'?x.jarak:null), faceCheckFailed:x.faceCheckFailed===true, ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }); });
     const kwSnap=await getDocs(collection(db,'karyawan')); const names={};
     kwSnap.forEach(d=>{ const x=d.data()||{}; names[d.id]=x.namaLengkap||''; });
     arr.forEach(a=>{ a.namaKaryawan=names[a.karyawanUid]||''; });
@@ -1320,7 +1320,8 @@ async function generatePayrollDraft(periode){
     try{
       const aSnap=await getDocs(query(collection(db,'attendance'), where('karyawanUid','==',uid), where('type','==','masuk'), where('createdAt','>=',range.start), where('createdAt','<=',range.end)));
       const days=new Set();
-      aSnap.forEach(function(ad){ const x=ad.data(); const t=(x.createdAt && x.createdAt.toDate) ? x.createdAt.toDate() : null; if(t) days.add(t.toISOString().slice(0,10)); });
+      aSnap.forEach(function(ad){ const x=ad.data(); if(x.mode==='backup' && x.backupStatus!=='disetujui') return;   // absen backup baru dihitung setelah di-ACC atasan
+        const t=(x.createdAt && x.createdAt.toDate) ? x.createdAt.toDate() : null; if(t) days.add(t.toISOString().slice(0,10)); });
       hariHadir=days.size;
     }catch(e){}
     const hariAlpha=Math.max(0, hariKerja-hariHadir);

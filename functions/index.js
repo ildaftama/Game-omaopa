@@ -441,6 +441,7 @@ exports.timSaya = onCall(async (req) => {
   if (lingkup.kosong) return { atasan: false };
   const ids = new Set(anggota.map((a) => a.uid)), tanggal = (req.data && /^\d{4}-\d{2}-\d{2}$/.test(req.data.tanggal || '')) ? req.data.tanggal : tglJkt(new Date());
   const mulai = new Date(tanggal + 'T00:00:00+07:00'), akhir = new Date(tanggal + 'T23:59:59.999+07:00');
+  const bs = await db.collection('attendance').where('backupStatus', '==', 'menunggu').get();
   const [cs, ls, as, js] = await Promise.all([
     db.collection('cuti').where('status', '==', 'pending').get(),
     db.collection('lembur').where('status', '==', 'pending').get(),
@@ -452,10 +453,26 @@ exports.timSaya = onCall(async (req) => {
   const lembur = ls.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', tanggal: x.tanggal || '', jamKeluarAktual: x.jamKeluarAktual || '', jamSelesaiJadwal: x.jamSelesaiJadwal || '', durasiLemburMenit: x.durasiLemburMenit || 0 }; });
   const absen = as.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { uid: x.karyawanUid, type: x.type, ts: x.createdAt ? x.createdAt.toMillis() : 0, outlet: x.outlet || '', wajah: x.wajah ? x.wajah.status : '' }; });
   const jadwal = js.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { uid: x.karyawanUid, jamMulai: x.jamMulai || '', jamSelesai: x.jamSelesai || '', libur: x.libur === true, keterangan: x.keterangan || '' }; });
-  return { atasan: true, lingkup, tanggal, anggota, cuti, lembur, absen, jadwal };
+  const backup = bs.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', outlet: x.outlet || '', outletAsal: x.outletAsal || '', jarak: x.jarak, ts: x.createdAt ? x.createdAt.toMillis() : 0, photoPath: x.photoPath || '', wajah: x.wajah ? x.wajah.status : '' }; }).sort((a, b) => b.ts - a.ts);
+  return { atasan: true, lingkup, tanggal, anggota, cuti, lembur, absen, jadwal, backup };
 });
 exports.putuskanTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {};
+  if (d.jenis === 'backup') {
+    const ref = db.doc('attendance/' + String(d.id || '')), s = await ref.get();
+    if (!s.exists) throw new HttpsError('not-found', 'Absen tidak ditemukan.');
+    const x = s.data(); if (x.backupStatus !== 'menunggu') throw new HttpsError('failed-precondition', 'Absen backup ini sudah diputuskan.');
+    const { anggota } = await timDari(uid);
+    if (!anggota.some((a) => a.uid === x.karyawanUid)) throw new HttpsError('permission-denied', 'Karyawan ini bukan anggota timmu.');
+    const setuju = !!d.setuju, catatan = String(d.catatan || '').slice(0, 300), now = admin.firestore.FieldValue.serverTimestamp();
+    const pk = await db.doc('karyawan/' + uid).get();
+    await ref.set({ backupStatus: setuju ? 'disetujui' : 'ditolak', backupOleh: uid, backupOlehNama: (pk.exists && pk.get('namaLengkap')) || '', backupPada: now, backupCatatan: catatan }, { merge: true });
+    const tgl = x.createdAt ? tanggalJkt(x.createdAt.toDate()) : '';
+    await db.collection('karyawanNotif').add({ karyawanUid: x.karyawanUid, isRead: false, createdAt: now,
+      title: 'Absen backup ' + (setuju ? 'di-ACC' : 'ditolak'),
+      body: 'Absen backup di ' + (x.outlet || '-') + (tgl ? ' tanggal ' + tgl : '') + (setuju ? ' sudah di-ACC atasan dan terhitung masuk.' : ' ditolak atasan, belum terhitung masuk.') + (catatan ? ' Catatan: ' + catatan : '') });
+    return { ok: true };
+  }
   const kol = d.jenis === 'lembur' ? 'lembur' : d.jenis === 'cuti' ? 'cuti' : '';
   if (!kol || !d.id) throw new HttpsError('invalid-argument', 'Data tidak lengkap.');
   const ref = db.doc(kol + '/' + String(d.id)), s = await ref.get();
@@ -633,8 +650,19 @@ exports.absenWajah = onCall(async (req) => {
   const lat = typeof d.lat === 'number' ? d.lat : null, lng = typeof d.lng === 'number' ? d.lng : null;
   const bebas = bebasLokasi(kw, hr);
   const outs = (await db.collection('outlets').get()).docs.map((x) => x.data()).filter((o) => o.active !== false && typeof o.lat === 'number' && typeof o.lng === 'number');
-  let outlet = kw.outlet || '', jarakM = null, radiusMaks = null;
-  if (!bebas) {
+  let outlet = kw.outlet || '', jarakM = null, radiusMaks = null, backup = null;
+  const divK = hr.divisi || kw.divisi || '';
+  if (d.backupOutlet) {
+    // backup: kasir/tim outlet bertugas di outlet lain → dicek terhadap titik outlet tujuan, dihitung masuk setelah di-ACC atasan
+    if (!DIVISI_OUTLET.includes(divK)) throw new HttpsError('permission-denied', 'Absen backup khusus tim outlet.');
+    const o = outs.find((x) => norm(x.name) === norm(d.backupOutlet) && x.hrisAbsen !== false);
+    if (!o) throw new HttpsError('failed-precondition', 'Titik lokasi ' + d.backupOutlet + ' belum diatur. Minta HRD melengkapinya.');
+    if (lat == null) throw new HttpsError('failed-precondition', 'Lokasi GPS belum terbaca. Nyalakan GPS dan izinkan akses lokasi.');
+    jarakM = haversine(lat, lng, o.lat, o.lng); radiusMaks = await radiusUntuk(o);
+    const namaO = String(o.name).replace(/^Oma Opa Cakery\s*/i, '');
+    if (jarakM > radiusMaks) return { ok: false, alasan: 'di_luar_radius', jarak: Math.round(jarakM), outlet: namaO, maks: radiusMaks };
+    outlet = namaO; backup = { asal: kw.outlet || '' };
+  } else if (!bebas) {
     const o = outs.find((x) => norm(x.name) === norm(kw.outlet));
     if (!o) throw new HttpsError('failed-precondition', 'Titik lokasi ' + (kw.outlet || '(belum diatur)') + ' belum diatur. Minta HRD melengkapinya.');
     if (lat == null) throw new HttpsError('failed-precondition', 'Lokasi GPS belum terbaca. Nyalakan GPS dan izinkan akses lokasi.');
@@ -650,7 +678,8 @@ exports.absenWajah = onCall(async (req) => {
   const now = new Date(), tgl = tanggalJkt(now);
   const photoPath = await simpanFoto('absensi/' + uid + '/' + tgl + '_' + type + '_' + now.getTime() + '.jpg', buf);
   await db.collection('attendance').add({
-    karyawanUid: uid, outlet, type, mode: bebas ? 'bebas' : 'normal',
+    karyawanUid: uid, outlet, type, mode: backup ? 'backup' : bebas ? 'bebas' : 'normal',
+    ...(backup ? { outletAsal: backup.asal, backupStatus: type === 'masuk' ? 'menunggu' : 'ikut_masuk' } : {}),
     lokasi: { lat, lng, akurasi: typeof d.akurasi === 'number' ? d.akurasi : null },
     jarak: jarakM == null ? null : Math.round(jarakM), radiusMaks, photoPath, faceCheckFailed: false,
     wajah, kedip: d.kedip === true, diverifikasiServer: true,
@@ -673,5 +702,8 @@ exports.absenWajah = onCall(async (req) => {
       }
     } catch (e) { /* lembur gagal dicatat tidak boleh menggagalkan absen */ }
   }
-  return { ok: true, jam: jamJkt(now), outlet, jarak: jarakM == null ? null : Math.round(jarakM), bebas, wajah };
+  if (backup && type === 'masuk') {
+    try { await kirimKeAtasan(uid, 'Absen backup perlu ACC', (kw.namaLengkap || 'Karyawan') + ' absen masuk BACKUP di ' + outlet + ' (outlet asal ' + (backup.asal || '-') + ') pukul ' + jamJkt(now) + ', ' + Math.round(jarakM) + ' m dari titik. Buka tab Tim saya untuk ACC — belum terhitung masuk sebelum di-ACC.'); } catch (e) { /* notif gagal tidak menggagalkan absen */ }
+  }
+  return { ok: true, jam: jamJkt(now), outlet, jarak: jarakM == null ? null : Math.round(jarakM), bebas, wajah, backup: !!backup };
 });
