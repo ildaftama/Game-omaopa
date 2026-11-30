@@ -32,7 +32,12 @@ window.ForecastProducts=(()=>{
  // estimasi waste. Bisa diubah tim di Pengaturan › Produk (disimpan di core[p].hpp).
  const DEFAULT_HPP=[20500,19800,8800,8500,3500,3500,3500,22576,23800,24000,13500,12000];
  const hppOk=v=>Number.isFinite(Number(v))&&v!==''&&v!==null&&Number(v)>=0;
- function hpp(){const c=prefs().core;return DEFAULT_HPP.map((d,p)=>hppOk(c[p]?.hpp)?Number(c[p].hpp):d);}
+ // Owner 2026-11-30: outlet dengan harga khusus di Daftar harga (Gajah, Sampangan) memakai harga pabrik->outlet
+ // miliknya sendiri; outlet lain memakai HPP di sini (disamakan dengan daftar harga saat disimpan).
+ const CORE_LAB=[0,1,2,3,6,6,6,7,8,9,11,12];
+ function hpp(outletId){const c=prefs().core,base=DEFAULT_HPP.map((d,p)=>hppOk(c[p]?.hpp)?Number(c[p].hpp):d);
+  const PL=window.ForecastPriceList;if(!outletId||!PL?.overrideFor?.(outletId))return base;const bl=PL.byLab(outletId);
+  return base.map((v,p)=>bl[CORE_LAB[p]]?.outlet>0?Math.round(bl[CORE_LAB[p]].outlet):v);}
  const DEFAULTS={core:CORE.map(([label])=>({label,ship:true})),extra:DEFAULT_EXTRA.map(([name,cat])=>({name,cat,aliases:[]}))};
  function prefs(){const p=window.ForecastSettings?.get?.()?.products||{};return {core:Array.isArray(p.core)&&p.core.length===12?p.core:DEFAULTS.core,extra:Array.isArray(p.extra)?p.extra:DEFAULTS.extra};}
  function core(){const c=prefs().core;return CORE.map(([label,dot,cat],p)=>({p,label:String(c[p]?.label||label),ship:c[p]?.ship!==false,dot,cat,bg:bgOr(hex(c[p]?.color)??defaultCoreBg(p))}));}
