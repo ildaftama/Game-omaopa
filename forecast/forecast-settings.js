@@ -53,7 +53,7 @@ window.ForecastSettings=(()=>{
  // rincian kirim; tambah lewat form khusus; hapus = ditandai dulu (bisa dibatalkan) sampai
  // disimpan; ada penanda "belum disimpan". Draft disimpan di memori selama tab dibuka.
  let prodBase='',newCat=3;
- function prodDraft(){if(!prod){const c=P().core(),x=P().extra();const sp=get().products||{};prod={categories:[...P().CATS],core:c.map((r,p)=>({label:r.label,ship:r.ship,color:P().hex(sp.core?.[p]?.color)||'',hpp:String(P().hpp()[p])})),extra:x.map(r=>({name:r.name,cat:r.cat,aliases:[...r.aliases],orig:r.name,removed:false,color:P().hex((sp.extra||[]).find(e=>String(e?.name||'').trim()===r.name)?.color)||''})),routes:{...(sp.routes||{})},batch:{...(window.ForecastProduction?.sizes?.()||{})},areas:(window.ForecastProduction?.areas?.()||[]).map(a=>({name:a.name,time:a.time||'',round:a.round||'up',routes:[...(a.routes||[])]})),areaThr:String(window.ForecastProduction?.areaThreshold?.()??0.8)};prodBase=JSON.stringify(prod);}return prod;}
+ function prodDraft(){if(!prod){const c=P().core(),x=P().extra();const sp=get().products||{};prod={categories:[...P().CATS],core:c.map((r,p)=>({label:r.label,ship:r.ship,color:P().hex(sp.core?.[p]?.color)||'',hpp:String(P().hpp()[p])})),extra:x.map(r=>({name:r.name,cat:r.cat,aliases:[...r.aliases],orig:r.name,removed:false,color:P().hex((sp.extra||[]).find(e=>String(e?.name||'').trim()===r.name)?.color)||''})),routes:{...(sp.routes||{})},batch:{...(window.ForecastProduction?.sizes?.()||{})},areas:(window.ForecastProduction?.areas?.()||[]).map(a=>({name:a.name,time:a.time||'',round:a.round||'up',routes:[...(a.routes||[])]})),areaThr:String(window.ForecastProduction?.areaThreshold?.()??0.8),addprod:apDraft()};prodBase=JSON.stringify(prod);}return prod;}
  const prodDirty=()=>!!prod&&JSON.stringify(prod)!==prodBase;
  // Rekan tim menyimpan pengaturan saat halaman ini terbuka (owner 2026-11-24): pakai versi
  // terbaru, kecuali ada perubahan produk yang belum disimpan di sini -- itu tidak ditimpa,
@@ -78,6 +78,7 @@ window.ForecastSettings=(()=>{
   form.querySelectorAll('[data-area-route]').forEach(el=>{if(!el.checked)return;});
   if(form.querySelector('[data-area-route]')){prod.areas.forEach(a=>{a.routes=[];});form.querySelectorAll('[data-area-route]:checked').forEach(el=>{const [i,rt]=el.value.split('|');prod.areas[+i]?.routes.push(rt);});}
   const thr=form.querySelector('#fs-area-thr');if(thr)prod.areaThr=thr.value;
+  if(prod.addprod){form.querySelectorAll('[data-ap-cost]').forEach(el=>{const r=prod.addprod.routes[el.dataset.apCost];if(r)r.cost=el.value;});form.querySelectorAll('[data-ap-hours]').forEach(el=>{const r=prod.addprod.routes[el.dataset.apHours];if(r)r.hours=el.value;});form.querySelectorAll('[data-ap]').forEach(el=>{prod.addprod[el.dataset.ap]=el.value;});}
   form.querySelectorAll('[data-prod-batch]').forEach(el=>{prod.batch[el.dataset.prodBatch]=Number(el.value);});
   form.querySelectorAll('[data-color-core]').forEach(el=>{prod.core[+el.dataset.colorCore].color=el.value.toLowerCase();});
   form.querySelectorAll('[data-color-x]').forEach(el=>{prod.extra[+el.dataset.colorX].color=el.value.toLowerCase();});
@@ -94,6 +95,15 @@ window.ForecastSettings=(()=>{
   return `<article class="workspace-card fsc"><div class="fsp-head"><div><h3 class="fs-h3">Warna rincian kirim <small>tabel & gambar WA</small></h3><p class="fs-use">Warna latar baris produk dan header rute di <b>Rincian kirim</b>, sama di tabel dan gambar yang diunduh. Klik kotak warna untuk mengganti. Putih = tanpa warna.</p></div>${dis?'':'<button type="button" class="button quiet" data-color-reset>Kembalikan warna bawaan</button>'}</div>
    <div class="fsc-group"><div class="fsp-ghead">Header rute</div><div class="fsc-grid">${rRows.join('')}</div></div>
    <div class="fsc-group"><div class="fsp-ghead">Baris produk</div><div class="fsc-grid">${[...coreRows,...xRows].join('')}</div></div></article>`;
+ }
+ // Saran tambah produksi siang (owner 2026-11-30): ongkir & waktu tempuh per rute, siklus, kapasitas.
+ function apDraft(){const A=window.ForecastAddProd,c=A?.cfg?.();if(!c)return null;return {cycle:String(c.cycle),cap:String(c.cap),ovenFree:String(c.ovenFree),minProb:String(c.minProb),routes:Object.fromEntries(Object.values(c.routes).map(r=>[r.name,{cost:String(r.cost),hours:String(r.hours)}]))};}
+ function addprodCard(dis){
+  const d=prodDraft().addprod;if(!d)return '';
+  const f=(attr,val,lab,unit,min,max,step,hint)=>`<label><span>${lab}</span><span class="fsp-batch-in"><input type="number" ${attr} min="${min}" max="${max}" step="${step}" value="${esc(val)}" ${dis}><em>${unit}</em></span>${hint?`<small>${hint}</small>`:''}</label>`;
+  return `<article class="workspace-card"><h3 class="fs-h3">Tambah produksi siang <small>Stok & Transfer › Tambah produksi</small></h3><p class="fs-use">Dipakai menghitung apakah tambah produksi di siang hari masih untung setelah HPP, risiko sisa, dan ongkos kirim. <b>Jam tempuh</b> = dari kue siap di pabrik sampai outlet terjauh di rute itu; outlet lain dihitung sebanding jaraknya.</p>
+   <div class="fsp-batch">${Object.entries(d.routes).map(([rn,r])=>f(`data-ap-cost="${esc(rn)}"`,r.cost,`Ongkir ${esc(rn)}`,'Rp',0,10000000,1000,'')+f(`data-ap-hours="${esc(rn)}"`,r.hours,`Tempuh ${esc(rn)}`,'jam',.1,8,.25,'')).join('')}</div>
+   <div class="fsp-batch">${f('data-ap="cycle"',d.cycle,'Siklus produksi','jam',.5,8,.25,'mulai oven sampai siap kirim')}${f('data-ap="cap"',d.cap,'Kapasitas per siklus','angkatan',1,100,1,'6 oven × 3 angkatan')}${f('data-ap="ovenFree"',d.ovenFree,'Oven bebas mulai','jam',0,23,.25,'produksi pagi selesai, mis. 11')}${f('data-ap="minProb"',d.minProb,'Saran hanya bila peluang untung ≥','%',50,99,1,'')}</div></article>`;
  }
  // Pembagian angkatan per area untuk pesan "Request Malam" (feedback forecaster 2026-11-13).
  function areasCard(dis){
@@ -123,6 +133,7 @@ window.ForecastSettings=(()=>{
    <article class="workspace-card"><h3 class="fs-h3">Isi 1 angkatan produksi <small>pcs per rasa</small></h3><p class="fs-use">Dipakai untuk menyusun <b>Rencana produksi (angkatan)</b> di Buat forecast. Semua rasa dalam satu varian memakai isi yang sama.</p><div class="fsp-batch">${(window.ForecastProduction?.families?.()||[]).map(f=>`<label><span>${esc(f.label)}</span><span class="fsp-batch-in"><input type="number" min="1" max="500" step="1" data-prod-batch="${f.key}" value="${esc(d.batch?.[f.key]??f.size)}" ${dis}><em>pcs</em></span>${f.unit?`<small>${esc(f.unit)}</small>`:''}</label>`).join('')}</div></article>
    <article class="workspace-card"><h3 class="fs-h3">HPP outlet <small>Rp per pcs · harga jual pabrik ke outlet</small></h3><p class="fs-use">Dipakai menghitung nominal <b>estimasi waste</b> di Dashboard & Monitoring (kue sisa × HPP). Persen waste tetap dibagi omzet terjual. Produk lain (roti dll.) belum dihitung.</p><div class="fsp-batch">${P().CORE_ORDER.map(p=>`<label><span>${esc(window.ForecastPlanner?.names?.[p]||base[p].label)}</span><span class="fsp-batch-in"><em>Rp</em><input type="number" min="0" max="1000000" step="1" data-prod-hpp="${p}" value="${esc(d.core[p].hpp)}" ${dis}></span>${Number(d.core[p].hpp)!==P().DEFAULT_HPP[p]?`<small>Bawaan Rp${P().DEFAULT_HPP[p].toLocaleString('id-ID')}</small>`:''}</label>`).join('')}</div></article>
    ${areasCard(dis)}
+   ${addprodCard(dis)}
    ${colorsCard(dis)}
    <details class="workspace-card fsp-core"><summary><div><h3 class="fs-h3">12 produk inti <small>nama di rincian kirim & gambar WA</small></h3><p class="fs-use">Dipakai mesin rekomendasi, jadi tidak bisa dihapus atau dipindah kategori. Anda bisa mengganti nama tampilnya atau menyembunyikannya dari rincian kirim.</p></div><span class="fsp-chev">▾</span></summary>${coreGroups}</details>
   </div>`;
@@ -140,7 +151,10 @@ window.ForecastSettings=(()=>{
   const hpps=d.core.map((c,p)=>{const v=Number(c.hpp);if(String(c.hpp).trim()===''||!Number.isInteger(v)||v<0||v>1000000)throw Error(`HPP ${window.ForecastPlanner?.names?.[p]||P().DEFAULTS.core[p].label} harus angka bulat 0–1.000.000.`);return v;});
   const categories=d.categories.map(v=>String(v||'').trim().replace(/\s+/g,' ')),seenCat=new Set();
   for(const c of categories){if(!c)throw Error('Ada kategori tanpa nama.');if(c.length>30)throw Error(`Nama kategori "${c}" terlalu panjang.`);const k=c.toLowerCase();if(seenCat.has(k))throw Error(`Kategori "${c}" tercantum dua kali.`);seenCat.add(k);}
-  return {categories,core:d.core.map((c,p)=>{const color=P().hex(c.color);return {label:String(c.label||'').trim()||P().DEFAULTS.core[p].label,ship:!!c.ship,hpp:hpps[p],...(color?{color}:{})};}),extra,batch,routes,areas,areaThr};}
+  let addprod=null;if(d.addprod){const n=(v,lo,hi,msg)=>{const x=Number(String(v).replace(',','.'));if(String(v).trim()===''||!Number.isFinite(x)||x<lo||x>hi)throw Error(msg);return x;};
+   addprod={cycle:n(d.addprod.cycle,.5,8,'Siklus produksi harus 0,5–8 jam.'),cap:Math.round(n(d.addprod.cap,1,100,'Kapasitas per siklus harus 1–100 angkatan.')),ovenFree:n(d.addprod.ovenFree,0,23,'Jam oven bebas harus 0–23.'),minProb:n(d.addprod.minProb,50,99,'Ambang peluang untung harus 50–99%.'),
+    routes:Object.fromEntries(Object.entries(d.addprod.routes).map(([rn,r])=>[rn,{cost:Math.round(n(r.cost,0,1e7,`Ongkir ${rn} harus 0–10.000.000.`)),hours:n(r.hours,.1,8,`Jam tempuh ${rn} harus 0,1–8 jam.`)}]))};}
+  return {categories,core:d.core.map((c,p)=>{const color=P().hex(c.color);return {label:String(c.label||'').trim()||P().DEFAULTS.core[p].label,ship:!!c.ship,hpp:hpps[p],...(color?{color}:{})};}),extra,batch,routes,areas,areaThr,...(addprod?{addprod}:{})};}
  function addCategory(form){syncProd(form);const el=form?.querySelector('#fs-cat-new'),name=String(el?.value||'').trim().replace(/\s+/g,' '),d=prodDraft();
   if(!name){status='Ketik nama kategori baru dulu.';return;}
   if(d.categories.length>=P().MAX_CATS){status=`Maksimal ${P().MAX_CATS} kategori.`;return;}
