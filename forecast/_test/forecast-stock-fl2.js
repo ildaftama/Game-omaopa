@@ -1,0 +1,354 @@
+// Tab Stok & Transfer (owner 2026-11-26). Tahap 1: stok berjalan per 15 menit. Tahap 2: catatan transfer
+// dari web (forecast-transfer.js) langsung masuk ke stok sesuai jamnya; jumlah mengikuti Daily Report bila terisi.
+// Stok jual hari ini (Daily Report) = sisa kemarin - waste + kiriman +/- transfer; stok sekarang = stok
+// jual - terjual ESB kumulatif. Kecepatan jual mengikuti pola per jam outlet x produk (transaksi ESB
+// 1 Okt-22 Nov, dihitung sampai jam kue habis), jadi pagi/siang/sore punya bobot berbeda.
+window.ForecastStock=(()=>{
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const nf=v=>Math.round(v||0).toLocaleString('id-ID');
+ const rp=v=>{const n=Math.abs(v||0);if(n>=1e6)return 'Rp'+(v/1e6).toLocaleString('id-ID',{maximumFractionDigits:1})+' jt';if(n>=1e3)return 'Rp'+nf(v/1e3)+' rb';return 'Rp'+nf(v);};
+ const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
+ const nowHour=()=>{const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':').map(Number);return p[0]%24+p[1]/60;};
+ const hm=h=>{const m=Math.round(h*60);return `${String(Math.floor(m/60)).padStart(2,'0')}.${String(m%60).padStart(2,'0')}`;};
+ const toH=t=>{const [a,b]=String(t).split(':').map(Number);return a+b/60;};
+ const LABELS=['Ogura Cheese','Ogura Choco','Malmil Cheese','Malmil Choco','Malmil Cheese Less Sugar','Malmil Choco Less Sugar','Mini Ogura','Chiffon Keju','Chiffon Ekstra Keju','Chiffon Butter','Chiffon Kurma','Chiffon Lite Ekstra Keju','Chiffon Lite Keju','Roti Sosis','Roti Abon','Roti Coklat','Roti Coklat Keju','Roti Coklat Pisang','Roti Vanilla','Sweet Layer 150 ml','Sweet Layer 300 ml'];
+ const SHORT=['Ogura Ch','Ogura Co','Malmil Ch','Malmil Co','Malmil Ch LS','Malmil Co LS','Mini','Chif Keju','Chif EK','Chif Butter','Chif Kurma','Lite EK','Lite Keju','Roti Sosis','Roti Abon','Roti Coklat','Roti C.Keju','Roti C.Pisang','Roti Vanilla','Layer 150','Layer 300'];
+ const FAM=[0,0,1,1,1,1,2,3,3,3,3,4,4,5,5,5,5,5,5,6,6],FAMS=['Ogura','Malmil','Mini','Chiffon','Lite','Roti','Sweet Layer'],FAM_NET=['Ogura','Malmil','Mini','Chiffon','Lite','Roti','Ogura'];
+ const GROUPS=[['all','Semua produk',null],['ogura','Ogura',[0]],['malmil','Malmil',[1]],['mini','Mini',[2]],['chiffon','Chiffon',[3,4]],['roti','Roti',[5]],['layer','Sweet Layer',[6]]];
+ const MALMIL=new Set([2,3,4,5]),NO_SALES=new Set([10]);
+ const PRICE=['Ogura Cheese','Ogura Chocolate','Malmil Cheese','Malmil Chocolate','Malmil Cheese Less Sugar','Malmil Chocolate Less Sugar','Mini Ogura - Cheese','Cisfon - Keju','Cisfon - Ekstra Keju','Cisfon - Butter',null,'Cisfon Lite - Ekstra Keju','Cisfon Lite - Keju','Roti Sosis','Roti Abon','Roti Coklat','Roti Coklat Keju','Roti Pisang Coklat','Roti Vanilla',null,null];
+ // Harga jual: harga realisasi outlet (4 produk utama), selain itu harga acuan Dashboard (PRICE_REFS).
+ const REF=[0,0,0,0,0,0,57000/9,33000,34000,34000,0,19000,18000,6500,7000,6000,6000,6000,6000,14000,25000],SAME=[0,1,2,3,2,3];
+ const priceOf=(prices,id,lab)=>(lab<6?prices[id]?.[PRICE[SAME[lab]]]?.price:0)||REF[lab]||0;
+ // PRIOR_W 1,0: kalibrasi 1-26 Nov (uji balik semua hari, 11.813 kasus) -> bias -2%.
+ const OPEN=8,CLOSE=20,PRIOR_W=1,KURANG=.8,STALE_MIN=40;
+ const ST={habis:['Habis','habis'],kurang:['Kurang stok','kurang'],normal:['Normal','normal'],over:['Over stok','over'],na:['Belum terbaca','na'],baru:['Produk baru','baru']};
+ const state={view:'stok',area:'all',group:'all',status:null,outlet:null};try{const v=JSON.parse(localStorage.getItem('omaopa-stock-ui')||'{}');for(const k of ['view','area','group'])if(typeof v[k]==='string')state[k]=v[k];}catch{}
+ const remember=()=>{try{localStorage.setItem('omaopa-stock-ui',JSON.stringify({view:state.view,area:state.area,group:state.group}));}catch{}};let selected='__all__',baseCache=null;
+ const name=id=>window.OUTLET_INTELLIGENCE?.outlets?.[id]?.name||id;
+ const weekend=d=>{const w=new Date(d+'T00:00:00Z').getUTCDay();return w===0||w===6;};
+ // Pola per jam: 12 slot 08-19. Fallback pola jaringan per keluarga produk, lalu rata.
+ function profile(id,lab,d){
+  // Owner 2026-11-26: pola harus unik per outlet, tanpa meminjam data outlet lain atau dipukul rata.
+  // Outlet x produk tanpa riwayat cukup (< 20 hari) = produk baru: tampilkan stok saja.
+  const P=window.ForecastHourProfile,ty=weekend(d)?1:0,p=P?.outlets?.[id]?.[lab]?.[ty];
+  return Array.isArray(p)&&p.length===CLOSE-OPEN?p:null;
+ }
+ const cum=(p,h)=>{if(h<=OPEN)return 0;if(h>=CLOSE)return 1;let s=0;const i=Math.floor(h-OPEN);for(let k=0;k<i;k++)s+=p[k];return Math.min(1,s+p[i]*(h-OPEN-i));};
+ // Jam ketika penjualan kumulatif mencapai bagian `target` dari permintaan sehari.
+ const atShare=(p,target)=>{if(target<=0)return OPEN;let s=0;for(let k=0;k<p.length;k++){if(s+p[k]>=target)return OPEN+k+(p[k]>0?(target-s)/p[k]:0);s+=p[k];}return CLOSE;};
+ // Permintaan normal sehari dari Daily Report 28 hari terakhir, jenis hari sama. Hari habis dinaikkan
+ // 15% karena penjualannya terpotong; ini hanya titik awal, setelah jualan berjalan kecepatan hari ini
+ // makin dominan.
+ function baselines(){
+  const S=window.STOCK_DAILY,key=(S?.updatedAt||'')+today();if(baseCache?.key===key)return baseCache.map;
+  const t=today(),from=new Date(Date.parse(t+'T00:00:00Z')-28*864e5).toISOString().slice(0,10),raw=new Map();
+  for(const [d,day] of Object.entries(S?.days||{})){if(d>=t||d<from)continue;const we=weekend(d);
+   for(const [id,cells] of Object.entries(day))for(const [k,v] of Object.entries(cells)){if(v[5]!==1)continue;const sell=v[0]-(v[6]||0);if(sell<=0)continue;const sold=Math.max(0,sell-v[4]),val=v[4]<=0?sold*1.15:sold;
+    for(const m of [`${id}|${k}|${we}`,`${id}|${k}|*`]){if(!raw.has(m))raw.set(m,[]);raw.get(m).push(val);}}}
+  const map=new Map();for(const [m,a] of raw)map.set(m,{mean:a.reduce((x,y)=>x+y,0)/a.length,n:a.length});
+  baseCache={key,map};return map;
+ }
+ function prior(id,lab,d,sell){const b=baselines(),x=b.get(`${id}|${lab}|${weekend(d)}`),y=b.get(`${id}|${lab}|*`);if(x&&x.n>=3)return x.mean;if(y&&y.n>=3)return y.mean;return null;}
+ // Gabungan transfer Daily Report (tanpa jam) dan catatan web (berjam). Owner 2026-11-26: jumlah mengikuti
+ // Daily Report bila sudah terisi, jam mengikuti web. Tanpa catatan web, transfer Daily Report dianggap pagi.
+ function mergeTf(W,tin,tout){
+  const out=[];
+  for(const [dr,sg] of [[tin,1],[tout,-1]]){
+   const w=W.filter(e=>Math.sign(e.d)===sg),ws=w.reduce((s,e)=>s+Math.abs(e.d),0);
+   if(dr>0&&!ws)out.push({h:OPEN,d:sg*dr,src:'daily'});
+   else if(dr>0)w.forEach(e=>out.push({h:e.h,d:e.d*dr/ws,src:'both'}));
+   else w.forEach(e=>out.push({h:e.h,d:e.d,src:'web'}));
+  }
+  return out.sort((a,b)=>a.h-b.h);
+ }
+ // Owner 2026-11-30: sebelum Daily Report terisi, kiriman sementara = rencana forecaster tanggal itu (versi
+ // terakhir, reguler + pesanan). 16-30 Nov rencana = kiriman Daily Report pada 93% sel (97% selisih <=2 pcs,
+ // total selisih 0,3%). Begitu Daily Report outlet itu berisi kiriman, angka Daily Report yang dipakai.
+ const PLAN_LAB=[0,1,2,3,6,6,6,7,8,9,11,12];
+ function planRec(id,d){const c=window.ForecastPlanCloud;let r=null;for(const x of (c?.allRecords||c?.records||[]))if(!x.deleted&&x.outlet===id&&x.date===d&&(!r||(x.revision||0)>(r.revision||0)))r=x;return r;}
+ const byLab=arr=>{const out={};(arr||[]).forEach((q,i)=>{const l=PLAN_LAB[i];if(l!=null&&q>0)out[l]=(out[l]||0)+q;});return out;};
+ // Owner (aturan demand vs pesanan): penjualan ESB termasuk pengambilan pesanan. Untuk laju jual, habis,
+ // dan lost, pesanan hari itu dikeluarkan dari terjual; bila rencana forecaster memasukkan pesanan ke
+ // kiriman DAN kiriman melebihi rencana reguler (kue pesanan ikut di kiriman outlet), bagian itu juga
+ // dikeluarkan dari stok jual. Pesanan yang dikirim terpisah (kiriman = reguler saja) tidak mengurangi stok.
+ function todayOrders(id,d){const r=(window.PcsPanels?.data?.()?.orders?.days||[]).find(x=>x.date===d&&x.id===id);return r?byLab(r.qty):null;}
+ function planKirim(id,d){
+  const r=planRec(id,d);
+  const pl=r?.plan;if(!pl)return null;const out={};
+  (pl.regular||[]).forEach((q,i)=>{const l=PLAN_LAB[i],v=(q||0)+(pl.orders?.[i]||0);if(l!=null&&v>0)out[l]=(out[l]||0)+v;});
+  for(const it of pl.customItems||[]){const l=LABELS.indexOf(String(it.name||'').trim()),v=(it.regular||0)+(it.orders||0);if(l>=0&&v>0)out[l]=(out[l]||0)+v;}
+  return Object.keys(out).length?out:null;
+ }
+ // Sisa kemarin bila baris Daily Report hari ini belum ada: stok akhir kemarin (hanya bila tercatat lengkap).
+ function prevEnd(id,lab,d){const y=new Date(Date.parse(d+'T00:00:00Z')-864e5).toISOString().slice(0,10),x=window.STOCK_DAILY?.days?.[y]?.[id]?.[lab];return x&&x[5]===1?x[4]||0:0;}
+ function compute(){
+  const L=window.ForecastStockLive,d=today();
+  if(!L||L.date!==d)return {ok:false,reason:L?'Belum ada tarikan hari ini.':'Data stok berjalan belum tersedia.'};
+  const snaps=(L.snaps||[]).map(s=>({h:toH(s.t),s:s.s})).sort((a,b)=>a.h-b.h),last=snaps.at(-1),now=Math.min(Math.max(nowHour(),OPEN),CLOSE),prices=window.FORECAST_REALIZED_PRICES?.outlets||{};
+  const webEv=new Map(),addEv=(id,lab,h,q)=>{const k=id+'|'+lab;if(!webEv.has(k))webEv.set(k,[]);webEv.get(k).push({h,d:q});};
+  for(const t of (window.ForecastTransferLog?.list?.()||[]))if(t.date===d){const h=Math.min(Math.max(toH(t.time),OPEN),now);for(const [k,q] of Object.entries(t.items||{})){addEv(t.from,+k,h,-q);addEv(t.to,+k,h,+q);}}
+  const ids=new Set([...Object.keys(L.daily||{}),...snaps.flatMap(s=>Object.keys(s.s))]),outlets=[];
+  for(const id of ids){
+   const dr=L.daily?.[id]||null,drKirim=!!dr&&Object.values(dr).some(x=>x[1]>0),plan=drKirim?null:planKirim(id,d);
+   let day=dr;if(plan){day={};for(let l=0;l<LABELS.length;l++){const x=dr?.[l],a=x?x[0]:prevEnd(id,l,d);if(x||a>0||plan[l])day[l]=[a,plan[l]||0,x?.[2]||0,x?.[3]||0,x?.[4]||0,x?.[5]??null];}}
+   const O=todayOrders(id,d),PR0=planRec(id,d)?.plan,PO=byLab(PR0?.orders),PG=byLab(PR0?.regular);
+   const soldNow=[...snaps].reverse().find(s=>s.s[id])?.s[id]||null,wasteIn=!!day&&Object.values(day).some(x=>x[4]>0||x[5]!=null),items=[];
+   for(let lab=0;lab<LABELS.length;lab++){
+    const x=day?.[lab],ord=O?.[lab]||0,S=Math.max(0,(soldNow?.[lab]||0)-ord),W=webEv.get(id+'|'+lab)||[];if(!x&&!S&&!W.length)continue;
+    const [awal,kirim,tfIn,tfOut,waste]=x||[0,0,0,0,0],old=wasteIn?Math.max(0,awal-waste):MALMIL.has(lab)?0:awal,ev=mergeTf(W,tfIn,tfOut),inK=Math.min(ord,PO[lab]||0,Math.max(0,kirim-(PG[lab]||0))),base=old+kirim-inK,sell=base+ev.reduce((s,e)=>s+e.d,0);
+    if(sell<=0&&!S)continue;
+    const p=profile(id,lab,d),D0=prior(id,lab,d,sell),it={lab,sell,old,oldPending:!wasteIn&&!MALMIL.has(lab)&&awal>0,kirim,tf:sell-base,ev,sold:S,left:sell-S,noSales:NO_SALES.has(lab),noDaily:!x,planKirim:!!plan,ord};
+    // Jam habis: tarikan pertama dengan stok <= 0, diambil titik tengah dari tarikan sebelumnya.
+    if(it.noSales||it.noDaily||!p||!D0){it.st=it.noSales||it.noDaily?'na':'baru';it.price=priceOf(prices,id,lab);items.push(it);continue;}
+    // Owner 2026-11-26: stok bisa habis lalu terisi lagi oleh transfer. Lost hanya dihitung selama stok kosong.
+    const stockAt=(h,v)=>base+ev.reduce((s,e)=>s+(e.h<=h?e.d:0),0)-Math.max(0,v-ord),gaps=[];let hAt=null,start=null,first=null,prev=OPEN;
+    for(const s of snaps){const v=s.s[id]?.[lab];if(v==null)continue;const st=stockAt(s.h,v);
+     if(st<=0&&start==null){start=(prev+s.h)/2;first=prev===OPEN?s.h:null;}
+     else if(st>0&&start!=null){const inn=ev.find(e=>e.d>0&&e.h>prev-1e-9&&e.h<=s.h);gaps.push([start,Math.max(start,inn?inn.h:(prev+s.h)/2)]);start=null;first=null;}
+     prev=s.h;}
+    if(it.left<=0&&sell>0){hAt=start??(last?.h||now);if(start!=null&&first)it.before=first;}
+    else if(start!=null){const inn=ev.find(e=>e.d>0&&e.h>prev-1e-9);gaps.push([start,Math.max(start,inn?inn.h:now)]);}
+    const gapSh=gaps.reduce((s,[g0,g1])=>s+cum(p,g1)-cum(p,g0),0);it.gaps=gaps;
+    const cAt=Math.max(0,(hAt!=null?cum(p,hAt):cum(p,now))-gapSh),a=PRIOR_W*D0,Dd=(Math.min(S,Math.max(sell,0))+a)/(cAt+a/D0),gapLost=Dd*gapSh;
+    it.demand=Dd;it.rate=Dd*(p[Math.min(p.length-1,Math.max(0,Math.floor(now-OPEN)))]||0);it.price=priceOf(prices,id,lab);
+    const rest=Dd*(1-cum(p,now));it.rest=rest;
+    if(it.left<=0){it.st='habis';it.at=hAt;it.lostNow=gapLost+Math.max(0,Dd*(cum(p,now)-cum(p,hAt)));it.lostDay=gapLost+Math.max(0,Dd*(1-cum(p,hAt)));it.over=it.left<0?-it.left:0;}
+    else if(it.left<rest*KURANG&&rest-it.left>=1){it.st='kurang';it.at=atShare(p,cum(p,now)+it.left/Dd);it.short=rest-it.left;}
+    else if(it.left-rest>=Math.max(3,rest*.3)){it.st='over';it.extra=it.left-rest;}
+    else it.st='normal';
+    if(it.st!=='habis'&&gapLost>0){it.lostNow=gapLost;it.lostDay=gapLost;}
+    items.push(it);
+   }
+   if(items.length)outlets.push({id,items,day:!!day,wasteIn,planKirim:!!plan});
+  }
+  return {ok:true,asOf:L.asOf,dailyAt:L.dailyAt,lastH:last?.h,outlets,now};
+ }
+ function areaList(){
+  const api=window.ForecastTopdown?.areas?.(),list=[];
+  for(const a of api?.CLUSTERS||[])list.push({key:a.name,title:a.name,ids:a.ids,centers:a.centers||[]});
+  if(api?.STAND_ALONE?.length)list.push({key:'Stand Alone',title:'Stand Alone',ids:api.STAND_ALONE,centers:[]});
+  return list;
+ }
+ // Kelompok per area untuk daftar panjang (owner 2026-11-30): urutan area sama dengan filter Area; outlet
+ // masuk ke area tempat ia jadi anggota/Center pertama kali; Center diberi tanda.
+ function areaGroups(list,idOf){const out=[],used=new Set();
+  for(const a of areaList()){const items=list.filter(x=>{if(used.has(x))return false;const id=idOf(x);return a.ids.includes(id)||a.centers.includes(id);});items.forEach(x=>used.add(x));if(items.length)out.push({key:a.key,title:a.title,centers:a.centers,items});}
+  const rest=list.filter(x=>!used.has(x));if(rest.length)out.push({key:'Lainnya',title:'Lainnya',centers:[],items:rest});return out;}
+ const outletTag=(id,centers)=>`${esc(name(id))}${centers?.includes(id)?' <i class="st-ctag">Center</i>':''}`;
+ // Satu area = blok lipat berisi tabel; area pertama terbuka.
+ const areaBlock=(g,i,summary,table)=>`<details class="ap-area"${i===0?' open':''}><summary><b>${esc(g.title)}</b><span>${summary}</span></summary><div class="st-scroll">${table}</div></details>`;
+ const inGroup=lab=>{const g=GROUPS.find(x=>x[0]===state.group);return !g?.[2]||g[2].includes(FAM[lab]);};
+ const pill=(st,txt)=>`<b class="st-pill ${ST[st][1]}">${txt||ST[st][0]}</b>`;
+ function cellText(it){
+  if(it.st==='habis')return `<strong>0</strong><small>habis ${it.before?'< '+hm(it.before):hm(it.at)}</small>`;
+  if(it.st==='kurang')return `<strong>${nf(it.left)}</strong><small>habis ±${hm(it.at)}</small>`;
+  if(it.st==='over')return `<strong>${nf(it.left)}</strong><small>sisa ±${nf(it.extra)}</small>`;
+  if(it.st==='baru')return `<strong>${nf(Math.max(0,it.left))}</strong><small>produk baru</small>`;
+  if(it.st==='na')return `<strong>${nf(Math.max(0,it.left))}</strong><small>${it.noSales?'jual tdk terbaca':'tanpa Daily'}</small>`;
+  return `<strong>${nf(it.left)}</strong><small>cukup</small>`;
+ }
+ function detail(o){
+  const rows=o.items.filter(it=>inGroup(it.lab)).map(it=>{const why=it.st==='habis'?`${it.before?`Sudah habis saat tarikan pertama ${hm(it.before)}; jam pastinya belum terekam, diperkirakan ±${hm(it.at)}.`:`Habis sekitar ${hm(it.at)}.`} Lost sejauh ini ±${nf(it.lostNow)} pcs${it.price?` (${rp(it.lostNow*it.price)})`:''}, sampai tutup ±${nf(it.lostDay)} pcs.${it.over?` Terjual ${nf(it.over)} pcs melebihi stok tercatat: cek transfer masuk yang belum dicatat.`:''}`:it.st==='kurang'?`Diperkirakan habis sekitar ${hm(it.at)}, kurang ±${nf(it.short)} pcs sampai tutup.`:it.st==='over'?`Diperkirakan sisa ±${nf(it.extra)} pcs saat tutup.`:it.st==='baru'?'Produk baru di outlet ini, menunggu data untuk estimasi penjualan. Sementara hanya ditampilkan stoknya.':it.st==='na'?(it.noSales?'Penjualan produk ini belum terbaca dari ESB.':'Belum ada di Daily Report hari ini.'):'Stok cukup sampai tutup.';
+   const tfTxt=it.ev?.length?` Transfer hari ini: ${it.ev.map(e=>`${e.d>0?'+':'−'}${nf(Math.abs(e.d))}${e.src==='daily'?' (Daily Report)':` jam ${hm(e.h)}`}`).join(', ')}.`:'';
+   const gapTxt=it.gaps?.length?` Sempat kosong ${it.gaps.map(([a,b])=>`±${hm(a)}–${hm(b)}`).join(', ')} sebelum transfer masuk.`:'';
+   const why2=why+gapTxt+tfTxt+(it.st!=='habis'&&it.lostNow>0?` Lost saat kosong ±${nf(it.lostNow)} pcs${it.price?` (${rp(it.lostNow*it.price)})`:''}.`:'');
+   return `<tr><th scope="row">${esc(LABELS[it.lab])}</th><td>${pill(it.st)}</td><td>${nf(it.sell)}${it.old?`<small>${it.oldPending?'termasuk ':''}${nf(it.old)} kemarin</small>`:''}${it.planKirim&&it.kirim?`<small>kiriman ${nf(it.kirim)} dari rencana</small>`:''}</td><td>${nf(it.sold)}${it.ord?`<small>pesanan ${nf(it.ord)} tidak dihitung</small>`:''}</td><td><b>${nf(Math.max(0,it.left))}</b></td><td>${it.st==='habis'||it.st==='baru'?'—':`${(it.rate||0).toLocaleString('id-ID',{maximumFractionDigits:1})}/jam`}</td><td>${it.st==='baru'?'—':nf(it.rest)}</td><td class="st-why">${why2}</td></tr>`;}).join('');
+  return `<div class="st-detail"><table><thead><tr><th>Produk</th><th>Status</th><th>Stok jual hari ini</th><th>Terjual</th><th>Sisa</th><th>Laju sekarang</th><th>Perkiraan laku s.d. tutup</th><th>Keterangan</th></tr></thead><tbody>${rows}</tbody></table>${o.wasteIn?'':'<p class="st-note">Kolom waste hari ini belum diisi. Sisa kemarin Malmil dianggap dibuang; sisa kemarin produk lain masih dihitung bisa dijual.</p>'}</div>`;
+ }
+ // ---------- Rekomendasi transfer (owner 2026-11-26) ----------
+ // Hanya di dalam satu area (anggota + Center area itu, termasuk Center di luar area seperti UMS untuk
+ // Klaten). Stand Alone tidak ikut. Lama perjalanan = 15 menit persiapan + jarak jalan (garis lurus x1,35)
+ // pada 25 km/jam. Penerima: kebutuhan SETELAH kue tiba = laku sisa hari (pola jam outlet penerima)
+ // dikurangi stok yang masih ada saat tiba. Pengirim hanya memberi kelebihan setelah menyisakan
+ // perkiraan lakunya sendiri sampai tutup +15% +1 pcs, jadi pengirim tidak ikut kehabisan.
+ const SPEED=25,PREP=.25,ROAD=1.35,MIN_QTY=2,LAST_ARRIVE=CLOSE-.75,KEEP=1.15;
+ function coords(){const m=new Map(),O=window.OUTLET_DATA?.outlets;for(const o of (Array.isArray(O)?O:Object.values(O||{})))if(o?.id&&Number.isFinite(o.lat)&&Number.isFinite(o.lon))m.set(o.id,[o.lat,o.lon]);return m;}
+ function km(C,a,b){const x=C.get(a),y=C.get(b);if(!x||!y)return null;const r=Math.PI/180,dl=(y[0]-x[0])*r,dn=(y[1]-x[1])*r,h=Math.sin(dl/2)**2+Math.cos(x[0]*r)*Math.cos(y[0]*r)*Math.sin(dn/2)**2;return 2*6371*Math.asin(Math.sqrt(h))*ROAD;}
+ // Transfer antar-outlet dengan hitungan untung (owner 2026-11-30): margin = 32% harga jual (Pengaturan),
+ // ongkir kurir per area = tarif dasar (s.d. km gratis) + per km. Nilai tiap kue yang dipindah =
+ // margin x (peluang laku di penerima - peluang laku di pengirim kalau tidak dipindah). Kue yang di
+ // pengirim akan sisa/waste peluang lakunya rendah, jadi lebih layak dipindah. Rute hanya disarankan
+ // bila perkiraan untung bersih > 0 dan peluang untung >= ambang (bawaan 70%). Ketidakpastian sama
+ // seperti saran tambah produksi: guncangan harian bersama +-14% + simpangan outlet x produk + Poisson.
+ const TF_N=300,TF_SIG=[.14,.24,.75,.42,.27,.5,.3];
+ // Margin per kelompok produk (owner 2026-11-30): Ogura 47% (margin tertinggi), lainnya 32%.
+ const MARGIN_KEYS=['ogura','malmil','mini','chiffon','lite','roti','layer'],MARGIN_DEF={ogura:47};
+ // Harga jual POLOS tanpa topping (owner 2026-11-30: patokan transfer & tambah produksi). Dari harga menu
+ // ESB (export Okt-Nov 2026): Ogura 37rb, Malmil 13rb, Chiffon EK 35rb, Keju/Butter 34rb, Lite EK 19rb,
+ // Lite Keju 17rb. Mini/Roti/Sweet Layer memakai harga acuan. Bisa diubah di Pengaturan > Operasional.
+ const PLAIN_DEF={0:37000,1:37000,2:13000,3:13000,4:13000,5:13000,6:57000/9,7:34000,8:35000,9:34000,10:34000,11:19000,12:17000};
+ const numIn=(v,d,lo,hi)=>{const x=Number(v);return v!==''&&v!=null&&Number.isFinite(x)&&x>=lo&&x<=hi?x:d;};
+ function tfCfg(){
+  const a=window.ForecastSettings?.get?.()?.products?.transfer||{},areas={};
+  for(const ar of areaList()){if(ar.key==='Stand Alone')continue;const r=a.areas?.[ar.key]||{};areas[ar.key]={base:numIn(r.base,10000,0,1e6),freeKm:numIn(r.freeKm,4,0,50),perKm:numIn(r.perKm,2500,0,1e5)};}
+  const margins={};for(const k of MARGIN_KEYS)margins[k]=numIn(a.margins?.[k],MARGIN_DEF[k]??numIn(a.margin,32,1,100),1,100)/100;
+  const plain={};for(let l=0;l<LABELS.length;l++){const d=PLAIN_DEF[l]??REF[l];if(d>0)plain[l]=numIn(a.plain?.[l],d,0,1e6);}
+  const marginOf=lab=>margins[MARGIN_KEYS[FAM[lab]]]??.32,PL=window.ForecastPriceList,plc=new Map(),pl=id=>{if(!PL)return {};if(!plc.has(id||''))plc.set(id||'',PL.byLab(id||null));return plc.get(id||'');};
+  // Daftar harga & HPP (Pengaturan > Operasional) diutamakan: margin outlet = harga end user - harga ke outlet
+  // (harga khusus outlet bila ada). Persen margin hanya cadangan untuk produk yang tidak ada di daftar.
+  const plainOf=(lab,id)=>pl(id)[lab]?.end||plain[lab]||0;
+  return {margins,marginOf,plain,plainOf,priceOf:(lab,id)=>pl(id)[lab]||null,unitMargin:(lab,id)=>{const x=pl(id)[lab];return x?x.outletMargin:marginOf(lab)*plainOf(lab,id);},minProb:numIn(a.minProb,70,50,99),areas,FAMS};
+ }
+ const fee=(ar,k)=>Math.round(ar.base+ar.perKm*Math.max(0,k-ar.freeKm));
+ function tfRng(seed){let a=seed>>>0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+ const tfGauss=r=>{let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+ const tfPois=(r,m)=>{if(m<=0)return 0;if(m>40)return Math.max(0,Math.round(m+Math.sqrt(m)*tfGauss(r)));const L=Math.exp(-m);let k=0,p=1;do{k++;p*=r();}while(p>L);return k-1;};
+ // Porsi kue sisa yang akhirnya dibuang (waste) per keluarga produk, 28 hari Daily Report; Malmil selalu 1.
+ let wrCache=null;
+ function wasteRate(fam){const S=window.STOCK_DAILY,t=today(),key=(S?.updatedAt||'')+t;
+  if(wrCache?.key!==key){const from=new Date(Date.parse(t+'T00:00:00Z')-28*864e5).toISOString().slice(0,10),acc={};
+   for(const [d,day] of Object.entries(S?.days||{})){if(d>=t||d<from)continue;for(const cells of Object.values(day))for(const [k,x] of Object.entries(cells)){const f=FAM[+k];const aw=x[0]-x[1]-x[2]+x[3];if(f==null||aw<=0)continue;const a=acc[f]||(acc[f]=[0,0]);a[0]+=x[6]||0;a[1]+=aw;}}
+   wrCache={key,acc};}
+  if(fam===1)return 1;const a=wrCache.acc[fam];return Math.min(1,Math.max(.15,a&&a[1]>=20?a[0]/a[1]:.5));}
+ // Owner 2026-11-30: pengirim harus benar-benar kelebihan -- tiap kue yang dikirim peluang lakunya di pengirim
+ // paling tinggi 30%, jadi outlet pengirim tidak dipaksa saat ia sendiri masih bisa menjualnya.
+ const DONOR_MAX_SELL=.3;
+ const tfMemo=new WeakMap();
+ function transfers(c){
+  if(tfMemo.has(c))return tfMemo.get(c);
+  const C=coords(),d=today(),now=c.now,byId=new Map(c.outlets.map(o=>[o.id,o])),trips=[],gaps=[];
+  if(now>=LAST_ARRIVE-PREP){const res={trips,gaps,late:true};tfMemo.set(c,res);return res;}
+  const cf=tfCfg();let seed=2166136261;for(const ch of d+'|'+(c.lastH??''))seed=Math.imul(seed^ch.charCodeAt(0),16777619);
+  const r=tfRng(seed),common=Array.from({length:TF_N},()=>Math.exp(.14*tfGauss(r)-.0098));
+  // Sisa permintaan dari sekarang s.d. tutup (sampel), per outlet x produk.
+  const S=new Map();
+  for(const o of c.outlets)for(const x of o.items){if(!x.demand||x.st==='baru'||x.st==='na'||!(x.price>0))continue;const p=profile(o.id,x.lab,d);if(!p)continue;
+   const sg=TF_SIG[FAM[x.lab]]??.3,cn=cum(p,now),R=new Int16Array(TF_N);for(let s=0;s<TF_N;s++)R[s]=tfPois(r,x.demand*(1-cn)*common[s]*Math.exp(sg*tfGauss(r)-sg*sg/2));
+   S.set(o.id+'|'+x.lab,{id:o.id,x,p,cn,R,left:Math.max(0,Math.floor(x.left)),inc:0,out:0});}
+  // Penerima: tambahan terjual dari q kue yang tiba jam arr (per sampel).
+  const sold=(st,arr,q)=>{const f=st.cn<1?Math.max(0,(cum(st.p,arr)-st.cn)/(1-st.cn)):1,out=new Float32Array(TF_N);
+   for(let s=0;s<TF_N;s++){const pre=Math.round(st.R[s]*f),post=st.R[s]-pre,stockAt=Math.max(0,st.left+st.inc-pre);out[s]=Math.min(q,Math.max(0,post-stockAt));}return out;};
+  // Pengirim: penjualan yang hilang karena q kue dipindah (per sampel).
+  const lose=(st,q)=>{const out=new Float32Array(TF_N),L=st.left-st.out;for(let s=0;s<TF_N;s++)out[s]=Math.min(L,st.R[s])-Math.min(Math.max(0,L-q),st.R[s]);return out;};
+  for(const a of areaList()){
+   if(a.key==='Stand Alone')continue;
+   const ar=cf.areas[a.key]||{base:10000,freeKm:4,perKm:2500},pool=[...new Set([...a.ids,...a.centers])].filter(id=>byId.has(id));
+   for(let guard=0;guard<40;guard++){
+    let best=null;
+    for(const to of a.ids){if(!byId.has(to))continue;
+     for(const from of pool){if(from===to)continue;const k=km(C,from,to);if(k==null)continue;const arr=now+PREP+k/SPEED;if(arr>LAST_ARRIVE)continue;const cost=fee(ar,k);
+      const items=[],prof=new Float64Array(TF_N).fill(-cost);let ev=-cost;
+      for(let lab=0;lab<LABELS.length;lab++){const rv=S.get(to+'|'+lab),gv=S.get(from+'|'+lab);if(!rv||!gv)continue;const avail=gv.left-gv.out;if(avail<1)continue;
+       const u0=sold(rv,arr,999);let mu=0;for(let s=0;s<TF_N;s++)mu+=u0[s];if(mu/TF_N<.3)continue;
+       // Owner 2026-11-30: untung transfer juga memperhitungkan WASTE kalau tidak dipindah. Per sampel:
+       // (margin penerima + biaya waste) x tambahan laku di penerima - (margin pengirim + biaya waste) x penjualan
+       // pengirim yang hilang. Biaya waste = harga pabrik->outlet x porsi sisa yang biasanya dibuang.
+       const m=cf.unitMargin(lab,to),md=cf.unitMargin(lab,from);if(!(m>0))continue;const po=cf.priceOf?.(lab,from)?.outlet||0,wr=wasteRate(FAM[lab]),wc=po*wr;let bestV=0,bestQ=0,bs=null,bl=null,prevL=0;
+       for(let n=1;n<=Math.min(avail,40);n++){const sv=sold(rv,arr,n),lv=lose(gv,n);let sl=0;for(let s=0;s<TF_N;s++)sl+=lv[s];sl/=TF_N;if(sl-prevL>DONOR_MAX_SELL)break;prevL=sl;let v=0;for(let s=0;s<TF_N;s++)v+=(m+wc)*sv[s]-(md+wc)*lv[s];v/=TF_N;if(v>bestV+1e-6){bestV=v;bestQ=n;bs=sv;bl=lv;}else if(n-bestQ>=3)break;}
+       if(bestQ<1)continue;
+       const gain=bs.reduce((x,y)=>x+y,0)/TF_N,loss=bl.reduce((x,y)=>x+y,0)/TF_N,end=cf.priceOf?.(lab,to)?.end||cf.plainOf(lab,to);
+       items.push({lab,qty:bestQ,recv:rv.x,give:gv.x,val:bestV,gain,loss,pLaku:gain/bestQ,left:bestQ-loss,pSisa:(bestQ-loss)/bestQ,wastePcs:(bestQ-loss)*wr,wasteRp:(bestQ-loss)*wc,lostRp:gain*end,lostProfit:gain*m,wr});ev+=bestV;for(let s=0;s<TF_N;s++)prof[s]+=(m+wc)*bs[s]-(md+wc)*bl[s];}
+      if(!items.length||ev<=0)continue;let win=0;for(let s=0;s<TF_N;s++)if(prof[s]>0)win++;const pw=win/TF_N*100;if(pw<cf.minProb)continue;
+      if(!best||ev>best.ev)best={from,to,k,arr,cost,ev,p:pw,items};}}
+    if(!best)break;
+    for(const it of best.items){S.get(best.from+'|'+it.lab).out+=it.qty;S.get(best.to+'|'+it.lab).inc+=it.qty;}
+    trips.push({area:a.title,from:best.from,to:best.to,km:best.k,arr:best.arr,cost:best.cost,ev:best.ev,p:best.p,items:best.items,pcs:best.items.reduce((s,x)=>s+x.qty,0),rp:best.items.reduce((s,x)=>s+x.gain*cf.plainOf(x.lab,best.to),0)});
+   }
+   // Masih kurang setelah transfer yang layak (minimal 2 pcs).
+   for(const to of a.ids)for(let lab=0;lab<LABELS.length;lab++){const st=S.get(to+'|'+lab);if(!st||!(st.x.st==='habis'||st.x.st==='kurang'))continue;
+    const arr=Math.min(now+PREP+.5,LAST_ARRIVE),un=sold(st,arr,999),need=Math.round(un.reduce((x,y)=>x+y,0)/TF_N);if(need>=MIN_QTY)gaps.push({area:a.title,id:to,lab,need,x:st.x});}
+  }
+  trips.sort((p,q)=>q.ev-p.ev);gaps.sort((p,q)=>q.need*(q.x.price||0)-p.need*(p.x.price||0));
+  const res={trips,gaps,late:false};tfMemo.set(c,res);return res;
+ }
+ const tripText=t=>`${name(t.from)} → ${name(t.to)}: ${t.items.map(i=>`${LABELS[i.lab]} ${nf(i.qty)}`).join(', ')}`;
+ // ---- Rekomendasi transfer (desain ulang 2026-11-30: kartu putih ringkas, bahasa desain sama dengan tab lain) ----
+ const kchip=(l,q)=>`<span class="ap-chip k${l}">${esc(LABELS[l])}${q!=null?` <b>${nf(q)}</b>`:''}</span>`;
+ const pct=v=>Math.round(Math.max(0,Math.min(1,v||0))*100)+'%',dec=v=>(v||0).toLocaleString('id-ID',{maximumFractionDigits:v<10?1:0});
+ function tripCard(t,i){
+  const rows=t.items.map(x=>`<div class="tx-item">
+    <div class="tx-item-h">${kchip(x.lab)}<strong>${nf(x.qty)} pcs</strong></div>
+    <div class="tx-why">${esc(name(t.to))} <b>${x.recv.st==='habis'?'sudah habis':x.recv.at?`habis ±${hm(x.recv.at)}`:'stok tipis'}</b> · ${esc(name(t.from))} sisa ${nf(x.give.left)}, laku ±${nf(x.give.rest)} s.d. tutup</div>
+    ${x.pLaku!=null?`<div class="tx-vs"><div class="yes"><span>Dikirim</span><b>laku di penerima ${pct(x.pLaku)}</b><em>untung ±${rp(x.val)}</em></div><div class="no"><span>Tidak dikirim</span><b>sisa di pengirim ${pct(x.pSisa)}${x.wastePcs>=.5?` · waste ${rp(x.wasteRp)}`:''}</b><em>lost sales ${rp(x.lostRp)} · lost profit ${rp(x.lostProfit||0)}</em></div></div>`:''}
+   </div>`).join('');
+  const can=window.ForecastTransferAPI?.canWrite?.();
+  return `<article class="tx-card">
+   <header><div class="tx-route"><b>${esc(name(t.from))}</b><i aria-hidden="true">→</i><b>${esc(name(t.to))}</b></div>
+    <div class="tx-meta"><span>${t.km.toLocaleString('id-ID',{maximumFractionDigits:1})} km</span><span>tiba ±${hm(t.arr)}</span><span>ongkir ${rp(t.cost)}</span></div></header>
+   <div class="tx-items">${rows}</div>
+   <footer><div><span>Untung bersih</span><strong>${rp(t.ev)}</strong><small>peluang untung ${nf(t.p)}%</small></div><div class="tx-acts">${can?`<button type="button" class="st-copy st-rec" data-st-record="${i}" title="Catat transfer ini setelah dikirim">Catat</button>`:''}<button type="button" class="st-copy" data-st-copy="${i}">Salin pesan</button></div></footer>
+  </article>`;
+ }
+ function transferView(c,ids){
+  const T=transfers(c),inSel=t=>!ids||ids.has(t.from)||ids.has(t.to),trips=T.trips.filter(t=>inSel(t)&&t.items.some(x=>inGroup(x.lab))).map(t=>{const items=t.items.filter(x=>inGroup(x.lab));return {...t,items,pcs:items.reduce((s,x)=>s+x.qty,0),rp:items.reduce((s,x)=>s+x.qty*(x.recv.price||0),0)};}),gaps=T.gaps.filter(g=>(!ids||ids.has(g.id))&&inGroup(g.lab));
+  lastTrips=trips;
+  if(T.late)return `<div class="st-empty"><b>Sudah terlalu sore untuk transfer.</b><span>Kue tidak akan tiba cukup awal sebelum tutup 20.00. Rekomendasi muncul lagi besok pagi.</span></div>`;
+  const pcs=trips.reduce((s,t)=>s+t.pcs,0),val=trips.reduce((s,t)=>s+(t.ev||0),0),cost=trips.reduce((s,t)=>s+(t.cost||0),0),gPcs=gaps.reduce((s,g)=>s+g.need,0);
+  const kpis=`<div class="tx-kpis">
+   <div class="tx-kpi ok"><span>Transfer disarankan</span><strong>${nf(trips.length)}</strong><small>±${nf(pcs)} pcs dipindah</small></div>
+   <div class="tx-kpi money"><span>Untung bersih</span><strong>${rp(val)}</strong><small>setelah ongkir ${rp(cost)}</small></div>
+   <div class="tx-kpi warn"><span>Kurang tanpa pengirim</span><strong>±${nf(gPcs)} pcs</strong><small>${nf(new Set(gaps.map(g=>g.id)).size)} outlet · catat untuk kirim besok</small></div>
+  </div>`;
+  const tg=[];trips.forEach((t,i)=>{let g=tg.find(x=>x.title===t.area);if(!g)tg.push(g={title:t.area,items:[]});g.items.push([t,i]);});
+  const list=trips.length?`<div class="tx-head"><h3>Transfer per area</h3>${trips.length>1?'<button type="button" class="st-copy" data-st-copy="all">Salin semua</button>':''}</div><div class="tx-areas">${tg.map(g=>`<section class="tx-area"><div class="tx-area-h"><b>${esc(g.title)}</b><span>${nf(g.items.length)} transfer · ±${nf(g.items.reduce((s,[t])=>s+t.pcs,0))} pcs · untung ${rp(g.items.reduce((s,[t])=>s+(t.ev||0),0))}</span></div><div class="tx-grid">${g.items.map(([t,i])=>tripCard(t,i)).join('')}</div></section>`).join('')}</div>`:`<div class="st-empty"><b>Belum ada transfer yang untung setelah ongkir.</b><span>Saran muncul otomatis bila ada outlet yang benar-benar kelebihan dan outlet lain yang kekurangan di area yang sama.</span></div>`;
+  const gHead='<thead><tr><th>Outlet</th><th>Produk</th><th>Kondisi</th><th>Kurang</th></tr></thead>';
+  const gRow=(g,cs)=>`<tr><td>${outletTag(g.id,cs)}</td><td>${kchip(g.lab)}</td><td>${g.x.st==='habis'?`sudah habis${g.x.at?` ${hm(g.x.at)}`:''}`:g.x.at?`habis ±${hm(g.x.at)}`:'stok tipis'}</td><td><b>±${nf(g.need)} pcs</b></td></tr>`;
+  const gGroups=areaGroups([...gaps].sort((a,b)=>b.need-a.need),g=>g.id);
+  const gapList=gaps.length?`<section class="tx-sec"><div class="tx-head"><h3>Kurang, tapi tidak ada pengirim</h3><span>${nf(gaps.length)} outlet-produk · ±${nf(gPcs)} pcs</span></div><p class="tx-sub">Tidak ada outlet satu area yang kelebihannya cukup, atau transfernya tidak menutup ongkir. Klik area untuk rincian.</p>${gGroups.map((g,i)=>areaBlock(g,-1,`${nf(new Set(g.items.map(x=>x.id)).size)} outlet · ±${nf(g.items.reduce((s,x)=>s+x.need,0))} pcs`,`<table class="ap-table">${gHead}<tbody>${g.items.map(x=>gRow(x,g.centers)).join('')}</tbody></table>`)).join('')}</section>`:'';
+  const how=`<details class="tx-how"><summary>Cara menghitung</summary><p>Transfer hanya antar-outlet satu area (Center area itu ikut menjadi pengirim); Stand Alone tidak diikutkan. Pengirim harus benar-benar kelebihan: tiap kue yang dikirim peluang lakunya di pengirim paling tinggi 30%. Untung = margin outlet per produk (Daftar harga & HPP: harga jual polos − harga dari pabrik) × (peluang laku di penerima − peluang laku di pengirim) + waste yang terhindar − ongkir kurir area (bawaan Rp10 rb s.d. 4 km + Rp2.500/km). Disarankan bila untung bersih &gt; 0 dan peluang untung ≥ 70%. Lost sales memakai harga jual; lost profit = lost × margin outlet. Jarak dari koordinat outlet (×1,35), 25 km/jam + 15 menit persiapan. Transfer yang sudah <b>dicatat di web</b> langsung mengubah stok, jadi saran ikut berubah. Angka-angka diatur di Pengaturan › Operasional.</p></details>`;
+  return kpis+list+gapList+how;
+ }
+ // ---------- Tampilan ----------
+ let lastTrips=[];
+ const STATUS_OPTS=[['all','Semua status'],['act','Perlu tindakan'],['habis','Habis'],['kurang','Kurang stok'],['over','Over stok'],['normal','Normal'],['baru','Produk baru']];
+ const okStatus=st=>!state.status||state.status==='all'?true:state.status==='act'?['habis','kurang','over'].includes(st):st===state.status;
+ const sel=(key,opts,val,label)=>`<label class="st-sel"><span>${label}</span><select data-st-sel="${key}">${opts.map(([k,t])=>`<option value="${esc(k)}"${k===val?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+ function view(){
+  const c=compute();
+  if(!c.ok)return `<div class="st-empty"><b>${esc(c.reason)}</b><span>Data diperbarui tiap 15 menit pukul 08.30–20.45.</span></div>`;
+  const areas=areaList(),byArea=new Map(),seen=new Set();
+  for(const a of areas){const rows=c.outlets.filter(o=>a.ids.includes(o.id)&&!seen.has(o.id));rows.forEach(o=>seen.add(o.id));if(rows.length)byArea.set(a.key,{...a,rows});}
+  const rest=c.outlets.filter(o=>!seen.has(o.id));if(rest.length)byArea.set('Lainnya',{key:'Lainnya',title:'Lainnya',ids:rest.map(o=>o.id),centers:[],rows:rest});
+  if(state.area!=='all'&&!byArea.has(state.area))state.area='all';
+  if(!GROUPS.some(g=>g[0]===state.group))state.group='all';
+  const pick=selected!=='__all__'?[...byArea.values()].filter(a=>a.rows.some(o=>o.id===selected)).map(a=>({...a,rows:a.rows.filter(o=>o.id===selected)})):state.area==='all'?[...byArea.values()]:[byArea.get(state.area)].filter(Boolean);
+  const all=pick.flatMap(a=>a.rows),ids=selected!=='__all__'||state.area!=='all'?new Set(all.map(o=>o.id)):null,its=all.flatMap(o=>o.items.filter(it=>inGroup(it.lab)));
+  const count=k=>its.filter(it=>it.st===k).length,sum0=k=>its.reduce((s,it)=>s+(it[k]||0),0),lostRp=its.reduce((s,it)=>s+(it.lostNow||0)*(it.price||0),0),lostDayRp=its.reduce((s,it)=>s+(it.lostDay||0)*(it.price||0),0);
+  const age=c.lastH!=null?(c.now-c.lastH)*60:null,stale=age!=null&&age>STALE_MIN&&c.now<CLOSE,daily=c.dailyAt?hm(toH(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(c.dailyAt)))):'—';
+  const nPlan=c.outlets.filter(o=>o.planKirim).length;
+  const nLog=(window.ForecastTransferLog?.list?.()||[]).filter(t=>t.date===today()).length;
+  if(!['stok','transfer','prod','log'].includes(state.view))state.view='stok';
+  const nProd=window.ForecastAddProd?.badge?.(c)||0;
+  const nTrips=transfers(c).trips.filter(t=>(!ids||ids.has(t.from)||ids.has(t.to))&&t.items.some(x=>inGroup(x.lab))).length;
+  const seg=`<div class="st-seg" role="tablist" aria-label="Tampilan">${[['stok','Stok'],['transfer','Rekomendasi transfer'],['prod','Tambah produksi'],['log','Catatan transfer']].map(([k,t])=>`<button type="button" role="tab" data-st-view="${k}" aria-selected="${state.view===k}" class="${state.view===k?'on':''}">${t}${k==='transfer'&&nTrips?` <em>${nTrips}</em>`:''}${k==='prod'&&nProd?` <em class="ap">${nProd}</em>`:''}${k==='log'&&nLog?` <em class="n">${nLog}</em>`:''}</button>`).join('')}</div>${window.ForecastTransferAPI?.canWrite?.()?'<button type="button" class="st-add" data-st-add>+ Catat transfer</button>':''}`;
+  const fresh=`<div class="st-fresh${stale?' stale':''}"><i aria-hidden="true"></i><span>Data ${c.lastH!=null?hm(c.lastH):'—'}${stale?` · ${nf(age)} mnt belum berubah`:''}</span><small>Daily Report ${daily}${nPlan?` · ${nf(nPlan)} outlet pakai rencana forecaster (kiriman di Daily Report belum terisi)`:''}</small></div>`;
+  const filters=`<div class="st-tools">${selected==='__all__'?sel('area',[['all','Semua area'],...[...byArea.values()].map(a=>[a.key,a.title])],state.area,'Area'):`<span class="st-one"><small>Outlet</small>${esc(name(selected))}</span>`}${['log','prod'].includes(state.view)?'':sel('group',GROUPS.map(([k,t])=>[k,t]),state.group,'Produk')}${state.view==='stok'?sel('status',STATUS_OPTS,state.status||'all','Status'):''}</div>`;
+  let body;
+  if(state.view==='transfer')body=transferView(c,ids);
+  else if(state.view==='prod')body=window.ForecastAddProd?.view?.(c,ids)||'<div class="st-empty"><b>Modul tambah produksi belum termuat.</b></div>';
+  else if(state.view==='log')body=window.ForecastTransferLog?.view?.(c,ids)||'<div class="st-empty"><b>Catatan transfer belum termuat.</b></div>';
+  else{
+   const cards=[['habis',`lost ±${nf(sum0('lostNow'))} pcs`],['kurang',`kurang ±${nf(sum0('short'))} pcs`],['over',`sisa ±${nf(sum0('extra'))} pcs`],['normal','stok cukup']].map(([k,sub])=>`<button type="button" class="st-sum ${ST[k][1]}${state.status===k?' on':''}" data-st-status="${k}" aria-pressed="${state.status===k}"><span>${ST[k][0]}</span><strong>${nf(count(k))}</strong><small>${sub}</small></button>`).join('');
+   // Owner 2026-11-30: lost sales = harga jual; lost profit = pcs lost x margin outlet (Daftar harga & HPP).
+   const tcf=tfCfg(),lostPf=all.reduce((s,o)=>s+o.items.filter(it=>inGroup(it.lab)).reduce((a,it)=>a+(it.lostNow||0)*(tcf.unitMargin(it.lab,o.id)||0),0),0);
+   const lost=`<div class="st-sum lost"><span>Lost sales hari ini</span><strong>${lostRp?rp(lostRp):nf(sum0('lostNow'))+' pcs'}</strong><small>harga jual · lost profit ±${rp(lostPf)} · s.d. tutup ±${lostDayRp?rp(lostDayRp):nf(sum0('lostDay'))+' pcs'}</small></div>`;
+   const cols=LABELS.map((_,lab)=>lab).filter(lab=>inGroup(lab)&&all.some(o=>o.items.some(it=>it.lab===lab&&okStatus(it.st))));
+   const sections=pick.map(a=>{
+    const rows=a.rows.filter(o=>o.items.some(it=>inGroup(it.lab)&&okStatus(it.st))).sort((x,y)=>(a.centers.includes(y.id)-a.centers.includes(x.id))||name(x.id).localeCompare(name(y.id))).map(o=>{
+     const map=new Map(o.items.map(it=>[it.lab,it])),open=state.outlet===o.id;
+     const cells=cols.map(lab=>{const it=map.get(lab);if(!it)return '<td class="st-c empty">·</td>';return `<td class="st-c ${ST[it.st][1]}${okStatus(it.st)?'':' dim'}" title="${esc(LABELS[lab])}: ${ST[it.st][0]}">${cellText(it)}</td>`;}).join('');
+     return `<tr class="${open?'open':''}"><th scope="row"><button type="button" data-st-outlet="${esc(o.id)}" aria-expanded="${open}"><span class="st-caret">${open?'▾':'▸'}</span>${esc(name(o.id))}${a.centers.includes(o.id)?' <i>Center</i>':''}${o.day?'':' <em>tanpa Daily Report</em>'}</button></th>${cells}</tr>${open?`<tr class="st-open"><td colspan="${cols.length+1}">${detail(o)}</td></tr>`:''}`;}).join('');
+    if(!rows)return '';
+    return `<section class="st-area"><h3>${esc(a.title)}<small>${a.rows.length} outlet${a.centers.length?` · Center ${esc(a.centers.map(name).join(', '))}`:''}</small></h3><div class="st-scroll"><table class="st-grid"><thead><tr><th>Outlet</th>${cols.map(l=>`<th title="${esc(LABELS[l])}">${esc(SHORT[l])}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;}).join('');
+   const legend=`<div class="st-legend">${['habis','kurang','normal','over','baru'].map(k=>pill(k)).join('')}<span class="st-hint">Angka = sisa stok sekarang · klik nama outlet untuk rincian</span></div>`;
+   body=`<div class="st-sums">${cards}${lost}</div>${legend}${sections||'<div class="st-empty"><b>Tidak ada yang cocok dengan filter ini.</b><span>Ubah pilihan status atau produk.</span></div>'}
+   <p class="wl-foot"><b>Kurang stok</b>: sisa kurang dari 80% perkiraan laku sampai tutup. <b>Over stok</b>: perkiraan sisa saat tutup minimal 3 pcs dan 30%. Perkiraan laku memakai pola jual per jam outlet itu sendiri (pagi, siang, sore berbeda) dan kecepatan jual hari ini. Lost sales = perkiraan penjualan pada jam-jam setelah kue habis. <b>Produk baru</b> (riwayat di outlet itu kurang dari 20 hari) hanya ditampilkan stoknya. Transfer yang dicatat di web langsung terhitung sesuai jamnya; bila Daily Report sudah terisi, jumlahnya mengikuti Daily Report.</p>`;
+  }
+  return `<div class="st-top">${seg}${fresh}</div>${filters}<div class="st-body">${body}</div><p class="st-build">🚧 Sedang dibangun</p>`;
+ }
+ function copy(text,btn){const done=()=>{const t=btn.textContent;btn.textContent='Tersalin ✓';btn.classList.add('ok');setTimeout(()=>{btn.textContent=t;btn.classList.remove('ok');},1800);};
+  const fallback=()=>{const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch{}ta.remove();};
+  try{navigator.clipboard.writeText(text).then(done,fallback);}catch{fallback();}}
+ function paint(){const el=document.getElementById('st-root');if(!el)return;const f=document.activeElement;if(f&&el.contains(f)&&['SELECT','INPUT','TEXTAREA'].includes(f.tagName))return;el.innerHTML=view();}
+ document.addEventListener('click',e=>{if(!e.target.closest?.('#st-root'))return;const v=e.target.closest('[data-st-view]'),s=e.target.closest('[data-st-status]'),o=e.target.closest('[data-st-outlet]'),cp=e.target.closest('[data-st-copy]');
+  const rec=e.target.closest('[data-st-record]'),add=e.target.closest('[data-st-add]');
+  if(add){window.ForecastTransferLog?.open?.();return;}
+  if(rec){const t=lastTrips[+rec.dataset.stRecord];if(t)window.ForecastTransferLog?.open?.({from:t.from,to:t.to,items:Object.fromEntries(t.items.map(x=>[String(x.lab),x.qty]))});return;}
+  if(cp){const k=cp.dataset.stCopy,list=k==='all'?lastTrips:[lastTrips[+k]].filter(Boolean);if(list.length)copy(`Transfer ${hm(Math.min(Math.max(nowHour(),OPEN),CLOSE))}:\n`+list.map(tripText).join('\n'),cp);return;}
+  if(v){state.view=v.dataset.stView;remember();}else if(s){state.status=state.status===s.dataset.stStatus?null:s.dataset.stStatus;}else if(o){state.outlet=state.outlet===o.dataset.stOutlet?null:o.dataset.stOutlet;}else return;paint();});
+ document.addEventListener('change',e=>{const t=e.target.closest?.('#st-root [data-st-sel]');if(!t)return;const k=t.dataset.stSel;if(k==='status')state.status=t.value==='all'?null:t.value;else{state[k]=t.value;state.outlet=null;remember();}t.blur();paint();});
+ for(const ev of ['forecast-stock-live','forecast-data-refreshed','forecast-transfer','forecast-plans-changed'])window.addEventListener(ev,()=>{if(ev==='forecast-data-refreshed')baseCache=null;paint();});
+ setInterval(()=>{if(!document.hidden)paint();},60000);
+ return {setArea(v){state.area=v||'all';state.outlet=null;remember();},currentArea:()=>state.area&&state.area!=='all'?(areaList().find(a=>a.key===state.area)?.title||state.area):null,compute,profile,cum,tfCfg,areaGroups,outletTag,areaBlock,render(id){selected=id||'__all__';return `<div class="focus-intro"><h2>Stok & Transfer</h2><span>Stok real time dan saran transfer antar-outlet</span></div><div id="st-root">${view()}</div>`;},transfers,paint,areaList,LABELS,SHORT,name,today,nowHour,hm,setView(v){state.view=['transfer','prod','log'].includes(v)?v:'stok';state.status=null;state.outlet=null;remember();}};
+})();
