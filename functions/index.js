@@ -654,7 +654,8 @@ exports.absenWajah = onCall(async (req) => {
   const divK = hr.divisi || kw.divisi || '';
   if (d.backupOutlet) {
     // backup: kasir/tim outlet bertugas di outlet lain → dicek terhadap titik outlet tujuan, dihitung masuk setelah di-ACC atasan
-    if (!DIVISI_OUTLET.includes(divK)) throw new HttpsError('permission-denied', 'Absen backup khusus tim outlet.');
+    const jabK = [hr.subDivisi, kw.subDivisi, hr.posisi, kw.posisi].join(' ');
+    if (divK !== 'Outlet Operations' || !/cashier|kasir/i.test(jabK)) throw new HttpsError('permission-denied', 'Absen backup khusus kasir outlet.');
     const o = outs.find((x) => norm(x.name) === norm(d.backupOutlet) && x.hrisAbsen !== false);
     if (!o) throw new HttpsError('failed-precondition', 'Titik lokasi ' + d.backupOutlet + ' belum diatur. Minta HRD melengkapinya.');
     if (lat == null) throw new HttpsError('failed-precondition', 'Lokasi GPS belum terbaca. Nyalakan GPS dan izinkan akses lokasi.');

@@ -553,7 +553,7 @@
 
   // ---------------------------------------------------------------- Tim saya (khusus atasan)
   // Data tim diambil lewat server sesuai cakupan tim (diatur HRD); persetujuan cuti/lembur dicek ulang di server.
-  function bisaBackup(){ var dv=(hrProfile&&hrProfile.divisi)||(profile&&profile.divisi)||''; return dv==='Outlet Operations'||dv==='Business Development'; }
+  function bisaBackup(){ var hp=hrProfile||{}, p=profile||{}, dv=hp.divisi||p.divisi||'', jab=[hp.subDivisi,p.subDivisi,hp.posisi,p.posisi].join(' '); return dv==='Outlet Operations' && /cashier|kasir/i.test(jab); }   // hanya kasir
   function outletBackup(){ var own=String((profile&&profile.outlet)||'').toLowerCase().trim(), seen={};
     return (window.OMA_OUTLETS||[]).filter(function(o){ return !o.internalOnly && o.hrisAbsen!==false && typeof o.lat==='number'; }).map(function(o){ return String(o.name||'').replace(/^Oma Opa Cakery\s*/i,''); })
       .filter(function(n){ var k=n.toLowerCase().trim(); if(!n||k===own||seen[k]) return false; seen[k]=1; return true; }).sort(); }
