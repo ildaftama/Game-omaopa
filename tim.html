@@ -89,7 +89,7 @@
 (function(){
   var main=document.getElementById('mainArea'), O=null, busy=false;
   var authMode='login', profile=null, hrProfile=null, scope=null, inbox=[];
-  var TABS=[['beranda','Beranda'],['timku','Tim saya'],['hadir','Kehadiran'],['performa','Performa'],['pengajuan','Cuti & lembur'],['gaji','Slip gaji'],['profil','Profil']];
+  var TABS=[['beranda','Beranda'],['timku','Tim saya'],['buatjadwal','Buat jadwal'],['hadir','Kehadiran'],['performa','Performa'],['pengajuan','Cuti & lembur'],['gaji','Slip gaji'],['profil','Profil']];
   var TAB_IDS=TABS.map(function(t){ return t[0]; });
   var activeTab=(function(){ var h=(location.hash||'').slice(1); return TAB_IDS.indexOf(h)>=0?h:'beranda'; })();
   var RADIUS_METERS=75, faceDetectorPromise=null, pendingType=null;
@@ -286,24 +286,26 @@
   // ---------------------------------------------------------------- shell
   function orgLabel(){ var l=O.computeOrgLabel?O.computeOrgLabel(hrProfile||{},profile.outlet):''; return (!l||l==='-')?'Tim Oma Opa':l; }
   function teamLink(){ return null; }   // /tim berdiri sendiri, tanpa pintasan ke web lain
-  var TAB_ICO={ beranda:'home', timku:'users', hadir:'clock', performa:'chart', pengajuan:'leaf', gaji:'wallet', profil:'user' };
+  var TAB_ICO={ beranda:'home', timku:'users', buatjadwal:'plus', hadir:'clock', performa:'chart', pengajuan:'leaf', gaji:'wallet', profil:'user' };
   function renderShell(){
     document.body.classList.toggle('tim-lebar', adalahAtasan());   // SPV & manajer: tata letak web (menu samping) di layar laptop
     var first=String(profile.namaLengkap||'').trim().split(/\s+/)[0]||'';
     main.innerHTML='<div class="hello"><div><span class="eyebrow">Tim Oma Opa · '+HARI[new Date().getDay()]+', '+new Date().getDate()+' '+BULAN[new Date().getMonth()]+'</span><h1>Halo, '+esc(first)+' 👋</h1><p>'+esc(orgLabel())+' · '+esc(profile.outlet||'-')+'</p></div>'+avatarHtml('xl','heroAvatar')+'</div>'
-      +'<nav class="hris-tabs" style="width:100%"><div class="side-me">'+avatarHtml('','sideAvatar')+'<div><b>'+esc(profile.namaLengkap||'')+'</b><small>'+esc(orgLabel())+'</small></div></div>'+TABS.filter(function(t){ return t[0]!=='timku' || adalahAtasan(); }).map(function(t){ return '<button class="hris-tab'+(t[0]===activeTab?' active':'')+'" data-tab="'+t[0]+'">'+ico(TAB_ICO[t[0]]||'file')+'<span>'+t[1]+'</span></button>'; }).join('')+'</nav><div id="tabBody"></div>'
+      +'<nav class="hris-tabs" style="width:100%"><div class="side-me">'+avatarHtml('','sideAvatar')+'<div><b>'+esc(profile.namaLengkap||'')+'</b><small>'+esc(orgLabel())+'</small></div></div>'+TABS.filter(function(t){ return (t[0]!=='timku'&&t[0]!=='buatjadwal') || adalahAtasan(); }).map(function(t){ return '<button class="hris-tab'+(t[0]===activeTab?' active':'')+'" data-tab="'+t[0]+'">'+ico(TAB_ICO[t[0]]||'file')+'<span>'+t[1]+'</span></button>'; }).join('')+'</nav><div id="tabBody"></div>'
       ;
     main.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick=function(){ setTab(b.getAttribute('data-tab')); }; }); pasangBadgeTimku();
     document.getElementById('heroAvatar').onclick=function(){ setTab('profil'); };
     drawTab();
   }
-  function setTab(t,after){ activeTab=t; history.replaceState(null,'','#'+t); main.querySelectorAll('[data-tab]').forEach(function(b){ b.classList.toggle('active',b.getAttribute('data-tab')===t); var a=main.querySelector('.hris-tab.active'); if(a&&a.scrollIntoView) a.scrollIntoView({block:'nearest',inline:'center'}); }); drawTab(after); window.scrollTo({top:0,behavior:'smooth'}); }
+  var bukaBuatOtomatis=false;
+  function setTab(t,after){ if(t==='buatjadwal'){ timkuMode='jadwal'; bukaBuatOtomatis=true; t='timku'; } activeTab=t; history.replaceState(null,'','#'+t); main.querySelectorAll('[data-tab]').forEach(function(b){ b.classList.toggle('active',b.getAttribute('data-tab')===t); var a=main.querySelector('.hris-tab.active'); if(a&&a.scrollIntoView) a.scrollIntoView({block:'nearest',inline:'center'}); }); drawTab(after); window.scrollTo({top:0,behavior:'smooth'}); }
   // judul halaman per tab (tampilan web): Beranda tetap menyapa, tab lain menampilkan judul & keterangan
   var JUDUL_TAB={ timku:['Tim saya','Persetujuan, monitoring absen, dan jadwal timmu.'], hadir:['Kehadiran','Rekap absen, keterlambatan, dan lembur per bulan.'], performa:['Performa','Skor KPI, disiplin kerja, dan catatan dari HRD.'],
     pengajuan:['Cuti & lembur','Ajukan cuti atau lembur dan pantau statusnya.'], gaji:['Slip gaji','Slip gaji yang sudah difinalisasi HRD.'], profil:['Profil','Data kepegawaian, kontrak, data diri, dan keamanan akun.'] };
   function judulHalaman(){ var h=document.querySelector('#mainArea>.hello'); if(!h) return; var j=JUDUL_TAB[activeTab], d=new Date(), first=String(profile.namaLengkap||'').trim().split(/\s+/)[0]||'';
     h.querySelector('h1').innerHTML=j?esc(j[0]):'Halo, '+esc(first)+' 👋'; h.querySelector('p').textContent=j?j[1]:(orgLabel()+' · '+(profile.outlet||'-')); }
   function drawTab(after){ var b=document.getElementById('tabBody'); if(!b) return;
+    if(activeTab==='buatjadwal'){ timkuMode='jadwal'; bukaBuatOtomatis=true; activeTab='timku'; }
     if(activeTab==='timku' && !adalahAtasan()) activeTab='beranda';
     judulHalaman(); b.className=(activeTab==='profil'||activeTab==='performa')?'two-col':'';
     ({ timku:renderTimkuShell, hadir:renderHadir, performa:renderPerforma, pengajuan:renderPengajuan, gaji:renderGaji, profil:renderProfil }[activeTab]||renderBeranda)(b, after); }
@@ -1019,6 +1021,7 @@
     var grupSet={}; r.anggota.forEach(function(a){ grupSet[grupOf(a)]=(grupSet[grupOf(a)]||0)+1; });
     var sel=document.getElementById('jtGrup'); sel.innerHTML='<option value="">Semua anggota ('+r.anggota.length+')</option>'+Object.keys(grupSet).sort().map(function(g){ return '<option'+(g===jtFilter?' selected':'')+'>'+esc(g)+'</option>'; }).join('');
     sel.onchange=function(){ jtFilter=sel.value; gambar(); };
+    if(bukaBuatOtomatis){ bukaBuatOtomatis=false; setTimeout(function(){ var bb=document.getElementById('jtBuat'); if(bb) bb.click(); },0); }
     document.getElementById('jtBuat').onclick=function(){ bukaBuatJadwal(r, grupOf, jtFilter||Object.keys(grupSet).sort()[0], jtMulai, function(w){ jtMulai=senin(w); renderJadwalTim(box); }); };
     var tundaCari=null; document.getElementById('jtQ').oninput=function(){ var v=this.value; clearTimeout(tundaCari); tundaCari=setTimeout(function(){ jtCari=v; gambar(); },180); };
     // pilihan shift cepat = kombinasi jam yang paling sering dipakai tim ini
