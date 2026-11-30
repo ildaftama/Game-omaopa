@@ -220,6 +220,23 @@ exports.gabungKaryawan = onCall(async (req) => {
   return { ok: true, dipindah: n };
 });
 
+// Aktif / nonaktif karyawan secara manual oleh HRD (sheet kadang terlambat diubah).
+// Keputusan disimpan di settings/karyawanStatusManual {ids:{uid:true|false}}; sinkron sheet memakai nilai ini, bukan kolom status sheet.
+exports.aturAktifKaryawan = onCall(async (req) => {
+  const hrd = await pastikanIzin(req, 'ubahKaryawan');
+  const d = req.data || {}, aktif = !!d.aktif;
+  const uids = (Array.isArray(d.uids) ? d.uids : [d.uid]).map((x) => String(x || '')).filter(Boolean).slice(0, 300);
+  if (!uids.length) throw new HttpsError('invalid-argument', 'Pilih karyawan dulu.');
+  const now = admin.firestore.FieldValue.serverTimestamp(), ids = {};
+  for (let i = 0; i < uids.length; i += 400) {
+    const b = db.batch();
+    uids.slice(i, i + 400).forEach((u) => { ids[u] = aktif; b.set(db.doc('karyawan/' + u), { active: aktif, statusManual: aktif ? 'aktif' : 'nonaktif', statusManualOleh: hrd, statusManualPada: now, updatedAt: now }, { merge: true }); });
+    await b.commit();
+  }
+  await db.doc('settings/karyawanStatusManual').set({ ids, updatedAt: now }, { merge: true });
+  return { ok: true, n: uids.length };
+});
+
 // Pisahkan akun Master & GM (permintaan pemilik 30 Nov): akun nomor HP pemilik tetap jadi Master (juga dipakai web forecast,
 // jadi uid-nya TIDAK diubah). Data karyawan yang menempel di akun itu dipindah ke akun baru ber-ID (mis. fadli.ambartama) berperan GM.
 // Password akun baru diketik sendiri oleh pemilik di layar. Sinkron sheet membaca settings/karyawanPindah agar menulis ke dokumen baru.

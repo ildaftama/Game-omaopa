@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=31"></script>
+<script type="module" src="core-hrd.js?v=32"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=2"></script>
 <script>
@@ -795,7 +795,7 @@
   var STATUS_TABS=[['aktif','Aktif'],['pending','Menunggu'],['nonaktif','Nonaktif'],['ditolak','Ditolak'],['semua','Semua']];
   async function renderKaryawan(body,act){
     state.kSel=null;
-    act.innerHTML=(boleh('hapusKaryawan')?'<button class="btn" id="selBtn">'+ico('check')+'Pilih</button>':'')+'<button class="btn" id="impBtn">'+ico('file')+'Impor</button><button class="btn" id="expBtn">'+ico('down')+'Ekspor</button><button class="btn primary" id="addBtn">'+ico('plus')+'Tambah karyawan</button>';
+    act.innerHTML=(boleh('hapusKaryawan')||boleh('ubahKaryawan')?'<button class="btn" id="selBtn">'+ico('check')+'Pilih</button>':'')+'<button class="btn" id="impBtn">'+ico('file')+'Impor</button><button class="btn" id="expBtn">'+ico('down')+'Ekspor</button><button class="btn primary" id="addBtn">'+ico('plus')+'Tambah karyawan</button>';
     var selBtn=document.getElementById('selBtn'); if(selBtn) selBtn.onclick=function(){ state.kSel=state.kSel?null:{}; selBtn.classList.toggle('active',!!state.kSel); drawKaryawan(); };
     document.getElementById('addBtn').onclick=openKaryawanCreate;
     document.getElementById('expBtn').onclick=openExport;
@@ -865,10 +865,15 @@
     if(sel){
       var nSel=Object.keys(sel).length, allSel=list.length&&list.every(function(k){ return sel[k.id]; });
       foot.className='card-foot sel-bar';
-      foot.innerHTML='<span><b>'+nSel+'</b> dipilih · <a href="#" id="kSelAll">'+(allSel?'Batalkan semua':'Pilih semua '+list.length+' di daftar ini')+'</a></span><span class="sel-actions"><button class="btn sm" id="kSelOff">Selesai</button><button class="btn danger sm" id="kSelDel"'+(nSel?'':' disabled')+'>'+ico('trash')+'Hapus permanen</button></span>';
+      foot.innerHTML='<span><b>'+nSel+'</b> dipilih · <a href="#" id="kSelAll">'+(allSel?'Batalkan semua':'Pilih semua '+list.length+' di daftar ini')+'</a></span><span class="sel-actions"><button class="btn sm" id="kSelOff">Selesai</button>'+(boleh('ubahKaryawan')?(state.kStatus==='nonaktif'?'<button class="btn sm" id="kSelOn"'+(nSel?'':' disabled')+'>Aktifkan lagi</button>':'<button class="btn sm" id="kSelNon"'+(nSel?'':' disabled')+'>Nonaktifkan</button>'):'')+(boleh('hapusKaryawan')?'<button class="btn danger sm" id="kSelDel"'+(nSel?'':' disabled')+'>'+ico('trash')+'Hapus permanen</button>':'')+'</span>';
       document.getElementById('kSelAll').onclick=function(e){ e.preventDefault(); if(allSel) state.kSel={}; else list.forEach(function(k){ state.kSel[k.id]=1; }); drawKaryawan(); };
       document.getElementById('kSelOff').onclick=function(){ state.kSel=null; var b=document.getElementById('selBtn'); if(b) b.classList.remove('active'); drawKaryawan(); };
-      document.getElementById('kSelDel').onclick=async function(){ var pick=(state.all||[]).filter(function(k){ return state.kSel&&state.kSel[k.id]; }); if(pick.length) await hapusPermanen(pick); };
+      function aturMassal(aktif){ return async function(){ var pick=(state.all||[]).filter(function(k){ return state.kSel&&state.kSel[k.id]; }); if(!pick.length||busy) return;
+          if(!(await confirmDialog({ title:(aktif?'Aktifkan lagi ':'Nonaktifkan ')+pick.length+' karyawan?', text:aktif?'Mereka bisa absen lagi dan ikut payroll.':'Mereka tidak bisa absen dan tidak ikut payroll. Status ini tetap berlaku walau di sheet masih tertulis aktif.', ok:aktif?'Aktifkan':'Nonaktifkan', tone:aktif?'':'danger' }))) return;
+          busy=true; try{ await O.aturAktifKaryawan(pick.map(function(k){ return k.id; }),aktif); toast(pick.length+' karyawan '+(aktif?'diaktifkan lagi.':'dinonaktifkan.')); state.kSel=null; var b=document.getElementById('selBtn'); if(b) b.classList.remove('active'); busy=false; await afterKaryawanChange(); }catch(e){ busy=false; toast(errMsg(e),true); } }; }
+      if(document.getElementById('kSelNon')) document.getElementById('kSelNon').onclick=aturMassal(false);
+      if(document.getElementById('kSelOn')) document.getElementById('kSelOn').onclick=aturMassal(true);
+      if(document.getElementById('kSelDel')) document.getElementById('kSelDel').onclick=async function(){ var pick=(state.all||[]).filter(function(k){ return state.kSel&&state.kSel[k.id]; }); if(pick.length) await hapusPermanen(pick); };
     } else {
       foot.className='card-foot';
       foot.innerHTML='<span>Menampilkan '+shown.length+' dari '+list.length+' karyawan</span>'+(list.length>shown.length?'<button class="btn sm" id="kMore">Tampilkan lebih banyak</button>':'');
@@ -980,8 +985,8 @@
       try{ await O.rejectKaryawan(k.id); d.close(); toast('Pendaftaran ditolak.'); await afterKaryawanChange(); }catch(e){ msg.textContent=errMsg(e); } }; }
     else{
       if(d.q('#eToggle')) d.q('#eToggle').onclick=async function(){ var on=k.active===false;
-        if(!on && !(await confirmDialog({title:'Nonaktifkan '+(k.namaLengkap||'karyawan')+'?', text:'Karyawan nonaktif tidak bisa absen dan tidak ikut perhitungan payroll. Bisa diaktifkan lagi kapan saja.', ok:'Nonaktifkan', tone:'danger'}))) return;
-        try{ await O.updateKaryawanProfile(k.id,{active:on}); d.close(); toast(on?'Karyawan diaktifkan lagi.':'Karyawan dinonaktifkan.'); await afterKaryawanChange(); }catch(e){ msg.textContent=errMsg(e); } };
+        if(!on && !(await confirmDialog({title:'Nonaktifkan '+(k.namaLengkap||'karyawan')+'?', text:'Karyawan nonaktif tidak bisa absen dan tidak ikut perhitungan payroll. Status ini tetap berlaku walau di sheet masih tertulis aktif. Bisa diaktifkan lagi kapan saja.', ok:'Nonaktifkan', tone:'danger'}))) return;
+        try{ await O.aturAktifKaryawan(k.id,on); d.close(); toast(on?'Karyawan diaktifkan lagi.':'Karyawan dinonaktifkan.'); await afterKaryawanChange(); }catch(e){ msg.textContent=errMsg(e); } };
       var hb=d.q('#eHapus'); if(hb) hb.onclick=async function(){ d.close(); await hapusPermanen([k]); };
       var wr=d.q('#eWajahReset'); if(wr) wr.onclick=async function(){ if(!(await confirmDialog({title:'Reset data wajah '+(k.namaLengkap||'')+'?', text:'Karyawan perlu mendaftarkan wajah lagi di halaman Tim. Pakai ini bila foto lama tidak cocok lagi atau salah orang.', ok:'Reset', tone:'danger'}))) return;
         try{ await O.hapusWajah(k.id); toast('Data wajah direset.'); }catch(e){ toast(errMsg(e),true); } };
