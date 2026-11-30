@@ -307,6 +307,34 @@ exports.hapusData = onCall(async (req) => {
   return { dihapus: docs.length, berkas: berkas.length };
 });
 
+// ---------------------------------------------------------------- baca foto lampiran (bukti cuti, SKD, foto absen, foto wajah)
+// Storage hanya mengizinkan pemilik membaca fotonya sendiri; HRD & atasan membacanya lewat sini, dengan cek otoritas.
+exports.bacaFoto = onCall(async (req) => {
+  const p = await peranPengguna(req);
+  const paths = ((req.data && req.data.paths) || []).map(String).filter(Boolean).slice(0, 8);
+  if (!paths.length) throw new HttpsError('invalid-argument', 'Path foto kosong.');
+  const saya = (await db.doc('karyawan/' + p.uid).get()).data() || {}, sayaHr = (await db.doc('karyawanHR/' + p.uid).get()).data() || {};
+  const lvl = sayaHr.strukturalLevel || saya.strukturalLevel || '';
+  const out = {};
+  for (const path of paths) {
+    const m = path.match(/^(attendance-photos|absensi|wajah)\/([^/]+)\/[^/]+\.jpe?g$/i);
+    if (!m) { out[path] = { error: 'Path tidak dikenal.' }; continue; }
+    const folder = m[1], pemilik = m[2];
+    let boleh = pemilik === p.uid;
+    if (!boleh) boleh = folder === 'wajah' ? !!p.izin.verifikasiWajah : !!(p.izin.lihatAbsensi || p.izin.setujuiCuti || p.izin.lihatKaryawan);
+    if (!boleh && folder !== 'wajah' && ['gm', 'manajer', 'spv', 'kepalaOutlet'].includes(lvl)) {
+      const o = (await db.doc('karyawan/' + pemilik).get()).data() || {}, oh = (await db.doc('karyawanHR/' + pemilik).get()).data() || {};
+      boleh = lvl === 'gm' || (lvl === 'kepalaOutlet' && o.outlet && o.outlet === saya.outlet)
+        || (lvl === 'manajer' && (oh.divisi || o.divisi) && (oh.divisi || o.divisi) === (sayaHr.divisi || saya.divisi))
+        || (lvl === 'spv' && (oh.divisi || o.divisi) === (sayaHr.divisi || saya.divisi) && (oh.subDivisi || o.subDivisi) === (sayaHr.subDivisi || saya.subDivisi));
+    }
+    if (!boleh) { out[path] = { error: 'Tidak berwenang.' }; continue; }
+    try { const [buf] = await bucket().file(path).download(); out[path] = { data: 'data:image/jpeg;base64,' + buf.toString('base64') }; }
+    catch (e) { out[path] = { error: 'Foto tidak ditemukan.' }; }
+  }
+  return { foto: out };
+});
+
 // ---------------------------------------------------------------- 4. absen dengan pencocokan wajah + cek lokasi di server
 exports.absenWajah = onCall(async (req) => {
   const uid = butuhLogin(req);
