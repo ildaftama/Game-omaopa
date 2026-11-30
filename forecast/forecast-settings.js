@@ -131,6 +131,14 @@ window.ForecastSettings=(()=>{
  const MARGIN_LABEL={ogura:'Ogura',malmil:'Malmil',mini:'Mini Ogura',chiffon:'Chiffon Classic',lite:'Chiffon Lite',roti:'Roti',layer:'Sweet Layer'};
  // Tab Operasional (owner 2026-11-30): semua angka untuk saran Tambah produksi & Rekomendasi transfer di
  // satu tempat -- produksi, kirim dari pabrik, ongkir transfer antar-outlet, dan ambang saran.
+ // Backup performa (owner 2026-11-30): periode yang dikeluarkan Master dari Performa Forecaster. Data rencana tidak
+ // pernah dihapus; di sini bisa dilihat kembali atau dipulihkan.
+ function perfBackupBody(){
+  const list=window.ForecastForecasterPerf?.excl?.()||[],recs=window.ForecastPlanCloud?.allRecords||window.ForecastPlanCloud?.records||[],dd=s=>new Date(s+'T12:00:00Z').toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
+  const rows=list.map((x,i)=>{const n=recs.filter(r=>!r.deleted&&r.outlet!=='pabrik'&&r.date>=x.from&&r.date<=x.to).length;return `<div class="fso-row"><b>${dd(x.from)} – ${dd(x.to)}</b><span>${esc(x.note||'—')}</span><span>${n} rencana outlet</span><span>oleh ${esc(x.by||'-')}</span><span class="fpb-acts"><button type="button" class="button quiet" data-pb-view="${i}">Lihat</button><button type="button" class="button quiet" data-pb-restore="${i}">Pulihkan</button></span></div>`;}).join('');
+  return `<article class="workspace-card"><h3 class="fs-h3">Backup performa forecaster</h3><p class="fs-use">Periode yang dikeluarkan dari <b>Performa Forecaster</b> (mis. masa trial). Rencana, penjualan, dan catatan aslinya tidak dihapus. <b>Lihat</b> membuka Performa Forecaster khusus periode itu; <b>Pulihkan</b> mengembalikannya ke perhitungan performa. Untuk mengeluarkan periode baru, buka Performa Forecaster › "Hapus periode dari performa…".</p>
+   ${list.length?`<div class="fso-table"><div class="fso-row fso-head"><span>Periode</span><span>Catatan</span><span>Data</span><span>Dikeluarkan</span><span></span></div>${rows}</div>`:'<p class="fs-use">Belum ada periode yang dikeluarkan.</p>'}<p id="fpb-status" class="fs-use"></p></article>`;
+ }
  function opsBody(dis){
   const d=prodDraft(),ap=d.addprod,tf=d.transfer;
   const inp=(attr,val,min,max,step,unit,pre)=>`<span class="fso-in">${pre?`<em>${pre}</em>`:''}<input type="number" ${attr} min="${min}" max="${max}" step="${step}" value="${esc(val)}" ${dis}>${unit?`<em>${unit}</em>`:''}</span>`;
@@ -244,7 +252,7 @@ window.ForecastSettings=(()=>{
  window.addEventListener('forecast-office-data',()=>{if(section==='support')window.dispatchEvent(new Event('forecast-settings-changed'));});
  function render(){
   const p=get(),dis=canEdit()?'':'disabled',sources=window.DATA_SOURCES?.sources||[];
-  const tabs=[['sources','Sumber data'],['thresholds','Ambang batas'],['display','Tampilan'],['products','Produk'],['ops','Operasional'],['support','Data pendukung'+(isMaster()?'':' 🔒')],...(isMaster()?[['experiment','Eksperimen']]:[]),...(isLogViewer()?[['log','Log perubahan']]:[]),...(isAccountAdmin()?[['accounts','Akun & akses']]:[])].map(([k,l])=>`<button type="button" class="fs-tab ${section===k?'active':''}" data-settings-tab="${k}" aria-pressed="${section===k}">${l}</button>`).join('');
+  const tabs=[['sources','Sumber data'],['thresholds','Ambang batas'],['display','Tampilan'],['products','Produk'],['ops','Operasional'],['support','Data pendukung'+(isMaster()?'':' 🔒')],...(isMaster()?[['experiment','Eksperimen']]:[]),...(isLogViewer()?[['log','Log perubahan']]:[]),...(isMaster()?[['perfbackup','Backup performa']]:[]),...(isAccountAdmin()?[['accounts','Akun & akses']]:[])].map(([k,l])=>`<button type="button" class="fs-tab ${section===k?'active':''}" data-settings-tab="${k}" aria-pressed="${section===k}">${l}</button>`).join('');
   let body='';
   if(section==='sources')body=`<div class="fs-grid">${sources.map(s=>sourceCard(s,dis)).join('')}
    <article class="workspace-card fs-card"><div class="fs-card-head"><div><h3>Cuaca</h3><span class="fs-sync auto">Langsung saat dibuka</span></div><a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo ↗</a></div><p class="fs-use">Ramalan publik Open-Meteo (gratis, tanpa key) dari koordinat tiap outlet; "Sekarang" diperbarui tiap 15 menit.</p><label>Model cuaca<select data-pref="weather:model" ${dis}>${WEATHER_MODELS.map(([v,l])=>`<option value="${v}" ${p.weather.model===v?'selected':''}>${esc(l)}</option>`).join('')}</select></label><div class="fs-row">${WEATHER_FIELDS.map(f=>numberField(f,'weather',p.weather[f[0]],dis)).join('')}</div></article>
@@ -254,13 +262,14 @@ window.ForecastSettings=(()=>{
   else if(section==='display')body=`<article class="workspace-card"><p class="fs-use">Kartu yang tampil di Dashboard. Berlaku untuk seluruh tim.</p><div class="fs-checks">${DISPLAY_FIELDS.map(([k,l])=>`<label class="fs-check"><input type="checkbox" data-pref="display:${k}" ${p.display[k]?'checked':''} ${dis}><span>${esc(l)}</span></label>`).join('')}</div></article>`;
   else if(section==='products')body=productsBody(dis);
   else if(section==='ops')body=opsBody(dis);
+  else if(section==='perfbackup')body=perfBackupBody();
   // Eksperimen (owner 2026-11-12): tab hanya muncul untuk Master; isinya terpisah di forecast-experiment.js.
   else if(section==='experiment')body=isMaster()&&window.ForecastExperiment?window.ForecastExperiment.render():'<article class="workspace-card"><p class="fs-lock">🔒 Eksperimen hanya bisa dibuka akun Master.</p></article>';
   else if(section==='log')body=isLogViewer()&&window.ForecastChangeLog?window.ForecastChangeLog.render():'<article class="workspace-card"><p class="fs-lock">🔒 Log perubahan hanya bisa dibuka Master dan Factory Manager.</p></article>';
   else if(section==='accounts')body=isAccountAdmin()&&window.ForecastAccounts?window.ForecastAccounts.render():'<article class="workspace-card"><p class="fs-lock">🔒 Akun & akses hanya bisa dibuka akun Master.</p></article>';
   else if(!isMaster())body=`<article class="workspace-card"><p class="fs-lock">🔒 Data pendukung hanya bisa dibuka akun Master.</p></article>`;
   else body=`${officeLinkCard()}<article class="workspace-card"><p class="fs-use">Data rinci & analisa pendukung. Pilih untuk membuka.</p><div class="fs-support">${SUPPORT_VIEWS.map(([k,l])=>`<button type="button" class="fs-support-btn" data-support-view="${k}">${esc(l)}<span>→</span></button>`).join('')}</div></article>`;
-  const actions=section==='support'||section==='experiment'||section==='accounts'||section==='log'?'':canEdit()?`<div class="fs-actions ${section==='products'||section==='ops'?'fsp-actions'+(prodDirty()?' dirty':''):''}"><button type="submit" class="button fp-primary">Simpan untuk tim</button><button type="button" class="button quiet" data-settings-reset>Kembalikan bawaan</button><span id="fs-status" role="status">${esc(status||((section==='products'||section==='ops')&&prodDirty()?'Ada perubahan yang belum disimpan.':''))}</span></div>`:`<p class="fs-lock">🔒 Akun ini belum punya akses Forecast untuk mengubah pengaturan.</p>`;
+  const actions=section==='support'||section==='experiment'||section==='accounts'||section==='log'||section==='perfbackup'?'':canEdit()?`<div class="fs-actions ${section==='products'||section==='ops'?'fsp-actions'+(prodDirty()?' dirty':''):''}"><button type="submit" class="button fp-primary">Simpan untuk tim</button><button type="button" class="button quiet" data-settings-reset>Kembalikan bawaan</button><span id="fs-status" role="status">${esc(status||((section==='products'||section==='ops')&&prodDirty()?'Ada perubahan yang belum disimpan.':''))}</span></div>`:`<p class="fs-lock">🔒 Akun ini belum punya akses Forecast untuk mengubah pengaturan.</p>`;
   return `<div class="focus-intro"><h2>Pengaturan</h2><span>Berlaku untuk seluruh tim</span></div><div class="fs-tabs">${tabs}</div><form id="forecast-settings-form" novalidate>${body}${actions}</form>`;
  }
  function collect(form){
@@ -327,6 +336,11 @@ window.ForecastSettings=(()=>{
   const undo=e.target.closest('[data-prod-x-undo]');if(undo){syncProd(form);const x=prodDraft().extra[+undo.dataset.prodXUndo];if(x)x.removed=false;return 'render';}
   const pla=e.target.closest('[data-pl-add]'),pld=e.target.closest('[data-pl-del]');
   if((pla||pld)&&prod?.priceList){syncProd(e.target.closest('form'));const P=prod.priceList,key=(pla||pld).dataset[pla?'plAdd':'plDel'],[k,i]=key.split('|'),list=k==='main'?P.rows:P.outlets[k.slice(2)];if(list){if(pla)list.push({name:'',hpp:'',outlet:'',end:''});else list.splice(+i,1);P.edited=true;}return 'render';}
+  const pbv=e.target.closest('[data-pb-view]'),pbr=e.target.closest('[data-pb-restore]');
+  if(pbv||pbr){const list=window.ForecastForecasterPerf?.excl?.()||[],i=+(pbv||pbr).dataset[pbv?'pbView':'pbRestore'],x=list[i];if(!x)return false;
+   if(pbv){window.__fpfBackup={from:x.from,to:x.to};const tab=[...document.querySelectorAll('button,a,[role=tab]')].find(b=>/Performa Forecaster/i.test(b.textContent)&&b.textContent.length<40);tab?.click();return false;}
+   if(!confirm(`Pulihkan ${x.from} s.d. ${x.to} ke perhitungan performa?`))return false;
+   window.ForecastForecasterPerf.savePerfExclude(list.filter((_,j)=>j!==i)).then(()=>{status='Periode dipulihkan ke performa.';rerender();},err=>{status='Belum tersimpan: '+(err?.message||'');rerender();});return false;}
   if(e.target.closest('[data-ops-default]')){const d=prodDraft(),A=window.ForecastAddProd,form=e.target.closest('form');syncProd(form);
    if(A){d.addprod={cycle:String(A.DEF.cycle),cap:String(A.DEF.cap),ovenFree:String(A.DEF.ovenFree),minProb:String(A.DEF.minProb),factoryMargin:String(A.DEF.factoryMargin),maxLeft:String(A.DEF.maxLeft),rainMax:String(A.DEF.rainMax),routes:Object.fromEntries(Object.keys(d.addprod?.routes||{}).map(rn=>{const v=A.DEF_ROUTES[rn]||[150000,2];return [rn,{cost:String(v[0]),hours:String(v[1])}];}))};}
    if(d.transfer){d.transfer={plain:{0:'37000',1:'37000',2:'13000',3:'13000',4:'13000',5:'13000',6:'6333',7:'34000',8:'35000',9:'34000',10:'34000',11:'19000',12:'17000'},margins:{ogura:'47',malmil:'32',mini:'32',chiffon:'32',lite:'32',roti:'32',layer:'32'},minProb:'70',areas:Object.fromEntries(Object.keys(d.transfer.areas).map(k=>[k,{base:'10000',freeKm:'4',perKm:'2500'}]))};}

@@ -106,7 +106,7 @@ export function computeDayTf(live, { transfers = [], profile, history } = {}) {
   if (!date) return out;
   const snaps = (live.snaps || []).map(s => ({ h: toH(s.t), s: s.s })).sort((a, b) => a.h - b.h), last = snaps.at(-1);
   const webEv = new Map(), add = (id, lab, h, q) => { const k = id + '|' + lab; if (!webEv.has(k)) webEv.set(k, []); webEv.get(k).push({ h, d: q }); };
-  for (const t of transfers) if (t.date === date && t.to !== 'stok-chiffon' && t.from !== 'pabrik') { const h = Math.min(Math.max(toH(t.time), MODEL.open), MODEL.close); for (const [k, q] of Object.entries(t.items || {})) { add(t.from, +k, h, -q); add(t.to, +k, h, +q); } }
+  for (const t of transfers) if (t.date === date && !['stok-chiffon', 'saran-produksi', 'dikabari-produksi'].includes(t.to) && !['pabrik', 'sistem', 'forecaster'].includes(t.from)) { const h = Math.min(Math.max(toH(t.time), MODEL.open), MODEL.close); for (const [k, q] of Object.entries(t.items || {})) { add(t.from, +k, h, -q); add(t.to, +k, h, +q); } }
   for (const [id, day] of Object.entries(live.daily || {})) {
     const soldNow = [...snaps].reverse().find(s => s.s[id])?.s[id] || null, wasteIn = Object.values(day).some(x => x[4] > 0 || x[5] != null), cells = {};
     for (let lab = 0; lab < 21; lab++) {

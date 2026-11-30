@@ -7,6 +7,8 @@ window.ForecastTransferLog=(()=>{
  const nf=v=>Math.round(v||0).toLocaleString('id-ID');
  const S=()=>window.ForecastStock,A=()=>window.ForecastTransferAPI;
  const DAYS=7;
+ // Catatan khusus (bukan transfer antar-outlet): stok Chiffon pabrik, saran tambah produksi, tanda sudah dikabari.
+ const SPECIAL=new Set(['stok-chiffon','saran-produksi','dikabari-produksi']);
  let items=null,special=[],logDate=null,busy=false;
  const iso=t=>new Date(t).toISOString().slice(0,10);
  const shift=(d,n)=>iso(Date.parse(d+'T00:00:00Z')+n*864e5);
@@ -113,9 +115,9 @@ window.ForecastTransferLog=(()=>{
  document.addEventListener('change',e=>{const s=e.target.closest?.('#st-root [data-tf-date]');if(!s)return;logDate=s.value;s.blur();S()?.paint?.();});
 
  function start(){
-  const from=shift(S().today(),-(DAYS+1));
+  const from=shift(S().today(),-61);
   // Catatan khusus stok Chiffon pabrik (to 'stok-chiffon', forecast-addprod.js) bukan transfer antar-outlet.
-  A().listen(from,list=>{items=(list||[]).filter(t=>t.to!=='stok-chiffon');special=(list||[]).filter(t=>t.to==='stok-chiffon');window.dispatchEvent(new CustomEvent('forecast-transfer'));});
+  A().listen(from,list=>{items=(list||[]).filter(t=>!SPECIAL.has(t.to));special=(list||[]).filter(t=>SPECIAL.has(t.to));window.dispatchEvent(new CustomEvent('forecast-transfer'));});
  }
  const wait=setInterval(()=>{if(window.ForecastTransferAPI&&window.ForecastAuth&&window.ForecastStock&&!document.getElementById('forecast-app')?.hidden){clearInterval(wait);start();}},1000);
  return {list:()=>items||[],stock:()=>special,open,view};
