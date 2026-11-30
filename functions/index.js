@@ -595,7 +595,43 @@ exports.putuskanTim = onCall(async (req) => {
     title: (kol === 'cuti' ? 'Cuti ' : 'Lembur ') + (setuju ? 'Disetujui' : 'Ditolak'),
     body: kol === 'cuti' ? 'Pengajuan ' + (x.jenisCuti || 'cuti') + ' (' + (x.tanggalMulai || '') + ' s/d ' + (x.tanggalSelesai || '') + ') ' + (setuju ? 'disetujui atasan.' : 'ditolak atasan.') + (catatan ? ' Catatan: ' + catatan : '')
       : 'Lembur ' + (x.tanggal || '') + ' ' + (setuju ? 'disetujui atasan.' : 'ditolak atasan.') + (catatan ? ' Catatan: ' + catatan : '') });
+  if (kol === 'cuti' && setuju) { try { await terapkanCutiKeJadwal(d.id, x, (pk.exists && pk.get('namaLengkap')) || 'Atasan'); } catch (e) { console.error('cuti→jadwal', e); } }
   return { ok: true };
+});
+// Cuti / izin / sakit yang disetujui → jadwal hari-hari itu otomatis jadi libur berketerangan jenis cutinya.
+// Ditandai source 'web' (dengan versi sheet tersimpan) supaya sinkron sheet tidak menimpanya; bisa dipulihkan lewat "Hapus jadwal web".
+function labelCuti(j) { const t = String(j || '').toLowerCase(); if (/sakit/.test(t)) return 'Sakit'; if (/izin|ijin/.test(t)) return 'Izin'; if (/melahirkan|hamil/.test(t)) return 'Cuti melahirkan'; return 'Cuti'; }
+async function terapkanCutiKeJadwal(cutiId, x, oleh) {
+  const uid = x.karyawanUid, a = String(x.tanggalMulai || ''), b = String(x.tanggalSelesai || x.tanggalMulai || '');
+  if (!uid || !/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(b) || b < a) return 0;
+  const label = labelCuti(x.jenisCuti), now = admin.firestore.FieldValue.serverTimestamp();
+  const kw = (await db.doc('karyawan/' + uid).get()).data() || {}, hr = (await db.doc('karyawanHR/' + uid).get()).data() || {};
+  const batch = db.batch(); let n = 0;
+  for (let t = new Date(a + 'T12:00:00Z'); t <= new Date(b + 'T12:00:00Z') && n < 62; t.setUTCDate(t.getUTCDate() + 1)) {
+    const tgl = t.toISOString().slice(0, 10), ref = db.doc('jadwal/' + uid + '_' + tgl), lama = await ref.get(), lv = lama.exists ? lama.data() : null;
+    const cap = lv ? (lv.source === 'web' ? (lv.sheetHashSaatEdit || '') : (lv.sheetHash || capJadwal(lv))) : '';
+    batch.set(ref, { karyawanUid: uid, tanggal: tgl, jamMulai: '', jamSelesai: '', libur: true, keterangan: label + (x.jenisCuti && label === 'Cuti' && !/^cuti$/i.test(x.jenisCuti) ? ' · ' + x.jenisCuti : ''),
+      cuti: { id: cutiId, jenis: x.jenisCuti || '', label }, tugas: lv ? (lv.tugas || '') : '', sumber: lv ? (lv.sumber || '') : 'Cuti',
+      divisi: hr.divisi || kw.divisi || '', subDivisi: hr.subDivisi || kw.subDivisi || '', outlet: kw.outlet || '', source: 'web', sheetHashSaatEdit: cap,
+      ...(lv && lv.source !== 'web' ? { versiSheet: { jamMulai: lv.jamMulai || '', jamSelesai: lv.jamSelesai || '', libur: lv.libur === true, keterangan: lv.keterangan || '', tugas: lv.tugas || '', sumber: lv.sumber || '', divisi: lv.divisi || '', subDivisi: lv.subDivisi || '', outlet: lv.outlet || '', sheetHash: lv.sheetHash || cap } } : {}),
+      webOleh: 'cuti', webOlehNama: label + ' disetujui ' + oleh, webPada: now, updatedAt: now }, { merge: true });
+    n++;
+  }
+  batch.set(db.collection('karyawanNotif').doc(), { karyawanUid: uid, isRead: false, createdAt: now, title: 'Jadwal diperbarui: ' + label,
+    body: 'Jadwalmu ' + a + (b !== a ? ' s/d ' + b : '') + ' otomatis diubah menjadi ' + label + ' karena pengajuanmu sudah disetujui.' });
+  await batch.commit();
+  await db.doc('cuti/' + cutiId).set({ jadwalDiterapkan: n }, { merge: true });
+  return n;
+}
+// dipakai jalur persetujuan lain (mis. Kepala Outlet di halaman HRD): terapkan cuti yang sudah disetujui ke jadwal
+exports.terapkanCuti = onCall(async (req) => {
+  const uid = butuhLogin(req), id = String((req.data && req.data.id) || ''), s = await db.doc('cuti/' + id).get();
+  if (!s.exists) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
+  const x = s.data(); if (x.status !== 'approved') throw new HttpsError('failed-precondition', 'Cuti belum disetujui.');
+  const p = await peranPengguna(req), { anggota } = await timDari(uid);
+  if (!p.izin.setujuiCuti && !anggota.some((a) => a.uid === x.karyawanUid)) throw new HttpsError('permission-denied', 'Bukan anggota timmu.');
+  if (x.jadwalDiterapkan) return { ok: true, n: x.jadwalDiterapkan };
+  return { ok: true, n: await terapkanCutiKeJadwal(id, x, 'atasan') };
 });
 // Atasan seorang karyawan: SPV, Manajer, Kepala Outlet yang timnya mencakup dia. GM hanya bila tidak ada atasan lain.
 async function atasanDari(uidKaryawan) {
@@ -652,7 +688,7 @@ exports.jadwalTim = onCall(async (req) => {
   const snap = await db.collection('jadwal').where('tanggal', '>=', d.dari).where('tanggal', '<=', d.sampai).get();
   const jadwal = [];
   snap.forEach((x) => { const v = x.data(); if (!ids.has(v.karyawanUid)) return;
-    jadwal.push({ uid: v.karyawanUid, tanggal: v.tanggal, jamMulai: v.jamMulai || '', jamSelesai: v.jamSelesai || '', libur: v.libur === true, keterangan: v.keterangan || '', tugas: v.tugas || '', web: v.source === 'web', webOleh: v.webOlehNama || '' }); });
+    jadwal.push({ uid: v.karyawanUid, tanggal: v.tanggal, jamMulai: v.jamMulai || '', jamSelesai: v.jamSelesai || '', libur: v.libur === true, keterangan: v.keterangan || '', tugas: v.tugas || '', web: v.source === 'web', webOleh: v.webOlehNama || '', cuti: v.cuti ? v.cuti.label : '' }); });
   // absen tim di rentang yang sama (untuk tanda di jadwal & monitoring); hanya bila diminta
   let absen = [];
   if (d.absen) {

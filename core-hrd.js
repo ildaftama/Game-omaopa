@@ -719,6 +719,7 @@ async function approveCuti(id, catatan){
   if(snap.exists()){ const c=snap.data();
     try{ await sendKaryawanNotif(c.karyawanUid, 'Cuti Disetujui', 'Pengajuan '+(c.jenisCuti||'cuti')+' kamu ('+(c.tanggalMulai||'')+' s/d '+(c.tanggalSelesai||'')+') sudah disetujui.'+(catatan?(' Catatan: '+catatan):'')); }catch(e){}
     try{ await sendEventEmail(c.karyawanUid, 'cuti_approved', { jenisCuti:c.jenisCuti, tanggalMulai:c.tanggalMulai, tanggalSelesai:c.tanggalSelesai, catatan:catatan||'' }); }catch(e){}
+    try{ await panggil('terapkanCuti', { id }); }catch(e){}   // jadwal hari-hari cuti otomatis berubah
   }
 }
 
