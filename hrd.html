@@ -24,8 +24,9 @@
 </div>
 <div class="hris-toast" id="toast" role="status" hidden></div>
 
-<script type="module" src="core-omaopa.js?v=164"></script>
-<script type="module" src="core-hrd.js?v=7"></script>
+<script>window.OMAOPA_AUTH_SCOPE='hris';</script>
+<script type="module" src="core-omaopa.js?v=182"></script>
+<script type="module" src="core-hrd.js?v=8"></script>
 <script src="hris-import.js?v=2"></script>
 <script>
 (function(){
@@ -177,10 +178,15 @@
   }
 
   // ---------------------------------------------------------------- boot
+  // tunggu Firebase selesai memulihkan sesi dulu, supaya form login tidak sempat muncul saat refresh
+  var authWaitStart=Date.now();
+  function authWaitOver(){ if(!O.isAuthReady || O.isAuthReady()) return true; if(Date.now()-authWaitStart>8000) return true; setTimeout(boot,400); return false; }
+  function renderAuthWait(){ main.classList.add('gate-mode'); main.innerHTML='<div class="auth-gate"><div class="auth-card" style="text-align:center"><img class="auth-logo" src="logo-omaopa.webp" alt="Oma Opa Cakery" style="margin:0 auto 14px"><p class="muted">Memeriksa sesi masuk…</p></div></div>'; }
   var bootKey=null, chain=Promise.resolve();
   function boot(){ chain=chain.then(bootOnce).catch(function(){}); }
   async function bootOnce(){
     O=window.OmaOpa; if(!O || !O.loginHRDGate){ setTimeout(boot, 300); return; }
+    if(!authWaitOver()){ if(bootKey!=='wait'){ bootKey='wait'; showTopbar(false); renderAuthWait(); } return; }
     var u=O.getUser();
     if(!u){ if(bootKey==='anon') return; bootKey='anon'; state.all=null; showTopbar(false); renderGate(); return; }
     var canHRD=false; try{ canHRD=await O.isHRD(); }catch(e){}

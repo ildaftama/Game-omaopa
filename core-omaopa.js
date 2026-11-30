@@ -29,8 +29,12 @@ const firebaseConfig = {
   measurementId: "G-PC3ZHJC1R3"
 };
 
-const app  = initializeApp(firebaseConfig);
+// Halaman bisa minta sesi login terpisah dengan menulis window.OMAOPA_AUTH_SCOPE='nama' SEBELUM memuat file ini
+// (dipakai hrd.html & karyawan.html supaya sesi HRIS tidak bentrok dengan sesi forecast/member di domain yang sama).
+const AUTH_SCOPE = (typeof window!=='undefined' && window.OMAOPA_AUTH_SCOPE) ? String(window.OMAOPA_AUTH_SCOPE) : '';
+const app  = AUTH_SCOPE ? initializeApp(firebaseConfig, AUTH_SCOPE) : initializeApp(firebaseConfig);
 const auth = getAuth(app);
+let authSettled = false;
 const db   = getFirestore(app);
 const storage = getStorage(app);
 setPersistence(auth, browserLocalPersistence).catch(()=>{});
@@ -139,6 +143,7 @@ onAuthStateChanged(auth, async (u)=>{
   if(unsubDoc){ unsubDoc(); unsubDoc=null; }
   mergedOnce = false; refCodeChecked = false;
   user = u || null;
+  authSettled = true;
   staffFlag = false;
   if(user){
     try{ await ensureDoc(); }catch(e){}
@@ -2236,6 +2241,7 @@ window.OmaOpa = {
   setOrderStatus, updateOrder, deleteOrder, adminClearOrders, itemLabel, adminResetPin, deleteMyAccount, adminDeleteMember,
   tierOf, TIERS, getMyTier,
   signOut: doSignOut,
+  isAuthReady: ()=> authSettled,
   getUser: ()=> user ? { uid:user.uid, name:(profile&&profile.name)||user.displayName||'', phone:(profile&&profile.phone)||'' } : null,
   getPoints: ()=> points,
   addPoints,                  // dipanggil game saat dapat poin

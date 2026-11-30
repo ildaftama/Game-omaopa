@@ -27,7 +27,9 @@ const firebaseConfig = {
 };
 
 // Reuse app Firebase yang sama kalau core-omaopa.js udah initializeApp duluan (harusnya iya, ini file wajib dimuat belakangan)
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+// OMAOPA_AUTH_SCOPE: nama app Firebase terpisah (lihat core-omaopa.js) supaya sesi HRIS tidak bentrok dengan forecast
+const AUTH_SCOPE = (typeof window!=='undefined' && window.OMAOPA_AUTH_SCOPE) ? String(window.OMAOPA_AUTH_SCOPE) : '[DEFAULT]';
+const app = getApps().find(a=>a.name===AUTH_SCOPE) || (AUTH_SCOPE==='[DEFAULT]' ? initializeApp(firebaseConfig) : initializeApp(firebaseConfig, AUTH_SCOPE));
 const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
