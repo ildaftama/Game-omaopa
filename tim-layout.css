@@ -212,3 +212,21 @@ td.jt-pm.pm-bad{background:#fdf1ef!important}
 .pm-day i{font-style:normal;font-size:11.5px;color:var(--sub);margin-top:2px}
 .pm-day.pm-ok{border-color:#bfe5d1}.pm-day.pm-ok b{color:#55418c}
 .pm-day.pm-bad{border-color:#f1b4a9;background:#fff7f5}.pm-day.pm-bad b{color:#a8352a}
+
+/* v11: agenda jadwal 7 hari */
+.ag-list{display:flex;flex-direction:column;gap:2px}
+.ag-row{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;transition:background var(--fx-fast)}
+.ag-row:hover{background:#f6f8fb}
+.ag-row.today{background:linear-gradient(90deg,#eef3fa,#f8fafd);box-shadow:inset 0 0 0 1px #d8e2ef}
+.ag-date{width:46px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.ag-date span{font-size:10.5px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.3px;white-space:nowrap}
+.ag-date b{font-family:var(--font-head);font-size:19px;color:var(--ink)}
+.ag-row.today .ag-date span{color:var(--accent)}
+.ag-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;background:#cfd6df}
+.ag-dot.pagi{background:#22a06b;box-shadow:0 0 0 3px #d9f1e5}.ag-dot.siang{background:#e8a317;box-shadow:0 0 0 3px #fbecc7}.ag-dot.malam{background:#7a5aa6;box-shadow:0 0 0 3px #e9e2f4}
+.ag-dot.panjang{background:#2f5d92;box-shadow:0 0 0 3px #dde7f4}.ag-dot.half{background:#2a9db0;box-shadow:0 0 0 3px #d6eef2}
+.ag-dot.libur{background:#a7b2bf;box-shadow:0 0 0 3px #eef1f5}.ag-dot.cuti{background:#2f5d92;box-shadow:0 0 0 3px #e0e9f6}.ag-dot.kosong{background:#fff;box-shadow:inset 0 0 0 2px #d5dce4}
+.ag-main{min-width:0;flex:1}
+.ag-main b{display:block;font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag-main small{display:block;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag-row:has(.ag-dot.libur) .ag-main b,.ag-row:has(.ag-dot.kosong) .ag-main b{color:var(--sub);font-weight:600}

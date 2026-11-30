@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=21">
-<link rel="stylesheet" href="tim-layout.css?v=10">
+<link rel="stylesheet" href="tim-layout.css?v=11">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -376,10 +376,16 @@
     if(!document.getElementById('jadwal')) return;
     if(!list.length){ box.innerHTML=empty('cal','Belum ada jadwal','Jadwal yang diatur atasanmu akan muncul di sini.'); return; }
     var shift=list.filter(function(x){ return !x.libur && x.jamMulai; }), next=shift[0]||list[0], dn=toDate(next.tanggal), nLibur=list.length-shift.length;
-    var peta7={}; list.forEach(function(x){ peta7[x.tanggal]=x; }), strip='';
-    for(var i7=0;i7<7;i7++){ var d7=new Date(); d7.setDate(d7.getDate()+i7); var y7=ymd(d7), j7=peta7[y7], kl=!j7?'kosong':j7.libur?'libur':(menitOf(j7.jamMulai)<600?'pagi':menitOf(j7.jamMulai)<840?'siang':'malam');
-      strip+='<div class="wk-day'+(i7===0?' today':'')+'"><span>'+HARI[d7.getDay()].slice(0,3)+'</span><b>'+d7.getDate()+'</b><i class="'+kl+'">'+(!j7?'—':j7.libur?(/^(cuti|sakit|izin)/i.test(j7.keterangan||'')?esc(String(j7.keterangan).split(' · ')[0]):'Libur'):esc(j7.jamMulai)+'<br>'+esc(j7.jamSelesai))+'</i></div>'; }
-    mountDrill(box,{ title:'Jadwal', html:function(){ return '<div class="wk-strip">'+strip+'</div><div class="sum-list" style="margin-top:12px">'+sumRow('all',shift.length,shift.length+' shift ke depan',(shift.length?'berikutnya '+(next.tanggal===today?'hari ini':HARI[dn.getDay()]+' '+dn.getDate()+' '+BLN[dn.getMonth()])+' · '+next.jamMulai+'–'+next.jamSelesai:'belum ada shift')+(nLibur?' · '+nLibur+' hari libur/cuti':''),'info')+'</div>'; },
+    // agenda 7 hari: satu baris per hari — tanggal, titik warna jenis shift, label lengkap, jam & durasi
+    var peta7={}; list.forEach(function(x){ peta7[x.tanggal]=x; }); var strip='';
+    function durJam(a,b){ var x=menitOf(b)-menitOf(a); if(x<=0) x+=1440; var h=Math.floor(x/60), m=x%60; return h+' jam'+(m?' '+m+' mnt':''); }
+    for(var i7=0;i7<7;i7++){ var d7=new Date(); d7.setDate(d7.getDate()+i7); var y7=ymd(d7), j7=peta7[y7], kl, lbl, det='';
+      if(!j7){ kl='kosong'; lbl='Belum ada jadwal'; }
+      else if(j7.libur){ var ket=String(j7.keterangan||''); if(/^(cuti|sakit|izin)/i.test(ket)){ kl='cuti'; lbl=ket.split(' · ')[0]; det=ket.indexOf(' · ')>0?ket.split(' · ').slice(1).join(' · '):'disetujui atasan'; } else { kl='libur'; lbl='Libur'; } }
+      else { var mm=menitOf(j7.jamMulai), dj=menitOf(j7.jamSelesai)-mm; if(dj<=0) dj+=1440; kl=dj>=660?'panjang':dj<=390?'half':mm>=1080||mm<240?'malam':mm>=600?'siang':'pagi';
+        lbl={ pagi:'Shift pagi', siang:'Shift siang', malam:'Shift malam', panjang:'Shift panjang', half:'Half' }[kl]; det=esc(j7.jamMulai)+' – '+esc(j7.jamSelesai)+' · '+durJam(j7.jamMulai,j7.jamSelesai)+(j7.keterangan?' · '+esc(j7.keterangan):''); }
+      strip+='<div class="ag-row'+(i7===0?' today':'')+'"><div class="ag-date"><span>'+(i7===0?'Hari ini':i7===1?'Besok':HARI[d7.getDay()].slice(0,3))+'</span><b>'+d7.getDate()+'</b></div><i class="ag-dot '+kl+'"></i><div class="ag-main"><b>'+esc(lbl)+'</b>'+(det?'<small>'+det+'</small>':'')+'</div></div>'; }
+    mountDrill(box,{ title:'Jadwal', html:function(){ return '<div class="ag-list">'+strip+'</div><div class="sum-list" style="margin-top:12px">'+sumRow('all',shift.length,shift.length+' shift ke depan',(shift.length?'berikutnya '+(next.tanggal===today?'hari ini':HARI[dn.getDay()]+' '+dn.getDate()+' '+BLN[dn.getMonth()])+' · '+next.jamMulai+'–'+next.jamSelesai:'belum ada shift')+(nLibur?' · '+nLibur+' hari libur/cuti':''),'info')+'</div>'; },
       bind:function(el,push){ bindSums(el,{ all:function(){ push({ title:'Shift ke depan', html:function(){ return list.map(function(x){ return dayRow({tanggal:x.tanggal,jadwal:x,status:''}); }).join(''); } }); } }); } });
   }
   function bebasLokasi(){ return !!(O && O.absenBebasLokasi && O.absenBebasLokasi(profile, hrProfile)); }
