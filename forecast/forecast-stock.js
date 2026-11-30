@@ -309,16 +309,17 @@ window.ForecastStock=(()=>{
   const nPlan=c.outlets.filter(o=>o.planKirim).length;
   const nLog=(window.ForecastTransferLog?.list?.()||[]).filter(t=>t.date===today()).length;
   // Owner 2026-11-30: tab Tambah produksi dikunci khusus Master sampai konsepnya selesai.
-  const canProd=!!window.ForecastRolePolicy?.accountAdmin?.(window.ForecastAuth?.role);
+  // Owner 2026-11-30: tab Tambah produksi dibuka untuk semua, dengan label tahap pengembangan.
+  const canProd=true;
   if(!['stok','transfer','log',...(canProd?['prod']:[])].includes(state.view))state.view='stok';
   const nProd=canProd?(window.ForecastAddProd?.badge?.(c)||0):0;
   const nTrips=transfers(c).trips.filter(t=>(!ids||ids.has(t.from)||ids.has(t.to))&&t.items.some(x=>inGroup(x.lab))).length;
-  const seg=`<div class="st-seg" role="tablist" aria-label="Tampilan">${[['stok','Stok'],['transfer','Rekomendasi transfer'],...(canProd?[['prod','Tambah produksi 🔒']]:[]),['log','Catatan transfer']].map(([k,t])=>`<button type="button" role="tab" data-st-view="${k}" aria-selected="${state.view===k}" class="${state.view===k?'on':''}">${t}${k==='transfer'&&nTrips?` <em>${nTrips}</em>`:''}${k==='prod'&&nProd?` <em class="ap">${nProd}</em>`:''}${k==='log'&&nLog?` <em class="n">${nLog}</em>`:''}</button>`).join('')}</div>${window.ForecastTransferAPI?.canWrite?.()?'<button type="button" class="st-add" data-st-add>+ Catat transfer</button>':''}`;
+  const seg=`<div class="st-seg" role="tablist" aria-label="Tampilan">${[['stok','Stok'],['transfer','Rekomendasi transfer'],...(canProd?[['prod','Tambah produksi <small class="st-dev">tahap pengembangan</small>']]:[]),['log','Catatan transfer']].map(([k,t])=>`<button type="button" role="tab" data-st-view="${k}" aria-selected="${state.view===k}" class="${state.view===k?'on':''}">${t}${k==='transfer'&&nTrips?` <em>${nTrips}</em>`:''}${k==='prod'&&nProd?` <em class="ap">${nProd}</em>`:''}${k==='log'&&nLog?` <em class="n">${nLog}</em>`:''}</button>`).join('')}</div>${window.ForecastTransferAPI?.canWrite?.()?'<button type="button" class="st-add" data-st-add>+ Catat transfer</button>':''}`;
   const fresh=`<div class="st-fresh${stale?' stale':''}"><i aria-hidden="true"></i><span>Data ${c.lastH!=null?hm(c.lastH):'—'}${stale?` · ${nf(age)} mnt belum berubah`:''}</span><small>Daily Report ${daily}${nPlan?` · ${nf(nPlan)} outlet pakai rencana forecaster (kiriman di Daily Report belum terisi)`:''}</small></div>`;
   const filters=`<div class="st-tools">${selected==='__all__'?sel('area',[['all','Semua area'],...[...byArea.values()].map(a=>[a.key,a.title])],state.area,'Area'):`<span class="st-one"><small>Outlet</small>${esc(name(selected))}</span>`}${['log','prod'].includes(state.view)?'':sel('group',GROUPS.map(([k,t])=>[k,t]),state.group,'Produk')}${state.view==='stok'?sel('status',STATUS_OPTS,state.status||'all','Status'):''}</div>`;
   let body;
   if(state.view==='transfer')body=transferView(c,ids);
-  else if(state.view==='prod')body=window.ForecastAddProd?.view?.(c,ids)||'<div class="st-empty"><b>Modul tambah produksi belum termuat.</b></div>';
+  else if(state.view==='prod')body='<div class="wl-build st-devnote" role="status"><b>🚧 Tahap pengembangan</b><span>Saran tambah produksi masih diuji. Pakai sebagai bahan pertimbangan; keputusan akhir tetap di forecaster.</span></div>'+(window.ForecastAddProd?.view?.(c,ids)||'<div class="st-empty"><b>Modul tambah produksi belum termuat.</b></div>');
   else if(state.view==='log')body=window.ForecastTransferLog?.view?.(c,ids)||'<div class="st-empty"><b>Catatan transfer belum termuat.</b></div>';
   else{
    const cards=[['habis',`lost ±${nf(sum0('lostNow'))} pcs`],['kurang',`kurang ±${nf(sum0('short'))} pcs`],['over',`sisa ±${nf(sum0('extra'))} pcs`],['normal','stok cukup']].map(([k,sub])=>`<button type="button" class="st-sum ${ST[k][1]}${state.status===k?' on':''}" data-st-status="${k}" aria-pressed="${state.status===k}"><span>${ST[k][0]}</span><strong>${nf(count(k))}</strong><small>${sub}</small></button>`).join('');
