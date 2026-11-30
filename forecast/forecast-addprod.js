@@ -27,7 +27,9 @@ window.ForecastAddProd=(()=>{
  // Owner 2026-11-30: pabrik menjual ke outlet seharga HPP outlet dan sudah mengambil margin ±30-38% di situ
  // (bawaan 34%), jadi untung pabrik dari tiap kue tambahan PASTI. Risiko ada di outlet: outlet baru untung
  // kalau kue laku, dan menanggung HPP penuh kalau sisa jadi waste. Total = pabrik + outlet - ongkir.
- const DEF={cycle:2.5,cap:18,ovenFree:11,minProb:85,factoryMargin:34};
+ // Owner 2026-11-30 ("yakin? peluang sisa banyak"): ambang peluang untung berlaku untuk OUTLET juga, dan perkiraan
+ // kue sisa maksimal 25% dari kue tambahan. Kalau rencana besar tidak lolos, dicoba versi dengan angkatan lebih sedikit.
+ const DEF={cycle:2.5,cap:18,ovenFree:11,minProb:85,factoryMargin:34,maxLeft:25};
  const LOAD=.25,N=400,LAST_USEFUL=19.5,MIN_SHARE=.12;
  // [label stok, keluarga angkatan, indeks HPP produk inti]
  const UNITS=[[0,'ogura',[0]],[1,'ogura',[1]],[2,'malmil',[2]],[3,'malmil',[3]],[6,'mini',[4,5,6]],[7,'chiffon',[7]],[8,'chiffon',[8]],[9,'chiffon',[9]],[11,'lite',[10]],[12,'lite',[11]]];
@@ -38,7 +40,7 @@ window.ForecastAddProd=(()=>{
  function cfg(){
   const a=window.ForecastSettings?.get?.()?.products?.addprod||{},routes={};
   for(const g of window.ForecastShipping?.groups||[]){const d=DEF_ROUTES[g.name]||[150000,2],r=a.routes?.[g.name]||{};routes[g.name]={name:g.name,cost:num(r.cost,d[0],0,1e7),hours:num(r.hours,d[1],.1,8),ids:g.outlets.map(o=>o[0])};}
-  return {cycle:num(a.cycle,DEF.cycle,.5,8),cap:Math.round(num(a.cap,DEF.cap,1,100)),ovenFree:num(a.ovenFree,DEF.ovenFree,0,23),minProb:num(a.minProb,DEF.minProb,50,99),factoryMargin:num(a.factoryMargin,DEF.factoryMargin,0,90),routes};
+  return {cycle:num(a.cycle,DEF.cycle,.5,8),cap:Math.round(num(a.cap,DEF.cap,1,100)),ovenFree:num(a.ovenFree,DEF.ovenFree,0,23),minProb:num(a.minProb,DEF.minProb,50,99),factoryMargin:num(a.factoryMargin,DEF.factoryMargin,0,90),maxLeft:num(a.maxLeft,DEF.maxLeft,0,100),routes};
  }
  function arrival(route,id,ready){const far=Math.max(1,...route.ids.map(i=>OSRM[i]||0)),f=OSRM[id]?OSRM[id]/far:1,load=Math.min(LOAD,route.hours);return ready+load+(route.hours-load)*f;}
  // Porsi sisa kemarin yang akhirnya dibuang (Daily Report 28 hari), per keluarga. Malmil selalu 1.
@@ -134,7 +136,8 @@ window.ForecastAddProd=(()=>{
      const e=evaluate(alloc,cf);tried++;const pl={units:units.filter(u=>u.k).map(u=>({lab:u.lab,k:u.k,size:u.size})),alloc,e};
      if(!bestAny||e.ev>bestAny.e.ev)bestAny=pl;
      // Owner: risiko terbesar di outlet -> outlet juga harus diperkirakan untung, bukan hanya total.
-     if(e.ev>0&&e.p>=cf.minProb&&e.outlet>=0&&(!best||e.ev>best.e.ev))best=pl;
+     const leftShare=e.sold+e.left>0?e.left/(e.sold+e.left)*100:0;pl.leftShare=leftShare;
+     if(e.ev>0&&e.p>=cf.minProb&&e.outlet>=0&&e.outletP>=cf.minProb&&leftShare<=cf.maxLeft&&(!best||e.ev>best.e.ev))best=pl;
     }
     let w=null,wv=Infinity;for(const u of units)if(u.k){const v=val(u)(u.k);if(v<wv){wv=v;w=u;}}if(!w)break;w.k--;
    }
@@ -162,7 +165,7 @@ window.ForecastAddProd=(()=>{
   const row=(x,cs)=>`<tr><td>${S.outletTag(x.id,cs)}</td><td>${esc(lab(x.lab))}</td><td>${x.it.st==='habis'?`sudah habis${x.soldOut?` ${hm(x.soldOut)}`:''}`:x.soldOut?`±${hm(x.soldOut)}`:'—'}</td><td>±${hm(x.arr)}</td><td><b>±${nf(x.mean)} pcs</b></td></tr>`;
   const gapList=rows.length?`<section class="ap-short"><h3>Outlet yang masih kekurangan <small>${nf(rows.length)} outlet-produk · ±${nf(rows.reduce((s,x)=>s+x.mean,0))} pcs</small></h3><p>Perkiraan pembeli yang tidak kebagian kue, dihitung dari jam kue tambahan bisa tiba sampai tutup.</p>${groups.map((g,i)=>S.areaBlock(g,i,`${nf(new Set(g.items.map(x=>x.id)).size)} outlet · ${nf(g.items.length)} produk · ±${nf(g.items.reduce((s,x)=>s+x.mean,0))} pcs`,`<table class="ap-table">${sHead}<tbody>${g.items.map(x=>row(x,g.centers)).join('')}</tbody></table>`)).join('')}</section>`:'';
   const b=r.best;
-  if(!b){const a=r.bestAny,why=!r.cands.length?'Stok dan transfer yang disarankan masih cukup sampai kue tambahan bisa tiba.':a&&a.e.ev>0?`Rencana terbaik (${a.units.map(u=>`${lab(u.lab)} ${u.k} angkatan`).join(', ')}) perkiraan untung ${rp(a.e.ev)}, tapi peluang untungnya hanya ${nf(a.e.p)}% (ambang ${nf(cf.minProb)}%).`:'Tambahan omzet belum menutup HPP, risiko sisa, dan ongkos kirim.';
+  if(!b){const a=r.bestAny,why=!r.cands.length?'Stok dan transfer yang disarankan masih cukup sampai kue tambahan bisa tiba.':a&&a.e.ev>0?`Rencana terbaik (${a.units.map(u=>`${lab(u.lab)} ${u.k} angkatan`).join(', ')}) perkiraan untung ${rp(a.e.ev)}, tapi belum aman: peluang outlet untung ${nf(a.e.outletP)}% (ambang ${nf(cf.minProb)}%), perkiraan sisa ±${nf(a.e.left)} dari ${nf(a.e.left+a.e.sold)} pcs (${nf(a.leftShare??0)}%, batas ${nf(cf.maxLeft)}%).`:'Tambahan omzet belum menutup HPP, risiko sisa, dan ongkos kirim.';
    return `<div class="st-thead ap-no"><div><strong>Belum perlu tambah produksi</strong><span>${why}</span></div></div><p class="ap-time">${timing}</p>${press}${gapList}${foot}`;}
   const e=b.e,batches=b.units.reduce((s,u)=>s+u.k,0);
   const head=`<div class="st-thead ap-yes"><div><strong>Tambah produksi: ${nf(batches)} angkatan</strong><span>${b.units.map(u=>`${esc(lab(u.lab))} ${u.k}× (${nf(u.k*u.size)} pcs)`).join(' · ')}</span></div><button type="button" class="st-copy" data-ap-copy>Salin pesan</button></div>
