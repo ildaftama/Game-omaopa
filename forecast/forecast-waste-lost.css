@@ -165,3 +165,11 @@
 .wl-vs-chip.good{background:#e6f4ec;color:#1c6b49}
 .wl-vs-chip.bad{background:#fbeae6;color:#b3402a}
 .wl-vs-msg{margin:-4px 0 12px}
+
+.wl-dtops .wl-dvs{background:#f6f8fa}
+.wl-dtops .wl-dvs .wl-vs-chip{margin-left:2px}
+.wl-dsub{display:block;color:#8593a1;font-size:11px;font-weight:500}
+.wl-dcmp{background:#fafbfc}
+.wl-dtable .wl-vs-chip{white-space:nowrap}
+.wl-dtops:has(.wl-dvs){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:900px){.wl-dtops:has(.wl-dvs){grid-template-columns:repeat(2,minmax(0,1fr))}}
