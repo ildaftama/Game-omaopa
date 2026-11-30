@@ -150,12 +150,18 @@ window.ForecastWasteLost=(()=>{
  // disetarakan ke jumlah hari periode ini.
  function cmpData(c){
   if(!state.cmp||!c.ds.length)return null;
-  const [a,b]=[c.ds[0],c.ds.at(-1)],r=cmpRange(a,b);if(!r)return null;const [x,y]=r;
-  const bad=partialMonthly(x,y)||(state.period==='days'?partialMonthly(a,b):null);
-  if(bad)return {msg:`Pembanding ${dShort(x)} – ${dShort(y)} jatuh di ${mLabel(bad,true)} yang hanya punya ringkasan bulanan, jadi tidak bisa dipotong per hari. Pilih pembanding mulai ${dShort(minDay())}, atau bandingkan per bulan penuh.`};
+  const [a,b]=[c.ds[0],c.ds.at(-1)],r=cmpRange(a,b);if(!r)return null;let [x,y]=r;
+  const bad=state.period==='days'?partialMonthly(a,b):null;
+  if(bad)return {msg:`Rentang ${dShort(a)} – ${dShort(b)} jatuh di ${mLabel(bad,true)} yang hanya punya ringkasan bulanan, jadi tidak bisa dipotong per hari. Pilih tanggal mulai ${dShort(minDay())}, atau pakai periode per bulan.`};
+  // Owner 2026-11-30: pembanding yang jatuh di bulan ringkasan-bulanan (mis. Oktober) dipakai SEBULAN PENUH lalu
+  // disetarakan ke jumlah hari periode ini, supaya "bulan ini vs bulan lalu" tetap bisa dibandingkan.
+  const lm=LM()?.months||{},whole=[];
+  if(lm[x.slice(0,7)]&&partialMonthly(x,x.slice(0,7)+'-31')){x=x.slice(0,7)+'-01';whole.push(x.slice(0,7));}
+  if(lm[y.slice(0,7)]&&partialMonthly(y.slice(0,7)+'-01',y)){y=monthDays(y.slice(0,7)).at(-1);if(!whole.includes(y.slice(0,7)))whole.push(y.slice(0,7));}
   const k=collect({dates:all=>all.filter(d=>d>=x&&d<=y).sort()});
   if(!k.ds.length)return {msg:`Belum ada data pembanding untuk ${dShort(x)} – ${dShort(y)}.`};
-  return {B:k,f:c.ds.length/k.ds.length,lab:`${dShort(k.ds[0])} – ${dShort(k.ds.at(-1))}`,eq:c.ds.length===k.ds.length};
+  const lab=whole.length&&x.slice(0,7)===y.slice(0,7)?`${mLabel(x.slice(0,7),true)}`:`${dShort(k.ds[0])} – ${dShort(k.ds.at(-1))}`;
+  return {B:k,f:c.ds.length/k.ds.length,lab,eq:c.ds.length===k.ds.length,monthly:whole.length>0};
  }
  function vsLine(c,K,kind){
   if(!K||K.msg)return '';const A=c.total,B=K.B.total,f=K.f;
@@ -165,7 +171,7 @@ window.ForecastWasteLost=(()=>{
   const d=va-vb,rel=vb>0?d/vb*100:null,flat=rel!=null&&Math.abs(rel)<1;
   const chip=flat?'<b class="wl-vs-chip">≈ sama</b>':`<b class="wl-vs-chip ${d<0?'good':'bad'}">${d>0?'▲ naik':'▼ turun'} ${rel==null?'':nf(Math.abs(rel))+'%'}</b>`;
   const sh=share!=null&&shareB!=null?` · ${pc(share,1)} vs ${pc(shareB,1)} ${unit}`:'';
-  return `<div class="wl-vs">${chip}<span>vs ${esc(K.lab)}: ${rp(vb)}${K.eq?'':` <i title="Pembanding disetarakan ke ${c.ds.length} hari">(setara ${c.ds.length} hari)</i>`}${sh}</span></div>`;
+  return `<div class="wl-vs">${chip}<span>vs ${esc(K.lab)}: ${rp(vb)}${K.eq?'':` <i title="${K.monthly?'Bulan pembanding hanya punya ringkasan bulanan, jadi dipakai sebulan penuh lalu ':'Pembanding '}disetarakan ke ${c.ds.length} hari">(setara ${c.ds.length} hari)</i>`}${sh}</span></div>`;
  }
  function view(){
   if(!window.DAILY_RECAP_SUMMARY&&!window.WASTE_LOST_ITEMS)return '<div class="workspace-empty">Data waste belum tersedia untuk akun ini.</div>';
