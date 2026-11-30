@@ -155,7 +155,12 @@ function cekPassword(p) {
   return v;
 }
 async function idDipakai(loginId, kecualiUid) {
-  try { const u = await admin.auth().getUserByEmail(loginId + ID_DOMAIN); return u.uid !== kecualiUid; } catch (e) { return false; }
+  let u; try { u = await admin.auth().getUserByEmail(loginId + ID_DOMAIN); } catch (e) { return false; }
+  if (u.uid === kecualiUid) return false;
+  // akun ID yang data karyawannya sudah dihapus permanen = yatim: hapus supaya ID-nya bisa dipakai lagi
+  const [kw, st] = await Promise.all([db.doc('karyawan/' + u.uid).get(), db.doc('staff/' + u.uid).get()]);
+  if (!kw.exists && !(st.exists && (st.get('master') || st.get('hrd')))) { await admin.auth().deleteUser(u.uid); return false; }
+  return true;
 }
 
 exports.buatAkunKaryawan = onCall(async (req) => {
