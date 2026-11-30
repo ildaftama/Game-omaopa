@@ -298,9 +298,10 @@ window.ForecastAddProd=(()=>{
     <div class="ap-hero-top"><span class="ap-tag">Tambah produksi</span><span class="ap-verdict2${strong?' strong':''}">${strong?'Sangat direkomendasikan':'Direkomendasikan'}</span>${r.kept?`<span class="ap-kept2" title="Saran dipertahankan supaya tidak berubah-ubah; berubah hanya bila kondisi jelas memburuk atau ada rencana yang jauh lebih menguntungkan.">dipertahankan sejak ±${hm(r.keptSince)}</span>`:''}</div>
     <h2>${nf(batches)} angkatan · ${nf(pcs)} pcs</h2>
     <p class="ap-say2">Berpeluang menghasilkan omzet <b>±${rp(e.rev)}</b> dengan untung bersih <b>±${rp(e.ev)}</b>. Namun ada peluang <b>±${nf(e.left)} pcs tidak laku</b>${e.waste>=.5?` (Malmil ±${nf(e.waste)} pcs jadi waste)`:''}, rugi ±${rp(e.wasteRp)}.</p>
+    <div class="ap-prodlist">${prodU.map(u=>`<div class="ap-prod-i"><i class="dot k${u.lab}"></i><b>${esc(lab(u.lab))}</b><span>${nf(u.k)} angkatan</span><em>${nf(u.k*u.size)} pcs</em></div>`).join('')}</div>
     ${r.changedFrom?`<p class="ap-note">Diperbarui karena kondisi berubah jelas (sebelumnya: ${r.changedFrom.map(u=>`${esc(lab(u.lab))} ${u.k} angkatan`).join(', ')}).</p>`:''}
    </div>
-   <div class="ap-hero-side"><div class="ap-deadline"><span>Kabari tim produksi</span><strong>${deadline?`paling lambat ${hm(deadline)}`:'sekarang'}</strong></div>
+   <div class="ap-hero-side">${deadline?`<div class="ap-deadline"><span>Kabari tim produksi</span><strong>paling lambat ${hm(deadline)}</strong><small>±${nf(Math.round((deadline-r.now)*60))} menit lagi</small></div>`:`<div class="ap-deadline urgent" role="alert"><span><i class="ap-pulse" aria-hidden="true"></i>Kabari tim produksi</span><strong>SEKARANG</strong><small>tiap 15 menit terlambat, kue tiba lebih sore dan peluang laku turun</small></div>`}
     <ol class="ap-line">${step('Dikabari',deadline?`≤ ${hm(deadline)}`:hm(r.now),true)}${step('Produksi mulai',`±${hm(r.start)}`)}${step('Kue siap',`±${hm(r.ready)}`)}${step('Tiba di outlet',`±${hm(Math.min(...arrs))}–${hm(Math.max(...arrs))}`)}</ol>
     <button type="button" class="st-copy ap-copy" data-ap-copy>Salin pesan untuk tim produksi</button></div>
   </section>`;
@@ -315,7 +316,7 @@ window.ForecastAddProd=(()=>{
    return `<article class="tx-card"><header><div class="tx-route"><b>Pabrik</b><i aria-hidden="true">→</i><b>${esc(rn)}</b></div><div class="tx-meta"><span>${nf(tot)} pcs</span><span>berangkat ±${hm(r.ready)}</span><span>tiba ±${hm(Math.min(...rws.map(a=>a.x.arr)))}–${hm(Math.max(...rws.map(a=>a.x.arr)))}</span><span>ongkir ${rp(route.cost)}</span></div></header>
     <table class="ap-table ap-dist"><tbody>${outs.map(id=>{const its=rws.filter(a=>a.x.id===id);return `<tr><td><b>${esc(name(id))}</b><small>tiba ±${hm(its[0].x.arr)}</small></td><td class="ap-chiprow">${its.map(a=>chip(a.x.lab,a.q,` title="kurang ±${nf(a.x.mean)}${a.x.soldOut?`, habis ±${hm(a.x.soldOut)}`:''}"`)).join('')}</td><td><b>${nf(its.reduce((s,a)=>s+a.q,0))}</b></td></tr>`;}).join('')}</tbody></table></article>`;}).join('');
   const dist=`<section class="tx-sec"><div class="tx-head"><h3>Pembagian ke outlet</h3><span>${nf(e.trips.length)} rute</span></div><div class="tx-grid">${cards}</div></section>`;
-  return hero+make+kpis+dist+sbox+gapList+how;
+  return hero+kpis+dist+sbox+gapList+how;
  }
  function copy(btn){const text=waText(last);if(!text)return;const done=()=>{const t=btn.textContent;btn.textContent='Tersalin ✓';btn.classList.add('ok');setTimeout(()=>{btn.textContent=t;btn.classList.remove('ok');},1800);};
   const fb=()=>{const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch{}ta.remove();};
