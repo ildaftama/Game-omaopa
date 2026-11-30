@@ -149,3 +149,16 @@
 @media (min-width:1400px){ body.tim-lebar #ringkas.sum-list{grid-template-columns:repeat(3,minmax(0,1fr))} }
 .wk-day.today span{color:var(--navy)}
 .wk-day.today b{background:var(--navy);color:#fff;border-radius:999px;width:28px;height:28px;line-height:28px;font-size:15px}
+
+/* buat jadwal: rentang tanggal */
+.bj-range{display:flex;align-items:center;gap:8px}.bj-range input{flex:1;min-width:0}.bj-range span{color:var(--sub);font-size:12.5px}
+.bj-quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bj-quick button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px;font:600 12px var(--font);color:var(--ink-2);cursor:pointer}
+.bj-quick button.on,.bj-quick button:hover{border-color:var(--accent-2);background:var(--accent-soft);color:var(--accent)}
+.jt-ringkas{min-width:0}
+.jt-ringkas th{padding:6px 2px}.jt-ringkas th b{font-size:13px}.jt-ringkas th span{font-size:9.5px}
+.jt-ringkas td{padding:2px}
+.jt-ringkas .jt-cell{min-height:36px;min-width:34px;padding:3px 1px;font-size:11px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.jt-ringkas .jt-cell small{font-size:9px;opacity:.75}
+.jt-senin{border-left:2px solid #d6dee8!important}
+.jt-ringkas .jt-nm{min-width:150px}

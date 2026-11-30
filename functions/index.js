@@ -645,7 +645,7 @@ const YMD = /^\d{4}-\d{2}-\d{2}$/, JAM = /^([01]\d|2[0-3]):[0-5]\d$/;
 exports.jadwalTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {};
   if (!YMD.test(d.dari || '') || !YMD.test(d.sampai || '') || d.sampai < d.dari) throw new HttpsError('invalid-argument', 'Rentang tanggal tidak valid.');
-  if ((new Date(d.sampai) - new Date(d.dari)) / 864e5 > 42) throw new HttpsError('invalid-argument', 'Rentang maksimal 6 minggu.');
+  if ((new Date(d.sampai) - new Date(d.dari)) / 864e5 > 120) throw new HttpsError('invalid-argument', 'Rentang maksimal 4 bulan.');
   const { lingkup, anggota } = await timDari(uid);
   if (lingkup.kosong) return { atasan: false };
   const ids = new Set(anggota.map((a) => a.uid));
