@@ -189,3 +189,18 @@
 .ap-more summary{cursor:pointer;color:#2e6f86;font-size:13px;font-weight:600;padding:4px 0}
 .ap-more[open] summary{margin-bottom:6px}
 .ap-table td:nth-child(1){color:#6d7d8d}
+
+/* Kelompok per area (2026-11-30) */
+.st-agroup{margin-bottom:14px}
+.st-agroup h4{margin:0 0 8px;color:#172b42;font-size:15px}
+.st-agroup h4 small{margin-left:6px;color:#6d7d8d;font-weight:500;font-size:12px}
+.ap-area{margin-top:8px;border:1px solid #e3e9ee;border-radius:9px;background:#fff}
+.ap-area>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:9px 12px;cursor:pointer;list-style:none}
+.ap-area>summary::-webkit-details-marker{display:none}
+.ap-area>summary::before{content:'▸';color:#6d7d8d;font-size:12px}
+.ap-area[open]>summary::before{content:'▾'}
+.ap-area>summary b{color:#172b42;font-size:14px}
+.ap-area>summary span{color:#6d7d8d;font-size:12px}
+.ap-area[open]>summary{border-bottom:1px solid #eef2f5}
+.ap-area .ap-table{margin:0}
+.st-ctag{margin-left:4px;padding:1px 6px;border-radius:999px;background:#e8f1f6;color:#2e6f86;font-style:normal;font-size:10px;font-weight:700;vertical-align:1px}
