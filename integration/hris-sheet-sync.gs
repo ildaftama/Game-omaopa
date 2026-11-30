@@ -84,6 +84,11 @@ function jalankan_(force) {
       res.items.forEach(function (it) { var p = peta[it.key] || peta[it.legacyKey]; it.docId = p[0]; it.existing = true; });
     }
 
+    // data karyawan yang dipindah ke akun lain (mis. pemisahan akun Master & GM): tulis ke dokumen barunya
+    var pindah = bacaPindah_();
+    res.items.forEach(function (it) { if (it.docId && pindah[it.docId]) it.docId = pindah[it.docId]; });
+    Object.keys(peta).forEach(function (k) { if (pindah[peta[k][0]]) peta[k][0] = pindah[peta[k][0]]; });
+
     // karyawan yang dihapus permanen oleh Master di web: jangan dibuat lagi
     var nisan = bacaNisan_(), nisanKey = {}, nDihapus = 0, nAktifDihapus = 0;
     Object.keys(nisan).forEach(function (id) { if (nisan[id] && nisan[id].k) nisanKey[nisan[id].k] = 1; });
@@ -156,6 +161,12 @@ function sheetsJson_(url) {
   return JSON.parse(r.getContentText());
 }
 
+function bacaPindah_() {
+  var r = fetch_(FS + '/settings/karyawanPindah', { method: 'get' });
+  if (r.getResponseCode() === 404) return {};
+  var d = cek_(r), f = d.fields || {};
+  return dariFs_(f.ids) || {};
+}
 function bacaNisan_() {
   var r = fetch_(FS + '/settings/karyawanDihapus', { method: 'get' });
   if (r.getResponseCode() === 404) return {};

@@ -43,7 +43,8 @@ async function peranPengguna(req) {
   const [st, kw, daftar] = await Promise.all([db.doc('staff/' + uid).get(), db.doc('karyawan/' + uid).get(), bacaPeranAkses()]);
   const x = st.exists ? st.data() : {}, email = (req.auth.token && req.auth.token.email) || '';
   let id = 'karyawan';
-  if (x.master === true || email.split('@')[0] === MASTER_PHONE) id = 'master';
+  if (kw.exists && kw.data().peran === 'gm' && daftar.gm) id = 'gm';          // GM punya akun sendiri (setara Master), dibedakan dari akun Master nomor HP
+  else if (x.master === true || email.split('@')[0] === MASTER_PHONE) id = 'master';
   else if (kw.exists && kw.data().peran && daftar[kw.data().peran]) id = kw.data().peran;
   else if (x.hrd === true) id = 'hrd';
   return { uid, peran: id, nama: daftar[id].nama, izin: daftar[id].izin, daftar };
@@ -179,6 +180,41 @@ exports.buatAkunKaryawan = onCall(async (req) => {
   }
   await db.doc('karyawan/' + uid).set({ loginId, punyaAkun: true, akunDibuatPada: admin.firestore.FieldValue.serverTimestamp(), akunDibuatOleh: hrd, wajibGantiPassword: true }, { merge: true });
   return { ok: true, uid, loginId, baru };
+});
+
+// Pisahkan akun Master & GM (permintaan pemilik 30 Nov): akun nomor HP pemilik tetap jadi Master (juga dipakai web forecast,
+// jadi uid-nya TIDAK diubah). Data karyawan yang menempel di akun itu dipindah ke akun baru ber-ID (mis. fadli.ambartama) berperan GM.
+// Password akun baru diketik sendiri oleh pemilik di layar. Sinkron sheet membaca settings/karyawanPindah agar menulis ke dokumen baru.
+exports.pisahkanAkunGM = onCall(async (req) => {
+  const p = await peranPengguna(req);
+  if (p.peran !== 'master') throw new HttpsError('permission-denied', 'Hanya akun Master yang bisa memisahkan akun GM.');
+  const d = req.data || {}, lama = p.uid, loginId = cekLoginId(d.loginId), password = cekPassword(d.password);
+  const kwSnap = await db.doc('karyawan/' + lama).get();
+  if (!kwSnap.exists) throw new HttpsError('failed-precondition', 'Akun Master ini tidak punya data karyawan untuk dipindahkan (mungkin sudah dipisah).');
+  if (await idDipakai(loginId, '')) throw new HttpsError('already-exists', 'ID login "' + loginId + '" sudah dipakai.');
+  const kw = kwSnap.data();
+  const u = await admin.auth().createUser({ email: loginId + ID_DOMAIN, password, displayName: kw.namaLengkap || '' }); const baru = u.uid;
+  const now = admin.firestore.FieldValue.serverTimestamp();
+  // 1. salin dokumen milik karyawan
+  const [hr, wj] = await Promise.all([db.doc('karyawanHR/' + lama).get(), db.doc('karyawanWajah/' + lama).get()]);
+  await db.doc('karyawan/' + baru).set(Object.assign({}, kw, { loginId, punyaAkun: true, peran: 'gm', strukturalLevel: 'gm', wajibGantiPassword: false, akunDibuatPada: now, akunDibuatOleh: lama, dipindahDari: lama }));
+  if (hr.exists) await db.doc('karyawanHR/' + baru).set(Object.assign({}, hr.data(), { strukturalLevel: 'gm' }));
+  if (wj.exists) await db.doc('karyawanWajah/' + baru).set(wj.data());
+  await db.doc('staff/' + baru).set({ master: true, super: true, admin: true, hrd: true, peran: 'gm', name: kw.namaLengkap || '' }, { merge: true });   // setara Master di web (sama dengan aturPeran)
+  // 2. pindahkan catatan yang merujuk karyawanUid lama
+  const kol = ['attendance', 'cuti', 'lembur', 'karyawanNotif', 'payroll', 'wfaLaporan'];
+  let n = 0;
+  for (const c of kol) {
+    const snap = await db.collection(c).where('karyawanUid', '==', lama).get();
+    for (let i = 0; i < snap.docs.length; i += 400) { const b = db.batch(); snap.docs.slice(i, i + 400).forEach((x) => { b.update(x.ref, { karyawanUid: baru }); n++; }); await b.commit(); }
+  }
+  const js = await db.collection('jadwal').where('karyawanUid', '==', lama).get();
+  for (let i = 0; i < js.docs.length; i += 200) { const b = db.batch(); js.docs.slice(i, i + 200).forEach((x) => { const v = x.data(); b.set(db.doc('jadwal/' + baru + '_' + v.tanggal), Object.assign({}, v, { karyawanUid: baru })); b.delete(x.ref); n++; }); await b.commit(); }
+  // 3. hapus dokumen karyawan lama (akun Master tetap ada, hanya tidak lagi tercatat sebagai karyawan) + catat pemindahan untuk sinkron sheet
+  await db.doc('settings/karyawanPindah').set({ ids: { [lama]: baru }, updatedAt: now }, { merge: true });
+  await Promise.all([db.doc('karyawan/' + lama).delete(), db.doc('karyawanHR/' + lama).delete(), wj.exists ? db.doc('karyawanWajah/' + lama).delete() : null]);
+  await db.doc('staff/' + lama).set({ master: true, hrd: true }, { merge: true });
+  return { ok: true, uid: baru, loginId, dipindah: n };
 });
 
 exports.aturAkunKaryawan = onCall(async (req) => {
@@ -394,7 +430,7 @@ async function pengirimChat(req) {
   const p = await peranPengguna(req);
   if (!p.izin.aksesHrd) throw new HttpsError('permission-denied', 'Chat khusus pengguna halaman HRD.');
   const kw = (await db.doc('karyawan/' + p.uid).get()).data() || {}, st = (await db.doc('staff/' + p.uid).get()).data() || {};
-  return Object.assign(p, { namaTampil: kw.namaLengkap || st.name || (req.auth.token && req.auth.token.name) || 'Pengguna' });
+  return Object.assign(p, { namaTampil: kw.namaLengkap || (p.peran === 'master' ? 'Master' : '') || st.name || (req.auth.token && req.auth.token.name) || 'Pengguna' });
 }
 exports.chatKirim = onCall(async (req) => {
   const p = await pengirimChat(req), d = req.data || {};

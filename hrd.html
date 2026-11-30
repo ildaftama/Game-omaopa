@@ -27,7 +27,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=27"></script>
+<script type="module" src="core-hrd.js?v=28"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=1"></script>
 <script>
@@ -235,8 +235,9 @@
     var key=u.uid+'|'+mode; if(key===bootKey) return; bootKey=key;
     document.getElementById('logoutBtn').onclick=async function(){ if(await confirmDialog({title:'Keluar dari HRD?', text:'Kamu perlu memasukkan nomor HP dan PIN lagi untuk masuk.', ok:'Keluar'})){ try{ await O.signOut(); }catch(e){} } };
     state.isMaster=!!isMst; state.izin=null; state.peranNama='';
+    if(mode==='hrd' && isMst){ try{ var pm=await O.peranSaya(); if(pm&&pm.peran){ state.peranId=pm.peran; state.peranNama=pm.nama; } }catch(e){} }
     if(mode==='hrd' && !isMst){ var ps=await O.peranSaya(); if(ps&&ps.izin){ state.izin=ps.izin; state.peranNama=ps.nama; state.peranId=ps.peran; } else state.izin={ aksesHrd:true, lihatKaryawan:true, ubahKaryawan:true, buatAkun:true, verifikasiWajah:true, lihatAbsensi:true, setujuiCuti:true, catatDisiplin:true, kelolaPayroll:true, pengaturan:true }; }
-    if(mode==='hrd'){ showTopbar(true); document.getElementById('roleBadge').textContent=isMst?'MASTER':String(state.peranNama||'HRD').toUpperCase(); var h=(location.hash||'').slice(1); if(TABS.some(function(t){return t.id===h;})) state.tab=h; renderHRDApp();
+    if(mode==='hrd'){ showTopbar(true); document.getElementById('roleBadge').textContent=isMst?(state.peranId==='gm'?'GM':'MASTER'):String(state.peranNama||'HRD').toUpperCase(); var h=(location.hash||'').slice(1); if(TABS.some(function(t){return t.id===h;})) state.tab=h; renderHRDApp();
       if(window.HrdChat) HrdChat.start({ O:O, toast:toast, tabs:TABS.filter(function(t){ return tabTerlihat(t); }), goTab:function(id){ if(TABS.some(function(t){ return t.id===id; })) goTab(id); } }); return; }
     if(mode==='ko'){ showTopbar(true); document.getElementById('roleBadge').textContent='KEPALA OUTLET'; renderOutletApp(scope); return; }
     showTopbar(false); renderDenied();
@@ -1299,7 +1300,8 @@
   var DISC_LOADERS={};
   function renderPengaturan(body,act){
     act.innerHTML='';
-    var aksesHtml=(boleh('aturPeran')?'<div class="label-caps group-title">Akses</div>'+disc('peran','users','Peran & otoritas','Siapa HRD, manajer, dan lainnya, serta apa yang boleh mereka lakukan'):'');
+    var aksesHtml=(boleh('aturPeran')?'<div class="label-caps group-title">Akses</div>'+disc('peran','users','Peran & otoritas','Siapa HRD, manajer, dan lainnya, serta apa yang boleh mereka lakukan'):'')
+      +(state.isMaster&&state.peranId!=='gm'?disc('akungm','users','Pisahkan akun Master & GM','Master masuk dengan nomor HP, GM masuk dengan ID sendiri'):'');
     if(!boleh('pengaturan')){ body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml+'</div><div></div></div>';
       body.querySelectorAll('details.disc').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open && !dt.dataset.loaded){ dt.dataset.loaded='1'; var fn=DISC_LOADERS[dt.getAttribute('data-disc')]; if(fn) fn(document.getElementById('d-'+dt.getAttribute('data-disc'))); } }); }); return; }
     body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml
@@ -1408,6 +1410,20 @@
   }
 
   // Pengaturan › Peran & otoritas: ringkasan per peran → anggota → (Master) ubah otoritas
+  // ---------- Pengaturan › Pisahkan akun Master & GM (khusus Master) ----------
+  DISC_LOADERS.akungm=function(box){
+    box.innerHTML='<p class="hint" style="margin:0 0 10px">Akun nomor HP ini tetap menjadi <b>Master</b> (tetap dipakai juga di web forecast). Data karyawan <b>Fadli Ambartama</b> — absen, jadwal, wajah, cuti — dipindah ke akun baru berperan <b>GM</b> yang masuk dengan ID di bawah. Setelah ini Master tidak lagi tercatat sebagai karyawan.</p>'
+      +'<label>ID login GM</label><input id="gmId" value="fadli.ambartama" autocomplete="off">'
+      +'<label>Password GM</label><input id="gmPw" type="password" autocomplete="new-password" placeholder="min. 8 karakter, huruf & angka">'
+      +'<label>Ulangi password</label><input id="gmPw2" type="password" autocomplete="new-password">'
+      +'<div class="alert bad" id="gmMsg"></div><div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn primary" id="gmOk">Pisahkan akun</button></div>';
+    box.querySelector('#gmOk').onclick=async function(){ var id=box.querySelector('#gmId').value.trim(), pw=box.querySelector('#gmPw').value, msg=box.querySelector('#gmMsg'); msg.textContent='';
+      if(pw!==box.querySelector('#gmPw2').value){ msg.textContent='Password tidak sama.'; return; }
+      if(!(await confirmDialog({ title:'Pisahkan akun Master & GM?', text:'Data karyawan dipindah ke akun GM "'+id+'". Langkah ini tidak bisa dibatalkan dari web.', ok:'Pisahkan' }))) return;
+      var b=this; b.disabled=true; b.textContent='Memproses…';
+      try{ var r=await O.pisahkanAkunGM(id,pw); box.innerHTML='<div class="alert ok" style="display:block">Selesai. GM sekarang masuk dengan ID <b>'+esc(r.loginId)+'</b> (di halaman HRD maupun /tim). '+r.dipindah+' catatan ikut dipindah. Akun nomor HP ini tetap Master.</div>'; toast('Akun Master & GM sudah dipisah.'); state.all=null; }
+      catch(e){ msg.textContent=errMsg(e); b.disabled=false; b.textContent='Pisahkan akun'; } };
+  };
   DISC_LOADERS.peran=async function(box){
     box.innerHTML=skRows(3);
     var data, all;
