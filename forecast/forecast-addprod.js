@@ -62,36 +62,70 @@ window.ForecastAddProd=(()=>{
  // HPP - margin pabrik (= biaya pabrik). Sisa yang dijual besok menggantikan pesanan besok, jadi tidak
  // menambah margin pabrik maupun rugi.
  const marg=(x,n)=>{const g=n<x.ge.length?x.ge[n]:0;return (x.margin+x.fm)*g-x.carryCo*(1-g);};
- function candidates(c,cf){
-  const F=window.ForecastStock,d=F.today(),now=c.now,start=Math.max(now,cf.ovenFree),ready=start+cf.cycle;
-  const base={cf,now,start,ready,cands:[],pressure:[]};
-  if(ready+LOAD>=LAST_USEFUL)return {...base,late:true};
+ // Owner 2026-11-30: Chiffon diproduksi siang untuk hari berikutnya, jadi pabrik biasanya MENYIMPAN stok Chiffon.
+ // Forecaster mengisi stok itu manual (disimpan sebagai catatan khusus di forecastTransfer: from 'pabrik', to
+ // 'stok-chiffon'). Tanpa isian, saran hanya untuk produk utama (Ogura, Malmil, Mini). Setelah diisi, Chiffon
+ // disarankan DIKIRIM DARI STOK (tanpa oven, tanpa pembulatan angkatan, berangkat ±15 menit lagi).
+ // Waktu: forecaster mengabari tim produksi -> produksi baru mulai ±15 menit kemudian -> siap +siklus.
+ const CHIFFON=new Set([7,8,9,11,12]),INFO_DELAY=.25,STOCK_PREP=.25,STOCK_EMPTY='99';
+ // Owner 2026-11-30: Chiffon produksi SIANG ini dibagi ke outlet MALAM ini (untuk dijual besok); jumlahnya ada di
+ // rencana produksi forecaster untuk tanggal besok. Yang bebas dipakai siang ini = kelebihan pembulatan angkatan
+ // (diproduksi - kebutuhan pembagian malam). Pembulatan dihitung otomatis (pilihan naik/turun & pengurangan
+ // Chiffon yang diubah forecaster di Buat forecast tidak ikut). Isian manual forecaster selalu didahulukan.
+ const P2L={7:7,8:8,9:9,10:11,11:12};
+ function chiffonFromPlan(d){
+  const tom=new Date(Date.parse(d+'T00:00:00Z')+864e5).toISOString().slice(0,10),C=window.ForecastPlanCloud,PD=window.ForecastProduction;if(!C||!PD)return null;
+  const recs=(C.allRecords||C.records||[]).filter(r=>!r.deleted&&r.date===tom&&r.outlet!=='pabrik'&&r.plan),best=new Map();
+  for(const r of recs){const o=best.get(r.outlet);if(!o||(r.revision||0)>(o.revision||0))best.set(r.outlet,r);}
+  if(best.size<10)return null;
+  const outs=[...best.values()].map(r=>({id:r.outlet,regular:(r.plan.regular||[]).map(v=>+v||0),orders:(r.plan.orders||[]).map(v=>+v||0),boxMini:0}));
+  let fac=null;try{fac=window.ForecastTopdown?.factoryOrders?.(tom)?.qty||null;}catch{}
+  const rows=PD.plan(outs,fac).rows,items={},made={},need={};
+  for(const [pp,l] of Object.entries(P2L)){const r=rows.find(x=>x.p===+pp);if(!r)continue;made[l]=r.target;need[l]=r.total;items[l]=Math.max(0,r.target-r.total);}
+  return {items,made,need,n:best.size,date:tom,src:'plan'};
+ }
+ function chiffonStock(d){
+  const L=window.ForecastTransferLog?.stock?.()||[];let best=null;
+  for(const t of L)if(t.date===d&&(!best||(t.at?.toMillis?.()??0)>(best.at?.toMillis?.()??0)))best=t;
+  if(!best)return chiffonFromPlan(d);const items={};for(const [k,q] of Object.entries(best.items||{}))if(k!==STOCK_EMPTY&&CHIFFON.has(+k))items[+k]=+q||0;
+  return {items,name:best.name||'',time:best.time||'',id:best.id,src:'manual',plan:chiffonFromPlan(d)};
+ }
+ function candidates(c,cf,delay=0){
+  const F=window.ForecastStock,d=F.today(),now=c.now,start=Math.max(now+INFO_DELAY+delay,cf.ovenFree),ready=start+cf.cycle,readyStock=now+STOCK_PREP;
+  const stock=null,late=ready+LOAD>=LAST_USEFUL;
+  const base={cf,now,start,ready,readyStock,stock,late,cands:[],pressure:[]};
+  if(late)return base;
   const T=F.transfers(c),tin=new Map();for(const t of T.trips||[])for(const x of t.items){const k=t.to+'|'+x.lab;tin.set(k,(tin.get(k)||0)+x.qty);}
   const r=rng(hash(d+'|'+(c.lastH??'')+'|'+Math.round(start*4))),common=Array.from({length:N},()=>Math.exp(COMMON*gauss(r)-COMMON*COMMON/2));
   const hpp=window.ForecastProducts?.hpp?.()||[],carry=carryRates(d),byId=new Map(c.outlets.map(o=>[o.id,o])),tc=F.tfCfg?.();
   for(const route of Object.values(cf.routes)){
-   let dem=0,stock=0;
-   for(const id of route.ids){const o=byId.get(id);if(!o)continue;const arr=arrival(route,id,ready);
+   let dem=0,stk=0;
+   for(const id of route.ids){const o=byId.get(id);if(!o)continue;
     for(const it of o.items){const u=UNIT.get(it.lab);if(!u||!it.demand||it.st==='baru'||it.st==='na')continue;
-     dem+=it.demand;stock+=it.sell;
-     // Owner 2026-11-30: patokan = harga jual POLOS (tanpa topping) x margin per produk (Pengaturan > Operasional).
+     dem+=it.demand;stk+=it.sell;
+     // Stok Chiffon: 'stock' = kirim sekarang (perjalanan sendiri), 'stockp' = ikut mobil produksi (tanpa ongkir tambahan).
+     // Owner 2026-11-30: Chiffon TIDAK ikut tambah produksi; kekurangannya hanya diberitahukan (ambil dari stok pabrik).
+     const srcs=CHIFFON.has(it.lab)?['stock']:(late?[]:['prod']);
+     for(const src of srcs){
+     const arr=arrival(route,id,src==='stock'?readyStock:ready);
+     // Patokan = harga jual POLOS (tanpa topping); margin dari Daftar harga & HPP (Pengaturan > Operasional).
      const pr=tc?.priceOf?.(it.lab,id),plain=pr?pr.end:tc?tc.plainOf(it.lab,id):it.price,um=pr?pr.outletMargin:tc?tc.unitMargin(it.lab,id):0;
      if(arr>=LAST_USEFUL||!(plain>0)||!(um>0))continue;
      const p=F.profile?.(id,it.lab,d);if(!p)continue;
      const cn=F.cum(p,now),ca=F.cum(p,arr),tf=tin.get(id+'|'+it.lab)||0,left=Math.max(0,it.left)+tf;
-     // Owner: tambah produksi hanya bila PENJUALAN MELEBIHI ESTIMASI. Bukti dari laju hari ini: sudah habis,
-     // atau dengan laju sejauh ini (minimal 12% porsi harian sudah lewat) stok jual hari ini habis sebelum tutup.
+     // Hanya bila PENJUALAN MELEBIHI ESTIMASI: sudah habis, atau laju sejauh ini (>=12% porsi harian lewat)
+     // menghabiskan stok jual hari ini sebelum tutup.
      const pace=cn>0?it.sold/cn:0;if(!(it.st==='habis'||(cn>=MIN_SHARE&&pace>it.sell)))continue;
      const preM=it.demand*Math.max(0,ca-cn),postM=it.demand*(1-ca);if(postM<.3)continue;
      const sg=SIG[u[1]],un=new Int16Array(N);let mean=0,mx=0;
      for(let s=0;s<N;s++){const m=common[s]*Math.exp(sg*gauss(r)-sg*sg/2),pre=pois(r,preM*m),post=pois(r,postM*m),v=Math.max(0,post-Math.max(0,left-pre));un[s]=v;mean+=v;if(v>mx)mx=v;}
      mean/=N;if(mean<.5)continue;
      const cnt=new Array(mx+2).fill(0);for(let s=0;s<N;s++)cnt[un[s]]++;const ge=new Array(mx+2).fill(0);let acc=0;for(let n=mx+1;n>=0;n--){acc+=cnt[n]||0;ge[n]=acc/N;}
-     // Daftar harga: h = harga pabrik ke outlet (yang dibayar outlet), fmv = margin pabrik per kue, cost0 = HPP pabrik.
      const h=pr?pr.outlet:u[2].reduce((s,i)=>s+(hpp[i]||0),0)/u[2].length,fmv=pr?pr.factoryMargin:h*cf.factoryMargin/100;
-     base.cands.push({id,lab:it.lab,fam:u[1],route:route.name,arr,un,ge,mean,mx,price:plain,hpp:h,margin:um,carry:h*carry(u[1]),wr:carry(u[1]),fm:fmv,carryCo:(h-fmv)*carry(u[1]),it,left,tf,soldOut:it.st==='habis'?it.at:it.st==='kurang'?it.at:null});
+     base.cands.push({id,lab:it.lab,fam:u[1],src,route:route.name,arr,un,ge,mean,mx,price:plain,hpp:h,margin:um,carry:h*carry(u[1]),wr:carry(u[1]),fm:fmv,carryCo:(h-fmv)*carry(u[1]),it,left,tf,soldOut:it.st==='habis'?it.at:it.st==='kurang'?it.at:null});
+     }
     }}
-   if(dem>0)base.pressure.push({route:route.name,dem,stock});
+   if(dem>0)base.pressure.push({route:route.name,dem,stock:stk});
   }
   return base;
  }
@@ -101,85 +135,168 @@ window.ForecastAddProd=(()=>{
   for(let n=0;n<limit;n++){let bi=0,bv=-Infinity;for(let i=0;i<cs.length;i++){const v=marg(cs[i],q[i]+1);if(v>bv){bv=v;bi=i;}}q[bi]++;pick.push(bi);prefix.push(prefix[n]+bv);}
   return {pick,prefix};
  }
- function buildAlloc(units,cands){
+ function buildAlloc(units){
   const out=[];for(const u of units){if(!u.k)continue;const q=new Map();for(let n=0;n<u.k*u.size;n++){const x=u.cs[u.seq.pick[n]];q.set(x,(q.get(x)||0)+1);}for(const [x,v] of q)out.push({x,q:v});}
   return out;
  }
+ // Ongkir dihitung per perjalanan: rute x jenis (kiriman stok Chiffon berangkat sekarang, produksi berangkat saat siap).
  function evaluate(alloc,cf){
-  const used=new Set(alloc.map(a=>a.x.route)),cost=[...used].reduce((s,rn)=>s+cf.routes[rn].cost,0),outl=new Float64Array(N);let sold=0,left=0,rev=0,hppAll=0,waste=0,fac=0,wasteRp=0;
+  const trips=new Set(alloc.map(a=>a.x.route+'|'+(a.x.src==='stockp'?'prod':a.x.src))),cost=[...trips].reduce((s,k)=>s+cf.routes[k.split('|')[0]].cost,0),outl=new Float64Array(N);let sold=0,left=0,rev=0,hppAll=0,waste=0,fac=0,wasteRp=0;
   const facS=new Float64Array(N);
   for(const {x,q} of alloc){hppAll+=q*x.hpp;for(let s=0;s<N;s++){const u=Math.min(q,x.un[s]);facS[s]+=x.fm*u+x.fm*x.wr*(q-u);outl[s]+=x.margin*u-x.carry*(q-u);sold+=u;left+=q-u;rev+=u*x.price;wasteRp+=x.carry*(q-u);if(x.fam==='malmil')waste+=q-u;}}
   for(let s=0;s<N;s++)fac+=facS[s];fac/=N;
   let ev=0,win=0,oev=0,owin=0;const prof=outl.map((v,s)=>v+facS[s]-cost);for(let s=0;s<N;s++){ev+=prof[s];if(prof[s]>0)win++;oev+=outl[s];if(outl[s]>0)owin++;}
   const sorted=[...prof].sort((a,b)=>a-b),os=[...outl].sort((a,b)=>a-b);
-  return {ev:ev/N,p:win/N*100,p10:sorted[Math.floor(N*.1)],sold:sold/N,left:left/N,rev:rev/N,hpp:hppAll,cost,used:[...used],waste:waste/N,factory:fac,outlet:oev/N,outletP:owin/N*100,outletP10:os[Math.floor(N*.1)],wasteRp:wasteRp/N};
+  return {ev:ev/N,p:win/N*100,p10:sorted[Math.floor(N*.1)],sold:sold/N,left:left/N,rev:rev/N,hpp:hppAll,cost,used:[...new Set(alloc.map(a=>a.x.route))],trips:[...trips],waste:waste/N,factory:fac,outlet:oev/N,outletP:owin/N*100,outletP10:os[Math.floor(N*.1)],wasteRp:wasteRp/N};
  }
+ const passes=(e,cf)=>{const ls=e.sold+e.left>0?e.left/(e.sold+e.left)*100:0;return {ok:e.ev>0&&e.p>=cf.minProb&&e.outlet>=0&&e.outletP>=cf.minProb&&ls<=cf.maxLeft,ls};};
  const memo=new WeakMap();
  function plan(c){
   if(memo.has(c))return memo.get(c);const r=plan0(c);memo.set(c,r);return r;
  }
- function plan0(c){
-  const cf=cfg(),base=candidates(c,cf);
-  if(base.late||!base.cands.length)return base;
-  const sizes=window.ForecastProduction?.sizes?.()||{ogura:18,malmil:36,mini:90,chiffon:12,lite:12};
-  const routes=[...new Set(base.cands.map(x=>x.route))],labs=[...new Set(base.cands.map(x=>x.lab))];
-  let best=null,bestAny=null,tried=0;
+ // Tahap 1: rencana PRODUKSI terbaik (angkatan utuh, kapasitas oven). Tahap 2: stok Chiffon ditambahkan di atasnya --
+ // di rute yang dilewati mobil produksi ikut tanpa ongkir tambahan; di rute lain dikirim sendiri hanya bila nilainya
+ // melebihi ongkir. Semua syarat aman (peluang untung total & outlet, batas sisa) tetap dicek.
+ function searchProd(base,cf){
+  const sizes=window.ForecastProduction?.sizes?.()||{ogura:18,malmil:36,mini:90,chiffon:12,lite:24};
+  const usable=base.cands.filter(x=>x.src==='prod'),routes=[...new Set(usable.map(x=>x.route))],labs=[...new Set(usable.map(x=>x.lab))];
+  let best=null,bestAny=null;
   for(let mask=1;mask<1<<routes.length;mask++){
    const sub=routes.filter((_,i)=>mask>>i&1);
-   const units=labs.map(lab=>{const cs=base.cands.filter(x=>x.lab===lab&&sub.includes(x.route));if(!cs.length)return null;const size=sizes[UNIT.get(lab)[1]]||12,seq=sequence(cs,size,cf.cap);let k=0,bv=0;for(let j=1;j*size<=seq.pick.length;j++){const v=seq.prefix[j*size];if(v>bv){bv=v;k=j;}}return {lab,size,cs,seq,k};}).filter(Boolean);
+   const units=labs.map(lab=>{const cs=usable.filter(x=>x.lab===lab&&sub.includes(x.route));if(!cs.length)return null;const size=sizes[UNIT.get(lab)[1]]||12,seq=sequence(cs,size,cf.cap);
+    let k=0,bv=0;for(let j=1;j*size<=seq.pick.length;j++){const v=seq.prefix[j*size];if(v>bv){bv=v;k=j;}}return {lab,src:'prod',size,cs,seq,k};}).filter(Boolean);
    const val=u=>j=>u.seq.prefix[j*u.size]-u.seq.prefix[(j-1)*u.size];
    while(units.reduce((s,u)=>s+u.k,0)>cf.cap){let w=null,wv=Infinity;for(const u of units)if(u.k){const v=val(u)(u.k);if(v<wv){wv=v;w=u;}}w.k--;}
-   // Rangkaian rencana: penuh, lalu dikurangi satu angkatan termurah per langkah.
    for(;;){
-    const alloc=buildAlloc(units,base.cands);if(!alloc.length)break;
-    if(alloc.every(a=>sub.includes(a.x.route))&&new Set(alloc.map(a=>a.x.route)).size===sub.length){
-     const e=evaluate(alloc,cf);tried++;const pl={units:units.filter(u=>u.k).map(u=>({lab:u.lab,k:u.k,size:u.size})),alloc,e};
+    const alloc=buildAlloc(units);if(!alloc.length)break;
+    if(new Set(alloc.map(a=>a.x.route)).size===sub.length){
+     const e=evaluate(alloc,cf),pl={alloc,e},chk=passes(e,cf);pl.leftShare=chk.ls;
      if(!bestAny||e.ev>bestAny.e.ev)bestAny=pl;
-     // Owner: risiko terbesar di outlet -> outlet juga harus diperkirakan untung, bukan hanya total.
-     const leftShare=e.sold+e.left>0?e.left/(e.sold+e.left)*100:0;pl.leftShare=leftShare;
-     if(e.ev>0&&e.p>=cf.minProb&&e.outlet>=0&&e.outletP>=cf.minProb&&leftShare<=cf.maxLeft&&(!best||e.ev>best.e.ev))best=pl;
+     if(chk.ok&&(!best||e.ev>best.e.ev))best=pl;
     }
     let w=null,wv=Infinity;for(const u of units)if(u.k){const v=val(u)(u.k);if(v<wv){wv=v;w=u;}}if(!w)break;w.k--;
    }
   }
-  return {...base,best,bestAny,tried};
+  return {best,bestAny};
+ }
+ function addStock(base,cf,plan){
+  const alloc=plan?plan.alloc.slice():[],prodRoutes=new Set(alloc.map(a=>a.x.route));
+  const qty={...(base.stock?.items||{})},cs=base.cands.filter(x=>(x.src==='stockp'&&prodRoutes.has(x.route))||(x.src==='stock'&&!prodRoutes.has(x.route)));
+  if(!cs.length||!Object.values(qty).some(v=>v>0))return plan;
+  const q=new Map(cs.map(x=>[x,0])),picks=[];
+  for(;;){let bx=null,bv=0;for(const x of cs){if(!(qty[x.lab]>0))continue;const v=marg(x,q.get(x)+1);if(v>bv){bv=v;bx=x;}}if(!bx)break;q.set(bx,q.get(bx)+1);qty[bx.lab]--;picks.push([bx,bv]);}
+  // Rute tanpa mobil produksi: hanya bila nilai kiriman stok melebihi ongkir rute itu.
+  for(const rn of new Set(picks.filter(([x])=>x.src==='stock').map(([x])=>x.route))){const v=picks.filter(([x])=>x.src==='stock'&&x.route===rn).reduce((s,[,v])=>s+v,0);if(v<=cf.routes[rn].cost)for(let i=picks.length-1;i>=0;i--)if(picks[i][0].src==='stock'&&picks[i][0].route===rn)picks.splice(i,1);}
+  // Kurangi kue stok dengan nilai terkecil sampai semua syarat aman terpenuhi.
+  picks.sort((a,b)=>b[1]-a[1]);
+  for(let n=picks.length;n>0;n--){const m=new Map();for(const [x] of picks.slice(0,n))m.set(x,(m.get(x)||0)+1);const al=alloc.concat([...m].map(([x,qq])=>({x,q:qq})));const e=evaluate(al,cf),chk=passes(e,cf);
+   if(chk.ok&&(!plan||e.ev>plan.e.ev))return {alloc:al,e,leftShare:chk.ls};}
+  return plan;
+ }
+ function unitsOf(alloc){const sizes=window.ForecastProduction?.sizes?.()||{},m=new Map();
+  for(const a of alloc){const k=a.x.lab+'|'+a.x.src,u=m.get(k)||{lab:a.x.lab,src:a.x.src,pcs:0};u.pcs+=a.q;m.set(k,u);}
+  return [...m.values()].map(u=>u.src==='prod'?{lab:u.lab,src:'prod',size:sizes[UNIT.get(u.lab)[1]]||12,k:Math.round(u.pcs/(sizes[UNIT.get(u.lab)[1]]||12))}:{lab:u.lab,src:u.src,size:1,k:u.pcs});}
+ function search(base,cf){
+  const {best:pb,bestAny}=searchProd(base,cf),best=pb;
+  if(best)best.units=unitsOf(best.alloc);if(bestAny)bestAny.units=unitsOf(bestAny.alloc);
+  return {best,bestAny};
+ }
+ // Batas paling lambat mengabari tim produksi: geser jam mulai per 15 menit sampai rencana yang sama tidak lolos lagi.
+ function deadline(c,cf,base,best){
+  if(!best||!best.alloc.some(a=>a.x.src==='prod'||a.x.src==='stockp'))return null;
+  let lastOk=base.start;
+  for(let step=1;step<=16;step++){const delay=step*.25,b2=candidates(c,cf,delay);if(b2.late)break;
+   const map=new Map(b2.cands.map(x=>[x.id+'|'+x.lab+'|'+x.src,x])),alloc=[];let miss=false;
+   for(const a of best.alloc){const x=a.x.src==='stock'?a.x:map.get(a.x.id+'|'+a.x.lab+'|'+a.x.src);if(!x){miss=true;break;}alloc.push({x,q:a.q});}
+   if(miss||!passes(evaluate(alloc,cf),cf).ok)break;lastOk=b2.start;}
+  return lastOk-INFO_DELAY;
+ }
+ function plan0(c){
+  const cf=cfg(),base=candidates(c,cf);
+  if(base.late||!base.cands.length)return base;
+  const {best,bestAny}=search(base,cf);
+  return {...base,best,bestAny,infoBy:deadline(c,cf,base,best)};
  }
  // ---------- Tampilan ----------
  const F=()=>window.ForecastStock;
  const lab=l=>F()?.LABELS?.[l]||String(l),name=id=>F()?.name?.(id)||id;
- let last=null;
- function waText(r){const b=r.best;if(!b)return '';const L=[`Tambah produksi ${hm(r.start)} (siap ±${hm(r.ready)}):`];
-  for(const u of b.units)L.push(`- ${lab(u.lab)}: ${u.k} angkatan (${nf(u.k*u.size)} pcs)`);
+ let last=null,stockForm=false,stockMsg='';
+ const byProduct=(alloc,src)=>{const m=new Map();for(const a of alloc.filter(a=>a.x.src===src)){const k=a.x.lab;if(!m.has(k))m.set(k,new Map());const r=m.get(k);r.set(a.x.route,(r.get(a.x.route)||0)+a.q);}return m;};
+ function waText(r){const b=r.best;if(!b)return '';const L=[];
+  const prod=b.units.filter(u=>u.src==='prod'),stk=b.units.filter(u=>u.src==='stock'||u.src==='stockp');
+  if(prod.length){L.push(`TAMBAH PRODUKSI (kabari tim produksi paling lambat ${hm(r.infoBy??r.now)}; produksi mulai ±${hm(r.start)}, siap ±${hm(r.ready)}):`);for(const u of prod)L.push(`- ${lab(u.lab)}: ${u.k} angkatan = ${nf(u.k*u.size)} pcs`);L.push(`Total ${nf(prod.reduce((s,u)=>s+u.k,0))} angkatan = ${nf(prod.reduce((s,u)=>s+u.k*u.size,0))} pcs`);}
+  if(stk.length){if(L.length)L.push('');L.push('KIRIM DARI STOK CHIFFON PABRIK:');for(const u of stk)L.push(`- ${lab(u.lab)}: ${nf(u.k)} pcs (${u.src==='stock'?`berangkat ±${hm(r.readyStock)}`:'ikut mobil produksi'})`);}
   for(const rn of b.e.used){const rows=b.alloc.filter(a=>a.x.route===rn).sort((a,b)=>a.x.arr-b.x.arr),ids=[...new Set(rows.map(a=>a.x.id))];
-   L.push('',`${rn} (tiba ±${hm(Math.min(...rows.map(a=>a.x.arr)))}–${hm(Math.max(...rows.map(a=>a.x.arr)))}):`);
-   for(const id of ids)L.push(`${name(id)}: ${rows.filter(a=>a.x.id===id).map(a=>`${lab(a.x.lab)} ${a.q}`).join(', ')}`);}
+   L.push('',`${rn}:`);for(const id of ids)L.push(`${name(id)}: ${rows.filter(a=>a.x.id===id).map(a=>`${lab(a.x.lab)} ${a.q}${a.x.src!=='prod'?' (stok)':''}`).join(', ')} · tiba ±${hm(rows.find(a=>a.x.id===id).x.arr)}`);}
   return L.join('\n');}
+ // Warna per kue supaya mudah dibaca (owner 2026-11-30).
+ const chip=(l,q,extra='')=>`<span class="ap-chip k${l}"${extra}>${esc(lab(l))}${q!=null?` <b>${nf(q)}</b>`:''}</span>`;
+ function chiffonNote(r,ids){
+  const xs=(r.cands||[]).filter(x=>x.src==='stock'&&(!ids||ids.has(x.id))&&x.mean>=1).sort((a,b)=>b.mean-a.mean);if(!xs.length)return '';
+  const S=window.ForecastStock,groups=S.areaGroups(xs,x=>x.id);
+  return `<div class="ap-stock warn"><b>Chiffon kurang di ${nf(new Set(xs.map(x=>x.id)).size)} outlet · ±${nf(xs.reduce((s,x)=>s+x.mean,0))} pcs</b><span>Chiffon tidak ikut tambah produksi. Ambil dari stok Chiffon yang ada di pabrik (atau transfer antar-outlet bila ada yang lebih).</span><div class="ap-chiff">${groups.map(g=>`<div><em>${esc(g.title)}</em>${g.items.map(x=>`<span class="ap-chiff-o">${esc(name(x.id))} ${chip(x.lab,Math.round(x.mean))}</span>`).join('')}</div>`).join('')}</div></div>`;
+ }
+ function stockBox(r){
+  const s=r.stock,can=window.ForecastTransferAPI?.canWrite?.(),labs=[...CHIFFON],pl=s?.src==='plan'?s:s?.plan;
+  if(stockForm&&can)return `<form class="ap-stock" data-ap-stockform><b>Stok Chiffon di pabrik yang boleh dipakai siang ini</b><span>Isi pcs yang boleh dikirim hari ini (0 bila tidak ada).${pl?' Angka awal = kelebihan pembulatan angkatan di rencana produksi besok.':''}</span><div class="ap-stock-grid">${labs.map(l=>`<label>${esc(lab(l))}<input type="number" min="0" max="500" step="1" name="l${l}" value="${s?.items?.[l]??''}" placeholder="0"></label>`).join('')}</div><div class="ap-stock-act"><button type="submit" class="st-copy st-rec">Simpan stok</button><button type="button" class="st-copy" data-ap-stockcancel>Batal</button>${stockMsg?`<em>${esc(stockMsg)}</em>`:''}</div></form>`;
+  if(!s)return `<div class="ap-stock warn"><b>Stok Chiffon di pabrik belum diketahui</b><span>Rencana produksi untuk besok belum tersimpan (minimal 10 outlet). Saran di bawah hanya untuk produk utama (Ogura, Malmil, Mini). Isi stok Chiffon manual supaya Chiffon ikut dihitung.</span>${can?'<button type="button" class="st-copy st-rec" data-ap-stockedit>Isi stok Chiffon</button>':''}</div>`;
+  const list=labs.filter(l=>s.items[l]>0).map(l=>`${esc(lab(l))} ${nf(s.items[l])}`).join(' · ')||'tidak ada yang bebas (0 pcs)';
+  const detail=pl?`<small class="ap-stock-src">Dari rencana produksi untuk besok (${nf(pl.n)} outlet tersimpan): ${labs.filter(l=>pl.made[l]).map(l=>`${esc(lab(l))} diproduksi ${nf(pl.made[l])}, untuk pembagian malam ${nf(pl.need[l])}`).join(' · ')||'tidak ada Chiffon'}.</small>`:'';
+  return `<div class="ap-stock"><b>Stok Chiffon pabrik yang boleh dipakai siang ini</b><span>${list} · ${s.src==='manual'?`diisi manual ${esc(s.name||'')}${s.time?` ${esc(s.time.replace(':','.'))}`:''}`:'otomatis = kelebihan pembulatan angkatan'}</span>${can?`<button type="button" class="st-copy" data-ap-stockedit>${s.src==='manual'?'Ubah':'Ubah manual'}</button>`:''}${detail}</div>`;
+ }
+ function prodTable(b,src,cf){
+  const inS=x=>src==='stock'?(x==='stock'||x==='stockp'):x===src;
+  const m=new Map();for(const a of b.alloc.filter(a=>inS(a.x.src))){if(!m.has(a.x.lab))m.set(a.x.lab,new Map());const r=m.get(a.x.lab);r.set(a.x.route,(r.get(a.x.route)||0)+a.q);}
+  const us0=b.units.filter(u=>inS(u.src));if(!us0.length)return '';
+  const us=src==='stock'?[...new Set(us0.map(u=>u.lab))].map(l=>{const xs=us0.filter(u=>u.lab===l);return {lab:l,k:xs.reduce((s,u)=>s+u.k,0),size:1,when:[...new Set(xs.map(u=>u.src==='stock'?'sekarang':'ikut mobil produksi'))].join(' + ')};}):us0;
+  const routes=[...new Set(b.alloc.filter(a=>inS(a.x.src)).map(a=>a.x.route))];
+  return `<table class="ap-table ap-prod"><thead><tr><th>Produk</th>${src==='prod'?'<th>Angkatan</th>':''}<th>Jumlah</th>${src==='stock'?'<th>Berangkat</th>':''}${routes.map(rn=>`<th>${esc(rn)}</th>`).join('')}</tr></thead><tbody>${us.map(u=>`<tr><td>${chip(u.lab)}</td>${src==='prod'?`<td><b>${nf(u.k)}</b> × ${nf(u.size)} pcs</td>`:''}<td>${nf(u.k*u.size)} pcs</td>${src==='stock'?`<td>${esc(u.when)}</td>`:''}${routes.map(rn=>`<td>${nf(m.get(u.lab)?.get(rn)||0)||'—'}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+ }
  function view(c,ids){
   const r=plan(c);last=r;const cf=r.cf;
-  const timing=`Oven dipakai mulai <b>${hm(r.start)}</b>${r.start>r.now+.01?` (produksi pagi selesai ±${hm(cf.ovenFree)})`:''}, kue siap kirim <b>±${hm(r.ready)}</b>.`;
-  const foot=`<p class="wl-foot">Saran dihitung ulang tiap tarikan data (15 menit) dari laju jual hari ini per outlet × produk dan pola jam outlet itu sendiri. Hanya outlet × produk yang <b>penjualannya melebihi stok hari ini</b>: sudah habis, atau laju jual sejauh ini akan menghabiskan stok sebelum tutup (dinilai setelah minimal ±12% porsi harian lewat, jadi pagi-pagi saran belum muncul). Kekurangan = permintaan <b>setelah kue tiba</b> yang tidak tertutup sisa stok dan transfer yang disarankan (transfer dianggap jalan dulu karena lebih murah). Untung pabrik = harga pabrik ke outlet − HPP pabrik (Daftar harga & HPP) untuk kue tambahan yang laku atau terbuang − ongkos kirim (kue sisa yang dijual besok menggantikan pesanan outlet besok, jadi tidak menambah margin pabrik). Untung outlet = (harga end user polos − harga ke outlet) × perkiraan laku − rugi kue sisa (harga ke outlet); inilah risikonya. Saran keluar bila total untung, peluang untung total memenuhi ambang, dan outlet juga diperkirakan tidak rugi. Sisa Malmil dihitung waste; sisa produk lain dijual besok, biayanya HPP × porsi sisa kemarin yang biasanya akhirnya dibuang. Risiko memakai simulasi ${N} kemungkinan (penjualan sore bisa melambat atau naik bersamaan di semua outlet); saran hanya muncul bila peluang untung ≥ ${nf(cf.minProb)}%. Siklus ${String(cf.cycle).replace('.',',')} jam, maksimal ${nf(cf.cap)} angkatan; penuh-tidaknya oven tetap diputuskan forecaster. Ongkos & waktu tempuh per rute diatur di Pengaturan › Produk.</p>`;
+  const timing=`Kalau dikabari sekarang (${hm(r.now)}), produksi mulai <b>±${hm(r.start)}</b>${r.start>r.now+INFO_DELAY+.01?` (oven bebas ±${hm(cf.ovenFree)})`:' (±15 menit setelah dikabari)'}, kue siap <b>±${hm(r.ready)}</b>.`;
+  const foot=`<p class="wl-foot">Saran dihitung ulang tiap tarikan data (15 menit) dari laju jual hari ini per outlet × produk dan pola jam outlet itu sendiri. Hanya outlet × produk yang <b>penjualannya melebihi stok hari ini</b>. Kekurangan = permintaan <b>setelah kue tiba</b> yang tidak tertutup sisa stok dan transfer yang disarankan. Produksi dihitung dari <b>produksi mulai</b> (±15 menit setelah tim produksi dikabari), dalam angkatan utuh sesuai Pengaturan; <b>batas paling lambat mengabari</b> = jam terakhir rencana yang sama masih lolos semua syarat. Chiffon tidak diproduksi siang (produksi siang untuk besok): bila stok Chiffon pabrik diisi, Chiffon disarankan dikirim dari stok tanpa oven. Untung pabrik = harga ke outlet − HPP pabrik untuk kue yang laku/terbuang − ongkir per perjalanan; untung outlet = (harga end user polos − harga ke outlet) × perkiraan laku − rugi kue sisa. Saran keluar bila total untung, peluang untung total <b>dan</b> outlet ≥ ${nf(cf.minProb)}%, dan perkiraan sisa ≤ ${nf(cf.maxLeft)}%. Simulasi ${N} kemungkinan. Angka-angka diatur di Pengaturan › Operasional.</p>`;
   const press=r.pressure?.length?`<div class="ap-press">${r.pressure.map(p=>{const d=p.stock>0?(p.dem/p.stock-1)*100:0;return `<span class="${d>5?'up':d<-5?'down':''}"><b>${esc(p.route)}</b> perkiraan laku ${nf(p.dem)} pcs vs stok ${nf(p.stock)} pcs <em>${d>=0?'+':''}${nf(d)}%</em></span>`;}).join('')}</div>`:'';
-  if(r.late)return `<div class="st-empty"><b>Sudah terlalu sore untuk tambah produksi.</b><span>Produksi mulai ${hm(r.start)} baru siap ±${hm(r.ready)}; kue tidak sempat terjual sebelum tutup. ${timing}</span></div>${foot}`;
-  const rows=(r.cands||[]).filter(x=>!ids||ids.has(x.id)).sort((a,b)=>b.mean*b.margin-a.mean*a.margin);
+  const sbox=chiffonNote(r,ids);
+  if(r.late)return `${sbox}<div class="st-empty"><b>Sudah terlalu sore untuk tambah produksi.</b><span>Produksi mulai ±${hm(r.start)} baru siap ±${hm(r.ready)}; kue tidak sempat terjual sebelum tutup.</span></div>${foot}`;
+  const rows=(r.cands||[]).filter(x=>x.src==='prod'&&(!ids||ids.has(x.id))).sort((a,b)=>b.mean*b.margin-a.mean*a.margin);
   const S=window.ForecastStock,groups=S.areaGroups(rows,x=>x.id),sHead='<thead><tr><th>Outlet</th><th>Produk</th><th>Stok habis</th><th>Kue tambahan tiba</th><th>Kurang</th></tr></thead>';
-  const row=(x,cs)=>`<tr><td>${S.outletTag(x.id,cs)}</td><td>${esc(lab(x.lab))}</td><td>${x.it.st==='habis'?`sudah habis${x.soldOut?` ${hm(x.soldOut)}`:''}`:x.soldOut?`±${hm(x.soldOut)}`:'—'}</td><td>±${hm(x.arr)}</td><td><b>±${nf(x.mean)} pcs</b></td></tr>`;
+  const row=(x,cs)=>`<tr><td>${S.outletTag(x.id,cs)}</td><td>${esc(lab(x.lab))}${x.src==='stock'?' <i class="st-ctag">stok Chiffon</i>':''}</td><td>${x.it.st==='habis'?`sudah habis${x.soldOut?` ${hm(x.soldOut)}`:''}`:x.soldOut?`±${hm(x.soldOut)}`:'—'}</td><td>±${hm(x.arr)}</td><td><b>±${nf(x.mean)} pcs</b></td></tr>`;
   const gapList=rows.length?`<section class="ap-short"><h3>Outlet yang masih kekurangan <small>${nf(rows.length)} outlet-produk · ±${nf(rows.reduce((s,x)=>s+x.mean,0))} pcs</small></h3><p>Perkiraan pembeli yang tidak kebagian kue, dihitung dari jam kue tambahan bisa tiba sampai tutup.</p>${groups.map((g,i)=>S.areaBlock(g,i,`${nf(new Set(g.items.map(x=>x.id)).size)} outlet · ${nf(g.items.length)} produk · ±${nf(g.items.reduce((s,x)=>s+x.mean,0))} pcs`,`<table class="ap-table">${sHead}<tbody>${g.items.map(x=>row(x,g.centers)).join('')}</tbody></table>`)).join('')}</section>`:'';
   const b=r.best;
-  if(!b){const a=r.bestAny,why=!r.cands.length?'Stok dan transfer yang disarankan masih cukup sampai kue tambahan bisa tiba.':a&&a.e.ev>0?`Rencana terbaik (${a.units.map(u=>`${lab(u.lab)} ${u.k} angkatan`).join(', ')}) perkiraan untung ${rp(a.e.ev)}, tapi belum aman: peluang outlet untung ${nf(a.e.outletP)}% (ambang ${nf(cf.minProb)}%), perkiraan sisa ±${nf(a.e.left)} dari ${nf(a.e.left+a.e.sold)} pcs (${nf(a.leftShare??0)}%, batas ${nf(cf.maxLeft)}%).`:'Tambahan omzet belum menutup HPP, risiko sisa, dan ongkos kirim.';
-   return `<div class="st-thead ap-no"><div><strong>Belum perlu tambah produksi</strong><span>${why}</span></div></div><p class="ap-time">${timing}</p>${press}${gapList}${foot}`;}
-  const e=b.e,batches=b.units.reduce((s,u)=>s+u.k,0);
-  const head=`<div class="st-thead ap-yes"><div><strong>Tambah produksi: ${nf(batches)} angkatan</strong><span>${b.units.map(u=>`${esc(lab(u.lab))} ${u.k}× (${nf(u.k*u.size)} pcs)`).join(' · ')}</span></div><button type="button" class="st-copy" data-ap-copy>Salin pesan</button></div>
-   <p class="ap-time">${timing}</p>
-   <div class="ap-money"><div><span>Total untung (pabrik + outlet)</span><strong>${rp(e.ev)}</strong><small>peluang untung ${nf(e.p)}% · 1 dari 10 terburuk ${rp(e.p10)}</small></div><div><span>Pabrik · pasti</span><strong>${rp(e.factory-e.cost)}</strong><small>margin pabrik (daftar harga) dari kue yang laku/terbuang − ongkir ${rp(e.cost)}; kue sisa yang dijual besok menggantikan pesanan besok</small></div><div class="${e.outletP<cf.minProb?'risk':''}"><span>Outlet · menunggu pembeli</span><strong>${rp(e.outlet)}</strong><small>peluang outlet untung ${nf(e.outletP)}% · terburuk ${rp(e.outletP10)}</small></div><div><span>Risiko di outlet</span><strong>±${nf(e.left)} pcs sisa</strong><small>±${nf(e.sold)} pcs laku (omzet ${rp(e.rev)}); ${e.waste>=.5?`Malmil ±${nf(e.waste)} pcs jadi waste, `:''}rugi sisa ±${rp(e.wasteRp)}</small></div></div>`;
-  const cards=e.used.map(rn=>{const rows=b.alloc.filter(a=>a.x.route===rn).sort((a,b)=>a.x.arr-b.x.arr),route=cf.routes[rn],outs=[...new Set(rows.map(a=>a.x.id))];
-   return `<article class="st-trip"><header><div class="st-route"><b>Pabrik</b><i aria-hidden="true">→</i><b>${esc(rn)}</b></div><span>berangkat ±${hm(r.ready)} · tiba ±${hm(Math.min(...rows.map(a=>a.x.arr)))}–${hm(Math.max(...rows.map(a=>a.x.arr)))} · ongkir ${rp(route.cost)}</span></header><ul>${outs.map(id=>{const its=rows.filter(a=>a.x.id===id);return `<li><div><b>${esc(name(id))}</b><strong>${nf(its.reduce((s,a)=>s+a.q,0))} pcs</strong></div><span>${its.map(a=>`${esc(lab(a.x.lab))} ${a.q} (kurang ±${nf(a.x.mean)}${a.x.soldOut?`, habis ±${hm(a.x.soldOut)}`:''})`).join(' · ')} · tiba ±${hm(its[0].x.arr)}</span></li>`;}).join('')}</ul></article>`;}).join('');
-  return head+press+`<div class="st-trips">${cards}</div>`+gapList+foot;
+  if(!b){const a=r.bestAny,why=!r.cands.length?'Stok dan transfer yang disarankan masih cukup sampai kue tambahan bisa tiba.':a&&a.e.ev>0?`Rencana terbaik (${a.units.map(u=>u.src!=='prod'?`${lab(u.lab)} ${u.k} pcs dari stok`:`${lab(u.lab)} ${u.k} angkatan`).join(', ')}) perkiraan untung ${rp(a.e.ev)}, tapi belum aman: peluang outlet untung ${nf(a.e.outletP)}% (ambang ${nf(cf.minProb)}%), perkiraan sisa ±${nf(a.e.left)} dari ${nf(a.e.left+a.e.sold)} pcs (${nf(a.leftShare??0)}%, batas ${nf(cf.maxLeft)}%).`:'Tambahan omzet belum menutup HPP, risiko sisa, dan ongkos kirim.';
+   return `${sbox}<div class="st-thead ap-no"><div><strong>Belum perlu tambah produksi</strong><span>${why}</span></div></div><p class="ap-time">${timing}</p>${press}${gapList}${foot}`;}
+  const e=b.e,prodU=b.units.filter(u=>u.src==='prod'),batches=prodU.reduce((s,u)=>s+u.k,0),pcs=prodU.reduce((s,u)=>s+u.k*u.size,0);
+  const strong=e.p>=95&&e.outletP>=95&&b.leftShare<=cf.maxLeft*.6,verdict=strong?'Sangat direkomendasikan':'Direkomendasikan';
+  const deadlineTxt=r.infoBy!=null&&r.infoBy>r.now+.05?`Kabari tim produksi <b>paling lambat ${hm(r.infoBy)}</b>`:'<b>Kabari tim produksi sekarang</b>';
+  const summary=`<p class="ap-say">Tambah <b>${nf(batches)} angkatan (${nf(pcs)} pcs)</b> berpeluang menghasilkan omzet <b>±${rp(e.rev)}</b> dengan untung bersih <b>±${rp(e.ev)}</b> (peluang untung ${nf(Math.min(e.p,e.outletP))}%). Namun ada peluang <b>±${nf(e.left)} pcs tidak laku</b>${e.waste>=.5?`, di antaranya Malmil ±${nf(e.waste)} pcs jadi waste`:''} (rugi ±${rp(e.wasteRp)}). <b class="ap-verdict${strong?' strong':''}">${verdict} untuk menambah.</b></p>`;
+  const head=`<div class="st-thead ap-yes"><div><strong>Tambah produksi ${nf(batches)} angkatan</strong><span>${deadlineTxt} · produksi mulai ±${hm(r.start)} (±15 menit setelah dikabari), kue siap ±${hm(r.ready)}</span></div><button type="button" class="st-copy" data-ap-copy>Salin pesan</button></div>
+   ${summary}
+   <section class="ap-short ap-what"><h3>Yang harus diproduksi</h3><div class="ap-make">${prodU.map(u=>`<div class="ap-make-i k${u.lab}"><b>${esc(lab(u.lab))}</b><strong>${nf(u.k)} angkatan</strong><span>${nf(u.k)} × ${nf(u.size)} = ${nf(u.k*u.size)} pcs</span></div>`).join('')}</div>${prodTable(b,'prod',cf)}</section>
+   <div class="ap-money"><div><span>Total untung (pabrik + outlet)</span><strong>${rp(e.ev)}</strong><small>peluang untung ${nf(e.p)}% · 1 dari 10 terburuk ${rp(e.p10)}</small></div><div><span>Pabrik</span><strong>${rp(e.factory-e.cost)}</strong><small>margin pabrik dari kue yang laku/terbuang − ongkir ${rp(e.cost)}</small></div><div class="${e.outletP<cf.minProb?'risk':''}"><span>Outlet · menunggu pembeli</span><strong>${rp(e.outlet)}</strong><small>peluang outlet untung ${nf(e.outletP)}% · terburuk ${rp(e.outletP10)}</small></div><div><span>Risiko di outlet</span><strong>±${nf(e.left)} pcs sisa</strong><small>±${nf(e.sold)} pcs laku (omzet ${rp(e.rev)}); ${e.waste>=.5?`Malmil ±${nf(e.waste)} pcs jadi waste, `:''}rugi sisa ±${rp(e.wasteRp)}</small></div></div>`;
+  const cards=e.trips.map(key=>{const [rn,src]=key.split('|'),rws=b.alloc.filter(a=>a.x.route===rn&&(src==='prod'?(a.x.src==='prod'||a.x.src==='stockp'):a.x.src===src)).sort((a,b)=>a.x.arr-b.x.arr),route=cf.routes[rn],outs=[...new Set(rws.map(a=>a.x.id))];
+   return `<article class="st-trip"><header><div class="st-route"><b>${src==='stock'?'Stok Chiffon pabrik':'Pabrik'}</b><i aria-hidden="true">→</i><b>${esc(rn)}</b></div><span>berangkat ±${hm(src==='stock'?r.readyStock:r.ready)} · tiba ±${hm(Math.min(...rws.map(a=>a.x.arr)))}–${hm(Math.max(...rws.map(a=>a.x.arr)))} · ongkir ${rp(route.cost)}</span></header><ul>${outs.map(id=>{const its=rws.filter(a=>a.x.id===id);return `<li><div><b>${esc(name(id))}</b><strong>${nf(its.reduce((s,a)=>s+a.q,0))} pcs</strong></div><p class="ap-chips">${its.map(a=>chip(a.x.lab,a.q,` title="kurang ±${nf(a.x.mean)}${a.x.soldOut?`, habis ±${hm(a.x.soldOut)}`:''}"`)).join('')}</p><span>tiba ±${hm(its[0].x.arr)} · ${its.map(a=>`${esc(lab(a.x.lab))} kurang ±${nf(a.x.mean)}${a.x.soldOut?` (habis ±${hm(a.x.soldOut)})`:''}`).join(' · ')}</span></li>`;}).join('')}</ul></article>`;}).join('');
+  return sbox+head+press+`<div class="st-trips">${cards}</div>`+gapList+foot;
  }
  function copy(btn){const text=waText(last);if(!text)return;const done=()=>{const t=btn.textContent;btn.textContent='Tersalin ✓';btn.classList.add('ok');setTimeout(()=>{btn.textContent=t;btn.classList.remove('ok');},1800);};
   const fb=()=>{const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch{}ta.remove();};
   try{navigator.clipboard.writeText(text).then(done,fb);}catch{fb();}}
- document.addEventListener('click',e=>{const b=e.target.closest?.('#st-root [data-ap-copy]');if(b)copy(b);});
- // Jumlah angkatan yang disarankan (untuk lencana tab), tanpa menggambar.
- function badge(c){try{const r=plan(c);last=r;return r.best?r.best.units.reduce((s,u)=>s+u.k,0):0;}catch{return 0;}}
- return {view,plan,badge,cfg,DEF,DEF_ROUTES,OSRM,waText:()=>waText(last)};
+ const repaint=()=>window.ForecastStock?.paint?.();
+ document.addEventListener('click',e=>{
+  const b=e.target.closest?.('#st-root [data-ap-copy]');if(b){copy(b);return;}
+  if(e.target.closest?.('#st-root [data-ap-stockedit]')){stockForm=true;stockMsg='';repaint();return;}
+  if(e.target.closest?.('#st-root [data-ap-stockcancel]')){stockForm=false;stockMsg='';repaint();}
+ });
+ document.addEventListener('submit',async e=>{
+  const f=e.target.closest?.('#st-root [data-ap-stockform]');if(!f)return;e.preventDefault();
+  const items={};let any=false;for(const l of CHIFFON){const v=Math.round(Number(f.elements['l'+l]?.value)||0);if(v<0||v>500){stockMsg='Jumlah harus 0–500 pcs.';repaint();return;}if(v>0){items[l]=v;any=true;}}
+  if(!any)items[STOCK_EMPTY]=1; // penanda "sudah diisi, stok kosong"
+  const S=window.ForecastStock,h=S.nowHour(),m=Math.round(h*60);
+  try{await window.ForecastTransferAPI.add({date:S.today(),time:String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),from:'pabrik',to:'stok-chiffon',items,note:'Stok Chiffon di pabrik'});stockForm=false;stockMsg='';}
+  catch{stockMsg='Belum tersimpan. Coba lagi.';}
+  repaint();
+ });
+ // Jumlah angkatan + pcs stok yang disarankan (untuk lencana tab), tanpa menggambar.
+ function badge(c){try{const r=plan(c);last=r;return r.best?r.best.units.reduce((s,u)=>s+(u.src==='prod'?u.k:0),0)||1:0;}catch{return 0;}}
+ return {view,plan,badge,cfg,DEF,DEF_ROUTES,OSRM,chiffonStock,waText:()=>waText(last)};
 })();

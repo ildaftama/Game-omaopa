@@ -7,7 +7,7 @@ window.ForecastTransferLog=(()=>{
  const nf=v=>Math.round(v||0).toLocaleString('id-ID');
  const S=()=>window.ForecastStock,A=()=>window.ForecastTransferAPI;
  const DAYS=7;
- let items=null,logDate=null,busy=false;
+ let items=null,special=[],logDate=null,busy=false;
  const iso=t=>new Date(t).toISOString().slice(0,10);
  const shift=(d,n)=>iso(Date.parse(d+'T00:00:00Z')+n*864e5);
  const dLabel=d=>{const t=S().today();return d===t?'Hari ini':d===shift(t,-1)?'Kemarin':new Date(d+'T00:00:00Z').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'});};
@@ -114,8 +114,9 @@ window.ForecastTransferLog=(()=>{
 
  function start(){
   const from=shift(S().today(),-(DAYS+1));
-  A().listen(from,list=>{items=list||[];window.dispatchEvent(new CustomEvent('forecast-transfer'));});
+  // Catatan khusus stok Chiffon pabrik (to 'stok-chiffon', forecast-addprod.js) bukan transfer antar-outlet.
+  A().listen(from,list=>{items=(list||[]).filter(t=>t.to!=='stok-chiffon');special=(list||[]).filter(t=>t.to==='stok-chiffon');window.dispatchEvent(new CustomEvent('forecast-transfer'));});
  }
  const wait=setInterval(()=>{if(window.ForecastTransferAPI&&window.ForecastAuth&&window.ForecastStock&&!document.getElementById('forecast-app')?.hidden){clearInterval(wait);start();}},1000);
- return {list:()=>items||[],open,view};
+ return {list:()=>items||[],stock:()=>special,open,view};
 })();

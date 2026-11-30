@@ -321,7 +321,7 @@ window.ForecastStock=(()=>{
  function copy(text,btn){const done=()=>{const t=btn.textContent;btn.textContent='Tersalin ✓';btn.classList.add('ok');setTimeout(()=>{btn.textContent=t;btn.classList.remove('ok');},1800);};
   const fallback=()=>{const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch{}ta.remove();};
   try{navigator.clipboard.writeText(text).then(done,fallback);}catch{fallback();}}
- function paint(){const el=document.getElementById('st-root');if(!el)return;const f=document.activeElement;if(f&&el.contains(f)&&f.tagName==='SELECT')return;el.innerHTML=view();}
+ function paint(){const el=document.getElementById('st-root');if(!el)return;const f=document.activeElement;if(f&&el.contains(f)&&['SELECT','INPUT','TEXTAREA'].includes(f.tagName))return;el.innerHTML=view();}
  document.addEventListener('click',e=>{if(!e.target.closest?.('#st-root'))return;const v=e.target.closest('[data-st-view]'),s=e.target.closest('[data-st-status]'),o=e.target.closest('[data-st-outlet]'),cp=e.target.closest('[data-st-copy]');
   const rec=e.target.closest('[data-st-record]'),add=e.target.closest('[data-st-add]');
   if(add){window.ForecastTransferLog?.open?.();return;}
