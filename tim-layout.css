@@ -343,3 +343,5 @@ td.jt-pm.pm-bad{background:#fdf1ef!important}
   .stat .st-n{font-size:22px}
   .info-pop{right:-90px}
 }
+
+@media (min-width:1100px){ body.tim-lebar .today.b-hero>.t-status{justify-self:start} }

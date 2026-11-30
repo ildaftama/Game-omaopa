@@ -26,7 +26,7 @@ const BAWAAN = {
   gm:           { nama: 'General Manager', tingkat: 'gm',         urut: 2, terkunci: true, izin: SEMUA },   // setara Master (permintaan pemilik)
   manajer:      { nama: 'Manajer',       tingkat: 'manajer',      urut: 5, izin: kosong() },
   spv:          { nama: 'Supervisor',    tingkat: 'spv',          urut: 6, izin: kosong() },
-  kepalaOutlet: { nama: 'Kepala Outlet', tingkat: 'kepalaOutlet', urut: 7, izin: kosong() },
+  kepalaOutlet: { nama: 'Captain / Koordinator', tingkat: 'kepalaOutlet', urut: 7, izin: kosong() },
   karyawan:     { nama: 'Karyawan',      tingkat: 'staff',        urut: 9, terkunciNama: true, izin: kosong() },
 };
 // gabungkan bawaan + pengaturan Master

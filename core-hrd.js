@@ -138,10 +138,10 @@ async function buatAkunKaryawan(data){ return panggil('buatAkunKaryawan', data);
 async function aturAkunKaryawan(data){ return panggil('aturAkunKaryawan', data); }
 
 // ---- login buat gerbang hrd.html: nomor HP+PIN yang sama dipakai dua populasi beda —
-//      Kepala Outlet (akun karyawan, domain KARYAWAN_DOMAIN) dan HRD/Master (akun staff lama,
+//      Captain / Koordinator (akun karyawan, domain KARYAWAN_DOMAIN) dan HRD/Master (akun staff lama,
 //      domain STAFF_PHONE_DOMAIN). Coba domain karyawan dulu, baru domain staff lama.
 async function loginHRDGate(phone, pin){
-  // Kepala Outlet dengan akun ID karyawan
+  // Captain / Koordinator dengan akun ID karyawan
   if(!sepertiNoHp(phone)){ try{ await loginKaryawan(phone, pin); return; }catch(e){ throw {message:'ID atau password salah.'}; } }
   if(!normPhone(phone)) throw {message:'Nomor HP belum benar.'};
   if(!validPin(pin)) throw {message:'PIN harus 6 angka.'};
@@ -428,7 +428,7 @@ async function getKaryawanHRProfile(){
 function computeOrgLabel(h, outlet){
   h=h||{}; const lvl=h.strukturalLevel||'staff';
   if(lvl==='gm') return 'General Manager';
-  if(lvl==='kepalaOutlet') return 'Kepala Outlet'+(outlet?(' — '+outlet):'');
+  if(lvl==='kepalaOutlet') return 'Captain / Koordinator'+(outlet?(' — '+outlet):'');
   if(lvl==='manajer') return 'Manajer'+(h.divisi?(' '+h.divisi):'');
   if(lvl==='spv') return 'SPV'+(h.subDivisi?(' '+h.subDivisi):'');
   var base=h.posisi||'';

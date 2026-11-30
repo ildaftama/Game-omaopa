@@ -429,7 +429,7 @@ exports.aturPeran = onCall(async (req) => {
   const targetMaster = st.exists && st.data().master === true;
   const puncak = (x) => x === 'master' || x === 'gm';
   if ((puncak(peran) || targetMaster || puncak(kw.data().peran)) && !puncak(p.peran)) throw new HttpsError('permission-denied', 'Hanya Master atau GM yang bisa mengangkat atau menurunkan Master/GM.');
-  if (peran === 'kepalaOutlet' && !kw.data().outlet) throw new HttpsError('failed-precondition', 'Atur lokasi absen karyawan ini dulu sebelum dijadikan Kepala Outlet.');
+  if (peran === 'kepalaOutlet' && !kw.data().outlet) throw new HttpsError('failed-precondition', 'Atur lokasi absen karyawan ini dulu sebelum dijadikan Captain / Koordinator.');
   const batch = db.batch(), now = admin.firestore.FieldValue.serverTimestamp();
   batch.set(db.doc('karyawan/' + uid), { peran: peran === 'karyawan' ? '' : peran, strukturalLevel: role.tingkat, peranDiubahOleh: p.uid, peranDiubahPada: now }, { merge: true });
   batch.set(db.doc('karyawanHR/' + uid), { strukturalLevel: role.tingkat, updatedAt: now }, { merge: true });
@@ -493,7 +493,7 @@ exports.hapusData = onCall(async (req) => {
 
 // ---------------------------------------------------------------- tim atasan (tab "Tim saya" di /tim)
 // Cakupan tim bisa diatur per atasan (karyawan.cakupan = { divisi:[…], outlet:[…] }). Bila kosong, aturan bawaan:
-// GM = semua; Kepala Outlet = outletnya; Manajer = divisinya (manajer pabrik: Production + Logistics + Operasional Pabrik); SPV = divisi & sub-divisinya.
+// GM = semua; Captain / Koordinator = outletnya; Manajer = divisinya (manajer pabrik: Production + Logistics + Operasional Pabrik); SPV = divisi & sub-divisinya.
 const DIVISI_PABRIK = ['Production', 'Logistics', 'Operasional Pabrik'];
 const DIVISI_OUTLET = ['Outlet Operations', 'Business Development'];   // Business Development termasuk Outlet (pemilik 30 Nov)
 // Area outlet (pemilik 30 Nov). Area 1 Jogja & sekitarnya, Area 2 Solo Raya, Area 3 Semarang & sekitarnya.
@@ -536,7 +536,7 @@ async function timDari(uid) {
   const hrMap = {}; snapH.forEach((d) => { hrMap[d.id] = d.data(); });
   const anggota = [];
   snapK.forEach((d) => { const x = d.data(); if (x.active === false || x.isDummy || d.id === uid) return; const h = hrMap[d.id] || {};
-    const o = { uid: d.id, nama: x.namaLengkap || '', outlet: x.outlet || '', divisi: h.divisi || x.divisi || '', subDivisi: h.subDivisi || x.subDivisi || '', posisi: x.posisi || '', fotoProfil: '', strukturalLevel: h.strukturalLevel || x.strukturalLevel || 'staff' };
+    const o = { uid: d.id, nama: x.namaLengkap || '', outlet: x.outlet || '', divisi: h.divisi || x.divisi || '', subDivisi: h.subDivisi || x.subDivisi || '', posisi: x.posisi || '', fotoProfil: '', strukturalLevel: h.strukturalLevel || x.strukturalLevel || 'staff', peran: x.peran || '' };
     if (masukTim(l, o)) anggota.push(o); });
   return { lingkup: l, anggota };
 }
@@ -589,7 +589,7 @@ exports.putuskanTim = onCall(async (req) => {
   const setuju = !!d.setuju, catatan = String(d.catatan || '').slice(0, 300), now = admin.firestore.FieldValue.serverTimestamp();
   const [pk, ph] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get()]);
   const lvlP = (ph.exists && ph.get('strukturalLevel')) || (pk.exists && pk.get('strukturalLevel')) || '';
-  await ref.set({ diputuskanOlehNama: (pk.exists && pk.get('namaLengkap')) || '', diputuskanOlehPeran: { spv: 'SPV', manajer: 'Manajer', gm: 'GM', kepalaOutlet: 'Kepala Outlet' }[lvlP] || 'Atasan' }, { merge: true });
+  await ref.set({ diputuskanOlehNama: (pk.exists && pk.get('namaLengkap')) || '', diputuskanOlehPeran: { spv: 'SPV', manajer: 'Manajer', gm: 'GM', kepalaOutlet: 'Captain / Koordinator' }[lvlP] || 'Atasan' }, { merge: true });
   await ref.set(kol === 'cuti' ? { status: setuju ? 'approved' : 'ditolak', catatanHRD: catatan, approvedBy: uid, approvedAt: now } : { status: setuju ? 'approved' : 'ditolak', catatan, approvedBy: uid, approvedAt: now }, { merge: true });
   await db.collection('karyawanNotif').add({ karyawanUid: x.karyawanUid, isRead: false, createdAt: now,
     title: (kol === 'cuti' ? 'Cuti ' : 'Lembur ') + (setuju ? 'Disetujui' : 'Ditolak'),
@@ -623,7 +623,7 @@ async function terapkanCutiKeJadwal(cutiId, x, oleh) {
   await db.doc('cuti/' + cutiId).set({ jadwalDiterapkan: n }, { merge: true });
   return n;
 }
-// dipakai jalur persetujuan lain (mis. Kepala Outlet di halaman HRD): terapkan cuti yang sudah disetujui ke jadwal
+// dipakai jalur persetujuan lain (mis. Captain / Koordinator di halaman HRD): terapkan cuti yang sudah disetujui ke jadwal
 exports.terapkanCuti = onCall(async (req) => {
   const uid = butuhLogin(req), id = String((req.data && req.data.id) || ''), s = await db.doc('cuti/' + id).get();
   if (!s.exists) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
@@ -633,7 +633,7 @@ exports.terapkanCuti = onCall(async (req) => {
   if (x.jadwalDiterapkan) return { ok: true, n: x.jadwalDiterapkan };
   return { ok: true, n: await terapkanCutiKeJadwal(id, x, 'atasan') };
 });
-// Atasan seorang karyawan: SPV, Manajer, Kepala Outlet yang timnya mencakup dia. GM hanya bila tidak ada atasan lain.
+// Atasan seorang karyawan: SPV, Manajer, Captain / Koordinator yang timnya mencakup dia. GM hanya bila tidak ada atasan lain.
 async function atasanDari(uidKaryawan) {
   const [kw, hr] = await Promise.all([db.doc('karyawan/' + uidKaryawan).get(), db.doc('karyawanHR/' + uidKaryawan).get()]);
   if (!kw.exists) return [];
