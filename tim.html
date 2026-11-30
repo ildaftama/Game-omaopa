@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=21">
-<link rel="stylesheet" href="tim-layout.css?v=16">
+<link rel="stylesheet" href="tim-layout.css?v=17">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -370,7 +370,7 @@
     if(j.libur){ var ket=String(j.keterangan||''); if(/^(cuti|sakit|izin)/i.test(ket)) return { kl:'cuti', lbl:ket.split(' · ')[0], jam:ket.indexOf(' · ')>0?ket.split(' · ').slice(1).join(' · '):'Disetujui atasan', dur:'' }; return { kl:'libur', lbl:'Libur', jam:'Selamat istirahat', dur:'' }; }
     var mm=menitOf(j.jamMulai), dj=menitOf(j.jamSelesai)-mm; if(dj<=0) dj+=1440;
     var kl=dj>=660?'panjang':dj<=390?'half':mm>=1080||mm<240?'malam':mm>=600?'siang':'pagi';
-    return { kl:kl, lbl:{ pagi:'Shift pagi', siang:'Shift siang', malam:'Shift malam', panjang:'Shift panjang', half:'Half' }[kl], jam:j.jamMulai+' – '+j.jamSelesai+(j.keterangan?' · '+j.keterangan:''), dur:Math.floor(dj/60)+' jam'+(dj%60?' '+dj%60+'m':'') };
+    return { kl:kl, lbl:{ pagi:'Shift pagi', siang:'Shift siang', malam:'Shift malam', panjang:'Shift full', half:'Shift half' }[kl], jam:j.jamMulai+' – '+j.jamSelesai+(j.keterangan?' · '+j.keterangan:''), dur:Math.floor(dj/60)+' jam'+(dj%60?' '+dj%60+'m':'') };
   }
   var jadwalSaya=[], wkPilih=0;
   async function loadJadwal(){
@@ -643,7 +643,7 @@
   //  - panjang blok shift (mis. malam ±4 hari, pagi ±2 hari)
   function kelasShift(j){ if(!j) return ''; if(j.libur) return 'L'; var a=menitOf(j.jamMulai), b=menitOf(j.jamSelesai); if(a==null||b==null) return ''; var d=b-a; if(d<=0) d+=1440;
     if(d>=660) return 'panjang'; if(d<=390) return 'half'; if(a>=1080||a<240) return 'malam'; if(a>=600) return 'siang'; return 'pagi'; }
-  var NAMA_KELAS={ pagi:'Pagi', siang:'Siang', malam:'Malam', panjang:'Panjang', half:'Half', L:'Libur' };
+  var NAMA_KELAS={ pagi:'Pagi', siang:'Siang', malam:'Malam', panjang:'Full', half:'Half', L:'Libur' };
   function pelajariJadwal(anggota, jadwal, hariMulai){
     var ids={}; anggota.forEach(function(a){ ids[a.uid]=1; });
     var per={}, tmpl={}, dow={}, trans={}, mingguOrang={}, blok={};
@@ -751,15 +751,17 @@
           if(akhirKey==null) continue;
           var row=new Array(n), kk=akhirKey; for(var i=n-1;i>=0;i--){ row[i]=kk.split('|')[0]; kk=bk[i][kk]; }
           hasil[u]=row; tipe[u]='kapten';
-          var bentrok=0; hari.forEach(function(h,i){ lain.forEach(function(v){ if(hasil[v][i]===row[i]) bentrok++; }); });
-          if(bentrok) peringatan.push('Captain/Koordinator: '+bentrok+' hari terpaksa sama shift/liburnya');
+          var nmK={}; anggota.forEach(function(a){ nmK[a.uid]=String(a.nama).split(' ')[0]; });
+          hari.forEach(function(h,i){ lain.forEach(function(v){ if(hasil[v][i]!==row[i]) return; var tg=HARI[h.getDay()]+' '+h.getDate()+' '+BLN[h.getMonth()];
+            peringatan.push('⚠ Captain '+nmK[u]+' & '+nmK[v]+(row[i]==='L'?' libur bersamaan':' sama-sama shift '+NAMA_KELAS[row[i]].toLowerCase())+' pada '+tg+' (terpaksa: '+(i<3?'menyambung jadwal minggu sebelumnya':'aturan libur & perpindahan shift')+')'); }); });
         }
         var namaK={}; anggota.forEach(function(a){ namaK[a.uid]=String(a.nama).split(' ')[0]; });
         kapCatatan=' · Captain/Koordinator ('+kap.map(function(u){ return namaK[u]; }).join(', ')+') tidak pernah satu shift / libur bersamaan';
       }
       if(langgar()>0) hari.forEach(function(h,i){ var c=hitungHari(i); if(opsi.minMalam && c.malam<opsi.minMalam) peringatan.push(HARI[h.getDay()]+' '+h.getDate()+': malam '+c.malam+' orang (minimal '+opsi.minMalam+')'); if(opsi.maksPagi!=null && opsi.maksPagi!=='' && c.pagi>opsi.maksPagi) peringatan.push(HARI[h.getDay()]+' '+h.getDate()+': pagi '+c.pagi+' orang (maksimal '+opsi.maksPagi+')'); });
       var ringkasSiklus=[]; siklus.forEach(function(k){ var t=ringkasSiklus[ringkasSiklus.length-1]; if(t&&t.k===k) t.n++; else ringkasSiklus.push({ k:k, n:1 }); });
-      return { hasil:hasil, peringatan:peringatan.slice(0,6), metode:'rotasi '+ringkasSiklus.map(function(x){ return NAMA_KELAS[x.k]+(x.n>1?' ×'+x.n:''); }).join(' → ')+(dipindah?' · '+dipindah+' orang tetap malam (Malam ×6 → Libur) agar batas per hari terpenuhi':'')+kapCatatan };
+      var pCap=peringatan.filter(function(x){ return x.indexOf('⚠ Captain')===0; }), pLain=peringatan.filter(function(x){ return x.indexOf('⚠ Captain')!==0; }).slice(0,6);
+      return { hasil:hasil, peringatan:pCap.concat(pLain), metode:'rotasi '+ringkasSiklus.map(function(x){ return NAMA_KELAS[x.k]+(x.n>1?' ×'+x.n:''); }).join(' → ')+(dipindah?' · '+dipindah+' orang tetap malam (Malam ×6 → Libur) agar batas per hari terpenuhi':'')+kapCatatan };
     }
     // 1. libur: hari favorit tiap orang, disebar agar tidak menumpuk
     var liburHari={}; hari.forEach(function(h,i){ liburHari[i]=0; });
@@ -779,7 +781,7 @@
       if(kerja.length>=2) Object.keys(ilmu.wajibPasang||{}).forEach(function(k){ if(target[k]!=null && target[k]<1) target[k]=1; });   // mis. forecaster: harus ada yang pagi
       // tim kecil: hanya satu orang masuk → pakai shift yang biasa dipakai saat sendirian (mis. 10:30–21:00)
       if(kerja.length===1 && ilmu.soloJam && ilmu.anggotaN<=4){ var sj=ilmu.soloJam.split('–'); hasil[kerja[0]][i]={ m:sj[0], s:sj[1] }; continue; }
-      // kelompok kecil (mis. outlet 2 kasir): bila hanya 1 orang masuk dan ada shift panjang → panjang
+      // kelompok kecil (mis. outlet 2 kasir): bila hanya 1 orang masuk dan ada shift full → full
       if(ilmu.jam.panjang && kerja.length===1 && (target.pagi||0)+(target.siang||0)>=2){ hasil[kerja[0]][i]='panjang'; continue; }
       var urutKelas=kerjaKelas.slice().sort(function(a,b){ return (target[b]||0)-(target[a]||0); });
       urutKelas.forEach(function(k){ for(var t=0;t<(target[k]||0)&&sisa.length;t++){
@@ -894,21 +896,23 @@
         else if(bagian.length===1){ var il=bagian[0].ilmu; info='<div class="bj-ilmu-box"><b>Dipelajari dari '+il.contoh+' jadwal 5 minggu terakhir</b><div class="bj-chips">'+chip(il)+'</div><small>'
             +[Object.keys(il.larang).length?'Tidak boleh langsung: '+Object.keys(il.larang).map(function(t){ var p=t.split('>'); return NAMA_KELAS[p[0]]+' → '+NAMA_KELAS[p[1]]; }).join(', ')+' (harus diselang libur)':'',
               il.metode?'Pola: '+il.metode:'', Object.keys(il.wajibPasang||{}).length&&il.anggotaN<=6?'Bila 2 orang masuk, selalu ada '+Object.keys(il.wajibPasang).map(function(k){ return NAMA_KELAS[k]; }).join(' & '):'', il.soloJam&&il.anggotaN<=4?'Sendirian: '+il.soloJam:''].filter(Boolean).join(' · ')+'</small></div>'; }
-        else info='<div class="bj-ilmu-box"><b>Dirancang per kelompok — '+bagian.length+' kelompok, '+bagian.reduce(function(s,x){ return s+x.ang.length; },0)+' orang</b><small>Setiap kelompok memakai pola jadwalnya sendiri dari 5 minggu terakhir (jam shift, libur, shift panjang saat rekan libur'+(d.q('#bjHalf').checked&&adaKasir()?', 1× half per minggu':'')+').</small></div>';
-        d.q('#bjIlmu').innerHTML=info+(semuaPeringatan.length?'<div class="alert warn" style="display:block;margin-top:8px">'+semuaPeringatan.slice(0,10).map(esc).join('<br>')+(semuaPeringatan.length>10?'<br>… dan '+(semuaPeringatan.length-10)+' catatan lain':'')+'</div>':'');
+        else info='<div class="bj-ilmu-box"><b>Dirancang per kelompok — '+bagian.length+' kelompok, '+bagian.reduce(function(s,x){ return s+x.ang.length; },0)+' orang</b><small>Setiap kelompok memakai pola jadwalnya sendiri dari 5 minggu terakhir (jam shift, libur, shift full saat rekan libur'+(d.q('#bjHalf').checked&&adaKasir()?', 1× half per minggu':'')+').</small></div>';
+        var capW=semuaPeringatan.filter(function(x){ return x.indexOf('⚠ Captain')>=0; }), lainW=semuaPeringatan.filter(function(x){ return x.indexOf('⚠ Captain')<0; });
+        d.q('#bjIlmu').innerHTML=info+(capW.length?'<div class="alert bad cap-alert" style="display:block;margin-top:8px"><b>Captain / Koordinator bentrok</b><br>'+capW.map(function(x){ return esc(x.replace(/^.*?⚠ /,'')); }).join('<br>')+'</div>':'')
+          +(lainW.length?'<div class="alert warn" style="display:block;margin-top:8px">'+lainW.slice(0,10).map(esc).join('<br>')+(lainW.length>10?'<br>… dan '+(lainW.length-10)+' catatan lain':'')+'</div>':'');
         gambarDraft(); d.q('#bjSimpan').disabled=false; d.q('#bjSimpan').textContent='Simpan jadwal ('+bagian.reduce(function(s,x){ return s+x.ang.length; },0)+' orang)'; }
       catch(e){ msg.textContent=errMsg(e); }
       b.disabled=false; b.textContent='Rancang ulang'; };
     function selTeks(v, ilmu){ if(!v) return { k:'kosong', t:'—' }; if(v==='L') return { k:'libur', t:'Libur' };
       if(typeof v==='object'){ var k=kelasShift({ jamMulai:v.m, jamSelesai:v.s }); return { k:k==='panjang'?'siang':k==='half'?'libur':k, t:v.m+'<br>'+v.s }; }
-      var j=((ilmu.anggotaN<=4&&ilmu.jamPasang&&ilmu.jamPasang[v])||ilmu.jam[v]||'').split('–'), kk=v==='panjang'?'siang':v==='half'?'libur':v; if(draft&&draft.hari.length>10) return { k:kk, t:'<b>'+({ pagi:'P', siang:'S', malam:'M', panjang:'Pj', half:'H' }[v]||'?')+'</b><small>'+(j[0]||'')+'</small>' };
+      var j=((ilmu.anggotaN<=4&&ilmu.jamPasang&&ilmu.jamPasang[v])||ilmu.jam[v]||'').split('–'), kk=v==='panjang'?'siang':v==='half'?'libur':v; if(draft&&draft.hari.length>10) return { k:kk, t:'<b>'+({ pagi:'P', siang:'S', malam:'M', panjang:'F', half:'H' }[v]||'?')+'</b><small>'+(j[0]||'')+'</small>' };
       return { k:kk, t:'<small>'+NAMA_KELAS[v]+'</small><br>'+(j[0]||'')+'–'+(j[1]||'') }; }
     function gambarDraft(){
       var pjg=draft.hari.length>10;
-      d.q('#bjDraft').innerHTML='<div class="hint" style="margin:10px 0 6px">Klik sel untuk mengganti shift.'+(pjg?' Singkatan: P pagi · S siang · M malam · Pj panjang · H half · L libur.':'')+'</div><div class="jt-scroll" style="max-height:48vh"><table class="jt-table'+(pjg?' jt-ringkas':'')+'"><thead><tr><th class="jt-nm">Anggota</th>'+draft.hari.map(function(h){ return '<th class="'+(h.getDay()===1?'jt-senin':'')+'"><span>'+HARI[h.getDay()].slice(0,pjg?2:3)+'</span><b>'+h.getDate()+'</b></th>'; }).join('')+'</tr></thead><tbody>'
+      d.q('#bjDraft').innerHTML='<div class="hint" style="margin:10px 0 6px">Klik sel untuk mengganti shift.'+(pjg?' Singkatan: P pagi · S siang · M malam · F full · H half · L libur.':'')+'</div><div class="jt-scroll" style="max-height:48vh"><table class="jt-table'+(pjg?' jt-ringkas':'')+'"><thead><tr><th class="jt-nm">Anggota</th>'+draft.hari.map(function(h){ return '<th class="'+(h.getDay()===1?'jt-senin':'')+'"><span>'+HARI[h.getDay()].slice(0,pjg?2:3)+'</span><b>'+h.getDate()+'</b></th>'; }).join('')+'</tr></thead><tbody>'
         +draft.bagian.map(function(bg,bi){ return (draft.bagian.length>1?'<tr class="jt-grp"><td colspan="'+(draft.hari.length+1)+'">'+esc(bg.g)+' <small>'+bg.ang.length+' orang</small></td></tr>':'')
           +(bg.ang.some(produksiTim)?'<tr class="jt-pmrow"><td class="jt-nm"><b>Jumlah shift</b><small>pagi vs malam</small></td>'+draft.hari.map(function(h,i){ return selPM(hitungPM(bg.ang, function(a){ var v=bg.hasil[a.uid][i]; return typeof v==='string'?v:(v&&typeof v==='object'?kelasShift({ jamMulai:v.m, jamSelesai:v.s }):''); })); }).join('')+'</tr>':'')
-          +bg.ang.map(function(a){ return '<tr><td class="jt-nm"><b>'+esc(a.nama)+'</b><small>'+esc(a.posisi||a.subDivisi||'')+'</small></td>'+bg.hasil[a.uid].map(function(v,i){ var s=selTeks(v,bg.ilmu); return '<td class="'+(draft.hari[i].getDay()===1?'jt-senin':'')+'"><button type="button" class="jt-cell '+s.k+'" data-db="'+bi+'" data-du="'+esc(a.uid)+'" data-di="'+i+'">'+s.t+'</button></td>'; }).join('')+'</tr>'; }).join(''); }).join('')+'</tbody></table></div>';
+          +bg.ang.map(function(a){ return '<tr'+(kaptenTim(a)?' class="jt-kap"':'')+'><td class="jt-nm"><b>'+esc(a.nama)+(kaptenTim(a)?'<span class="kap-tag">Captain</span>':'')+'</b><small>'+esc(a.posisi||a.subDivisi||'')+'</small></td>'+bg.hasil[a.uid].map(function(v,i){ var s=selTeks(v,bg.ilmu); return '<td class="'+(draft.hari[i].getDay()===1?'jt-senin':'')+'"><button type="button" class="jt-cell '+s.k+'" data-db="'+bi+'" data-du="'+esc(a.uid)+'" data-di="'+i+'">'+s.t+'</button></td>'; }).join('')+'</tr>'; }).join(''); }).join('')+'</tbody></table></div>';
       d.q('#bjDraft').querySelectorAll('[data-du]').forEach(function(c){ c.onclick=function(){ var bg=draft.bagian[+c.getAttribute('data-db')], u=c.getAttribute('data-du'), i=+c.getAttribute('data-di'), v=bg.hasil[u][i];
         var urut=['L'].concat(Object.keys(bg.ilmu.jam)), k=typeof v==='string'?v:(v&&typeof v==='object'?kelasShift({ jamMulai:v.m, jamSelesai:v.s }):null);
         bg.hasil[u][i]=urut[(urut.indexOf(k)+1)%urut.length]; gambarDraft(); }; }); }
@@ -984,7 +988,7 @@
       var PILL={ ok:['ok','Hadir'], telat:['warn','Terlambat'], tidak:['bad',monTgl<hariIni?'Tidak hadir':'Belum absen'], belum:['neutral','Belum mulai'], backup:['warn','Backup · menunggu ACC'], lebih:['info','Masuk di luar jadwal'], libur:['neutral','Libur'], kosong:['neutral','Tanpa jadwal'], nanti:['neutral','Terjadwal'] };
       document.getElementById('mnList').innerHTML=kunci.map(function(g){ var arr=grup[g].sort(function(x,y){ return URUT[x.st.s]-URUT[y.st.s]||String(x.a.nama).localeCompare(y.a.nama); }), mas=arr.filter(function(o){ return o.st.s==='tidak'||o.st.s==='telat'; }).length;
         return '<div class="mon-grp"><div class="mon-grp-h"><b>'+esc(g)+'</b><span>'+arr.length+' orang'+(mas?' · <em>'+mas+' perlu perhatian</em>':'')+'</span></div>'
-          +arr.map(function(o){ var p=PILL[o.st.s]||['neutral','']; return '<div class="mon-row s-'+o.st.s+'"><span class="mon-ind"></span><div class="grow"><b>'+esc(o.a.nama)+'</b><small>'+esc(o.a.posisi||o.a.subDivisi||'')+'</small></div>'
+          +arr.map(function(o){ var p=PILL[o.st.s]||['neutral','']; return '<div class="mon-row s-'+o.st.s+'"><span class="mon-ind"></span><div class="grow"><b>'+esc(o.a.nama)+(kaptenTim(o.a)?'<span class="kap-tag">Captain</span>':'')+'</b><small>'+esc(o.a.posisi||o.a.subDivisi||'')+'</small></div>'
             +'<div class="mon-shift">'+(o.j?(o.j.libur?(o.j.cuti?'<span class="jt-cuti">'+esc(o.j.cuti)+'</span>':'Libur'):esc(o.j.jamMulai)+'–'+esc(o.j.jamSelesai)):'—')+'</div>'
             +'<div class="mon-jam"><span>Masuk</span><b>'+(o.ab.masuk?esc(o.ab.masuk.jam)+(o.st.s==='telat'?' <em>+'+o.st.m+'</em>':''):'—')+'</b></div>'
             +'<div class="mon-jam"><span>Keluar</span><b>'+(o.ab.keluar?esc(o.ab.keluar.jam):'—')+'</b></div>'
@@ -1033,7 +1037,7 @@
         baris.push('<tr class="jt-grp"><td colspan="8">'+esc(g)+' <small>'+grup[g].length+' orang</small></td></tr>');
         if(prodG) baris.push('<tr class="jt-pmrow"><td class="jt-nm"><b>Jumlah shift</b><small>pagi vs malam</small></td>'+ys.map(function(y){ return selPM(hitungPM(grup[g], function(a){ return kelasPada(a,y); })); }).join('')+'</tr>');
         grup[g].sort(function(a,b){ return String(a.nama).localeCompare(b.nama); }).forEach(function(a){
-          baris.push('<tr><td class="jt-nm"><b>'+esc(a.nama)+'</b><small>'+esc(a.posisi||a.subDivisi||'')+'</small></td>'+ys.map(function(y){ var j=peta[a.uid+'_'+y], k=shiftKelas(j);
+          baris.push('<tr'+(kaptenTim(a)?' class="jt-kap"':'')+'><td class="jt-nm"><b>'+esc(a.nama)+(kaptenTim(a)?'<span class="kap-tag">Captain</span>':'')+'</b><small>'+esc(a.posisi||a.subDivisi||'')+'</small></td>'+ys.map(function(y){ var j=peta[a.uid+'_'+y], k=shiftKelas(j);
             var stA=statusAbsen(j, pAbsen[a.uid+'_'+y]||{}, y, ctx), tanda=TANDA[stA.s]?'<span class="jt-abs a-'+stA.s+'">'+TANDA[stA.s]+(stA.s==='telat'?stA.m:'')+'</span>':'';
             var ttl=[(j&&j.keterangan)||'', j&&j.web?'diubah '+(j.webOleh||'di web'):'', stA.t||''].filter(Boolean).join(' · ');
             return '<td'+(y===ctx.hariIni?' class="jt-today"':'')+'><button type="button" class="jt-cell '+k+'" data-u="'+a.uid+'" data-t="'+y+'"'+(ttl?' title="'+esc(ttl)+'"':'')+'>'+(j?(j.libur?(j.cuti?'<b class="jt-cuti">'+esc(j.cuti)+'</b>':'Libur'):j.jamMulai+'<br>'+j.jamSelesai):'—')+(j&&j.web&&!j.cuti?'<i class="jt-dot"></i>':'')+tanda+'</button></td>'; }).join('')+'</tr>'); }); });
@@ -1043,6 +1047,12 @@
           return '<div class="pm-day '+(c.m>c.p?'pm-ok':'pm-bad')+'"><span>'+HARI[d.getDay()].slice(0,3)+' '+d.getDate()+'</span><b>'+c.m+'<small>malam</small></b><i>'+c.p+' pagi</i></div>'; }).join('');
         var judulPM=jtFilter?jtFilter:(function(){ var ks={}; prodSemua.forEach(function(a){ ks[grupOf(a)]=1; }); return Object.keys(ks).sort().join(' & '); })();
         bilah='<div class="pm-bar"><div class="pm-head"><b>Shift produksi · '+esc(judulPM)+' <small>'+prodSemua.length+' orang</small></b><span>'+(kurang?'<em>'+kurang+' hari malam belum lebih banyak dari pagi</em>':'Malam lebih banyak dari pagi setiap hari ✓')+'</span></div><div class="pm-days">'+sel+'</div></div>'; }
+      // captain / koordinator dalam kelompok yang sama: libur atau shift bersamaan → beri tahu, sebut hari & nama
+      var capBentrok=[];
+      kunci.forEach(function(gk){ var kp=grup[gk].filter(kaptenTim); if(kp.length<2) return;
+        ys.forEach(function(y,ix){ var per={}; kp.forEach(function(a){ var k=shiftKelas(peta[a.uid+'_'+y]); if(!k||k==='kosong') return; (per[k]=per[k]||[]).push(String(a.nama).split(' ')[0]); });
+          Object.keys(per).forEach(function(k){ if(per[k].length<2) return; var d0=hari[ix]; capBentrok.push('<li><b>'+HARI[d0.getDay()]+' '+d0.getDate()+' '+BLN[d0.getMonth()]+'</b> · '+esc(per[k].join(' & '))+' '+(k==='libur'?'libur bersamaan':'sama-sama shift '+(NAMA_KELAS[k]||k).toLowerCase())+' <span class="muted">('+esc(gk)+')</span></li>'); }); }); });
+      if(capBentrok.length) bilah='<div class="cap-warn"><b>⚠ Captain / Koordinator bentrok minggu ini</b><ul>'+capBentrok.join('')+'</ul><small>Klik sel jadwal salah satu captain untuk menggesernya.</small></div>'+bilah;
       var g=document.getElementById('jtGrid'), PERTAMA=70;
       g.innerHTML=bilah+'<div class="jt-scroll"><table class="jt-table"><thead>'+head+'</thead><tbody>'+baris.slice(0,PERTAMA).join('')+'</tbody></table></div>';
       // sisa baris digambar bertahap supaya layar tidak tersendat
