@@ -117,6 +117,72 @@ exports.hapusWajah = onCall(async (req) => {
   return { ok: true };
 });
 
+// ---------------------------------------------------------------- akun karyawan: ID login + password (dibuat HRD/Master)
+// Akun Firebase Auth dibuat dengan uid = id dokumen karyawan yang sudah ada (termasuk imp_… dari sheet),
+// sehingga data sheet, jadwal, dan riwayat langsung tersambung tanpa dipindahkan.
+const ID_DOMAIN = '@akun.omaopa.fun';
+function cekLoginId(id) {
+  const v = String(id || '').trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(v)) throw new HttpsError('invalid-argument', 'ID login 3–30 karakter: huruf kecil, angka, titik, minus, atau garis bawah (tanpa spasi).');
+  return v;
+}
+function cekPassword(p) {
+  const v = String(p || '');
+  if (v.length < 8) throw new HttpsError('invalid-argument', 'Password minimal 8 karakter.');
+  if (!/[a-zA-Z]/.test(v) || !/[0-9]/.test(v)) throw new HttpsError('invalid-argument', 'Password harus berisi huruf dan angka.');
+  return v;
+}
+async function idDipakai(loginId, kecualiUid) {
+  try { const u = await admin.auth().getUserByEmail(loginId + ID_DOMAIN); return u.uid !== kecualiUid; } catch (e) { return false; }
+}
+
+exports.buatAkunKaryawan = onCall(async (req) => {
+  const hrd = await pastikanHRD(req);
+  const d = req.data || {}, loginId = cekLoginId(d.loginId), password = cekPassword(d.password);
+  if (await idDipakai(loginId, d.uid)) throw new HttpsError('already-exists', 'ID login "' + loginId + '" sudah dipakai karyawan lain.');
+  let uid = d.uid ? String(d.uid) : '', baru = !uid;
+  if (uid) {
+    const kw = await db.doc('karyawan/' + uid).get();
+    if (!kw.exists) throw new HttpsError('not-found', 'Data karyawan tidak ditemukan.');
+    try { await admin.auth().getUser(uid); throw new HttpsError('already-exists', 'Karyawan ini sudah punya akun. Pakai "Atur akun" untuk mengganti ID atau password.'); }
+    catch (e) { if (e instanceof HttpsError) throw e; }
+    await admin.auth().createUser({ uid, email: loginId + ID_DOMAIN, password, displayName: kw.data().namaLengkap || '' });
+  } else {
+    // karyawan baru yang belum ada di sheet
+    const nama = String(d.namaLengkap || '').trim(); if (!nama) throw new HttpsError('invalid-argument', 'Nama wajib diisi.');
+    const u = await admin.auth().createUser({ email: loginId + ID_DOMAIN, password, displayName: nama }); uid = u.uid;
+    const org = { divisi: d.divisi || '', subDivisi: d.subDivisi || '', posisi: d.posisi || '', strukturalLevel: d.strukturalLevel || 'staff' };
+    await db.doc('karyawan/' + uid).set(Object.assign({ namaLengkap: nama, outlet: d.outlet || '', phone: d.phone || '', email: d.email || '', approvalStatus: 'approved', active: true, fotoProfil: '',
+      registeredAt: admin.firestore.FieldValue.serverTimestamp(), createdByHRD: hrd }, org));
+    await db.doc('karyawanHR/' + uid).set(Object.assign({ grade: d.grade || '', updatedAt: admin.firestore.FieldValue.serverTimestamp() }, org), { merge: true });
+  }
+  await db.doc('karyawan/' + uid).set({ loginId, punyaAkun: true, akunDibuatPada: admin.firestore.FieldValue.serverTimestamp(), akunDibuatOleh: hrd, wajibGantiPassword: true }, { merge: true });
+  return { ok: true, uid, loginId, baru };
+});
+
+exports.aturAkunKaryawan = onCall(async (req) => {
+  await pastikanHRD(req);
+  const d = req.data || {}, uid = String(d.uid || '');
+  if (!uid) throw new HttpsError('invalid-argument', 'Karyawan kosong.');
+  let u; try { u = await admin.auth().getUser(uid); } catch (e) { throw new HttpsError('not-found', 'Karyawan ini belum punya akun.'); }
+  if (u.email && !u.email.endsWith(ID_DOMAIN) && !u.email.endsWith('@karyawan.omaopa.fun')) throw new HttpsError('failed-precondition', 'Akun ini juga dipakai untuk masuk HRD/Master, jadi ID & password-nya tidak diubah dari sini.');
+  const patch = {}, docPatch = {};
+  if (d.loginId) { const id = cekLoginId(d.loginId); if (await idDipakai(id, uid)) throw new HttpsError('already-exists', 'ID login "' + id + '" sudah dipakai karyawan lain.'); patch.email = id + ID_DOMAIN; docPatch.loginId = id; }
+  if (d.password) { patch.password = cekPassword(d.password); docPatch.wajibGantiPassword = true; docPatch.passwordDiresetPada = admin.firestore.FieldValue.serverTimestamp(); }
+  if (!Object.keys(patch).length) throw new HttpsError('invalid-argument', 'Tidak ada yang diubah.');
+  await admin.auth().updateUser(uid, patch);
+  if (d.password) await admin.auth().revokeRefreshTokens(uid);     // sesi lama di HP karyawan keluar
+  await db.doc('karyawan/' + uid).set(Object.assign({ punyaAkun: true }, docPatch), { merge: true });
+  return { ok: true };
+});
+
+// karyawan selesai mengganti password sendiri → tanda "wajib ganti password" dilepas
+exports.passwordSudahDiganti = onCall(async (req) => {
+  const uid = butuhLogin(req);
+  await db.doc('karyawan/' + uid).set({ wajibGantiPassword: false, passwordDigantiPada: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  return { ok: true };
+});
+
 // ---------------------------------------------------------------- 4. absen dengan pencocokan wajah + cek lokasi di server
 exports.absenWajah = onCall(async (req) => {
   const uid = butuhLogin(req);

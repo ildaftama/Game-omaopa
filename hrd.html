@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=14"></script>
+<script type="module" src="core-hrd.js?v=15"></script>
 <script src="hris-import.js?v=2"></script>
 <script>
 (function(){
@@ -193,9 +193,9 @@
     main.classList.add('gate-mode');
     main.innerHTML='<div class="auth-gate"><div class="auth-card">'
       +'<img class="auth-logo" src="logo-omaopa.webp" alt="Oma Opa Cakery"><span class="eyebrow">Oma Opa Cakery</span><h1>Masuk ke HRD</h1>'
-      +'<p>Untuk tim HRD, Master, dan Kepala Outlet. Gunakan nomor HP dan PIN akunmu.</p>'
-      +'<form id="hrdLoginForm" novalidate><label for="lgPhone">Nomor HP</label><input id="lgPhone" name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="08xxxxxxxxxx" required>'
-      +'<label for="lgPin">PIN</label><input id="lgPin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="6 angka" data-pin required>'
+      +'<p>Untuk tim HRD, Master, dan Kepala Outlet. Masuk dengan nomor HP + PIN, atau ID + password karyawan.</p>'
+      +'<form id="hrdLoginForm" novalidate><label for="lgPhone">Nomor HP atau ID</label><input id="lgPhone" name="phone" autocomplete="username" autocapitalize="none" placeholder="08xxxxxxxxxx atau ID karyawan" required>'
+      +'<label for="lgPin">PIN atau password</label><input id="lgPin" name="pin" type="password" autocomplete="current-password" required>'
       +'<button type="submit" class="btn primary block lg">Masuk</button><span class="status" id="lgStatus" role="status"></span></form>'
       +'<small>Lupa PIN? Hubungi Master untuk reset.</small></div></div>';
     document.getElementById('hrdLoginForm').addEventListener('submit', async function(e){
@@ -623,7 +623,7 @@
     var shown=list.slice(0,state.kLimit), sel=state.kSel;
     box.innerHTML=shown.map(function(k){ var s=statusOf(k);
       return '<div class="hris-row clickable'+(sel&&sel[k.id]?' selected':'')+'" data-k="'+esc(k.id)+'" tabindex="0">'+(sel?'<span class="row-check" aria-hidden="true">'+(sel[k.id]?ico('check'):'')+'</span>':'')+avatar(k.namaLengkap)
-        +'<div class="grow"><div class="nm">'+esc(k.namaLengkap||'(tanpa nama)')+(k.nomorPegawai?'<span class="id">#'+esc(k.nomorPegawai)+'</span>':'')+(k.isDummy?'<span class="pill neutral">Contoh</span>':'')+(s==='aktif'&&String(k.id).indexOf('imp_')===0?'<span class="pill info">Belum punya akun</span>':'')+'</div>'
+        +'<div class="grow"><div class="nm">'+esc(k.namaLengkap||'(tanpa nama)')+(k.nomorPegawai?'<span class="id">#'+esc(k.nomorPegawai)+'</span>':'')+(k.isDummy?'<span class="pill neutral">Contoh</span>':'')+(s==='aktif'&&!punyaAkun(k)?'<span class="pill info">Belum punya akun</span>':'')+(k.loginId?'<span class="id">@'+esc(k.loginId)+'</span>':'')+'</div>'
         +'<div class="sub">'+esc(orgLabelOf(k))+' · '+esc(k.outlet||'Lokasi belum diatur')+(s==='pending'&&k.ts?' · daftar '+fmtTgl(new Date(k.ts).toISOString().slice(0,10)):'')+'</div></div>'
         +'<div class="meta">'+STATUS_PILL[s]+(s==='pending'?'<button class="btn primary sm" data-review="'+esc(k.id)+'">Tinjau</button>':'<span class="chev">›</span>')+'</div></div>';
     }).join('');
@@ -684,7 +684,7 @@
     try{ var r=await Promise.all([O.getKaryawanHRById(k.id), O.listGrade()]); hr=r[0]||{}; grades=r[1]||[]; }catch(e){}
     var s=statusOf(k), pending=s==='pending';
     var ref={ level:hr.strukturalLevel||k.strukturalLevel||k.claimStrukturalLevel||'staff', divisi:hr.divisi||k.divisi||k.claimDivisi||'', sub:hr.subDivisi||k.subDivisi||k.claimSubDivisi||'', posisi:hr.posisi||k.posisi||k.claimPosisi||'', grade:hr.grade||'' };
-    var kontak=[k.phone, hr.email||k.email].filter(Boolean).map(esc).join(' · ');
+    var kontak=[k.loginId?'ID '+k.loginId:'', k.phone, hr.email||k.email].filter(Boolean).map(esc).join(' · ');
     var d=openDialog({ wide:true, head:avatar(k.namaLengkap,'lg'), title:k.namaLengkap||'(tanpa nama)', sub:STATUS_PILL[s]+(kontak?' &nbsp;<span>'+kontak+'</span>':''),
       body:(pending?'<div class="alert warn" style="margin-top:0">Pendaftaran mandiri. Posisi di bawah sudah terisi dari pilihan karyawan — periksa dan perbaiki bila perlu sebelum menyetujui.</div>':'')
         +(s==='nonaktif'&&(hr.tanggalKeluar||hr.statusTermination||hr.alasanKeluar)?'<div class="alert info" style="margin-top:0">Keluar'+(hr.tanggalKeluar?' '+fmtTgl(hr.tanggalKeluar):'')+(hr.statusTermination||hr.statusKaryawan?' · '+esc(hr.statusTermination||hr.statusKaryawan):'')+(hr.alasanKeluar?' · '+esc(hr.alasanKeluar):'')+'</div>':'')
@@ -699,7 +699,7 @@
         +'<div class="alert bad" id="eMsg"></div>',
       foot: pending
         ? '<button class="btn danger" id="eRej">Tolak pendaftaran</button><span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn success" id="eSave">Simpan & setujui</button>'
-        : (state.isMaster?'<button class="btn quiet sm danger-text" id="eHapus">'+ico('trash')+'Hapus permanen</button>':'')+'<button class="btn quiet sm" id="eToggle">'+(k.active===false?'Aktifkan lagi':'Nonaktifkan')+'</button><button class="btn quiet sm" id="ePrivy">Kirim notif kontrak Privy</button>'+(String(k.id).indexOf('imp_')===0?'':'<button class="btn quiet sm" id="eWajahReset">Reset data wajah</button>')+'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="eSave">Simpan perubahan</button>' });
+        : (state.isMaster?'<button class="btn quiet sm danger-text" id="eHapus">'+ico('trash')+'Hapus permanen</button>':'')+'<button class="btn quiet sm" id="eToggle">'+(k.active===false?'Aktifkan lagi':'Nonaktifkan')+'</button><button class="btn sm '+(punyaAkun(k)?'quiet':'primary')+'" id="eAkun">'+(punyaAkun(k)?'Atur akun':'Buat akun')+'</button><button class="btn quiet sm" id="ePrivy">Kirim notif kontrak Privy</button>'+(String(k.id).indexOf('imp_')===0?'':'<button class="btn quiet sm" id="eWajahReset">Reset data wajah</button>')+'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="eSave">Simpan perubahan</button>' });
     d.q('#eOut').value=k.outlet||''; d.q('#eKj').value=hr.kontrakJenis||'';
     d.q('#eAbsen').value=k.absenMode||'';
     function absenHint(){ var bebas=O.absenBebasLokasi?O.absenBebasLokasi({absenMode:d.q('#eAbsen').value, outlet:d.q('#eOut').value, strukturalLevel:k.strukturalLevel}, {strukturalLevel:hr.strukturalLevel||k.strukturalLevel}):false;
@@ -751,6 +751,7 @@
       var hb=d.q('#eHapus'); if(hb) hb.onclick=async function(){ d.close(); await hapusPermanen([k]); };
       var wr=d.q('#eWajahReset'); if(wr) wr.onclick=async function(){ if(!(await confirmDialog({title:'Reset data wajah '+(k.namaLengkap||'')+'?', text:'Karyawan perlu mendaftarkan wajah lagi di halaman Tim. Pakai ini bila foto lama tidak cocok lagi atau salah orang.', ok:'Reset', tone:'danger'}))) return;
         try{ await O.hapusWajah(k.id); toast('Data wajah direset.'); }catch(e){ toast(errMsg(e),true); } };
+      d.q('#eAkun').onclick=function(){ openAkun(k, function(){ d.close(); }); };
       d.q('#ePrivy').onclick=async function(){
         if(!(await confirmDialog({title:'Kirim notifikasi kontrak?', text:'Karyawan akan menerima pesan bahwa kontrak kerjanya sudah tersedia di Privy untuk ditandatangani.', ok:'Kirim'}))) return;
         try{ await O.sendKaryawanNotif(k.id,'Kontrak Siap di Privy','Kontrak kerja kamu udah tersedia di Privy, silakan cek & tanda-tangan ya.'); await O.sendEventEmail(k.id,'kontrak_privy',{nama:k.namaLengkap}); toast('Notifikasi terkirim.'); }catch(e){ msg.textContent=errMsg(e); } };
@@ -814,26 +815,67 @@
   }
   async function afterKaryawanChange(){ await loadAll(true); countsAt=0; refreshCounts(true); if(state.tab==='karyawan') drawKaryawan(); else if(state.tab==='ringkasan') renderHRDApp(); }
 
+  // ---------- akun login karyawan: ID dari HRD + password ----------
+  function sarankanId(k){ var nm=String(k.namaLengkap||'').toLowerCase().replace(/[^a-z\s]/g,'').trim().split(/\s+/), base=(nm[0]||'karyawan')+(nm[1]?'.'+nm[1]:'');
+    if(k.nomorPegawai) return String(k.nomorPegawai).toLowerCase().replace(/[^a-z0-9._-]/g,'').slice(0,30)||base; return base.slice(0,30); }
+  function sarankanPassword(){ var h='abcdefghjkmnpqrstuvwxyz', a='23456789', out=''; for(var i=0;i<6;i++) out+=h[Math.floor(Math.random()*h.length)]; for(var j=0;j<3;j++) out+=a[Math.floor(Math.random()*a.length)]; return out.charAt(0).toUpperCase()+out.slice(1); }
+  function punyaAkun(k){ return !!k.loginId || String(k.id).indexOf('imp_')!==0; }
+  function openAkun(k, sesudah){
+    var ada=punyaAkun(k), id=k.loginId||sarankanId(k), pw=sarankanPassword();
+    var d=openDialog({ title:(ada?'Atur akun · ':'Buat akun · ')+(k.namaLengkap||''), sub:'Karyawan masuk di omaopa.fun/tim memakai ID dan password ini.',
+      body:(ada&&!k.loginId?'<div class="alert info" style="margin-top:0"><div>Akun ini masih masuk dengan No HP + PIN. Isi ID login baru untuk beralih ke ID + password.</div></div>':'')
+        +'<label style="margin-top:0">ID login</label><input id="akId" value="'+esc(ada&&k.loginId?k.loginId:id)+'" autocomplete="off" autocapitalize="none" spellcheck="false"><div class="hint">Huruf kecil, angka, titik, atau minus. Tidak boleh sama dengan karyawan lain.</div>'
+        +'<label>'+(ada?'Password baru <span class="muted" style="font-weight:500">(kosongkan bila tidak diganti)</span>':'Password awal')+'</label><div style="display:flex;gap:6px"><input id="akPw" value="'+(ada?'':esc(pw))+'" autocomplete="new-password" spellcheck="false" style="flex:1"><button class="btn sm" type="button" id="akGen">Buat acak</button></div>'
+        +'<div class="hint">Minimal 8 karakter, berisi huruf dan angka. Karyawan diminta menggantinya sendiri setelah masuk pertama kali.</div>'
+        +'<div class="alert bad" id="akMsg"></div>',
+      foot:'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="akOk">'+(ada?'Simpan':'Buat akun')+'</button>' });
+    d.q('[data-cancel]').onclick=d.close;
+    d.q('#akGen').onclick=function(){ d.q('#akPw').value=sarankanPassword(); };
+    d.q('#akOk').onclick=async function(){ if(busy) return; var msg=d.q('#akMsg'); msg.textContent='';
+      var lid=d.q('#akId').value.trim().toLowerCase(), pass=d.q('#akPw').value;
+      if(!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(lid)){ msg.textContent='ID login 3–30 karakter: huruf kecil, angka, titik, minus, atau garis bawah.'; return; }
+      if(!ada || pass){ if(pass.length<8 || !/[a-zA-Z]/.test(pass) || !/[0-9]/.test(pass)){ msg.textContent='Password minimal 8 karakter, berisi huruf dan angka.'; return; } }
+      var btn=this; busy=true; btn.disabled=true; btn.textContent='Menyimpan…';
+      try{
+        if(ada){ var data={ uid:k.id }; if(lid!==(k.loginId||'')) data.loginId=lid; if(pass) data.password=pass; if(!data.loginId && !data.password){ d.close(); busy=false; return; } await O.aturAkunKaryawan(data); }
+        else await O.buatAkunKaryawan({ uid:k.id, loginId:lid, password:pass });
+        k.loginId=lid; d.close(); busy=false;
+        tampilkanKredensial(k.namaLengkap, lid, pass);
+        if(sesudah) sesudah(); await afterKaryawanChange();
+      }catch(e){ msg.textContent=errMsg(e,'Gagal menyimpan.'); btn.disabled=false; btn.textContent=ada?'Simpan':'Buat akun'; busy=false; }
+    };
+  }
+  function tampilkanKredensial(nama, lid, pass){
+    var teks='Akun Tim Oma Opa untuk '+nama+'\nMasuk di: https://omaopa.fun/tim\nID: '+lid+(pass?'\nPassword: '+pass:'')+'\nSegera ganti password setelah masuk (Profil › Ganti password).';
+    var d=openDialog({ title:'Akun siap', sub:'Sampaikan langsung ke '+esc(nama)+'. Password tidak bisa dilihat lagi setelah jendela ini ditutup.',
+      body:'<div class="info-list"><div class="info-row"><span>Alamat</span><b>omaopa.fun/tim</b></div><div class="info-row"><span>ID</span><b>'+esc(lid)+'</b></div>'+(pass?'<div class="info-row"><span>Password</span><b>'+esc(pass)+'</b></div>':'')+'</div>',
+      foot:'<span class="spacer"></span><button class="btn" id="krSalin">Salin pesan</button><button class="btn primary" data-cancel>Selesai</button>' });
+    d.q('[data-cancel]').onclick=d.close;
+    d.q('#krSalin').onclick=function(){ try{ navigator.clipboard.writeText(teks).then(function(){ toast('Pesan disalin. Tempel di WhatsApp ke karyawan.'); }); }catch(e){ toast('Salin manual dari jendela ini.',true); } };
+  }
   async function openKaryawanCreate(){
     await loadAll();
     var d=openDialog({ wide:true, title:'Tambah karyawan', sub:'Akun langsung aktif dan terpisah dari akun member.',
       body:'<div class="form-section"><span class="label-caps">Akun</span>'
-        +'<div class="field-row"><div><label>Nama lengkap</label><input id="cNm" placeholder="Sesuai KTP"></div><div><label>Nomor HP</label><input id="cPh" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx"></div></div>'
-        +'<div class="field-row"><div><label>PIN awal</label><input id="cPin" type="password" inputmode="numeric" maxlength="6" placeholder="6 angka" data-pin></div><div><label>Email <span class="muted" style="font-weight:500">(opsional)</span></label><input id="cEm" type="email" placeholder="nama@email.com"></div></div>'
-        +'<label class="check-row"><input type="checkbox" id="cShow"> Tampilkan PIN</label><div class="hint">Sampaikan PIN ini langsung ke karyawan. Mereka masuk di omaopa.fun/tim dengan nomor HP dan PIN ini.</div></div>'
+        +'<div class="field-row"><div><label>Nama lengkap</label><input id="cNm" placeholder="Sesuai KTP"></div><div><label>Nomor HP <span class="muted" style="font-weight:500">(opsional)</span></label><input id="cPh" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx"></div></div>'
+        +'<div class="field-row"><div><label>ID login</label><input id="cId" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="mis. budi.santoso"></div><div><label>Password awal</label><input id="cPw" autocomplete="new-password" spellcheck="false"></div></div>'
+        +'<label>Email <span class="muted" style="font-weight:500">(opsional)</span></label><input id="cEm" type="email" placeholder="nama@email.com"><div class="hint">Karyawan masuk di omaopa.fun/tim dengan ID dan password ini, lalu diminta menggantinya.</div></div>'
         +'<div class="form-section"><span class="label-caps">Posisi & lokasi</span>'+orgFieldsHtml('c')+'<label>Lokasi absen</label><select id="cOut">'+buildOutletOpts()+'</select></div>'
         +'<div class="alert bad" id="cMsg"></div>',
       foot:'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="cSave">Buat akun</button>' });
     d.q('[data-cancel]').onclick=d.close;
-    d.q('#cShow').onchange=function(){ d.q('#cPin').type=this.checked?'text':'password'; };
+    d.q('#cPw').value=sarankanPassword();
+    d.q('#cNm').addEventListener('input',function(){ if(!d.q('#cId').dataset.ubah) d.q('#cId').value=sarankanId({namaLengkap:this.value}); });
+    d.q('#cId').addEventListener('input',function(){ this.dataset.ubah='1'; });
     var readOrg=wireOrgFields(d,'c',{level:'staff'},null);
     d.q('#cSave').onclick=async function(){
       if(busy) return; var msg=d.q('#cMsg'); msg.textContent='';
       var nm=d.q('#cNm').value.trim(); if(!nm){ msg.textContent='Nama wajib diisi.'; return; }
       var org=readOrg(); if(org.strukturalLevel==='staff' && !org.divisi){ msg.textContent='Pilih divisi dulu.'; return; }
       var btn=this; busy=true; btn.disabled=true; btn.textContent='Membuat akun…';
-      try{ await O.createKaryawanAccountByHRD(Object.assign({ name:nm, phone:d.q('#cPh').value, pin:d.q('#cPin').value, email:d.q('#cEm').value, outlet:d.q('#cOut').value }, org));
-        d.close(); toast('Akun '+nm+' dibuat.'); state.kStatus='aktif'; await afterKaryawanChange();
+      try{ var lid=d.q('#cId').value.trim().toLowerCase(), pw=d.q('#cPw').value;
+        await O.buatAkunKaryawan(Object.assign({ namaLengkap:nm, loginId:lid, password:pw, phone:d.q('#cPh').value.trim(), email:d.q('#cEm').value.trim(), outlet:d.q('#cOut').value }, org));
+        d.close(); tampilkanKredensial(nm, lid, pw); state.kStatus='aktif'; await afterKaryawanChange();
       }catch(e){ msg.textContent=errMsg(e,'Gagal membuat akun.'); btn.disabled=false; btn.textContent='Buat akun'; }
       busy=false;
     };

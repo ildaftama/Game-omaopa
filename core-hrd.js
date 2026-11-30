@@ -7,7 +7,8 @@
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-functions.js";
 import {
-  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, signOut as fbSignOut
+  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, signOut as fbSignOut,
+  EmailAuthProvider, reauthenticateWithCredential, updatePassword
 } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, deleteDoc, addDoc, serverTimestamp, writeBatch,
@@ -114,16 +115,34 @@ async function registerKaryawan(data){
   return { uid:u.uid };
 }
 
-async function loginKaryawan(phone, pin){
-  if(!normPhone(phone)) throw {message:'Nomor HP belum benar.'};
-  if(!validPin(pin)) throw {message:'PIN harus 6 angka.'};
-  await signInWithEmailAndPassword(auth, karyawanEmail(phone), pin);
+// ---- akun karyawan: ID login (ditentukan HRD/Master) + password. Akun lama berbasis No HP + PIN tetap bisa masuk.
+const ID_DOMAIN = '@akun.omaopa.fun';
+function sepertiNoHp(v){ return /^(\+?62|0)8\d{7,12}$/.test(String(v||'').replace(/[\s-]/g,'')); }
+function idEmail(id){ return String(id||'').trim().toLowerCase()+ID_DOMAIN; }
+async function loginKaryawan(user, pass){
+  const u=String(user||'').trim(); if(!u) throw {message:'Isi ID login dulu.'};
+  if(!pass) throw {message:'Isi password dulu.'};
+  if(sepertiNoHp(u)){ await signInWithEmailAndPassword(auth, karyawanEmail(u), pass); return; }
+  if(!/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,29}$/.test(u)) throw {message:'ID login belum benar.'};
+  await signInWithEmailAndPassword(auth, idEmail(u), pass);
 }
+async function gantiPasswordSaya(lama, baru){
+  const u=auth.currentUser; if(!u) throw {message:'Masuk dulu ya.'};
+  if(String(baru||'').length<8 || !/[a-zA-Z]/.test(baru) || !/[0-9]/.test(baru)) throw {message:'Password baru minimal 8 karakter, berisi huruf dan angka.'};
+  try{ await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, lama)); }
+  catch(e){ throw {message:'Password lama salah.'}; }
+  await updatePassword(u, baru);
+  try{ await panggil('passwordSudahDiganti'); }catch(e){}
+}
+async function buatAkunKaryawan(data){ return panggil('buatAkunKaryawan', data); }
+async function aturAkunKaryawan(data){ return panggil('aturAkunKaryawan', data); }
 
 // ---- login buat gerbang hrd.html: nomor HP+PIN yang sama dipakai dua populasi beda —
 //      Kepala Outlet (akun karyawan, domain KARYAWAN_DOMAIN) dan HRD/Master (akun staff lama,
 //      domain STAFF_PHONE_DOMAIN). Coba domain karyawan dulu, baru domain staff lama.
 async function loginHRDGate(phone, pin){
+  // Kepala Outlet dengan akun ID karyawan
+  if(!sepertiNoHp(phone)){ try{ await loginKaryawan(phone, pin); return; }catch(e){ throw {message:'ID atau password salah.'}; } }
   if(!normPhone(phone)) throw {message:'Nomor HP belum benar.'};
   if(!validPin(pin)) throw {message:'PIN harus 6 angka.'};
   try{ await signInWithEmailAndPassword(auth, karyawanEmail(phone), pin); return; }
@@ -217,7 +236,7 @@ async function listKaryawan(){
     snap.forEach(d=>{ const x=d.data()||{}; arr.push({ id:d.id, namaLengkap:x.namaLengkap||'', phone:x.phone||'', outlet:x.outlet||'', jabatan:x.jabatan||'', shift:x.shift||'', status:x.status||'', approvalStatus:x.approvalStatus||'pending', active:x.active!==false, fotoProfil:x.fotoProfil||'', nomorPegawai:x.nomorPegawai||'',
       email:x.email||'', divisi:x.divisi||'', subDivisi:x.subDivisi||'', posisi:x.posisi||'', strukturalLevel:x.strukturalLevel||'',
       claimDivisi:x.claimDivisi||'', claimSubDivisi:x.claimSubDivisi||'', claimPosisi:x.claimPosisi||'', claimStrukturalLevel:x.claimStrukturalLevel||'',
-      isDummy:x.isDummy===true, source:x.source||'', importKey:x.importKey||'', absenMode:x.absenMode||'', ts:(x.registeredAt&&x.registeredAt.seconds)?x.registeredAt.seconds*1000:0 }); });
+      isDummy:x.isDummy===true, source:x.source||'', importKey:x.importKey||'', absenMode:x.absenMode||'', loginId:x.loginId||'', punyaAkun:x.punyaAkun===true, ts:(x.registeredAt&&x.registeredAt.seconds)?x.registeredAt.seconds*1000:0 }); });
     arr.sort((a,b)=>(a.outlet||'').localeCompare(b.outlet||'')||(a.namaLengkap||'').localeCompare(b.namaLengkap||''));
     return arr;
   }catch(e){ return []; }
@@ -1304,7 +1323,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,
