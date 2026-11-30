@@ -249,12 +249,14 @@ window.ForecastAddProd=(()=>{
   return L.join('\n');}
  // Warna per kue supaya mudah dibaca (owner 2026-11-30).
  const chip=(l,q,extra='')=>`<span class="ap-chip k${l}"${extra}>${esc(lab(l))}${q!=null?` <b>${nf(q)}</b>`:''}</span>`;
+ // Chiffon kurang (owner 2026-11-30): ringkas per area (tertutup), klik untuk rincian per outlet. Latar putih.
  function chiffonNote(r,ids){
   const xs=(r.cands||[]).filter(x=>x.src==='stock'&&(!ids||ids.has(x.id))&&x.mean>=1);if(!xs.length)return '';
   const S=window.ForecastStock,by=new Map();for(const x of xs){if(!by.has(x.id))by.set(x.id,[]);by.get(x.id).push(x);}
   const outs=[...by].map(([id,its])=>({id,its:its.sort((a,b)=>b.mean-a.mean),tot:its.reduce((s,x)=>s+x.mean,0)}));
-  const groups=S.areaGroups(outs.sort((a,b)=>b.tot-a.tot),o=>o.id);
-  return `<div class="ap-stock warn ap-chif"><div class="ap-chif-h"><b>Chiffon kurang di ${nf(outs.length)} outlet · ±${nf(xs.reduce((s,x)=>s+x.mean,0))} pcs</b><span>Chiffon tidak ikut tambah produksi. Ambil dari stok Chiffon yang ada di pabrik (atau transfer antar-outlet bila ada yang lebih).</span></div>${groups.map(g=>`<div class="ap-chif-area"><em>${esc(g.title)}</em><div class="ap-chif-grid">${g.items.map(o=>`<div class="ap-chif-o"><b>${S.outletTag(o.id,g.centers)}</b><span>${o.its.map(x=>chip(x.lab,Math.round(x.mean))).join('')}</span></div>`).join('')}</div></div>`).join('')}</div>`;
+  const groups=S.areaGroups(outs.sort((a,b)=>b.tot-a.tot),o=>o.id).map(g=>({...g,tot:g.items.reduce((s,o)=>s+o.tot,0)})).sort((a,b)=>b.tot-a.tot);
+  const sumChips=g=>{const m=new Map();for(const o of g.items)for(const x of o.its)m.set(x.lab,(m.get(x.lab)||0)+x.mean);return [...m].sort((a,b)=>b[1]-a[1]).map(([l,q])=>chip(l,Math.round(q))).join('');};
+  return `<section class="ap-short ap-chif2"><h3>Chiffon kurang <small>${nf(outs.length)} outlet · ±${nf(xs.reduce((s,x)=>s+x.mean,0))} pcs</small></h3><p>Chiffon tidak ikut tambah produksi. Ambil dari stok Chiffon di pabrik, atau transfer antar-outlet bila ada yang lebih. Klik area untuk rincian per outlet.</p>${groups.map(g=>`<details class="ap-area"><summary><b>${esc(g.title)}</b><span>${nf(g.items.length)} outlet · kurang ±${nf(g.tot)} pcs</span><span class="ap-sumchips">${sumChips(g)}</span></summary><div class="st-scroll"><table class="ap-table"><thead><tr><th>Outlet</th><th>Kurang</th></tr></thead><tbody>${g.items.map(o=>`<tr><td>${S.outletTag(o.id,g.centers)}</td><td class="ap-chiprow">${o.its.map(x=>chip(x.lab,Math.round(x.mean))).join('')}</td></tr>`).join('')}</tbody></table></div></details>`).join('')}</section>`;
  }
  function stockBox(r){
   const s=r.stock,can=window.ForecastTransferAPI?.canWrite?.(),labs=[...CHIFFON],pl=s?.src==='plan'?s:s?.plan;

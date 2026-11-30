@@ -284,3 +284,10 @@
 .ap-chif-h{margin-bottom:6px}
 .ap-chif-area{margin-top:6px}
 .ap-chif-grid{align-items:start}
+
+/* Chiffon kurang: ringkas per area, latar putih (2026-11-30) */
+.ap-chif2{border-left-color:#d9896a}
+.ap-area>summary .ap-sumchips{display:flex;flex-wrap:wrap;gap:2px;margin-left:auto}
+.ap-area>summary .ap-sumchips .ap-chip{font-size:11px;padding:2px 8px}
+.ap-table td.ap-chiprow{text-align:left;white-space:normal}
+.ap-chif2 .ap-table th:last-child{text-align:left}
