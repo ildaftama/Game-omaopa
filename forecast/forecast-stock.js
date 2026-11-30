@@ -238,7 +238,7 @@ window.ForecastStock=(()=>{
        for(let n=1;n<=Math.min(avail,40);n++){const sv=sold(rv,arr,n),lv=lose(gv,n);let sl=0;for(let s=0;s<TF_N;s++)sl+=lv[s];sl/=TF_N;if(sl-prevL>DONOR_MAX_SELL)break;prevL=sl;let v=0;for(let s=0;s<TF_N;s++)v+=(m+wc)*sv[s]-(md+wc)*lv[s];v/=TF_N;if(v>bestV+1e-6){bestV=v;bestQ=n;bs=sv;bl=lv;}else if(n-bestQ>=3)break;}
        if(bestQ<1)continue;
        const gain=bs.reduce((x,y)=>x+y,0)/TF_N,loss=bl.reduce((x,y)=>x+y,0)/TF_N,end=cf.priceOf?.(lab,to)?.end||cf.plainOf(lab,to);
-       items.push({lab,qty:bestQ,recv:rv.x,give:gv.x,val:bestV,gain,loss,pLaku:gain/bestQ,left:bestQ-loss,pSisa:(bestQ-loss)/bestQ,wastePcs:(bestQ-loss)*wr,wasteRp:(bestQ-loss)*wc,lostRp:gain*end,wr});ev+=bestV;for(let s=0;s<TF_N;s++)prof[s]+=(m+wc)*bs[s]-(md+wc)*bl[s];}
+       items.push({lab,qty:bestQ,recv:rv.x,give:gv.x,val:bestV,gain,loss,pLaku:gain/bestQ,left:bestQ-loss,pSisa:(bestQ-loss)/bestQ,wastePcs:(bestQ-loss)*wr,wasteRp:(bestQ-loss)*wc,lostRp:gain*end,lostProfit:gain*m,wr});ev+=bestV;for(let s=0;s<TF_N;s++)prof[s]+=(m+wc)*bs[s]-(md+wc)*bl[s];}
       if(!items.length||ev<=0)continue;let win=0;for(let s=0;s<TF_N;s++)if(prof[s]>0)win++;const pw=win/TF_N*100;if(pw<cf.minProb)continue;
       if(!best||ev>best.ev)best={from,to,k,arr,cost,ev,p:pw,items};}}
     if(!best)break;
@@ -254,8 +254,8 @@ window.ForecastStock=(()=>{
  }
  const tripText=t=>`${name(t.from)} → ${name(t.to)}: ${t.items.map(i=>`${LABELS[i.lab]} ${nf(i.qty)}`).join(', ')}`;
  function tripCard(t,i){
-  const pc=v=>Math.round(Math.max(0,Math.min(1,v))*100)+'%';
-  const lines=t.items.map(x=>`<li><div><b>${esc(LABELS[x.lab])}</b><strong>${nf(x.qty)} pcs</strong></div><span>${esc(name(t.to))} ${x.recv.st==='habis'?'sudah habis':x.recv.at?`diperkirakan habis ±${hm(x.recv.at)}`:'stok tipis'} · ${esc(name(t.from))} sisa ${nf(x.give.left)}, perkiraan laku ${nf(x.give.rest)} s.d. tutup</span>${x.pLaku!=null?`<div class="st-vs"><p class="yes"><b>Dikirim</b> peluang laku ±${pc(x.pLaku)} di ${esc(name(t.to))} · untung ±${rp(x.val)}</p><p class="no"><b>Tidak dikirim</b> ${esc(name(t.from))} sisa ±${nf(x.left)} pcs (peluang ${pc(x.pSisa)})${x.wastePcs>=.5?`, waste ±${nf(x.wastePcs)} pcs (${rp(x.wasteRp)})`:''} · ${esc(name(t.to))} lost ±${nf(x.gain)} pembeli (${rp(x.lostRp)})</p></div>`:''}</li>`).join('');
+  const pc=v=>Math.round(Math.max(0,Math.min(1,v))*100)+'%',dec=v=>(v||0).toLocaleString('id-ID',{maximumFractionDigits:v<10?1:0});
+  const lines=t.items.map(x=>`<li><div><b>${esc(LABELS[x.lab])}</b><strong>${nf(x.qty)} pcs</strong></div><span>${esc(name(t.to))} ${x.recv.st==='habis'?'sudah habis':x.recv.at?`diperkirakan habis ±${hm(x.recv.at)}`:'stok tipis'} · ${esc(name(t.from))} sisa ${nf(x.give.left)}, perkiraan laku ${nf(x.give.rest)} s.d. tutup</span>${x.pLaku!=null?`<div class="st-vs"><p class="yes"><b>Dikirim</b> peluang laku ±${pc(x.pLaku)} di ${esc(name(t.to))} · untung ±${rp(x.val)}</p><p class="no"><b>Tidak dikirim</b> ${esc(name(t.from))} sisa ±${nf(x.left)} pcs (peluang ${pc(x.pSisa)})${x.wastePcs>=.5?`, waste ±${nf(x.wastePcs)} pcs (${rp(x.wasteRp)})`:''} · ${esc(name(t.to))} kehilangan ±${dec(x.gain)} pembeli: lost sales ${rp(x.lostRp)} (harga jual), lost profit ${rp(x.lostProfit||0)}</p></div>`:''}</li>`).join('');
   return `<article class="st-trip"><header><div class="st-route"><b>${esc(name(t.from))}</b><i aria-hidden="true">→</i><b>${esc(name(t.to))}</b></div><span>${t.km.toLocaleString('id-ID',{maximumFractionDigits:1})} km · tiba ±${hm(t.arr)}</span></header><ul>${lines}</ul><footer><span>Untung ±${rp(t.ev)} · ongkir ${rp(t.cost)} · peluang untung ${nf(t.p)}%</span><span class="st-trip-acts">${window.ForecastTransferAPI?.canWrite?.()?`<button type="button" class="st-copy st-rec" data-st-record="${i}" title="Catat transfer ini setelah dikirim">Catat</button>`:''}<button type="button" class="st-copy" data-st-copy="${i}">Salin pesan</button></span></footer></article>`;
  }
  function transferView(c,ids){
@@ -303,7 +303,9 @@ window.ForecastStock=(()=>{
   else if(state.view==='log')body=window.ForecastTransferLog?.view?.(c,ids)||'<div class="st-empty"><b>Catatan transfer belum termuat.</b></div>';
   else{
    const cards=[['habis',`lost ±${nf(sum0('lostNow'))} pcs`],['kurang',`kurang ±${nf(sum0('short'))} pcs`],['over',`sisa ±${nf(sum0('extra'))} pcs`],['normal','stok cukup']].map(([k,sub])=>`<button type="button" class="st-sum ${ST[k][1]}${state.status===k?' on':''}" data-st-status="${k}" aria-pressed="${state.status===k}"><span>${ST[k][0]}</span><strong>${nf(count(k))}</strong><small>${sub}</small></button>`).join('');
-   const lost=`<div class="st-sum lost"><span>Lost sales hari ini</span><strong>${lostRp?rp(lostRp):nf(sum0('lostNow'))+' pcs'}</strong><small>s.d. tutup ±${lostDayRp?rp(lostDayRp):nf(sum0('lostDay'))+' pcs'}</small></div>`;
+   // Owner 2026-11-30: lost sales = harga jual; lost profit = pcs lost x margin outlet (Daftar harga & HPP).
+   const tcf=tfCfg(),lostPf=all.reduce((s,o)=>s+o.items.filter(it=>inGroup(it.lab)).reduce((a,it)=>a+(it.lostNow||0)*(tcf.unitMargin(it.lab,o.id)||0),0),0);
+   const lost=`<div class="st-sum lost"><span>Lost sales hari ini</span><strong>${lostRp?rp(lostRp):nf(sum0('lostNow'))+' pcs'}</strong><small>harga jual · lost profit ±${rp(lostPf)} · s.d. tutup ±${lostDayRp?rp(lostDayRp):nf(sum0('lostDay'))+' pcs'}</small></div>`;
    const cols=LABELS.map((_,lab)=>lab).filter(lab=>inGroup(lab)&&all.some(o=>o.items.some(it=>it.lab===lab&&okStatus(it.st))));
    const sections=pick.map(a=>{
     const rows=a.rows.filter(o=>o.items.some(it=>inGroup(it.lab)&&okStatus(it.st))).sort((x,y)=>(a.centers.includes(y.id)-a.centers.includes(x.id))||name(x.id).localeCompare(name(y.id))).map(o=>{
