@@ -605,7 +605,7 @@ async function listMyCuti(){
   try{
     const q=query(collection(db,'cuti'), where('karyawanUid','==',auth.currentUser.uid), orderBy('createdAt','desc'));
     const snap=await getDocs(q); const arr=[];
-    snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, jenisCuti:x.jenisCuti||'', buktiPath:x.buktiPath||'', dokumenPaths:x.dokumenPaths||[], tanggalMulai:x.tanggalMulai||'', tanggalSelesai:x.tanggalSelesai||'', alasan:x.alasan||'', status:x.status||'pending', catatanHRD:x.catatanHRD||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }); });
+    snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, jenisCuti:x.jenisCuti||'', buktiPath:x.buktiPath||'', dokumenPaths:x.dokumenPaths||[], tanggalMulai:x.tanggalMulai||'', tanggalSelesai:x.tanggalSelesai||'', alasan:x.alasan||'', status:x.status||'pending', catatanHRD:x.catatanHRD||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0, putusTs:(x.approvedAt&&x.approvedAt.seconds)?x.approvedAt.seconds*1000:0, validHRD:x.validatedByHRD===true, validTs:(x.validatedAt&&x.validatedAt.seconds)?x.validatedAt.seconds*1000:0 }); });
     return arr;
   }catch(e){ return []; }
 }

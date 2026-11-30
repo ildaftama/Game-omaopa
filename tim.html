@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#172b42">
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=17">
+<link rel="stylesheet" href="hris-theme.css?v=18">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -81,7 +81,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=29"></script>
+<script type="module" src="core-hrd.js?v=30"></script>
 <script src="outlets-data.js"></script>
 <script>
 (function(){
@@ -678,6 +678,7 @@
     var box=document.getElementById('pjBody'); if(pengajuanMode==='lembur') return renderLembur(box);
     box.innerHTML='<div class="kpis" id="cK">'+kpi('Cuti tahun ini','–','hari')+kpi('Menunggu','–','pengajuan')+'</div>'
       +'<button class="btn primary block lg" id="cuNew" style="margin-bottom:16px">'+ico('plus')+'Ajukan cuti</button>'
+      +'<div class="card"><div class="card-head"><div><h3>Status pengajuan</h3><p>Yang masih diproses dan yang diputuskan 30 hari terakhir.</p></div></div><div id="cuStatus">'+sk(2)+'</div></div>'
       +'<div class="card drill-card"><div class="card-head"><div><h3>Riwayat pengajuan</h3></div></div><div id="cuList">'+sk(2)+'</div></div>';
     document.getElementById('cuNew').onclick=openCutiForm;
     var list=await cutiList(), yr=String(new Date().getFullYear()); if(!document.getElementById('cuList')) return;
@@ -686,6 +687,17 @@
     document.getElementById('cK').innerHTML=kpi('Cuti tahun ini',days,'hari disetujui','info')+kpi('Menunggu',by.pending.length,'pengajuan',by.pending.length?'warn':'');
     function rows(l){ return l.map(function(c){ return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(c.jenisCuti||'Cuti')+' '+(STATUS_PILL[c.status]||'')+'</div><div class="sub">'+fmtRange(c.tanggalMulai,c.tanggalSelesai)+' · '+hariAntara(c.tanggalMulai,c.tanggalSelesai)+' hari</div>'+(c.alasan?'<div class="sub">'+esc(c.alasan)+'</div>':'')+(c.catatanHRD?'<div class="sub">Catatan: '+esc(c.catatanHRD)+'</div>':'')+'</div></div>'; }).join(''); }
     var lab={pending:['Menunggu keputusan','warn'],approved:['Disetujui','ok'],ditolak:['Ditolak','bad']};
+    // status per pengajuan: diajukan → keputusan atasan → validasi HRD
+    function tgl(ts){ return ts?new Date(ts).toLocaleDateString('id-ID',{ day:'numeric', month:'short' })+' '+new Date(ts).toLocaleTimeString('id-ID',{ hour:'2-digit', minute:'2-digit' }):''; }
+    function langkah(c){
+      var a=c.status==='approved'?['ok','Disetujui atasan',tgl(c.putusTs)]:c.status==='ditolak'?['bad','Ditolak',tgl(c.putusTs)]:['now','Menunggu keputusan atasan',''];
+      var h=c.status==='ditolak'?null:c.validHRD?['ok','Divalidasi HRD',tgl(c.validTs)]:c.status==='approved'?['now','Menunggu validasi HRD','']:['','Validasi HRD',''];
+      var st=[['ok','Diajukan',tgl(c.ts)],a].concat(h?[h]:[]);
+      return '<ol class="cu-steps">'+st.map(function(s){ return '<li class="'+s[0]+'"><i></i><span>'+esc(s[1])+(s[2]?'<small>'+esc(s[2])+'</small>':'')+'</span></li>'; }).join('')+'</ol>';
+    }
+    var batas=Date.now()-30*864e5, aktif=list.filter(function(c){ return c.status==='pending' || (c.status==='approved'&&!c.validHRD) || (c.putusTs||c.ts)>=batas; });
+    document.getElementById('cuStatus').innerHTML=aktif.length?aktif.map(function(c){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(c.jenisCuti||'Cuti')+' '+(STATUS_PILL[c.status]||'')+'</div><div class="sub">'+fmtRange(c.tanggalMulai,c.tanggalSelesai)+' · '+hariAntara(c.tanggalMulai,c.tanggalSelesai)+' hari</div>'+langkah(c)+(c.catatanHRD?'<div class="sub" style="margin-top:6px">Catatan: '+esc(c.catatanHRD)+'</div>':'')+'</div></div>'; }).join('')
+      :empty('leaf','Tidak ada pengajuan yang sedang diproses','Pengajuan baru akan tampil di sini beserta statusnya.');
     mountDrill(document.getElementById('cuList'),{ title:'Riwayat',
       html:function(){ return list.length? '<div class="sum-list">'+Object.keys(lab).filter(function(k){ return by[k].length; }).map(function(k){ return sumRow(k,by[k].length,lab[k][0],'',lab[k][1]); }).join('')+'</div>' : empty('leaf','Belum ada pengajuan','Pengajuan cuti yang kamu kirim akan tercatat di sini.'); },
       bind:function(el,push){ var map={}; Object.keys(lab).forEach(function(k){ map[k]=function(){ push({ title:lab[k][0], html:function(){ return rows(by[k]); } }); }; }); bindSums(el,map); } });
