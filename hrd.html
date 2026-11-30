@@ -820,7 +820,7 @@
       +'<div class="card flush"><div class="k-headrow"><span class="grow">Karyawan</span><span class="kcol">Kelompok</span><span class="kcol">Lokasi · posisi</span><span class="kcol kcol-s">Akun</span><span class="kmeta">Status</span></div><div class="list" id="kList">'+skRows(6)+'</div><div class="card-foot" id="kFoot"></div></div>';
     var all=await loadAll();
     if(!document.getElementById('kList')) return;
-    var outs={}; all.forEach(function(k){ if(k.outlet) outs[k.outlet]=1; });
+    var outs={}; all.forEach(function(k){ if(k.outlet && k.active!==false && k.approvalStatus==='approved') outs[k.outlet]=1; });   // lokasi tanpa karyawan aktif disembunyikan
     document.getElementById('kOut').innerHTML+=Object.keys(outs).sort().map(function(o){return '<option>'+esc(o)+'</option>';}).join('');
     // filter bertingkat: Kelompok (Outlet / Pabrik / divisi kantor) → bagian (area, produksi, logistik, …) → tim (baker, packing, outlet, …)
     state.kTree=pohonSebaran(all.filter(function(k){ return k.approvalStatus==='approved'; }));
@@ -873,7 +873,7 @@
       return true; });
     var cnt={semua:base.length}; base.forEach(function(k){ var s=statusOf(k); cnt[s]=(cnt[s]||0)+1; });
     var seg=document.getElementById('kSeg');
-    seg.innerHTML=STATUS_TABS.map(function(s){ return '<button class="'+(state.kStatus===s[0]?'active':'')+'" data-s="'+s[0]+'">'+s[1]+' <span class="n">'+(cnt[s[0]]||0)+'</span></button>'; }).join('');
+    seg.innerHTML=STATUS_TABS.filter(function(s){ return cnt[s[0]] || s[0]===state.kStatus || s[0]==='aktif' || s[0]==='semua'; }).map(function(s){ return '<button class="'+(state.kStatus===s[0]?'active':'')+'" data-s="'+s[0]+'">'+s[1]+' <span class="n">'+(cnt[s[0]]||0)+'</span></button>'; }).join('');
     seg.querySelectorAll('[data-s]').forEach(function(b){ b.onclick=function(){ state.kStatus=b.getAttribute('data-s'); state.kLimit=60; drawKaryawan(); }; });
     var list=base.filter(function(k){ return state.kStatus==='semua' || statusOf(k)===state.kStatus; });
     var PANGKAT={ gm:0, manajer:1, spv:2, kepalaOutlet:3 };
@@ -1498,7 +1498,7 @@
     var data; try{ data=await muatPeranAkses(); }catch(e){ d.q('.dialog-body').innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
     var list=daftarUrutPeran(data).filter(function(r){ return r.id!=='master' || puncak(); }), kini=k.peran||'karyawan';
     function ringkas(r){ var on=data.izin.filter(function(z){ return r.izin[z.id]; }).map(function(z){ return z.label; }); return on.length?on.join(' · '):'Tanpa otoritas khusus — hanya halaman Tim'; }
-    var semuaK=(await loadAll())||[], divisiSet={}; semuaK.forEach(function(x){ var dv=x.divisi||x.claimDivisi; if(dv) divisiSet[dv]=1; }); (_orgCache.divisi||[]).forEach(function(dv){ divisiSet[dv]=1; });
+    var semuaK=(await loadAll())||[], divisiSet={}; semuaK.forEach(function(x){ var dv=x.divisi||x.claimDivisi; if(dv && x.active!==false && x.approvalStatus==='approved') divisiSet[dv]=1; }); ((k.cakupan||{}).divisi||[]).forEach(function(dv){ divisiSet[dv]=1; });   // divisi tanpa karyawan aktif tidak ditawarkan (kecuali sudah dipilih)
     var cak=k.cakupan||{}, cakDiv=cak.divisi||[], cakOut=cak.outlet||[], lokasi=lokasiAbsenHris();
     d.q('.dialog-body').innerHTML='<div class="peran-pilih">'+list.map(function(r){ return '<label class="peran-opsi"><input type="radio" name="prPilih" value="'+esc(r.id)+'"'+(r.id===kini?' checked':'')+'><span><b>'+esc(r.nama)+'</b><small>'+esc(ringkas(r))+'</small></span></label>'; }).join('')+'</div>'
       +'<div id="prCak" class="form-section" hidden><span class="label-caps">Tim yang dipimpin</span><p class="hint" style="margin:6px 0 10px">Kosongkan semua untuk memakai aturan bawaan: manajer memimpin divisinya (manajer pabrik: Production, Logistics, Operasional Pabrik), SPV memimpin divisinya (atur per area untuk SPV outlet), Kepala Outlet memimpin outletnya.</p>'
