@@ -236,7 +236,9 @@ exports.aturPeran = onCall(async (req) => {
   if (!p.izin.aturPeran) throw new HttpsError('permission-denied', 'Peranmu (' + p.nama + ') tidak punya otoritas mengangkat peran.');
   const uid = String((req.data && req.data.uid) || ''), peran = String((req.data && req.data.peran) || 'karyawan');
   if (!uid) throw new HttpsError('invalid-argument', 'Karyawan kosong.');
-  if (uid === p.uid) throw new HttpsError('failed-precondition', 'Peran sendiri tidak bisa diubah. Minta Master atau pemegang peran lain.');
+  const diriSendiri = uid === p.uid;
+  // Master/GM boleh mengubah perannya sendiri, tapi hanya antar-peran puncak (Master ⇄ GM) supaya tidak kehilangan akses
+  if (diriSendiri && !((p.peran === 'master' || p.peran === 'gm') && (peran === 'master' || peran === 'gm'))) throw new HttpsError('failed-precondition', diriSendiri && (p.peran === 'master' || p.peran === 'gm') ? 'Peranmu sendiri hanya bisa diganti antara Master dan GM, supaya akses Master tidak hilang.' : 'Peran sendiri tidak bisa diubah. Minta Master atau pemegang peran lain.');
   const role = p.daftar[peran]; if (!role) throw new HttpsError('invalid-argument', 'Peran tidak dikenal.');
   const [kw, st] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('staff/' + uid).get()]);
   if (!kw.exists) throw new HttpsError('not-found', 'Data karyawan tidak ditemukan.');
@@ -247,7 +249,7 @@ exports.aturPeran = onCall(async (req) => {
   const batch = db.batch(), now = admin.firestore.FieldValue.serverTimestamp();
   batch.set(db.doc('karyawan/' + uid), { peran: peran === 'karyawan' ? '' : peran, strukturalLevel: role.tingkat, peranDiubahOleh: p.uid, peranDiubahPada: now }, { merge: true });
   batch.set(db.doc('karyawanHR/' + uid), { strukturalLevel: role.tingkat, updatedAt: now }, { merge: true });
-  if (peran === 'master') batch.set(db.doc('staff/' + uid), { master: true, super: true, admin: true, hrd: true, peran, name: kw.data().namaLengkap || '' }, { merge: true });
+  if (peran === 'master' || (peran === 'gm' && (targetMaster || diriSendiri))) batch.set(db.doc('staff/' + uid), { master: true, super: true, admin: true, hrd: true, peran, name: kw.data().namaLengkap || '' }, { merge: true });   // GM setara Master: akun Master tetap Master
   else if (role.izin.aksesHrd || st.exists) batch.set(db.doc('staff/' + uid), { master: false, hrd: !!role.izin.aksesHrd, peran, name: kw.data().namaLengkap || '' }, { merge: true });
   await batch.commit();
   await db.collection('karyawanNotif').add({ karyawanUid: uid, isRead: false, createdAt: now, title: 'Peran Diperbarui', body: 'Peranmu sekarang: ' + role.nama + '.' });

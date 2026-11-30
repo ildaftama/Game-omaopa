@@ -613,19 +613,25 @@ async function listCutiHRD(opts){
   if(!(await isHRD())) return { items:[], hasMore:false, cursor:null };
   opts=opts||{};
   try{
-    let constraints=[orderBy('tanggalMulai','desc')];
-    if(opts.status) constraints.unshift(where('status','==',opts.status));
-    if(opts.fromDate) constraints.push(where('tanggalMulai','>=',opts.fromDate));
-    if(opts.toDate) constraints.push(where('tanggalMulai','<=',opts.toDate));
-    if(opts.cursor) constraints.push(startAfter(opts.cursor));
-    constraints.push(limit(10));
-    const snap = await getDocs(query(collection(db,'cuti'), ...constraints));
+    const perStatus=!!opts.status;
+    let constraints=perStatus ? [where('status','==',opts.status)] : [orderBy('tanggalMulai','desc')];
+    if(!perStatus){
+      if(opts.fromDate) constraints.push(where('tanggalMulai','>=',opts.fromDate));
+      if(opts.toDate) constraints.push(where('tanggalMulai','<=',opts.toDate));
+      if(opts.cursor) constraints.push(startAfter(opts.cursor));
+      constraints.push(limit(10));
+    }
+    const snapAsli = await getDocs(query(collection(db,'cuti'), ...constraints));
+    const semuaDok = perStatus ? snapAsli.docs.filter(d=>{ const t=d.data().tanggalMulai||''; return (!opts.fromDate||t>=opts.fromDate)&&(!opts.toDate||t<=opts.toDate); }).sort((a,b)=>String(b.data().tanggalMulai||'').localeCompare(String(a.data().tanggalMulai||''))) : snapAsli.docs;
+    const mulaiKe = perStatus ? (Number(opts.cursor)||0) : 0;
+    const snap = { docs: perStatus ? semuaDok.slice(mulaiKe, mulaiKe+20) : semuaDok };
     const arr=[];
     for(const d of snap.docs){
       const x=d.data(); let nama='(tidak ditemukan)';
       try{ const kw=await getDoc(doc(db,'karyawan',x.karyawanUid)); if(kw.exists()) nama=kw.data().namaLengkap||nama; }catch(e){}
       arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', namaKaryawan:nama, jenisCuti:x.jenisCuti||'', buktiPath:x.buktiPath||'', tanggalMulai:x.tanggalMulai||'', tanggalSelesai:x.tanggalSelesai||'', alasan:x.alasan||'', status:x.status||'pending', catatanHRD:x.catatanHRD||'', validatedByHRD:x.validatedByHRD===true, ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 });
     }
+    if(perStatus) return { items:arr, hasMore: mulaiKe+20<semuaDok.length, cursor: mulaiKe+20<semuaDok.length ? mulaiKe+20 : null };
     const lastDoc = snap.docs.length ? snap.docs[snap.docs.length-1] : null;
     return { items:arr, hasMore: snap.docs.length===10, cursor:lastDoc };
   }catch(e){ return { items:[], hasMore:false, cursor:null }; }
@@ -1169,19 +1175,25 @@ async function listLemburHRD(opts){
   if(!(await isHRD())) return { items:[], hasMore:false, cursor:null };
   opts=opts||{};
   try{
-    let constraints=[orderBy('tanggal','desc')];
-    if(opts.status) constraints.unshift(where('status','==',opts.status));
-    if(opts.fromDate) constraints.push(where('tanggal','>=',opts.fromDate));
-    if(opts.toDate) constraints.push(where('tanggal','<=',opts.toDate));
-    if(opts.cursor) constraints.push(startAfter(opts.cursor));
-    constraints.push(limit(10));
-    const snap = await getDocs(query(collection(db,'lembur'), ...constraints));
+    const perStatus=!!opts.status;
+    let constraints=perStatus ? [where('status','==',opts.status)] : [orderBy('tanggal','desc')];
+    if(!perStatus){
+      if(opts.fromDate) constraints.push(where('tanggal','>=',opts.fromDate));
+      if(opts.toDate) constraints.push(where('tanggal','<=',opts.toDate));
+      if(opts.cursor) constraints.push(startAfter(opts.cursor));
+      constraints.push(limit(10));
+    }
+    const snapAsli = await getDocs(query(collection(db,'lembur'), ...constraints));
+    const semuaDok = perStatus ? snapAsli.docs.filter(d=>{ const t=d.data().tanggal||''; return (!opts.fromDate||t>=opts.fromDate)&&(!opts.toDate||t<=opts.toDate); }).sort((a,b)=>String(b.data().tanggal||'').localeCompare(String(a.data().tanggal||''))) : snapAsli.docs;
+    const mulaiKe = perStatus ? (Number(opts.cursor)||0) : 0;
+    const snap = { docs: perStatus ? semuaDok.slice(mulaiKe, mulaiKe+20) : semuaDok };
     const arr=[];
     for(const d of snap.docs){
       const x=d.data(); let nama='';
       try{ const kw=await getDoc(doc(db,'karyawan',x.karyawanUid)); if(kw.exists()) nama=kw.data().namaLengkap||''; }catch(e){}
       arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', namaKaryawan:nama, tanggal:x.tanggal||'', jamKeluarAktual:x.jamKeluarAktual||'', jamSelesaiJadwal:x.jamSelesaiJadwal||'', durasiLemburMenit:x.durasiLemburMenit||0, status:x.status||'pending', validatedByHRD:x.validatedByHRD===true });
     }
+    if(perStatus) return { items:arr, hasMore: mulaiKe+20<semuaDok.length, cursor: mulaiKe+20<semuaDok.length ? mulaiKe+20 : null };
     const lastDoc = snap.docs.length ? snap.docs[snap.docs.length-1] : null;
     return { items:arr, hasMore: snap.docs.length===10, cursor:lastDoc };
   }catch(e){ return { items:[], hasMore:false, cursor:null }; }
