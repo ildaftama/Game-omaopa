@@ -172,7 +172,8 @@ async function createKaryawanAccountByHRD(data){
 async function importKaryawanBatch(items, onProgress){
   if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
   if(!window.HrisImport) throw {message:'Modul impor belum termuat. Muat ulang halaman.'};
-  const list=items||[]; let done=0;
+  const dihapus=await getKaryawanDihapus();
+  const list=(items||[]).filter(it=>!dihapus[it.docId]); let done=0;
   for(let i=0;i<list.length;i+=200){
     const batch=writeBatch(db);
     list.slice(i,i+200).forEach(it=>{
@@ -239,6 +240,54 @@ async function deleteKaryawan(uid){
   if(!uid) throw {message:'ID kosong.'};
   await deleteDoc(doc(db,'karyawan',uid));
   try{ await deleteDoc(doc(db,'karyawanHR',uid)); }catch(e){}
+}
+
+// ---- hapus permanen (khusus Master) ----
+// Menghapus data karyawan + seluruh riwayatnya. Karyawan dari sheet dicatat di settings/karyawanDihapus
+// supaya sinkron sheet tidak membuatnya lagi.
+const RIWAYAT_KARYAWAN=['attendance','jadwal','cuti','lembur','payroll','wfaLaporan','karyawanNotif'];
+async function getKaryawanDihapus(){
+  try{ const s=await getDoc(doc(db,'settings','karyawanDihapus')); return s.exists() ? (s.data().ids||{}) : {}; }catch(e){ return {}; }
+}
+async function hapusSatuKaryawan_(uid){
+  let n=0;
+  for(const col of RIWAYAT_KARYAWAN){
+    try{
+      const snap=await getDocs(query(collection(db,col), where('karyawanUid','==',uid)));
+      for(let i=0;i<snap.docs.length;i+=400){ const b=writeBatch(db); snap.docs.slice(i,i+400).forEach(d=>b.delete(d.ref)); await b.commit(); }
+      n+=snap.size;
+    }catch(e){}
+  }
+  const b=writeBatch(db); b.delete(doc(db,'karyawanHR',uid)); b.delete(doc(db,'karyawan',uid)); await b.commit();
+  return n;
+}
+async function deleteKaryawanPermanen(list, onProgress){
+  if(!(await isMaster())) throw {message:'Hapus permanen khusus Master.'};
+  const items=(list||[]).filter(x=>x&&x.id); if(!items.length) return { ok:0, riwayat:0, gagal:0 };
+  const nisan={};
+  items.forEach(x=>{ if(x.source==='sheet' || x.importKey || String(x.id).indexOf('imp_')===0) nisan[x.id]={ k:x.importKey||'', n:x.namaLengkap||'', at:Date.now() }; });
+  if(Object.keys(nisan).length) await setDoc(doc(db,'settings','karyawanDihapus'), { ids:nisan, updatedAt:serverTimestamp() }, {merge:true});
+  let ok=0, riwayat=0, gagal=0, idx=0;
+  async function worker(){ while(idx<items.length){ const x=items[idx++];
+    try{ riwayat+=await hapusSatuKaryawan_(x.id); ok++; }catch(e){ gagal++; }
+    if(onProgress) try{ onProgress(ok+gagal, items.length); }catch(e){} } }
+  await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
+  return { ok, riwayat, gagal };
+}
+
+// ---- absensi per hari (HRD) ----
+function ymdLocal(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+async function listAbsensiHari(tanggal){
+  if(!(await isHRD())) return { absen:[], jadwal:[] };
+  const start=new Date(tanggal+'T00:00:00'), end=new Date(tanggal+'T23:59:59.999');
+  const [aSnap, jSnap]=await Promise.all([
+    getDocs(query(collection(db,'attendance'), where('createdAt','>=',start), where('createdAt','<=',end))),
+    getDocs(query(collection(db,'jadwal'), where('tanggal','==',tanggal))).catch(()=>({docs:[]}))
+  ]);
+  const absen=aSnap.docs.map(d=>{ const x=d.data(); return { id:d.id, karyawanUid:x.karyawanUid||'', outlet:x.outlet||'', type:x.type||'', mode:x.mode||'normal',
+    jarak:(typeof x.jarak==='number'?x.jarak:null), faceCheckFailed:x.faceCheckFailed===true, photoPath:x.photoPath||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }; });
+  const jadwal=jSnap.docs.map(d=>{ const x=d.data(); return { karyawanUid:x.karyawanUid||'', jamMulai:x.jamMulai||'', jamSelesai:x.jamSelesai||'', outlet:x.outlet||'', divisi:x.divisi||'' }; });
+  return { absen, jadwal };
 }
 
 async function getKaryawanHRById(uid){
@@ -1182,7 +1231,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,

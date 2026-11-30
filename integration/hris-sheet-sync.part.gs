@@ -82,9 +82,17 @@ function jalankan_(force) {
       res.items.forEach(function (it) { var p = peta[it.key] || peta[it.legacyKey]; it.docId = p[0]; it.existing = true; });
     }
 
+    // karyawan yang dihapus permanen oleh Master di web: jangan dibuat lagi
+    var nisan = bacaNisan_(), nisanKey = {}, nDihapus = 0, nAktifDihapus = 0;
+    Object.keys(nisan).forEach(function (id) { if (nisan[id] && nisan[id].k) nisanKey[nisan[id].k] = 1; });
+
     var writes = [], changed = 0, petaBaru = {}, legacyKeys = {};
     res.items.forEach(function (it) {
       legacyKeys[it.legacyKey] = 1;
+      if (nisan[it.docId] || nisanKey[it.key] || nisanKey[it.legacyKey]) {
+        petaBaru[it.key] = [it.docId, 'dihapus']; nDihapus++; if (it.aktif) nAktifDihapus++;
+        return;
+      }
       var p = HrisImport.payloadOf(it), h = hash_(JSON.stringify(p));
       var old = peta[it.key] || peta[it.legacyKey];
       petaBaru[it.key] = [it.docId, h];
@@ -94,7 +102,7 @@ function jalankan_(force) {
       writes.push(tulisDok_('karyawanHR', it.docId, p.hr, null, ['updatedAt', 'syncedAt']));
     });
 
-    var hilang = Object.keys(peta).filter(function (k) { return !petaBaru[k] && !legacyKeys[k]; });
+    var hilang = Object.keys(peta).filter(function (k) { return !petaBaru[k] && !legacyKeys[k] && !nisan[peta[k][0]]; });
     hilang.forEach(function (k) {
       writes.push(tulisDok_('karyawan', peta[k][0], { active: false, sheetMissing: true }, null, ['updatedAt']));
     });
@@ -108,7 +116,7 @@ function jalankan_(force) {
     simpanPeta_(petaBaru);
     props_().setProperty('hashSheet', digest);
     props_().setProperty('jumlahBaris', String(res.items.length));
-    tulisStatus_({ changedNow: changed > 0 || hilang.length > 0, changed: changed, total: res.items.length, aktif: res.stats.aktif, deactivated: hilang.length, error: '' });
+    tulisStatus_({ changedNow: changed > 0 || hilang.length > 0, changed: changed, total: res.items.length - nDihapus, aktif: res.stats.aktif - nAktifDihapus, deactivated: hilang.length, error: '' });
     Logger.log('Sinkron selesai: ' + changed + ' karyawan diperbarui, ' + hilang.length + ' dinonaktifkan (hilang dari sheet), total ' + res.items.length + '.');
     return { changed: changed, deactivated: hilang.length, total: res.items.length };
   } catch (e) {
@@ -144,6 +152,13 @@ function sheetsJson_(url) {
   var code = r.getResponseCode();
   if (code < 200 || code >= 300) throw new Error('Sheet tidak bisa dibaca (' + code + '): ' + r.getContentText().slice(0, 300));
   return JSON.parse(r.getContentText());
+}
+
+function bacaNisan_() {
+  var r = fetch_(FS + '/settings/karyawanDihapus', { method: 'get' });
+  if (r.getResponseCode() === 404) return {};
+  var d = cek_(r), f = d.fields || {};
+  return dariFs_(f.ids) || {};
 }
 
 function ambilOutlet_() {
