@@ -232,7 +232,7 @@
     var mode='denied', scope=null, isMst=false;
     if(canHRD){ mode='hrd'; try{ isMst=await O.isMaster(); }catch(e){} }
     else{ try{ scope=await O.getMyOrgScope(); }catch(e){} if(scope && scope.strukturalLevel==='kepalaOutlet') mode='ko'; }
-    var key=u.uid+'|'+mode; if(key===bootKey) return; bootKey=key;
+    var key=u.uid+'|'+mode; if(key===bootKey) return; bootKey=key; state.uid=u.uid;
     document.getElementById('logoutBtn').onclick=async function(){ if(await confirmDialog({title:'Keluar dari HRD?', text:'Kamu perlu memasukkan nomor HP dan PIN lagi untuk masuk.', ok:'Keluar'})){ try{ await O.signOut(); }catch(e){} } };
     state.isMaster=!!isMst; state.izin=null; state.peranNama='';
     if(mode==='hrd' && isMst){ try{ var pm=await O.peranSaya(); if(pm&&pm.peran){ state.peranId=pm.peran; state.peranNama=pm.nama; } }catch(e){} }
@@ -1001,8 +1001,13 @@
   function punyaAkun(k){ return !!k.loginId || String(k.id).indexOf('imp_')!==0; }
   function openAkun(k, sesudah){
     var ada=punyaAkun(k), id=k.loginId||sarankanId(k), pw=sarankanPassword();
-    var d=openDialog({ title:(ada?'Atur akun · ':'Buat akun · ')+(k.namaLengkap||''), sub:'Karyawan masuk di omaopa.fun/tim memakai ID dan password ini.',
-      body:(ada&&!k.loginId?'<div class="alert info" style="margin-top:0"><div>Akun ini masih masuk dengan No HP + PIN. Isi ID login baru untuk beralih ke ID + password.</div></div>':'')
+    // data karyawan yang masih menempel di akun Master (nomor HP) sendiri → simpan = buat akun GM terpisah
+    var pisahGM=ada && !k.loginId && k.id===state.uid && state.isMaster && state.peranId!=='gm';
+    var d=openDialog({ title:(pisahGM?'Buat akun GM · ':ada?'Atur akun · ':'Buat akun · ')+(k.namaLengkap||''), sub:pisahGM?'Akun nomor HP ini tetap Master. Data karyawan ini pindah ke akun GM ber-ID di bawah.':'Karyawan masuk di omaopa.fun/tim memakai ID dan password ini.',
+      body:pisahGM?'<div class="alert info" style="margin-top:0"><div>Setelah disimpan: masuk dengan <b>nomor HP</b> = Master, masuk dengan <b>ID</b> di bawah = GM (hak sama dengan Master). Absen, jadwal, wajah, dan cuti ikut pindah ke akun GM.</div></div>'
+        +'<label>ID login GM</label><input id="akId" value="'+esc(id)+'" autocomplete="off" autocapitalize="none" spellcheck="false"><div class="hint">Huruf kecil, angka, titik, atau minus.</div>'
+        +'<label>Password GM</label><div style="display:flex;gap:6px"><input id="akPw" type="password" autocomplete="new-password" spellcheck="false" style="flex:1"><button class="btn sm" type="button" id="akGen" hidden>Buat acak</button></div><div class="hint">Minimal 8 karakter, berisi huruf dan angka.</div><div class="alert bad" id="akMsg"></div>'
+      :(ada&&!k.loginId?'<div class="alert info" style="margin-top:0"><div>Akun ini masih masuk dengan No HP + PIN. Isi ID login baru untuk beralih ke ID + password.</div></div>':'')
         +'<label style="margin-top:0">ID login</label><input id="akId" value="'+esc(ada&&k.loginId?k.loginId:id)+'" autocomplete="off" autocapitalize="none" spellcheck="false"><div class="hint">Huruf kecil, angka, titik, atau minus. Tidak boleh sama dengan karyawan lain.</div>'
         +'<label>'+(ada?'Password baru <span class="muted" style="font-weight:500">(kosongkan bila tidak diganti)</span>':'Password awal')+'</label><div style="display:flex;gap:6px"><input id="akPw" value="'+(ada?'':esc(pw))+'" autocomplete="new-password" spellcheck="false" style="flex:1"><button class="btn sm" type="button" id="akGen">Buat acak</button></div>'
         +'<div class="hint">Minimal 8 karakter, berisi huruf dan angka. Karyawan diminta menggantinya sendiri setelah masuk pertama kali.</div>'
@@ -1010,6 +1015,13 @@
       foot:'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="akOk">'+(ada?'Simpan':'Buat akun')+'</button>' });
     d.q('[data-cancel]').onclick=d.close;
     d.q('#akGen').onclick=function(){ d.q('#akPw').value=sarankanPassword(); };
+    if(pisahGM){ d.q('#akOk').textContent='Buat akun GM'; d.q('#akOk').onclick=async function(){ if(busy) return; var msg=d.q('#akMsg'); msg.textContent='';
+        var lid=d.q('#akId').value.trim().toLowerCase(), pass=d.q('#akPw').value;
+        if(!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(lid)){ msg.textContent='ID login 3–30 karakter: huruf kecil, angka, titik, minus, atau garis bawah.'; return; }
+        if(pass.length<8 || !/[a-zA-Z]/.test(pass) || !/[0-9]/.test(pass)){ msg.textContent='Password minimal 8 karakter, berisi huruf dan angka.'; return; }
+        var btn=this; busy=true; btn.disabled=true; btn.textContent='Memproses…';
+        try{ var r=await O.pisahkanAkunGM(lid,pass); d.close(); busy=false; toast('Akun GM "'+r.loginId+'" dibuat. Nomor HP ini tetap Master.'); if(sesudah) sesudah(); await afterKaryawanChange(); }
+        catch(e){ msg.textContent=errMsg(e,'Gagal memisahkan akun.'); btn.disabled=false; btn.textContent='Buat akun GM'; busy=false; } }; return; }
     d.q('#akOk').onclick=async function(){ if(busy) return; var msg=d.q('#akMsg'); msg.textContent='';
       var lid=d.q('#akId').value.trim().toLowerCase(), pass=d.q('#akPw').value;
       if(!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(lid)){ msg.textContent='ID login 3–30 karakter: huruf kecil, angka, titik, minus, atau garis bawah.'; return; }
