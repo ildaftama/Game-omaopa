@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=12"></script>
+<script type="module" src="core-hrd.js?v=13"></script>
 <script src="hris-import.js?v=2"></script>
 <script>
 (function(){
@@ -449,7 +449,7 @@
       return orang[uid]; }
     absen.slice().sort(function(a,b){ return a.ts-b.ts; }).forEach(function(a){ if(!a.karyawanUid) return; var p=person(a.karyawanUid);
       if(a.type==='masuk'){ if(!p.masuk) p.masuk=a; } else if(a.type==='keluar') p.keluar=a;
-      if(a.faceCheckFailed) p.cek=true; if(a.mode==='wfa') p.wfa=true; else if(a.jarak!=null && a.jarak>RADIUS_ABSEN) p.jauh=true; });
+      if(a.faceCheckFailed) p.cek=true; if(a.mode==='wfa') p.wfa=true; else if(a.mode==='bebas') p.bebas=true; else if(a.jarak!=null && a.jarak>RADIUS_ABSEN) p.jauh=true; });
     jadwal.forEach(function(j){ if(j.karyawanUid) person(j.karyawanUid); });
     var now=new Date(), nowMin=now.getHours()*60+now.getMinutes();
     var list=Object.keys(orang).map(function(u){ var p=orang[u];
@@ -473,6 +473,7 @@
       var tags=[];
       if(p.telat>0) tags.push('<span class="pill warn">telat '+p.telat+' mnt</span>');
       if(p.wfa) tags.push('<span class="pill info">WFA</span>');
+      if(p.bebas) tags.push('<span class="pill info">bebas lokasi</span>');
       if(p.cek) tags.push('<span class="pill bad">cek wajah gagal</span>');
       if(p.jauh) tags.push('<span class="pill bad">di luar radius</span>');
       if(p.ketJadwal) tags.push('<span class="pill info">'+esc(p.ketJadwal.toLowerCase())+'</span>');
@@ -519,7 +520,7 @@
   async function openAbsenDetail(p, tanggal){
     if(!p) return;
     function baris(a,label){ if(!a) return '<div class="info-row"><span>'+label+'</span><b class="muted">Belum absen</b></div>';
-      return '<div class="info-row"><span>'+label+'</span><b>'+jamOf(a.ts)+' · '+esc(a.outlet||'-')+(a.mode==='wfa'?' · WFA':(a.jarak!=null?' · '+Math.round(a.jarak)+' m dari titik':''))+(a.faceCheckFailed?' · <span class="pill bad">cek wajah gagal</span>':'')+'</b></div>'; }
+      return '<div class="info-row"><span>'+label+'</span><b>'+jamOf(a.ts)+' · '+esc(a.outlet||'-')+(a.mode==='wfa'?' · WFA':a.mode==='bebas'?' · bebas lokasi'+(a.jarak!=null?' ('+(a.jarak>=1000?(a.jarak/1000).toFixed(1)+' km':Math.round(a.jarak)+' m')+' dari outlet terdekat)':''):(a.jarak!=null?' · '+Math.round(a.jarak)+' m dari titik':''))+(a.faceCheckFailed?' · <span class="pill bad">cek wajah gagal</span>':'')+'</b></div>'; }
     var d=openDialog({ head:avatar(p.nama,'lg'), title:p.nama, sub:esc(p.divisi)+' · '+hariLabel(tanggal), focus:false,
       body:'<div class="info-list">'+(p.jadwal?'<div class="info-row"><span>Jadwal</span><b>'+esc(p.jadwal.jamMulai)+'–'+esc(p.jadwal.jamSelesai)+(p.telat>0?' · <span class="pill warn">telat '+p.telat+' menit</span>':'')+'</b></div>':'<div class="info-row"><span>Jadwal</span><b class="muted">Tidak ada jadwal</b></div>')
         +baris(p.masuk,'Masuk')+baris(p.keluar,'Keluar')+'</div>'
@@ -665,7 +666,8 @@
         +(s==='nonaktif'&&(hr.tanggalKeluar||hr.statusTermination||hr.alasanKeluar)?'<div class="alert info" style="margin-top:0">Keluar'+(hr.tanggalKeluar?' '+fmtTgl(hr.tanggalKeluar):'')+(hr.statusTermination||hr.statusKaryawan?' · '+esc(hr.statusTermination||hr.statusKaryawan):'')+(hr.alasanKeluar?' · '+esc(hr.alasanKeluar):'')+'</div>':'')
         +'<div class="form-section"><span class="label-caps">Identitas</span><div class="field-row"><div><label>Nama lengkap</label><input id="eNm" value="'+esc(k.namaLengkap||'')+'"></div><div><label>Nomor pegawai</label><input id="eNo" value="'+esc(k.nomorPegawai||'')+'" placeholder="mis. EMP-2026-001"></div></div>'
         +'<div class="field-row"><div><label>Nomor BPJS TK</label><input id="eBpjs" value="'+esc(hr.bpjsTk||'')+'" inputmode="numeric" placeholder="Belum ada"></div><div><label>PrivyID</label><input id="ePrivy" value="'+esc(hr.privyId||'')+'" placeholder="Belum ada"></div></div></div>'
-        +'<div class="form-section"><span class="label-caps">Posisi & lokasi</span>'+orgFieldsHtml('e')+'<label>Lokasi absen</label><select id="eOut">'+buildOutletOpts()+'</select></div>'
+        +'<div class="form-section"><span class="label-caps">Posisi & lokasi</span>'+orgFieldsHtml('e')+'<label>Lokasi absen</label><select id="eOut">'+buildOutletOpts()+'</select>'
+        +'<label>Cara absen</label><select id="eAbsen"><option value="">Otomatis menurut jabatan</option><option value="lokasi">Wajib di lokasi absen (radius 75 m)</option><option value="bebas">Bebas lokasi (seperti WFA, tanpa bukti izin)</option></select><div class="hint" id="eAbsenHint"></div></div>'
         +'<div class="form-section"><span class="label-caps">Kontrak</span><div class="field-row"><div><label>Tanggal masuk</label><input type="date" id="eJoin" value="'+esc(hr.tanggalMasuk||'')+'"></div><div><label>Jenis kontrak</label><select id="eKj"><option value="">Belum diatur</option><option>Training</option><option>Kontrak</option><option>Tetap</option></select></div></div>'
         +'<div class="field-row"><div><label>Kontrak berjalan mulai</label><input type="date" id="eKm" value="'+esc(hr.kontrakMulai||'')+'"></div><div><label>Berakhir</label><input type="date" id="eKs" value="'+esc(hr.kontrakSelesai||'')+'"></div></div><div class="hint" id="eDur"></div>'
         +((hr.riwayatKontrak||[]).length>1?'<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Riwayat kontrak ('+hr.riwayatKontrak.length+' kali)</summary><div class="info-list" style="margin-top:6px">'+hr.riwayatKontrak.map(function(c){ return '<div class="info-row"><span>Kontrak ke-'+c.ke+'</span><b>'+fmtRange(c.mulai,c.selesai)+'</b></div>'; }).join('')+'</div></details>':'')+'</div>'
@@ -675,6 +677,10 @@
         ? '<button class="btn danger" id="eRej">Tolak pendaftaran</button><span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn success" id="eSave">Simpan & setujui</button>'
         : (state.isMaster?'<button class="btn quiet sm danger-text" id="eHapus">'+ico('trash')+'Hapus permanen</button>':'')+'<button class="btn quiet sm" id="eToggle">'+(k.active===false?'Aktifkan lagi':'Nonaktifkan')+'</button><button class="btn quiet sm" id="ePrivy">Kirim notif kontrak Privy</button><span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="eSave">Simpan perubahan</button>' });
     d.q('#eOut').value=k.outlet||''; d.q('#eKj').value=hr.kontrakJenis||'';
+    d.q('#eAbsen').value=k.absenMode||'';
+    function absenHint(){ var bebas=O.absenBebasLokasi?O.absenBebasLokasi({absenMode:d.q('#eAbsen').value, outlet:d.q('#eOut').value, strukturalLevel:k.strukturalLevel}, {strukturalLevel:hr.strukturalLevel||k.strukturalLevel}):false;
+      d.q('#eAbsenHint').textContent=bebas?'Saat ini: bebas lokasi. Selfie dan lokasi GPS tetap dicatat, tanpa batas radius.':'Saat ini: wajib absen di lokasi'+(d.q('#eOut').value?' '+d.q('#eOut').value:'')+'. GM, manajer, dan SPV tanpa lokasi tetap otomatis bebas lokasi.'; }
+    d.q('#eAbsen').onchange=absenHint; d.q('#eOut').addEventListener('change',absenHint); absenHint();
     var readOrg=wireOrgFields(d,'e',ref,grades);
     if(!pending) drawCatatanSum(d.q('#eCat'), k, hr);
     // karyawan dari sheet: kolom yang diatur sheet dikunci supaya tidak tertimpa sinkron berikutnya
@@ -702,6 +708,7 @@
         if(fromSheet){ prof={}; hrUp={};
           if(!locked.eNo) prof.nomorPegawai=d.q('#eNo').value.trim();
           if(!locked.eOut) prof.outlet=d.q('#eOut').value; }
+        prof.absenMode=d.q('#eAbsen').value;
         if(Object.keys(prof).length) await O.updateKaryawanProfile(k.id,prof);
         if(Object.keys(hrUp).length) await O.updateKaryawanHR(k.id, hrUp);
         if(pending) await O.approveKaryawan(k.id);

@@ -211,7 +211,7 @@ async function listKaryawan(){
     snap.forEach(d=>{ const x=d.data()||{}; arr.push({ id:d.id, namaLengkap:x.namaLengkap||'', phone:x.phone||'', outlet:x.outlet||'', jabatan:x.jabatan||'', shift:x.shift||'', status:x.status||'', approvalStatus:x.approvalStatus||'pending', active:x.active!==false, fotoProfil:x.fotoProfil||'', nomorPegawai:x.nomorPegawai||'',
       email:x.email||'', divisi:x.divisi||'', subDivisi:x.subDivisi||'', posisi:x.posisi||'', strukturalLevel:x.strukturalLevel||'',
       claimDivisi:x.claimDivisi||'', claimSubDivisi:x.claimSubDivisi||'', claimPosisi:x.claimPosisi||'', claimStrukturalLevel:x.claimStrukturalLevel||'',
-      isDummy:x.isDummy===true, source:x.source||'', importKey:x.importKey||'', ts:(x.registeredAt&&x.registeredAt.seconds)?x.registeredAt.seconds*1000:0 }); });
+      isDummy:x.isDummy===true, source:x.source||'', importKey:x.importKey||'', absenMode:x.absenMode||'', ts:(x.registeredAt&&x.registeredAt.seconds)?x.registeredAt.seconds*1000:0 }); });
     arr.sort((a,b)=>(a.outlet||'').localeCompare(b.outlet||'')||(a.namaLengkap||'').localeCompare(b.namaLengkap||''));
     return arr;
   }catch(e){ return []; }
@@ -273,6 +273,14 @@ async function deleteKaryawanPermanen(list, onProgress){
     if(onProgress) try{ onProgress(ok+gagal, items.length); }catch(e){} } }
   await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
   return { ok, riwayat, gagal };
+}
+
+// cara absen: 'lokasi' = wajib di titik lokasi, 'bebas' = bebas lokasi, '' = otomatis menurut jabatan
+// (otomatis bebas untuk GM, manajer, dan SPV yang tidak punya lokasi tetap)
+function absenBebasLokasi(profile, hr){
+  const m=(profile&&profile.absenMode)||''; if(m==='bebas') return true; if(m==='lokasi') return false;
+  const lvl=(hr&&hr.strukturalLevel)||(profile&&profile.strukturalLevel)||'';
+  return lvl==='gm' || lvl==='manajer' || (lvl==='spv' && !(profile&&profile.outlet));
 }
 
 // ---- sumber sheet jadwal (dibaca Apps Script "Sinkron Karyawan HRIS") ----
@@ -710,7 +718,7 @@ async function recordAttendance(outlet, type, lat, lng, akurasi, jarak, photoPat
     karyawanUid: auth.currentUser.uid,
     outlet: outlet,
     type: type,
-    mode: mode==='wfa' ? 'wfa' : 'normal',
+    mode: (mode==='wfa'||mode==='bebas') ? mode : 'normal',   // bebas = absen bebas lokasi (SPV area, manajer, GM): selfie + GPS dicatat, tanpa batas radius
     lokasi: { lat:(typeof lat==='number'?lat:null), lng:(typeof lng==='number'?lng:null), akurasi:(typeof akurasi==='number'?akurasi:null) },
     jarak: (typeof jarak==='number'?jarak:null),
     photoPath: photoPath||'',
@@ -1282,7 +1290,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,
