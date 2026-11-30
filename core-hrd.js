@@ -174,7 +174,10 @@ async function getKaryawanProfile(){
 async function listKaryawan(){
   if(!(await isHRD())) return [];
   try{ const snap=await getDocs(collection(db,'karyawan')); const arr=[];
-    snap.forEach(d=>{ const x=d.data()||{}; arr.push({ id:d.id, namaLengkap:x.namaLengkap||'', phone:x.phone||'', outlet:x.outlet||'', jabatan:x.jabatan||'', shift:x.shift||'', status:x.status||'', approvalStatus:x.approvalStatus||'pending', active:x.active!==false, fotoProfil:x.fotoProfil||'', nomorPegawai:x.nomorPegawai||'' }); });
+    snap.forEach(d=>{ const x=d.data()||{}; arr.push({ id:d.id, namaLengkap:x.namaLengkap||'', phone:x.phone||'', outlet:x.outlet||'', jabatan:x.jabatan||'', shift:x.shift||'', status:x.status||'', approvalStatus:x.approvalStatus||'pending', active:x.active!==false, fotoProfil:x.fotoProfil||'', nomorPegawai:x.nomorPegawai||'',
+      email:x.email||'', divisi:x.divisi||'', subDivisi:x.subDivisi||'', posisi:x.posisi||'', strukturalLevel:x.strukturalLevel||'',
+      claimDivisi:x.claimDivisi||'', claimSubDivisi:x.claimSubDivisi||'', claimPosisi:x.claimPosisi||'', claimStrukturalLevel:x.claimStrukturalLevel||'',
+      isDummy:x.isDummy===true, ts:(x.registeredAt&&x.registeredAt.seconds)?x.registeredAt.seconds*1000:0 }); });
     arr.sort((a,b)=>(a.outlet||'').localeCompare(b.outlet||'')||(a.namaLengkap||'').localeCompare(b.namaLengkap||''));
     return arr;
   }catch(e){ return []; }
@@ -203,6 +206,24 @@ async function deleteKaryawan(uid){
   if(!uid) throw {message:'ID kosong.'};
   await deleteDoc(doc(db,'karyawan',uid));
   try{ await deleteDoc(doc(db,'karyawanHR',uid)); }catch(e){}
+}
+
+async function getKaryawanHRById(uid){
+  if(!(await isHRD())) return {};
+  if(!uid) return {};
+  try{ const snap=await getDoc(doc(db,'karyawanHR',uid)); return snap.exists() ? snap.data() : {}; }catch(e){ return {}; }
+}
+
+// jumlah karyawan berbeda yang absen masuk sejak jam 00.00 hari ini (satu filter rentang, tanpa indeks gabungan)
+async function countAttendanceToday(){
+  if(!(await isHRD())) return { hadir:0 };
+  try{
+    const start=new Date(); start.setHours(0,0,0,0);
+    const snap=await getDocs(query(collection(db,'attendance'), where('createdAt','>=',start)));
+    const seen=new Set();
+    snap.forEach(d=>{ const x=d.data(); if(x.type==='masuk' && x.karyawanUid) seen.add(x.karyawanUid); });
+    return { hadir:seen.size };
+  }catch(e){ return { hadir:null }; }
 }
 
 async function getKaryawanHRProfile(){
@@ -1118,7 +1139,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, getManajerEmailForDivisi,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, getManajerEmailForDivisi,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,
