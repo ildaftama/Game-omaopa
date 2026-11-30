@@ -82,7 +82,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=184"></script>
-<script type="module" src="core-hrd.js?v=40"></script>
+<script type="module" src="core-hrd.js?v=42"></script>
 <script src="outlets-data.js"></script>
 <script>
 (function(){
@@ -553,6 +553,11 @@
       if(r.backup){ out.innerHTML='<div class="alert warn">Absen '+(type==='masuk'?'masuk':'keluar')+' <b>backup di '+esc(r.outlet)+'</b> tercatat pukul '+esc(r.jam)+' · '+r.jarak+' m dari titik.'+(type==='masuk'?' Terhitung masuk setelah di-ACC SPV / manajer — mereka sudah diberi tahu.':'')+'</div>'; toast('Absen backup tercatat.'); cache.bulan={}; refreshToday(); drawRingkas(); return; }
       out.innerHTML='<div class="alert '+(dicek?'warn':'ok')+'">Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat pukul '+esc(r.jam)+(r.bebas?(' · '+esc(r.outlet)):(r.jarak!=null?' · '+r.jarak+' m dari '+esc(r.outlet):''))+ket+'.</div>';
       toast('Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat.'); cache.bulan={}; refreshToday(); drawRingkas();
+      if(r.lembur){ var lb=document.createElement('div');
+        if(r.lembur.diajukan){ lb.className='alert info'; lb.style.marginTop='8px'; lb.innerHTML='Lembur '+fmtMenit(r.lembur.durasi)+' tercatat pada pengajuanmu'+(r.lembur.status==='approved'?' (sudah di-ACC).':' — menunggu ACC atasan.'); }
+        else { lb.className='alert warn'; lb.style.cssText='margin-top:8px;align-items:center'; lb.innerHTML='<div style="flex:1">Kamu pulang <b>'+fmtMenit(r.lembur.durasi)+'</b> setelah jadwal. Lembur <b>tidak tercatat</b> tanpa pengajuan yang di-ACC.</div><button class="btn sm primary" id="lbAju">Ajukan lembur</button>';
+          setTimeout(function(){ var bt=document.getElementById('lbAju'); if(bt) bt.onclick=function(){ openLemburForm(function(){ cache.lembur=null; lb.remove(); }); }; },0); }
+        out.appendChild(lb); }
     }
   }
 
@@ -669,7 +674,12 @@
         +'<div class="se-days">'+hari.map(function(h){ var y=ymdLokal(h), x=peta[uid+'_'+y]; return '<button type="button" class="se-day" data-d="'+y+'"><span>'+HARI[h.getDay()].slice(0,3)+'</span><b>'+h.getDate()+'</b><i class="'+shiftKelas(x)+'">'+(x?(x.libur?'Libur':esc(x.jamMulai)):'—')+'</i></button>'; }).join('')+'</div>'
         +'<div class="hint" style="margin-top:10px">Karyawan langsung melihat perubahan di /tim dan mendapat pemberitahuan. Kalau sel yang sama nanti diubah di sheet jadwal, isi sheet yang dipakai.</div>'
         +'<div class="alert bad" id="jsMsg"></div>';
-      var d=openDialog({ title:'Ubah jadwal', sub:'', body:body, foot:'<span class="spacer"></span><button class="btn" data-no>Batal</button><button class="btn primary" id="jsOk">Simpan</button>' });
+      var d=openDialog({ title:'Ubah jadwal', sub:'', body:body, foot:(j.web?'<button class="btn quiet sm danger-text" id="jsHapus" title="Hapus jadwal buatan web, kembali ke jadwal dari sheet">'+ico('x')+'Hapus jadwal web</button>':'')+'<span class="spacer"></span><button class="btn" data-no>Batal</button><button class="btn primary" id="jsOk">Simpan</button>' });
+      var jh=d.q('#jsHapus'); if(jh) jh.onclick=async function(){
+        var webHari=hari.map(ymdLokal).filter(function(y){ var x=peta[uid+'_'+y]; return x&&x.web; }), semua=webHari.length>1&&window.confirm('Hapus juga jadwal web '+a.nama+' di hari lain minggu ini ('+webHari.length+' hari)? OK = semua hari minggu ini · Batal = hari ini saja');
+        var tgls=semua?webHari:[tgl]; this.disabled=true;
+        try{ var rr=await O.hapusJadwalWeb(tgls.map(function(t){ return { uid:uid, tanggal:t }; })); d.close(); toast('Jadwal web dihapus — kembali ke jadwal sheet'+(rr.hapus?' (sebagian muncul lagi setelah sinkron sheet berikutnya)':'')+'.'); renderJadwalTim(box); }
+        catch(e){ this.disabled=false; d.q('#jsMsg').textContent=errMsg(e); } };
       d.el.querySelector('.hris-dialog').classList.add('se-dialog');
       d.q('[data-no]').onclick=d.close;
       function segarkan(){
@@ -727,7 +737,7 @@
     // perlu keputusan
     function rowCuti(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+esc(x.jenisCuti||'Cuti')+' · '+fmtRange(x.tanggalMulai,x.tanggalSelesai)+' · '+hariAntara(x.tanggalMulai,x.tanggalSelesai)+' hari'+(x.alasan?' · “'+esc(x.alasan)+'”':'')+'</div><div style="margin-top:6px">'+lampiranHtml(x)+'</div>'
       +'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm danger" data-tolak="cuti:'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-setuju="cuti:'+esc(x.id)+'">Setujui</button></div></div></div>'; }
-    function rowLembur(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+fmtTgl(x.tanggal)+' · keluar '+esc(x.jamKeluarAktual)+' (jadwal s/d '+esc(x.jamSelesaiJadwal)+') · lembur '+fmtMenit(x.durasiLemburMenit)+'</div>'
+    function rowLembur(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+fmtTgl(x.tanggal)+' · '+(x.jamKeluarAktual?'keluar '+esc(x.jamKeluarAktual)+' (jadwal s/d '+esc(x.jamSelesaiJadwal||'-')+') · lembur '+fmtMenit(x.durasiLemburMenit):'belum absen keluar'+(x.rencanaSelesai?' · rencana s/d '+esc(x.rencanaSelesai):''))+'</div>'+(x.alasan?'<div class="sub">“'+esc(x.alasan)+'”</div>':'')
       +'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm danger" data-tolak="lembur:'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-setuju="lembur:'+esc(x.id)+'">Setujui</button></div></div></div>'; }
     function rowBackup(x){ var t=new Date(x.ts); return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">Backup di <b>'+esc(x.outlet)+'</b> (outlet asal '+esc(x.outletAsal||'-')+') · masuk '+t.getDate()+' '+BLN[t.getMonth()]+' '+jam(x.ts)+(x.jarak!=null?' · '+x.jarak+' m dari titik':'')+(x.wajah==='cocok'?' · wajah cocok':x.wajah==='tidak_cocok'?' · wajah perlu dicek':'')+'</div>'
       +(x.photoPath?'<div style="margin-top:6px"><div class="thumb-row"><button type="button" class="thumb" data-foto="'+esc(x.photoPath)+'" data-judul="'+esc(x.nama+' · selfie absen')+'"><span class="thumb-img" data-thumb="'+esc(x.photoPath)+'"></span><small>Selfie</small></button></div></div>':'')
@@ -892,17 +902,33 @@
   }
   async function renderLembur(box){
     box.innerHTML='<div class="kpis" id="lK">'+kpi('Disetujui bulan ini','–','')+kpi('Menunggu','–','')+'</div>'
-      +'<div class="alert info" style="margin:0 0 16px">Lembur tercatat otomatis saat kamu absen keluar melewati jadwal, lalu diputuskan atasanmu.</div>'
+      +'<button class="btn primary block lg" id="lbNew" style="margin-bottom:12px">'+ico('plus')+'Ajukan lembur</button>'
+      +'<div class="alert info" style="margin:0 0 16px;display:block"><b>Cara lembur:</b> ajukan dulu di sini (tanpa foto) → absen keluar setelah lembur selesai → lembur tercatat setelah di-ACC SPV / manajer. Tanpa pengajuan yang di-ACC, lembur tidak dihitung walau absen berhasil.</div>'
       +'<div class="card drill-card"><div class="card-head"><div><h3>Riwayat lembur</h3></div></div><div id="lList">'+sk(2)+'</div></div>';
+    document.getElementById('lbNew').onclick=function(){ openLemburForm(function(){ cache.lembur=null; renderLembur(box); }); };
     var list=await lemburList(); if(!document.getElementById('lList')) return;
     var mon=ymd(new Date()).slice(0,7), mins=0, by={pending:[],approved:[],ditolak:[]};
     list.forEach(function(l){ if(l.status==='approved' && String(l.tanggal).slice(0,7)===mon) mins+=l.durasiLemburMenit||0; (by[l.status]=by[l.status]||[]).push(l); });
     document.getElementById('lK').innerHTML=kpi('Disetujui bulan ini',fmtMenit(mins),'masuk perhitungan gaji','info')+kpi('Menunggu',by.pending.length,'catatan lembur',by.pending.length?'warn':'');
     var lab={pending:['Menunggu keputusan','warn'],approved:['Disetujui','ok'],ditolak:['Ditolak','bad']};
-    function rows(l){ return l.map(function(x){ return '<div class="hris-row"><div class="grow"><div class="nm">'+fmtTgl(x.tanggal)+' '+(STATUS_PILL[x.status]||'')+'</div><div class="sub">Keluar '+esc(x.jamKeluarAktual)+' · jadwal sampai '+esc(x.jamSelesaiJadwal)+' · lembur '+fmtMenit(x.durasiLemburMenit)+'</div>'+(x.catatan?'<div class="sub">Catatan: '+esc(x.catatan)+'</div>':'')+'</div></div>'; }).join(''); }
+    function rows(l){ return l.map(function(x){ return '<div class="hris-row"><div class="grow"><div class="nm">'+fmtTgl(x.tanggal)+' '+(STATUS_PILL[x.status]||'')+'</div><div class="sub">'+(x.jamKeluarAktual?'Keluar '+esc(x.jamKeluarAktual)+' · jadwal sampai '+esc(x.jamSelesaiJadwal||'-')+' · lembur '+fmtMenit(x.durasiLemburMenit):'Belum absen keluar'+(x.rencanaSelesai?' · rencana sampai '+esc(x.rencanaSelesai):''))+'</div>'+(x.alasan?'<div class="sub">'+esc(x.alasan)+'</div>':'')+(x.catatan?'<div class="sub">Catatan: '+esc(x.catatan)+'</div>':'')+'</div></div>'; }).join(''); }
     mountDrill(document.getElementById('lList'),{ title:'Riwayat',
       html:function(){ return list.length? '<div class="sum-list">'+Object.keys(lab).filter(function(k){ return by[k].length; }).map(function(k){ return sumRow(k,by[k].length,lab[k][0],fmtMenit(by[k].reduce(function(s,x){return s+(x.durasiLemburMenit||0);},0)),lab[k][1]); }).join('')+'</div>' : empty('clock','Belum ada lembur','Lembur akan muncul di sini setelah kamu absen keluar melewati jadwal.'); },
       bind:function(el,push){ var map={}; Object.keys(lab).forEach(function(k){ map[k]=function(){ push({ title:lab[k][0], html:function(){ return rows(by[k]); } }); }; }); bindSums(el,map); } });
+  }
+
+  function openLemburForm(sesudah, tglAwal){
+    var hariIni=ymd(new Date()), d=openDialog({ title:'Ajukan lembur', sub:'Tanpa foto. Dikirim ke SPV / manajermu untuk di-ACC.',
+      body:'<div class="field-row"><div><label style="margin-top:0">Tanggal lembur</label><input type="date" id="lbTgl" value="'+(tglAwal||hariIni)+'" max="'+hariIni+'"></div><div><label style="margin-top:0">Perkiraan selesai</label><input type="time" id="lbJam"></div></div>'
+        +'<label>Alasan / pekerjaan lembur</label><textarea id="lbAlasan" placeholder="mis. stok opname akhir bulan, pesanan besar, ganti teman yang izin"></textarea>'
+        +'<div class="hint">Lakukan absen keluar <b>setelah lembur selesai</b> — durasinya dihitung dari jam absen keluar dibanding jam selesai jadwal.</div><div class="alert bad" id="lbMsg"></div>',
+      foot:'<span class="spacer"></span><button class="btn" data-no>Batal</button><button class="btn primary" id="lbOk">Kirim pengajuan</button>' });
+    d.q('[data-no]').onclick=d.close;
+    d.q('#lbOk').onclick=async function(){ var m=d.q('#lbMsg'); m.textContent=''; var al=d.q('#lbAlasan').value.trim(); if(al.length<3){ m.textContent='Tulis alasan / pekerjaan lemburnya.'; return; }
+      this.disabled=true; this.textContent='Mengirim…';
+      try{ var r=await O.ajukanLembur({ tanggal:d.q('#lbTgl').value, rencanaSelesai:d.q('#lbJam').value, alasan:al }); d.close();
+        toast(r.sudahKeluar?'Lembur diajukan ('+fmtMenit(r.durasi)+'). Menunggu ACC atasan.':'Lembur diajukan. Jangan lupa absen keluar setelah selesai.'); if(sesudah) sesudah(); }
+      catch(e){ m.textContent=errMsg(e); this.disabled=false; this.textContent='Kirim pengajuan'; } };
   }
 
   // ---------------------------------------------------------------- Slip gaji

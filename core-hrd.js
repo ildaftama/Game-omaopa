@@ -805,6 +805,8 @@ const hapusAkunKaryawan=(uid)=>panggil('hapusAkunKaryawan', { uid });
 const isiDataDiriDariSheet=()=>panggil('isiDataDiriDariSheet', {});
 const jadwalTim=(dari,sampai)=>panggil('jadwalTim', { dari, sampai });
 const simpanJadwalTim=(items)=>panggil('simpanJadwalTim', { items });
+const hapusJadwalWeb=(items)=>panggil('hapusJadwalWeb', { items });
+const ajukanLembur=(d)=>panggil('ajukanLembur', d||{});
 const gabungKaryawan=(dari,ke)=>panggil('gabungKaryawan', { dari, ke });
 const chatAmbil=(d)=>panggil('chatAmbil', d||{}), chatKirim=(d)=>panggil('chatKirim', d||{}), chatEdit=(d)=>panggil('chatEdit', d||{}), chatHapus=(d)=>panggil('chatHapus', d||{});
 async function hapusData(jenis, data){ return panggil('hapusData', Object.assign({ jenis }, data||{})); }
@@ -877,15 +879,7 @@ async function recordAttendance(outlet, type, lat, lng, akurasi, jarak, photoPat
           const [h1,m1]=jd.jamSelesai.split(':').map(Number);
           const [h2,m2]=jamKeluarAktual.split(':').map(Number);
           const durasiMenit = (h2*60+m2) - (h1*60+m1);
-          if(durasiMenit > 0){
-            const hrSnap = await getDoc(doc(db,'karyawanHR',auth.currentUser.uid));
-            const hr = hrSnap.exists() ? hrSnap.data() : {};
-            await addDoc(collection(db,'lembur'), {
-              karyawanUid:auth.currentUser.uid, tanggal:tglHariIni, jamKeluarAktual:jamKeluarAktual, jamSelesaiJadwal:jd.jamSelesai,
-              durasiLemburMenit:durasiMenit, divisi:hr.divisi||'', subDivisi:hr.subDivisi||'', outlet:outlet||'',
-              status:'pending', createdAt:serverTimestamp()
-            });
-          }
+          // lembur tidak lagi dibuat otomatis: wajib diajukan lewat "Ajukan lembur" dan di-ACC atasan
         }
       }
     }catch(e){}
@@ -1222,7 +1216,7 @@ async function listMyLembur(){
   try{
     const q=query(collection(db,'lembur'), where('karyawanUid','==',auth.currentUser.uid), orderBy('createdAt','desc'), limit(30));
     const snap=await getDocs(q); const arr=[];
-    snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, tanggal:x.tanggal||'', jamKeluarAktual:x.jamKeluarAktual||'', jamSelesaiJadwal:x.jamSelesaiJadwal||'', durasiLemburMenit:x.durasiLemburMenit||0, status:x.status||'pending', catatan:x.catatan||'' }); });
+    snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, tanggal:x.tanggal||'', jamKeluarAktual:x.jamKeluarAktual||'', jamSelesaiJadwal:x.jamSelesaiJadwal||'', durasiLemburMenit:x.durasiLemburMenit||0, status:x.status||'pending', catatan:x.catatan||'', alasan:x.alasan||'', rencanaSelesai:x.rencanaSelesai||'', pengajuan:x.pengajuan===true }); });
     return arr;
   }catch(e){ return []; }
 }
@@ -1428,7 +1422,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, jadwalTim, simpanJadwalTim, isiDataDiriDariSheet, hapusAkunKaryawan, dataDiriKurang, getRadiusBawaan, saveRadiusBawaan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, ajukanLembur, hapusJadwalWeb, jadwalTim, simpanJadwalTim, isiDataDiriDariSheet, hapusAkunKaryawan, dataDiriKurang, getRadiusBawaan, saveRadiusBawaan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,

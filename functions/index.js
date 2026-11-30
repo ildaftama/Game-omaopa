@@ -556,7 +556,7 @@ exports.timSaya = onCall(async (req) => {
   ]);
   const nama = {}; anggota.forEach((a) => { nama[a.uid] = a.nama; });
   const cuti = cs.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', jenisCuti: x.jenisCuti || '', tanggalMulai: x.tanggalMulai || '', tanggalSelesai: x.tanggalSelesai || '', alasan: x.alasan || '', buktiPath: x.buktiPath || '', dokumenPaths: x.dokumenPaths || [] }; });
-  const lembur = ls.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', tanggal: x.tanggal || '', jamKeluarAktual: x.jamKeluarAktual || '', jamSelesaiJadwal: x.jamSelesaiJadwal || '', durasiLemburMenit: x.durasiLemburMenit || 0 }; });
+  const lembur = ls.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', tanggal: x.tanggal || '', jamKeluarAktual: x.jamKeluarAktual || '', jamSelesaiJadwal: x.jamSelesaiJadwal || '', durasiLemburMenit: x.durasiLemburMenit || 0, alasan: x.alasan || '', rencanaSelesai: x.rencanaSelesai || '' }; });
   const absen = as.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { uid: x.karyawanUid, type: x.type, ts: x.createdAt ? x.createdAt.toMillis() : 0, outlet: x.outlet || '', wajah: x.wajah ? x.wajah.status : '' }; });
   const jadwal = js.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { uid: x.karyawanUid, jamMulai: x.jamMulai || '', jamSelesai: x.jamSelesai || '', libur: x.libur === true, keterangan: x.keterangan || '' }; });
   const backup = bs.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', outlet: x.outlet || '', outletAsal: x.outletAsal || '', jarak: x.jarak, ts: x.createdAt ? x.createdAt.toMillis() : 0, photoPath: x.photoPath || '', wajah: x.wajah ? x.wajah.status : '' }; }).sort((a, b) => b.ts - a.ts);
@@ -671,6 +671,7 @@ exports.simpanJadwalTim = onCall(async (req) => {
     batch.set(ref, { karyawanUid: it.uid, tanggal: it.tanggal, jamMulai: libur ? '' : it.jamMulai, jamSelesai: libur ? '' : it.jamSelesai, libur,
       keterangan: String(it.keterangan || (libur ? 'Libur' : '')).slice(0, 60), tugas: lv ? (lv.tugas || '') : '', sumber: lv ? (lv.sumber || '') : 'Web',
       divisi: a.divisi || '', subDivisi: a.subDivisi || '', outlet: a.outlet || '', source: 'web', sheetHashSaatEdit: cap,
+      ...(lv && lv.source !== 'web' ? { versiSheet: { jamMulai: lv.jamMulai || '', jamSelesai: lv.jamSelesai || '', libur: lv.libur === true, keterangan: lv.keterangan || '', tugas: lv.tugas || '', sumber: lv.sumber || '', divisi: lv.divisi || '', subDivisi: lv.subDivisi || '', outlet: lv.outlet || '', sheetHash: lv.sheetHash || cap } } : {}),
       webOleh: uid, webOlehNama: saya, webPada: now, updatedAt: now }, { merge: true });
     (perOrang[it.uid] = perOrang[it.uid] || []).push(it.tanggal.slice(8) + '/' + it.tanggal.slice(5, 7) + ' ' + (libur ? 'libur' : it.jamMulai + '–' + it.jamSelesai));
     if (++n >= 400) { await batch.commit(); batch = db.batch(); n = 0; }
@@ -679,6 +680,56 @@ exports.simpanJadwalTim = onCall(async (req) => {
     batch.set(db.collection('karyawanNotif').doc(), { karyawanUid: u, isRead: false, createdAt: now, title: 'Jadwal kamu diubah', body: saya + ' mengubah jadwalmu: ' + l.slice(0, 7).join(', ') + (l.length > 7 ? ' (+' + (l.length - 7) + ' hari lagi)' : '') + '.' }); });
   await batch.commit();
   return { ok: true, n: items.length };
+});
+
+// menit lembur dari jam selesai jadwal ke jam keluar (shift malam yang lewat tengah malam ikut dihitung)
+function menitLembur(selesai, keluar) {
+  const [h1, m1] = String(selesai).split(':').map(Number), [h2, m2] = String(keluar).split(':').map(Number);
+  let d = (h2 * 60 + m2) - (h1 * 60 + m1); if (d < -12 * 60) d += 1440; return d;
+}
+// Karyawan mengajukan lembur (seperti cuti, tanpa foto). Satu pengajuan per tanggal; durasi diisi dari absen keluar.
+exports.ajukanLembur = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {};
+  const tanggal = /^\d{4}-\d{2}-\d{2}$/.test(d.tanggal || '') ? d.tanggal : tanggalJkt(new Date());
+  const alasan = String(d.alasan || '').trim().slice(0, 300); if (alasan.length < 3) throw new HttpsError('invalid-argument', 'Tulis alasan / pekerjaan lemburnya.');
+  const rencana = /^([01]\d|2[0-3]):[0-5]\d$/.test(d.rencanaSelesai || '') ? d.rencanaSelesai : '';
+  const hariIni = tanggalJkt(new Date()), batasLalu = tanggalJkt(new Date(Date.now() - 3 * 864e5));
+  if (tanggal < batasLalu) throw new HttpsError('failed-precondition', 'Lembur hanya bisa diajukan paling lambat 3 hari setelahnya.');
+  const [kwS, hrS, jS] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get(), db.doc('jadwal/' + uid + '_' + tanggal).get()]);
+  if (!kwS.exists) throw new HttpsError('permission-denied', 'Akun karyawan tidak ditemukan.');
+  const kw = kwS.data(), hr = hrS.exists ? hrS.data() : {}, jd = jS.exists ? jS.data() : {};
+  const ref = db.doc('lembur/' + uid + '_' + tanggal), ada = await ref.get();
+  if (ada.exists && ada.get('status') !== 'ditolak') throw new HttpsError('already-exists', 'Lembur tanggal ini sudah diajukan.');
+  // kalau sudah absen keluar hari itu, langsung hitung durasinya
+  let keluar = '', durasi = 0;
+  const mulai = new Date(tanggal + 'T00:00:00+07:00'), akhir = new Date(new Date(tanggal + 'T00:00:00+07:00').getTime() + 36 * 3600e3);
+  const as = await db.collection('attendance').where('karyawanUid', '==', uid).get();
+  as.forEach((x) => { const v = x.data(); const t = v.createdAt && v.createdAt.toDate(); if (v.type === 'keluar' && t && t >= mulai && t < akhir) { const jj = jamJkt(t); if (!keluar || t > keluar.t) keluar = { t, jj }; } });
+  if (keluar && jd.jamSelesai) durasi = Math.max(0, menitLembur(jd.jamSelesai, keluar.jj));
+  await ref.set({ karyawanUid: uid, tanggal, pengajuan: true, alasan, rencanaSelesai: rencana, jamSelesaiJadwal: jd.jamSelesai || '', jamKeluarAktual: keluar ? keluar.jj : '',
+    durasiLemburMenit: durasi, divisi: hr.divisi || kw.divisi || '', subDivisi: hr.subDivisi || kw.subDivisi || '', outlet: kw.outlet || '',
+    status: 'pending', validatedByHRD: false, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+  try { await kirimKeAtasan(uid, 'Pengajuan lembur', (kw.namaLengkap || 'Karyawan') + ' mengajukan lembur ' + tanggal + (rencana ? ' sampai ' + rencana : '') + ': ' + alasan + '. Buka tab Tim saya untuk menyetujui atau menolak.'); } catch (e) { /* notif gagal tidak menggagalkan pengajuan */ }
+  return { ok: true, id: ref.id, durasi, sudahKeluar: !!keluar, hariIni: tanggal === hariIni };
+});
+
+// Hapus jadwal buatan web → kembali ke jadwal sheet. Bila versi sheet tersimpan, langsung dipulihkan;
+// bila tidak ada (jadwal hanya dibuat di web), dokumennya dihapus dan sinkron sheet berikutnya mengisi lagi bila ada di sheet.
+exports.hapusJadwalWeb = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, items = Array.isArray(d.items) ? d.items.slice(0, 200) : [];
+  if (!items.length) throw new HttpsError('invalid-argument', 'Tidak ada jadwal yang dihapus.');
+  const { anggota } = await timDari(uid), tim = new Set(anggota.map((a) => a.uid)), del = admin.firestore.FieldValue.delete();
+  let pulih = 0, hapus = 0; const batch = db.batch();
+  for (const it of items) {
+    if (!tim.has(it.uid)) throw new HttpsError('permission-denied', 'Ada karyawan yang bukan anggota timmu.');
+    const ref = db.doc('jadwal/' + it.uid + '_' + String(it.tanggal || '')), s = await ref.get();
+    if (!s.exists || s.get('source') !== 'web') continue;
+    const v = s.get('versiSheet');
+    if (v) { batch.set(ref, Object.assign({}, v, { source: 'sheet', sheetHashSaatEdit: del, versiSheet: del, webOleh: del, webOlehNama: del, webPada: del, updatedAt: admin.firestore.FieldValue.serverTimestamp() }), { merge: true }); pulih++; }
+    else { batch.delete(ref); hapus++; }
+  }
+  await batch.commit();
+  return { ok: true, pulih, hapus };
 });
 
 // HRD: atur cakupan tim seorang atasan (divisi & outlet yang dipimpin)
@@ -844,24 +895,24 @@ exports.absenWajah = onCall(async (req) => {
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
   });
 
-  // d. lembur otomatis saat absen keluar melewati jadwal (logika sama dengan halaman lama)
+  // d. lembur: wajib diajukan & di-ACC atasan (pemilik 30 Nov). Absen keluar mengisi durasi lembur pada pengajuan hari itu.
+  //    Tanpa pengajuan, lembur TIDAK tercatat walau absen berhasil — karyawan diberi tahu agar mengajukan.
+  let lemburInfo = null;
   if (type === 'keluar') {
     try {
       const j = await db.doc('jadwal/' + uid + '_' + tgl).get();
       if (j.exists && j.data().jamSelesai && !j.data().libur) {
-        const keluar = jamJkt(now), selesai = j.data().jamSelesai;
-        const [h1, m1] = selesai.split(':').map(Number), [h2, m2] = keluar.split(':').map(Number);
-        const durasi = (h2 * 60 + m2) - (h1 * 60 + m1);
-        if (durasi > 0) {
-          await db.collection('lembur').add({ karyawanUid: uid, tanggal: tgl, jamKeluarAktual: keluar, jamSelesaiJadwal: selesai, durasiLemburMenit: durasi,
-            divisi: hr.divisi || '', subDivisi: hr.subDivisi || '', outlet, status: 'pending', createdAt: admin.firestore.FieldValue.serverTimestamp() });
-          try { await kirimKeAtasan(uid, 'Lembur baru', (kw.namaLengkap || 'Karyawan') + ' lembur ' + durasi + ' menit pada ' + tgl + ' (keluar ' + keluar + ', jadwal s/d ' + selesai + '). Buka tab Tim saya untuk menyetujui atau menolak.'); } catch (e) { /* notif gagal tidak menggagalkan absen */ }
-        }
+        const keluar = jamJkt(now), selesai = j.data().jamSelesai, durasi = menitLembur(selesai, keluar);
+        const lref = db.doc('lembur/' + uid + '_' + tgl), ls = await lref.get();
+        if (ls.exists) {
+          await lref.set({ jamKeluarAktual: keluar, jamSelesaiJadwal: selesai, durasiLemburMenit: Math.max(0, durasi), keluarPada: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+          lemburInfo = { diajukan: true, status: ls.get('status'), durasi: Math.max(0, durasi) };
+        } else if (durasi >= 15) lemburInfo = { diajukan: false, durasi };
       }
     } catch (e) { /* lembur gagal dicatat tidak boleh menggagalkan absen */ }
   }
   if (backup && type === 'masuk') {
     try { await kirimKeAtasan(uid, 'Absen backup perlu ACC', (kw.namaLengkap || 'Karyawan') + ' absen masuk BACKUP di ' + outlet + ' (outlet asal ' + (backup.asal || '-') + ') pukul ' + jamJkt(now) + ', ' + Math.round(jarakM) + ' m dari titik. Buka tab Tim saya untuk ACC — belum terhitung masuk sebelum di-ACC.'); } catch (e) { /* notif gagal tidak menggagalkan absen */ }
   }
-  return { ok: true, jam: jamJkt(now), outlet, jarak: jarakM == null ? null : Math.round(jarakM), bebas, wajah, backup: !!backup };
+  return { ok: true, jam: jamJkt(now), outlet, jarak: jarakM == null ? null : Math.round(jarakM), bebas, wajah, backup: !!backup, lembur: lemburInfo };
 });
