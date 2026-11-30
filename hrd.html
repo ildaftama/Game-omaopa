@@ -811,16 +811,34 @@
     body.innerHTML='<div id="kSync"></div><div class="card" style="margin-bottom:16px"><div class="filters">'
       +'<div class="f wide"><span>Cari</span><div class="search">'+ico('search')+'<input id="kq" type="search" placeholder="Nama, nomor HP, atau nomor pegawai" autocomplete="off" name="cari-1" readonly onfocus="this.readOnly=false"></div></div>'
       +'<div class="f"><span>Lokasi</span><select id="kOut"><option value="">Semua lokasi</option></select></div>'
-      +'<div class="f"><span>Divisi</span><select id="kDiv"><option value="">Semua divisi</option></select></div>'
+      +'<div class="f"><span>Kelompok</span><select id="kG1"><option value="">Semua kelompok</option></select></div>'
+      +'<div class="f" id="kG2w" hidden><span id="kG2l">Bagian</span><select id="kG2"></select></div>'
+      +'<div class="f" id="kG3w" hidden><span id="kG3l">Tim</span><select id="kG3"></select></div>'
       +'</div><div style="margin-top:14px"><div class="seg" id="kSeg"></div></div></div>'
-      +'<div class="card flush"><div class="k-headrow"><span class="grow">Karyawan</span><span class="kcol">Divisi</span><span class="kcol">Lokasi · posisi</span><span class="kcol kcol-s">Akun</span><span class="kmeta">Status</span></div><div class="list" id="kList">'+skRows(6)+'</div><div class="card-foot" id="kFoot"></div></div>';
+      +'<div class="card flush"><div class="k-headrow"><span class="grow">Karyawan</span><span class="kcol">Kelompok</span><span class="kcol">Lokasi · posisi</span><span class="kcol kcol-s">Akun</span><span class="kmeta">Status</span></div><div class="list" id="kList">'+skRows(6)+'</div><div class="card-foot" id="kFoot"></div></div>';
     var all=await loadAll();
     if(!document.getElementById('kList')) return;
-    var outs={}, divs={}; all.forEach(function(k){ if(k.outlet) outs[k.outlet]=1; var d=k.divisi||k.claimDivisi; if(d) divs[d]=1; });
+    var outs={}; all.forEach(function(k){ if(k.outlet) outs[k.outlet]=1; });
     document.getElementById('kOut').innerHTML+=Object.keys(outs).sort().map(function(o){return '<option>'+esc(o)+'</option>';}).join('');
-    document.getElementById('kDiv').innerHTML+=Object.keys(divs).sort().map(function(o){return '<option>'+esc(o)+'</option>';}).join('');
-    ['kq','kOut','kDiv'].forEach(function(id){ document.getElementById(id).addEventListener('input',function(){ state.kLimit=60; drawKaryawan(); }); });
-    if(state.kPreset){ if(state.kPreset.divisi) document.getElementById('kDiv').value=state.kPreset.divisi; if(state.kPreset.outlet) document.getElementById('kOut').value=state.kPreset.outlet; state.kPreset=null; }
+    // filter bertingkat: Kelompok (Outlet / Pabrik / divisi kantor) → bagian (area, produksi, logistik, …) → tim (baker, packing, outlet, …)
+    state.kTree=pohonSebaran(all.filter(function(k){ return k.approvalStatus==='approved'; }));
+    state.kJalur={}; (function jalan(n, path){ (n.anak||[]).forEach(function(c){ var p=path.concat([c.judul]); c.items.forEach(function(k){ if(!state.kJalur[k.id] || state.kJalur[k.id].length<p.length) state.kJalur[k.id]=p; }); jalan(c,p); }); })(state.kTree, []);
+    var g1=document.getElementById('kG1'), g2=document.getElementById('kG2'), g3=document.getElementById('kG3');
+    function anakAktif(n){ return (n&&n.anak||[]).filter(function(c){ return c.items.length; }); }
+    function opsi(list, semua){ return '<option value="">'+semua+'</option>'+list.map(function(c,i){ return '<option value="'+i+'">'+esc(c.judul)+' ('+c.items.length+')</option>'; }).join(''); }
+    g1.innerHTML=opsi(anakAktif(state.kTree),'Semua kelompok');
+    function isiTurunan(lvl){
+      var n1=anakAktif(state.kTree)[g1.value], a2=g1.value===''?[]:anakAktif(n1);
+      if(lvl<2){ document.getElementById('kG2w').hidden=!a2.length; g2.innerHTML=opsi(a2,'Semua di '+(n1?n1.judul:'')); }
+      var n2=a2[g2.value], a3=g2.value===''?[]:anakAktif(n2);
+      document.getElementById('kG3w').hidden=!a3.length; g3.innerHTML=opsi(a3,'Semua di '+(n2?n2.judul:''));
+      document.getElementById('kG2l').textContent=n1&&n1.judul==='Outlet'?'Bagian / area':n1&&n1.judul==='Pabrik'?'Bagian':'Sub-divisi';
+      document.getElementById('kG3l').textContent=n2&&/^Area/.test(n2.judul)?'Outlet':'Tim';
+    }
+    g1.addEventListener('change',function(){ g2.value=''; g3.value=''; isiTurunan(1); });
+    g2.addEventListener('change',function(){ g3.value=''; isiTurunan(2); });
+    ['kq','kOut','kG1','kG2','kG3'].forEach(function(id){ document.getElementById(id).addEventListener(id==='kq'?'input':'change',function(){ state.kLimit=60; drawKaryawan(); }); });
+    if(state.kPreset){ if(state.kPreset.outlet) document.getElementById('kOut').value=state.kPreset.outlet; state.kPreset=null; }
     drawKaryawan();
   }
   function agoText(ms){ var m=Math.max(0,Math.round((Date.now()-ms)/60000)); if(m<1) return 'baru saja'; if(m<60) return m+' menit lalu'; var h=Math.round(m/60); if(h<48) return h+' jam lalu'; return Math.round(h/24)+' hari lalu'; }
@@ -840,10 +858,15 @@
   }
   function drawKaryawan(){
     var all=state.all||[], box=document.getElementById('kList'); if(!box) return;
-    var q=(document.getElementById('kq').value||'').toLowerCase().trim(), fo=document.getElementById('kOut').value, fd=document.getElementById('kDiv').value;
+    var q=(document.getElementById('kq').value||'').toLowerCase().trim(), fo=document.getElementById('kOut').value;
+    // simpul terdalam yang dipilih di filter bertingkat
+    var pilih=null, akt=function(n){ return (n&&n.anak||[]).filter(function(c){ return c.items.length; }); };
+    if(state.kTree){ var v1=document.getElementById('kG1').value, v2=document.getElementById('kG2').value, v3=document.getElementById('kG3').value;
+      if(v1!==''){ pilih=akt(state.kTree)[v1]; if(pilih&&v2!==''){ pilih=akt(pilih)[v2]||pilih; if(v3!=='') pilih=akt(pilih)[v3]||pilih; } } }
+    var dalam=null; if(pilih){ dalam={}; pilih.items.forEach(function(k){ dalam[k.id]=1; }); }
     var base=all.filter(function(k){
       if(fo && k.outlet!==fo) return false;
-      if(fd && (k.divisi||k.claimDivisi)!==fd) return false;
+      if(dalam && !dalam[k.id]) return false;
       if(q && ((k.namaLengkap||'')+' '+(k.phone||'')+' '+(k.nomorPegawai||'')).toLowerCase().indexOf(q)<0) return false;
       return true; });
     var cnt={semua:base.length}; base.forEach(function(k){ var s=statusOf(k); cnt[s]=(cnt[s]||0)+1; });
@@ -851,7 +874,10 @@
     seg.innerHTML=STATUS_TABS.map(function(s){ return '<button class="'+(state.kStatus===s[0]?'active':'')+'" data-s="'+s[0]+'">'+s[1]+' <span class="n">'+(cnt[s[0]]||0)+'</span></button>'; }).join('');
     seg.querySelectorAll('[data-s]').forEach(function(b){ b.onclick=function(){ state.kStatus=b.getAttribute('data-s'); state.kLimit=60; drawKaryawan(); }; });
     var list=base.filter(function(k){ return state.kStatus==='semua' || statusOf(k)===state.kStatus; });
-    list.sort(function(a,b){ if(state.kStatus==='pending') return (b.ts||0)-(a.ts||0); return (a.namaLengkap||'').localeCompare(b.namaLengkap||''); });
+    var PANGKAT={ gm:0, manajer:1, spv:2, kepalaOutlet:3 };
+    list.sort(function(a,b){ if(state.kStatus==='pending') return (b.ts||0)-(a.ts||0);
+      if(pilih){ var pa=PANGKAT[a.strukturalLevel], pb=PANGKAT[b.strukturalLevel]; pa=pa==null?9:pa; pb=pb==null?9:pb; if(pa!==pb) return pa-pb; }
+      return (a.namaLengkap||'').localeCompare(b.namaLengkap||''); });
     var foot=document.getElementById('kFoot');
     if(!list.length){
       box.innerHTML = state.kStatus==='pending' ? empty('check','Tidak ada pendaftar baru','Pendaftar yang mendaftar sendiri lewat halaman Tim akan muncul di sini.')
@@ -863,7 +889,7 @@
       return '<div class="hris-row clickable'+(sel&&sel[k.id]?' selected':'')+'" data-k="'+esc(k.id)+'" tabindex="0">'+(sel?'<span class="row-check" aria-hidden="true">'+(sel[k.id]?ico('check'):'')+'</span>':'')+avatar(k.namaLengkap)
         +'<div class="grow"><div class="nm">'+esc(k.namaLengkap||'(tanpa nama)')+(k.nomorPegawai?'<span class="id">#'+esc(k.nomorPegawai)+'</span>':'')+(k.isDummy?'<span class="pill neutral">Contoh</span>':'')+(s==='aktif'&&!punyaAkun(k)?'<span class="pill info no-akun">Belum punya akun</span>':'')+(k.loginId?'<span class="id">@'+esc(k.loginId)+'</span>':'')+(k.peran?'<span class="pill info">'+esc(namaPeran(k.peran))+'</span>':'')+'</div>'
         +'<div class="sub">'+esc(orgLabelOf(k))+' · '+esc(k.outlet||'Lokasi belum diatur')+(s==='pending'&&k.ts?' · daftar '+fmtTgl(new Date(k.ts).toISOString().slice(0,10)):'')+'</div></div>'
-        +'<div class="kcol"><b>'+esc(k.divisi||k.claimDivisi||'—')+'</b><small>'+esc(k.subDivisi||k.claimSubDivisi||'')+'</small></div>'
+        +(function(){ var p=(state.kJalur||{})[k.id]; return p&&p.length?'<div class="kcol"><b>'+esc(p[0])+'</b><small>'+esc(p.slice(1).join(' › ')||(k.subDivisi||''))+'</small></div>':'<div class="kcol"><b>'+esc(k.divisi||k.claimDivisi||'—')+'</b><small>'+esc(k.subDivisi||k.claimSubDivisi||'')+'</small></div>'; })()
         +'<div class="kcol"><b>'+esc(k.outlet||'—')+'</b><small>'+esc(k.posisi||k.claimPosisi||'')+'</small></div>'
         +'<div class="kcol kcol-s">'+(k.loginId?'<b class="ok">@'+esc(k.loginId)+'</b>':punyaAkun(k)?'<b>No HP + PIN</b>':'<b class="muted2">Belum ada</b>')+'<small>akun login</small></div>'
         +'<div class="meta">'+STATUS_PILL[s]+(s==='pending'?'<button class="btn primary sm" data-review="'+esc(k.id)+'">Tinjau</button>':'<span class="chev">›</span>')+'</div></div>';
