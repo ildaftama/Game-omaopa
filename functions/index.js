@@ -34,13 +34,26 @@ function fotoDariBase64(b64) {
 async function simpanFoto(p, buf) { await bucket().file(p).save(buf, { contentType: 'image/jpeg', resumable: false, metadata: { cacheControl: 'private, max-age=0' } }); return p; }
 async function bacaFotoBase64(p) { try { const [b] = await bucket().file(p).download(); return b.toString('base64'); } catch (e) { return ''; } }
 function butuhLogin(req) { if (!req.auth) throw new HttpsError('unauthenticated', 'Masuk dulu ya.'); return req.auth.uid; }
-async function pastikanHRD(req) {
+// ---- peran & otoritas (lihat peran.js) ----
+const P = require('./peran');
+async function bacaPeranAkses() { const s = await db.doc('settings/peranAkses').get(); return P.daftarPeran(s.exists ? (s.data().peran || {}) : {}); }
+// peran efektif pengguna yang memanggil: Master (dokumen staff) > peran di data karyawan > akun staff HRD lama > Karyawan
+async function peranPengguna(req) {
   const uid = butuhLogin(req);
-  const s = await db.doc('staff/' + uid).get(), x = s.exists ? s.data() : {};
-  const email = (req.auth.token && req.auth.token.email) || '';
-  if (x.hrd === true || x.master === true || email.split('@')[0] === MASTER_PHONE) return uid;
-  throw new HttpsError('permission-denied', 'Khusus HRD/Master.');
+  const [st, kw, daftar] = await Promise.all([db.doc('staff/' + uid).get(), db.doc('karyawan/' + uid).get(), bacaPeranAkses()]);
+  const x = st.exists ? st.data() : {}, email = (req.auth.token && req.auth.token.email) || '';
+  let id = 'karyawan';
+  if (x.master === true || email.split('@')[0] === MASTER_PHONE) id = 'master';
+  else if (kw.exists && kw.data().peran && daftar[kw.data().peran]) id = kw.data().peran;
+  else if (x.hrd === true) id = 'hrd';
+  return { uid, peran: id, nama: daftar[id].nama, izin: daftar[id].izin, daftar };
 }
+async function pastikanIzin(req, izin) {
+  const p = await peranPengguna(req);
+  if (!p.izin[izin]) { const lbl = (P.IZIN.find((x) => x[0] === izin) || [izin, izin])[1]; throw new HttpsError('permission-denied', 'Peranmu (' + p.nama + ') tidak punya otoritas: ' + lbl + '.'); }
+  return p.uid;
+}
+const pastikanHRD = (req) => pastikanIzin(req, 'aksesHrd');
 // sama dengan absenBebasLokasi di core-hrd.js
 function bebasLokasi(kw, hr) {
   const m = kw.absenMode || ''; if (m === 'bebas') return true; if (m === 'lokasi') return false;
@@ -88,7 +101,7 @@ exports.statusWajahSaya = onCall(async (req) => {
 
 // ---------------------------------------------------------------- 3. HRD: daftar wajah menunggu & keputusan
 exports.daftarWajahHRD = onCall(async (req) => {
-  await pastikanHRD(req);
+  await pastikanIzin(req, 'verifikasiWajah');
   const status = (req.data && req.data.status) || 'menunggu';
   const snap = await db.collection('karyawanWajah').where('status', '==', status).limit(50).get();
   const out = [];
@@ -100,7 +113,7 @@ exports.daftarWajahHRD = onCall(async (req) => {
   return { items: out };
 });
 exports.putuskanWajah = onCall(async (req) => {
-  const hrd = await pastikanHRD(req);
+  const hrd = await pastikanIzin(req, 'verifikasiWajah');
   const { uid, setuju, catatan } = req.data || {};
   if (!uid) throw new HttpsError('invalid-argument', 'Karyawan kosong.');
   const ref = db.doc('karyawanWajah/' + uid), s = await ref.get();
@@ -113,13 +126,13 @@ exports.putuskanWajah = onCall(async (req) => {
 });
 // status wajah semua karyawan (untuk tab Kelengkapan data) — tanpa foto, ringan
 exports.statusWajahSemua = onCall(async (req) => {
-  await pastikanHRD(req);
+  await pastikanIzin(req, 'lihatKaryawan');
   const snap = await db.collection('karyawanWajah').select('status').get();
   const out = {}; snap.forEach((d) => { out[d.id] = d.get('status') || 'menunggu'; });
   return { status: out };
 });
 exports.hapusWajah = onCall(async (req) => {
-  await pastikanHRD(req);
+  await pastikanIzin(req, 'verifikasiWajah');
   const uid = req.data && req.data.uid; if (!uid) throw new HttpsError('invalid-argument', 'Karyawan kosong.');
   await db.doc('karyawanWajah/' + uid).delete();
   return { ok: true };
@@ -145,7 +158,7 @@ async function idDipakai(loginId, kecualiUid) {
 }
 
 exports.buatAkunKaryawan = onCall(async (req) => {
-  const hrd = await pastikanHRD(req);
+  const hrd = await pastikanIzin(req, 'buatAkun');
   const d = req.data || {}, loginId = cekLoginId(d.loginId), password = cekPassword(d.password);
   if (await idDipakai(loginId, d.uid)) throw new HttpsError('already-exists', 'ID login "' + loginId + '" sudah dipakai karyawan lain.');
   let uid = d.uid ? String(d.uid) : '', baru = !uid;
@@ -169,7 +182,7 @@ exports.buatAkunKaryawan = onCall(async (req) => {
 });
 
 exports.aturAkunKaryawan = onCall(async (req) => {
-  await pastikanHRD(req);
+  await pastikanIzin(req, 'buatAkun');
   const d = req.data || {}, uid = String(d.uid || '');
   if (!uid) throw new HttpsError('invalid-argument', 'Karyawan kosong.');
   let u; try { u = await admin.auth().getUser(uid); } catch (e) { throw new HttpsError('not-found', 'Karyawan ini belum punya akun.'); }
@@ -189,6 +202,83 @@ exports.passwordSudahDiganti = onCall(async (req) => {
   const uid = butuhLogin(req);
   await db.doc('karyawan/' + uid).set({ wajibGantiPassword: false, passwordDigantiPada: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
   return { ok: true };
+});
+
+// ---------------------------------------------------------------- peran & otoritas
+exports.peranSaya = onCall(async (req) => {
+  const p = await peranPengguna(req);
+  return { peran: p.peran, nama: p.nama, izin: p.izin };
+});
+exports.daftarPeranAkses = onCall(async (req) => {
+  await pastikanHRD(req);
+  const daftar = await bacaPeranAkses();
+  return { peran: daftar, izin: P.IZIN.map(([id, label]) => ({ id, label })) };
+});
+exports.simpanPeranAkses = onCall(async (req) => {
+  const p = await peranPengguna(req);
+  if (p.peran !== 'master') throw new HttpsError('permission-denied', 'Hanya Master yang bisa mengubah otoritas peran.');
+  const masuk = (req.data && req.data.peran) || {}, simpan = {};
+  Object.keys(masuk).forEach((id) => {
+    if (id === 'master' || !/^[a-zA-Z][a-zA-Z0-9]{1,29}$/.test(id)) return;
+    const x = masuk[id] || {}, izin = {};
+    P.IZIN.forEach(([k]) => { izin[k] = !!(x.izin && x.izin[k]); });
+    simpan[id] = { nama: String(x.nama || '').slice(0, 40), tingkat: x.tingkat || 'staff', izin, dihapus: !!x.dihapus };
+  });
+  await db.doc('settings/peranAkses').set({ peran: simpan, diubahOleh: p.uid, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  // akses halaman HRD (aturan Firestore memakai dokumen staff) ikut disesuaikan untuk semua pemegang peran
+  const daftar = await bacaPeranAkses(), snap = await db.collection('karyawan').where('peran', '!=', '').get(), batch = db.batch();
+  snap.forEach((d) => { const r = daftar[d.get('peran')]; if (!r || d.get('peran') === 'master') return; batch.set(db.doc('staff/' + d.id), { hrd: !!r.izin.aksesHrd, peran: d.get('peran') }, { merge: true }); });
+  await batch.commit();
+  return { ok: true };
+});
+exports.aturPeran = onCall(async (req) => {
+  const p = await peranPengguna(req);
+  if (!p.izin.aturPeran) throw new HttpsError('permission-denied', 'Peranmu (' + p.nama + ') tidak punya otoritas mengangkat peran.');
+  const uid = String((req.data && req.data.uid) || ''), peran = String((req.data && req.data.peran) || 'karyawan');
+  if (!uid) throw new HttpsError('invalid-argument', 'Karyawan kosong.');
+  if (uid === p.uid) throw new HttpsError('failed-precondition', 'Peran sendiri tidak bisa diubah. Minta Master atau pemegang peran lain.');
+  const role = p.daftar[peran]; if (!role) throw new HttpsError('invalid-argument', 'Peran tidak dikenal.');
+  const [kw, st] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('staff/' + uid).get()]);
+  if (!kw.exists) throw new HttpsError('not-found', 'Data karyawan tidak ditemukan.');
+  const targetMaster = st.exists && st.data().master === true;
+  if ((peran === 'master' || targetMaster) && p.peran !== 'master') throw new HttpsError('permission-denied', 'Hanya Master yang bisa mengangkat atau menurunkan Master.');
+  if (peran === 'kepalaOutlet' && !kw.data().outlet) throw new HttpsError('failed-precondition', 'Atur lokasi absen karyawan ini dulu sebelum dijadikan Kepala Outlet.');
+  const batch = db.batch(), now = admin.firestore.FieldValue.serverTimestamp();
+  batch.set(db.doc('karyawan/' + uid), { peran: peran === 'karyawan' ? '' : peran, strukturalLevel: role.tingkat, peranDiubahOleh: p.uid, peranDiubahPada: now }, { merge: true });
+  batch.set(db.doc('karyawanHR/' + uid), { strukturalLevel: role.tingkat, updatedAt: now }, { merge: true });
+  if (peran === 'master') batch.set(db.doc('staff/' + uid), { master: true, super: true, admin: true, hrd: true, peran, name: kw.data().namaLengkap || '' }, { merge: true });
+  else if (role.izin.aksesHrd || st.exists) batch.set(db.doc('staff/' + uid), { master: false, hrd: !!role.izin.aksesHrd, peran, name: kw.data().namaLengkap || '' }, { merge: true });
+  await batch.commit();
+  await db.collection('karyawanNotif').add({ karyawanUid: uid, isRead: false, createdAt: now, title: 'Peran Diperbarui', body: 'Peranmu sekarang: ' + role.nama + '.' });
+  return { ok: true, peran, nama: role.nama };
+});
+
+// ---------------------------------------------------------------- hapus data absensi (mis. masa uji coba)
+// Menghapus catatan absen beserta fotonya, dan (opsional) lembur otomatis yang terbentuk dari absen keluar di rentang itu.
+exports.hapusAbsensi = onCall(async (req) => {
+  const oleh = await pastikanIzin(req, 'hapusAbsensi');
+  const d = req.data || {};
+  let docs = [];
+  if (Array.isArray(d.ids) && d.ids.length) {
+    if (d.ids.length > 50) throw new HttpsError('invalid-argument', 'Maksimal 50 catatan sekali hapus.');
+    docs = (await Promise.all(d.ids.map((id) => db.doc('attendance/' + String(id)).get()))).filter((x) => x.exists);
+  } else {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dari || '') || !/^\d{4}-\d{2}-\d{2}$/.test(d.sampai || '') || d.dari > d.sampai) throw new HttpsError('invalid-argument', 'Isi rentang tanggal yang benar.');
+    const mulai = new Date(d.dari + 'T00:00:00+07:00'), akhir = new Date(d.sampai + 'T23:59:59.999+07:00');
+    const snap = await db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<=', akhir).get();
+    docs = snap.docs.filter((x) => !d.uid || x.get('karyawanUid') === d.uid);
+  }
+  let lembur = 0, foto = 0;
+  for (let i = 0; i < docs.length; i += 400) { const b = db.batch(); docs.slice(i, i + 400).forEach((x) => b.delete(x.ref)); await b.commit(); }
+  await Promise.all(docs.map(async (x) => { const p = x.get('photoPath'); if (p) { try { await bucket().file(p).delete(); foto++; } catch (e) {} } }));
+  if (d.hapusLembur && d.dari && d.sampai) {
+    const ls = await db.collection('lembur').where('tanggal', '>=', d.dari).where('tanggal', '<=', d.sampai).get();
+    const del = ls.docs.filter((x) => !d.uid || x.get('karyawanUid') === d.uid);
+    for (let i = 0; i < del.length; i += 400) { const b = db.batch(); del.slice(i, i + 400).forEach((x) => b.delete(x.ref)); await b.commit(); }
+    lembur = del.length;
+  }
+  await db.collection('logHapusAbsensi').add({ oleh, jumlah: docs.length, lembur, dari: d.dari || '', sampai: d.sampai || '', uid: d.uid || '', ids: (d.ids || []).slice(0, 50), pada: admin.firestore.FieldValue.serverTimestamp() });
+  return { absen: docs.length, foto, lembur };
 });
 
 // ---------------------------------------------------------------- 4. absen dengan pencocokan wajah + cek lokasi di server

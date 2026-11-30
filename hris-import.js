@@ -140,11 +140,12 @@
   // isi dokumen karyawan (data dasar) dan karyawanHR (data HR) untuk satu baris sheet
   function payloadOf(it){
     var s=function(v){ return v==null?'':String(v); };
-    var basic={ namaLengkap:s(it.namaLengkap), divisi:s(it.divisi), subDivisi:s(it.subDivisi), posisi:s(it.posisi), strukturalLevel:s(it.strukturalLevel)||'staff',
+    // strukturalLevel tidak lagi dari sheet: jabatan/otoritas diatur lewat Peran di HRD (karyawan tanpa peran = Karyawan/staff)
+    var basic={ namaLengkap:s(it.namaLengkap), divisi:s(it.divisi), subDivisi:s(it.subDivisi), posisi:s(it.posisi),
       approvalStatus:'approved', active:!!it.aktif, source:'sheet', importKey:s(it.key), sheetMissing:false };
     if(it.outlet) basic.outlet=s(it.outlet);
     if(it.nomorPegawai) basic.nomorPegawai=s(it.nomorPegawai);
-    var hr={ divisi:basic.divisi, subDivisi:basic.subDivisi, posisi:basic.posisi, strukturalLevel:basic.strukturalLevel, grade:s(it.grade),
+    var hr={ divisi:basic.divisi, subDivisi:basic.subDivisi, posisi:basic.posisi, grade:s(it.grade),
       tanggalMasuk:s(it.tanggalMasuk), kontrakJenis:s(it.kontrakJenis), kontrakMulai:s(it.kontrakMulai), kontrakSelesai:s(it.kontrakSelesai), kontrakKe:Number(it.kontrakKe)||0,
       riwayatKontrak:(it.riwayatKontrak||[]).map(function(k){ return {ke:Number(k.ke)||0, mulai:s(k.mulai), selesai:s(k.selesai)}; }),
       statusKaryawan:s(it.statusKaryawan), statusTermination:s(it.statusTermination), tanggalKeluar:s(it.tanggalKeluar), alasanKeluar:s(it.alasanKeluar),

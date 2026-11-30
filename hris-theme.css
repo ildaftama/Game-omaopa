@@ -474,3 +474,20 @@ button.chip.on{background:var(--navy);color:#fff}
 /* kelengkapan data */
 .kl-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .kl-chips .pill{font-size:10.5px;padding:2px 8px;font-weight:600}
+
+/* peran & otoritas */
+.peran-pilih{display:flex;flex-direction:column;gap:8px}
+.peran-opsi{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer;margin:0}
+.peran-opsi:hover{border-color:#c9d4e3}
+.peran-opsi input{margin-top:3px;accent-color:var(--accent)}
+.peran-opsi b{display:block;font-size:14px;color:var(--ink)}
+.peran-opsi small{display:block;font-size:12px;color:var(--sub);margin-top:2px;line-height:1.45}
+.peran-opsi:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.izin-list{display:grid;grid-template-columns:1fr;gap:2px}
+.izin-row{display:flex;gap:10px;align-items:center;padding:8px 2px;border-top:1px solid var(--line-2);margin:0;font-size:13.5px;color:var(--ink-2);cursor:pointer}
+.izin-row:first-child{border-top:0}
+.izin-row input{accent-color:var(--accent);width:16px;height:16px}
+.izin-row input:disabled + span{color:var(--sub)}
+
+/* bukti persetujuan cuti */
+.bukti-view img{display:block;max-width:100%;max-height:70vh;margin:0 auto;border-radius:12px}
