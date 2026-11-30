@@ -23,10 +23,13 @@ test('published order summary contains aggregates only, and network product shar
  assert.ok(d.daily.length>7000);assert.ok(d.daily.every(r=>r.length===5&&r[3]>0&&r[4]>0));assert.ok(d.days.every(r=>r.length===5));assert.ok(!/sourceRow|bookingDate|phone|customer|receipt|paymentKind/.test(JSON.stringify(d)));
  const ps=c.window.NETWORK_PRODUCTS.products;assert.ok(Math.abs(ps.reduce((s,p)=>s+p.salesShare,0)-100)<.5);assert.ok(ps.every((p,i)=>p.salesRank===i+1));
 });
-test('2025 monthly actuals render for all current outlets without inventing daily values or offering 2024',()=>{
- const c=context();run(c,'revenue-trend-data.js');run(c,'revenue-trend-2025.js');run(c,'seasonality-panel.js');const p=c.window.SeasonalityPanel,d=c.window.REVENUE_TREND_2025;
- assert.equal(Object.keys(d.total.outlets).length,28);assert.equal(d.total.network.monthly.length,12);assert.ok(d.total.network.monthly.every(m=>m.amount!==null));assert.ok(Object.values(d.total.outlets).every(o=>o.monthly.length===12&&o.monthly.every(p=>p.amount!==null)&&o.daily.every(p=>p.amount===null)));
- p.change({target:{id:'trend-year',value:'2025'}});const html=p.render('nusa-indah');assert.match(html,/Omzet termasuk pesanan/);assert.match(html,/12 bulan tersedia/);assert.ok(!/<option[^>]*>2024<\/option>/.test(html));
- p.change({target:{id:'trend-month',value:'09'}});assert.doesNotThrow(()=>p.render('nusa-indah'));assert.equal((p.render('nusa-indah').match(/<circle /g)||[]).length,0);
- assert.equal(d.total.network.daily.filter(r=>r.amount!==null).length,180);assert.ok(d.walkIn.network.daily.filter(r=>r.amount!==null).length<180);
+// Sejak 29ba7ac (19 Okt) data 2025 = omzet TANPA pesanan (walkIn) dengan harian lengkap dari data asli;
+// bagian lama `total` (bulanan saja, harian kosong) sudah tidak ada.
+test('2025 walk-in actuals cover all current outlets with a full daily year and never offer 2024',()=>{
+ const c=context();run(c,'revenue-trend-data.js');run(c,'revenue-trend-2025.js');run(c,'seasonality-panel.js');const p=c.window.SeasonalityPanel,w=c.window.REVENUE_TREND_2025.walkIn;
+ assert.equal(Object.keys(w.outlets).length,28);assert.equal(w.network.monthly.length,12);assert.ok(w.network.monthly.every(m=>m.amount!==null));
+ assert.ok(Object.values(w.outlets).every(o=>o.monthly.length===12&&o.monthly.every(m=>m.amount!==null)&&o.daily.length===365));
+ assert.equal(w.network.daily.length,365);assert.ok(w.network.daily.every(r=>r.amount!==null));
+ p.change({target:{id:'trend-year',value:'2025'}});const html=p.render('nusa-indah');assert.match(html,/Omzet tanpa pesanan/);assert.match(html,/12 bulan tersedia/);assert.ok(!/<option[^>]*>2024<\/option>/.test(html));
+ p.change({target:{id:'trend-month',value:'09'}});assert.doesNotThrow(()=>p.render('nusa-indah'));assert.equal((p.render('nusa-indah').match(/<circle /g)||[]).length,30);
 });

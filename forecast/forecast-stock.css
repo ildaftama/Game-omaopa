@@ -184,3 +184,8 @@
 
 .ap-money>div.risk{border-color:#e7b9a3;background:#fff8f4}
 .ap-money>div.risk strong{color:#b4541f}
+
+.ap-more{margin-top:8px}
+.ap-more summary{cursor:pointer;color:#2e6f86;font-size:13px;font-weight:600;padding:4px 0}
+.ap-more[open] summary{margin-bottom:6px}
+.ap-table td:nth-child(1){color:#6d7d8d}
