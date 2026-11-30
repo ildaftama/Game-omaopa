@@ -745,13 +745,14 @@ async function markKaryawanNotifRead(id){
 async function hitungMenungguHRD(){
   if(!(await isHRD())) return {};
   const hitung=async q=>{ try{ return (await getCountFromServer(q)).data().count; }catch(e){ return 0; } };
-  const [cuti, lembur, daftar, cutiSetuju]=await Promise.all([
+  const belumVal=async kol=>{ try{ const s=await getDocs(query(collection(db,kol), where('status','==','approved'))); let n=0; s.forEach(d=>{ if(d.get('validatedByHRD')!==true) n++; }); return n; }catch(e){ return 0; } };
+  const [cuti, lembur, daftar, cutiVal, lemburVal]=await Promise.all([
     hitung(query(collection(db,'cuti'), where('status','==','pending'))),
     hitung(query(collection(db,'lembur'), where('status','==','pending'))),
     hitung(query(collection(db,'karyawan'), where('approvalStatus','==','pending'))),
-    hitung(query(collection(db,'cuti'), where('status','==','approved'), where('validatedByHRD','==',false)))
+    belumVal('cuti'), belumVal('lembur')
   ]);
-  return { cuti, lembur, pendaftar:daftar, cutiBelumValidasi:cutiSetuju };
+  return { cuti, lembur, pendaftar:daftar, cutiBelumValidasi:cutiVal, lemburBelumValidasi:lemburVal };
 }
 // ---- pantauan real-time untuk halaman HRD: dipanggil sekali, memanggil cb(jenis, info) tiap ada perubahan ----
 // jenis: 'cuti' | 'lembur' | 'pendaftar' (jumlah yang menunggu) dan 'absen' (absen hari ini) / 'cutiSemua' (pengajuan apa pun berubah)
@@ -763,6 +764,9 @@ async function pantauHRD(cb){
   }
   dengar('cuti', query(collection(db,'cuti'), where('status','==','pending')));
   dengar('lembur', query(collection(db,'lembur'), where('status','==','pending')));
+  const belum=snap=>{ let n=0; snap.forEach(d=>{ if(d.get('validatedByHRD')!==true) n++; }); return { belumValidasi:n }; };
+  dengar('cutiVal', query(collection(db,'cuti'), where('status','==','approved')), belum);
+  dengar('lemburVal', query(collection(db,'lembur'), where('status','==','approved')), belum);
   dengar('pendaftar', query(collection(db,'karyawan'), where('approvalStatus','==','pending')));
   const mulai=new Date(); mulai.setHours(0,0,0,0);
   dengar('absen', query(collection(db,'attendance'), where('createdAt','>=',mulai)), snap=>({ masukBaru: snap.docChanges().filter(c=>c.type==='added').length }));
