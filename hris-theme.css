@@ -284,7 +284,7 @@ details.disc .d-body{padding:4px 18px 18px;animation:fx-rise var(--fx-med) var(-
 
 /* ---------------------------------------------------------------- dialog / toast */
 .hris-backdrop{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(15,27,45,.5);animation:fx-fade var(--fx-med) var(--fx-ease)}
-.hris-dialog{background:var(--paper);border-radius:16px;width:100%;max-width:460px;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 30px 80px -20px rgba(15,27,45,.45);animation:fx-pop .26s var(--fx-ease)}
+.hris-dialog{background:var(--paper);border-radius:16px;width:100%;max-width:460px;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 16px 36px -14px rgba(15,27,45,.4);animation:fx-pop .18s var(--fx-ease);will-change:transform}
 .hris-dialog.wide{max-width:640px}
 .hris-dialog-head{display:flex;align-items:center;gap:12px;padding:20px 22px 14px}
 .hris-dialog-head h2{font-size:18px}
