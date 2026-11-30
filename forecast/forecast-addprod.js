@@ -280,7 +280,9 @@ window.ForecastAddProd=(()=>{
   if(base.late||!base.cands.length){if(base.late&&!ids)saveSticky(null);return {...base,stickyDropped:!!st};}
   let {best,bestAny}=search(base,cf),kept=false;if(best)best.ok=true;
   const ed=loadEdit(d);let forced=false,manual=false;
-  if(Array.isArray(ed.routes)){const f=searchProd(base,cf,ed.routes);best=f.best||f.bestAny||null;if(best){best.units=unitsOf(best.alloc);best.ok=!!f.best;}forced=true;}
+  // Owner 2026-11-30: rute pilihan manual yang tidak lolos ambang (peluang untung/sisa) JANGAN ditampilkan sebagai saran;
+  // cukup keterangan kenapa tidak disarankan.
+  if(Array.isArray(ed.routes)){const f=searchProd(base,cf,ed.routes);best=f.best||null;if(best){best.units=unitsOf(best.alloc);best.ok=true;}bestAny=f.best||f.bestAny||null;if(bestAny)bestAny.units=unitsOf(bestAny.alloc);forced=true;}
   if(ed.qty&&Object.keys(ed.qty).length){const qq=ids?Object.fromEntries(Object.entries(ed.qty).filter(([k])=>ids.has(k.split('|')[0]))):ed.qty;const m=Object.keys(qq).length?planFromQty(base,cf,qq):null;if(m){best=m;manual=true;}}
   // Filter area: tetap tampilkan rencana terbaik area itu walau belum lolos (label Belum aman), supaya forecaster bisa menilai.
   if(ids&&!best&&bestAny&&bestAny.e.ev>0){best=bestAny;best.units=unitsOf(best.alloc);best.ok=false;}
@@ -358,7 +360,7 @@ window.ForecastAddProd=(()=>{
     <p class="ap-note warn"><b>Tidak disarankan tambah khusus ${nm}</b> — kebutuhannya lebih kecil dari satu angkatan. ${trTxt}</p>${combos}${lostNote(r,ids)}</div></section>${gapList}${how}`;}
   if(!b){const a=r.bestAny;
    const why=!r.cands.length?'Stok dan transfer yang disarankan masih cukup sampai kue tambahan bisa tiba.':a&&a.e.ev>0?`Pilihan terbaik (${a.units.map(u=>`${lab(u.lab)} ${u.k} angkatan`).join(', ')}) memang bisa untung ±${rp(a.e.ev)}, tapi belum aman: peluang outlet untung ${nf(a.e.outletP)}% (ambang ${nf(cf.minProb)}%) dan perkiraan sisa ±${nf(a.e.left)} dari ${nf(a.e.left+a.e.sold)} pcs (${nf(a.leftShare??0)}%, batas ${nf(cf.maxLeft)}%).`:'Tambahan omzet belum menutup HPP, risiko sisa, dan ongkos kirim.';
-   return `${bar}<section class="ap-hero no"><div class="ap-hero-main"><span class="ap-tag">Tambah produksi${r.area?` · khusus area ${esc(r.area)}`:''}</span><h2>${r.forced?'Rute ini belum ada kekurangan yang bisa ditambah':'Belum perlu tambah produksi'}</h2><p>${why}</p>${lostNote(r,ids)}${r.stickyDropped?'<p class="ap-note">Saran sebelumnya dibatalkan karena kondisi jelas memburuk (penjualan melambat atau risiko sisa naik).</p>':''}</div><ol class="ap-line">${step('Kalau dikabari',hm(r.now),true)}${step('Produksi mulai',`±${hm(r.start)}`)}${step('Kue siap',`±${hm(r.ready)}`)}</ol></section>${!ids&&!r.forced?areaSummary(c,r):''}${sbox}${gapList}${how}`;}
+   return `${bar}<section class="ap-hero no"><div class="ap-hero-main"><span class="ap-tag">Tambah produksi${r.area?` · khusus area ${esc(r.area)}`:''}</span><h2>${r.forced?(a&&a.e.ev>0?'Tidak disarankan untuk rute pilihan ini':'Rute ini belum ada kekurangan yang bisa ditambah'):'Belum perlu tambah produksi'}</h2><p>${why}</p>${lostNote(r,ids)}${r.stickyDropped?'<p class="ap-note">Saran sebelumnya dibatalkan karena kondisi jelas memburuk (penjualan melambat atau risiko sisa naik).</p>':''}</div><ol class="ap-line">${step('Kalau dikabari',hm(r.now),true)}${step('Produksi mulai',`±${hm(r.start)}`)}${step('Kue siap',`±${hm(r.ready)}`)}</ol></section>${!ids&&!r.forced?areaSummary(c,r):''}${sbox}${gapList}${how}`;}
   const e=b.e,prodU=b.units.filter(u=>u.src==='prod'),batches=prodU.reduce((s,u)=>s+u.k,0),pcs=prodU.reduce((s,u)=>s+u.k*u.size,0);
   const strong=b.ok!==false&&e.p>=95&&e.outletP>=95&&b.leftShare<=cf.maxLeft*.6,unsafe=b.ok===false;
   const arrs=b.alloc.map(a=>a.x.arr),deadline=r.infoBy!=null&&r.infoBy>r.now+.05?r.infoBy:null;
