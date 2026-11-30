@@ -70,7 +70,8 @@ window.ForecastStock=(()=>{
  const byLab=arr=>{const out={};(arr||[]).forEach((q,i)=>{const l=PLAN_LAB[i];if(l!=null&&q>0)out[l]=(out[l]||0)+q;});return out;};
  // Owner (aturan demand vs pesanan): penjualan ESB termasuk pengambilan pesanan. Untuk laju jual, habis,
  // dan lost, pesanan hari itu dikeluarkan dari terjual; bila rencana forecaster memasukkan pesanan ke
- // kiriman, kue pesanan itu juga dikeluarkan dari stok jual (dipesan, bukan untuk pembeli umum).
+ // kiriman DAN kiriman melebihi rencana reguler (kue pesanan ikut di kiriman outlet), bagian itu juga
+ // dikeluarkan dari stok jual. Pesanan yang dikirim terpisah (kiriman = reguler saja) tidak mengurangi stok.
  function todayOrders(id,d){const r=(window.PcsPanels?.data?.()?.orders?.days||[]).find(x=>x.date===d&&x.id===id);return r?byLab(r.qty):null;}
  function planKirim(id,d){
   const r=planRec(id,d);
@@ -91,11 +92,11 @@ window.ForecastStock=(()=>{
   for(const id of ids){
    const dr=L.daily?.[id]||null,drKirim=!!dr&&Object.values(dr).some(x=>x[1]>0),plan=drKirim?null:planKirim(id,d);
    let day=dr;if(plan){day={};for(let l=0;l<LABELS.length;l++){const x=dr?.[l],a=x?x[0]:prevEnd(id,l,d);if(x||a>0||plan[l])day[l]=[a,plan[l]||0,x?.[2]||0,x?.[3]||0,x?.[4]||0,x?.[5]??null];}}
-   const O=todayOrders(id,d),PO=byLab(planRec(id,d)?.plan?.orders);
+   const O=todayOrders(id,d),PR0=planRec(id,d)?.plan,PO=byLab(PR0?.orders),PG=byLab(PR0?.regular);
    const soldNow=[...snaps].reverse().find(s=>s.s[id])?.s[id]||null,wasteIn=!!day&&Object.values(day).some(x=>x[4]>0||x[5]!=null),items=[];
    for(let lab=0;lab<LABELS.length;lab++){
     const x=day?.[lab],ord=O?.[lab]||0,S=Math.max(0,(soldNow?.[lab]||0)-ord),W=webEv.get(id+'|'+lab)||[];if(!x&&!S&&!W.length)continue;
-    const [awal,kirim,tfIn,tfOut,waste]=x||[0,0,0,0,0],old=wasteIn?Math.max(0,awal-waste):MALMIL.has(lab)?0:awal,ev=mergeTf(W,tfIn,tfOut),inK=Math.min(ord,PO[lab]||0),base=old+kirim-inK,sell=base+ev.reduce((s,e)=>s+e.d,0);
+    const [awal,kirim,tfIn,tfOut,waste]=x||[0,0,0,0,0],old=wasteIn?Math.max(0,awal-waste):MALMIL.has(lab)?0:awal,ev=mergeTf(W,tfIn,tfOut),inK=Math.min(ord,PO[lab]||0,Math.max(0,kirim-(PG[lab]||0))),base=old+kirim-inK,sell=base+ev.reduce((s,e)=>s+e.d,0);
     if(sell<=0&&!S)continue;
     const p=profile(id,lab,d),D0=prior(id,lab,d,sell),it={lab,sell,old,oldPending:!wasteIn&&!MALMIL.has(lab)&&awal>0,kirim,tf:sell-base,ev,sold:S,left:sell-S,noSales:NO_SALES.has(lab),noDaily:!x,planKirim:!!plan,ord};
     // Jam habis: tarikan pertama dengan stok <= 0, diambil titik tengah dari tarikan sebelumnya.
