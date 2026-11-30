@@ -25,7 +25,8 @@
 <div class="hris-toast" id="toast" role="status" hidden></div>
 
 <script type="module" src="core-omaopa.js?v=164"></script>
-<script type="module" src="core-hrd.js?v=5"></script>
+<script type="module" src="core-hrd.js?v=6"></script>
+<script src="hris-import.js?v=1"></script>
 <script>
 (function(){
   var O=null, main=document.getElementById('mainArea'), busy=false;
@@ -302,9 +303,10 @@
   // ---------------------------------------------------------------- Karyawan
   var STATUS_TABS=[['aktif','Aktif'],['pending','Menunggu'],['nonaktif','Nonaktif'],['ditolak','Ditolak'],['semua','Semua']];
   async function renderKaryawan(body,act){
-    act.innerHTML='<button class="btn" id="expBtn">'+ico('down')+'Ekspor</button><button class="btn primary" id="addBtn">'+ico('plus')+'Tambah karyawan</button>';
+    act.innerHTML='<button class="btn" id="impBtn">'+ico('file')+'Impor</button><button class="btn" id="expBtn">'+ico('down')+'Ekspor</button><button class="btn primary" id="addBtn">'+ico('plus')+'Tambah karyawan</button>';
     document.getElementById('addBtn').onclick=openKaryawanCreate;
     document.getElementById('expBtn').onclick=openExport;
+    document.getElementById('impBtn').onclick=openImport;
     body.innerHTML='<div class="card" style="margin-bottom:16px"><div class="filters">'
       +'<div class="f wide"><span>Cari</span><div class="search">'+ico('search')+'<input id="kq" type="search" placeholder="Nama, nomor HP, atau nomor pegawai" autocomplete="off"></div></div>'
       +'<div class="f"><span>Lokasi</span><select id="kOut"><option value="">Semua lokasi</option></select></div>'
@@ -342,7 +344,7 @@
     var shown=list.slice(0,state.kLimit);
     box.innerHTML=shown.map(function(k){ var s=statusOf(k);
       return '<div class="hris-row clickable" data-k="'+esc(k.id)+'" tabindex="0">'+avatar(k.namaLengkap)
-        +'<div class="grow"><div class="nm">'+esc(k.namaLengkap||'(tanpa nama)')+(k.nomorPegawai?'<span class="id">#'+esc(k.nomorPegawai)+'</span>':'')+(k.isDummy?'<span class="pill neutral">Contoh</span>':'')+'</div>'
+        +'<div class="grow"><div class="nm">'+esc(k.namaLengkap||'(tanpa nama)')+(k.nomorPegawai?'<span class="id">#'+esc(k.nomorPegawai)+'</span>':'')+(k.isDummy?'<span class="pill neutral">Contoh</span>':'')+(s==='aktif'&&String(k.id).indexOf('imp_')===0?'<span class="pill info">Belum punya akun</span>':'')+'</div>'
         +'<div class="sub">'+esc(orgLabelOf(k))+' · '+esc(k.outlet||'Lokasi belum diatur')+(s==='pending'&&k.ts?' · daftar '+fmtTgl(new Date(k.ts).toISOString().slice(0,10)):'')+'</div></div>'
         +'<div class="meta">'+STATUS_PILL[s]+(s==='pending'?'<button class="btn primary sm" data-review="'+esc(k.id)+'">Tinjau</button>':'<span class="chev">›</span>')+'</div></div>';
     }).join('');
@@ -395,10 +397,13 @@
     var kontak=[k.phone, hr.email||k.email].filter(Boolean).map(esc).join(' · ');
     var d=openDialog({ wide:true, head:avatar(k.namaLengkap,'lg'), title:k.namaLengkap||'(tanpa nama)', sub:STATUS_PILL[s]+(kontak?' &nbsp;<span>'+kontak+'</span>':''),
       body:(pending?'<div class="alert warn" style="margin-top:0">Pendaftaran mandiri. Posisi di bawah sudah terisi dari pilihan karyawan — periksa dan perbaiki bila perlu sebelum menyetujui.</div>':'')
-        +'<div class="form-section"><span class="label-caps">Identitas</span><div class="field-row"><div><label>Nama lengkap</label><input id="eNm" value="'+esc(k.namaLengkap||'')+'"></div><div><label>Nomor pegawai</label><input id="eNo" value="'+esc(k.nomorPegawai||'')+'" placeholder="mis. EMP-2026-001"></div></div></div>'
+        +(s==='nonaktif'&&(hr.tanggalKeluar||hr.statusTermination||hr.alasanKeluar)?'<div class="alert info" style="margin-top:0">Keluar'+(hr.tanggalKeluar?' '+fmtTgl(hr.tanggalKeluar):'')+(hr.statusTermination||hr.statusKaryawan?' · '+esc(hr.statusTermination||hr.statusKaryawan):'')+(hr.alasanKeluar?' · '+esc(hr.alasanKeluar):'')+'</div>':'')
+        +'<div class="form-section"><span class="label-caps">Identitas</span><div class="field-row"><div><label>Nama lengkap</label><input id="eNm" value="'+esc(k.namaLengkap||'')+'"></div><div><label>Nomor pegawai</label><input id="eNo" value="'+esc(k.nomorPegawai||'')+'" placeholder="mis. EMP-2026-001"></div></div>'
+        +'<div class="field-row"><div><label>Nomor BPJS TK</label><input id="eBpjs" value="'+esc(hr.bpjsTk||'')+'" inputmode="numeric" placeholder="Belum ada"></div><div><label>PrivyID</label><input id="ePrivy" value="'+esc(hr.privyId||'')+'" placeholder="Belum ada"></div></div></div>'
         +'<div class="form-section"><span class="label-caps">Posisi & lokasi</span>'+orgFieldsHtml('e')+'<label>Lokasi absen</label><select id="eOut">'+buildOutletOpts()+'</select></div>'
-        +'<div class="form-section"><span class="label-caps">Kontrak</span><label>Jenis kontrak</label><select id="eKj"><option value="">Belum diatur</option><option>Training</option><option>Kontrak</option><option>Tetap</option></select>'
-        +'<div class="field-row"><div><label>Mulai</label><input type="date" id="eKm" value="'+esc(hr.kontrakMulai||'')+'"></div><div><label>Berakhir</label><input type="date" id="eKs" value="'+esc(hr.kontrakSelesai||'')+'"></div></div><div class="hint" id="eDur"></div></div>'
+        +'<div class="form-section"><span class="label-caps">Kontrak</span><div class="field-row"><div><label>Tanggal masuk</label><input type="date" id="eJoin" value="'+esc(hr.tanggalMasuk||'')+'"></div><div><label>Jenis kontrak</label><select id="eKj"><option value="">Belum diatur</option><option>Training</option><option>Kontrak</option><option>Tetap</option></select></div></div>'
+        +'<div class="field-row"><div><label>Kontrak berjalan mulai</label><input type="date" id="eKm" value="'+esc(hr.kontrakMulai||'')+'"></div><div><label>Berakhir</label><input type="date" id="eKs" value="'+esc(hr.kontrakSelesai||'')+'"></div></div><div class="hint" id="eDur"></div>'
+        +((hr.riwayatKontrak||[]).length>1?'<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Riwayat kontrak ('+hr.riwayatKontrak.length+' kali)</summary><div class="info-list" style="margin-top:6px">'+hr.riwayatKontrak.map(function(c){ return '<div class="info-row"><span>Kontrak ke-'+c.ke+'</span><b>'+fmtRange(c.mulai,c.selesai)+'</b></div>'; }).join('')+'</div></details>':'')+'</div>'
         +'<div class="alert bad" id="eMsg"></div>',
       foot: pending
         ? '<button class="btn danger" id="eRej">Tolak pendaftaran</button><span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn success" id="eSave">Simpan & setujui</button>'
@@ -414,7 +419,7 @@
       var org=readOrg(); var btn=this; busy=true; btn.disabled=true; btn.textContent='Menyimpan…'; msg.textContent='';
       try{
         await O.updateKaryawanProfile(k.id,{ namaLengkap:nm, nomorPegawai:d.q('#eNo').value.trim(), outlet:d.q('#eOut').value });
-        await O.updateKaryawanHR(k.id, Object.assign({ kontrakJenis:d.q('#eKj').value, kontrakMulai:d.q('#eKm').value, kontrakSelesai:d.q('#eKs').value }, org));
+        await O.updateKaryawanHR(k.id, Object.assign({ kontrakJenis:d.q('#eKj').value, kontrakMulai:d.q('#eKm').value, kontrakSelesai:d.q('#eKs').value, tanggalMasuk:d.q('#eJoin').value, bpjsTk:d.q('#eBpjs').value.trim(), privyId:d.q('#ePrivy').value.trim() }, org));
         if(pending) await O.approveKaryawan(k.id);
         if(!pending && org.strukturalLevel==='staff' && (org.grade||'')!==(hr.grade||'')){ try{ await O.sendKaryawanNotif(k.id,'Grade Diperbarui','Grade posisi kamu diperbarui jadi: '+(org.grade||'(kosong)')+'.'); await O.sendEventEmail(k.id,'grade_changed',{nama:nm,grade:org.grade||'(kosong)'}); }catch(e){} }
         d.close(); toast(pending?(nm+' disetujui dan sudah bisa absen.'):'Perubahan disimpan.'); await afterKaryawanChange();
@@ -484,6 +489,56 @@
         msg.className='alert ok'; msg.textContent=rows.length+' catatan absen diunduh.'+(g?(' '+g+' perlu direview karena cek wajah tidak berjalan.'):'');
       }catch(e){ msg.className='alert bad'; msg.textContent=errMsg(e); }
       this.disabled=false; busy=false; };
+  }
+
+  var XLSX_URL='https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
+  async function openImport(){
+    await loadAll(true);
+    var d=openDialog({ wide:true, title:'Impor data karyawan dari sheet', sub:'Data dibaca di browser ini dulu. Belum ada yang disimpan sampai kamu menekan Impor.', focus:false,
+      body:'<div id="imBody"><div class="info-list" style="margin-bottom:4px"><div class="info-row"><span>1. Buka sheet <b>Metavest Employees</b></span><b></b></div><div class="info-row"><span>2. File → Download → Microsoft Excel (.xlsx)</span><b></b></div><div class="info-row"><span>3. Pilih file hasil unduhan di bawah</span><b></b></div></div>'
+        +'<label>File Excel</label><input type="file" id="imFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><div class="hint">Yang dibaca: tab <b>All Employee</b> (semua karyawan & status) dan tab per area (nomor BPJS TK).</div><div class="alert" id="imMsg"></div></div>',
+      foot:'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="imGo" disabled>Impor</button>' });
+    d.q('[data-cancel]').onclick=d.close;
+    var parsed=null;
+    d.q('#imFile').onchange=async function(){
+      var f=this.files&&this.files[0]; if(!f) return; var msg=d.q('#imMsg'); msg.className='alert info'; msg.textContent='Membaca '+f.name+'…';
+      try{
+        var XLSX=await import(XLSX_URL);
+        var wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+        var sheets={}; wb.SheetNames.forEach(function(n){ sheets[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null,blankrows:true}); });
+        parsed=window.HrisImport.parse(sheets,(window.OMA_OUTLETS||[]).map(function(o){return o.name;}));
+        parsed.link=window.HrisImport.linkAccounts(parsed.items,state.all||[]);
+        drawImportPreview(d,parsed);
+      }catch(e){ parsed=null; d.q('#imGo').disabled=true; msg.className='alert bad'; msg.textContent=errMsg(e,'File tidak bisa dibaca. Pastikan unduhannya format Microsoft Excel (.xlsx).'); }
+    };
+    d.q('#imGo').onclick=async function(){
+      if(!parsed||busy) return; var btn=this; busy=true; btn.disabled=true; d.q('[data-cancel]').disabled=true;
+      var n=parsed.items.length; btn.textContent='Mengimpor 0/'+n+'…';
+      try{
+        await O.importKaryawanBatch(parsed.items,function(done,total){ btn.textContent='Mengimpor '+done+'/'+total+'…'; });
+        try{ var org=window.HrisImport.orgFrom(parsed.items,_orgCache); await O.saveOrgStructure(org); _orgCache=org; }catch(e){}
+        d.close(); toast(n+' karyawan diimpor dari sheet.'); state.kStatus='aktif'; await afterKaryawanChange();
+      }catch(e){ var m=d.q('#imMsg'); if(m){ m.className='alert bad'; m.textContent='Impor berhenti: '+errMsg(e)+' Data yang sudah masuk tetap tersimpan; impor ulang aman karena orang yang sama akan diperbarui, bukan dobel.'; } btn.disabled=false; btn.textContent='Coba impor lagi'; d.q('[data-cancel]').disabled=false; }
+      busy=false;
+    };
+  }
+  function drawImportPreview(d,p){
+    var st=p.stats, lk=p.link, warn=[];
+    var unk=Object.keys(st.unknownLoc);
+    if(unk.length) warn.push('<div class="alert warn"><div><b>Lokasi belum terdaftar sebagai lokasi absen:</b> '+unk.map(function(k){ return esc(k)+' ('+st.unknownLoc[k]+')'; }).join(', ')+'. Karyawannya tetap diimpor, tapi baru bisa absen setelah lokasi dengan nama yang sama ditambahkan di Pengaturan → Lokasi internal, atau lokasinya diubah per karyawan.</div></div>');
+    if(st.lapsed) warn.push('<div class="alert warn"><div><b>'+st.lapsed+' karyawan aktif</b> kontraknya sudah lewat tanggal berakhir di sheet. Periksa setelah impor.</div></div>');
+    if(st.duplicates.length) warn.push('<div class="alert info"><div>Nama muncul dua kali dengan tanggal masuk sama: '+st.duplicates.map(esc).join(', ')+'. Keduanya diimpor sebagai data terpisah — periksa setelah impor.</div></div>');
+    if(lk.unmatched.length) warn.push('<div class="alert info"><div><b>'+lk.unmatched.length+' akun yang sudah daftar sendiri</b> namanya tidak ditemukan di sheet: '+lk.unmatched.slice(0,8).map(function(a){return esc(a.namaLengkap);}).join(', ')+(lk.unmatched.length>8?', …':'')+'. Akun ini tidak diubah.</div></div>');
+    if((state.all||[]).some(function(k){ return k.source==='sheet'; })) warn.push('<div class="alert info"><div>Sebagian karyawan sudah pernah diimpor. Impor ulang memperbarui data mereka dari sheet (termasuk menimpa perubahan yang dibuat di web), tidak membuat data dobel.</div></div>');
+    var sample=p.items.filter(function(x){return x.aktif;}).slice(0,5);
+    d.q('#imBody').innerHTML='<div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:6px">'
+      +kpi({label:'Total baris', value:st.total, note:'dari tab All Employee'})+kpi({label:'Aktif', value:st.aktif, note:st.withBpjs+' punya BPJS TK', tone:'ok'})
+      +kpi({label:'Sudah keluar', value:st.nonaktif, note:'diimpor sebagai nonaktif'})+kpi({label:'Tertaut ke akun', value:lk.linked, note:'nama sama dengan akun terdaftar', tone:'info'})+'</div>'
+      +warn.join('')
+      +'<div class="label-caps" style="margin:18px 0 4px">Contoh hasil</div><div class="list">'+sample.map(function(x){ var lbl=x.strukturalLevel==='gm'?'General Manager':x.strukturalLevel==='manajer'?('Manajer '+x.divisi):x.strukturalLevel==='spv'?('SPV '+x.subDivisi):[x.posisi,x.grade].filter(Boolean).join(' - ');
+        return '<div class="hris-row" style="padding-left:0;padding-right:0">'+avatar(x.namaLengkap)+'<div class="grow"><div class="nm">'+esc(x.namaLengkap)+(x.linkedAccount?'<span class="pill info">Tertaut</span>':'')+'</div><div class="sub">'+esc(lbl||'-')+' · '+esc(x.outlet||'tanpa lokasi')+' · kontrak ke-'+x.kontrakKe+' s/d '+fmtTgl(x.kontrakSelesai)+'</div></div></div>'; }).join('')+'</div>'
+      +'<div class="alert" id="imMsg"></div>';
+    var go=d.q('#imGo'); go.disabled=false; go.textContent='Impor '+st.total+' karyawan';
   }
 
   // ---------------------------------------------------------------- Cuti & Lembur
