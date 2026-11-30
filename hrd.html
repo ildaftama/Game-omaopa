@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=10">
+<link rel="stylesheet" href="hris-theme.css?v=11">
 </head>
 <body>
 <div class="hris-shell">
@@ -291,8 +291,7 @@
       O.listCutiHRD({status:'pending'}).catch(function(){return {items:[]};}),
       O.listLemburHRD({status:'pending'}).catch(function(){return {items:[]};}),
       O.listCutiHRD({status:'approved'}).catch(function(){return {items:[]};}),
-      O.countAttendanceToday().catch(function(){return {hadir:null};}),
-      (O.daftarWajahHRD?O.daftarWajahHRD('menunggu',true):Promise.resolve({items:[]})).catch(function(){return {items:[]};})
+      O.countAttendanceToday().catch(function(){return {hadir:null};})
     ]);
     if(!document.getElementById('kpis')) return;
     var all=res[0], cutiP=res[2], lemburP=res[3], cutiA=res[4], hadir=res[5].hadir;
@@ -321,8 +320,6 @@
     if(pending.length) actions.push({ id:'pending', tone:'warn', n:pending.length, title:'Pendaftar baru', note:'menunggu persetujuan HRD', open:function(){ goTab('karyawan',{kStatus:'pending'}); } });
     if(belumVal) actions.push({ id:'validasi', tone:'info', n:belumVal, title:'Cuti belum divalidasi', note:'sudah disetujui atasan', open:function(){ state.izinStatus='approved'; goTab('izin',{izinMode:'cuti'}); } });
     if(nCutiP) actions.push({ id:'cuti', tone:'', n:nCutiP+(cutiP.hasMore?'+':''), title:'Cuti belum diputuskan', note:'menunggu atasan', open:function(){ state.izinStatus='pending'; goTab('izin',{izinMode:'cuti'}); } });
-    var nWajah=((res[6]||{}).items||[]).length;
-    if(nWajah) actions.push({ id:'wajah', tone:'warn', n:nWajah, title:'Wajah menunggu verifikasi', note:'cocokkan foto dengan karyawannya', open:function(){ openVerifikasiWajah(); } });
     if(nLemburP) actions.push({ id:'lembur', tone:'', n:nLemburP+(lemburP.hasMore?'+':''), title:'Lembur belum diputuskan', note:'menunggu atasan', open:function(){ goTab('izin',{izinMode:'lembur'}); } });
     var tindakan=mountDrill(document.getElementById('tindakan'), {
       title:'Perlu tindakan',
@@ -330,6 +327,10 @@
         : empty('check','Semua beres','Tidak ada yang perlu ditindaklanjuti sekarang.'); },
       bind:function(el,push){ el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var a=actions.filter(function(x){return x.id===b.getAttribute('data-sum');})[0]; if(a) a.open(push); }; }); }
     });
+
+    if(O.daftarWajahHRD) O.daftarWajahHRD('menunggu',true).then(function(r){ var n=((r||{}).items||[]).length; if(!n||!document.getElementById('tindakan')) return;
+      actions.push({ id:'wajah', tone:'warn', n:n, title:'Wajah menunggu verifikasi', note:'cocokkan foto dengan karyawannya', open:function(){ openVerifikasiWajah(); } });
+      if(!document.querySelector('#tindakan .drill-crumbs')) tindakan.reset(); }).catch(function(){});
 
     // ---------- Sebaran: per divisi → per lokasi
     var sebaran=mountDrill(document.getElementById('sebaran'), sebaranView(aktif));

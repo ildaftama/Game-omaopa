@@ -44,7 +44,7 @@ h2{font-size:18px;font-weight:700} h3{font-size:15.5px;font-weight:700}
 /* ---------------------------------------------------------------- shell */
 .hris-shell{min-height:100vh}
 .hris-topbar{position:sticky;top:0;z-index:40;height:64px;display:flex;align-items:center;justify-content:space-between;gap:14px;
-  padding:0 max(20px,calc((100% - 1160px)/2 + 32px));background:rgba(255,255,255,.92);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+  padding:0 max(20px,calc((100% - 1160px)/2 + 32px));background:#fff;border-bottom:1px solid var(--line)}   /* tanpa blur: efek kaca membuat layar patah-patah di laptop/HP biasa */
 .hris-brand{display:flex;align-items:center;gap:11px;font-family:var(--font-head);font-size:18px;font-weight:700;letter-spacing:-.4px;color:var(--ink);line-height:1.05}
 .hris-brand-logo{width:36px;height:36px;border-radius:9px;object-fit:cover;flex-shrink:0;background:#fff;box-shadow:0 0 0 1px var(--line)}
 .hris-brand small{display:block;font-family:var(--font);font-size:9px;letter-spacing:1.6px;margin-top:4px;font-weight:600;color:var(--sub)}
@@ -283,7 +283,7 @@ details.disc .d-body{padding:4px 18px 18px;animation:fx-rise var(--fx-med) var(-
 .inline-add input{flex:1}
 
 /* ---------------------------------------------------------------- dialog / toast */
-.hris-backdrop{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(15,27,45,.42);backdrop-filter:blur(3px);animation:fx-fade var(--fx-med) var(--fx-ease)}
+.hris-backdrop{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(15,27,45,.5);animation:fx-fade var(--fx-med) var(--fx-ease)}
 .hris-dialog{background:var(--paper);border-radius:16px;width:100%;max-width:460px;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 30px 80px -20px rgba(15,27,45,.45);animation:fx-pop .26s var(--fx-ease)}
 .hris-dialog.wide{max-width:640px}
 .hris-dialog-head{display:flex;align-items:center;gap:12px;padding:20px 22px 14px}

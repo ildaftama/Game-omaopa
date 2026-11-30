@@ -3,7 +3,8 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const admin = require('firebase-admin');
-const W = require('./wajah');
+let _W = null;
+const W = () => _W || (_W = require('./wajah'));   // mesin wajah (berat) hanya dimuat oleh fungsi wajah/absen
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -58,19 +59,19 @@ exports.daftarWajah = onCall(async (req) => {
   const sidik = [], paths = [], t = Date.now();
   for (let i = 0; i < fotos.length; i++) {
     const buf = fotoDariBase64(fotos[i]);
-    const r = await W.sidikWajah(buf);
+    const r = await W().sidikWajah(buf);
     if (!r.jumlahWajah) throw new HttpsError('failed-precondition', 'Foto ke-' + (i + 1) + ': wajah tidak terlihat. Cari tempat yang terang dan hadapkan wajah ke kamera.');
     if (r.jumlahWajah > 1) throw new HttpsError('failed-precondition', 'Foto ke-' + (i + 1) + ': ada lebih dari satu wajah. Pastikan hanya kamu yang terlihat.');
     sidik.push(r.sidik);
     paths.push(await simpanFoto('wajah/' + uid + '/daftar_' + t + '_' + i + '.jpg', buf));
   }
   // ketiga foto harus orang yang sama
-  let maks = 0; for (let i = 0; i < sidik.length; i++) for (let j = i + 1; j < sidik.length; j++) maks = Math.max(maks, W.jarak(sidik[i], sidik[j]));
-  if (maks >= W.AMBANG) throw new HttpsError('failed-precondition', 'Foto-foto tidak konsisten (seperti orang berbeda). Ulangi di tempat yang sama terangnya.');
+  let maks = 0; for (let i = 0; i < sidik.length; i++) for (let j = i + 1; j < sidik.length; j++) maks = Math.max(maks, W().jarak(sidik[i], sidik[j]));
+  if (maks >= W().AMBANG) throw new HttpsError('failed-precondition', 'Foto-foto tidak konsisten (seperti orang berbeda). Ulangi di tempat yang sama terangnya.');
   const lama = await db.doc('karyawanWajah/' + uid).get();
   await db.doc('karyawanWajah/' + uid).set({
     karyawanUid: uid, namaLengkap: kw.data().namaLengkap || '', outlet: kw.data().outlet || '',
-    sidik: W.rataRata(sidik), contoh: sidik.map((s) => ({ v: s })), fotoPaths: paths,
+    sidik: W().rataRata(sidik), contoh: sidik.map((s) => ({ v: s })), fotoPaths: paths,
     status: 'menunggu', konsistensi: Math.round((1 - maks) * 100), setujuPada: admin.firestore.FieldValue.serverTimestamp(),
     dibuatPada: admin.firestore.FieldValue.serverTimestamp(), riwayatStatus: lama.exists ? (lama.data().status || '') : '',
   });
@@ -195,14 +196,14 @@ exports.absenWajah = onCall(async (req) => {
 
   // a. wajah
   const buf = fotoDariBase64(d.foto);
-  const r = await W.sidikWajah(buf);
+  const r = await W().sidikWajah(buf);
   if (!r.jumlahWajah) throw new HttpsError('failed-precondition', 'Wajah tidak terlihat. Hadapkan wajah ke kamera di tempat yang cukup terang.');
   let wajah = { status: 'belum_terdaftar', skor: null, jarak: null };
   const wj = wjS.exists ? wjS.data() : null;
   if (wj && wj.status === 'disetujui' && Array.isArray(wj.sidik)) {
     const pembanding = [wj.sidik].concat((wj.contoh || []).map((c) => c.v).filter(Array.isArray));
-    const j = Math.min.apply(null, pembanding.map((s) => W.jarak(r.sidik, s)));
-    wajah = { status: j < W.AMBANG ? 'cocok' : 'tidak_cocok', skor: W.skor(j), jarak: Math.round(j * 1000) / 1000 };
+    const j = Math.min.apply(null, pembanding.map((s) => W().jarak(r.sidik, s)));
+    wajah = { status: j < W().AMBANG ? 'cocok' : 'tidak_cocok', skor: W().skor(j), jarak: Math.round(j * 1000) / 1000 };
     if (wajah.status === 'tidak_cocok' && !d.kirimUntukDicek) {
       return { ok: false, alasan: 'wajah_tidak_cocok', skor: wajah.skor };
     }
