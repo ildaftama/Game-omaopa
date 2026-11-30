@@ -9,7 +9,7 @@ window.ForecastNotice=(()=>{
  // Tautan ke tab web. Nilai disimpan di pengumuman (maks 30 karakter), label tampil ke pembaca.
  const LINKS=[
   ['','Tanpa tautan'],['dashboard','Dashboard'],['wastelost','Waste & Lost Sales'],
-  ['stock','Stok & Transfer · Stok'],['stock:transfer','Stok & Transfer · Rekomendasi transfer'],
+  ['stock','Stok & Transfer · Stok'],['stock:transfer','Stok & Transfer · Rekomendasi transfer'],['stock:prod','Stok & Transfer · Tambah produksi'],['stock:log','Stok & Transfer · Catatan transfer'],
   ['forecast','Forecast'],['guide','Update Metode Forecast'],['office','Kantor Agen AI'],
   ['perf','Performa Forecaster'],['settings','Pengaturan'],
  ];
@@ -44,7 +44,7 @@ window.ForecastNotice=(()=>{
   const [f,sub]=String(link||'').split(':');if(!f)return false;
   const b=f==='settings'?document.getElementById('sources-open'):document.querySelector(`.focus-tabs [data-focus="${CSS.escape(f)}"]`);
   if(!b||b.hidden||b.offsetParent===null){alert(`Tab "${linkLabel(link)||f}" tidak tersedia untuk akun Anda.`);return false;}
-  if(f==='stock')window.ForecastStock?.setView?.(sub==='transfer'?'transfer':'stok');
+  if(f==='stock')window.ForecastStock?.setView?.(sub||'stok');
   b.click();
   setTimeout(()=>document.querySelector('.workspace-heading')?.scrollIntoView({behavior:'smooth',block:'start'}),30);
   return true;
