@@ -258,6 +258,8 @@ window.ForecastAddProd=(()=>{
   const ed=loadEdit(d);let forced=false,manual=false;
   if(Array.isArray(ed.routes)){const f=searchProd(base,cf,ed.routes);best=f.best||f.bestAny||null;if(best){best.units=unitsOf(best.alloc);best.ok=!!f.best;}forced=true;}
   if(ed.qty&&Object.keys(ed.qty).length){const qq=ids?Object.fromEntries(Object.entries(ed.qty).filter(([k])=>ids.has(k.split('|')[0]))):ed.qty;const m=Object.keys(qq).length?planFromQty(base,cf,qq):null;if(m){best=m;manual=true;}}
+  // Filter area: tetap tampilkan rencana terbaik area itu walau belum lolos (label Belum aman), supaya forecaster bisa menilai.
+  if(ids&&!best&&bestAny&&bestAny.e.ev>0){best=bestAny;best.units=unitsOf(best.alloc);best.ok=false;}
   if(forced||manual||ids)return {...base,best,bestAny,forced,manual,edit:ed,area:ids?window.ForecastStock?.currentArea?.():null,infoBy:deadline(c,cf,base,best)};
   const sig=us=>(us||[]).filter(u=>u.src!=='stock'&&u.src!=='stockp').map(u=>u.lab+'x'+u.k).sort().join(',');
   if(st&&best&&sig(best.units)===sig(st.units)){kept=true;}
