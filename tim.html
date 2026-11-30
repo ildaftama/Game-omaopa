@@ -306,7 +306,7 @@
       ['denda', denda.length?ringkasRp(sumNominal(denda)):'0', 'Denda', denda.length?(denda.length+' catatan · '+fmtRp(sumNominal(denda))):'tidak ada denda', denda.length?'bad':'ok'],
       ['sp', sp.length?('SP'+(sp[0].ke||'')):'–', 'Surat peringatan', sp.length?('berlaku sampai '+fmtTgl(sp[0].berlakuSampai)):'tidak ada SP aktif', sp.length?'bad':'ok'],
       ['kpi', k?(k.skor):'–', 'Skor KPI', k?('penilaian '+periodeLabel(k.periode)):'belum ada penilaian', k?toneSkor(+k.skor):''],
-      ['kontrak', sisa==null?'–':(sisa<0?'!':sisa), 'Kontrak', hr.kontrakSelesai?(sisa<0?'berakhir '+fmtTgl(hr.kontrakSelesai)+' · hubungi HRD':(sisa+' hari lagi · sampai '+fmtTgl(hr.kontrakSelesai))):'belum tercatat', sisa==null?'':(sisa<0?'bad':sisa<=30?'warn':'info')]
+      ['kontrak', sisa==null?'–':(sisa<0?'!':sisa>99?Math.round(sisa/30.4)+'bl':sisa), 'Kontrak', hr.kontrakSelesai?(sisa<0?'berakhir '+fmtTgl(hr.kontrakSelesai)+' · hubungi HRD':((sisa>99?'sekitar '+Math.round(sisa/30.4)+' bulan lagi':sisa+' hari lagi')+' · sampai '+fmtTgl(hr.kontrakSelesai))):'belum tercatat', sisa==null?'':(sisa<0?'bad':sisa<=30?'warn':'info')]
     ];
     box.innerHTML=rows.map(function(r){ return sumRow(r[0],r[1],r[2],r[3],r[4]); }).join('');
     bindSums(box,{ hadir:function(){ setTab('hadir'); }, telat:function(){ setTab('hadir','telat'); }, denda:function(){ setTab('performa','denda'); }, sp:function(){ setTab('performa','sp'); }, kpi:function(){ setTab('performa'); }, kontrak:function(){ setTab('profil','kontrak'); } });
