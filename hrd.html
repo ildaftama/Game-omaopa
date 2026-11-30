@@ -1103,8 +1103,13 @@
   async function afterKaryawanChange(){ await loadAll(true); countsAt=0; refreshCounts(true); if(state.tab==='karyawan') drawKaryawan(); else if(state.tab==='ringkasan') renderHRDApp(); }
 
   // ---------- akun login karyawan: ID dari HRD + password ----------
-  function sarankanId(k){ var nm=String(k.namaLengkap||'').toLowerCase().replace(/[^a-z\s]/g,'').trim().split(/\s+/), base=(nm[0]||'karyawan')+(nm[1]?'.'+nm[1]:'');
-    if(k.nomorPegawai) return String(k.nomorPegawai).toLowerCase().replace(/[^a-z0-9._-]/g,'').slice(0,30)||base; return base.slice(0,30); }
+  // ID login dari nama supaya mudah diingat: "Alfian Nur Ichsan" → alfian.nur (bila sudah dipakai: alfian.ichsan, lalu alfian.nur2 …)
+  function sarankanId(k){ var nm=String(k.namaLengkap||'').toLowerCase().replace(/[^a-z\s]/g,'').trim().split(/\s+/).filter(Boolean), dipakai={};
+    (state.all||[]).forEach(function(x){ if(x.loginId && x.id!==k.id) dipakai[String(x.loginId).toLowerCase()]=1; });
+    var calon=[], d=nm[0]||'karyawan'; if(nm[1]) calon.push(d+'.'+nm[1]); if(nm[2]) calon.push(d+'.'+nm[2]); if(nm[1]&&nm[2]) calon.push(d+'.'+nm[1]+nm[2]); if(!nm[1]) calon.push(d);
+    calon=calon.map(function(c){ return c.slice(0,30); });
+    for(var i=0;i<calon.length;i++){ if(calon[i].length>=3 && !dipakai[calon[i]]) return calon[i]; }
+    for(var n=2;n<100;n++){ var c=(calon[0]||d).slice(0,27)+n; if(!dipakai[c]) return c; } return calon[0]; }
   function sarankanPassword(){ var h='abcdefghjkmnpqrstuvwxyz', a='23456789', out=''; for(var i=0;i<6;i++) out+=h[Math.floor(Math.random()*h.length)]; for(var j=0;j<3;j++) out+=a[Math.floor(Math.random()*a.length)]; return out.charAt(0).toUpperCase()+out.slice(1); }
   function punyaAkun(k){ if(k.akunDihapus) return false; return !!k.loginId || String(k.id).indexOf('imp_')!==0; }
   function openAkun(k, sesudah){
