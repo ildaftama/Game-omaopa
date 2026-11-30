@@ -344,7 +344,9 @@
   }
 
   async function openVerifikasiWajah(){
-    var d=openDialog({ wide:true, title:'Verifikasi wajah', sub:'Pastikan ketiga foto adalah karyawan yang benar sebelum disetujui.', body:'<div id="vwList">'+skRows(3)+'</div>', foot:'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>' });
+    var berubah=false;
+    var d=openDialog({ wide:true, title:'Verifikasi wajah', sub:'Pastikan ketiga foto adalah karyawan yang benar sebelum disetujui.', body:'<div id="vwList">'+skRows(3)+'</div>', foot:'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>',
+      onClose:function(){ if(berubah && state.tab==='ringkasan') renderHRDApp(); } });   // muat ulang Ringkasan supaya baris antrean ikut hilang
     d.q('[data-cancel]').onclick=d.close;
     var items=[]; try{ items=(await O.daftarWajahHRD('menunggu',false)).items||[]; }catch(e){ d.q('#vwList').innerHTML=empty('x','Belum bisa dimuat',errMsg(e)); return; }
     function draw(){
@@ -357,7 +359,7 @@
         var i=+(b.getAttribute('data-setuju')||b.getAttribute('data-tolak')), setuju=b.hasAttribute('data-setuju'), x=items[i], cat='';
         if(!setuju){ cat=await promptDialog({ title:'Tolak wajah '+x.namaLengkap+'?', label:'Alasan (dikirim ke karyawan)', placeholder:'mis. foto gelap / bukan orang yang sama', ok:'Tolak', tone:'danger' }); if(cat===null) return; }
         busy=true; b.disabled=true;
-        try{ await O.putuskanWajah(x.uid,setuju,cat); items.splice(i,1); toast(setuju?'Wajah '+x.namaLengkap+' disetujui.':'Wajah ditolak.'); draw(); }catch(e){ toast(errMsg(e),true); b.disabled=false; }
+        try{ await O.putuskanWajah(x.uid,setuju,cat); berubah=true; items.splice(i,1); toast(setuju?'Wajah '+x.namaLengkap+' disetujui.':'Wajah ditolak.'); draw(); }catch(e){ toast(errMsg(e),true); b.disabled=false; }
         busy=false; }; });
     }
     draw();
