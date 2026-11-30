@@ -38,10 +38,14 @@
   }
 
   function tabLabel(id){ var t=(C.tabs||[]).find(function(x){ return x.id===id; }); return t?t.label:''; }
+  // ringkas: "● N online" + nama yang online; klik → daftar lengkap (online sekarang & terakhir aktif)
   function daftarOrang(){
-    var list=orang.filter(function(p){ return online(p)||Date.now()-p.at<AKTIF; }).sort(function(a,b){ return online(b)-online(a)||b.at-a.at; }), on=list.filter(online).length;
-    return '<div class="hc-people'+(peopleOpen?' open':'')+'"><span class="hc-count">'+on+' online</span>'+(list.length>2?'<button type="button" class="hc-ptoggle" data-people>'+(peopleOpen?'Tutup ▴':'Semua ('+list.length+') ▾')+'</button>':'')
-      +list.map(function(p){ return '<span class="hc-person '+(online(p)?'on':'')+'" title="'+esc(online(p)?'Sedang membuka halaman HRD':'Terakhir '+lalu(p.at))+'"><i></i>'+esc(p.name)+(p.uid===saya?' (Anda)':'')+'<small>'+esc(p.peran)+'</small></span>'; }).join('')+'</div>';
+    var list=orang.slice().sort(function(a,b){ return online(b)-online(a)||b.at-a.at; }), on=list.filter(online), off=list.filter(function(p){ return !online(p); });
+    var ringkas='<button type="button" class="hc-onbtn" data-people aria-expanded="'+peopleOpen+'"><i></i><b>'+on.length+' online</b><span>'+esc(on.slice(0,3).map(function(p){ return p.uid===saya?'Anda':String(p.name).split(' ')[0]; }).join(', ')+(on.length>3?' +'+(on.length-3):''))+'</span><em>'+(peopleOpen?'Tutup ▴':'Lihat daftar ▾')+'</em></button>';
+    if(!peopleOpen) return '<div class="hc-people">'+ringkas+'</div>';
+    function baris(p){ return '<div class="hc-prow '+(online(p)?'on':'')+'"><i></i><div><b>'+esc(p.name)+(p.uid===saya?' (Anda)':'')+'</b><small>'+esc(p.peran||'')+'</small></div><span>'+(online(p)?'Online':'aktif '+lalu(p.at))+'</span></div>'; }
+    return '<div class="hc-people open">'+ringkas+'<div class="hc-plist"><div class="hc-psec">Sedang online · '+on.length+'</div>'+(on.length?on.map(baris).join(''):'<p class="hc-pnone">Belum ada yang online.</p>')
+      +(off.length?'<div class="hc-psec">Terakhir aktif · '+off.length+'</div>'+off.map(baris).join(''):'')+'</div></div>';
   }
   function sysHtml(m){
     var lab=m.tab&&tabLabel(m.tab);
@@ -71,7 +75,9 @@
     if(!el||!open) return;
     var box=el.querySelector('.hc-list'), diBawah=box.scrollHeight-box.scrollTop-box.clientHeight<40, st=box.scrollTop;
     var lama=box.querySelector('[data-edit-text]'), simpan=lama?{ v:lama.value, f:document.activeElement===lama }:null;
+    var pl=el.querySelector('.hc-plist'), plTop=pl?pl.scrollTop:0;
     el.querySelector('.hc-people-wrap').innerHTML=daftarOrang(); box.innerHTML=isiList();
+    pl=el.querySelector('.hc-plist'); if(pl) pl.scrollTop=plTop;
     var baru=box.querySelector('[data-edit-text]'); if(baru&&simpan){ baru.value=simpan.v; if(simpan.f) baru.focus({ preventScroll:true }); }
     if(editing){ box.scrollTop=st; return; }
     box.scrollTop=(!jagaScroll||diBawah)?box.scrollHeight:st;
@@ -90,7 +96,7 @@
   }
   function tandaiNotif(){ var n=notifs(); if(!n.length) return; var t=n[n.length-1].at; if(t>Math.max(aku().notifRead||0,notifKirim)){ notifKirim=t; ambil(); } gambarBell(); }
 
-  function badge(){ if(!el) return; var b=el.querySelector('.hc-badge'); b.textContent=unread>99?'99+':String(unread); b.hidden=!unread; el.querySelector('.hc-btn').setAttribute('aria-label',unread?'Chat HRD, '+unread+' pesan baru':'Chat HRD'); }
+  function badge(){ if(!el) return; var no=el.querySelector('.hc-online'); if(no){ var n=orang.filter(function(p){ return online(p)&&p.uid!==saya; }).length; no.textContent=n?n+' online':''; no.hidden=!n; } var b=el.querySelector('.hc-badge'); b.textContent=unread>99?'99+':String(unread); b.hidden=!unread; el.querySelector('.hc-btn').setAttribute('aria-label',unread?'Chat HRD, '+unread+' pesan baru':'Chat HRD'); }
   function tandaiBaca(){ var t=lastAt(); unread=0; badge(); if(t && t>Math.max(aku().lastRead||0,bacaKirim)){ bacaKirim=t; ambil(); } }
 
   // ---- ambil data dari server (polling: cepat saat chat terbuka, lambat saat tertutup / tab tersembunyi) ----
@@ -130,7 +136,7 @@
     }
     // tombol & panel chat
     el=document.createElement('div'); el.className='hc';
-    el.innerHTML='<button type="button" class="hc-btn" aria-label="Chat HRD" aria-expanded="false"><span aria-hidden="true">💬</span><b class="hc-badge" hidden>0</b></button>'
+    el.innerHTML='<button type="button" class="hc-btn" aria-label="Chat HRD" aria-expanded="false"><span aria-hidden="true">💬</span><b class="hc-badge" hidden>0</b><em class="hc-online" hidden></em></button>'
       +'<section class="hc-panel" role="dialog" aria-label="Chat HRD" hidden><header><div><h2>Chat HRD</h2><span>Bisa dibaca semua akun halaman HRD</span></div><div class="hc-head-acts"><button type="button" class="hc-sysbtn" hidden title="Kirim pengumuman atas nama System">📣 Pesan System</button><button type="button" class="hc-close" aria-label="Tutup chat">✕</button></div></header>'
       +'<div class="hc-people-wrap"></div><div class="hc-sys-wrap"></div><div class="hc-list" aria-live="polite"></div>'
       +'<form class="hc-form"><textarea rows="1" maxlength="2000" placeholder="Tulis pesan… (Enter kirim, Shift+Enter baris baru)" aria-label="Pesan"></textarea><button type="submit">Kirim</button></form><p class="hc-err" role="status"></p></section>';
@@ -138,7 +144,7 @@
     var btn=el.querySelector('.hc-btn'), panel=el.querySelector('.hc-panel'), ta=el.querySelector('.hc-form textarea'), err=el.querySelector('.hc-err'), listEl=el.querySelector('.hc-list'), sysWrap=el.querySelector('.hc-sys-wrap');
     function setOpen(v){ open=v; panel.hidden=!v; btn.setAttribute('aria-expanded',String(v)); clearInterval(tick);
       if(v){ el.querySelector('.hc-sysbtn').hidden=!puncak(); gambar(); tandaiBaca(); ambil();
-        tick=setInterval(function(){ if(editing||msgs.some(function(m){ return m.by===saya&&Date.now()-m.at<EDIT+1500; })) gambar(true); else el.querySelector('.hc-people-wrap').innerHTML=daftarOrang(); },1000);
+        tick=setInterval(function(){ if(editing||msgs.some(function(m){ return m.by===saya&&Date.now()-m.at<EDIT+1500; })) gambar(true); else if(!peopleOpen) el.querySelector('.hc-people-wrap').innerHTML=daftarOrang(); },1000);
         setTimeout(function(){ ta.focus(); },0); }
       jadwal(); }
     btn.onclick=function(){ setOpen(!open); };
