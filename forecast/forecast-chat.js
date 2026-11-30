@@ -41,10 +41,13 @@ window.ForecastChat=(()=>{
  const hhmm=t=>new Date(ms(t)).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'});
  const dayLabel=t=>{const f=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(d),d=f(new Date(ms(t))),now=f(new Date()),y=f(new Date(Date.now()-864e5));return d===now?'Hari ini':d===y?'Kemarin':new Date(ms(t)).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long'});};
  function badge(){const b=el?.querySelector('.fc-badge');if(!b)return;b.textContent=unread>99?'99+':String(unread);b.hidden=!unread;el.querySelector('.fc-btn').setAttribute('aria-label',unread?`Chat tim, ${unread} pesan baru`:'Chat tim');}
+ // Owner 2026-11-30: daftar orang dulu memanjang ke samping (sulit digeser, terset ulang tiap gambar ulang).
+ // Sekarang berbaris ke bawah: tertutup = satu baris, tombol "Semua (N)" membuka semua; status buka disimpan.
+ let peopleOpen=false;
  function people(){
   const list=pres.slice().sort((a,b)=>isOnline(b)-isOnline(a)||ms(b.at)-ms(a.at)).filter(p=>isOnline(p)||Date.now()-ms(p.at)<30*864e5);
   const on=list.filter(isOnline).length;
-  return `<div class="fc-people"><span class="fc-count">${on} online</span>${list.map(p=>`<span class="fc-person ${isOnline(p)?'on':''}" title="${esc(isOnline(p)?'Sedang membuka web':'Terakhir '+ago(p.at))}"><i></i>${esc(p.name)}${p.uid===me()?' (Anda)':''}<small>${esc(ROLE[p.role]||'')}</small></span>`).join('')}</div>`;
+  return `<div class="fc-people${peopleOpen?' open':''}"><span class="fc-count">${on} online</span>${list.length>2?`<button type="button" class="fc-ptoggle" data-fc-people aria-expanded="${peopleOpen}">${peopleOpen?'Tutup ▴':`Semua (${list.length}) ▾`}</button>`:''}${list.map(p=>`<span class="fc-person ${isOnline(p)?'on':''}" title="${esc(isOnline(p)?'Sedang membuka web':'Terakhir '+ago(p.at))}"><i></i>${esc(p.name)}${p.uid===me()?' (Anda)':''}<small>${esc(ROLE[p.role]||'')}</small></span>`).join('')}</div>`;
  }
  function sysMsg(n,master){
   const lab=N()?.linkLabel?.(n.link),t=ms(n.at),rc=master||n.by===me()?receipt('n:'+n.id,n.by,n.at,p=>(n.chat&&ms(p.chatRead)>=t)||(n.notif&&ms(p.noticeRead)>=t),['chatReads','noticeReads']):'';
@@ -77,6 +80,7 @@ window.ForecastChat=(()=>{
   const panel=el.querySelector('.fc-panel'),btn=el.querySelector('.fc-btn'),ta=el.querySelector('textarea'),err=el.querySelector('.fc-err');
   const setOpen=v=>{open=v;panel.hidden=!v;btn.setAttribute('aria-expanded',String(v));clearInterval(tick);if(v){markRead();paint();tick=setInterval(()=>{if(editing||msgs.some(m=>m.uid===me()&&Date.now()-ms(m.at)<EDIT+1500))paint(true);else el.querySelector('.fc-people-wrap').innerHTML=people();},1000);setTimeout(()=>ta.focus(),0);}else btn.focus();};
   btn.addEventListener('click',()=>setOpen(!open));
+  el.querySelector('.fc-people-wrap').addEventListener('click',e=>{if(!e.target.closest('[data-fc-people]'))return;peopleOpen=!peopleOpen;el.querySelector('.fc-people-wrap').innerHTML=people();});
   el.querySelector('.fc-close').addEventListener('click',()=>setOpen(false));
   el.querySelector('.fc-sysbtn')?.addEventListener('click',()=>N()?.compose?.({chat:true,notif:true}));
   panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();setOpen(false);}});

@@ -8,7 +8,10 @@
 .fc-panel h2{margin:0;color:#172b42;font-size:16px}
 .fc-panel header span{color:#6d7d8d;font-size:12px}
 .fc-close{min-width:32px;min-height:32px;border:0;border-radius:8px;background:#f1f5f8;color:#3c566e;cursor:pointer}
-.fc-people{display:flex;gap:6px;overflow-x:auto;padding:8px 14px;border-bottom:1px solid #edf1f4;scrollbar-width:thin}
+.fc-people{display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-height:34px;overflow:hidden;padding:8px 14px;border-bottom:1px solid #edf1f4}
+.fc-people.open{max-height:180px;overflow-y:auto;scrollbar-width:thin}
+.fc-ptoggle{order:-1;flex:none;padding:3px 9px;border:1px solid #cfd8e0;border-radius:999px;background:#fff;color:#2e6f86;font:600 11px inherit;font-family:inherit;cursor:pointer}
+.fc-count{order:-2}
 .fc-count{flex:none;align-self:center;color:#1f7a53;font-size:12px;font-weight:700}
 .fc-person{flex:none;display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:#f3f6f8;color:#5c6a76;font-size:12px;white-space:nowrap}
 .fc-person i{width:8px;height:8px;border-radius:50%;background:#b8c3cc}

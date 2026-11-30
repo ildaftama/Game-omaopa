@@ -212,3 +212,9 @@
 .st-vs .no{background:#fbf3ec;color:#8a4a17}
 
 .st-trip li div.st-vs{display:grid;grid-template-columns:1fr;gap:4px;justify-content:stretch}
+
+/* Area berdampingan, kartu & produk menyamping (owner 2026-11-30) */
+.st-agroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;align-items:start;margin-bottom:16px}
+.st-agroups .st-agroup{margin:0}
+.st-agroups .st-trips{grid-template-columns:1fr;margin-bottom:0}
+.st-trip ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));column-gap:14px}
