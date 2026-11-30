@@ -1,0 +1,93 @@
+.fa-card{margin-bottom:12px}
+.fa-card h3 small{color:#6d7d8d;font-size:12px;font-weight:600}
+.fa-new{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:8px 0 10px}
+.fa-new label{display:grid;gap:5px;font-size:12px;color:#4a5a69}
+.fa-new input,.fa-new select,.fa-ctl select{box-sizing:border-box;width:100%;min-height:36px;padding:7px 9px;border:1px solid #d7e1e8;border-radius:8px;background:#fff;font:inherit;font-size:13px}
+.fa-row{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(0,1.6fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #edf1f4}
+.fa-who b{display:block;color:#172b42;font-size:14px}
+.fa-who span{color:#6d7d8d;font-size:12px}
+.fa-ctl{display:flex;flex-wrap:wrap;gap:6px}
+.fa-ctl select{width:auto;min-width:150px}
+.fa-acts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.fa-me{color:#6d7d8d;font-size:12px}
+.fa-bad{color:#b83a31}
+.fg-modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:20px;padding:4px;border-radius:10px;background:#eef3f6}
+.forecast-login-card .fg-modes button{padding:8px 6px;background:transparent;color:#205f70;font-weight:600}
+.forecast-login-card .fg-modes button.on{background:#205f70;color:#fff}
+.forecast-login-card .fg-form{margin-top:18px}
+.forecast-login-card .fg-hint{margin:-10px 0 0;font-size:11px}
+@media(max-width:640px){.fa-row{grid-template-columns:minmax(0,1fr)}.fa-acts{justify-content:flex-start}}
+.cl-day{margin-bottom:12px}
+.cl-day h3 small{color:#6d7d8d;font-size:12px;font-weight:600}
+.cl-list{margin:0;padding:0;list-style:none}
+.cl-row{border-top:1px solid #edf1f4}
+.cl-row>button{display:grid;grid-template-columns:minmax(120px,210px) minmax(0,1fr) auto 16px;gap:10px;align-items:baseline;width:100%;padding:9px 4px;border:0;background:none;color:#22313f;font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.cl-row>button:hover{background:#f6f9fb}
+.cl-who{color:#172b42;font-weight:700}
+.cl-who small{display:block;color:#6d7d8d;font-size:11px;font-weight:500}
+.cl-row time{color:#6d7d8d;font-size:12px;white-space:nowrap}
+.cl-row.del .cl-what{color:#b3402f}
+.cl-row.set .cl-what{color:#205f70}
+.cl-detail{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:#f5f7fa;list-style:none;font-size:12.5px}
+.cl-detail li{display:grid;grid-template-columns:minmax(110px,auto) 48px minmax(0,1fr);gap:8px;padding:4px 0;border-bottom:1px solid #e9eef2}
+.cl-detail li:last-child{border-bottom:0}
+.cl-detail span{color:#3d4d5b}
+@media(max-width:640px){.cl-row>button{grid-template-columns:minmax(0,1fr) auto}.cl-what{grid-column:1/-1}.cl-detail li{grid-template-columns:minmax(0,1fr) auto}.cl-detail span{grid-column:1/-1}}
+.cl-row>button>span,.cl-row>button>time{justify-self:start;text-align:left}
+.cl-row>button>time{justify-self:end}
+
+.fa-modal{position:fixed;inset:0;z-index:6000;display:grid;place-items:center;padding:16px;background:rgba(15,30,42,.5)}
+.fa-modal-card{width:100%;max-width:420px;padding:22px;border-radius:14px;background:#fff;box-shadow:0 24px 60px rgba(10,25,40,.35)}
+.fa-modal-card h3{margin:0 0 10px;color:#172b42;font-size:19px}
+.fa-modal-card dl{display:grid;grid-template-columns:80px 1fr;gap:4px 10px;margin:0 0 14px;font-size:13px}
+.fa-modal-card dt{color:#6d7d8d}.fa-modal-card dd{margin:0;color:#172b42;font-weight:600}
+.fa-pass{display:grid;gap:10px}
+.fa-pass label{display:grid;gap:5px;font-size:12px;color:#4a5a69}
+.fa-pass input{box-sizing:border-box;width:100%;min-height:38px;padding:8px 10px;border:1px solid #d7e1e8;border-radius:8px;font:inherit;font-size:14px}
+.fa-note{margin:0;color:#6d7d8d;font-size:12px}
+.fa-msg{margin:0;color:#985924;font-size:12.5px}.fa-msg:empty{display:none}
+.fa-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+.fpf-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:flex-start}
+.fpf-periods{display:flex;gap:4px;padding:4px;border:1px solid #e0e7ed;border-radius:9px;background:#fff}
+.fpf-periods button{min-height:30px;padding:3px 11px;border:0;border-radius:6px;background:transparent;color:#62717f;font:600 13px inherit;font-family:inherit;cursor:pointer}
+.fpf-periods button.on{background:#172b42;color:#fff}
+.fpf-scroll{overflow-x:auto;margin:8px 0}
+.fpf-table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.fpf-table th,.fpf-table td{padding:8px 10px;border-bottom:1px solid #edf1f4;text-align:right;white-space:nowrap}
+.fpf-table th:first-child{text-align:left}
+.fpf-table thead th{color:#6d7d8d;font-size:12px;font-weight:600}
+.fpf-table td small{display:block;color:#7a8896;font-size:11px}
+.fpf-table b.ok{color:#23835a}.fpf-table b.mid{color:#b8730f}.fpf-table b.hot{color:#c9423a}
+.fpf-team th,.fpf-team td{background:#f5f7fa;font-weight:700}
+
+.fa-pw{position:relative;display:block}
+.fa-pw input{padding-right:96px!important}
+.fa-eye,.forecast-login-card .fa-eye{position:absolute;top:50%;right:6px;transform:translateY(-50%);min-height:28px;padding:3px 10px;border:1px solid #d7e1e8;border-radius:6px;background:#f3f7f9;color:#205f70;font:600 12px inherit;font-family:inherit;cursor:pointer;margin:0}
+.fa-eye[aria-pressed="true"]{background:#205f70;color:#fff;border-color:#205f70}
+
+.forecast-login-card .fg-link{display:block;width:100%;margin-top:4px;padding:6px 0;background:none;color:#205f70;font-size:12px;text-decoration:underline;text-align:center}
+.forecast-login-card .fg-note{margin:18px 0 -8px;padding:8px 10px;border-radius:8px;background:#fff4e5;color:#8a5806;font-size:12px}
+
+/* Performa forecaster: rincian per area/outlet/produk (owner 2026-11-27). */
+.fpf-table thead th small{display:block;font-weight:400;color:#8a97a4;font-size:10.5px}
+.fpf-table th[scope=row] small{display:block;color:#7a8896;font-size:11px;font-weight:400}
+.fpf-name{padding:0;border:0;background:none;color:#172b42;font:700 13.5px inherit;font-family:inherit;cursor:pointer;text-align:left}
+.fpf-name:hover,.fpf-name.on{color:#205f70;text-decoration:underline}
+.fpf-who{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.fpf-who button{min-height:30px;padding:3px 12px;border:1px solid #d5dee6;border-radius:999px;background:#fff;color:#33434f;font:600 12.5px inherit;font-family:inherit;cursor:pointer}
+.fpf-who button.on{background:#205f70;border-color:#205f70;color:#fff}
+.fpf-break{margin-top:14px;padding-top:12px;border-top:1px solid #edf1f4}
+.fpf-break h4{margin:0}
+.fpf-note{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#fff7ec;color:#5a4318;font-size:13px}
+
+/* Performa: tindak lanjut & periode dikecualikan (2026-11-30) */
+.fpf-ex{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.fpf-exlist{color:#6d7d8d;font-size:12px}
+.fpf-exform{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;width:100%;padding:10px 12px;background:#f8fafb;border:1px solid #e3e9ee;border-radius:10px}
+.fpf-exform label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:#4d5d6c}
+.fpf-exform input{font:inherit;font-size:13px;padding:6px 8px;border:1px solid #d3dce4;border-radius:8px}
+.fpf-exform em{color:#b03a2e;font-style:normal;font-size:12px}
+.fpf-bk{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:8px 0;padding:10px 14px;background:#fff7e8;border:1px solid #f1dfb8;border-radius:10px;color:#6b4400;font-size:13px}
+.fpf-bk button{margin-left:auto}
+.fpf-det{margin-top:8px}.fpf-det summary{cursor:pointer;font-weight:600;color:#4b5b6a;font-size:13px}
+.fpb-acts{display:flex;gap:6px;justify-content:flex-end}
