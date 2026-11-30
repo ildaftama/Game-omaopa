@@ -25,7 +25,7 @@
 <div class="hris-toast" id="toast" role="status" hidden></div>
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
-<script type="module" src="core-omaopa.js?v=182"></script>
+<script type="module" src="core-omaopa.js?v=183"></script>
 <script type="module" src="core-hrd.js?v=12"></script>
 <script src="hris-import.js?v=2"></script>
 <script>
@@ -63,8 +63,15 @@
     if(thn>0) parts.push(thn+' tahun'); if(sisa>0) parts.push(sisa+' bulan');
     return parts.length?parts.join(' '):'kurang dari 1 bulan';
   }
+  // lokasi absen HRIS: outlet yang ditandai hrisAbsen:false (dikelola manajemen lain) tidak ditawarkan
+  function lokasiAbsenHris(){
+    var all=window.OMA_OUTLETS||[], norm=function(s){ return String(s||'').replace(/^Oma Opa Cakery\s*/i,'').toLowerCase().replace(/\s+/g,' ').trim(); };
+    var blok={}; all.forEach(function(o){ if(o && o.hrisAbsen===false) blok[norm(o.name)]=1; });
+    var seen={}, out=[]; all.forEach(function(o){ var n=norm(o&&o.name); if(!n||blok[n]||seen[n]) return; seen[n]=1; out.push({ nama:String(o.name).replace(/^Oma Opa Cakery\s*/i,''), area:o.area||'Lainnya' }); });
+    return out;
+  }
   function buildOutletOpts(placeholder){
-    var by={}; (window.OMA_OUTLETS||[]).forEach(function(o){ var a=o.area||'Lainnya'; (by[a]=by[a]||[]).push((o.name||'').replace(/^Oma Opa Cakery\s*/i,'')); });
+    var by={}; lokasiAbsenHris().forEach(function(o){ (by[o.area]=by[o.area]||[]).push(o.nama); });
     var h='<option value="">'+esc(placeholder||'Pilih lokasi absen')+'</option>'; Object.keys(by).sort().forEach(function(a){ h+='<optgroup label="'+esc(a)+'">'+by[a].sort().map(function(n){return '<option>'+esc(n)+'</option>';}).join('')+'</optgroup>'; }); return h;
   }
   function initials(n){ var p=String(n||'?').trim().split(/\s+/); return (((p[0]||'?')[0]||'?')+((p[1]||'')[0]||'')).toUpperCase(); }
