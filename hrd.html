@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=12">
+<link rel="stylesheet" href="hris-theme.css?v=13">
 </head>
 <body>
 <div class="hris-shell">
@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=15"></script>
+<script type="module" src="core-hrd.js?v=16"></script>
 <script src="hris-import.js?v=2"></script>
 <script>
 (function(){
@@ -244,6 +244,7 @@
   var TABS=[
     {id:'ringkasan', label:'Ringkasan', title:'Ringkasan', desc:'Kondisi tim hari ini dan hal-hal yang perlu kamu tindak lanjuti.'},
     {id:'karyawan', label:'Karyawan', title:'Karyawan', desc:'Cari karyawan, tinjau pendaftar baru, serta atur posisi dan kontrak.'},
+    {id:'kelengkapan', label:'Kelengkapan', title:'Kelengkapan data', desc:'Siapa yang sudah dan belum melengkapi akun, wajah, dan data diri.'},
     {id:'absensi', label:'Absensi', title:'Absensi', desc:'Siapa yang hadir, terlambat, dan tidak hadir. Pilih tanggal untuk melihat hari lain.'},
     {id:'izin', label:'Cuti & Lembur', title:'Cuti & Lembur', desc:'Pengajuan diputuskan atasan masing-masing. HRD memantau dan memvalidasi yang sudah disetujui.'},
     {id:'payroll', label:'Payroll', title:'Payroll', desc:'Hitung gaji dari kehadiran dan lembur, periksa per karyawan, lalu finalisasi tiap bulan.'},
@@ -261,6 +262,7 @@
     var body=document.getElementById('tabBody'), act=document.getElementById('pageActions');
     if(t.id==='ringkasan') renderRingkasan(body,act);
     else if(t.id==='karyawan') renderKaryawan(body,act);
+    else if(t.id==='kelengkapan') renderKelengkapan(body,act);
     else if(t.id==='absensi') renderAbsensi(body,act);
     else if(t.id==='izin') renderIzin(body,act);
     else if(t.id==='payroll') renderPayroll(body,act);
@@ -430,6 +432,83 @@
         +groups.map(function(g){ return '<div class="bar-row"><span title="'+esc(g.key)+'">'+esc(g.key)+'</span><div class="bar-track"><i style="width:'+Math.max(4,Math.round(g.items.length/max*100))+'%"></i></div><b>'+g.items.length+'</b></div>'; }).join('')
         +'</div><div class="drill-foot"><span></span><button class="btn sm" data-list>Lihat daftar karyawan ›</button></div>'; },
       bind:function(el){ el.querySelector('[data-list]').onclick=function(){ state.kPreset={divisi:divisi}; goTab('karyawan',{kStatus:'aktif'}); }; }
+    };
+  }
+
+  // ---------------------------------------------------------------- Kelengkapan data karyawan
+  // Ringkasan: % lengkap → per jenis data (siapa yang belum) → per divisi → orang. Hanya karyawan aktif.
+  var SYARAT=[
+    { id:'akun',    label:'Akun login',              kelompok:'Akun & absen', cek:function(k){ return punyaAkun(k); } },
+    { id:'wajah',   label:'Wajah terverifikasi',     kelompok:'Akun & absen', cek:function(k,h,w){ return w==='disetujui'; } },
+    { id:'lokasi',  label:'Lokasi absen',            kelompok:'Akun & absen', cek:function(k){ return !!k.outlet; } },
+    { id:'foto',    label:'Foto profil',             kelompok:'Data diri',    cek:function(k){ return !!k.fotoProfil; } },
+    { id:'hp',      label:'Nomor HP',                kelompok:'Data diri',    cek:function(k,h){ return !!(k.phone||h.noHp); } },
+    { id:'email',   label:'Email',                   kelompok:'Data diri',    cek:function(k,h){ return !!(h.email||k.email); } },
+    { id:'dob',     label:'Tanggal lahir',           kelompok:'Data diri',    cek:function(k,h){ return !!h.dob; } },
+    { id:'alamat',  label:'Alamat',                  kelompok:'Data diri',    cek:function(k,h){ return !!h.alamat; } },
+    { id:'ktp',     label:'NIK KTP',                 kelompok:'Data diri',    cek:function(k,h){ return /^\d{16}$/.test(String(h.noKtp||'').replace(/\D/g,'')); } },
+    { id:'darurat', label:'Kontak darurat',          kelompok:'Data diri',    cek:function(k,h){ return !!(h.kontakDaruratNama&&h.kontakDaruratHp); } },
+    { id:'bpjs',    label:'BPJS Ketenagakerjaan',    kelompok:'Kepegawaian',  cek:function(k,h){ return !!h.bpjsTk; } },
+    { id:'privy',   label:'PrivyID',                 kelompok:'Kepegawaian',  cek:function(k,h){ return !!h.privyId; } },
+    { id:'kontrak', label:'Kontrak tercatat',        kelompok:'Kepegawaian',  cek:function(k,h){ return /tetap/i.test(h.kontrakJenis||'') || !!h.kontrakSelesai; } }
+  ];
+  async function renderKelengkapan(body,act){
+    act.innerHTML='<button class="btn" id="klExp">'+ico('down')+'Unduh daftar</button>';
+    body.innerHTML='<div class="kpis" id="klK">'+skKpis(4)+'</div><div class="grid-2">'
+      +'<div class="card drill-card" id="klCard"><div class="card-head"><div><h3>Per jenis data</h3><p>Ketuk untuk melihat siapa yang belum, per divisi.</p></div></div><div id="klMain">'+skRows(5)+'</div></div>'
+      +'<div class="card drill-card"><div class="card-head"><div><h3>Per divisi</h3><p>Rata-rata kelengkapan. Ketuk untuk melihat orangnya.</p></div></div><div id="klDiv">'+skRows(4)+'</div></div></div>';
+    var r=await Promise.all([loadAll(true), O.listKaryawanHRSemua().catch(function(){ return {}; }), O.statusWajahSemua?O.statusWajahSemua():Promise.resolve(null)]);
+    if(!document.getElementById('klK')) return;
+    var hrAll=r[1]||{}, wajahAll=r[2], wajahOk=!!wajahAll;
+    var orang=r[0].filter(function(k){ return statusOf(k)==='aktif' && !k.isDummy; }).map(function(k){
+      var h=hrAll[k.id]||{}, w=(wajahAll||{})[k.id]||'belum', kurang=[], ada=0;
+      var syarat=SYARAT.filter(function(x){ return x.id!=='wajah' || wajahOk; });
+      syarat.forEach(function(x){ if(x.cek(k,h,w)) ada++; else kurang.push(x.id); });
+      return { k:k, h:h, wajah:w, kurang:kurang, pct:Math.round(ada/syarat.length*100), divisi:k.divisi||h.divisi||k.claimDivisi||'Tanpa divisi' };
+    });
+    var syaratAktif=SYARAT.filter(function(x){ return x.id!=='wajah' || wajahOk; });
+    var lengkap=orang.filter(function(o){ return !o.kurang.length; }).length, rata=orang.length?Math.round(orang.reduce(function(s,o){ return s+o.pct; },0)/orang.length):0;
+    var tanpaAkun=orang.filter(function(o){ return o.kurang.indexOf('akun')>=0; }).length;
+    var wajahBelum=wajahOk?orang.filter(function(o){ return o.wajah!=='disetujui'; }).length:null, wajahTunggu=wajahOk?orang.filter(function(o){ return o.wajah==='menunggu'; }).length:0;
+    document.getElementById('klK').innerHTML=
+      kpi({label:'Data lengkap', value:lengkap+'<small style="font-size:14px;color:var(--sub);font-weight:600"> / '+orang.length+'</small>', note:'karyawan aktif dengan semua data terisi', tone:lengkap===orang.length?'ok':''})
+      +kpi({label:'Rata-rata kelengkapan', value:rata+'%', note:'dari '+syaratAktif.length+' jenis data', tone:rata>=90?'ok':rata>=60?'warn':'bad'})
+      +kpi({label:'Belum punya akun', value:tanpaAkun, note:'belum bisa masuk ke /tim', tone:tanpaAkun?'warn':'ok'})
+      +kpi({label:'Wajah belum terverifikasi', value:wajahBelum==null?'–':wajahBelum, note:wajahBelum==null?'server wajah belum bisa dihubungi':(wajahTunggu?wajahTunggu+' menunggu persetujuan HRD':'belum daftar atau ditolak'), tone:wajahBelum?'warn':'ok'});
+
+    function chipKurang(o){ return o.kurang.slice(0,4).map(function(id){ var x=SYARAT.filter(function(s){ return s.id===id; })[0]; return '<span class="pill neutral">'+esc(x?x.label:id)+'</span>'; }).join('')+(o.kurang.length>4?'<span class="pill neutral">+'+(o.kurang.length-4)+'</span>':''); }
+    function orangView(title, list, catatan){
+      list=list.slice().sort(function(a,b){ return a.pct-b.pct || String(a.k.namaLengkap).localeCompare(String(b.k.namaLengkap)); });
+      return { title:title,
+        html:function(){ return (catatan?'<p class="drill-lead">'+catatan+'</p>':'')+'<div class="list">'+list.map(function(o){
+          return '<div class="hris-row clickable" data-k="'+esc(o.k.id)+'" tabindex="0">'+avatar(o.k.namaLengkap)+'<div class="grow"><div class="nm">'+esc(o.k.namaLengkap)+'</div><div class="sub">'+esc(o.k.outlet||'Lokasi belum diatur')+' · '+o.pct+'% lengkap</div><div class="kl-chips">'+chipKurang(o)+'</div></div><div class="meta"><span class="chev">›</span></div></div>'; }).join('')+'</div>'; },
+        bind:function(el){ el.querySelectorAll('[data-k]').forEach(function(rw){ function open(){ var o=list.filter(function(x){ return x.k.id===rw.getAttribute('data-k'); })[0]; if(o) openKaryawanEdit(o.k); } rw.onclick=open; rw.onkeydown=function(e){ if(e.key==='Enter') open(); }; }); } };
+    }
+    function divisiView(title, list, catatan){
+      var g=groupCount(list,function(o){ return o.divisi; });
+      return { title:title,
+        html:function(){ return '<p class="drill-lead"><b>'+list.length+' karyawan</b> di '+g.length+' divisi'+(catatan?' · '+catatan:'')+'</p><div class="sum-list">'+g.map(function(x){ return sumRow(x.key,x.items.length,x.key,'',''); }).join('')+'</div>'; },
+        bind:function(el,push){ el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var x=g.filter(function(y){ return y.key===b.getAttribute('data-sum'); })[0]; if(x) push(orangView(x.key,x.items)); }; }); } };
+    }
+    // per jenis data: dikelompokkan Akun & absen / Data diri / Kepegawaian
+    var kelompok={}; syaratAktif.forEach(function(x){ (kelompok[x.kelompok]=kelompok[x.kelompok]||[]).push(x); });
+    mountDrill(document.getElementById('klMain'),{ title:'Semua data',
+      html:function(){ return Object.keys(kelompok).map(function(kl){ return '<div class="label-caps" style="margin:12px 0 8px">'+esc(kl)+'</div><div class="sum-list">'+kelompok[kl].map(function(x){
+          var belum=orang.filter(function(o){ return o.kurang.indexOf(x.id)>=0; }), note=belum.length?(Math.round((orang.length-belum.length)/Math.max(1,orang.length)*100)+'% sudah lengkap'):'semua sudah lengkap';
+          if(x.id==='wajah' && wajahTunggu) note+=' · '+wajahTunggu+' menunggu persetujuan';
+          return sumRow(x.id,belum.length,x.label+(belum.length?' belum':''),note,belum.length?(belum.length>orang.length/2?'bad':'warn'):'ok'); }).join('')+'</div>'; }).join(''); },
+      bind:function(el,push){ el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var x=SYARAT.filter(function(s){ return s.id===b.getAttribute('data-sum'); })[0]; if(!x) return;
+        var belum=orang.filter(function(o){ return o.kurang.indexOf(x.id)>=0; }); if(!belum.length){ toast(x.label+': semua karyawan sudah lengkap.'); return; }
+        push(divisiView(x.label+' belum', belum, x.id==='wajah'?'termasuk yang menunggu persetujuan':(x.kelompok==='Data diri'?'diisi karyawan sendiri di halaman Tim › Profil':''))); }; }); } });
+    // per divisi: rata-rata kelengkapan
+    var gd=groupCount(orang,function(o){ return o.divisi; }).map(function(x){ x.rata=Math.round(x.items.reduce(function(s,o){ return s+o.pct; },0)/x.items.length); return x; }).sort(function(a,b){ return a.rata-b.rata; });
+    mountDrill(document.getElementById('klDiv'),{ title:'Semua divisi',
+      html:function(){ return '<div class="bars">'+gd.map(function(x){ return '<button type="button" class="bar-row clickable" data-g="'+esc(x.key)+'"><span title="'+esc(x.key)+'">'+esc(x.key)+'</span><div class="bar-track"><i style="width:'+Math.max(3,x.rata)+'%"></i></div><b>'+x.rata+'%</b></button>'; }).join('')+'</div>'; },
+      bind:function(el,push){ el.querySelectorAll('[data-g]').forEach(function(b){ b.onclick=function(){ var x=gd.filter(function(y){ return y.key===b.getAttribute('data-g'); })[0]; if(x) push(orangView(x.key,x.items,'<b>'+x.items.length+' karyawan</b> · rata-rata '+x.rata+'% lengkap. Yang paling kurang di atas.')); }; }); } });
+    document.getElementById('klExp').onclick=function(){
+      var lines=[['Nama','Divisi','Lokasi','ID login','Kelengkapan (%)'].concat(syaratAktif.map(function(x){ return x.label; })).map(csvCell).join(',')];
+      orang.forEach(function(o){ lines.push([o.k.namaLengkap,o.divisi,o.k.outlet,o.k.loginId||'',o.pct].concat(syaratAktif.map(function(x){ return o.kurang.indexOf(x.id)>=0?(x.id==='wajah'&&o.wajah==='menunggu'?'menunggu':'belum'):'ada'; })).map(csvCell).join(',')); });
+      downloadCSV(lines,'kelengkapan-data-karyawan.csv');
     };
   }
 

@@ -111,6 +111,13 @@ exports.putuskanWajah = onCall(async (req) => {
     body: setuju ? 'Wajahmu sudah disetujui HRD. Mulai sekarang absen memakai pencocokan wajah.' : 'Pendaftaran wajahmu ditolak HRD' + (catatan ? ' (' + catatan + ')' : '') + '. Silakan daftar ulang di halaman Tim.' });
   return { ok: true };
 });
+// status wajah semua karyawan (untuk tab Kelengkapan data) — tanpa foto, ringan
+exports.statusWajahSemua = onCall(async (req) => {
+  await pastikanHRD(req);
+  const snap = await db.collection('karyawanWajah').select('status').get();
+  const out = {}; snap.forEach((d) => { out[d.id] = d.get('status') || 'menunggu'; });
+  return { status: out };
+});
 exports.hapusWajah = onCall(async (req) => {
   await pastikanHRD(req);
   const uid = req.data && req.data.uid; if (!uid) throw new HttpsError('invalid-argument', 'Karyawan kosong.');

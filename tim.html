@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#172b42">
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=12">
+<link rel="stylesheet" href="hris-theme.css?v=13">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -76,7 +76,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=15"></script>
+<script type="module" src="core-hrd.js?v=16"></script>
 <script src="outlets-data.js"></script>
 <script>
 (function(){
@@ -701,7 +701,7 @@
       +'<details class="card disc"><summary><b>Data diri</b><span class="muted">Email, alamat, KTP, kontak darurat</span></summary><div class="d-body">'
       +'<div class="field-row"><div><label style="margin-top:0">Email</label><input type="email" id="pEmail" value="'+esc(p.email||'')+'" placeholder="nama@email.com"></div><div><label style="margin-top:0">Tanggal lahir</label><input type="date" id="pDob" value="'+esc(p.dob||'')+'"></div></div>'
       +'<label>Alamat</label><textarea id="pAlamat" placeholder="Alamat lengkap">'+esc(p.alamat||'')+'</textarea>'
-      +'<label>Nomor KTP</label><input id="pKtp" value="'+esc(p.noKtp||'')+'" placeholder="16 digit NIK" inputmode="numeric" maxlength="16">'
+      +'<div class="field-row"><div><label>Nomor HP</label><input id="pHp" type="tel" value="'+esc(p.noHp||p.phone||'')+'" inputmode="tel" placeholder="08xxxxxxxxxx"></div><div><label>Nomor KTP (NIK)</label><input id="pKtp" value="'+esc(p.noKtp||'')+'" placeholder="16 digit NIK" inputmode="numeric" maxlength="16"></div></div>'
       +'<div class="field-row"><div><label>Kontak darurat</label><input id="pKdNama" value="'+esc(p.kontakDaruratNama||'')+'" placeholder="Nama"></div><div><label>Nomor HP kontak darurat</label><input id="pKdHp" type="tel" value="'+esc(p.kontakDaruratHp||'')+'" inputmode="tel" placeholder="08xxxxxxxxxx"></div></div>'
       +'<button class="btn primary" id="pSave" style="margin-top:16px">Simpan data diri</button></div></details>'
       +'<details class="card disc"><summary><b>Ganti password</b><span class="muted">'+(profile.loginId?'ID login: '+esc(profile.loginId):'Keamanan akun')+'</span></summary><div class="d-body">'
@@ -719,7 +719,7 @@
         document.querySelectorAll('#pfAvatar,#heroAvatar').forEach(function(a){ a.innerHTML='<img src="'+profile._fotoUrl+'" alt="">'; }); toast('Foto profil diperbarui.');
       }catch(err){ toast(errMsg(err,'Gagal mengunggah foto.'),true); } busy=false; };
     document.getElementById('pSave').onclick=async function(){ if(busy) return; busy=true; this.disabled=true;
-      var patch={ email:document.getElementById('pEmail').value, dob:document.getElementById('pDob').value, alamat:document.getElementById('pAlamat').value, noKtp:document.getElementById('pKtp').value, kontakDaruratNama:document.getElementById('pKdNama').value, kontakDaruratHp:document.getElementById('pKdHp').value };
+      var patch={ email:document.getElementById('pEmail').value, dob:document.getElementById('pDob').value, alamat:document.getElementById('pAlamat').value, noKtp:document.getElementById('pKtp').value, noHp:document.getElementById('pHp').value, kontakDaruratNama:document.getElementById('pKdNama').value, kontakDaruratHp:document.getElementById('pKdHp').value };
       try{ await O.updateKaryawanOwnProfile(patch); hrProfile=Object.assign({},hrProfile,patch); toast('Data diri tersimpan.'); }catch(e){ toast(errMsg(e,'Gagal menyimpan.'),true); }
       this.disabled=false; busy=false; };
     document.getElementById('gpSimpan').onclick=function(){ simpanPassword(this, document.getElementById('gpLama'), document.getElementById('gpBaru'), document.getElementById('gpUlang')); };

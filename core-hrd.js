@@ -314,6 +314,16 @@ async function statusWajahSaya(){ try{ return await panggil('statusWajahSaya'); 
 async function absenWajah(data){ return panggil('absenWajah', data); }
 async function daftarWajahHRD(status, tanpaFoto){ return panggil('daftarWajahHRD', { status:status||'menunggu', tanpaFoto:!!tanpaFoto }); }
 async function putuskanWajah(uid, setuju, catatan){ return panggil('putuskanWajah', { uid, setuju:!!setuju, catatan:catatan||'' }); }
+async function statusWajahSemua(){ try{ return (await panggil('statusWajahSemua')).status||{}; }catch(e){ return null; } }
+// semua data HR sekaligus (satu kali baca koleksi) untuk tab Kelengkapan data
+async function listKaryawanHRSemua(){
+  if(!(await isHRD())) return {};
+  const snap=await getDocs(collection(db,'karyawanHR')), out={};
+  snap.forEach(d=>{ const x=d.data()||{}; out[d.id]={ email:x.email||'', dob:x.dob||'', alamat:x.alamat||'', noKtp:x.noKtp||'', noHp:x.noHp||'',
+    kontakDaruratNama:x.kontakDaruratNama||'', kontakDaruratHp:x.kontakDaruratHp||'', bpjsTk:x.bpjsTk||'', privyId:x.privyId||'',
+    kontrakJenis:x.kontrakJenis||'', kontrakSelesai:x.kontrakSelesai||'', divisi:x.divisi||'', strukturalLevel:x.strukturalLevel||'' }; });
+  return out;
+}
 async function hapusWajah(uid){ return panggil('hapusWajah', { uid }); }
 
 // ---- sumber sheet jadwal (dibaca Apps Script "Sinkron Karyawan HRIS") ----
@@ -551,7 +561,7 @@ async function saveJabatanList(list){
 
 async function updateKaryawanOwnProfile(patch){
   if(!auth.currentUser) throw {message:'Belum login.'};
-  const allowed=['dob','alamat','noKtp','kontakDaruratNama','kontakDaruratHp','email','customFields'];
+  const allowed=['dob','alamat','noKtp','kontakDaruratNama','kontakDaruratHp','email','noHp','customFields'];
   const clean={}; Object.keys(patch||{}).forEach(k=>{ if(allowed.indexOf(k)>=0) clean[k]=patch[k]; });
   clean.updatedAt=serverTimestamp();
   await setDoc(doc(db,'karyawanHR',auth.currentUser.uid), clean, {merge:true});
@@ -1323,7 +1333,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,
