@@ -72,7 +72,7 @@
   <header class="hris-topbar" id="kyTopbar" hidden>
     <a class="hris-brand" href="tim.html"><img class="hris-brand-logo" src="logo-omaopa.webp" alt="Oma Opa Cakery" width="36" height="36"><span>oma opa<small>CAKERY · TIM</small></span></a>
     <div class="hris-header-right">
-      <div class="info-wrap"><button class="btn quiet icon bell" id="infoBtn" aria-label="Pengumuman & pembaruan sistem" title="Pengumuman & pembaruan sistem"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span class="dotn" id="infoCount" hidden></span></button><div class="info-pop" id="infoPop" hidden></div></div>
+      <div class="info-wrap"><button class="btn quiet icon bell" id="infoBtn" aria-label="Pengumuman" title="Pengumuman dari HRD"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span class="dotn" id="infoCount" hidden></span></button><div class="info-pop" id="infoPop" hidden></div></div>
       <button class="btn quiet icon bell" id="inboxBtn" aria-label="Kotak pesan"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="dotn" id="inboxCount" hidden></span></button>
       <button class="btn sm" id="logoutBtn">Keluar</button>
     </div>
@@ -83,7 +83,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=184"></script>
-<script type="module" src="core-hrd.js?v=44"></script>
+<script type="module" src="core-hrd.js?v=45"></script>
 <script src="outlets-data.js"></script>
 <script>
 (function(){
@@ -285,19 +285,14 @@
 
   // ---------------------------------------------------------------- shell
   function orgLabel(){ var l=O.computeOrgLabel?O.computeOrgLabel(hrProfile||{},profile.outlet):''; return (!l||l==='-')?'Tim Oma Opa':l; }
-  function teamLink(){
-    if(!scope||scope.strukturalLevel==='staff') return null;
-    if(scope.strukturalLevel==='kepalaOutlet') return {href:'hrd.html',label:'Kelola tim',desc:'Setujui cuti & lembur dan atur jadwal tim.'};
-    if(scope.strukturalLevel==='gm'||scope.divisi==='Pabrik') return {href:'pabrik.html',label:'Kelola tim pabrik',desc:'Jadwal, lembur, dan cuti tim.'};
-    return null;
-  }
+  function teamLink(){ return null; }   // /tim berdiri sendiri, tanpa pintasan ke web lain
   var TAB_ICO={ beranda:'home', timku:'users', hadir:'clock', performa:'chart', pengajuan:'leaf', gaji:'wallet', profil:'user' };
   function renderShell(){
     document.body.classList.toggle('tim-lebar', adalahAtasan());   // SPV & manajer: tata letak web (menu samping) di layar laptop
     var first=String(profile.namaLengkap||'').trim().split(/\s+/)[0]||'';
     main.innerHTML='<div class="hello"><div><span class="eyebrow">Tim Oma Opa · '+HARI[new Date().getDay()]+', '+new Date().getDate()+' '+BULAN[new Date().getMonth()]+'</span><h1>Halo, '+esc(first)+' 👋</h1><p>'+esc(orgLabel())+' · '+esc(profile.outlet||'-')+'</p></div>'+avatarHtml('xl','heroAvatar')+'</div>'
       +'<nav class="hris-tabs" style="width:100%"><div class="side-me">'+avatarHtml('','sideAvatar')+'<div><b>'+esc(profile.namaLengkap||'')+'</b><small>'+esc(orgLabel())+'</small></div></div>'+TABS.filter(function(t){ return t[0]!=='timku' || adalahAtasan(); }).map(function(t){ return '<button class="hris-tab'+(t[0]===activeTab?' active':'')+'" data-tab="'+t[0]+'">'+ico(TAB_ICO[t[0]]||'file')+'<span>'+t[1]+'</span></button>'; }).join('')+'</nav><div id="tabBody"></div>'
-      +'<div class="foot-links"><a href="index.html">Beranda Oma Opa</a></div>';
+      ;
     main.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick=function(){ setTab(b.getAttribute('data-tab')); }; }); pasangBadgeTimku();
     document.getElementById('heroAvatar').onclick=function(){ setTab('profil'); };
     drawTab();
@@ -1475,26 +1470,18 @@
     if(m&&!m.isRead){ m.isRead=true; try{ O.markKaryawanNotifRead(m.id); }catch(e){} var d=r.querySelector('.dot'); if(d) d.style.opacity=0; updateBell(); }
     if(m&&m.link==='timku'&&adalahAtasan()){ var bd=document.querySelector('.hris-backdrop [data-x]'); if(bd) bd.click(); setTab('timku'); } }; }); }
   // ---------------------------------------------------------------- Pengumuman & pembaruan sistem (topbar)
-  var PEMBARUAN=[
-    { at:'2026-12-01', judul:'Jadwal minggu ini yang baru', teks:'Beranda kini menampilkan jadwal 7 hari dalam bentuk ringkas. Ketuk hari untuk melihat jam dan durasinya.' },
-    { at:'2026-12-01', judul:'Cuti otomatis masuk jadwal', teks:'Cuti, izin, atau sakit yang sudah disetujui atasan langsung mengubah jadwalmu, dan kamu mendapat pemberitahuan.' },
-    { at:'2026-11-30', judul:'Lembur wajib diajukan', teks:'Ajukan lembur di tab Cuti & lembur sebelum mulai lembur. Lembur dihitung setelah di-ACC SPV / manajer.' },
-    { at:'2026-11-30', judul:'Lengkapi data diri', teks:'Data diri (terutama kontak darurat) wajib lengkap sebelum bisa absen. Isi di tab Profil.' }
-  ];
   var infoList=[], infoSeen=0;
   function infoKunci(){ return 'timInfoSeen_'+((profile&&profile.id)||''); }
   async function muatInfo(){
     var srv=[]; try{ srv=(await O.pengumumanTim())||[]; }catch(e){}
-    infoList=srv.map(function(x){ return { at:x.at, judul:x.judul||'Pengumuman', teks:x.teks||'', jenis:'Pengumuman' }; })
-      .concat(PEMBARUAN.map(function(x){ return { at:new Date(x.at+'T08:00:00+07:00').getTime(), judul:x.judul, teks:x.teks, jenis:'Pembaruan sistem' }; }))
-      .sort(function(a,b){ return b.at-a.at; });
+    infoList=srv.map(function(x){ return { at:x.at, judul:x.judul||'Pengumuman', teks:x.teks||'', jenis:x.system?'System':'HRD', oleh:x.oleh||'' }; }).sort(function(a,b){ return b.at-a.at; });
     try{ infoSeen=+localStorage.getItem(infoKunci())||0; }catch(e){}
     var n=infoList.filter(function(x){ return x.at>infoSeen; }).length, c=document.getElementById('infoCount'); if(c){ c.hidden=!n; c.textContent=n>9?'9+':String(n); }
   }
   function bukaInfo(){
     var pop=document.getElementById('infoPop'); if(!pop) return; var buka=pop.hidden; pop.hidden=!buka; if(!buka) return;
-    pop.innerHTML='<div class="info-h"><b>Pengumuman</b><span>Kabar terbaru dari HRD & pembaruan sistem</span></div><div class="info-list">'
-      +(infoList.length?infoList.map(function(x){ var t=new Date(x.at); return '<div class="info-item'+(x.at>infoSeen?' baru':'')+'"><div class="info-meta"><span class="'+(x.jenis==='Pengumuman'?'ij-p':'ij-s')+'">'+esc(x.jenis)+'</span><time>'+t.getDate()+' '+BLN[t.getMonth()]+'</time></div><b>'+esc(x.judul)+'</b><p>'+esc(x.teks)+'</p></div>'; }).join(''):'<p class="muted" style="padding:16px">Belum ada pengumuman.</p>')+'</div>';
+    pop.innerHTML='<div class="info-h"><b>Pengumuman</b><span>Kabar resmi dari HRD & manajemen</span></div><div class="info-list">'
+      +(infoList.length?infoList.map(function(x){ var t=new Date(x.at); return '<div class="info-item'+(x.at>infoSeen?' baru':'')+'"><div class="info-meta"><span class="'+(x.jenis==='System'?'ij-s':'ij-p')+'">'+(x.jenis==='System'?'System':'HRD'+(x.oleh?' · '+esc(x.oleh):''))+'</span><time>'+t.getDate()+' '+BLN[t.getMonth()]+'</time></div><b>'+esc(x.judul)+'</b><p>'+esc(x.teks)+'</p></div>'; }).join(''):'<p class="muted" style="padding:16px">Belum ada pengumuman.</p>')+'</div>';
     infoSeen=Date.now(); try{ localStorage.setItem(infoKunci(), String(infoSeen)); }catch(e){} var c=document.getElementById('infoCount'); if(c) c.hidden=true;
   }
   document.addEventListener('click',function(e){ var pop=document.getElementById('infoPop'); if(pop && !pop.hidden && !e.target.closest('.info-wrap')) pop.hidden=true; });

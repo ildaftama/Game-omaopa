@@ -68,7 +68,7 @@
     return '<form class="hc-sysform"><b>Pesan sebagai System</b><input name="judul" maxlength="120" placeholder="Judul (opsional), mis. Update fitur cuti">'
       +'<textarea name="teks" rows="3" maxlength="2000" placeholder="Isi pengumuman…" required></textarea>'
       +'<div class="hc-sysrow"><select name="tab"><option value="">Tanpa tautan tab</option>'+(C.tabs||[]).map(function(t){ return '<option value="'+esc(t.id)+'">Tautan ke tab '+esc(t.label)+'</option>'; }).join('')+'</select>'
-      +'<label><input type="checkbox" name="notif" checked> Kirim juga ke lonceng notifikasi</label><label><input type="checkbox" name="keTim"> Tampilkan juga ke semua karyawan (📣 di /tim)</label></div>'
+      +'<label><input type="checkbox" name="notif" checked> Kirim juga ke lonceng notifikasi</label><label><input type="checkbox" name="keTim"> Tampilkan juga di 📣 /tim</label></div>'
       +'<div class="hc-sysrow"><button type="button" data-sysbatal>Batal</button><button type="submit" class="pri">Kirim pengumuman</button></div></form>';
   }
   function gambar(jagaScroll){
@@ -137,7 +137,7 @@
     // tombol & panel chat
     el=document.createElement('div'); el.className='hc';
     el.innerHTML='<button type="button" class="hc-btn" aria-label="Chat HRD" aria-expanded="false"><span aria-hidden="true">💬</span><b class="hc-badge" hidden>0</b><em class="hc-online" hidden></em></button>'
-      +'<section class="hc-panel" role="dialog" aria-label="Chat HRD" hidden><header><div><h2>Chat HRD</h2><span>Bisa dibaca semua akun halaman HRD</span></div><div class="hc-head-acts"><button type="button" class="hc-sysbtn" hidden title="Kirim pengumuman atas nama System">📣 Pesan System</button><button type="button" class="hc-close" aria-label="Tutup chat">✕</button></div></header>'
+      +'<section class="hc-panel" role="dialog" aria-label="Chat HRD" hidden><header><div><h2>Chat HRD</h2><span>Bisa dibaca semua akun halaman HRD</span></div><div class="hc-head-acts"><button type="button" class="hc-sysbtn hc-pengbtn" title="Pengumuman untuk semua karyawan di /tim">📣 Pengumuman tim</button><button type="button" class="hc-sysbtn" hidden title="Kirim pesan atas nama System di chat HRD">Pesan System</button><button type="button" class="hc-close" aria-label="Tutup chat">✕</button></div></header>'
       +'<div class="hc-people-wrap"></div><div class="hc-sys-wrap"></div><div class="hc-list" aria-live="polite"></div>'
       +'<form class="hc-form"><textarea rows="1" maxlength="2000" placeholder="Tulis pesan… (Enter kirim, Shift+Enter baris baru)" aria-label="Pesan"></textarea><button type="submit">Kirim</button></form><p class="hc-err" role="status"></p></section>';
     document.body.appendChild(el);
@@ -164,6 +164,23 @@
       f.onsubmit=async function(e){ e.preventDefault(); var b=f.querySelector('.pri'); if(b.disabled) return; b.disabled=true; b.textContent='Mengirim…';
         try{ await C.O.chatKirim({ system:true, judul:f.judul.value, teks:f.teks.value, tab:f.tab.value, notif:f.notif.checked, keTim:f.keTim.checked }); sysForm=false; sysWrap.innerHTML=''; await ambil(); tandaiBaca(); if(C.toast) C.toast('Pengumuman System terkirim.'); }
         catch(x){ b.disabled=false; b.textContent='Kirim pengumuman'; err.textContent=(x&&x.message)||'Pengumuman belum terkirim.'; } };
+      f.teks.focus(); };
+    // pengumuman untuk semua karyawan (/tim): HRD ke atas; "sebagai System" hanya GM & Master
+    var pengForm=false;
+    el.querySelector('.hc-pengbtn').onclick=async function(){ pengForm=!pengForm; sysForm=false; if(!pengForm){ sysWrap.innerHTML=''; return; }
+      sysWrap.innerHTML='<form class="hc-sysform"><b>Pengumuman untuk semua karyawan (/tim)</b><input name="judul" maxlength="120" placeholder="Judul, mis. Libur nasional 25 Desember">'
+        +'<textarea name="teks" rows="3" maxlength="2000" placeholder="Isi pengumuman…" required></textarea>'
+        +'<div class="hc-sysrow">'+(puncak()?'<label><input type="checkbox" name="sys"> Kirim sebagai System</label>':'<span>Dikirim atas namamu</span>')+'<button type="button" data-pbatal>Batal</button><button type="submit" class="pri">Kirim</button></div>'
+        +'<div class="hc-pdaftar"><small>Memuat pengumuman terkirim…</small></div></form>';
+      var f=sysWrap.querySelector('form'); f.querySelector('[data-pbatal]').onclick=function(){ pengForm=false; sysWrap.innerHTML=''; };
+      async function daftar(){ var box=f.querySelector('.hc-pdaftar'); var l=[]; try{ l=await C.O.pengumumanTim(); }catch(e){}
+        box.innerHTML=l.length?'<small>Terkirim</small>'+l.slice(0,6).map(function(x){ return '<div class="hc-prow2"><div><b>'+esc(x.judul)+'</b><span>'+(x.system?'System':esc(x.oleh||'HRD'))+' · '+new Date(x.at).toLocaleDateString('id-ID',{ day:'numeric', month:'short' })+'</span></div>'+(!x.system||puncak()?'<button type="button" data-phapus="'+esc(x.id)+'">Hapus</button>':'')+'</div>'; }).join(''):'<small>Belum ada pengumuman.</small>';
+        box.querySelectorAll('[data-phapus]').forEach(function(b){ b.onclick=async function(){ if(!window.confirm('Hapus pengumuman ini dari /tim?')) return; b.disabled=true; try{ await C.O.hapusPengumumanTim(b.getAttribute('data-phapus')); daftar(); }catch(e){ b.disabled=false; err.textContent=(e&&e.message)||'Gagal menghapus.'; } }; }); }
+      daftar();
+      f.onsubmit=async function(e){ e.preventDefault(); var b=f.querySelector('.pri'); if(b.disabled) return; b.disabled=true; b.textContent='Mengirim…';
+        try{ await C.O.kirimPengumumanTim({ judul:f.judul.value, teks:f.teks.value, system:!!(f.sys&&f.sys.checked) }); f.judul.value=''; f.teks.value=''; if(C.toast) C.toast('Pengumuman terkirim ke semua karyawan.'); daftar(); }
+        catch(x){ err.textContent=(x&&x.message)||'Pengumuman belum terkirim.'; }
+        b.disabled=false; b.textContent='Kirim'; };
       f.teks.focus(); };
     // aksi di daftar pesan
     function mulaiEdit(id){ editing=id; busy=false; err.textContent=''; gambar(true); var t=listEl.querySelector('[data-edit-text]'); if(t){ t.focus(); t.setSelectionRange(t.value.length,t.value.length); } }

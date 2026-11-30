@@ -803,7 +803,7 @@ exports.chatKirim = onCall(async (req) => {
   const judul = system ? String(d.judul || '').trim().slice(0, 120) : '';
   const ref = await db.collection('hrdChat').add({ by: p.uid, name: system ? 'System' : p.namaTampil, pengirimAsli: p.namaTampil, peran: p.nama, text: teks, title: judul, system, tab, notif: system && d.notif !== false, keTim: system && !!d.keTim, at: admin.firestore.Timestamp.now() });
   // pengumuman System yang juga ditujukan ke semua karyawan → tampil di tombol 📣 Pengumuman di /tim
-  if (system && d.keTim) await db.collection('pengumumanTim').doc(ref.id).set({ judul: judul || 'Pengumuman', teks, oleh: p.namaTampil, at: admin.firestore.Timestamp.now() });
+  if (system && d.keTim) await db.collection('pengumumanTim').doc(ref.id).set({ judul: judul || 'Pengumuman', teks, system: true, oleh: 'System', olehUid: p.uid, at: admin.firestore.Timestamp.now() });
   return { id: ref.id };
 });
 exports.chatAmbil = onCall(async (req) => {
@@ -836,11 +836,26 @@ exports.chatEdit = onCall(async (req) => {
   await s.ref.update({ text: teks, editedAt: admin.firestore.Timestamp.now() });
   await PRES().set({ rev: admin.firestore.FieldValue.increment(1) }, { merge: true }); return { ok: true };
 });
+// kirim pengumuman ke semua karyawan (/tim). HRD, Manajer HRD, GM, Master. "Sebagai System" hanya GM & Master.
+exports.kirimPengumumanTim = onCall(async (req) => {
+  const p = await pengirimChat(req), d = req.data || {};
+  const teks = String(d.teks || '').trim().slice(0, 2000), judul = String(d.judul || '').trim().slice(0, 120);
+  if (!teks) throw new HttpsError('invalid-argument', 'Isi pengumuman masih kosong.');
+  const system = !!d.system; if (system && p.peran !== 'master' && p.peran !== 'gm') throw new HttpsError('permission-denied', 'Hanya GM / Master yang bisa mengirim sebagai System.');
+  const ref = await db.collection('pengumumanTim').add({ judul: judul || 'Pengumuman', teks, system, oleh: system ? 'System' : p.namaTampil, olehUid: p.uid, at: admin.firestore.Timestamp.now() });
+  return { ok: true, id: ref.id };
+});
+exports.hapusPengumumanTim = onCall(async (req) => {
+  const p = await pengirimChat(req), id = String((req.data && req.data.id) || ''); const s = await db.doc('pengumumanTim/' + id).get();
+  if (!s.exists) return { ok: true };
+  if (s.get('system') && p.peran !== 'master' && p.peran !== 'gm') throw new HttpsError('permission-denied', 'Pengumuman System hanya bisa dihapus GM / Master.');
+  await s.ref.delete(); return { ok: true };
+});
 // daftar pengumuman untuk semua karyawan (/tim)
 exports.pengumumanTim = onCall(async (req) => {
   butuhLogin(req);
   const s = await db.collection('pengumumanTim').orderBy('at', 'desc').limit(20).get();
-  return s.docs.map((x) => { const v = x.data(); return { id: x.id, judul: v.judul || '', teks: v.teks || '', at: v.at ? v.at.toMillis() : 0 }; });
+  return s.docs.map((x) => { const v = x.data(); return { id: x.id, judul: v.judul || '', teks: v.teks || '', system: !!v.system, oleh: v.oleh || '', at: v.at ? v.at.toMillis() : 0 }; });
 });
 exports.chatHapus = onCall(async (req) => {
   const p = await pengirimChat(req), id = String((req.data && req.data.id) || '');

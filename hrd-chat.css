@@ -104,3 +104,11 @@
 .hc-prow.on>span{color:#1f7a53;font-weight:600}
 .hc-pnone{margin:0;padding:10px;color:#8a97a5;font-size:12px}
 .hc-online{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);padding:1px 6px;border-radius:999px;background:#22b36b;color:#fff;font-size:9.5px;font-weight:700;font-style:normal;white-space:nowrap;line-height:15px}
+
+/* pengumuman tim */
+.hc-head-acts{flex-wrap:wrap;justify-content:flex-end}
+.hc-pdaftar{margin-top:4px;border-top:1px solid #efe2c4;padding-top:6px}
+.hc-pdaftar>small{display:block;font-size:11px;font-weight:700;color:#8a6a2a;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+.hc-prow2{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f3ead6}
+.hc-prow2 b{display:block;font-size:12.5px}.hc-prow2 span{font-size:11px;color:#8a7a5a}
+.hc-prow2 button{border:0;background:none;color:#b3402f;font:600 12px var(--font,inherit);cursor:pointer}
