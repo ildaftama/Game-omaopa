@@ -132,7 +132,9 @@ window.ForecastAddProd=(()=>{
      const pace=cn>0?it.sold/cn:0;if(!(it.st==='habis'||(cn>=MIN_SHARE&&pace>it.sell)))continue;
      const preM=it.demand*Math.max(0,ca-cn),postM=it.demand*(1-ca);if(postM<.3)continue;
      const sg=SIG[u[1]],un=new Int16Array(N);let mean=0,mx=0;
-     for(let s=0;s<N;s++){const m=common[s]*Math.exp(sg*gauss(r)-sg*sg/2),pre=pois(r,preM*m),post=pois(r,postM*m),v=Math.max(0,post-Math.max(0,left-pre));un[s]=v;mean+=v;if(v>mx)mx=v;}
+     // Angka acak tetap per hari x outlet x kue (bug 30 Nov: urutan outlet beda antara Semua area vs satu area -> hasil beda).
+     const ri=rng(hash(d+'|'+id+'|'+it.lab+'|'+src));
+     for(let s=0;s<N;s++){const m=common[s]*Math.exp(sg*gauss(ri)-sg*sg/2),pre=pois(ri,preM*m),post=pois(ri,postM*m),v=Math.max(0,post-Math.max(0,left-pre));un[s]=v;mean+=v;if(v>mx)mx=v;}
      mean/=N;if(mean<.5)continue;
      const cnt=new Array(mx+2).fill(0);for(let s=0;s<N;s++)cnt[un[s]]++;const ge=new Array(mx+2).fill(0);let acc=0;for(let n=mx+1;n>=0;n--){acc+=cnt[n]||0;ge[n]=acc/N;}
      const h=pr?pr.outlet:u[2].reduce((s,i)=>s+(hpp[i]||0),0)/u[2].length,fmv=pr?pr.factoryMargin:h*cf.factoryMargin/100;
