@@ -14,8 +14,8 @@ window.ForecastWasteLost=(()=>{
  const PRICE_NAME={'Ogura Cheese':'Ogura Cheese','Ogura Choco':'Ogura Chocolate','Malmil Cheese':'Malmil Cheese','Malmil Choco':'Malmil Chocolate'};
  const SALES_LABEL=['Ogura Cheese','Ogura Choco','Malmil Cheese','Malmil Choco','Mini Ogura','Mini Ogura','Mini Ogura','Chiffon Keju','Chiffon Ekstra Keju','Chiffon Butter','Chiffon Lite Ekstra Keju','Chiffon Lite Keju','Roti Sosis','Roti Abon','Roti Coklat','Roti Coklat Pisang','Roti Coklat Keju','Roti Vanilla','Malmil Cheese Less Sugar','Malmil Choco Less Sugar'];
  const SOLD_OUT_OFTEN=40,NOT_SELLING=.5;
- const state={areaSel:'',detail:null,dsort:'rp',period:'mtd',from:null,to:null,area:null,outlet:null};try{const v=JSON.parse(localStorage.getItem('omaopa-wl-period')||'{}');if(typeof v.period==='string')state.period=v.period;if(typeof v.from==='string')state.from=v.from;if(typeof v.to==='string')state.to=v.to;}catch{}
- const rememberPeriod=()=>{try{localStorage.setItem('omaopa-wl-period',JSON.stringify({period:state.period,from:state.from,to:state.to}));}catch{}};
+ const state={areaSel:'',detail:null,dsort:'rp',period:'mtd',from:null,to:null,dFrom:null,dTo:null,cmp:'',cFrom:null,cTo:null,area:null,outlet:null};try{const v=JSON.parse(localStorage.getItem('omaopa-wl-period')||'{}');for(const k of ['period','from','to','dFrom','dTo','cmp','cFrom','cTo'])if(typeof v[k]==='string')state[k]=v[k];}catch{}
+ const rememberPeriod=()=>{try{localStorage.setItem('omaopa-wl-period',JSON.stringify({period:state.period,from:state.from,to:state.to,dFrom:state.dFrom,dTo:state.dTo,cmp:state.cmp,cFrom:state.cFrom,cTo:state.cTo}));}catch{}};
  const shiftM=(m,n)=>{const [y,mm]=m.split('-').map(Number),t=y*12+mm-1+n;return `${Math.floor(t/12)}-${String(t%12+1).padStart(2,'0')}`;};
  const mLabel=(m,long)=>new Date(m+'-01T00:00:00Z').toLocaleDateString('id-ID',{month:long?'long':'short',year:'numeric',timeZone:'UTC'});
  // Owner 2026-11-27: bulan-bulan lama memakai ringkasan bulanan (dokumen privat _6) karena stok harian hanya 75 hari.
@@ -39,8 +39,29 @@ window.ForecastWasteLost=(()=>{
  const dayType=d=>{const w=new Date(d+'T00:00:00Z').getUTCDay();return w===0||w===6?'we':'wd';};
  const flow=v=>{const sell=v[0]-(v[6]||0);return {sell,sold:Math.max(0,sell-v[4]),empty:v[5]===1&&sell>0&&v[4]<=0&&!v[3]};};
  const quant=(s,p)=>{const i=(s.length-1)*p,l=Math.floor(i);return s[l]+(s[Math.ceil(i)]-s[l])*(i-l);};
+ // Owner 2026-11-30: rentang HARI + pembanding. Hari hanya bisa dipilih di bulan yang punya data harian
+ // (bulan lama hanya ringkasan bulanan, tidak bisa dipotong per hari).
+ const addD=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
+ const yesterday=()=>addD(today(),-1);
+ function minDay(){const lm=LM()?.months||{},items=recapItems(),ds=Object.keys(items).filter(d=>Object.keys(items[d]).length&&!lm[d.slice(0,7)]).sort();return ds[0]||addD(today(),-60);}
+ const clampD=d=>{const lo=minDay(),hi=yesterday();return !d?null:d<lo?lo:d>hi?hi:d;};
+ function dayRange(){let a=clampD(state.dFrom)||addD(yesterday(),-6),b=clampD(state.dTo)||yesterday();if(a>b)[a,b]=[b,a];return [a,b];}
+ const nDays=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/864e5)+1;
+ const shiftMonthD=(d,n)=>{const [y,m,dd]=d.split('-').map(Number),t=new Date(Date.UTC(y,m-1+n,1)),last=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();return `${t.getUTCFullYear()}-${String(t.getUTCMonth()+1).padStart(2,'0')}-${String(Math.min(dd,last)).padStart(2,'0')}`;};
+ // Rentang pembanding dari rentang utama [a,b].
+ function cmpRange(a,b){
+  if(state.cmp==='prev'){const n=nDays(a,b);return [addD(a,-n),addD(a,-1)];}
+  if(state.cmp==='week')return [addD(a,-7),addD(b,-7)];
+  if(state.cmp==='month')return [shiftMonthD(a,-1),shiftMonthD(b,-1)];
+  if(state.cmp==='year')return [shiftMonthD(a,-12),shiftMonthD(b,-12)];
+  if(state.cmp==='custom'){let x=state.cFrom||addD(a,-nDays(a,b)),y=state.cTo||addD(a,-1);if(x>y)[x,y]=[y,x];return [x,y];}
+  return null;
+ }
+ // Rentang yang memotong bulan berformat ringkasan bulanan (tidak utuh sebulan) tidak bisa dihitung per hari.
+ function partialMonthly(a,b){const lm=LM()?.months||{},t=today();for(const m of new Set([a.slice(0,7),b.slice(0,7)]))if(lm[m]){const days=monthDays(m).filter(d=>d<t);if(a>days[0]||b<days.at(-1))return m;}return null;}
  function dates(all){
   const t=today(),past=all.filter(d=>d<t).sort();
+  if(state.period==='days'){const [a,b]=dayRange();return past.filter(d=>d>=a&&d<=b);}
   if(state.period==='7')return past.slice(-7);
   if(/^y:\d{4}$/.test(state.period)){const y=state.period.slice(2);return past.filter(d=>d.startsWith(y+'-'));}
   if(['3m','6m','year','range'].includes(state.period)){const cur=t.slice(0,7);let from=state.period==='3m'?shiftM(cur,-2):state.period==='6m'?shiftM(cur,-5):state.period==='year'?cur.slice(0,4)+'-01':state.from||shiftM(cur,-2),to=state.period==='range'?state.to||cur:cur;if(from>to)[from,to]=[to,from];return past.filter(d=>d.slice(0,7)>=from&&d.slice(0,7)<=to);}
@@ -118,6 +139,45 @@ window.ForecastWasteLost=(()=>{
   const wl=worst('lost'),ww=worst('waste'),rank=rk.length>1?`<p class="wl-rank">${wl?`Lost tertinggi: <b>${esc(wl.t)}</b> ${pc(wl.lost,1)} dari permintaan`:''}${wl&&ww?' · ':''}${ww?`Waste tertinggi: <b>${esc(ww.t)}</b> ${pc(ww.waste,1)} dari omzet`:''}</p>`:'';
   return `<section class="wl-section"><h2>Per area</h2>${rank}<p class="wl-note">Klik area untuk melihat outlet di dalamnya. Pilih area di filter atas untuk melihat seluruh angka khusus area itu.</p><div class="wl-areas">${cards}</div>${active?areaPanel(active,L):''}</section>`;
  }
+ function cmpPick(c){
+  const opt=(v,t)=>`<option value="${v}"${state.cmp===v?' selected':''}>${t}</option>`,n=c.ds.length?nDays(c.ds[0],c.ds.at(-1)):0;
+  let h=`<label class="wl-sel"><span>Bandingkan dengan</span><select data-wl-sel="cmp">${opt('','Tanpa pembanding')}${opt('prev',`Periode sebelumnya (${n} hari)`)}${opt('week','Minggu lalu, hari yang sama')}${opt('month','Bulan lalu, tanggal yang sama')}${opt('year','Tahun lalu, tanggal yang sama')}${opt('custom','Pilih rentang hari…')}</select></label>`;
+  if(state.cmp==='custom'&&c.ds.length){const [x,y]=cmpRange(c.ds[0],c.ds.at(-1));h+=`<label class="wl-sel wl-date"><span>Pembanding dari</span><input type="date" data-wl-sel="cFrom" value="${x}" max="${yesterday()}"></label><label class="wl-sel wl-date"><span>Pembanding sampai</span><input type="date" data-wl-sel="cTo" value="${y}" max="${yesterday()}"></label>`;}
+  return h;
+ }
+ const dShort=d=>`${+d.slice(8)}/${+d.slice(5,7)}${d.slice(0,4)!==today().slice(0,4)?'/'+d.slice(2,4):''}`;
+ function cmpView(c,L){
+  if(!state.cmp||!c.ds.length)return '';
+  const [a,b]=[c.ds[0],c.ds.at(-1)],r=cmpRange(a,b);if(!r)return '';const [x,y]=r;
+  const bad=partialMonthly(x,y)||(state.period==='days'?partialMonthly(a,b):null);
+  if(bad)return `<section class="wl-section wl-cmp"><h2>Perbandingan</h2><p class="wl-note">Pembanding ${dShort(x)} – ${dShort(y)} jatuh di ${mLabel(bad,true)} yang hanya punya ringkasan bulanan, jadi tidak bisa dipotong per hari. Pilih pembanding mulai ${dShort(minDay())}, atau bandingkan per bulan penuh.</p></section>`;
+  const k=collect({dates:all=>all.filter(d=>d>=x&&d<=y).sort()});
+  if(!k.ds.length)return `<section class="wl-section wl-cmp"><h2>Perbandingan</h2><p class="wl-note">Belum ada data untuk ${dShort(x)} – ${dShort(y)}.</p></section>`;
+  const A=c,B=k,na=A.ds.length,nb=B.ds.length,wpA=A.omzet>0?A.total.nom/A.omzet*100:null,wpB=B.omzet>0?B.total.nom/B.omzet*100:null;
+  // Selisih: naik waste/lost = memburuk (merah), turun = membaik (hijau). Omzet sebaliknya.
+  const dl=(va,vb,fmt,good,pt)=>{if(va==null||vb==null)return '<td class="wl-d">—</td>';const d=va-vb;if(Math.abs(d)<(pt?.005:.5))return '<td class="wl-d">sama</td>';const better=good==='up'?d>0:d<0;const pctTxt=!pt&&vb?` (${d>0?'+':''}${nf(d/Math.abs(vb)*100)}%)`:'';return `<td class="wl-d ${better?'good':'bad'}">${d>0?'▲ +':'▼ −'}${fmt(Math.abs(d))}${pctTxt}</td>`;};
+  const pp=v=>pc(v,1).replace('%',' poin'),row=(t,va,vb,fmt,good,pt,sub)=>`<tr><th>${t}${sub?`<small>${sub}</small>`:''}</th><td>${va==null?'—':fmt(va)}</td><td>${vb==null?'—':fmt(vb)}</td>${dl(va,vb,pt?pp:fmt,good,pt)}</tr>`;
+  const per=(v,n)=>n?v/n:null,lA=A.total.high>0||A.total.est,lB=B.total.high>0||B.total.est;
+  const rows=[
+   row('Omzet / hari',per(A.omzet,na),per(B.omzet,nb),rp,'up'),
+   row('Waste / hari',per(A.total.nom,na),per(B.total.nom,nb),rp,'down',false,'nominal HPP'),
+   row('Waste % omzet',wpA,wpB,v=>pc(v,2),'down',true),
+   row('Waste pcs / hari',per(A.total.pcs,na),per(B.total.pcs,nb),nf,'down'),
+   row('Lost murni / hari',lA?per(A.total.highRp,na):null,lB?per(B.total.highRp,nb):null,rp,'down',false,'tanpa transfer'),
+   row('Lost murni % permintaan',lA?lostPct(A.total):null,lB?lostPct(B.total):null,v=>pc(v,1),'down',true),
+   row('Lost setelah transfer / hari',lA?per(A.total.tfRp,na):null,lB?per(B.total.tfRp,nb):null,rp,'down'),
+   row('Lost setelah transfer % permintaan',lA?tfPct(A.total):null,lB?tfPct(B.total):null,v=>pc(v,1),'down',true),
+   row('Kue habis (outlet×produk) / hari',per(A.total.habis,na),per(B.total.habis,nb),v=>nf(v),'down'),
+  ].join('');
+  // Per produk: waste & lost per hari, urut dari perubahan rupiah terbesar.
+  const labs=[...new Set([...Object.keys(A.prod),...Object.keys(B.prod)])].map(l=>{const p=A.prod[l]||blank(),q=B.prod[l]||blank(),wa=p.nom/na,wb=q.nom/nb,la=p.highRp/na,lb=q.highRp/nb;return {l,wa,wb,la,lb,d:(wa+la)-(wb+lb)};}).filter(x=>x.wa+x.wb+x.la+x.lb>=1).sort((u,v)=>Math.abs(v.d)-Math.abs(u.d)).slice(0,12);
+  const dc=(d)=>Math.abs(d)<500?'<span class="wl-d">≈</span>':`<span class="wl-d ${d<0?'good':'bad'}">${d>0?'▲ +':'▼ −'}${rp(Math.abs(d))}</span>`;
+  const prodT=labs.length?`<details class="wl-cmp-prod"><summary>Per produk (rata-rata per hari, ${labs.length} perubahan terbesar)</summary><div class="wl-cmp-scroll"><table class="wl-cmp-t"><thead><tr><th>Produk</th><th>Waste ini</th><th>Waste pembanding</th><th>Lost ini</th><th>Lost pembanding</th><th>Waste + lost</th></tr></thead><tbody>${labs.map(x=>`<tr><th>${esc(x.l)}</th><td>${rp(x.wa)}</td><td>${rp(x.wb)}</td><td>${rp(x.la)}</td><td>${rp(x.lb)}</td><td>${dc(x.d)}</td></tr>`).join('')}</tbody></table></div></details>`:'';
+  const totA=per(A.total.nom+A.total.highRp,na),totB=per(B.total.nom+B.total.highRp,nb),dd=totA-totB;
+  const say=Math.abs(dd)<1000?'Kerugian waste + lost murni per hari <b>hampir sama</b> dengan pembanding.':`Kerugian waste + lost murni per hari <b class="${dd<0?'good':'bad'}">${dd<0?'turun':'naik'} ${rp(Math.abs(dd))}</b> (${rp(totA)} vs ${rp(totB)}).`;
+  return `<section class="wl-section wl-cmp"><h2>Perbandingan</h2><p class="wl-cmp-say">${say} Angka dibagi jumlah hari supaya adil walau panjang rentang berbeda.</p>
+   <div class="wl-cmp-scroll"><table class="wl-cmp-t"><thead><tr><th></th><th>Periode ini<small>${dShort(a)} – ${dShort(b)} · ${na} hari</small></th><th>Pembanding<small>${dShort(B.ds[0])} – ${dShort(B.ds.at(-1))} · ${nb} hari</small></th><th>Selisih</th></tr></thead><tbody>${rows}</tbody></table></div>${prodT}</section>`;
+ }
  function view(){
   if(!window.DAILY_RECAP_SUMMARY&&!window.WASTE_LOST_ITEMS)return '<div class="workspace-empty">Data waste belum tersedia untuk akun ini.</div>';
   const c=collect(),L=limits(),wp=c.omzet>0?c.total.nom/c.omzet*100:null;
@@ -125,11 +185,11 @@ window.ForecastWasteLost=(()=>{
   const opt=(v,t,on)=>`<option value="${esc(v)}"${on?' selected':''}>${esc(t)}</option>`;
   const aOpts=areaOpts();if(state.areaSel&&!aOpts.some(a=>a.key===state.areaSel))state.areaSel='';
   const areaPick=selected==='__all__'&&aOpts.length?`<label class="wl-sel wl-sel-area"><span>Area</span><select data-wl-sel="areaSel">${opt('','Semua area',!state.areaSel)}${aOpts.map(a=>opt(a.key,a.label,state.areaSel===a.key)).join('')}</select></label>`:'';
-  const per=`<label class="wl-sel"><span>Periode</span><select data-wl-sel="period">${[['7','7 hari terakhir'],['mtd','Bulan ini'],['prev','Bulan lalu'],['3m','3 bulan terakhir'],['6m','6 bulan terakhir'],['year','Tahun '+cur.slice(0,4)],...pastYears.map(y=>['y:'+y,'Tahun '+y]),['range','Pilih rentang bulan…']].map(([k,t])=>opt(k,t,state.period===k)).join('')}</select></label>${state.period==='range'?`<label class="wl-sel"><span>Dari bulan</span><select data-wl-sel="from">${months.map(m=>opt(m,mLabel(m,true),m===(state.from||shiftM(cur,-2)))).join('')}</select></label><label class="wl-sel"><span>Sampai bulan</span><select data-wl-sel="to">${months.map(m=>opt(m,mLabel(m,true),m===(state.to||cur))).join('')}</select></label>`:''}`;
+  const per=`<label class="wl-sel"><span>Periode</span><select data-wl-sel="period">${[['7','7 hari terakhir'],['mtd','Bulan ini'],['prev','Bulan lalu'],['3m','3 bulan terakhir'],['6m','6 bulan terakhir'],['year','Tahun '+cur.slice(0,4)],...pastYears.map(y=>['y:'+y,'Tahun '+y]),['days','Pilih rentang hari…'],['range','Pilih rentang bulan…']].map(([k,t])=>opt(k,t,state.period===k)).join('')}</select></label>${state.period==='days'?(()=>{const [a,b]=dayRange(),lo=minDay(),hi=yesterday();return `<label class="wl-sel wl-date"><span>Dari tanggal</span><input type="date" data-wl-sel="dFrom" value="${a}" min="${lo}" max="${hi}"></label><label class="wl-sel wl-date"><span>Sampai tanggal</span><input type="date" data-wl-sel="dTo" value="${b}" min="${lo}" max="${hi}"></label>`;})():''}${state.period==='range'?`<label class="wl-sel"><span>Dari bulan</span><select data-wl-sel="from">${months.map(m=>opt(m,mLabel(m,true),m===(state.from||shiftM(cur,-2)))).join('')}</select></label><label class="wl-sel"><span>Sampai bulan</span><select data-wl-sel="to">${months.map(m=>opt(m,mLabel(m,true),m===(state.to||cur))).join('')}</select></label>`:''}`;
   return `<div class="wl-build" role="status"><b>🚧 Sedang dibangun</b><span>Angka masih diperiksa. Untuk keputusan, tetap cocokkan dengan sheet tim.</span></div>
-  <div class="wl-bar"><div class="wl-pick">${areaPick}${per}</div><span>${esc(selected!=='__all__'?name(selected):state.areaSel&&areaIds(state.areaSel)?'Area '+state.areaSel:'Semua outlet')} · ${span(c.ds)}</span></div>
+  <div class="wl-bar"><div class="wl-pick">${areaPick}${per}${cmpPick(c)}</div><span>${esc(selected!=='__all__'?name(selected):state.areaSel&&areaIds(state.areaSel)?'Area '+state.areaSel:'Semua outlet')} · ${span(c.ds)}</span></div>
   <div class="wl-hero"><div class="waste${state.detail==='waste'?' on':''}" role="button" tabindex="0" data-wl-detail="waste" aria-expanded="${state.detail==='waste'}" title="Klik untuk rincian per produk"><span>Total waste <em class="wl-more">${state.detail==='waste'?'Tutup rincian ▴':'Rincian per produk ▾'}</em></span><strong>${rp(c.total.nom)}</strong><small>${nf(c.total.pcs)} pcs · ${wp==null&&c.total.sold>0?`<u>${pc(c.total.pcs/(c.total.sold+c.total.pcs)*100)} dari kue terjual + waste</u> (omzet belum ada)`:`<u class="${tone(wp,L.waste)}">${pc(wp)} dari omzet</u>`}</small></div><div class="lost${state.detail==='lost'?' on':''}" role="button" tabindex="0" data-wl-detail="lost" aria-expanded="${state.detail==='lost'}" title="Klik untuk rincian per produk"><span>Lost sales murni <em class="wl-more">${state.detail==='lost'?'Tutup rincian ▴':'Rincian per produk ▾'}</em><em class="wl-help" title="Seandainya tidak ada transfer: stok sendiri (sisa layak jual + kiriman pabrik) dibanding permintaan. Menilai ketepatan rencana kirim.">?</em></span><strong>${c.total.high>0?rp(c.total.highRp):'—'}</strong><small>${c.total.high>0?`${nf(c.total.high)} pcs · ${pc(lostPct(c.total),1)} dari permintaan · tanpa transfer`:c.total.est?'Tidak ada kue habis pada periode ini':'Belum ada estimasi untuk periode ini'}</small></div><div class="lost tf${state.detail==='losttf'?' on':''}" role="button" tabindex="0" data-wl-detail="losttf" aria-expanded="${state.detail==='losttf'}" title="Klik untuk rincian per produk"><span>Lost sales setelah transfer <em class="wl-more">${state.detail==='losttf'?'Tutup rincian ▴':'Rincian per produk ▾'}</em><em class="wl-help" title="Lost yang benar-benar terjadi setelah transfer antar-outlet yang tercatat di Daily Report.">?</em></span><strong>${c.total.tf>0?rp(c.total.tfRp):'—'}</strong><small>${c.total.tf>0?`${nf(c.total.tf)} pcs · ${pc(tfPct(c.total),1)} dari permintaan · transfer menyelamatkan ±${pc(Math.max(0,lostPct(c.total)-tfPct(c.total)),1).replace('%',' poin')}`:c.total.est?'Tidak ada kue habis pada periode ini':'Belum ada estimasi untuk periode ini'}</small></div></div>
-  ${detailView(c)}${trendView((()=>{const sel=[...new Set(c.ds.map(d=>d.slice(0,7)))];return sel.length>=2?months.filter(m=>m>=sel[0]&&m<=sel.at(-1)).slice(-24):months.slice(-12);})())}${productView(c,L)}${areaView(c,L)}
+  ${cmpView(c,L)}${detailView(c)}${trendView((()=>{const sel=[...new Set(c.ds.map(d=>d.slice(0,7)))];return sel.length>=2?months.filter(m=>m>=sel[0]&&m<=sel.at(-1)).slice(-24):months.slice(-12);})())}${productView(c,L)}${areaView(c,L)}
   <p class="wl-foot"><b>Lost sales murni</b> = seandainya tidak ada transfer: stok sendiri (sisa layak jual + kiriman pabrik) dibanding permintaan, jadi menilai ketepatan rencana kirim. <b>Lost setelah transfer</b> (yang benar-benar tersisa setelah transfer) sedang dibangun dan akan diisi setelah catatan transfer di web lengkap. Lost = perkiraan penjualan sejak kue habis sampai tutup 20.00, mengikuti ramainya tiap jam di outlet itu sendiri (pagi sepi, sore ramai). Jam habis 1–26 Nov dari transaksi terakhir saat stok akhir 0; mulai 27 Nov dari stok berjalan 15 menit dan catatan transfer, dihitung otomatis tiap pagi untuk hari sebelumnya. Uji balik November: total meleset ±2%, per outlet-produk-hari bisa meleset ±50%, jadi baca sebagai jumlah, bukan angka per hari. Produk baru (riwayat kurang dari 20 hari di outlet itu) belum diestimasi. Sering habis berarti habis di minimal ${SOLD_OUT_OFTEN}% hari berstok, waste tinggi berarti di atas batas ${pc(L.waste,1)} dari omzet produk. Omzet Roti belum memuat penjualan paket, jadi persennya bisa terlihat lebih tinggi. <b>2024</b>: hanya 4 produk utama, jam buka 07–21, rupiah lost memakai harga realisasi 2024 (kue + topping). <b>2025</b>: waste dari Daily Report (nominal = HPP rata-rata per produk), lost dari transaksi ESB per jam dengan model yang sama (uji balik 2025: bias +1%).</p>`;
  }
  // Peringatan produk: selalu 28 hari terakhir seluruh outlet, tidak ikut filter di tab ini.
@@ -211,7 +271,7 @@ window.ForecastWasteLost=(()=>{
  function paint(){const el=document.getElementById('wl-root');if(el)el.innerHTML=view();}
  document.addEventListener('keydown',e=>{const t=e.target.closest?.('#wl-root [data-wl-detail]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click();}});
  document.addEventListener('change',e=>{const s=e.target.closest?.('#wl-root [data-wl-sel]');if(!s)return;const k=s.dataset.wlSel,cur=today().slice(0,7);
-  if(k==='period'){state.period=s.value;if(s.value==='range'&&!state.from){state.from=shiftM(cur,-2);state.to=cur;}}else state[k]=s.value;
+  if(k==='period'){state.period=s.value;if(s.value==='range'&&!state.from){state.from=shiftM(cur,-2);state.to=cur;}if(s.value==='days'&&!state.dFrom){state.dTo=yesterday();state.dFrom=addD(state.dTo,-6);}}else state[k]=s.value;
   state.outlet=null;rememberPeriod();paint();});
  window.addEventListener?.('forecast-lost-daily',()=>{cache=null;healthCache=null;trendCache=null;paint();const d=document.querySelector('.focus-tabs [data-focus="dashboard"].active');if(d&&document.getElementById('workspace-content')&&!document.querySelector('#workspace-content input:focus,#workspace-content select:focus'))d.click();});
  // Ringkasan lost bulan berjalan untuk Dashboard: semua outlet, semua produk, hari yang sudah selesai.

@@ -155,3 +155,21 @@
 .wl-tsvg .ln.tf{stroke:#3a6fc9;stroke-dasharray:5 4}
 .wl-tsvg circle.tf{fill:#3a6fc9}.wl-tsvg .v.tf{fill:#2c55a0}
 .wl-detail.lost.tf{border-top-color:#3a6fc9}.wl-detail.lost.tf .wl-dbar.r em{background:#3a6fc9}
+
+.wl-date{min-width:150px}
+.wl-date input{min-height:38px;padding:6px 10px;border:1px solid #cfd8e0;border-radius:8px;background:#fff;color:#172b42;font:inherit;font-size:13px;width:auto;display:block}
+.wl-date input:focus{outline:2px solid #172b42;outline-offset:1px}
+.wl-cmp-say{margin:0 0 10px;color:#4b5b6a;font-size:13px}
+.wl-cmp-say b.good,.wl-d.good{color:#1c6b49}
+.wl-cmp-say b.bad,.wl-d.bad{color:#b3402a}
+.wl-cmp-scroll{overflow-x:auto;border:1px solid #e0e7ed;border-radius:10px;background:#fff}
+.wl-cmp-t{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
+.wl-cmp-t th,.wl-cmp-t td{padding:9px 12px;border-bottom:1px solid #eef2f5;text-align:right;white-space:nowrap}
+.wl-cmp-t thead th{background:#f6f8fa;color:#6d7d8d;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;vertical-align:bottom}
+.wl-cmp-t thead th small{display:block;text-transform:none;letter-spacing:0;font-weight:500;color:#8593a1;margin-top:2px}
+.wl-cmp-t tbody th{text-align:left;color:#172b42;font-weight:600}
+.wl-cmp-t tbody th small{display:block;color:#8593a1;font-weight:400;font-size:11px}
+.wl-cmp-t tr:last-child>*{border-bottom:0}
+.wl-d{font-weight:700;color:#6d7d8d}
+.wl-cmp-prod{margin-top:10px}
+.wl-cmp-prod summary{cursor:pointer;color:#172b42;font-weight:600;font-size:13px;padding:6px 0}
