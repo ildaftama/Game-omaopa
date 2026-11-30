@@ -8,6 +8,7 @@
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=17">
+<link rel="stylesheet" href="hrd-chat.css?v=1">
 </head>
 <body>
 <div class="hris-shell">
@@ -26,8 +27,9 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=26"></script>
+<script type="module" src="core-hrd.js?v=27"></script>
 <script src="hris-import.js?v=2"></script>
+<script src="hrd-chat.js?v=1"></script>
 <script>
 (function(){
   var O=null, main=document.getElementById('mainArea'), busy=false;
@@ -225,7 +227,7 @@
     O=window.OmaOpa; if(!O || !O.loginHRDGate){ setTimeout(boot, 300); return; }
     if(!authWaitOver()){ if(bootKey!=='wait'){ bootKey='wait'; showTopbar(false); renderAuthWait(); } return; }
     var u=O.getUser();
-    if(!u){ if(bootKey==='anon') return; bootKey='anon'; state.all=null; showTopbar(false); renderGate(); return; }
+    if(!u){ if(window.HrdChat) HrdChat.stop(); if(bootKey==='anon') return; bootKey='anon'; state.all=null; showTopbar(false); renderGate(); return; }
     var canHRD=false; try{ canHRD=await O.isHRD(); }catch(e){}
     var mode='denied', scope=null, isMst=false;
     if(canHRD){ mode='hrd'; try{ isMst=await O.isMaster(); }catch(e){} }
@@ -234,7 +236,8 @@
     document.getElementById('logoutBtn').onclick=async function(){ if(await confirmDialog({title:'Keluar dari HRD?', text:'Kamu perlu memasukkan nomor HP dan PIN lagi untuk masuk.', ok:'Keluar'})){ try{ await O.signOut(); }catch(e){} } };
     state.isMaster=!!isMst; state.izin=null; state.peranNama='';
     if(mode==='hrd' && !isMst){ var ps=await O.peranSaya(); if(ps&&ps.izin){ state.izin=ps.izin; state.peranNama=ps.nama; state.peranId=ps.peran; } else state.izin={ aksesHrd:true, lihatKaryawan:true, ubahKaryawan:true, buatAkun:true, verifikasiWajah:true, lihatAbsensi:true, setujuiCuti:true, catatDisiplin:true, kelolaPayroll:true, pengaturan:true }; }
-    if(mode==='hrd'){ showTopbar(true); document.getElementById('roleBadge').textContent=isMst?'MASTER':String(state.peranNama||'HRD').toUpperCase(); var h=(location.hash||'').slice(1); if(TABS.some(function(t){return t.id===h;})) state.tab=h; renderHRDApp(); return; }
+    if(mode==='hrd'){ showTopbar(true); document.getElementById('roleBadge').textContent=isMst?'MASTER':String(state.peranNama||'HRD').toUpperCase(); var h=(location.hash||'').slice(1); if(TABS.some(function(t){return t.id===h;})) state.tab=h; renderHRDApp();
+      if(window.HrdChat) HrdChat.start({ O:O, toast:toast, tabs:TABS.filter(function(t){ return tabTerlihat(t); }), goTab:function(id){ if(TABS.some(function(t){ return t.id===id; })) goTab(id); } }); return; }
     if(mode==='ko'){ showTopbar(true); document.getElementById('roleBadge').textContent='KEPALA OUTLET'; renderOutletApp(scope); return; }
     showTopbar(false); renderDenied();
   }

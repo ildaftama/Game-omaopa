@@ -387,6 +387,64 @@ exports.aturCakupan = onCall(async (req) => {
   return { ok: true };
 });
 
+// ---------------------------------------------------------------- chat HRD (semua yang bisa membuka halaman HRD)
+// Pesan di koleksi hrdChat; status online & tanda baca semua orang di SATU dokumen hrdPresence/semua (hemat baca).
+const PRES = () => db.doc('hrdPresence/semua');
+async function pengirimChat(req) {
+  const p = await peranPengguna(req);
+  if (!p.izin.aksesHrd) throw new HttpsError('permission-denied', 'Chat khusus pengguna halaman HRD.');
+  const kw = (await db.doc('karyawan/' + p.uid).get()).data() || {}, st = (await db.doc('staff/' + p.uid).get()).data() || {};
+  return Object.assign(p, { namaTampil: kw.namaLengkap || st.name || (req.auth.token && req.auth.token.name) || 'Pengguna' });
+}
+exports.chatKirim = onCall(async (req) => {
+  const p = await pengirimChat(req), d = req.data || {};
+  const teks = String(d.teks || '').trim().slice(0, 2000); if (!teks) throw new HttpsError('invalid-argument', 'Pesan kosong.');
+  const system = !!d.system;
+  if (system && p.peran !== 'master' && p.peran !== 'gm') throw new HttpsError('permission-denied', 'Hanya Master/GM yang bisa mengirim sebagai System.');
+  const tab = system && /^[a-z]{3,20}$/.test(d.tab || '') ? d.tab : '';
+  const judul = system ? String(d.judul || '').trim().slice(0, 120) : '';
+  const ref = await db.collection('hrdChat').add({ by: p.uid, name: system ? 'System' : p.namaTampil, pengirimAsli: p.namaTampil, peran: p.nama, text: teks, title: judul, system, tab, notif: system && d.notif !== false, at: admin.firestore.Timestamp.now() });
+  return { id: ref.id };
+});
+exports.chatAmbil = onCall(async (req) => {
+  const p = await pengirimChat(req), d = req.data || {}, now = Date.now();
+  const sejak = Number(d.sejak) || 0;
+  let q = db.collection('hrdChat').orderBy('at', 'desc').limit(80);
+  if (sejak) q = db.collection('hrdChat').where('at', '>', admin.firestore.Timestamp.fromMillis(sejak)).orderBy('at', 'desc').limit(80);
+  const [snap, ps] = await Promise.all([q.get(), PRES().get()]);
+  const pesan = snap.docs.map((x) => { const v = x.data(); return { id: x.id, by: v.by, name: v.name, peran: v.peran || '', text: v.text, title: v.title || '', system: !!v.system, notif: !!v.notif, tab: v.tab || '', edited: v.editedAt ? v.editedAt.toMillis() : 0, at: v.at ? v.at.toMillis() : 0 }; }).reverse();
+  const semua = (ps.exists ? ps.data().u : null) || {}, aku = semua[p.uid] || {};
+  // perbarui status online & tanda baca milik pemanggil (paling sering tiap 20 detik, atau saat menandai dibaca)
+  const bacaSampai = Number(d.dibacaSampai) || 0, upd = {};
+  if (now - (aku.at || 0) > 20000 || d.online === false) upd.at = now;
+  if (d.online === false) upd.online = false; else if (aku.online === false) upd.online = true;
+  if (bacaSampai > (aku.lastRead || 0)) { upd.lastRead = bacaSampai; upd.readLog = (aku.readLog || []).concat([{ m: bacaSampai, s: now }]).slice(-60); }
+  const notifSampai = Number(d.notifDibacaSampai) || 0;
+  if (notifSampai > (aku.notifRead || 0)) { upd.notifRead = notifSampai; upd.notifLog = (aku.notifLog || []).concat([{ m: notifSampai, s: now }]).slice(-40); }
+  if (Object.keys(upd).length || aku.name !== p.namaTampil) {
+    const isi = Object.assign({}, aku, upd, { name: p.namaTampil, peran: p.nama, at: upd.at || aku.at || now });
+    await PRES().set({ u: { [p.uid]: isi } }, { merge: true }); semua[p.uid] = isi;
+  }
+  const orang = Object.keys(semua).map((uid) => { const v = semua[uid]; return { uid, name: v.name || '', peran: v.peran || '', at: v.at || 0, online: v.online !== false, lastRead: v.lastRead || 0, readLog: v.readLog || [], notifRead: v.notifRead || 0, notifLog: v.notifLog || [] }; });
+  return { pesan, orang, saya: p.uid, bolehSystem: p.peran === 'master' || p.peran === 'gm', waktu: now, rev: (ps.exists && ps.get('rev')) || 0 };
+});
+exports.chatEdit = onCall(async (req) => {
+  const p = await pengirimChat(req), d = req.data || {}, teks = String(d.teks || '').trim().slice(0, 2000);
+  if (!teks) throw new HttpsError('invalid-argument', 'Pesan kosong.');
+  const s = await db.doc('hrdChat/' + String(d.id || '')).get(); if (!s.exists) throw new HttpsError('not-found', 'Pesan sudah dihapus.');
+  if (s.get('by') !== p.uid || Date.now() - s.get('at').toMillis() > 600000) throw new HttpsError('permission-denied', 'Pesan hanya bisa diedit pengirimnya dalam 10 menit.');
+  await s.ref.update({ text: teks, editedAt: admin.firestore.Timestamp.now() });
+  await PRES().set({ rev: admin.firestore.FieldValue.increment(1) }, { merge: true }); return { ok: true };
+});
+exports.chatHapus = onCall(async (req) => {
+  const p = await pengirimChat(req), id = String((req.data && req.data.id) || '');
+  const s = await db.doc('hrdChat/' + id).get(); if (!s.exists) return { ok: true };
+  const sendiri = s.get('by') === p.uid && Date.now() - s.get('at').toMillis() < 120000;
+  if (!sendiri && p.peran !== 'master' && p.peran !== 'gm') throw new HttpsError('permission-denied', 'Pesan hanya bisa ditarik pengirimnya dalam 2 menit, atau dihapus Master/GM.');
+  await s.ref.delete();
+  await PRES().set({ rev: admin.firestore.FieldValue.increment(1) }, { merge: true }); return { ok: true };
+});
+
 // ---------------------------------------------------------------- baca foto lampiran (bukti cuti, SKD, foto absen, foto wajah)
 // Storage hanya mengizinkan pemilik membaca fotonya sendiri; HRD & atasan membacanya lewat sini, dengan cek otoritas.
 exports.bacaFoto = onCall(async (req) => {
