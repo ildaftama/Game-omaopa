@@ -214,5 +214,5 @@ window.ForecastShipping=(()=>{
   const cv=drawTable({title:'Pesanan Pabrik',accent:FACTORY_ACCENT,showTotal:false,colLabels:['Pabrik'],sections:[{rows:[...rows,{label:'Total',values:[f.total],total:null}]}]}),name=`Pesanan Pabrik ${d}.png`,blob=await toBlob(cv);
   if(viaShare){try{await navigator.share({files:[new File([blob],name,{type:'image/png'})],title:name});return;}catch(e){if(e.name==='AbortError')return;}}
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);}
- return {render,click,input,change,groups:GROUPS,exportProduction,exportFactory};
+ return {render,click,input,change,groups:GROUPS,exportProduction,exportFactory,drawTable};
 })();
