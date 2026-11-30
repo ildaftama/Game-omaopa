@@ -60,13 +60,15 @@ window.ForecastAddProd=(()=>{
   if(ready+LOAD>=LAST_USEFUL)return {...base,late:true};
   const T=F.transfers(c),tin=new Map();for(const t of T.trips||[])for(const x of t.items){const k=t.to+'|'+x.lab;tin.set(k,(tin.get(k)||0)+x.qty);}
   const r=rng(hash(d+'|'+(c.lastH??'')+'|'+Math.round(start*4))),common=Array.from({length:N},()=>Math.exp(COMMON*gauss(r)-COMMON*COMMON/2));
-  const hpp=window.ForecastProducts?.hpp?.()||[],carry=carryRates(d),byId=new Map(c.outlets.map(o=>[o.id,o]));
+  const hpp=window.ForecastProducts?.hpp?.()||[],carry=carryRates(d),byId=new Map(c.outlets.map(o=>[o.id,o])),tc=F.tfCfg?.();
   for(const route of Object.values(cf.routes)){
    let dem=0,stock=0;
    for(const id of route.ids){const o=byId.get(id);if(!o)continue;const arr=arrival(route,id,ready);
     for(const it of o.items){const u=UNIT.get(it.lab);if(!u||!it.demand||it.st==='baru'||it.st==='na')continue;
      dem+=it.demand;stock+=it.sell;
-     if(arr>=LAST_USEFUL||!(it.price>0))continue;
+     // Owner 2026-11-30: patokan = harga jual POLOS (tanpa topping) x margin per produk (Pengaturan > Operasional).
+     const plain=tc?tc.plainOf(it.lab):it.price,um=tc?tc.unitMargin(it.lab):0;
+     if(arr>=LAST_USEFUL||!(plain>0)||!(um>0))continue;
      const p=F.profile?.(id,it.lab,d);if(!p)continue;
      const cn=F.cum(p,now),ca=F.cum(p,arr),tf=tin.get(id+'|'+it.lab)||0,left=Math.max(0,it.left)+tf;
      // Owner: tambah produksi hanya bila PENJUALAN MELEBIHI ESTIMASI. Bukti dari laju hari ini: sudah habis,
@@ -78,7 +80,7 @@ window.ForecastAddProd=(()=>{
      mean/=N;if(mean<.5)continue;
      const cnt=new Array(mx+2).fill(0);for(let s=0;s<N;s++)cnt[un[s]]++;const ge=new Array(mx+2).fill(0);let acc=0;for(let n=mx+1;n>=0;n--){acc+=cnt[n]||0;ge[n]=acc/N;}
      const h=u[2].reduce((s,i)=>s+(hpp[i]||0),0)/u[2].length;
-     base.cands.push({id,lab:it.lab,fam:u[1],route:route.name,arr,un,ge,mean,mx,price:it.price,hpp:h,margin:it.price-h,carry:h*carry(u[1]),it,left,tf,soldOut:it.st==='habis'?it.at:it.st==='kurang'?it.at:null});
+     base.cands.push({id,lab:it.lab,fam:u[1],route:route.name,arr,un,ge,mean,mx,price:plain,hpp:h,margin:um,carry:h*carry(u[1]),it,left,tf,soldOut:it.st==='habis'?it.at:it.st==='kurang'?it.at:null});
     }}
    if(dem>0)base.pressure.push({route:route.name,dem,stock});
   }
@@ -142,7 +144,7 @@ window.ForecastAddProd=(()=>{
  function view(c,ids){
   const r=plan(c);last=r;const cf=r.cf;
   const timing=`Oven dipakai mulai <b>${hm(r.start)}</b>${r.start>r.now+.01?` (produksi pagi selesai ±${hm(cf.ovenFree)})`:''}, kue siap kirim <b>±${hm(r.ready)}</b>.`;
-  const foot=`<p class="wl-foot">Saran dihitung ulang tiap tarikan data (15 menit) dari laju jual hari ini per outlet × produk dan pola jam outlet itu sendiri. Hanya outlet × produk yang <b>penjualannya melebihi stok hari ini</b>: sudah habis, atau laju jual sejauh ini akan menghabiskan stok sebelum tutup (dinilai setelah minimal ±12% porsi harian lewat, jadi pagi-pagi saran belum muncul). Kekurangan = permintaan <b>setelah kue tiba</b> yang tidak tertutup sisa stok dan transfer yang disarankan (transfer dianggap jalan dulu karena lebih murah). Untung = (harga − HPP) × perkiraan laku − biaya sisa − ongkos kirim rute. Sisa Malmil dihitung waste; sisa produk lain dijual besok, biayanya HPP × porsi sisa kemarin yang biasanya akhirnya dibuang. Risiko memakai simulasi ${N} kemungkinan (penjualan sore bisa melambat atau naik bersamaan di semua outlet); saran hanya muncul bila peluang untung ≥ ${nf(cf.minProb)}%. Siklus ${String(cf.cycle).replace('.',',')} jam, maksimal ${nf(cf.cap)} angkatan; penuh-tidaknya oven tetap diputuskan forecaster. Ongkos & waktu tempuh per rute diatur di Pengaturan › Produk.</p>`;
+  const foot=`<p class="wl-foot">Saran dihitung ulang tiap tarikan data (15 menit) dari laju jual hari ini per outlet × produk dan pola jam outlet itu sendiri. Hanya outlet × produk yang <b>penjualannya melebihi stok hari ini</b>: sudah habis, atau laju jual sejauh ini akan menghabiskan stok sebelum tutup (dinilai setelah minimal ±12% porsi harian lewat, jadi pagi-pagi saran belum muncul). Kekurangan = permintaan <b>setelah kue tiba</b> yang tidak tertutup sisa stok dan transfer yang disarankan (transfer dianggap jalan dulu karena lebih murah). Untung = margin (persen dari harga jual polos tanpa topping, per produk) × perkiraan laku − biaya sisa − ongkos kirim rute. Sisa Malmil dihitung waste; sisa produk lain dijual besok, biayanya HPP × porsi sisa kemarin yang biasanya akhirnya dibuang. Risiko memakai simulasi ${N} kemungkinan (penjualan sore bisa melambat atau naik bersamaan di semua outlet); saran hanya muncul bila peluang untung ≥ ${nf(cf.minProb)}%. Siklus ${String(cf.cycle).replace('.',',')} jam, maksimal ${nf(cf.cap)} angkatan; penuh-tidaknya oven tetap diputuskan forecaster. Ongkos & waktu tempuh per rute diatur di Pengaturan › Produk.</p>`;
   const press=r.pressure?.length?`<div class="ap-press">${r.pressure.map(p=>{const d=p.stock>0?(p.dem/p.stock-1)*100:0;return `<span class="${d>5?'up':d<-5?'down':''}"><b>${esc(p.route)}</b> perkiraan laku ${nf(p.dem)} pcs vs stok ${nf(p.stock)} pcs <em>${d>=0?'+':''}${nf(d)}%</em></span>`;}).join('')}</div>`:'';
   if(r.late)return `<div class="st-empty"><b>Sudah terlalu sore untuk tambah produksi.</b><span>Produksi mulai ${hm(r.start)} baru siap ±${hm(r.ready)}; kue tidak sempat terjual sebelum tutup. ${timing}</span></div>${foot}`;
   const rows=(r.cands||[]).filter(x=>!ids||ids.has(x.id)).sort((a,b)=>b.mean*b.margin-a.mean*a.margin);
