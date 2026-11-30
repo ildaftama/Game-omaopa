@@ -106,7 +106,8 @@ window.ForecastAddProd=(()=>{
      dem+=it.demand;stk+=it.sell;
      // Stok Chiffon: 'stock' = kirim sekarang (perjalanan sendiri), 'stockp' = ikut mobil produksi (tanpa ongkir tambahan).
      // Owner 2026-11-30: Chiffon TIDAK ikut tambah produksi; kekurangannya hanya diberitahukan (ambil dari stok pabrik).
-     const srcs=CHIFFON.has(it.lab)?['stock']:(late?[]:['prod']);
+     // Owner 2026-11-30 (revisi): Chiffon kembali ikut sebagai kue tambahan biasa (angkatan Chiffon/Lite).
+     const srcs=late?[]:['prod'];
      for(const src of srcs){
      const arr=arrival(route,id,src==='stock'?readyStock:ready);
      // Patokan = harga jual POLOS (tanpa topping); margin dari Daftar harga & HPP (Pengaturan > Operasional).
@@ -278,7 +279,7 @@ window.ForecastAddProd=(()=>{
  // bagian sekunder (Chiffon, kekurangan per outlet, cara menghitung) dilipat.
  function view(c,ids){
   const r=plan(c);last=r;const cf=r.cf,S=window.ForecastStock;
-  const how=`<details class="tx-how"><summary>Cara menghitung</summary><p>Dihitung ulang tiap tarikan data (15 menit) dari laju jual hari ini per outlet × produk dan pola jam outlet itu sendiri. Hanya outlet × produk yang <b>penjualannya melebihi stok hari ini</b>. Kekurangan = permintaan <b>setelah kue tiba</b> yang tidak tertutup sisa stok dan transfer yang disarankan. Produksi mulai ±15 menit setelah tim produksi dikabari, dalam angkatan utuh sesuai Pengaturan; <b>batas paling lambat mengabari</b> = jam terakhir rencana yang sama masih lolos semua syarat. Chiffon tidak ikut (ambil dari stok pabrik). Untung pabrik = harga ke outlet − HPP pabrik untuk kue yang laku/terbuang − ongkir; untung outlet = (harga jual polos − harga ke outlet) × perkiraan laku − rugi kue sisa. Saran keluar bila total untung, peluang untung total <b>dan</b> outlet ≥ ${nf(cf.minProb)}%, dan perkiraan sisa ≤ ${nf(cf.maxLeft)}%. Saran yang sudah muncul dipertahankan kecuali kondisi jelas memburuk. Simulasi ${N} kemungkinan. Angka-angka diatur di Pengaturan › Operasional.</p></details>`;
+  const how=`<details class="tx-how"><summary>Cara menghitung</summary><p>Dihitung ulang tiap tarikan data (15 menit) dari laju jual hari ini per outlet × produk dan pola jam outlet itu sendiri. Hanya outlet × produk yang <b>penjualannya melebihi stok hari ini</b>. Kekurangan = permintaan <b>setelah kue tiba</b> yang tidak tertutup sisa stok dan transfer yang disarankan. Produksi mulai ±15 menit setelah tim produksi dikabari, dalam angkatan utuh sesuai Pengaturan; <b>batas paling lambat mengabari</b> = jam terakhir rencana yang sama masih lolos semua syarat. Untung pabrik = harga ke outlet − HPP pabrik untuk kue yang laku/terbuang − ongkir; untung outlet = (harga jual polos − harga ke outlet) × perkiraan laku − rugi kue sisa. Saran keluar bila total untung, peluang untung total <b>dan</b> outlet ≥ ${nf(cf.minProb)}%, dan perkiraan sisa ≤ ${nf(cf.maxLeft)}%. Saran yang sudah muncul dipertahankan kecuali kondisi jelas memburuk. Simulasi ${N} kemungkinan. Angka-angka diatur di Pengaturan › Operasional.</p></details>`;
   const sbox=chiffonNote(r,ids);
   const step=(lbl,t,on)=>`<li class="${on?'on':''}"><span>${lbl}</span><b>${t}</b></li>`;
   if(r.late)return `<section class="ap-hero no"><div class="ap-hero-main"><span class="ap-tag">Tambah produksi</span><h2>Sudah terlalu sore</h2><p>Produksi mulai ±${hm(r.start)} baru siap ±${hm(r.ready)}; kue tidak sempat terjual sebelum tutup 20.00.</p></div></section>${sbox}${how}`;
