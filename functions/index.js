@@ -711,26 +711,29 @@ exports.performaTim = onCall(async (req) => {
   if (lingkup.kosong) return { atasan: false };
   const ids = new Set(anggota.map((a) => a.uid)), nowJ = jamJkt(new Date()), nowMin = menitDari(nowJ);
   const mulai = new Date(dari + 'T00:00:00+07:00'), akhir = new Date(new Date(akhirBulan + 'T00:00:00+07:00').getTime() + 30 * 3600e3);
+  const lihatMundur = new Date(mulai.getTime() - 62 * 864e5);
   const [js, as, cs, ls] = await Promise.all([
     db.collection('jadwal').where('tanggal', '>=', dari).where('tanggal', '<=', akhirBulan).get(),
-    db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<', akhir).get(),
+    db.collection('attendance').where('createdAt', '>=', lihatMundur).where('createdAt', '<', akhir).get(),
     db.collection('cuti').where('status', '==', 'approved').get(),
     db.collection('lembur').where('tanggal', '>=', dari).where('tanggal', '<=', akhirBulan).get(),
   ]);
   const hrRefs = anggota.map((a) => db.doc('karyawanHR/' + a.uid)), hrDocs = hrRefs.length ? await db.getAll(...hrRefs) : [];
   const hrMap = {}; hrDocs.forEach((x) => { if (x.exists) hrMap[x.id] = x.data(); });
   // absen masuk pertama per orang per tanggal (backup yang ditolak tidak dihitung)
-  const masuk = {};
-  as.docs.map((x) => x.data()).filter((v) => ids.has(v.karyawanUid) && v.createdAt && v.type === 'masuk' && !(v.mode === 'backup' && v.backupStatus === 'ditolak'))
+  const masuk = {}, mulaiPakai = {};
+  as.forEach((x) => { const v = x.data(); if (!ids.has(v.karyawanUid) || !v.createdAt) return; const t = tanggalJkt(v.createdAt.toDate()); if (!mulaiPakai[v.karyawanUid] || t < mulaiPakai[v.karyawanUid]) mulaiPakai[v.karyawanUid] = t; });
+  as.docs.map((x) => x.data()).filter((v) => ids.has(v.karyawanUid) && v.createdAt && v.createdAt.toDate() >= mulai && v.type === 'masuk' && !(v.mode === 'backup' && v.backupStatus === 'ditolak'))
     .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis())
     .forEach((v) => { const t = v.createdAt.toDate(), k = v.karyawanUid + '_' + tanggalJkt(t); if (!masuk[k]) masuk[k] = { jam: jamJkt(t), backup: v.mode === 'backup' ? (v.backupStatus || 'menunggu') : '' }; });
   const per = {};
   anggota.forEach((a) => { per[a.uid] = { uid: a.uid, terjadwal: 0, hadir: 0, telat: 0, telatMenit: 0, tidak: 0, libur: 0, cutiHari: 0, tanpaJadwal: 0, lemburMenit: 0, lemburN: 0,
-    telatList: [], tidakList: [], cutiList: [], sp: [], denda: [], dendaTotal: 0, kpi: null, kpiRiwayat: [] }; });
+    telatList: [], tidakList: [], cutiList: [], sp: [], denda: [], dendaTotal: 0, kpi: null, kpiRiwayat: [], mulaiAbsen: mulaiPakai[a.uid] || '', belumDihitung: 0 }; });
   const adaJadwal = new Set();
   js.forEach((x) => { const v = x.data(), o = per[v.karyawanUid]; if (!o) return; const tgl = v.tanggal; adaJadwal.add(v.karyawanUid + '_' + tgl);
     if (v.libur === true) { if (v.cuti && v.cuti.label) { o.cutiHari++; o.cutiList.push({ tgl, label: v.cuti.label }); } else o.libur++; return; }
     if (tgl > hariIni) return;
+    if (!o.mulaiAbsen || tgl < o.mulaiAbsen) { o.belumDihitung++; return; }   // belum memakai absen web → belum dinilai
     const mm = menitDari(v.jamMulai), a = masuk[v.karyawanUid + '_' + tgl];
     if (a) { o.terjadwal++; o.hadir++;
       if (mm != null && a.backup !== 'menunggu') { let tl = menitDari(a.jam) - mm; if (tl < -720) tl += 1440; if (tl > 0) { o.telat++; o.telatMenit += tl; o.telatList.push({ tgl, jam: a.jam, mulai: v.jamMulai, m: tl }); } }
