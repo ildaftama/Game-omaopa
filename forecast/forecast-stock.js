@@ -167,7 +167,7 @@ window.ForecastStock=(()=>{
  const numIn=(v,d,lo,hi)=>{const x=Number(v);return v!==''&&v!=null&&Number.isFinite(x)&&x>=lo&&x<=hi?x:d;};
  function tfCfg(){
   const a=window.ForecastSettings?.get?.()?.products?.transfer||{},areas={};
-  for(const ar of areaList()){const r=a.areas?.[ar.key]||{};areas[ar.key]={base:numIn(r.base,10000,0,1e6),freeKm:numIn(r.freeKm,4,0,50),perKm:numIn(r.perKm,2500,0,1e5)};}
+  for(const ar of areaList()){if(ar.key==='Stand Alone')continue;const r=a.areas?.[ar.key]||{};areas[ar.key]={base:numIn(r.base,10000,0,1e6),freeKm:numIn(r.freeKm,4,0,50),perKm:numIn(r.perKm,2500,0,1e5)};}
   return {margin:numIn(a.margin,32,1,100)/100,minProb:numIn(a.minProb,70,50,99),areas};
  }
  const fee=(ar,k)=>Math.round(ar.base+ar.perKm*Math.max(0,k-ar.freeKm));
