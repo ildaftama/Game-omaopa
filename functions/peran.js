@@ -13,7 +13,7 @@ const IZIN = [
   ['catatDisiplin', 'Catat SP, denda, dan KPI'],
   ['kelolaPayroll', 'Kelola payroll'],
   ['pengaturan', 'Ubah pengaturan (lokasi, sumber jadwal, organisasi)'],
-  ['hapusAbsensi', 'Hapus data absensi (mis. masa uji coba)'],
+  ['hapusAbsensi', 'Hapus data absensi, cuti, lembur, payroll & laporan WFA (mis. masa uji coba)'],
 ];
 const SEMUA = IZIN.reduce((o, x) => { o[x[0]] = true; return o; }, {});
 const kosong = () => IZIN.reduce((o, x) => { o[x[0]] = false; return o; }, {});

@@ -583,7 +583,8 @@ async function saveJenisCutiList(list){
 
 async function submitCuti(data){
   if(!auth.currentUser) throw {message:'Belum login.'};
-  const { jenisCuti, tanggalMulai, tanggalSelesai, alasan, buktiPath } = data||{};
+  const { jenisCuti, tanggalMulai, tanggalSelesai, alasan, buktiPath, dokumenPaths } = data||{};
+  if(/sakit/i.test(jenisCuti||'') && !(dokumenPaths&&dokumenPaths.length)) throw {message:'Untuk izin sakit, lampirkan foto surat keterangan dokter (SKD).'};
   if(!jenisCuti) throw {message:'Pilih jenis cuti dulu.'};
   if(!buktiPath) throw {message:'Lampirkan foto persetujuan dari atasanmu.'};
   if(!tanggalMulai || !tanggalSelesai) throw {message:'Isi tanggal mulai & selesai.'};
@@ -593,7 +594,7 @@ async function submitCuti(data){
   try{ const kwSnap=await getDoc(doc(db,'karyawan',auth.currentUser.uid)); if(kwSnap.exists()) outlet=kwSnap.data().outlet||''; }catch(e){}
   await addDoc(collection(db,'cuti'), {
     karyawanUid: auth.currentUser.uid,
-    jenisCuti: jenisCuti, tanggalMulai: tanggalMulai, tanggalSelesai: tanggalSelesai, alasan:(alasan||'').trim(), buktiPath: buktiPath,
+    jenisCuti: jenisCuti, tanggalMulai: tanggalMulai, tanggalSelesai: tanggalSelesai, alasan:(alasan||'').trim(), buktiPath: buktiPath, dokumenPaths:(dokumenPaths||[]).slice(0,3),
     divisi: hr.divisi||'', subDivisi: hr.subDivisi||'', outlet: outlet,
     status:'pending', createdAt: serverTimestamp()
   });
@@ -604,7 +605,7 @@ async function listMyCuti(){
   try{
     const q=query(collection(db,'cuti'), where('karyawanUid','==',auth.currentUser.uid), orderBy('createdAt','desc'));
     const snap=await getDocs(q); const arr=[];
-    snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, jenisCuti:x.jenisCuti||'', buktiPath:x.buktiPath||'', tanggalMulai:x.tanggalMulai||'', tanggalSelesai:x.tanggalSelesai||'', alasan:x.alasan||'', status:x.status||'pending', catatanHRD:x.catatanHRD||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }); });
+    snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, jenisCuti:x.jenisCuti||'', buktiPath:x.buktiPath||'', dokumenPaths:x.dokumenPaths||[], tanggalMulai:x.tanggalMulai||'', tanggalSelesai:x.tanggalSelesai||'', alasan:x.alasan||'', status:x.status||'pending', catatanHRD:x.catatanHRD||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }); });
     return arr;
   }catch(e){ return []; }
 }
@@ -629,7 +630,7 @@ async function listCutiHRD(opts){
     for(const d of snap.docs){
       const x=d.data(); let nama='(tidak ditemukan)';
       try{ const kw=await getDoc(doc(db,'karyawan',x.karyawanUid)); if(kw.exists()) nama=kw.data().namaLengkap||nama; }catch(e){}
-      arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', namaKaryawan:nama, jenisCuti:x.jenisCuti||'', buktiPath:x.buktiPath||'', tanggalMulai:x.tanggalMulai||'', tanggalSelesai:x.tanggalSelesai||'', alasan:x.alasan||'', status:x.status||'pending', catatanHRD:x.catatanHRD||'', validatedByHRD:x.validatedByHRD===true, ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 });
+      arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', namaKaryawan:nama, jenisCuti:x.jenisCuti||'', buktiPath:x.buktiPath||'', dokumenPaths:x.dokumenPaths||[], tanggalMulai:x.tanggalMulai||'', tanggalSelesai:x.tanggalSelesai||'', alasan:x.alasan||'', status:x.status||'pending', catatanHRD:x.catatanHRD||'', validatedByHRD:x.validatedByHRD===true, ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 });
     }
     if(perStatus) return { items:arr, hasMore: mulaiKe+20<semuaDok.length, cursor: mulaiKe+20<semuaDok.length ? mulaiKe+20 : null };
     const lastDoc = snap.docs.length ? snap.docs[snap.docs.length-1] : null;
@@ -649,7 +650,7 @@ async function listCutiToApprove(){
     const snap=await getDocs(q); const arr=[];
     const kwSnap=await getDocs(collection(db,'karyawan')); const names={};
     kwSnap.forEach(d=>{ const x=d.data()||{}; names[d.id]=x.namaLengkap||''; });
-    snap.forEach(d=>{ const x=d.data(); if(x.status==='pending') arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', namaKaryawan:names[x.karyawanUid]||'', jenisCuti:x.jenisCuti||'', buktiPath:x.buktiPath||'', tanggalMulai:x.tanggalMulai||'', tanggalSelesai:x.tanggalSelesai||'', alasan:x.alasan||'' }); });
+    snap.forEach(d=>{ const x=d.data(); if(x.status==='pending') arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', namaKaryawan:names[x.karyawanUid]||'', jenisCuti:x.jenisCuti||'', buktiPath:x.buktiPath||'', dokumenPaths:x.dokumenPaths||[], tanggalMulai:x.tanggalMulai||'', tanggalSelesai:x.tanggalSelesai||'', alasan:x.alasan||'' }); });
     return arr;
   }catch(e){ return []; }
 }
@@ -752,6 +753,7 @@ async function hitungMenungguHRD(){
   ]);
   return { cuti, lembur, pendaftar:daftar, cutiBelumValidasi:cutiSetuju };
 }
+async function hapusData(jenis, data){ return panggil('hapusData', Object.assign({ jenis }, data||{})); }
 async function hapusAbsensi(data){ return panggil('hapusAbsensi', data); }
 async function uploadBuktiCuti(blob){
   if(!auth.currentUser) throw {message:'Belum login.'};
@@ -1371,7 +1373,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hitungMenungguHRD,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, hitungMenungguHRD,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,
