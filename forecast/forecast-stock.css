@@ -210,3 +210,5 @@
 .st-vs p b{margin-right:4px}
 .st-vs .yes{background:#eef7f2;color:#1c6b49}
 .st-vs .no{background:#fbf3ec;color:#8a4a17}
+
+.st-trip li div.st-vs{display:grid;grid-template-columns:1fr;gap:4px;justify-content:stretch}
