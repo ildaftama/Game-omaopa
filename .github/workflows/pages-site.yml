@@ -30,7 +30,7 @@ jobs:
       - name: Package website without public forecast datasets
         run: |
           mkdir .site-private
-          rsync -a --exclude='.git' --exclude='.github' --exclude='integration' --exclude='.site-private' --exclude='.pcs-temp' ./ .site-private/
+          rsync -a --exclude='.git' --exclude='.github' --exclude='integration' --exclude='functions' --exclude='firebase.json' --exclude='.firebaserc' --exclude='.site-private' --exclude='.pcs-temp' ./ .site-private/
           rm -f -- .site-private/forecast/outlets.js
           rm -f -- .site-private/forecast/insights.js
           rm -f -- .site-private/forecast/population.js

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#172b42">
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=9">
+<link rel="stylesheet" href="hris-theme.css?v=10">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -52,6 +52,12 @@
   .month-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 14px}
   .month-nav b{font-size:15px}
   .seg.block{display:flex;width:100%}
+  .cam-wrap{position:relative;width:100%;aspect-ratio:3/4;max-height:62vh;background:#0f1b2b;border-radius:16px;overflow:hidden}
+  .cam-wrap video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  .cam-oval{position:absolute;left:50%;top:44%;width:58%;height:62%;transform:translate(-50%,-50%);border:3px solid rgba(255,255,255,.85);border-radius:50%;box-shadow:0 0 0 999px rgba(15,27,43,.35);pointer-events:none}
+  .cam-status{position:absolute;left:0;right:0;bottom:0;padding:12px 14px;color:#fff;font-size:13.5px;font-weight:600;text-align:center;background:linear-gradient(transparent,rgba(0,0,0,.65))}
+  .cam-strip{display:flex;gap:8px;margin-top:10px}
+  .cam-strip img{width:56px;height:56px;object-fit:cover;border-radius:10px;transform:scaleX(-1)}
   .seg.block button{flex:1;justify-content:center}
 </style>
 </head>
@@ -70,7 +76,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=13"></script>
+<script type="module" src="core-hrd.js?v=14"></script>
 <script src="outlets-data.js"></script>
 <script>
 (function(){
@@ -298,19 +304,20 @@
       +(bebasLokasi()?'<div class="t-foot"><span class="t-date" style="opacity:.9">Absen bebas lokasi · selfie & lokasi GPS tetap dicatat</span></div><input type="checkbox" id="wfaMode" hidden>':'<div class="t-foot"><label class="switch"><input type="checkbox" id="wfaMode"><span class="track"></span>Kerja dari luar lokasi (WFA)</label></div>')
       +'<div class="t-date" id="wfaHint" hidden style="margin-top:8px">Absen masuk WFA: unggah tangkapan layar persetujuan atasan dari galeri. Absen keluar WFA tidak perlu foto.</div></div>'
       +'<input type="file" id="selfieInput" accept="image/*" capture="user" hidden><input type="file" id="wfaInput" accept="image/*" hidden>'
-      +'<div id="absenOut"></div>'
+      +'<div id="absenOut"></div><div id="wajahBanner"></div>'
       +'<div class="sec-title"><h3>Bulan ini</h3><span>'+BULAN[now.getMonth()]+' '+now.getFullYear()+'</span></div>'
       +'<div class="card"><div class="sum-list" id="ringkas">'+sk(4)+'</div></div>'
       +'<div class="card"><div class="card-head"><div><h3>Jadwal</h3><p>Diatur oleh atasanmu</p></div></div><div id="jadwal">'+sk(2)+'</div></div>'
       +'<div class="card"><div class="card-head"><div><h3>Pesan terbaru</h3></div><button class="btn ghost sm" id="allMsg">Lihat semua</button></div><div id="latestMsg">'+sk(1)+'</div></div>'
       +(tl?'<a class="card" href="'+esc(tl.href)+'" style="display:flex;align-items:center;gap:14px;color:inherit"><span class="e-ico" style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)">'+ico('users')+'</span><span class="grow"><b style="display:block">'+esc(tl.label)+'</b><span class="muted">'+esc(tl.desc)+'</span></span><span class="chev" style="color:var(--sub-2)">›</span></a>':'');
     document.getElementById('wfaMode').onchange=function(){ document.getElementById('wfaHint').hidden=!this.checked; };
-    document.getElementById('absenMasuk').onclick=function(){ pendingType='masuk'; document.getElementById(document.getElementById('wfaMode').checked?'wfaInput':'selfieInput').click(); };
-    document.getElementById('absenKeluar').onclick=function(){ pendingType='keluar'; if(document.getElementById('wfaMode').checked) doAbsen('keluar',null,true); else document.getElementById('selfieInput').click(); };
+    // absen biasa & bebas lokasi: kamera langsung + kedip, diperiksa server. WFA tetap memakai tangkapan layar izin atasan.
+    document.getElementById('absenMasuk').onclick=function(){ pendingType='masuk'; if(document.getElementById('wfaMode').checked) document.getElementById('wfaInput').click(); else absenServer('masuk'); };
+    document.getElementById('absenKeluar').onclick=function(){ pendingType='keluar'; if(document.getElementById('wfaMode').checked) doAbsen('keluar',null,true); else absenServer('keluar'); };
     document.getElementById('selfieInput').onchange=function(e){ var f=e.target.files&&e.target.files[0]; e.target.value=''; if(f&&pendingType) doAbsen(pendingType,f,false); };
     document.getElementById('wfaInput').onchange=function(e){ var f=e.target.files&&e.target.files[0]; e.target.value=''; if(f&&pendingType) doAbsen(pendingType,f,true); };
     document.getElementById('allMsg').onclick=openInbox;
-    refreshToday(); loadJadwal(); drawLatestMsg(); drawRingkas();
+    refreshToday(); loadJadwal(); drawLatestMsg(); drawRingkas(); muatStatusWajah();
   }
   async function drawRingkas(){
     var ym=ymd(new Date()).slice(0,7), b=await bulanData(ym), box=document.getElementById('ringkas'); if(!box) return;
@@ -403,6 +410,133 @@
       }
     }catch(e){ out.innerHTML='<div class="alert bad">'+esc(errMsg(e,'Absen gagal, coba lagi.'))+'</div>'; }
     bm.disabled=false; bk.disabled=false; busy=false; cache.bulan={}; refreshToday(); drawRingkas();
+  }
+
+  // ---------------------------------------------------------------- kamera langsung + deteksi kedip
+  // Foto absen diambil dari kamera depan (bukan galeri). Untuk absen, foto diambil otomatis setelah karyawan berkedip,
+  // supaya tidak bisa diakali dengan foto/layar HP lain. Pencocokan wajah & cek lokasi dilakukan di server.
+  var landmarkerPromise=null;
+  function loadLandmarker(){
+    if(!landmarkerPromise){
+      landmarkerPromise=import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm').then(function(vision){
+        return vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm').then(function(fs){
+          return vision.FaceLandmarker.createFromOptions(fs,{ baseOptions:{ modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task' }, outputFaceBlendshapes:true, runningMode:'VIDEO', numFaces:2 });
+        });
+      }).catch(function(e){ landmarkerPromise=null; throw e; });
+    }
+    return landmarkerPromise;
+  }
+  function jepret(video){
+    var w=Math.min(640, video.videoWidth||640), h=Math.round(w*(video.videoHeight||480)/(video.videoWidth||640));
+    var c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(video,0,0,w,h);
+    return c.toDataURL('image/jpeg',0.82);
+  }
+  // o: { judul, sub, jumlah (1 atau 3), kedip (true/false), petunjuk: [teks per foto] } → Promise<{ fotos:[dataURL], kedip:bool } | null>
+  function bukaKamera(o){
+    return new Promise(function(resolve){
+      var d=openDialog({ title:o.judul, sub:o.sub||'',
+        body:'<div class="cam-wrap"><video id="camV" autoplay playsinline muted></video><div class="cam-oval"></div><div class="cam-status" id="camS">Membuka kamera…</div></div>'
+          +'<div class="cam-strip" id="camStrip"></div><div class="alert bad" id="camErr"></div>',
+        foot:'<span class="spacer"></span><button class="btn" data-no>Batal</button><button class="btn primary" id="camBtn" disabled>'+(o.kedip?'Menunggu kedipan…':'Ambil foto')+'</button>' });
+      var video=d.q('#camV'), st=d.q('#camS'), btn=d.q('#camBtn'), stream=null, selesai=false, fotos=[], lm=null, raf=0, fase='buka', adaKedip=false, manual=!o.kedip;
+      var jaga=setInterval(function(){ if(!document.body.contains(video)){ tutup(null); } },500);   // dialog ditutup lewat Esc
+      function tutup(hasil){ if(selesai) return; selesai=true; clearInterval(jaga); cancelAnimationFrame(raf); if(stream) stream.getTracks().forEach(function(t){ t.stop(); }); d.close(); resolve(hasil); }
+      d.q('[data-no]').onclick=function(){ tutup(null); };
+      d.el.addEventListener('mousedown',function(e){ if(e.target===d.el) tutup(null); });
+      var xBtn=d.q('[data-x]'); if(xBtn) xBtn.onclick=function(){ tutup(null); };
+      function petunjuk(){ return (o.petunjuk&&o.petunjuk[fotos.length])||''; }
+      function ambil(){ fotos.push(jepret(video)); d.q('#camStrip').innerHTML=fotos.map(function(f){ return '<img src="'+f+'" alt="">'; }).join('');
+        if(fotos.length>=(o.jumlah||1)) tutup({ fotos:fotos, kedip:adaKedip }); else { st.textContent='Foto '+(fotos.length+1)+' dari '+o.jumlah+'. '+petunjuk(); fase='buka'; } }
+      btn.onclick=function(){ if(manual) ambil(); };
+      if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ d.q('#camErr').textContent='Browser ini tidak bisa membuka kamera. Pakai Chrome atau Safari terbaru.'; return; }
+      navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user', width:{ ideal:640 }, height:{ ideal:480 } }, audio:false }).then(function(s){
+        if(selesai){ s.getTracks().forEach(function(t){ t.stop(); }); return; }
+        stream=s; video.srcObject=s;
+        video.onloadeddata=function(){
+          if(manual){ btn.disabled=false; st.textContent=(o.jumlah>1?'Foto 1 dari '+o.jumlah+'. ':'')+(petunjuk()||'Posisikan wajah di dalam oval, lalu ambil foto.'); return; }
+          st.textContent='Menyiapkan pendeteksi wajah…';
+          loadLandmarker().then(function(m){ lm=m; st.textContent='Lihat ke kamera, lalu kedipkan mata.'; loop(); })
+            .catch(function(){ manual=true; btn.disabled=false; btn.textContent='Ambil foto'; st.textContent='Pendeteksi kedip tidak termuat. Ambil foto biasa saja.'; });
+        };
+      }).catch(function(e){ d.q('#camErr').textContent='Kamera tidak bisa dibuka: '+(e&&e.name==='NotAllowedError'?'izin kamera ditolak. Izinkan akses kamera untuk situs ini di pengaturan browser.':(e&&e.message||'coba lagi.')); });
+      function loop(){
+        if(selesai) return;
+        try{
+          var r=lm.detectForVideo(video, performance.now()), n=(r.faceBlendshapes||[]).length;
+          if(n===0){ st.textContent='Wajah belum terlihat. Posisikan wajah di dalam oval.'; }
+          else if(n>1){ st.textContent='Terlihat lebih dari satu wajah. Pastikan hanya kamu yang di depan kamera.'; }
+          else{
+            var b={}; r.faceBlendshapes[0].categories.forEach(function(c){ b[c.categoryName]=c.score; });
+            var tutupMata=Math.max(b.eyeBlinkLeft||0,b.eyeBlinkRight||0);
+            if(fase==='buka' && tutupMata<0.25){ fase='siap'; st.textContent='Bagus. Sekarang kedipkan mata.'; }
+            else if(fase==='siap' && tutupMata>0.55){ fase='kedip'; }
+            else if(fase==='kedip' && tutupMata<0.25){ adaKedip=true; st.textContent='Kedipan terdeteksi ✓'; setTimeout(function(){ if(!selesai) ambil(); },250); fase='tunggu'; }
+          }
+        }catch(e){}
+        raf=requestAnimationFrame(loop);
+      }
+    });
+  }
+  function dataUrlKeBase64(u){ return String(u).split(',')[1]||''; }
+
+  // ---------------------------------------------------------------- status & pendaftaran wajah
+  var statusWajah=null;
+  async function muatStatusWajah(){ try{ statusWajah=await O.statusWajahSaya(); }catch(e){ statusWajah={ status:'tidak_tersedia' }; } gambarBannerWajah(); return statusWajah; }
+  function gambarBannerWajah(){
+    var box=document.getElementById('wajahBanner'); if(!box||!statusWajah) return;
+    var s=statusWajah.status;
+    if(s==='disetujui'||s==='tidak_tersedia'){ box.innerHTML=''; return; }
+    var teks = s==='menunggu' ? '<b>Wajahmu sedang diperiksa HRD.</b> Sementara itu absen tetap bisa dipakai.'
+      : s==='ditolak' ? '<b>Pendaftaran wajah ditolak HRD.</b> '+esc(statusWajah.catatan||'Silakan daftar ulang.')
+      : '<b>Daftarkan wajahmu.</b> Absen akan dicocokkan dengan wajahmu supaya tidak bisa diwakilkan.';
+    box.innerHTML='<div class="alert '+(s==='ditolak'?'bad':s==='menunggu'?'info':'warn')+'" style="margin:14px 0 0;align-items:center"><div style="flex:1">'+teks+'</div>'+(s==='menunggu'?'':'<button class="btn sm primary" id="wajahDaftar">Daftar wajah</button>')+'</div>';
+    var b=document.getElementById('wajahDaftar'); if(b) b.onclick=daftarWajahFlow;
+  }
+  async function daftarWajahFlow(){
+    var ok=await new Promise(function(res){
+      var d=openDialog({ title:'Daftar wajah', sub:'Dipakai hanya untuk mencocokkan wajah saat absen.',
+        body:'<ul class="hapus-list" style="margin-top:0"><li>Ambil <b>3 foto</b> wajahmu dari kamera depan, di tempat yang terang.</li><li>Lepas masker dan kacamata hitam. Hijab dan kacamata biasa boleh.</li><li>HRD akan memeriksa foto sebelum dipakai.</li></ul>'
+          +'<label class="check-row"><input type="checkbox" id="wjSetuju"> Saya setuju data wajah saya disimpan dan dipakai Oma Opa Cakery untuk verifikasi absensi.</label>',
+        foot:'<span class="spacer"></span><button class="btn" data-no>Nanti</button><button class="btn primary" id="wjLanjut" disabled>Mulai ambil foto</button>' });
+      d.q('#wjSetuju').onchange=function(){ d.q('#wjLanjut').disabled=!this.checked; };
+      d.q('[data-no]').onclick=function(){ d.close(); res(false); }; d.q('#wjLanjut').onclick=function(){ d.close(); res(true); };
+    });
+    if(!ok) return;
+    var h=await bukaKamera({ judul:'Daftar wajah', sub:'3 foto, tanpa masker', jumlah:3, kedip:false, petunjuk:['Lihat lurus ke kamera.','Miringkan wajah sedikit ke kiri.','Miringkan wajah sedikit ke kanan.'] });
+    if(!h) return;
+    toast('Memeriksa foto wajah…');
+    try{ await O.daftarWajah(h.fotos.map(dataUrlKeBase64), true); toast('Wajah terkirim. Menunggu pemeriksaan HRD.'); await muatStatusWajah(); }
+    catch(e){ toast(errMsg(e,'Pendaftaran wajah gagal.'),true); }
+  }
+
+  // ---------------------------------------------------------------- absen lewat server (wajah + lokasi diperiksa di server)
+  async function absenServer(type){
+    if(busy) return; busy=true;
+    var bm=document.getElementById('absenMasuk'), bk=document.getElementById('absenKeluar'), out=document.getElementById('absenOut');
+    function step(t){ out.innerHTML='<div class="alert info">'+esc(t)+'</div>'; }
+    bm.disabled=true; bk.disabled=true;
+    try{
+      var h=await bukaKamera({ judul:'Absen '+type, sub:'Lihat ke kamera dan kedipkan mata', jumlah:1, kedip:true });
+      if(!h){ out.innerHTML=''; return; }
+      step('Mengambil lokasi GPS…'); var g=null; try{ g=await getGPS(); }catch(e){}
+      var data={ type:type, foto:dataUrlKeBase64(h.fotos[0]), kedip:h.kedip, lat:g?g.lat:null, lng:g?g.lng:null, akurasi:g?g.akurasi:null };
+      step('Mencocokkan wajah & lokasi…');
+      var r=await O.absenWajah(data);
+      if(!r.ok && r.alasan==='wajah_tidak_cocok'){
+        out.innerHTML='<div class="alert bad"><div><b>Wajah belum cocok</b> (kemiripan '+esc(r.skor)+'%). Coba lagi di tempat yang lebih terang dan lihat lurus ke kamera. Kalau tetap gagal, kirim untuk dicek HRD.</div></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="abUlang">Coba lagi</button><button class="btn sm quiet" id="abKirim">Kirim untuk dicek HRD</button></div>';
+        document.getElementById('abUlang').onclick=function(){ busy=false; absenServer(type); };
+        document.getElementById('abKirim').onclick=async function(){ this.disabled=true; step('Mengirim…'); try{ data.kirimUntukDicek=true; var r2=await O.absenWajah(data); hasilOk(r2,true); }catch(e){ out.innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; } };
+        return;
+      }
+      if(!r.ok && r.alasan==='di_luar_radius'){ out.innerHTML='<div class="alert bad">Kamu sekitar <b>'+esc(r.jarak>=1000?(r.jarak/1000).toFixed(1)+' km':r.jarak+' m')+'</b> dari '+esc(r.outlet)+' (maksimal '+esc(r.maks)+' m). Pastikan kamu sudah di lokasi, lalu coba lagi.</div>'; return; }
+      hasilOk(r,false);
+    }catch(e){ out.innerHTML='<div class="alert bad">'+esc(errMsg(e,'Absen gagal, coba lagi.'))+'</div>'; }
+    finally{ bm.disabled=false; bk.disabled=false; busy=false; }
+    function hasilOk(r,dicek){
+      var w=r.wajah||{}, ket=w.status==='cocok'?' · wajah cocok '+w.skor+'%':w.status==='tidak_cocok'?' · dikirim untuk dicek HRD':w.status==='belum_terdaftar'?' · wajah belum terdaftar':'';
+      out.innerHTML='<div class="alert '+(dicek?'warn':'ok')+'">Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat pukul '+esc(r.jam)+(r.bebas?(' · '+esc(r.outlet)):(r.jarak!=null?' · '+r.jarak+' m dari '+esc(r.outlet):''))+ket+'.</div>';
+      toast('Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat.'); cache.bulan={}; refreshToday(); drawRingkas();
+    }
   }
 
   // ---------------------------------------------------------------- Kehadiran

@@ -5,6 +5,7 @@
 //  (butuh window.OmaOpa buat cek peran isHRD/isStaff/dst yang udah didefinisikan di sana)
 // ============================================================
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-functions.js";
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, signOut as fbSignOut
 } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
@@ -33,6 +34,11 @@ const app = getApps().find(a=>a.name===AUTH_SCOPE) || (AUTH_SCOPE==='[DEFAULT]' 
 const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
+const fungsi = getFunctions(app, 'asia-southeast2');   // fungsi server HRIS (functions/index.js)
+async function panggil(nama, data){
+  try{ const r=await httpsCallable(fungsi, nama, { timeout:70000 })(data||{}); return r.data; }
+  catch(e){ const m=String((e&&e.message)||'').trim(); const umum=!m || !/\s/.test(m) || /^[A-Z _]+$/.test(m); throw { code:e&&e.code, message: umum ? 'Server absen belum siap atau sedang sibuk. Coba lagi sebentar lagi.' : m }; }
+}
 const KARYAWAN_DOMAIN = '@karyawan.omaopa.fun'; // domain khusus karyawan, sengaja terpisah dari akun member
 const STAFF_PHONE_DOMAIN = '@phone.omaopa.fun'; // domain akun staff/member lama (dipakai HRD/Master login, BUKAN buat karyawan)
 
@@ -283,6 +289,14 @@ function absenBebasLokasi(profile, hr){
   return lvl==='gm' || lvl==='manajer' || (lvl==='spv' && !(profile&&profile.outlet));
 }
 
+// ---- verifikasi wajah (lewat fungsi server) ----
+async function daftarWajah(fotos, setuju){ return panggil('daftarWajah', { fotos, setuju:!!setuju }); }
+async function statusWajahSaya(){ try{ return await panggil('statusWajahSaya'); }catch(e){ return { status:'tidak_tersedia', error:e.message }; } }
+async function absenWajah(data){ return panggil('absenWajah', data); }
+async function daftarWajahHRD(status, tanpaFoto){ return panggil('daftarWajahHRD', { status:status||'menunggu', tanpaFoto:!!tanpaFoto }); }
+async function putuskanWajah(uid, setuju, catatan){ return panggil('putuskanWajah', { uid, setuju:!!setuju, catatan:catatan||'' }); }
+async function hapusWajah(uid){ return panggil('hapusWajah', { uid }); }
+
 // ---- sumber sheet jadwal (dibaca Apps Script "Sinkron Karyawan HRIS") ----
 async function getJadwalSumber(){
   try{ const s=await getDoc(doc(db,'settings','jadwalSumber')); const x=s.exists()?s.data():{};
@@ -343,7 +357,7 @@ async function listAbsensiHari(tanggal){
     getDocs(query(collection(db,'attendance'), where('createdAt','>=',start), where('createdAt','<=',end))),
     getDocs(query(collection(db,'jadwal'), where('tanggal','==',tanggal))).catch(()=>({docs:[]}))
   ]);
-  const absen=aSnap.docs.map(d=>{ const x=d.data(); return { id:d.id, karyawanUid:x.karyawanUid||'', outlet:x.outlet||'', type:x.type||'', mode:x.mode||'normal',
+  const absen=aSnap.docs.map(d=>{ const x=d.data(); return { id:d.id, wajah:x.wajah||null, kedip:x.kedip===true, diverifikasiServer:x.diverifikasiServer===true, karyawanUid:x.karyawanUid||'', outlet:x.outlet||'', type:x.type||'', mode:x.mode||'normal',
     jarak:(typeof x.jarak==='number'?x.jarak:null), faceCheckFailed:x.faceCheckFailed===true, photoPath:x.photoPath||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }; });
   const jadwal=jSnap.docs.map(d=>{ const x=d.data(); return { karyawanUid:x.karyawanUid||'', jamMulai:x.jamMulai||'', jamSelesai:x.jamSelesai||'', outlet:x.outlet||'', divisi:x.divisi||'', libur:x.libur===true, keterangan:x.keterangan||'', tugas:x.tugas||'' }; });
   return { absen, jadwal };
@@ -1290,7 +1304,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,
