@@ -569,7 +569,7 @@
       var zi=d.q('.zoomable'); if(zi) zi.onclick=function(e){ var w=d.q('.zoom-wrap'), on=!w.classList.contains('zoom'), r=zi.getBoundingClientRect(), fx=(e.clientX-r.left)/r.width, fy=(e.clientY-r.top)/r.height; w.classList.toggle('zoom',on); if(on) requestAnimationFrame(function(){ w.scrollLeft=fx*w.scrollWidth-w.clientWidth/2; w.scrollTop=fy*w.scrollHeight-w.clientHeight/2; }); }; }; }); }
   async function renderTimku(body){
     body.innerHTML='<div class="kpis" id="tmK">'+kpi('Anggota tim','–','')+kpi('Menunggu keputusan','–','')+'</div>'
-      +'<div class="card drill-card"><div class="card-head"><div><h3>Perlu keputusanmu</h3><p>Cuti & lembur tim yang menunggu persetujuan.</p></div></div><div id="tmPutus">'+sk(2)+'</div></div>'
+      +'<div class="card drill-card"><div class="card-head"><div><h3>Perlu keputusanmu</h3><p>Cuti, lembur & absen backup tim yang menunggu persetujuan.</p></div></div><div id="tmPutus">'+sk(2)+'</div></div>'
       +'<div class="card drill-card"><div class="card-head"><div><h3>Hari ini</h3><p>Kehadiran tim menurut jadwal.</p></div></div><div id="tmHari">'+sk(2)+'</div></div>'
       +'<div class="card drill-card"><div class="card-head"><div><h3>Anggota tim</h3><p id="tmCakupan"></p></div></div><div id="tmAnggota">'+sk(2)+'</div></div>';
     var r; try{ r=await O.timSaya(); }catch(e){ document.getElementById('tmPutus').innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
@@ -586,7 +586,7 @@
       else if(j&&j.libur) libur.push(p);
       else if(j&&j.jamMulai&&nowMin>menitOf(j.jamMulai)) belum.push(p); });
     var bk=r.backup||[], menunggu=r.cuti.length+r.lembur.length+bk.length;
-    document.getElementById('tmK').innerHTML=kpi('Anggota tim',r.anggota.length,'orang','info')+kpi('Menunggu keputusan',menunggu,'cuti & lembur',menunggu?'warn':'ok')
+    document.getElementById('tmK').innerHTML=kpi('Anggota tim',r.anggota.length,'orang','info')+kpi('Menunggu keputusan',menunggu,'cuti, lembur & backup',menunggu?'warn':'ok')
       +kpi('Hadir hari ini',hadir.length,telat.length?telat.length+' terlambat':'tepat waktu semua',telat.length?'warn':'ok')+kpi('Belum absen',belum.length,'sudah lewat jam mulai',belum.length?'bad':'');
     var l=r.lingkup||{}; document.getElementById('tmCakupan').textContent=l.semua?'Semua karyawan':[(l.divisi||[]).length?'Divisi: '+l.divisi.join(', '):'',(l.outlet||[]).length?'Outlet: '+l.outlet.join(', '):'',l.divSub?'Sub-divisi '+l.divSub.filter(Boolean).join(' · '):''].filter(Boolean).join(' · ')||'—';
     // perlu keputusan
@@ -602,7 +602,7 @@
       if(!setuju){ cat=window.prompt('Alasan penolakan (dikirim ke karyawan):',''); if(cat===null) return; }
       busy=true; b.disabled=true; try{ await O.putuskanTim(v[0],v[1],setuju,cat); toast(v[0]==='backup'?(setuju?'Absen backup di-ACC — terhitung masuk.':'Absen backup ditolak.'):(v[0]==='cuti'?'Cuti':'Lembur')+(setuju?' disetujui — tinggal divalidasi HRD.':' ditolak.')); busy=false; renderTimku(body); hitungTimku(); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; }); }
     mountDrill(document.getElementById('tmPutus'),{ title:'Perlu keputusan',
-      html:function(){ return menunggu?'<div class="sum-list">'+(bk.length?sumRow('backup',bk.length,'Absen backup perlu ACC','belum terhitung masuk sebelum di-ACC','warn'):'')+(r.cuti.length?sumRow('cuti',r.cuti.length,'Pengajuan cuti','lengkap dengan foto persetujuan & dokumen','warn'):'')+(r.lembur.length?sumRow('lembur',r.lembur.length,'Lembur','tercatat otomatis dari absen keluar','warn'):'')+'</div>':empty('leaf','Tidak ada yang menunggu','Pengajuan cuti dan lembur timmu sudah diputuskan semua.'); },
+      html:function(){ return menunggu?'<div class="sum-list">'+(bk.length?sumRow('backup',bk.length,'Absen backup perlu ACC','belum terhitung masuk sebelum di-ACC','warn'):'')+(r.cuti.length?sumRow('cuti',r.cuti.length,'Pengajuan cuti','lengkap dengan foto persetujuan & dokumen','warn'):'')+(r.lembur.length?sumRow('lembur',r.lembur.length,'Lembur','tercatat otomatis dari absen keluar','warn'):'')+'</div>':empty('leaf','Tidak ada yang menunggu','Cuti, lembur, dan absen backup timmu sudah diputuskan semua.'); },
       bind:function(el,push){ bindSums(el,{ backup:function(){ push({ title:'Absen backup', html:function(){ return bk.map(rowBackup).join(''); }, bind:pasangPutus }); }, cuti:function(){ push({ title:'Pengajuan cuti', html:function(){ return r.cuti.map(rowCuti).join(''); }, bind:pasangPutus }); }, lembur:function(){ push({ title:'Lembur', html:function(){ return r.lembur.map(rowLembur).join(''); }, bind:pasangPutus }); } }); } });
     // hari ini
     function daftarOrang(list, ket){ return list.map(function(p){ return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(p.a.nama)+'</div><div class="sub">'+esc(p.a.outlet||p.a.divisi||'-')+(ket?' · '+ket(p):'')+'</div></div></div>'; }).join('')||empty('check','Tidak ada','—'); }
