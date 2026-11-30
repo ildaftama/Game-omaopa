@@ -517,15 +517,17 @@
   function pohonSebaran(aktif){
     var outlet=[], pabrik=[], lain={};
     aktif.forEach(function(k){ var d=divOf(k);
-      if(d==='Outlet Operations'||(!d&&k.strukturalLevel==='kepalaOutlet')) outlet.push(k);
+      if(d==='Outlet Operations'||d==='Business Development'||(!d&&k.strukturalLevel==='kepalaOutlet')) outlet.push(k);   // Business Development bagian dari Outlet (pemilik 30 Nov)
       else if(d==='Production'||d==='Logistics'||d==='Operasional Pabrik') pabrik.push(k);
       else (lain[d||'Tanpa divisi']=lain[d||'Tanpa divisi']||[]).push(k); });
     // Outlet
     var oMan=outlet.filter(manajemen), oSisa=outlet.filter(function(k){ return !manajemen(k); });
     var oAdmin=oSisa.filter(function(k){ return /admin outlet/i.test(subOf(k)); }), oCS=oSisa.filter(function(k){ return /admin cs|^cs$|customer service/i.test(subOf(k)); });
-    var oKasir=oSisa.filter(function(k){ return oAdmin.indexOf(k)<0 && oCS.indexOf(k)<0; });
+    var oBD=oSisa.filter(function(k){ return divOf(k)==='Business Development'; });
+    oAdmin=oAdmin.filter(function(k){ return oBD.indexOf(k)<0; }); oCS=oCS.filter(function(k){ return oBD.indexOf(k)<0; });
+    var oKasir=oSisa.filter(function(k){ return oAdmin.indexOf(k)<0 && oCS.indexOf(k)<0 && oBD.indexOf(k)<0; });
     var anakOutlet=[ simpul('Manajemen', oMan, kelompok(oMan, function(k){ return k.strukturalLevel==='manajer'?'Manajer':k.strukturalLevel==='spv'?'Supervisor (SPV)':'Manajemen lain'; }, ['Manajer','Supervisor (SPV)']), 'manajer & SPV'),
-      simpul('Admin', oAdmin, null, 'admin outlet'), simpul('CS', oCS, null, 'customer service') ]
+      simpul('Admin', oAdmin, null, 'admin outlet'), simpul('CS', oCS, null, 'customer service'), simpul('Business Development', oBD, kelompok(oBD, function(k){ return subOf(k)||posOf(k)||'Lainnya'; })) ]
       .concat(kelompok(oKasir, function(k){ return AREA_DARI_SUB[subOf(k)]||'Area lain'; }, ['Area 1 · Jogja','Area 2 · Solo','Area 3 · Semarang'], function(area, items){ return kelompok(items, function(k){ return k.outlet||'Outlet belum diatur'; }); }))
       .filter(function(n){ return n.items.length; });
     // Pabrik

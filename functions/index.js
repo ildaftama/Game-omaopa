@@ -395,6 +395,7 @@ exports.hapusData = onCall(async (req) => {
 // Cakupan tim bisa diatur per atasan (karyawan.cakupan = { divisi:[…], outlet:[…] }). Bila kosong, aturan bawaan:
 // GM = semua; Kepala Outlet = outletnya; Manajer = divisinya (manajer pabrik: Production + Logistics + Operasional Pabrik); SPV = divisi & sub-divisinya.
 const DIVISI_PABRIK = ['Production', 'Logistics', 'Operasional Pabrik'];
+const DIVISI_OUTLET = ['Outlet Operations', 'Business Development'];   // Business Development termasuk Outlet (pemilik 30 Nov)
 function lingkupDari(kw, hr) {
   const lvl = (hr && hr.strukturalLevel) || kw.strukturalLevel || 'staff';
   const c = kw.cakupan || {}, div = (c.divisi || []).filter(Boolean), out = (c.outlet || []).filter(Boolean);
@@ -402,7 +403,7 @@ function lingkupDari(kw, hr) {
   if (lvl === 'gm') return { lvl, semua: true };
   if (div.length || out.length) return { lvl, divisi: div, outlet: out };
   if (lvl === 'kepalaOutlet') return { lvl, divisi: [], outlet: kw.outlet ? [kw.outlet] : [] };
-  if (lvl === 'manajer') return { lvl, divisi: DIVISI_PABRIK.includes(myDiv) ? DIVISI_PABRIK.slice() : (myDiv ? [myDiv] : []), outlet: [] };
+  if (lvl === 'manajer') return { lvl, divisi: DIVISI_PABRIK.includes(myDiv) ? DIVISI_PABRIK.slice() : DIVISI_OUTLET.includes(myDiv) ? DIVISI_OUTLET.slice() : (myDiv ? [myDiv] : []), outlet: [] };
   if (lvl === 'spv') return { lvl, divisi: myDiv ? [myDiv] : [], outlet: [], spv: true };   // SPV memimpin divisinya; HRD bisa mempersempit lewat cakupan (mis. per area)
   return { lvl, kosong: true };
 }
