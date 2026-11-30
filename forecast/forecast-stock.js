@@ -164,11 +164,14 @@ window.ForecastStock=(()=>{
  // bila perkiraan untung bersih > 0 dan peluang untung >= ambang (bawaan 70%). Ketidakpastian sama
  // seperti saran tambah produksi: guncangan harian bersama +-14% + simpangan outlet x produk + Poisson.
  const TF_N=300,TF_SIG=[.14,.24,.75,.42,.27,.5,.3];
+ // Margin per kelompok produk (owner 2026-11-30): Ogura 47% (margin tertinggi), lainnya 32%.
+ const MARGIN_KEYS=['ogura','malmil','mini','chiffon','lite','roti','layer'],MARGIN_DEF={ogura:47};
  const numIn=(v,d,lo,hi)=>{const x=Number(v);return v!==''&&v!=null&&Number.isFinite(x)&&x>=lo&&x<=hi?x:d;};
  function tfCfg(){
   const a=window.ForecastSettings?.get?.()?.products?.transfer||{},areas={};
   for(const ar of areaList()){if(ar.key==='Stand Alone')continue;const r=a.areas?.[ar.key]||{};areas[ar.key]={base:numIn(r.base,10000,0,1e6),freeKm:numIn(r.freeKm,4,0,50),perKm:numIn(r.perKm,2500,0,1e5)};}
-  return {margin:numIn(a.margin,32,1,100)/100,minProb:numIn(a.minProb,70,50,99),areas};
+  const margins={};for(const k of MARGIN_KEYS)margins[k]=numIn(a.margins?.[k],MARGIN_DEF[k]??numIn(a.margin,32,1,100),1,100)/100;
+  return {margins,marginOf:lab=>margins[MARGIN_KEYS[FAM[lab]]]??.32,minProb:numIn(a.minProb,70,50,99),areas,FAMS};
  }
  const fee=(ar,k)=>Math.round(ar.base+ar.perKm*Math.max(0,k-ar.freeKm));
  function tfRng(seed){let a=seed>>>0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -201,7 +204,7 @@ window.ForecastStock=(()=>{
       const items=[],prof=new Float64Array(TF_N).fill(-cost);let ev=-cost;
       for(let lab=0;lab<LABELS.length;lab++){const rv=S.get(to+'|'+lab),gv=S.get(from+'|'+lab);if(!rv||!gv)continue;const avail=gv.left-gv.out;if(avail<1)continue;
        const u0=sold(rv,arr,999);let mu=0;for(let s=0;s<TF_N;s++)mu+=u0[s];if(mu/TF_N<.3)continue;
-       const m=cf.margin*(rv.x.price||0);let bestV=0,bestQ=0,bs=null,bl=null;
+       const m=cf.marginOf(lab)*(rv.x.price||0);let bestV=0,bestQ=0,bs=null,bl=null;
        for(let n=1;n<=Math.min(avail,40);n++){const sv=sold(rv,arr,n),lv=lose(gv,n);let v=0;for(let s=0;s<TF_N;s++)v+=sv[s]-lv[s];v=v/TF_N*m;if(v>bestV+1e-6){bestV=v;bestQ=n;bs=sv;bl=lv;}else if(n-bestQ>=3)break;}
        if(bestQ<1)continue;
        items.push({lab,qty:bestQ,recv:rv.x,give:gv.x,val:bestV,gain:bs.reduce((x,y)=>x+y,0)/TF_N,loss:bl.reduce((x,y)=>x+y,0)/TF_N});ev+=bestV;for(let s=0;s<TF_N;s++)prof[s]+=m*(bs[s]-bl[s]);}
@@ -231,7 +234,7 @@ window.ForecastStock=(()=>{
   const head=`<div class="st-thead"><div><strong>${nf(trips.length)} transfer disarankan</strong><span>${trips.length?`±${nf(pcs)} pcs · untung bersih ±${rp(val)} setelah ongkir ${rp(cost)}`:'Belum ada transfer yang untung setelah ongkir saat ini.'}</span></div>${trips.length?'<button type="button" class="st-copy" data-st-copy="all">Salin semua</button>':''}</div>`;
   const cards=trips.length?`<div class="st-trips">${trips.map((t,i)=>tripCard(t,i)).join('')}</div>`:'';
   const gapList=gaps.length?`<section class="st-gaps"><h3>Kurang, tapi tidak ada pengirim <small>${nf(gaps.length)} outlet-produk</small></h3><p>Tidak ada outlet satu area dengan kelebihan yang cukup. Catat untuk rencana kirim besok.</p><ul>${gaps.slice(0,12).map(g=>`<li><b>${esc(name(g.id))}</b><span>${esc(LABELS[g.lab])}</span><em>kurang ±${nf(g.need)} pcs</em></li>`).join('')}</ul>${gaps.length>12?`<small>+${nf(gaps.length-12)} lainnya</small>`:''}</section>`:'';
-  return head+cards+gapList+`<p class="wl-foot">Transfer hanya antar-outlet satu area (Center area itu ikut menjadi pengirim); Stand Alone tidak diikutkan. Transfer hanya disarankan bila <b>untung setelah ongkir</b>: margin (bawaan 32% harga jual) × (peluang kue laku di penerima − peluang kue itu laku di pengirim) dikurangi ongkir kurir area (bawaan Rp10 rb s.d. 4 km + Rp2.500/km), dengan peluang untung minimal 70%. Jadi kue yang di pengirim kemungkinan sisa lebih layak dipindah, dan transfer kecil yang ongkirnya lebih mahal dari marginnya tidak disarankan. Angka-angka ini diatur di Pengaturan › Operasional. Jarak dari koordinat outlet (×1,35 untuk jalan), 25 km/jam + 15 menit persiapan. Produk baru tidak direkomendasikan karena belum ada estimasinya. Transfer yang sudah <b>dicatat di web</b> langsung mengurangi stok pengirim dan menambah stok penerima, jadi saran ikut berubah. Klik <b>Catat</b> setelah kue benar-benar dikirim.</p>`;
+  return head+cards+gapList+`<p class="wl-foot">Transfer hanya antar-outlet satu area (Center area itu ikut menjadi pengirim); Stand Alone tidak diikutkan. Transfer hanya disarankan bila <b>untung setelah ongkir</b>: margin per produk (bawaan Ogura 47%, lainnya 32% harga jual) × (peluang kue laku di penerima − peluang kue itu laku di pengirim) dikurangi ongkir kurir area (bawaan Rp10 rb s.d. 4 km + Rp2.500/km), dengan peluang untung minimal 70%. Jadi kue yang di pengirim kemungkinan sisa lebih layak dipindah, dan transfer kecil yang ongkirnya lebih mahal dari marginnya tidak disarankan. Angka-angka ini diatur di Pengaturan › Operasional. Jarak dari koordinat outlet (×1,35 untuk jalan), 25 km/jam + 15 menit persiapan. Produk baru tidak direkomendasikan karena belum ada estimasinya. Transfer yang sudah <b>dicatat di web</b> langsung mengurangi stok pengirim dan menambah stok penerima, jadi saran ikut berubah. Klik <b>Catat</b> setelah kue benar-benar dikirim.</p>`;
  }
  // ---------- Tampilan ----------
  let lastTrips=[];
