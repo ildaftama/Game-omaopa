@@ -1418,3 +1418,17 @@ Object.assign(window.OmaOpa, {
   generatePayrollDraft, listPayrollHRD, updatePayrollItem, finalizePayroll, listMyPayslips,
 });
 console.log('core-hrd.js dimuat, fungsi HRD siap.');
+
+// ---- tombol "lihat password" otomatis di setiap kolom password (halaman HRD & /tim) ----
+(function(){
+  function pasang(inp){
+    if(inp.dataset.lihat) return; inp.dataset.lihat='1';
+    var w=document.createElement('span'); w.className='pw-wrap'; inp.parentNode.insertBefore(w,inp); w.appendChild(inp);
+    var b=document.createElement('button'); b.type='button'; b.className='pw-eye'; b.setAttribute('aria-label','Tampilkan password'); b.textContent='👁';
+    b.onclick=function(){ var lihat=inp.type==='password'; inp.type=lihat?'text':'password'; b.classList.toggle('on',lihat); b.setAttribute('aria-label',lihat?'Sembunyikan password':'Tampilkan password'); inp.focus(); };
+    w.appendChild(b);
+  }
+  function scan(root){ (root.querySelectorAll?root:document).querySelectorAll('input[type=password]:not([data-lihat])').forEach(pasang); }
+  new MutationObserver(function(){ scan(document); }).observe(document.documentElement,{ childList:true, subtree:true });
+  if(document.readyState!=='loading') scan(document); else document.addEventListener('DOMContentLoaded',function(){ scan(document); });
+})();

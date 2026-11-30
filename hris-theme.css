@@ -516,3 +516,9 @@ button.chip.on{background:var(--navy);color:#fff}
 .cu-steps li.ok{color:var(--ink)}.cu-steps li.ok i{background:#22a06b;box-shadow:0 0 0 3px #d6f2e4}
 .cu-steps li.bad{color:#b3402f}.cu-steps li.bad i{background:#d9473b;box-shadow:0 0 0 3px #f8dcd8}
 .cu-steps li.now{color:#8a5a00;font-weight:600}.cu-steps li.now i{background:#e8a317;box-shadow:0 0 0 3px #fbecc7}
+
+/* tombol lihat password */
+.pw-wrap{position:relative;display:block;flex:1}
+.pw-wrap>input{width:100%;padding-right:42px;box-sizing:border-box}
+.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--sub);font-size:16px;cursor:pointer;opacity:.55;line-height:1}
+.pw-eye:hover,.pw-eye.on{opacity:1;background:var(--line-2)}
