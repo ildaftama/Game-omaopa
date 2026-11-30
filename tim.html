@@ -648,7 +648,8 @@
       ls.sort(); var mix={}, tot=0; Object.keys(per[a.uid]||{}).forEach(function(d){ var k=per[a.uid][d]; if(k!=='L'){ mix[k]=(mix[k]||0)+1; tot++; } });
       Object.keys(mix).forEach(function(k){ mix[k]/=tot; });
       var akhir=null; Object.keys(per[a.uid]||{}).sort().forEach(function(d){ akhir={ d:d, k:per[a.uid][d] }; });
-      orang[a.uid]={ libur:ls.length?ls[Math.floor(ls.length/2)]:1, fav:Object.keys(fav).sort(function(x,y){ return fav[y]-fav[x]; }).map(Number), mix:mix, akhir:akhir }; });
+      var rw=[]; for(var b0=7;b0>=1;b0--){ var t0=new Date(hariMulai+'T12:00:00'); t0.setDate(t0.getDate()-b0); var kk=(per[a.uid]||{})[ymdLokal(t0)]; if(kk) rw.push(kk); else rw=[]; }
+      orang[a.uid]={ libur:ls.length?ls[Math.floor(ls.length/2)]:1, fav:Object.keys(fav).sort(function(x,y){ return fav[y]-fav[x]; }).map(Number), mix:mix, akhir:akhir, riwayat:rw }; });
     var med=function(a){ a=(a||[]).slice().sort(function(x,y){ return x-y; }); return a.length?a[Math.floor(a.length/2)]:3; };
     var panjangBlok={}; Object.keys(blok).forEach(function(k){ panjangBlok[k]=med(blok[k]); });
     return { jam:jam, kebutuhan:kebutuhan, larang:larang, orang:orang, panjangBlok:panjangBlok, contoh:hist.length, trans:trans };
@@ -657,6 +658,24 @@
     var hasil={}, peringatan=[], ids=anggota.map(function(a){ return a.uid; });
     var larang=Object.assign({}, ilmu.larang); if(opsi.pagiMalamLibur){ larang['pagi>malam']=1; larang['malam>pagi']=1; }
     var kerjaKelas=['pagi','siang','malam'].filter(function(k){ return ilmu.jam[k]; });
+    // Tim rotasi pagi/malam (mis. baker): lanjutkan siklus tiap orang — Malam×n → Libur → Pagi×m (dipelajari dari data)
+    if(ilmu.jam.pagi && ilmu.jam.malam && !ilmu.jam.siang && (larang['malam>pagi'])){
+      var bm=Math.max(2,ilmu.panjangBlok.malam||4), bp=Math.max(1,ilmu.panjangBlok.pagi||2), siklus=[];
+      for(var a1=0;a1<bm;a1++) siklus.push('malam'); siklus.push('L'); for(var a2=0;a2<bp;a2++) siklus.push('pagi'); if(opsi.pagiMalamLibur) siklus.push('L');
+      var C=siklus.length, hitung=new Array(C).fill(0);
+      var riwayat=function(u){ var o=ilmu.orang[u]; return o&&o.riwayat?o.riwayat:[]; };
+      ids.forEach(function(u){ var o=ilmu.orang[u]||{mix:{}}, rw=riwayat(u);
+        if((o.mix.pagi||0)>0.9 && rw.length){ hasil[u]=hari.map(function(h){ return o.fav.length&&h.getDay()===o.fav[0]?'L':'pagi'; }); return; }   // tetap pagi
+        // fase siklus yang paling cocok dengan 7 hari terakhir orang ini
+        var best=-1, bestSkor=-1;
+        if(rw.length){ for(var f=0;f<C;f++){ var sk=0; for(var t=0;t<rw.length;t++){ var pos=((f-rw.length+t)%C+C)%C; if(rw[t]===siklus[pos]) sk++; } if(sk>bestSkor||(sk===bestSkor&&hitung[f]<hitung[best])){ bestSkor=sk; best=f; } } }
+        if(best<0||bestSkor<Math.ceil(rw.length/2)){ best=hitung.indexOf(Math.min.apply(null,hitung)); }   // tanpa riwayat jelas: isi fase paling sepi
+        hitung[best]++; hasil[u]=hari.map(function(h,i){ return siklus[(best+i)%C]; }); });
+      // pemeriksaan: hari dengan pagi / malam jauh di bawah kebutuhan
+      hari.forEach(function(h,i){ var c={pagi:0,malam:0}; ids.forEach(function(u){ if(c[hasil[u][i]]!=null) c[hasil[u][i]]++; }); var kb=ilmu.kebutuhan[h.getDay()]||{};
+        ['pagi','malam'].forEach(function(k){ if(kb[k] && c[k] < Math.round(kb[k])-2) peringatan.push(HARI[h.getDay()]+': '+NAMA_KELAS[k]+' '+c[k]+' orang (biasanya ±'+Math.round(kb[k])+')'); }); });
+      return { hasil:hasil, peringatan:peringatan, metode:'rotasi '+siklus.map(function(k){ return NAMA_KELAS[k]; }).join(' → ') };
+    }
     // 1. libur: hari favorit tiap orang, disebar agar tidak menumpuk
     var liburHari={}; hari.forEach(function(h,i){ liburHari[i]=0; });
     var maxLibur=Math.max(1,Math.ceil(anggota.length/3));
@@ -713,12 +732,12 @@
         var rr=await O.jadwalTim(ymdLokal(awal), ymdLokal(akhir)); var ilmu=pelajariJadwal(ang, rr.jadwal, ymdLokal(w0)), hasil, peringatan=[];
         if(mode==='salin'){ hasil={}; var peta2={}; rr.jadwal.forEach(function(j){ peta2[j.uid+'_'+j.tanggal]=j; });
           ang.forEach(function(a){ hasil[a.uid]=hari.map(function(h){ var y=new Date(h); y.setDate(y.getDate()-7); var j=peta2[a.uid+'_'+ymdLokal(y)]; return j?(j.libur?'L':{ m:j.jamMulai, s:j.jamSelesai }):null; }); }); }
-        else { var rm=rancangMinggu(ang, ilmu, hari, { pagiMalamLibur:d.q('#bjPM').checked, half:d.q('#bjHalf').checked }); hasil=rm.hasil; peringatan=rm.peringatan; }
+        else { var rm=rancangMinggu(ang, ilmu, hari, { pagiMalamLibur:d.q('#bjPM').checked, half:d.q('#bjHalf').checked }); hasil=rm.hasil; peringatan=rm.peringatan; ilmu.metode=rm.metode||''; }
         draft={ hari:hari, ang:ang, ilmu:ilmu, hasil:hasil };
         var jamTxt=Object.keys(ilmu.jam).map(function(k){ return '<span class="jt-chip '+(k==='panjang'?'siang':k==='half'?'libur':k)+'">'+NAMA_KELAS[k]+' '+esc(ilmu.jam[k])+'</span>'; }).join(' ');
         d.q('#bjIlmu').innerHTML=mode==='salin'?'<div class="hint">Menyalin jadwal minggu sebelumnya untuk '+ang.length+' orang.</div>':'<div class="bj-ilmu-box"><b>Dipelajari dari '+ilmu.contoh+' jadwal 5 minggu terakhir</b><div class="bj-chips">'+jamTxt+'</div>'
           +'<small>'+[Object.keys(ilmu.larang).length?'Tidak boleh langsung: '+Object.keys(ilmu.larang).map(function(t){ var p=t.split('>'); return NAMA_KELAS[p[0]]+' → '+NAMA_KELAS[p[1]]; }).join(', ')+' (harus diselang libur)':'Tanpa larangan perpindahan',
-            Object.keys(ilmu.panjangBlok).filter(function(k){ return k!=='L'; }).map(function(k){ return NAMA_KELAS[k]+' biasanya '+ilmu.panjangBlok[k]+' hari beruntun'; }).join(' · ')].filter(Boolean).join(' · ')+'</small></div>'
+            Object.keys(ilmu.panjangBlok).filter(function(k){ return k!=='L'; }).map(function(k){ return NAMA_KELAS[k]+' biasanya '+ilmu.panjangBlok[k]+' hari beruntun'; }).join(' · '),ilmu.metode?'Pola: '+ilmu.metode:''].filter(Boolean).join(' · ')+'</small></div>'
           +(peringatan.length?'<div class="alert warn" style="display:block;margin-top:8px">'+peringatan.map(esc).join('<br>')+'</div>':'');
         gambarDraft(); d.q('#bjSimpan').disabled=false; }
       catch(e){ msg.textContent=errMsg(e); }
