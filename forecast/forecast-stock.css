@@ -181,3 +181,6 @@
 .ap-table td{padding:7px 8px;color:#172b42;border-bottom:1px solid #eef2f5;white-space:nowrap}
 .ap-table td:last-child,.ap-table th:last-child{text-align:right}
 .ap-table td:last-child b{color:#9a5b12}
+
+.ap-money>div.risk{border-color:#e7b9a3;background:#fff8f4}
+.ap-money>div.risk strong{color:#b4541f}
