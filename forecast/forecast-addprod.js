@@ -344,8 +344,11 @@ window.ForecastAddProd=(()=>{
   const groups=S.areaGroups(rows,x=>x.id),sHead='<thead><tr><th>Outlet</th><th>Produk</th><th>Stok habis</th><th>Kue tambahan tiba</th><th>Kurang</th></tr></thead>';
   const row=(x,cs)=>`<tr><td>${S.outletTag(x.id,cs)}</td><td>${chip(x.lab)}</td><td>${x.it.st==='habis'?`sudah habis${x.soldOut?` ${hm(x.soldOut)}`:''}`:x.soldOut?`±${hm(x.soldOut)}`:'—'}</td><td>±${hm(x.arr)}</td><td><b>±${nf(x.mean)} pcs</b></td></tr>`;
   const gapList=rows.length?`<section class="tx-sec"><div class="tx-head"><h3>Kekurangan per outlet</h3><span>${nf(rows.length)} outlet-produk · ±${nf(rows.reduce((s,x)=>s+x.mean,0))} pcs</span></div><p class="tx-sub">Perkiraan pembeli yang tidak kebagian kue, dari jam kue tambahan bisa tiba sampai tutup. Klik area untuk rincian.</p>${groups.map(g=>S.areaBlock(g,-1,`${nf(new Set(g.items.map(x=>x.id)).size)} outlet · ±${nf(g.items.reduce((s,x)=>s+x.mean,0))} pcs`,`<table class="ap-table">${sHead}<tbody>${g.items.map(x=>row(x,g.centers)).join('')}</tbody></table>`)).join('')}</section>`:'';
-  const allRoutes=Object.keys(cf.routes).filter(rn=>(r.cands||[]).some(x=>x.src==='prod'&&x.route===rn)),selR=r.edit?.routes||r.best?.e?.used||[];
-  const bar=allRoutes.length?`<div class="ap-routes"><span class="ap-tag">Rute dikirimi</span>${allRoutes.map(rn=>`<label class="ap-rt${selR.includes(rn)?' on':''}"><input type="checkbox" data-ap-route="${esc(rn)}" ${selR.includes(rn)?'checked':''}>${esc(rn)}</label>`).join('')}<small>${r.forced?'dipilih manual':'pilihan sistem'}${r.manual?' · pembagian diubah manual':''}</small>${rainBar(r)}${r.forced||r.manual?'<button type="button" class="st-copy" data-ap-reset>Kembalikan ke saran sistem</button>':''}</div>`:'';
+  // Owner 2026-11-30: centang rute mengikuti area. Area dipilih -> hanya rute area itu (tercentang, info). Semua area ->
+  // semua rute tercentang; melepas centang = pilihan manual.
+  const areaMode=!!only,inArea=rn=>!only||cf.routes[rn].ids.some(id=>only.has(id));
+  const allRoutes=Object.keys(cf.routes).filter(rn=>inArea(rn)&&((r.cands||[]).some(x=>x.src==='prod'&&x.route===rn)||(r.rainOut||[]).some(x=>x.route===rn&&(!only||only.has(x.id))))),selR=areaMode?allRoutes:(r.edit?.routes||allRoutes);
+  const bar=allRoutes.length?`<div class="ap-routes"><span class="ap-tag">Rute dikirimi</span>${allRoutes.map(rn=>`<label class="ap-rt${selR.includes(rn)?' on':''}${areaMode?' fixed':''}"><input type="checkbox" data-ap-route="${esc(rn)}" ${selR.includes(rn)?'checked':''} ${areaMode?'disabled':''}>${esc(rn)}</label>`).join('')}<small>${areaMode?`mengikuti area ${esc(r.area||'terpilih')}`:r.forced?'sebagian rute dilepas manual':'semua rute dihitung'}${r.manual?' · pembagian diubah manual':''}</small>${rainBar(r,only)}${r.forced||r.manual?'<button type="button" class="st-copy" data-ap-reset>Kembalikan ke saran sistem</button>':''}</div>`:'';
   const b=r.best;
   if(!b&&r.areaInfo){const I=r.areaInfo,nm=esc(r.area||'area ini'),tot=I.need.reduce((s,[,v])=>s+v,0),tr=I.trial;
    const trTxt=tr?`Kalau tetap tambah khusus ${nm}: ${tr.units.filter(u=>u.src==='prod').map(u=>`${esc(lab(u.lab))} 1 angkatan (${nf(u.size)} pcs)`).join(', ')} → perkiraan laku ±${nf(tr.e.sold)} pcs, sisa ±${nf(tr.e.left)} pcs, ${tr.e.ev>=0?`untung tipis ±${rp(tr.e.ev)} tapi belum aman`:`rugi ±${rp(-tr.e.ev)}`}.`:'';
@@ -444,11 +447,11 @@ window.ForecastAddProd=(()=>{
   if(!a){const I=r.areaOnlyInfo,tot=I?I.need.reduce((s,[,v])=>s+v,0):0;return `<p class="ap-note warn">Kalau hanya untuk ${nm} saja: butuh ±${nf(tot)} pcs, lebih kecil dari satu angkatan → <b>tidak disarankan sendirian</b>${I?.trial?` (${I.trial.e.ev>=0?`untung tipis ±${rp(I.trial.e.ev)}, belum aman`:`rugi ±${rp(-I.trial.e.ev)}`})`:''}. Saran di atas worth it karena digabung dengan area lain.</p>`;}
   const e=a.e,k=a.units.filter(u=>u.src==='prod').reduce((s,u)=>s+u.k,0);
   return `<p class="ap-note${a.ok?'':' warn'}"><b>Kalau hanya untuk ${nm} saja:</b> ${nf(k)} angkatan (${a.units.filter(u=>u.src==='prod').map(u=>`${esc(lab(u.lab))} ${u.k}`).join(', ')}) → ${e.ev>=0?`untung ±${rp(e.ev)}`:`rugi ±${rp(-e.ev)}`}, peluang untung ${nf(Math.min(e.p,e.outletP))}%, sisa ±${nf(e.left)} pcs${a.ok?' (aman)':' — belum aman, karena satu angkatan lebih besar dari kebutuhan area ini saja'}.</p>`;}
- function rainBar(r){const cf=r.cf;
+ function rainBar(r,only){const cf=r.cf,ro=(r.rainOut||[]).filter(x=>!only||only.has(x.id));
   if(r.rainLoading)return '<span class="ap-rain muted">memuat ramalan hujan…</span>';
   if(r.rainFailed)return '<span class="ap-rain muted">ramalan hujan belum bisa dimuat, semua outlet dihitung</span>';
-  if(!r.rainOut?.length)return `<span class="ap-rain ok">tidak ada outlet dengan peluang hujan ≥ ${nf(cf.rainMax)}%</span>`;
-  return `<span class="ap-rain">Tidak dihitung, peluang hujan ≥ ${nf(cf.rainMax)}%: ${r.rainOut.sort((a,b)=>b.p-a.p).map(x=>`<b>${esc(name(x.id))} ${nf(x.p)}%</b>`).join(', ')}</span>`;}
+  if(!ro.length)return `<span class="ap-rain ok">tidak ada outlet dengan peluang hujan ≥ ${nf(cf.rainMax)}%</span>`;
+  return `<span class="ap-rain">Tidak dihitung, peluang hujan ≥ ${nf(cf.rainMax)}%: ${ro.sort((a,b)=>b.p-a.p).map(x=>`<b>${esc(name(x.id))} ${nf(x.p)}%</b>`).join(', ')}</span>`;}
  // Tabel pembagian yang bisa diubah (outlet x kue) per rute + unduh gambar untuk tim packing.
  function editor(r,b,cf){
   const S=window.ForecastStock,ed=r.edit||{},routes=(ed.routes||b.e.used).filter(rn=>cf.routes[rn]&&(!r.only||cf.routes[rn].ids.some(id=>r.only.has(id)))),q=new Map();for(const a of b.alloc)q.set(a.x.id+'|'+a.x.lab,(q.get(a.x.id+'|'+a.x.lab)||0)+a.q);
@@ -496,7 +499,7 @@ window.ForecastAddProd=(()=>{
  });
  document.addEventListener('change',e=>{
   const t=e.target;if(!t.closest?.('#st-root'))return;const d=window.ForecastStock.today(),ed=loadEdit(d);
-  if(t.dataset.apRoute!==undefined){ed.routes=[...document.querySelectorAll('#st-root [data-ap-route]')].filter(x=>x.checked).map(x=>x.dataset.apRoute);delete ed.qty;saveEdit(ed);t.blur();repaint();return;}
+  if(t.dataset.apRoute!==undefined){const boxes=[...document.querySelectorAll('#st-root [data-ap-route]')],on=boxes.filter(x=>x.checked).map(x=>x.dataset.apRoute);if(on.length===boxes.length)delete ed.routes;else ed.routes=on;delete ed.qty;saveEdit(ed);t.blur();repaint();return;}
   if(t.dataset.apAddlab!==undefined){const l=+t.value;if(t.value!==''){ed.labs=[...new Set([...(ed.labs||[]),l])];saveEdit(ed);}t.blur();repaint();return;}
   if(t.dataset.apQ!==undefined){if(!ed.qty){ed.qty={};for(const a of last?.best?.alloc||[]){const k=a.x.id+'|'+a.x.lab;ed.qty[k]=(ed.qty[k]||0)+a.q;}if(!ed.routes&&last?.best)ed.routes=last.best.e.used.slice();}
    const v=Math.max(0,Math.min(300,Math.round(Number(t.value)||0)));ed.qty[t.dataset.apQ]=v;saveEdit(ed);t.blur();repaint();}
