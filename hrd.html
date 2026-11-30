@@ -20,7 +20,7 @@
 </head>
 <body>
 <div class="hris-shell">
-  <header class="hris-topbar">
+  <header class="hris-topbar" id="hrdTopbar">
     <a class="hris-brand" href="hrd.html"><img class="hris-brand-logo" src="logo-omaopa.webp" alt="Oma Opa Cakery" width="38" height="38"><span>oma opa<small>CAKERY · HRD</small></span></a>
     <div class="hris-header-right">
       <a class="btn quiet sm" href="admin.html">Admin</a>
@@ -74,24 +74,45 @@
     };
   }
 
+  // ---------------------------------------------------------------- gerbang login (persis gaya forecast)
+  function showTopbar(show){ var t=document.getElementById('hrdTopbar'); if(t) t.style.display = show ? '' : 'none'; }
+  function renderGate(message){
+    main.innerHTML = '<div id="forecast-access-gate"><div class="forecast-login-card">'
+      + '<span class="forecast-login-brand">OMA OPA CAKERY</span><h1>HRD</h1><p>'+esc(message)+'</p>'
+      + '<form id="hrdLoginForm">'
+      + '<label>Nomor HP<input name="phone" type="tel" inputmode="tel" autocomplete="username" required></label>'
+      + '<label>PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="current-password" required></label>'
+      + '<button type="submit">Masuk</button><span id="hrdLoginStatus" role="status"></span>'
+      + '</form><small>Khusus HRD, Master, dan Kepala Outlet.</small></div></div>';
+    document.getElementById('hrdLoginForm').addEventListener('submit', async function(e){
+      e.preventDefault();
+      var f=e.target, btn=f.querySelector('button[type=submit]'), status=document.getElementById('hrdLoginStatus');
+      btn.disabled=true; status.textContent='Memeriksa akun…';
+      try{ await O.loginHRDGate(f.elements.phone.value, f.elements.pin.value); }
+      catch(err){ status.textContent=(err&&err.message)||'Nomor HP atau PIN salah.'; btn.disabled=false; }
+    });
+  }
+  function renderDenied(message){
+    main.innerHTML = '<div id="forecast-access-gate"><div class="forecast-login-card">'
+      + '<span class="forecast-login-brand">OMA OPA CAKERY</span><h1>HRD</h1><p>'+esc(message)+'</p>'
+      + '<button type="button" id="out">Keluar / ganti akun</button>'
+      + '<small>Khusus HRD, Master, dan Kepala Outlet.</small></div></div>';
+    document.getElementById('out').onclick=async function(){ try{ await O.signOut(); }catch(e){} };
+  }
+
   // ---------------------------------------------------------------- boot
   async function boot(){
     O=window.OmaOpa; if(!O){ main.innerHTML='<div class="card"><div class="muted">Menyiapkan…</div></div>'; return; }
     var u=O.getUser();
     document.getElementById('logoutBtn').style.display = u ? '' : 'none';
     document.getElementById('logoutBtn').onclick=async function(){ try{ await O.signOut(); }catch(e){} boot(); };
-    if(!u){
-      main.innerHTML='<div class="hris-gate-inline"><div class="hris-login-card"><div class="hris-brand" style="justify-content:center"><img class="hris-brand-logo" src="logo-omaopa.webp" alt="Oma Opa Cakery" width="38" height="38"></div><h2 style="margin-top:12px">Halaman khusus HRD / Kepala Outlet</h2><p>Silakan masuk dulu pakai akun karyawan.</p><button class="btn primary block" id="lg" style="margin-top:14px">Masuk</button></div></div>';
-      document.getElementById('lg').onclick=function(){ O.openLogin(); }; return;
-    }
+    if(!u){ showTopbar(false); renderGate('Masuk untuk membuka halaman HRD.'); return; }
     var canHRD=false; try{ canHRD=await O.isHRD(); }catch(e){}
-    if(canHRD){ document.getElementById('roleBadge').textContent='HRD'; renderHRDApp(); return; }
+    if(canHRD){ var isMst=false; try{ isMst=await O.isMaster(); }catch(e){} showTopbar(true); document.getElementById('roleBadge').textContent=isMst?'MASTER':'HRD'; renderHRDApp(); return; }
     var scope=null; try{ scope=await O.getMyOrgScope(); }catch(e){}
-    if(scope && scope.strukturalLevel==='kepalaOutlet'){ document.getElementById('roleBadge').textContent='KEPALA OUTLET'; renderOutletApp(scope); return; }
-    main.innerHTML='<div class="hris-gate-inline"><div class="hris-login-card"><h2>Akun ini bukan HRD / Kepala Outlet</h2>'
-      + '<p>Minta HRD menandai akun ini sebagai HRD, atau jadikan Kepala Outlet lewat Daftar Karyawan.</p>'
-      + '<button class="btn block" id="out" style="margin-top:14px">Keluar / ganti akun</button></div></div>';
-    document.getElementById('out').onclick=async function(){ try{ await O.signOut(); }catch(e){} };
+    if(scope && scope.strukturalLevel==='kepalaOutlet'){ showTopbar(true); document.getElementById('roleBadge').textContent='KEPALA OUTLET'; renderOutletApp(scope); return; }
+    showTopbar(false);
+    renderDenied('Akun ini bukan HRD / Kepala Outlet. Minta HRD menandai akun ini, atau jadikan Kepala Outlet lewat Daftar Karyawan.');
   }
 
   // ================================================================

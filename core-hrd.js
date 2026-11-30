@@ -32,6 +32,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
 const KARYAWAN_DOMAIN = '@karyawan.omaopa.fun'; // domain khusus karyawan, sengaja terpisah dari akun member
+const STAFF_PHONE_DOMAIN = '@phone.omaopa.fun'; // domain akun staff/member lama (dipakai HRD/Master login, BUKAN buat karyawan)
 
 // ---- helper kecil yang didup dari core-omaopa.js (stabil, jarang berubah) ----
 function normPhone(raw){
@@ -44,6 +45,7 @@ function normPhone(raw){
   return s;
 }
 function karyawanEmail(raw){ return normPhone(raw) + KARYAWAN_DOMAIN; }
+function staffPhoneEmail(raw){ return normPhone(raw) + STAFF_PHONE_DOMAIN; }
 function validPin(p){ return /^\d{6}$/.test(String(p||'')); }
 async function createOrReuseAuthAccount(phone, pin, displayName){
   try{
@@ -108,6 +110,19 @@ async function loginKaryawan(phone, pin){
   if(!normPhone(phone)) throw {message:'Nomor HP belum benar.'};
   if(!validPin(pin)) throw {message:'PIN harus 6 angka.'};
   await signInWithEmailAndPassword(auth, karyawanEmail(phone), pin);
+}
+
+// ---- login buat gerbang hrd.html: nomor HP+PIN yang sama dipakai dua populasi beda —
+//      Kepala Outlet (akun karyawan, domain KARYAWAN_DOMAIN) dan HRD/Master (akun staff lama,
+//      domain STAFF_PHONE_DOMAIN). Coba domain karyawan dulu, baru domain staff lama.
+async function loginHRDGate(phone, pin){
+  if(!normPhone(phone)) throw {message:'Nomor HP belum benar.'};
+  if(!validPin(pin)) throw {message:'PIN harus 6 angka.'};
+  try{ await signInWithEmailAndPassword(auth, karyawanEmail(phone), pin); return; }
+  catch(e1){
+    try{ await signInWithEmailAndPassword(auth, staffPhoneEmail(phone), pin); return; }
+    catch(e2){ throw {message:'Nomor HP atau PIN salah.'}; }
+  }
 }
 
 // ---- HRD bikin akun karyawan langsung (gak lewat pendaftaran mandiri), approved otomatis.
@@ -1102,7 +1117,7 @@ async function listMyPayslips(){
 
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
-  registerKaryawan, loginKaryawan, createKaryawanAccountByHRD, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
+  registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
   getKaryawanHRProfile, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, getManajerEmailForDivisi,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,

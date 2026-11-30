@@ -105,10 +105,24 @@ input[data-pin]{font-family:monospace;letter-spacing:3px;font-weight:700}
 
 /* ---- gate / login ---- */
 .hris-gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
-.hris-gate-inline{min-height:50vh;display:flex;align-items:center;justify-content:center;padding:20px 0}
 .hris-login-card{max-width:380px;width:100%;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:30px 26px;text-align:center}
 .hris-login-card .hris-brand{justify-content:center;margin-bottom:6px}
 .hris-login-card p{color:var(--sub);font-size:13px;margin-top:4px}
+
+/* ---- forecast gate (persis halaman login forecast — dipakai hrd.html) ---- */
+#forecast-access-gate{min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:#f5f7fa}
+.forecast-login-card{width:min(100%,410px);padding:36px;box-sizing:border-box;border:1px solid #e0e7ed;border-radius:16px;background:#fff;color:#172b42}
+.forecast-login-brand{font-size:10px;letter-spacing:2px;color:#6d7d8d;font-weight:700}
+.forecast-login-card h1{font-size:28px;margin:14px 0}
+.forecast-login-card p{font-size:13px;line-height:1.7;color:#6d7d8d}
+.forecast-login-card form{display:grid;gap:17px;margin-top:26px}
+.forecast-login-card label{display:grid;gap:8px;font-size:12px}
+.forecast-login-card input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #d7e1e8;border-radius:8px;font:inherit;font-size:15px;background:#fff;min-height:0}
+.forecast-login-card button{padding:12px 18px;border:0;border-radius:8px;background:#205f70;color:#fff;cursor:pointer;font:inherit;font-size:13px}
+.forecast-login-card .forecast-login-secondary{background:#eef3f6;color:#205f70;margin-top:12px}
+.forecast-login-card small{display:block;font-size:11px;color:#6d7d8d;margin-top:22px}
+.forecast-login-card [role=status]{font-size:12px;color:#985924}
+.forecast-login-card button:disabled{opacity:.5;cursor:wait}
 
 /* ---- dialogs ---- */
 .hris-backdrop{position:fixed;inset:0;background:rgba(23,37,22,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px}
