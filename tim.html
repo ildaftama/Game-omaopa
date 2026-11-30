@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#172b42">
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=16">
+<link rel="stylesheet" href="hris-theme.css?v=17">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -81,13 +81,13 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=25"></script>
+<script type="module" src="core-hrd.js?v=26"></script>
 <script src="outlets-data.js"></script>
 <script>
 (function(){
   var main=document.getElementById('mainArea'), O=null, busy=false;
   var authMode='login', profile=null, hrProfile=null, scope=null, inbox=[];
-  var TABS=[['beranda','Beranda'],['hadir','Kehadiran'],['performa','Performa'],['pengajuan','Cuti & lembur'],['gaji','Slip gaji'],['profil','Profil']];
+  var TABS=[['beranda','Beranda'],['timku','Tim saya'],['hadir','Kehadiran'],['performa','Performa'],['pengajuan','Cuti & lembur'],['gaji','Slip gaji'],['profil','Profil']];
   var TAB_IDS=TABS.map(function(t){ return t[0]; });
   var activeTab=(function(){ var h=(location.hash||'').slice(1); return TAB_IDS.indexOf(h)>=0?h:'beranda'; })();
   var RADIUS_METERS=75, faceDetectorPromise=null, pendingType=null;
@@ -290,7 +290,7 @@
   function renderShell(){
     var first=String(profile.namaLengkap||'').trim().split(/\s+/)[0]||'';
     main.innerHTML='<div class="hello"><div><span class="eyebrow">Tim Oma Opa</span><h1>Halo, '+esc(first)+'</h1><p>'+esc(orgLabel())+' · '+esc(profile.outlet||'-')+'</p></div>'+avatarHtml('xl','heroAvatar')+'</div>'
-      +'<nav class="hris-tabs" style="width:100%">'+TABS.map(function(t){ return '<button class="hris-tab'+(t[0]===activeTab?' active':'')+'" data-tab="'+t[0]+'">'+t[1]+'</button>'; }).join('')+'</nav><div id="tabBody"></div>'
+      +'<nav class="hris-tabs" style="width:100%">'+TABS.filter(function(t){ return t[0]!=='timku' || adalahAtasan(); }).map(function(t){ return '<button class="hris-tab'+(t[0]===activeTab?' active':'')+'" data-tab="'+t[0]+'">'+t[1]+'</button>'; }).join('')+'</nav><div id="tabBody"></div>'
       +'<div class="foot-links"><a href="index.html">Beranda Oma Opa</a></div>';
     main.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick=function(){ setTab(b.getAttribute('data-tab')); }; });
     document.getElementById('heroAvatar').onclick=function(){ setTab('profil'); };
@@ -298,7 +298,8 @@
   }
   function setTab(t,after){ activeTab=t; history.replaceState(null,'','#'+t); main.querySelectorAll('[data-tab]').forEach(function(b){ b.classList.toggle('active',b.getAttribute('data-tab')===t); var a=main.querySelector('.hris-tab.active'); if(a&&a.scrollIntoView) a.scrollIntoView({block:'nearest',inline:'center'}); }); drawTab(after); window.scrollTo({top:0,behavior:'smooth'}); }
   function drawTab(after){ var b=document.getElementById('tabBody'); if(!b) return;
-    ({ hadir:renderHadir, performa:renderPerforma, pengajuan:renderPengajuan, gaji:renderGaji, profil:renderProfil }[activeTab]||renderBeranda)(b, after); }
+    if(activeTab==='timku' && !adalahAtasan()) activeTab='beranda';
+    ({ timku:renderTimku, hadir:renderHadir, performa:renderPerforma, pengajuan:renderPengajuan, gaji:renderGaji, profil:renderProfil }[activeTab]||renderBeranda)(b, after); }
 
   // ---------------------------------------------------------------- Beranda
   async function renderBeranda(body){
@@ -543,6 +544,66 @@
       out.innerHTML='<div class="alert '+(dicek?'warn':'ok')+'">Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat pukul '+esc(r.jam)+(r.bebas?(' · '+esc(r.outlet)):(r.jarak!=null?' · '+r.jarak+' m dari '+esc(r.outlet):''))+ket+'.</div>';
       toast('Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat.'); cache.bulan={}; refreshToday(); drawRingkas();
     }
+  }
+
+  // ---------------------------------------------------------------- Tim saya (khusus atasan)
+  // Data tim diambil lewat server sesuai cakupan tim (diatur HRD); persetujuan cuti/lembur dicek ulang di server.
+  function adalahAtasan(){ var l=(hrProfile&&hrProfile.strukturalLevel)||(profile&&profile.strukturalLevel)||''; return ['gm','manajer','spv','kepalaOutlet'].indexOf(l)>=0; }
+  function lampiranHtml(x){
+    var f=[]; if(x.buktiPath) f.push({ p:x.buktiPath, l:'Persetujuan atasan' }); (x.dokumenPaths||[]).forEach(function(p,i){ f.push({ p:p, l:'Dokumen '+(i+1) }); });
+    if(!f.length) return '<span class="pill neutral">tanpa lampiran</span>';
+    return '<div class="thumb-row">'+f.map(function(o){ return '<button type="button" class="thumb" data-foto="'+esc(o.p)+'" data-judul="'+esc((x.nama||'')+' · '+o.l)+'"><span class="thumb-img" data-thumb="'+esc(o.p)+'"></span><small>'+esc(o.l)+'</small></button>'; }).join('')+'</div>';
+  }
+  function muatThumb(root){ root.querySelectorAll('[data-thumb]:not([data-ok])').forEach(async function(el){ el.setAttribute('data-ok','1'); var u=await O.fotoLampiran(el.getAttribute('data-thumb')); el.innerHTML=u?'<img src="'+u+'" alt="">':'<span class="thumb-x">!</span>'; });
+    root.querySelectorAll('[data-foto]').forEach(function(b){ b.onclick=async function(){ var d=openDialog({ title:'Foto lampiran', sub:esc(b.getAttribute('data-judul')||''), body:'<div class="bukti-view">'+sk(1)+'</div>' });
+      var u=await O.fotoLampiran(b.getAttribute('data-foto')); d.q('.bukti-view').innerHTML=u?'<div class="zoom-wrap"><img class="zoomable" src="'+u+'" alt=""></div><div class="hint" style="text-align:center">Ketuk foto untuk memperbesar</div>':'<div class="alert bad">Foto tidak bisa dibuka.</div>';
+      var zi=d.q('.zoomable'); if(zi) zi.onclick=function(e){ var w=d.q('.zoom-wrap'), on=!w.classList.contains('zoom'), r=zi.getBoundingClientRect(), fx=(e.clientX-r.left)/r.width, fy=(e.clientY-r.top)/r.height; w.classList.toggle('zoom',on); if(on) requestAnimationFrame(function(){ w.scrollLeft=fx*w.scrollWidth-w.clientWidth/2; w.scrollTop=fy*w.scrollHeight-w.clientHeight/2; }); }; }; }); }
+  async function renderTimku(body){
+    body.innerHTML='<div class="kpis" id="tmK">'+kpi('Anggota tim','–','')+kpi('Menunggu keputusan','–','')+'</div>'
+      +'<div class="card drill-card"><div class="card-head"><div><h3>Perlu keputusanmu</h3><p>Cuti & lembur tim yang menunggu persetujuan.</p></div></div><div id="tmPutus">'+sk(2)+'</div></div>'
+      +'<div class="card drill-card"><div class="card-head"><div><h3>Hari ini</h3><p>Kehadiran tim menurut jadwal.</p></div></div><div id="tmHari">'+sk(2)+'</div></div>'
+      +'<div class="card drill-card"><div class="card-head"><div><h3>Anggota tim</h3><p id="tmCakupan"></p></div></div><div id="tmAnggota">'+sk(2)+'</div></div>';
+    var r; try{ r=await O.timSaya(); }catch(e){ document.getElementById('tmPutus').innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
+    if(!document.getElementById('tmK')) return;
+    if(!r.atasan){ body.innerHTML='<div class="card">'+empty('users','Belum ada tim','Kamu belum tercatat sebagai atasan. Hubungi HRD bila ini keliru.')+'</div>'; return; }
+    var nama={}; r.anggota.forEach(function(a){ nama[a.uid]=a; });
+    // kehadiran hari ini
+    var per={}; r.anggota.forEach(function(a){ per[a.uid]={ a:a, j:null, masuk:null }; });
+    r.jadwal.forEach(function(j){ if(per[j.uid]) per[j.uid].j=j; });
+    r.absen.sort(function(x,y){ return x.ts-y.ts; }).forEach(function(x){ if(per[x.uid] && x.type==='masuk' && !per[x.uid].masuk) per[x.uid].masuk=x; });
+    var nowMin=new Date().getHours()*60+new Date().getMinutes(), hadir=[], telat=[], belum=[], libur=[];
+    Object.keys(per).forEach(function(u){ var p=per[u], j=p.j;
+      if(p.masuk){ hadir.push(p); if(j&&j.jamMulai&&!j.libur){ var t=menitOf(jam(p.masuk.ts))-menitOf(j.jamMulai); if(t>0){ p.telat=t; telat.push(p); } } }
+      else if(j&&j.libur) libur.push(p);
+      else if(j&&j.jamMulai&&nowMin>menitOf(j.jamMulai)) belum.push(p); });
+    var menunggu=r.cuti.length+r.lembur.length;
+    document.getElementById('tmK').innerHTML=kpi('Anggota tim',r.anggota.length,'orang','info')+kpi('Menunggu keputusan',menunggu,'cuti & lembur',menunggu?'warn':'ok')
+      +kpi('Hadir hari ini',hadir.length,telat.length?telat.length+' terlambat':'tepat waktu semua',telat.length?'warn':'ok')+kpi('Belum absen',belum.length,'sudah lewat jam mulai',belum.length?'bad':'');
+    var l=r.lingkup||{}; document.getElementById('tmCakupan').textContent=l.semua?'Semua karyawan':[(l.divisi||[]).length?'Divisi: '+l.divisi.join(', '):'',(l.outlet||[]).length?'Outlet: '+l.outlet.join(', '):'',l.divSub?'Sub-divisi '+l.divSub.filter(Boolean).join(' · '):''].filter(Boolean).join(' · ')||'—';
+    // perlu keputusan
+    function rowCuti(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+esc(x.jenisCuti||'Cuti')+' · '+fmtRange(x.tanggalMulai,x.tanggalSelesai)+' · '+hariAntara(x.tanggalMulai,x.tanggalSelesai)+' hari'+(x.alasan?' · “'+esc(x.alasan)+'”':'')+'</div><div style="margin-top:6px">'+lampiranHtml(x)+'</div>'
+      +'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm danger" data-tolak="cuti:'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-setuju="cuti:'+esc(x.id)+'">Setujui</button></div></div></div>'; }
+    function rowLembur(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+fmtTgl(x.tanggal)+' · keluar '+esc(x.jamKeluarAktual)+' (jadwal s/d '+esc(x.jamSelesaiJadwal)+') · lembur '+fmtMenit(x.durasiLemburMenit)+'</div>'
+      +'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm danger" data-tolak="lembur:'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-setuju="lembur:'+esc(x.id)+'">Setujui</button></div></div></div>'; }
+    function pasangPutus(el){ muatThumb(el); el.querySelectorAll('[data-setuju],[data-tolak]').forEach(function(b){ b.onclick=async function(){ if(busy) return;
+      var v=(b.getAttribute('data-setuju')||b.getAttribute('data-tolak')).split(':'), setuju=b.hasAttribute('data-setuju'), cat='';
+      if(!setuju){ cat=window.prompt('Alasan penolakan (dikirim ke karyawan):',''); if(cat===null) return; }
+      busy=true; b.disabled=true; try{ await O.putuskanTim(v[0],v[1],setuju,cat); toast((v[0]==='cuti'?'Cuti':'Lembur')+(setuju?' disetujui.':' ditolak.')); busy=false; renderTimku(body); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; }); }
+    mountDrill(document.getElementById('tmPutus'),{ title:'Perlu keputusan',
+      html:function(){ return menunggu?'<div class="sum-list">'+(r.cuti.length?sumRow('cuti',r.cuti.length,'Pengajuan cuti','lengkap dengan foto persetujuan & dokumen','warn'):'')+(r.lembur.length?sumRow('lembur',r.lembur.length,'Lembur','tercatat otomatis dari absen keluar','warn'):'')+'</div>':empty('leaf','Tidak ada yang menunggu','Pengajuan cuti dan lembur timmu sudah diputuskan semua.'); },
+      bind:function(el,push){ bindSums(el,{ cuti:function(){ push({ title:'Pengajuan cuti', html:function(){ return r.cuti.map(rowCuti).join(''); }, bind:pasangPutus }); }, lembur:function(){ push({ title:'Lembur', html:function(){ return r.lembur.map(rowLembur).join(''); }, bind:pasangPutus }); } }); } });
+    // hari ini
+    function daftarOrang(list, ket){ return list.map(function(p){ return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(p.a.nama)+'</div><div class="sub">'+esc(p.a.outlet||p.a.divisi||'-')+(ket?' · '+ket(p):'')+'</div></div></div>'; }).join('')||empty('check','Tidak ada','—'); }
+    var hari={ hadir:['Hadir',hadir,'ok',function(p){ return 'masuk '+jam(p.masuk.ts)+(p.telat?' · telat '+p.telat+' mnt':''); }], telat:['Terlambat',telat,'warn',function(p){ return 'masuk '+jam(p.masuk.ts)+' · telat '+p.telat+' mnt'; }], belum:['Belum absen',belum,'bad',function(p){ return 'jadwal '+p.j.jamMulai+'–'+p.j.jamSelesai; }], libur:['Libur / cuti',libur,'',function(p){ return (p.j.keterangan||'libur').toLowerCase(); }] };
+    mountDrill(document.getElementById('tmHari'),{ title:'Hari ini',
+      html:function(){ return '<div class="sum-list">'+Object.keys(hari).map(function(k){ var h=hari[k]; return sumRow(k,h[1].length,h[0],'',h[1].length?h[2]:''); }).join('')+'</div>'; },
+      bind:function(el,push){ var m={}; Object.keys(hari).forEach(function(k){ m[k]=function(){ push({ title:hari[k][0], html:function(){ return daftarOrang(hari[k][1],hari[k][3]); } }); }; }); bindSums(el,m); } });
+    // anggota: per outlet/divisi → orang
+    var kel={}; r.anggota.forEach(function(a){ var k=a.outlet||a.divisi||'Lainnya'; (kel[k]=kel[k]||[]).push(a); });
+    var kunci=Object.keys(kel).sort(function(a,b){ return kel[b].length-kel[a].length; });
+    mountDrill(document.getElementById('tmAnggota'),{ title:'Anggota',
+      html:function(){ return r.anggota.length?'<div class="sum-list">'+kunci.map(function(k){ return sumRow(k,kel[k].length,k,'',''); }).join('')+'</div>':empty('users','Belum ada anggota','Minta HRD mengatur cakupan timmu.'); },
+      bind:function(el,push){ var m={}; kunci.forEach(function(k){ m[k]=function(){ push({ title:k, html:function(){ return kel[k].map(function(a){ return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(a.nama)+'</div><div class="sub">'+esc([a.divisi,a.posisi].filter(Boolean).join(' · '))+'</div></div></div>'; }).join(''); } }); }; }); bindSums(el,m); } });
   }
 
   // ---------------------------------------------------------------- Kehadiran

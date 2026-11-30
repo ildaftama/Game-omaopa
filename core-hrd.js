@@ -236,7 +236,7 @@ async function listKaryawan(){
     snap.forEach(d=>{ const x=d.data()||{}; arr.push({ id:d.id, namaLengkap:x.namaLengkap||'', phone:x.phone||'', outlet:x.outlet||'', jabatan:x.jabatan||'', shift:x.shift||'', status:x.status||'', approvalStatus:x.approvalStatus||'pending', active:x.active!==false, fotoProfil:x.fotoProfil||'', nomorPegawai:x.nomorPegawai||'',
       email:x.email||'', divisi:x.divisi||'', subDivisi:x.subDivisi||'', posisi:x.posisi||'', strukturalLevel:x.strukturalLevel||'',
       claimDivisi:x.claimDivisi||'', claimSubDivisi:x.claimSubDivisi||'', claimPosisi:x.claimPosisi||'', claimStrukturalLevel:x.claimStrukturalLevel||'',
-      isDummy:x.isDummy===true, source:x.source||'', importKey:x.importKey||'', absenMode:x.absenMode||'', peran:x.peran||'', loginId:x.loginId||'', punyaAkun:x.punyaAkun===true, ts:(x.registeredAt&&x.registeredAt.seconds)?x.registeredAt.seconds*1000:0 }); });
+      isDummy:x.isDummy===true, source:x.source||'', importKey:x.importKey||'', absenMode:x.absenMode||'', peran:x.peran||'', cakupan:x.cakupan||null, loginId:x.loginId||'', punyaAkun:x.punyaAkun===true, ts:(x.registeredAt&&x.registeredAt.seconds)?x.registeredAt.seconds*1000:0 }); });
     arr.sort((a,b)=>(a.outlet||'').localeCompare(b.outlet||'')||(a.namaLengkap||'').localeCompare(b.namaLengkap||''));
     return arr;
   }catch(e){ return []; }
@@ -775,6 +775,9 @@ async function fotoLampiran(path){
   if(!_fotoCache[path]) _fotoCache[path]=panggil('bacaFoto',{ paths:[path] }).then(r=>{ const f=r&&r.foto&&r.foto[path]; return (f&&f.data)||''; }).catch(()=>{ delete _fotoCache[path]; return ''; });
   return _fotoCache[path];
 }
+async function timSaya(tanggal){ return panggil('timSaya', { tanggal:tanggal||'' }); }
+async function putuskanTim(jenis, id, setuju, catatan){ return panggil('putuskanTim', { jenis, id, setuju:!!setuju, catatan:catatan||'' }); }
+async function aturCakupan(uid, divisi, outlet){ return panggil('aturCakupan', { uid, divisi:divisi||[], outlet:outlet||[] }); }
 async function hapusData(jenis, data){ return panggil('hapusData', Object.assign({ jenis }, data||{})); }
 async function hapusAbsensi(data){ return panggil('hapusAbsensi', data); }
 async function uploadBuktiCuti(blob){
@@ -1395,7 +1398,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, hitungMenungguHRD,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,

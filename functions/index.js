@@ -307,6 +307,86 @@ exports.hapusData = onCall(async (req) => {
   return { dihapus: docs.length, berkas: berkas.length };
 });
 
+// ---------------------------------------------------------------- tim atasan (tab "Tim saya" di /tim)
+// Cakupan tim bisa diatur per atasan (karyawan.cakupan = { divisi:[…], outlet:[…] }). Bila kosong, aturan bawaan:
+// GM = semua; Kepala Outlet = outletnya; Manajer = divisinya (manajer pabrik: Production + Logistics + Operasional Pabrik); SPV = divisi & sub-divisinya.
+const DIVISI_PABRIK = ['Production', 'Logistics', 'Operasional Pabrik'];
+function lingkupDari(kw, hr) {
+  const lvl = (hr && hr.strukturalLevel) || kw.strukturalLevel || 'staff';
+  const c = kw.cakupan || {}, div = (c.divisi || []).filter(Boolean), out = (c.outlet || []).filter(Boolean);
+  const myDiv = (hr && hr.divisi) || kw.divisi || '', mySub = (hr && hr.subDivisi) || kw.subDivisi || '';
+  if (lvl === 'gm') return { lvl, semua: true };
+  if (div.length || out.length) return { lvl, divisi: div, outlet: out };
+  if (lvl === 'kepalaOutlet') return { lvl, divisi: [], outlet: kw.outlet ? [kw.outlet] : [] };
+  if (lvl === 'manajer') return { lvl, divisi: DIVISI_PABRIK.includes(myDiv) ? DIVISI_PABRIK.slice() : (myDiv ? [myDiv] : []), outlet: [] };
+  if (lvl === 'spv') return { lvl, divisi: [], outlet: [], divSub: myDiv ? [myDiv, mySub] : null };
+  return { lvl, kosong: true };
+}
+function masukTim(l, o) {
+  if (!l || l.kosong) return false; if (l.semua) return true;
+  if ((l.divisi || []).includes(o.divisi)) return true;
+  if ((l.outlet || []).includes(o.outlet)) return true;
+  if (l.divSub && o.divisi === l.divSub[0] && (o.subDivisi || '') === (l.divSub[1] || '')) return true;
+  return false;
+}
+async function timDari(uid) {
+  const [kw, hr] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get()]);
+  const l = lingkupDari(kw.data() || {}, hr.data() || {});
+  if (l.kosong) return { lingkup: l, anggota: [] };
+  const [snapK, snapH] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').select('divisi', 'subDivisi').get()]);
+  const hrMap = {}; snapH.forEach((d) => { hrMap[d.id] = d.data(); });
+  const anggota = [];
+  snapK.forEach((d) => { const x = d.data(); if (x.active === false || x.isDummy || d.id === uid) return; const h = hrMap[d.id] || {};
+    const o = { uid: d.id, nama: x.namaLengkap || '', outlet: x.outlet || '', divisi: h.divisi || x.divisi || '', subDivisi: h.subDivisi || x.subDivisi || '', posisi: x.posisi || '', fotoProfil: '' };
+    if (masukTim(l, o)) anggota.push(o); });
+  return { lingkup: l, anggota };
+}
+function tglJkt(d) { return tanggalJkt(d); }
+exports.timSaya = onCall(async (req) => {
+  const uid = butuhLogin(req);
+  const { lingkup, anggota } = await timDari(uid);
+  if (lingkup.kosong) return { atasan: false };
+  const ids = new Set(anggota.map((a) => a.uid)), tanggal = (req.data && /^\d{4}-\d{2}-\d{2}$/.test(req.data.tanggal || '')) ? req.data.tanggal : tglJkt(new Date());
+  const mulai = new Date(tanggal + 'T00:00:00+07:00'), akhir = new Date(tanggal + 'T23:59:59.999+07:00');
+  const [cs, ls, as, js] = await Promise.all([
+    db.collection('cuti').where('status', '==', 'pending').get(),
+    db.collection('lembur').where('status', '==', 'pending').get(),
+    db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<=', akhir).get(),
+    db.collection('jadwal').where('tanggal', '==', tanggal).get(),
+  ]);
+  const nama = {}; anggota.forEach((a) => { nama[a.uid] = a.nama; });
+  const cuti = cs.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', jenisCuti: x.jenisCuti || '', tanggalMulai: x.tanggalMulai || '', tanggalSelesai: x.tanggalSelesai || '', alasan: x.alasan || '', buktiPath: x.buktiPath || '', dokumenPaths: x.dokumenPaths || [] }; });
+  const lembur = ls.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', tanggal: x.tanggal || '', jamKeluarAktual: x.jamKeluarAktual || '', jamSelesaiJadwal: x.jamSelesaiJadwal || '', durasiLemburMenit: x.durasiLemburMenit || 0 }; });
+  const absen = as.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { uid: x.karyawanUid, type: x.type, ts: x.createdAt ? x.createdAt.toMillis() : 0, outlet: x.outlet || '', wajah: x.wajah ? x.wajah.status : '' }; });
+  const jadwal = js.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { uid: x.karyawanUid, jamMulai: x.jamMulai || '', jamSelesai: x.jamSelesai || '', libur: x.libur === true, keterangan: x.keterangan || '' }; });
+  return { atasan: true, lingkup, tanggal, anggota, cuti, lembur, absen, jadwal };
+});
+exports.putuskanTim = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {};
+  const kol = d.jenis === 'lembur' ? 'lembur' : d.jenis === 'cuti' ? 'cuti' : '';
+  if (!kol || !d.id) throw new HttpsError('invalid-argument', 'Data tidak lengkap.');
+  const ref = db.doc(kol + '/' + String(d.id)), s = await ref.get();
+  if (!s.exists) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
+  const x = s.data(); if (x.status !== 'pending') throw new HttpsError('failed-precondition', 'Pengajuan ini sudah diputuskan.');
+  const { anggota } = await timDari(uid);
+  if (!anggota.some((a) => a.uid === x.karyawanUid)) throw new HttpsError('permission-denied', 'Karyawan ini bukan anggota timmu.');
+  const setuju = !!d.setuju, catatan = String(d.catatan || '').slice(0, 300), now = admin.firestore.FieldValue.serverTimestamp();
+  await ref.set(kol === 'cuti' ? { status: setuju ? 'approved' : 'ditolak', catatanHRD: catatan, approvedBy: uid, approvedAt: now } : { status: setuju ? 'approved' : 'ditolak', catatan, approvedBy: uid, approvedAt: now }, { merge: true });
+  await db.collection('karyawanNotif').add({ karyawanUid: x.karyawanUid, isRead: false, createdAt: now,
+    title: (kol === 'cuti' ? 'Cuti ' : 'Lembur ') + (setuju ? 'Disetujui' : 'Ditolak'),
+    body: kol === 'cuti' ? 'Pengajuan ' + (x.jenisCuti || 'cuti') + ' (' + (x.tanggalMulai || '') + ' s/d ' + (x.tanggalSelesai || '') + ') ' + (setuju ? 'disetujui atasan.' : 'ditolak atasan.') + (catatan ? ' Catatan: ' + catatan : '')
+      : 'Lembur ' + (x.tanggal || '') + ' ' + (setuju ? 'disetujui atasan.' : 'ditolak atasan.') + (catatan ? ' Catatan: ' + catatan : '') });
+  return { ok: true };
+});
+// HRD: atur cakupan tim seorang atasan (divisi & outlet yang dipimpin)
+exports.aturCakupan = onCall(async (req) => {
+  await pastikanIzin(req, 'aturPeran');
+  const d = req.data || {}, uid = String(d.uid || ''); if (!uid) throw new HttpsError('invalid-argument', 'Karyawan kosong.');
+  const bersih = (a) => (Array.isArray(a) ? a : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 60);
+  await db.doc('karyawan/' + uid).set({ cakupan: { divisi: bersih(d.divisi), outlet: bersih(d.outlet) } }, { merge: true });
+  return { ok: true };
+});
+
 // ---------------------------------------------------------------- baca foto lampiran (bukti cuti, SKD, foto absen, foto wajah)
 // Storage hanya mengizinkan pemilik membaca fotonya sendiri; HRD & atasan membacanya lewat sini, dengan cek otoritas.
 exports.bacaFoto = onCall(async (req) => {
@@ -324,9 +404,7 @@ exports.bacaFoto = onCall(async (req) => {
     if (!boleh) boleh = folder === 'wajah' ? !!p.izin.verifikasiWajah : !!(p.izin.lihatAbsensi || p.izin.setujuiCuti || p.izin.lihatKaryawan);
     if (!boleh && folder !== 'wajah' && ['gm', 'manajer', 'spv', 'kepalaOutlet'].includes(lvl)) {
       const o = (await db.doc('karyawan/' + pemilik).get()).data() || {}, oh = (await db.doc('karyawanHR/' + pemilik).get()).data() || {};
-      boleh = lvl === 'gm' || (lvl === 'kepalaOutlet' && o.outlet && o.outlet === saya.outlet)
-        || (lvl === 'manajer' && (oh.divisi || o.divisi) && (oh.divisi || o.divisi) === (sayaHr.divisi || saya.divisi))
-        || (lvl === 'spv' && (oh.divisi || o.divisi) === (sayaHr.divisi || saya.divisi) && (oh.subDivisi || o.subDivisi) === (sayaHr.subDivisi || saya.subDivisi));
+      boleh = masukTim(lingkupDari(saya, sayaHr), Object.assign({}, o, { divisi: oh.divisi || o.divisi, subDivisi: oh.subDivisi || o.subDivisi }));
     }
     if (!boleh) { out[path] = { error: 'Tidak berwenang.' }; continue; }
     try { const [buf] = await bucket().file(path).download(); out[path] = { data: 'data:image/jpeg;base64,' + buf.toString('base64') }; }

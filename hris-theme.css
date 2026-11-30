@@ -503,3 +503,6 @@ button.chip.on{background:var(--navy);color:#fff}
 .zoom-wrap{max-height:72vh;overflow:auto;border-radius:12px;background:#0f1b2b;text-align:center}
 .zoom-wrap img{max-width:100%;max-height:72vh;cursor:zoom-in;display:inline-block;vertical-align:middle}
 .zoom-wrap.zoom img{max-width:none;max-height:none;width:230%;cursor:zoom-out}
+
+/* cakupan tim atasan */
+.cak-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0 12px;max-height:220px;overflow:auto;border:1px solid var(--line-2);border-radius:10px;padding:4px 10px}

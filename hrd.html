@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=16">
+<link rel="stylesheet" href="hris-theme.css?v=17">
 </head>
 <body>
 <div class="hris-shell">
@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=183"></script>
-<script type="module" src="core-hrd.js?v=25"></script>
+<script type="module" src="core-hrd.js?v=26"></script>
 <script src="hris-import.js?v=2"></script>
 <script>
 (function(){
@@ -1383,11 +1383,24 @@
     var data; try{ data=await muatPeranAkses(); }catch(e){ d.q('.dialog-body').innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
     var list=daftarUrutPeran(data).filter(function(r){ return r.id!=='master' || puncak(); }), kini=k.peran||'karyawan';
     function ringkas(r){ var on=data.izin.filter(function(z){ return r.izin[z.id]; }).map(function(z){ return z.label; }); return on.length?on.join(' · '):'Tanpa otoritas khusus — hanya halaman Tim'; }
-    d.q('.dialog-body').innerHTML='<div class="peran-pilih">'+list.map(function(r){ return '<label class="peran-opsi"><input type="radio" name="prPilih" value="'+esc(r.id)+'"'+(r.id===kini?' checked':'')+'><span><b>'+esc(r.nama)+'</b><small>'+esc(ringkas(r))+'</small></span></label>'; }).join('')+'</div><div class="alert bad" id="prMsg"></div>';
+    var semuaK=(await loadAll())||[], divisiSet={}; semuaK.forEach(function(x){ var dv=x.divisi||x.claimDivisi; if(dv) divisiSet[dv]=1; }); (_orgCache.divisi||[]).forEach(function(dv){ divisiSet[dv]=1; });
+    var cak=k.cakupan||{}, cakDiv=cak.divisi||[], cakOut=cak.outlet||[], lokasi=lokasiAbsenHris();
+    d.q('.dialog-body').innerHTML='<div class="peran-pilih">'+list.map(function(r){ return '<label class="peran-opsi"><input type="radio" name="prPilih" value="'+esc(r.id)+'"'+(r.id===kini?' checked':'')+'><span><b>'+esc(r.nama)+'</b><small>'+esc(ringkas(r))+'</small></span></label>'; }).join('')+'</div>'
+      +'<div id="prCak" class="form-section" hidden><span class="label-caps">Tim yang dipimpin</span><p class="hint" style="margin:6px 0 10px">Kosongkan semua untuk memakai aturan bawaan: manajer memimpin divisinya (manajer pabrik: Production, Logistics, Operasional Pabrik), SPV memimpin sub-divisinya, Kepala Outlet memimpin outletnya.</p>'
+      +'<label style="margin-top:0">Divisi</label><div class="cak-grid">'+Object.keys(divisiSet).sort().map(function(dv){ return '<label class="izin-row"><input type="checkbox" data-cdiv="'+esc(dv)+'"'+(cakDiv.indexOf(dv)>=0?' checked':'')+'><span>'+esc(dv)+'</span></label>'; }).join('')+'</div>'
+      +'<label>Outlet / lokasi</label><div class="cak-grid">'+lokasi.map(function(o){ return '<label class="izin-row"><input type="checkbox" data-cout="'+esc(o.nama)+'"'+(cakOut.indexOf(o.nama)>=0?' checked':'')+'><span>'+esc(o.nama)+' <small class="muted">'+esc(o.area)+'</small></span></label>'; }).join('')+'</div></div>'
+      +'<div class="alert bad" id="prMsg"></div>';
+    function tampilCak(){ var v=(d.q('input[name=prPilih]:checked')||{}).value||'karyawan', r=data.peran[v]; d.q('#prCak').hidden=!(r && ['manajer','spv','kepalaOutlet'].indexOf(r.tingkat)>=0); }
+    d.q('.peran-pilih').addEventListener('change',tampilCak); tampilCak();
     d.q('#prOk').disabled=false;
-    d.q('#prOk').onclick=async function(){ var v=(d.q('input[name=prPilih]:checked')||{}).value||'karyawan'; if(v===kini){ d.close(); return; } if(busy) return;
+    d.q('#prOk').onclick=async function(){ var v=(d.q('input[name=prPilih]:checked')||{}).value||'karyawan'; if(busy) return;
+      var nd=[].slice.call(d.q('.dialog-body').querySelectorAll('[data-cdiv]:checked')).map(function(c){ return c.getAttribute('data-cdiv'); }), no=[].slice.call(d.q('.dialog-body').querySelectorAll('[data-cout]:checked')).map(function(c){ return c.getAttribute('data-cout'); });
+      var cakBerubah=!d.q('#prCak').hidden && (nd.join('|')!==cakDiv.join('|') || no.join('|')!==cakOut.join('|'));
+      if(v===kini && !cakBerubah){ d.close(); return; }
       busy=true; this.disabled=true; this.textContent='Menyimpan…';
-      try{ var r=await O.aturPeran(k.id,v); k.peran=v==='karyawan'?'':v; d.close(); toast((k.namaLengkap||'Karyawan')+' sekarang: '+r.nama+'.'); busy=false; if(sesudah) sesudah(); await afterKaryawanChange(); }
+      try{ if(cakBerubah){ await O.aturCakupan(k.id,nd,no); k.cakupan={ divisi:nd, outlet:no }; }
+        if(v===kini){ d.close(); toast('Tim yang dipimpin '+(k.namaLengkap||'')+' disimpan.'); busy=false; if(sesudah) sesudah(); await afterKaryawanChange(); return; }
+        var r=await O.aturPeran(k.id,v); k.peran=v==='karyawan'?'':v; d.close(); toast((k.namaLengkap||'Karyawan')+' sekarang: '+r.nama+'.'); busy=false; if(sesudah) sesudah(); await afterKaryawanChange(); }
       catch(e){ d.q('#prMsg').textContent=errMsg(e,'Gagal menyimpan peran.'); this.disabled=false; this.textContent='Simpan peran'; busy=false; } };
   }
 
