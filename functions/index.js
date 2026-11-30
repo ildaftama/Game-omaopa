@@ -653,7 +653,15 @@ exports.jadwalTim = onCall(async (req) => {
   const jadwal = [];
   snap.forEach((x) => { const v = x.data(); if (!ids.has(v.karyawanUid)) return;
     jadwal.push({ uid: v.karyawanUid, tanggal: v.tanggal, jamMulai: v.jamMulai || '', jamSelesai: v.jamSelesai || '', libur: v.libur === true, keterangan: v.keterangan || '', tugas: v.tugas || '', web: v.source === 'web', webOleh: v.webOlehNama || '' }); });
-  return { atasan: true, lingkup, anggota, jadwal };
+  // absen tim di rentang yang sama (untuk tanda di jadwal & monitoring); hanya bila diminta
+  let absen = [];
+  if (d.absen) {
+    const mulai = new Date(d.dari + 'T00:00:00+07:00'), akhir = new Date(new Date(d.sampai + 'T00:00:00+07:00').getTime() + 30 * 3600e3);
+    const as = await db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<', akhir).get();
+    as.forEach((x) => { const v = x.data(); if (!ids.has(v.karyawanUid) || !v.createdAt) return; const t = v.createdAt.toDate();
+      absen.push({ uid: v.karyawanUid, tgl: tanggalJkt(t), jam: jamJkt(t), ts: t.getTime(), type: v.type, mode: v.mode || 'normal', outlet: v.outlet || '', backup: v.mode === 'backup' ? (v.backupStatus || '') : '', wajah: v.wajah ? v.wajah.status : '' }); });
+  }
+  return { atasan: true, lingkup, anggota, jadwal, absen };
 });
 exports.simpanJadwalTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {}, items = Array.isArray(d.items) ? d.items.slice(0, 200) : [];

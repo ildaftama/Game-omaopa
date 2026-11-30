@@ -803,7 +803,7 @@ const pisahkanAkunGM=(loginId,password)=>panggil('pisahkanAkunGM', { loginId, pa
 const aturAktifKaryawan=(uids,aktif)=>panggil('aturAktifKaryawan', { uids:[].concat(uids), aktif:!!aktif });
 const hapusAkunKaryawan=(uid)=>panggil('hapusAkunKaryawan', { uid });
 const isiDataDiriDariSheet=()=>panggil('isiDataDiriDariSheet', {});
-const jadwalTim=(dari,sampai)=>panggil('jadwalTim', { dari, sampai });
+const jadwalTim=(dari,sampai,absen)=>panggil('jadwalTim', { dari, sampai, absen:!!absen });
 const simpanJadwalTim=(items)=>panggil('simpanJadwalTim', { items });
 const hapusJadwalWeb=(items)=>panggil('hapusJadwalWeb', { items });
 const ajukanLembur=(d)=>panggil('ajukanLembur', d||{});
