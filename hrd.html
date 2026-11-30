@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=7">
+<link rel="stylesheet" href="hris-theme.css?v=8">
 </head>
 <body>
 <div class="hris-shell">
@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=182"></script>
-<script type="module" src="core-hrd.js?v=10"></script>
+<script type="module" src="core-hrd.js?v=11"></script>
 <script src="hris-import.js?v=2"></script>
 <script>
 (function(){
@@ -580,7 +580,7 @@
     list.sort(function(a,b){ if(state.kStatus==='pending') return (b.ts||0)-(a.ts||0); return (a.namaLengkap||'').localeCompare(b.namaLengkap||''); });
     var foot=document.getElementById('kFoot');
     if(!list.length){
-      box.innerHTML = state.kStatus==='pending' ? empty('check','Tidak ada pendaftar baru','Pendaftar yang mendaftar sendiri lewat halaman Karyawan akan muncul di sini.')
+      box.innerHTML = state.kStatus==='pending' ? empty('check','Tidak ada pendaftar baru','Pendaftar yang mendaftar sendiri lewat halaman Tim akan muncul di sini.')
         : empty('users','Tidak ada yang cocok','Coba ubah kata kunci atau filter.');
       foot.hidden=true; return;
     }
@@ -658,12 +658,14 @@
         +'<div class="form-section"><span class="label-caps">Kontrak</span><div class="field-row"><div><label>Tanggal masuk</label><input type="date" id="eJoin" value="'+esc(hr.tanggalMasuk||'')+'"></div><div><label>Jenis kontrak</label><select id="eKj"><option value="">Belum diatur</option><option>Training</option><option>Kontrak</option><option>Tetap</option></select></div></div>'
         +'<div class="field-row"><div><label>Kontrak berjalan mulai</label><input type="date" id="eKm" value="'+esc(hr.kontrakMulai||'')+'"></div><div><label>Berakhir</label><input type="date" id="eKs" value="'+esc(hr.kontrakSelesai||'')+'"></div></div><div class="hint" id="eDur"></div>'
         +((hr.riwayatKontrak||[]).length>1?'<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Riwayat kontrak ('+hr.riwayatKontrak.length+' kali)</summary><div class="info-list" style="margin-top:6px">'+hr.riwayatKontrak.map(function(c){ return '<div class="info-row"><span>Kontrak ke-'+c.ke+'</span><b>'+fmtRange(c.mulai,c.selesai)+'</b></div>'; }).join('')+'</div></details>':'')+'</div>'
+        +(pending?'':'<div class="form-section"><span class="label-caps">Disiplin & performa</span><p class="hint" style="margin:6px 0 10px">Terlihat oleh karyawan di halaman Tim. Ketuk untuk melihat atau menambah.</p><div class="sum-list" id="eCat"></div></div>')
         +'<div class="alert bad" id="eMsg"></div>',
       foot: pending
         ? '<button class="btn danger" id="eRej">Tolak pendaftaran</button><span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn success" id="eSave">Simpan & setujui</button>'
         : (state.isMaster?'<button class="btn quiet sm danger-text" id="eHapus">'+ico('trash')+'Hapus permanen</button>':'')+'<button class="btn quiet sm" id="eToggle">'+(k.active===false?'Aktifkan lagi':'Nonaktifkan')+'</button><button class="btn quiet sm" id="ePrivy">Kirim notif kontrak Privy</button><span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="eSave">Simpan perubahan</button>' });
     d.q('#eOut').value=k.outlet||''; d.q('#eKj').value=hr.kontrakJenis||'';
     var readOrg=wireOrgFields(d,'e',ref,grades);
+    if(!pending) drawCatatanSum(d.q('#eCat'), k, hr);
     // karyawan dari sheet: kolom yang diatur sheet dikunci supaya tidak tertimpa sinkron berikutnya
     var fromSheet=k.source==='sheet', locked={};
     if(fromSheet){
@@ -710,6 +712,62 @@
         try{ await O.sendKaryawanNotif(k.id,'Kontrak Siap di Privy','Kontrak kerja kamu udah tersedia di Privy, silakan cek & tanda-tangan ya.'); await O.sendEventEmail(k.id,'kontrak_privy',{nama:k.namaLengkap}); toast('Notifikasi terkirim.'); }catch(e){ msg.textContent=errMsg(e); } };
     }
   }
+  // ---------- SP, denda, KPI per karyawan (disimpan di karyawanHR, tampil di halaman Tim) ----------
+  var CATATAN={
+    sp:{ judul:'Surat peringatan', tambah:'Terbitkan SP' },
+    denda:{ judul:'Denda', tambah:'Catat denda' },
+    kpi:{ judul:'Skor KPI', tambah:'Simpan nilai' }
+  };
+  function ymdHari(off){ var d=new Date(); d.setDate(d.getDate()+(off||0)); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function addBulan(s,n){ var d=toDate(s)||new Date(); d.setMonth(d.getMonth()+n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function periodeLbl(p){ var x=String(p||'').split('-'); return (BULAN[+x[1]-1]||'')+' '+x[0]; }
+  function drawCatatanSum(box, k, hr){
+    if(!box) return; var t=ymdHari(0), yr=t.slice(0,4);
+    var sp=hr.sp||[], aktif=sp.filter(function(x){ return !x.berlakuSampai||x.berlakuSampai>=t; }).sort(function(a,b){ return (b.ke||0)-(a.ke||0); });
+    var dn=(hr.denda||[]).filter(function(x){ return String(x.tanggal).slice(0,4)===yr; }), tot=dn.reduce(function(s,x){ return s+(+x.nominal||0); },0);
+    var kp=(hr.kpi||[]).slice().sort(function(a,b){ return String(b.periode).localeCompare(String(a.periode)); })[0];
+    box.innerHTML=sumRow('sp',aktif.length?'SP'+(aktif[0].ke||''):'0','Surat peringatan',aktif.length?'aktif sampai '+fmtTgl(aktif[0].berlakuSampai):(sp.length?sp.length+' SP lama':'belum pernah'),aktif.length?'bad':'')
+      +sumRow('denda',dn.length,'Denda tahun ini',dn.length?fmtRp(tot):'tidak ada',dn.length?'warn':'')
+      +sumRow('kpi',kp?kp.skor:'–','Skor KPI',kp?'terakhir '+periodeLbl(kp.periode):'belum dinilai',kp?(kp.skor>=85?'ok':kp.skor>=70?'info':'warn'):'');
+    box.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var j=b.getAttribute('data-sum'); openCatatan(k, j, hr, function(list){ hr[j]=list; drawCatatanSum(box,k,hr); }); }; });
+  }
+  function openCatatan(k, jenis, hr, onChange){
+    var c=CATATAN[jenis], list=(hr[jenis]||[]).slice();
+    function rowHtml(x){
+      var del='<button class="btn quiet sm danger-text" data-del="'+esc(x.id)+'">Hapus</button>';
+      if(jenis==='sp') return '<div class="info-row"><span><b>SP'+esc(x.ke)+'</b> · '+fmtTgl(x.tanggal)+' s.d. '+fmtTgl(x.berlakuSampai)+'<br><small class="muted">'+esc(x.alasan||'')+'</small></span>'+del+'</div>';
+      if(jenis==='denda') return '<div class="info-row"><span>'+fmtTgl(x.tanggal)+' · '+esc(x.alasan||'Denda')+'</span><span style="display:flex;align-items:center;gap:8px"><b>'+fmtRp(x.nominal)+'</b>'+del+'</span></div>';
+      return '<div class="info-row"><span><b>'+esc(periodeLbl(x.periode))+'</b>'+(x.catatan?'<br><small class="muted">'+esc(x.catatan)+'</small>':'')+'</span><span style="display:flex;align-items:center;gap:8px"><b>'+esc(x.skor)+'</b>'+del+'</span></div>';
+    }
+    var form = jenis==='sp' ? '<div class="field-row"><div><label>Tingkat</label><select id="cKe"><option value="1">SP 1</option><option value="2">SP 2</option><option value="3">SP 3</option></select></div><div><label>Tanggal terbit</label><input type="date" id="cTgl" value="'+ymdHari(0)+'"></div></div><label>Berlaku sampai</label><input type="date" id="cSampai" value="'+addBulan(ymdHari(0),6)+'"><div class="hint">Umumnya 6 bulan sejak terbit.</div><label>Alasan</label><textarea id="cAlasan" placeholder="Pelanggaran yang dilakukan"></textarea>'
+      : jenis==='denda' ? '<div class="field-row"><div><label>Tanggal</label><input type="date" id="cTgl" value="'+ymdHari(0)+'"></div><div><label>Nominal (Rp)</label><input id="cNom" inputmode="numeric" placeholder="mis. 25000"></div></div><label>Alasan</label><input id="cAlasan" placeholder="mis. Terlambat 3 kali dalam sepekan">'
+      : '<div class="field-row"><div><label>Periode</label><input type="month" id="cPer" value="'+ymdHari(0).slice(0,7)+'"></div><div><label>Skor (0–100)</label><input id="cSkor" inputmode="numeric" maxlength="3" placeholder="mis. 85"></div></div><label>Catatan untuk karyawan <span class="muted" style="font-weight:500">(opsional)</span></label><textarea id="cCat" placeholder="Apa yang sudah baik dan perlu ditingkatkan"></textarea><div class="hint">Nilai untuk periode yang sama akan menggantikan nilai sebelumnya.</div>';
+    var d=openDialog({ title:c.judul+' · '+(k.namaLengkap||''), sub:'Terlihat oleh karyawan di halaman Tim.',
+      body:'<div class="info-list" id="cList"></div><div class="form-section"><span class="label-caps">'+esc(c.tambah)+'</span>'+form+'<div class="alert bad" id="cMsg"></div></div>',
+      foot:'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button><button class="btn primary" id="cAdd">'+esc(c.tambah)+'</button>' });
+    function drawList(){ var l=list.slice().sort(function(a,b){ return String(b.tanggal||b.periode).localeCompare(String(a.tanggal||a.periode)); });
+      d.q('#cList').innerHTML=l.length?l.map(rowHtml).join(''):'<p class="muted" style="margin:0 0 6px">Belum ada catatan.</p>';
+      d.q('#cList').querySelectorAll('[data-del]').forEach(function(b){ b.onclick=async function(){ if(busy) return; if(!(await confirmDialog({title:'Hapus catatan ini?', text:'Catatan akan hilang dari halaman Tim karyawan.', ok:'Hapus', tone:'danger'}))) return;
+        busy=true; try{ list=await O.removeCatatanKaryawan(k.id,jenis,b.getAttribute('data-del')); onChange(list); drawList(); toast('Catatan dihapus.'); }catch(e){ toast(errMsg(e),true); } busy=false; }; }); }
+    drawList();
+    d.q('[data-cancel]').onclick=d.close;
+    d.q('#cAdd').onclick=async function(){ if(busy) return; var msg=d.q('#cMsg'); msg.textContent=''; var item, notif;
+      if(jenis==='sp'){ item={ ke:+d.q('#cKe').value, tanggal:d.q('#cTgl').value, berlakuSampai:d.q('#cSampai').value, alasan:d.q('#cAlasan').value.trim() };
+        if(!item.tanggal||!item.alasan){ msg.textContent='Isi tanggal dan alasan.'; return; }
+        notif=['Surat Peringatan '+item.ke,'Kamu menerima SP '+item.ke+' ('+item.alasan+'), berlaku sampai '+fmtTgl(item.berlakuSampai)+'. Detail ada di halaman Tim › Performa.']; }
+      else if(jenis==='denda'){ item={ tanggal:d.q('#cTgl').value, nominal:+String(d.q('#cNom').value).replace(/[^0-9]/g,''), alasan:d.q('#cAlasan').value.trim() };
+        if(!item.tanggal||!item.nominal){ msg.textContent='Isi tanggal dan nominal.'; return; }
+        notif=['Catatan Denda',fmtRp(item.nominal)+' · '+(item.alasan||'denda')+' ('+fmtTgl(item.tanggal)+'). Detail ada di halaman Tim › Performa.']; }
+      else { var sv=d.q('#cSkor').value.trim(); item={ periode:d.q('#cPer').value, skor:+sv, catatan:d.q('#cCat').value.trim() };
+        if(!item.periode||sv===''||isNaN(item.skor)||item.skor<0||item.skor>100){ msg.textContent='Isi periode dan skor 0–100.'; return; }
+        notif=['Skor KPI '+periodeLbl(item.periode),'Skor KPI-mu untuk '+periodeLbl(item.periode)+': '+item.skor+'. Lihat di halaman Tim › Performa.']; }
+      var btn=this; busy=true; btn.disabled=true;
+      try{ list=await O.addCatatanKaryawan(k.id,jenis,item); onChange(list); drawList(); toast('Tersimpan.');
+        if(String(k.id).indexOf('imp_')!==0){ try{ await O.sendKaryawanNotif(k.id,notif[0],notif[1]); }catch(e){} }
+        d.q('.form-section').querySelectorAll('textarea,#cNom,#cSkor,input#cAlasan').forEach(function(i){ i.value=''; });
+      }catch(e){ msg.textContent=errMsg(e,'Gagal menyimpan.'); }
+      btn.disabled=false; busy=false; };
+  }
   async function afterKaryawanChange(){ await loadAll(true); countsAt=0; refreshCounts(true); if(state.tab==='karyawan') drawKaryawan(); else if(state.tab==='ringkasan') renderHRDApp(); }
 
   async function openKaryawanCreate(){
@@ -718,7 +776,7 @@
       body:'<div class="form-section"><span class="label-caps">Akun</span>'
         +'<div class="field-row"><div><label>Nama lengkap</label><input id="cNm" placeholder="Sesuai KTP"></div><div><label>Nomor HP</label><input id="cPh" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx"></div></div>'
         +'<div class="field-row"><div><label>PIN awal</label><input id="cPin" type="password" inputmode="numeric" maxlength="6" placeholder="6 angka" data-pin></div><div><label>Email <span class="muted" style="font-weight:500">(opsional)</span></label><input id="cEm" type="email" placeholder="nama@email.com"></div></div>'
-        +'<label class="check-row"><input type="checkbox" id="cShow"> Tampilkan PIN</label><div class="hint">Sampaikan PIN ini langsung ke karyawan. Mereka masuk di halaman Karyawan dengan nomor HP dan PIN ini.</div></div>'
+        +'<label class="check-row"><input type="checkbox" id="cShow"> Tampilkan PIN</label><div class="hint">Sampaikan PIN ini langsung ke karyawan. Mereka masuk di omaopa.fun/tim dengan nomor HP dan PIN ini.</div></div>'
         +'<div class="form-section"><span class="label-caps">Posisi & lokasi</span>'+orgFieldsHtml('c')+'<label>Lokasi absen</label><select id="cOut">'+buildOutletOpts()+'</select></div>'
         +'<div class="alert bad" id="cMsg"></div>',
       foot:'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="cSave">Buat akun</button>' });

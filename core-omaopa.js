@@ -30,7 +30,7 @@ const firebaseConfig = {
 };
 
 // Halaman bisa minta sesi login terpisah dengan menulis window.OMAOPA_AUTH_SCOPE='nama' SEBELUM memuat file ini
-// (dipakai hrd.html & karyawan.html supaya sesi HRIS tidak bentrok dengan sesi forecast/member di domain yang sama).
+// (dipakai hrd.html & tim.html supaya sesi HRIS tidak bentrok dengan sesi forecast/member di domain yang sama).
 const AUTH_SCOPE = (typeof window!=='undefined' && window.OMAOPA_AUTH_SCOPE) ? String(window.OMAOPA_AUTH_SCOPE) : '';
 const app  = AUTH_SCOPE ? initializeApp(firebaseConfig, AUTH_SCOPE) : initializeApp(firebaseConfig);
 const auth = getAuth(app);

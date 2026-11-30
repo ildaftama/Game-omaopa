@@ -1,6 +1,6 @@
 // ============================================================
 //  Oma Opa Cakery — CORE HRD (jadwal, cuti, lembur, WFA, absensi, profil karyawan, struktur organisasi)
-//  Dipakai oleh: karyawan.html, absensi.html, hrd.html, pabrik.html
+//  Dipakai oleh: tim.html, hrd.html, pabrik.html
 //  WAJIB dimuat SETELAH <script type="module" src="core-omaopa.js">
 //  (butuh window.OmaOpa buat cek peran isHRD/isStaff/dst yang udah didefinisikan di sana)
 // ============================================================
@@ -273,6 +273,40 @@ async function deleteKaryawanPermanen(list, onProgress){
     if(onProgress) try{ onProgress(ok+gagal, items.length); }catch(e){} } }
   await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
   return { ok, riwayat, gagal };
+}
+
+// ---- halaman Tim: riwayat absen sendiri (satu filter kesetaraan, tanpa indeks gabungan) ----
+async function listMyAbsensi(fromYmd, toYmd){
+  if(!auth.currentUser) return [];
+  const from=fromYmd?new Date(fromYmd+'T00:00:00').getTime():0, to=toYmd?new Date(toYmd+'T23:59:59.999').getTime():Infinity;
+  const snap=await getDocs(query(collection(db,'attendance'), where('karyawanUid','==',auth.currentUser.uid)));
+  const arr=[];
+  snap.forEach(d=>{ const x=d.data(), ts=(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0;
+    if(ts>=from && ts<=to) arr.push({ id:d.id, type:x.type||'', outlet:x.outlet||'', mode:x.mode||'normal', jarak:(typeof x.jarak==='number'?x.jarak:null), faceCheckFailed:x.faceCheckFailed===true, ts }); });
+  arr.sort((a,b)=>a.ts-b.ts);
+  return arr;
+}
+async function listMyJadwalRange(fromYmd, toYmd){
+  if(!auth.currentUser) return [];
+  return listJadwalForKaryawan(auth.currentUser.uid, fromYmd, toYmd);
+}
+
+// ---- catatan disiplin & performa (SP, denda, KPI) disimpan di karyawanHR, ditulis HRD ----
+async function addCatatanKaryawan(uid, jenis, item){
+  if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
+  if(['sp','denda','kpi'].indexOf(jenis)<0) throw {message:'Jenis catatan tidak dikenal.'};
+  const snap=await getDoc(doc(db,'karyawanHR',uid)); const cur=snap.exists()?(snap.data()[jenis]||[]):[];
+  const it=Object.assign({ id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), dibuatOleh:auth.currentUser.uid, dibuatPada:new Date().toISOString() }, item||{});
+  const list=(jenis==='kpi') ? cur.filter(x=>x.periode!==it.periode).concat([it]) : cur.concat([it]);
+  await setDoc(doc(db,'karyawanHR',uid), { [jenis]:list, updatedAt:serverTimestamp() }, {merge:true});
+  return list;
+}
+async function removeCatatanKaryawan(uid, jenis, id){
+  if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
+  const snap=await getDoc(doc(db,'karyawanHR',uid)); const cur=snap.exists()?(snap.data()[jenis]||[]):[];
+  const list=cur.filter(x=>x.id!==id);
+  await setDoc(doc(db,'karyawanHR',uid), { [jenis]:list, updatedAt:serverTimestamp() }, {merge:true});
+  return list;
 }
 
 // ---- absensi per hari (HRD) ----
@@ -1231,7 +1265,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,
