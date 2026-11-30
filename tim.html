@@ -715,7 +715,11 @@
       bangun();
       // penuhi batas: pindahkan pemutar yang paling sering malam ke "tetap malam" sampai batas terpenuhi
       var calon=ids.filter(function(u){ return tipe[u]==='rotasi'; }).sort(function(a,b){ return ((ilmu.orang[b]||{mix:{}}).mix.malam||0)-((ilmu.orang[a]||{mix:{}}).mix.malam||0); }), dipindah=0;
-      while(langgar()>0 && calon.length){ var u0=calon.shift(); tipe[u0]='malam'; fase[u0]=pilihFase(u0, MALAM, hitM); bangun(); dipindah++; }
+      var pagiCukup=function(){ return !opsi.minPagi || hari.every(function(h,i){ return hitungHari(i).pagi>=opsi.minPagi; }); };
+      while(langgar()>0 && calon.length){ var u0=calon.shift(), lamaT=tipe[u0], lamaF=fase[u0]; tipe[u0]='malam'; fase[u0]=pilihFase(u0, MALAM, hitM); bangun();
+        if(!pagiCukup()){ tipe[u0]=lamaT; fase[u0]=lamaF; bangun(); continue; }   // jangan sampai pagi di bawah minimal
+        dipindah++; }
+      if(opsi.minPagi) hari.forEach(function(h,i){ var c=hitungHari(i); if(c.pagi<opsi.minPagi) peringatan.push(HARI[h.getDay()]+' '+h.getDate()+': pagi '+c.pagi+' orang (minimal '+opsi.minPagi+')'); });
       if(langgar()>0) hari.forEach(function(h,i){ var c=hitungHari(i); if(opsi.minMalam && c.malam<opsi.minMalam) peringatan.push(HARI[h.getDay()]+' '+h.getDate()+': malam '+c.malam+' orang (minimal '+opsi.minMalam+')'); if(opsi.maksPagi!=null && opsi.maksPagi!=='' && c.pagi>opsi.maksPagi) peringatan.push(HARI[h.getDay()]+' '+h.getDate()+': pagi '+c.pagi+' orang (maksimal '+opsi.maksPagi+')'); });
       var ringkasSiklus=[]; siklus.forEach(function(k){ var t=ringkasSiklus[ringkasSiklus.length-1]; if(t&&t.k===k) t.n++; else ringkasSiklus.push({ k:k, n:1 }); });
       return { hasil:hasil, peringatan:peringatan.slice(0,6), metode:'rotasi '+ringkasSiklus.map(function(x){ return NAMA_KELAS[x.k]+(x.n>1?' ×'+x.n:''); }).join(' → ')+(dipindah?' · '+dipindah+' orang tetap malam (Malam ×6 → Libur) agar batas per hari terpenuhi':'') };
@@ -811,13 +815,14 @@
       gp.forEach(function(g){ if(batas[g]) return; var ids={}; grupSet[g].forEach(function(a){ ids[a.uid]=1; }); var per={};
         histBatas.forEach(function(j){ if(!ids[j.uid]) return; var k=kelasShift(j), c=per[j.tanggal]=per[j.tanggal]||{ pagi:0, malam:0 }; if(c[k]!=null) c[k]++; });
         var hs=Object.values(per), avg=function(k){ return hs.length?hs.reduce(function(a,c){ return a+c[k]; },0)/hs.length:0; };
-        batas[g]={ minMalam:Math.max(1,Math.round(avg('malam'))), maksPagi:Math.max(1,Math.round(avg('pagi'))), saran:{ m:avg('malam'), p:avg('pagi') } }; });
+        batas[g]={ minMalam:Math.max(1,Math.round(avg('malam'))), minPagi:Math.max(1,Math.round(avg('pagi'))-2), maksPagi:Math.max(1,Math.round(avg('pagi'))), saran:{ m:avg('malam'), p:avg('pagi') } }; });
       d.q('#bjBatasRows').innerHTML=gp.map(function(g){ var b=batas[g]; return '<div class="bj-batas-row"><b>'+esc(g)+' <small>'+grupSet[g].length+' orang</small></b>'
         +'<label>Minimal malam / hari<input type="number" min="0" max="'+grupSet[g].length+'" data-bm-min="'+esc(g)+'" value="'+b.minMalam+'"></label>'
+        +'<label>Minimal pagi / hari<input type="number" min="0" max="'+grupSet[g].length+'" data-bm-minp="'+esc(g)+'" value="'+b.minPagi+'"></label>'
         +'<label>Maksimal pagi / hari<input type="number" min="0" max="'+grupSet[g].length+'" data-bm-maks="'+esc(g)+'" value="'+b.maksPagi+'"></label>'
         +'<span class="muted">biasanya ±'+b.saran.m.toFixed(1)+' malam · ±'+b.saran.p.toFixed(1)+' pagi</span></div>'; }).join('');
-      d.q('#bjBatasRows').querySelectorAll('input').forEach(function(inp){ inp.oninput=function(){ var g=inp.getAttribute('data-bm-min')||inp.getAttribute('data-bm-maks'), v=inp.value===''?'':Math.max(0,+inp.value);
-        if(inp.hasAttribute('data-bm-min')) batas[g].minMalam=v; else batas[g].maksPagi=v; }; }); }
+      d.q('#bjBatasRows').querySelectorAll('input').forEach(function(inp){ inp.oninput=function(){ var g=inp.getAttribute('data-bm-min')||inp.getAttribute('data-bm-maks')||inp.getAttribute('data-bm-minp'), v=inp.value===''?'':Math.max(0,+inp.value);
+        if(inp.hasAttribute('data-bm-min')) batas[g].minMalam=v; else if(inp.hasAttribute('data-bm-minp')) batas[g].minPagi=v; else batas[g].maksPagi=v; }; }); }
     function aturOpsi(){ d.q('#bjPMw').hidden=!(mode==='auto'&&adaPabrik()); d.q('#bjHalfw').hidden=!(mode==='auto'&&adaKasir()); siapkanBatas(); }
     d.q('#bjG').onchange=function(){ draft=null; d.q('#bjDraft').innerHTML=''; d.q('#bjIlmu').innerHTML=''; d.q('#bjSimpan').disabled=true; aturOpsi(); };
     d.q('.bj-quick').querySelectorAll('[data-rg]').forEach(function(b){ b.onclick=function(){ var v=b.getAttribute('data-rg'), a, z, t=new Date();
@@ -839,7 +844,7 @@
         grups.forEach(function(g){ var ang=grupSet[g], ilmu=pelajariJadwal(ang, rr.jadwal, ymdLokal(w0)), hasil, peringatan=[];
           if(mode==='salin'){ hasil={}; ang.forEach(function(a){ hasil[a.uid]=hari.map(function(h){ var y=new Date(h); y.setDate(y.getDate()-7*Math.max(1,Math.ceil(hari.length/7))); var j=peta2[a.uid+'_'+ymdLokal(y)]; return j?(j.libur?'L':{ m:j.jamMulai, s:j.jamSelesai }):null; }); }); }
           else { var kasirG=ang.some(function(a){ return /cashier|kasir/i.test((a.subDivisi||'')+' '+(a.posisi||'')); }), pabrikG=ang.some(function(a){ return DIV_PABRIK.indexOf(a.divisi)>=0; });
-            var bt=batas[g]||{}; var rm=rancangRentang(ang, ilmu, hari, { pagiMalamLibur:pabrikG&&d.q('#bjPM').checked, half:kasirG&&d.q('#bjHalf').checked, minMalam:ang.some(produksiTim)&&bt.minMalam!==''?+bt.minMalam||0:0, maksPagi:ang.some(produksiTim)&&bt.maksPagi!==''&&bt.maksPagi!=null?+bt.maksPagi:null }, peta2); hasil=rm.hasil; peringatan=rm.peringatan; ilmu.metode=rm.metode||''; }
+            var bt=batas[g]||{}; var rm=rancangRentang(ang, ilmu, hari, { pagiMalamLibur:pabrikG&&d.q('#bjPM').checked, half:kasirG&&d.q('#bjHalf').checked, minMalam:ang.some(produksiTim)&&bt.minMalam!==''?+bt.minMalam||0:0, maksPagi:ang.some(produksiTim)&&bt.maksPagi!==''&&bt.maksPagi!=null?+bt.maksPagi:null, minPagi:ang.some(produksiTim)&&bt.minPagi!==''?+bt.minPagi||0:0 }, peta2); hasil=rm.hasil; peringatan=rm.peringatan; ilmu.metode=rm.metode||''; }
           if(mode==='auto' && ang.some(produksiTim)){ var hariKurang=hari.filter(function(h,i){ var c=hitungPM(ang, function(a){ var v=hasil[a.uid][i]; return typeof v==='string'?v:''; }); return c.m<=c.p; }).length; if(hariKurang) peringatan.push(hariKurang+' hari malam belum lebih banyak dari pagi — tukar beberapa shift pagi ke malam'); }
           peringatan.forEach(function(p){ semuaPeringatan.push((grups.length>1?g+' · ':'')+p); });
           if(!ilmu.contoh && mode==='auto') semuaPeringatan.push(g+': belum ada riwayat jadwal untuk dipelajari');
