@@ -1,4 +1,4 @@
-// FILE HASIL BUILD — jangan diedit langsung. Sumber: hris-import.js + integration/hris-sheet-sync.part.gs
+// FILE HASIL BUILD — jangan diedit langsung. Sumber: integration/hris-sheet-sync.part.gs, integration/jadwal-sync.part.gs, hris-import.js, integration/jadwal-parse.js
 
 /* =====================================================================
    Sinkron Karyawan dari Sheet → web HRIS (omaopa.fun/hrd.html)
@@ -280,6 +280,199 @@ function hash_(s) {
 }
 
 
+/* =====================================================================
+   Sinkron Jadwal Kerja dari sheet → koleksi jadwal (dibaca halaman Tim & HRD)
+   Sumber sheet diatur dari web: hrd.html › Pengaturan › Sumber jadwal (dokumen settings/jadwalSumber).
+   Skrip hanya MEMBACA sheet jadwal. Fungsi:
+     sinkronJadwal        – sinkron sekali (juga dipanggil pemicu)
+     sinkronJadwalPenuh   – paksa baca ulang semua tab
+     pasangSinkronJadwal  – pemicu tiap 10 menit
+   ===================================================================== */
+var JADWAL_MUNDUR = 35, JADWAL_MAJU = 62;   // rentang hari yang disinkronkan di sekitar hari ini
+
+function sinkronJadwal() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return;
+  try { return jalankanJadwal_(false); } finally { lock.releaseLock(); }
+}
+function sinkronJadwalPenuh() {
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try { props_().deleteProperty('jadwalHash'); return jalankanJadwal_(true); } finally { lock.releaseLock(); }
+}
+function pasangSinkronJadwal() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'sinkronJadwal') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('sinkronJadwal').timeBased().everyMinutes(10).create();
+  Logger.log('Pemicu terpasang: sinkronJadwal tiap 10 menit.');
+}
+
+function ymdJkt_(d) { return Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy-MM-dd'); }
+function geserHari_(ymd, n) { var d = new Date(ymd + 'T12:00:00+07:00'); d.setDate(d.getDate() + n); return ymdJkt_(d); }
+
+function jalankanJadwal_(force) {
+  try {
+    var cfg = bacaJadwalSumber_();
+    var today = ymdJkt_(new Date()), dari = geserHari_(today, -JADWAL_MUNDUR), sampai = geserHari_(today, JADWAL_MAJU);
+    var sumber = (cfg.sumber || []).filter(function (s) { return s && s.aktif !== false && s.sheetId; });
+
+    // 1. baca semua sheet (tab yang jelas di luar rentang tidak diunduh lagi)
+    var books = [], laporan = [];
+    sumber.forEach(function (s) {
+      try { books.push({ s: s, book: bacaBukuJadwal_(s.sheetId, dari, sampai, force) }); }
+      catch (e) { laporan.push({ nama: s.nama || '', error: String(e.message || e).slice(0, 200) }); }
+    });
+    var legenda = {}; books.forEach(function (b) { var l = JadwalParse.legendaBuku(b.book); Object.keys(l).forEach(function (k) { if (!legenda[k]) legenda[k] = l[k]; }); });
+
+    var digest = hash_(JSON.stringify([today, cfg, books.map(function (b) { return b.book; })]));
+    var lastFull = Number(props_().getProperty('jadwalFullAt') || 0);
+    if (!force && digest === props_().getProperty('jadwalHash') && Date.now() - lastFull < 3 * 3600e3) {
+      tulisJadwalStatus_({ changedNow: false });
+      return { skipped: true };
+    }
+
+    // 2. karyawan aktif + lokasi dari data HR
+    var kar = daftarKaryawanJadwal_(), cocok = JadwalParse.buatPencocok(kar), alias = cfg.alias || {}, byId = {};
+    kar.forEach(function (k) { byId[k.id] = k; });
+    function cari(nama, pendek) {
+      var a = alias[String(nama).toLowerCase().trim()];
+      if (a === '-') return null;              // ditandai "abaikan" oleh HRD
+      if (a && byId[a]) return byId[a];
+      return cocok(nama, pendek);
+    }
+
+    // 3. jadwal yang diinginkan
+    var mau = {};
+    books.forEach(function (b) {
+      var r = JadwalParse.parseBook(b.book, { dari: dari, sampai: sampai, legendaBawaan: legenda, durasiJam: b.s.durasiJam || 8 });
+      var orang = {}, cocokN = 0, tidak = [];
+      r.entri.forEach(function (e) {
+        if (!(e.nama in orang)) { var k = cari(e.nama, e.namaPendek); orang[e.nama] = k; if (k) cocokN++; else tidak.push({ nama: e.nama, info: e.outlet || e.tim || '' }); }
+        var k2 = orang[e.nama]; if (!k2) return;
+        var id = k2.id + '_' + e.tanggal;
+        mau[id] = { karyawanUid: k2.id, tanggal: e.tanggal, jamMulai: e.jamMulai, jamSelesai: e.jamSelesai, keterangan: e.keterangan, libur: !!e.libur,
+          tugas: e.tugas || '', sumber: b.s.nama || '', divisi: k2.divisi || '', subDivisi: k2.subDivisi || '', outlet: k2.outlet || '', source: 'sheet' };
+      });
+      laporan.push({ nama: b.s.nama || '', orang: Object.keys(orang).length, cocok: cocokN, tidakCocok: tidak.slice(0, 60), entri: r.entri.length });
+    });
+    // 4. jadwal Office bawaan (Senin–Jumat 08.00–17.00) untuk yang tidak punya jadwal di sheet pada hari itu
+    var of = cfg.office || {};
+    if (of.aktif !== false) {
+      var kata = String(of.kataLokasi || 'office').toLowerCase(), hari = of.hari || [1, 2, 3, 4, 5], nOffice = 0;
+      kar.forEach(function (k) {
+        var lok = String(k.lokasi || k.outlet || '').toLowerCase(); if (lok.indexOf(kata) < 0) return; nOffice++;
+        for (var t = dari; t <= sampai; t = geserHari_(t, 1)) {
+          var dow = new Date(t + 'T12:00:00+07:00').getDay(), id = k.id + '_' + t;
+          if (mau[id] || hari.indexOf(dow) < 0) continue;
+          mau[id] = { karyawanUid: k.id, tanggal: t, jamMulai: of.jamMulai || '08:00', jamSelesai: of.jamSelesai || '17:00', keterangan: '', libur: false, tugas: '',
+            sumber: 'Office', divisi: k.divisi || '', subDivisi: k.subDivisi || '', outlet: k.outlet || '', source: 'sheet' };
+        }
+      });
+      laporan.push({ nama: 'Office (Senin–Jumat ' + (of.jamMulai || '08:00') + '–' + (of.jamSelesai || '17:00') + ')', orang: nOffice, cocok: nOffice, tidakCocok: [], entri: 0 });
+    }
+
+    // 5. bandingkan dengan isi Firestore, tulis yang berubah, hapus jadwal-sheet yang sudah tidak ada
+    var ada = bacaJadwalRentang_(dari, sampai), writes = [], ubah = 0, hapus = 0, gagal = {};
+    laporan.forEach(function (l) { if (l.error) gagal[l.nama] = 1; });
+    var KOLOM = ['karyawanUid', 'tanggal', 'jamMulai', 'jamSelesai', 'keterangan', 'libur', 'tugas', 'sumber', 'divisi', 'subDivisi', 'outlet', 'source'];
+    Object.keys(mau).forEach(function (id) {
+      var m = mau[id], e = ada[id];
+      if (e && KOLOM.every(function (c) { return String(e[c] == null ? '' : e[c]) === String(m[c]); })) return;
+      ubah++; writes.push(tulisDok_('jadwal', id, m, { createdBy: 'sheet-sync' }, ['updatedAt']));
+    });
+    Object.keys(ada).forEach(function (id) {
+      if (mau[id] || ada[id].source !== 'sheet') return;
+      if (gagal[ada[id].sumber]) return;             // sheet sumbernya gagal dibaca: jangan hapus apa pun darinya
+      hapus++; writes.push({ delete: 'projects/' + PROJECT + '/databases/(default)/documents/jadwal/' + id });
+    });
+    commit_(writes);
+    props_().setProperty('jadwalHash', digest);
+    props_().setProperty('jadwalFullAt', String(Date.now()));
+    tulisJadwalStatus_({ changedNow: ubah + hapus > 0, ubah: ubah, hapus: hapus, total: Object.keys(mau).length, dari: dari, sampai: sampai, laporan: laporan });
+    Logger.log('Sinkron jadwal: ' + Object.keys(mau).length + ' jadwal (' + dari + ' s.d. ' + sampai + '), ' + ubah + ' diperbarui, ' + hapus + ' dihapus.');
+    return { total: Object.keys(mau).length, ubah: ubah, hapus: hapus, laporan: laporan };
+  } catch (e) {
+    try { tulisJadwalStatus_({ changedNow: false, error: String(e && e.message || e) }); } catch (e2) {}
+    throw e;
+  }
+}
+
+function bacaJadwalSumber_() {
+  var r = fetch_(FS + '/settings/jadwalSumber', { method: 'get' });
+  if (r.getResponseCode() === 404) return {};
+  var f = (cek_(r).fields) || {};
+  return { sumber: dariFs_(f.sumber) || [], office: dariFs_(f.office) || {}, alias: dariFs_(f.alias) || {} };
+}
+
+// unduh tab-tab sebuah sheet jadwal; rentang tanggal tiap tab diingat supaya tab lama tidak diunduh tiap kali
+function bacaBukuJadwal_(sheetId, dari, sampai, force) {
+  var base = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(sheetId);
+  var meta = sheetsJson_(base + '?fields=sheets.properties.title');
+  var titles = (meta.sheets || []).map(function (s) { return s.properties.title; });
+  var key = 'tabJadwal_' + hash_(sheetId), ingat = {};
+  try { ingat = JSON.parse(props_().getProperty(key) || '{}'); } catch (e) {}
+  var ambil = titles.filter(function (t) {
+    if (/old|duplikat|template|payroll|^sheet\s*\d+$/i.test(t)) return false;
+    var r = ingat[t]; if (force || !r) return true;
+    if (r === 'x') return false;                       // tab tanpa jadwal
+    return !(r[1] < dari || r[0] > sampai);
+  });
+  var book = {};
+  if (ambil.length) {
+    var url = base + '/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER&majorDimension=ROWS' +
+      ambil.map(function (t) { return '&ranges=' + encodeURIComponent("'" + t.replace(/'/g, "''") + "'"); }).join('');
+    var res = sheetsJson_(url);
+    (res.valueRanges || []).forEach(function (vr, i) { book[ambil[i]] = vr.values || []; });
+  }
+  Object.keys(book).forEach(function (t) {
+    var p = JadwalParse.parseBook((function () { var o = {}; o[t] = book[t]; return o; })(), {});
+    ingat[t] = p.rentang[t] || 'x';
+    if (ingat[t] === 'x' || ingat[t][1] < dari || ingat[t][0] > sampai) delete book[t];   // hanya tab berisi jadwal di rentang yang dipakai (hasil selalu sama tiap putaran)
+  });
+  var simpan = {}; titles.forEach(function (t) { if (ingat[t]) simpan[t] = ingat[t]; });
+  props_().setProperty(key, JSON.stringify(simpan).slice(0, 8500));
+  return book;
+}
+
+function daftarKaryawanJadwal_() {
+  var hr = {}, token = '';
+  do {
+    var j = getJson_(FS + '/karyawanHR?pageSize=300&mask.fieldPaths=sheetLocation&mask.fieldPaths=divisi&mask.fieldPaths=subDivisi' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+    (j.documents || []).forEach(function (d) { var f = d.fields || {}; hr[d.name.split('/').pop()] = { lokasi: str_(f.sheetLocation), divisi: str_(f.divisi), subDivisi: str_(f.subDivisi) }; });
+    token = j.nextPageToken || '';
+  } while (token);
+  var out = []; token = '';
+  do {
+    var k = getJson_(FS + '/karyawan?pageSize=300&mask.fieldPaths=namaLengkap&mask.fieldPaths=active&mask.fieldPaths=approvalStatus&mask.fieldPaths=outlet&mask.fieldPaths=divisi&mask.fieldPaths=subDivisi&mask.fieldPaths=isDummy' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+    (k.documents || []).forEach(function (d) {
+      var f = d.fields || {}, id = d.name.split('/').pop(), h = hr[id] || {};
+      if (f.active && f.active.booleanValue === false) return;
+      if (f.isDummy && f.isDummy.booleanValue) return;
+      if (str_(f.approvalStatus) && str_(f.approvalStatus) !== 'approved') return;
+      out.push({ id: id, namaLengkap: str_(f.namaLengkap), outlet: str_(f.outlet), lokasi: h.lokasi || '', divisi: str_(f.divisi) || h.divisi || '', subDivisi: str_(f.subDivisi) || h.subDivisi || '' });
+    });
+    token = k.nextPageToken || '';
+  } while (token);
+  return out;
+}
+
+// jadwal yang sudah ada di rentang (satu filter rentang pada tanggal — tanpa indeks gabungan)
+function bacaJadwalRentang_(dari, sampai) {
+  var body = { structuredQuery: { from: [{ collectionId: 'jadwal' }],
+    where: { compositeFilter: { op: 'AND', filters: [
+      { fieldFilter: { field: { fieldPath: 'tanggal' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: dari } } },
+      { fieldFilter: { field: { fieldPath: 'tanggal' }, op: 'LESS_THAN_OR_EQUAL', value: { stringValue: sampai } } } ] } },
+    select: { fields: ['karyawanUid', 'tanggal', 'jamMulai', 'jamSelesai', 'keterangan', 'libur', 'tugas', 'sumber', 'divisi', 'subDivisi', 'outlet', 'source'].map(function (f) { return { fieldPath: f }; }) } } };
+  var res = cek_(fetch_(FS + ':runQuery', { method: 'post', contentType: 'application/json', payload: JSON.stringify(body) })), out = {};
+  (res || []).forEach(function (x) { if (!x.document) return; var o = {}, f = x.document.fields || {}; Object.keys(f).forEach(function (k) { o[k] = dariFs_(f[k]); }); out[x.document.name.split('/').pop()] = o; });
+  return out;
+}
+
+function tulisJadwalStatus_(o) {
+  var fields = { error: o.error || '' };
+  ['ubah', 'hapus', 'total', 'dari', 'sampai', 'laporan'].forEach(function (k) { if (o[k] != null) fields[k] = o[k]; });
+  commit_([tulisDok_('settings', 'jadwalSync', fields, null, o.changedNow ? ['lastRunAt', 'lastChangeAt'] : ['lastRunAt'])]);
+}
+
+
 // ===== Pemetaan sheet → data karyawan (salinan hris-import.js) =====
 // Pemetaan sheet "Metavest Employees" (tab All Employee + tab per area untuk BPJS TK) ke data karyawan web.
 // Logika murni tanpa Firebase, supaya bisa dicek dulu sebagai pratinjau sebelum ditulis.
@@ -451,4 +644,139 @@ function hash_(s) {
   }
 
   root.HrisImport={ parse:parse, linkAccounts:linkAccounts, payloadOf:payloadOf, orgFrom:orgFrom, toYmd:toYmd, norm:norm };
+})(typeof window!=='undefined'?window:globalThis);
+
+
+// ===== Pembaca sheet jadwal (salinan integration/jadwal-parse.js) =====
+/* Pembaca sheet jadwal kerja (Logistik, Produksi, Outlet area 1–3).
+   Masukan: { namaTab: [[nilai sel …], …] } seperti keluaran Sheets API (UNFORMATTED_VALUE + SERIAL_NUMBER):
+   tanggal = nomor seri (mis. 46347), jam = pecahan hari (0.3125 = 07:30), teks apa adanya.
+   Cara baca (sama untuk semua format yang dipakai sekarang):
+   - Baris tanggal = baris dengan ≥7 sel tanggal. Label kolom (No, Nama/Full Name/Nama Lengkap, Team/Tim, Outlet)
+     ada di baris itu atau satu baris di atasnya (format Produksi).
+   - Satu tab bisa berisi beberapa blok (Produksi); blok tanpa kolom nama (piket, double check) dilewati.
+   - Baris orang wajib punya nomor urut bila tabel punya kolom No — baris keterangan/legenda otomatis terlewat.
+   - Baris "Jobdesk" di bawah orang = tugas per tanggal (Produksi).
+   - Sel: jam masuk (07:30, 7.30, 07.30, 0.3125) atau kode OFF / CUTI… / SAKIT… / IJIN / IZIN / ALPHA / WFH; "-" dan kosong = tidak ada jadwal.
+   - Jam pulang dibaca dari legenda di tab itu ("7:30 - 15:30", "21.00-05.00"); kalau tidak ada, jam masuk + durasi bawaan. */
+(function(root){
+  var SKIP_TAB=/old|duplikat|template|payroll|^sheet\s*\d+$/i;
+  function pad(n){ return (n<10?'0':'')+n; }
+  function serialYmd(n){ var d=new Date(Date.UTC(1899,11,30)+Math.round(n)*864e5); return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate()); }
+  function isDateSerial(v){ return typeof v==='number' && v>=40000 && v<60000; }
+  function hhmm(h,m){ h=+h; m=+m; if(isNaN(h)||isNaN(m)||h>23||m>59) return ''; return pad(h)+':'+pad(m); }
+  function addJam(t,jam){ var p=t.split(':'), m=((+p[0])*60+(+p[1])+Math.round(jam*60))%1440; return pad(Math.floor(m/60))+':'+pad(m%60); }
+  function txt(v){ return v==null?'':String(v).replace(/\s+/g,' ').trim(); }
+  function normLabel(v){ return txt(v).toLowerCase().replace(/[^a-z ]/g,'').trim(); }
+
+  // nilai sel jadwal → {jam} | {kode, libur} | null
+  function sel(v){
+    if(typeof v==='number'){
+      if(v>=0 && v<1){ var mnt=Math.round(v*1440)%1440; return { jam:pad(Math.floor(mnt/60))+':'+pad(mnt%60) }; }
+      return null;
+    }
+    var s=txt(v).toUpperCase(); if(!s || /^[-.\s]+$/.test(s)) return null;
+    var m=s.match(/^(\d{1,2})\s*[.:]\s*(\d{2})$/); if(m){ var j=hhmm(m[1],m[2]); return j?{jam:j}:null; }
+    if(/^OFF/.test(s) || /^LIBUR/.test(s)) return { kode:'OFF', libur:true };
+    if(/^CUTI/.test(s)) return { kode:s.replace(/\s+\d+$/,''), libur:true };
+    if(/^SAKIT/.test(s)) return { kode:'SAKIT', libur:true };
+    if(/^(IJIN|IZIN)/.test(s)) return { kode:'IZIN', libur:true };
+    if(/^ALPH?A/.test(s)) return { kode:'ALPHA', libur:false };
+    if(/^WFH/.test(s)) return { kode:'WFH', libur:true };
+    return null;
+  }
+  // legenda jam kerja di tab: "7:30 - 15:30" → { '07:30':'15:30' } (yang pertama ditemukan menang)
+  function legenda(rows){
+    var map={};
+    rows.forEach(function(r){ (r||[]).forEach(function(c){ var m=txt(c).match(/^(\d{1,2})[.:](\d{2})\s*[-–]\s*(\d{1,2})[.:](\d{2})$/);
+      if(m){ var a=hhmm(m[1],m[2]), b=hhmm(m[3],m[4]); if(a&&b&&!map[a]) map[a]=b; } }); });
+    return map;
+  }
+  function cariKolom(labels, pola){ for(var i=0;i<labels.length;i++){ if(pola.test(labels[i])) return i; } return -1; }
+
+  // satu tab → daftar entri {nama, namaPendek, tim, outlet, tanggal, jamMulai, jamSelesai, keterangan, libur, tugas}
+  function parseTab(rows, opt){
+    opt=opt||{}; var durasi=opt.durasiJam||8, out=[], leg=Object.assign({}, opt.legendaBawaan||{}, legenda(rows)), dateRows=[];
+    rows.forEach(function(r,i){ var n=0; (r||[]).forEach(function(c){ if(isDateSerial(c)) n++; }); if(n>=7) dateRows.push(i); });
+    dateRows.forEach(function(dr,bi){
+      var drow=rows[dr], first=-1, dcols=[];
+      drow.forEach(function(c,j){ if(isDateSerial(c)){ if(first<0) first=j; dcols.push(j); } });
+      // salah ketik tahun di satu sel tanggal (mis. 21 Des 2026 di tab Des 2025): buang tanggal yang jauh dari median tab
+      var srt=dcols.map(function(j){ return drow[j]; }).sort(function(a,b){ return a-b; }), med=srt[Math.floor(srt.length/2)];
+      dcols=dcols.filter(function(j){ return Math.abs(drow[j]-med)<=45; });
+      var lab=drow.slice(0,first).map(normLabel);
+      if(cariKolom(lab,/^(nama|name|full name|nama lengkap)$/)<0 && dr>0) lab=(rows[dr-1]||[]).slice(0,first).map(normLabel);
+      var cNama=cariKolom(lab,/^(full name|nama lengkap)$/); if(cNama<0) cNama=cariKolom(lab,/^(nama|name)$/);
+      if(cNama<0) return;   // blok tanpa nama: piket, double check, dll.
+      var cPendek=cariKolom(lab,/^(nama|name)$/), cNo=cariKolom(lab,/^no$/), cTim=cariKolom(lab,/^(team|tim)$/), cOut=cariKolom(lab,/^outlet$/);
+      var end=bi+1<dateRows.length?dateRows[bi+1]-1:rows.length, last=null;
+      for(var i=dr+1;i<end;i++){
+        var r=rows[i]||[];
+        if(last && r.slice(0,first).some(function(c){ return /^jobdesk$/i.test(txt(c)); })){
+          dcols.forEach(function(j){ var t=txt(r[j]); if(t && last.byCol[j]) last.byCol[j].tugas=t; }); continue;
+        }
+        var nama=txt(r[cNama])||(cPendek>=0?txt(r[cPendek]):'');
+        if(!nama){ last=null; continue; }
+        if(cNo>=0 && !(typeof r[cNo]==='number' || /^\d+(\.0+)?$/.test(txt(r[cNo])))){ last=null; continue; }
+        var person={ byCol:{} }, ada=0;
+        dcols.forEach(function(j){ var s=sel(r[j]); if(!s) return; ada++;
+          var e={ nama:nama, namaPendek:cPendek>=0?txt(r[cPendek]):'', tim:cTim>=0?txt(r[cTim]):'', outlet:cOut>=0?txt(r[cOut]):'',
+            tanggal:serialYmd(drow[j]), jamMulai:'', jamSelesai:'', keterangan:'', libur:false, tugas:'' };
+          if(s.jam){ e.jamMulai=s.jam; e.jamSelesai=leg[s.jam]||addJam(s.jam,durasi); }
+          else { e.keterangan=s.kode; e.libur=s.libur; }
+          person.byCol[j]=e; out.push(e); });
+        last=ada?person:null;
+      }
+    });
+    return out;
+  }
+
+  // satu spreadsheet → entri dalam rentang tanggal; tab cadangan (old/duplikat/template/payroll/SheetN) dilewati.
+  // Bila tanggal yang sama untuk orang yang sama muncul di beberapa tab, tab dengan tanggal paling baru yang menang.
+  function parseBook(book, opt){
+    opt=opt||{}; var from=opt.dari||'0000', to=opt.sampai||'9999', tabs=[], rentang={};
+    Object.keys(book).forEach(function(name){
+      if(SKIP_TAB.test(name)) return;
+      var e=parseTab(book[name], opt); if(!e.length) return;
+      var min='9999', max='0000'; e.forEach(function(x){ if(x.tanggal<min) min=x.tanggal; if(x.tanggal>max) max=x.tanggal; });
+      rentang[name]=[min,max];
+      if(max<from || min>to) return;
+      tabs.push({ name:name, max:max, e:e });
+    });
+    tabs.sort(function(a,b){ return a.max<b.max?1:-1; });
+    var seen={}, out=[];
+    tabs.forEach(function(t){ t.e.forEach(function(x){ if(x.tanggal<from||x.tanggal>to) return; var k=x.nama.toLowerCase()+'|'+x.tanggal; if(seen[k]) return; seen[k]=1; x.tab=t.name; out.push(x); }); });
+    return { entri:out, rentang:rentang };
+  }
+
+  // pencocokan nama sheet → akun karyawan
+  function normNama(s){ return txt(s).toLowerCase().replace(/['`’]/g,'').replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim(); }
+  function jarak(a,b){ var m=a.length, n=b.length, d=[], i, j; for(i=0;i<=m;i++){ d[i]=[i]; } for(j=0;j<=n;j++) d[0][j]=j;
+    for(i=1;i<=m;i++) for(j=1;j<=n;j++) d[i][j]=Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[m][n]; }
+  function buatPencocok(karyawan){
+    var list=karyawan.map(function(k){ return { k:k, n:normNama(k.namaLengkap), t:normNama(k.namaLengkap).split(' ') }; }).filter(function(x){ return x.n; });
+    var exact={}; list.forEach(function(x){ (exact[x.n]=exact[x.n]||[]).push(x); });
+    function unik(c){ return c.length===1?c[0].k:null; }
+    return function(nama, pendek){
+      var n=normNama(nama); if(!n) return null;
+      if(exact[n]) return exact[n].length===1?exact[n][0].k:null;
+      var rapat=n.replace(/ /g,''), cr=list.filter(function(x){ return x.n.replace(/ /g,'')===rapat; }); if(cr.length===1) return cr[0].k;
+      var t=n.split(' ');
+      // nama di sheet terpotong/lebih pendek: semua kata cocok sebagai awalan kata di nama akun, berurutan
+      var c=list.filter(function(x){ var j=0; for(var i=0;i<x.t.length && j<t.length;i++){ if(x.t[i].indexOf(t[j])===0) j++; } return j===t.length && t.length>=2; });
+      if(c.length===1) return c[0].k;
+      // nama akun lebih pendek dari nama di sheet
+      c=list.filter(function(x){ var j=0; for(var i=0;i<t.length && j<x.t.length;i++){ if(t[i].indexOf(x.t[j])===0) j++; } return j===x.t.length && x.t.length>=2; });
+      if(c.length===1) return c[0].k;
+      // salah ketik kecil (Setiaji/Setyaji, Khoirunisa/Khoirunnisa): kemiripan ≥ 88% dan jelas paling mirip
+      var best=null, b1=0, b2=0; list.forEach(function(x){ var a=x.n.replace(/ /g,''), sim=1-jarak(rapat,a)/Math.max(rapat.length,a.length); if(sim>b1){ b2=b1; b1=sim; best=x; } else if(sim>b2) b2=sim; });
+      if(best && b1>=0.88 && b1-b2>=0.05) return best.k;
+      if(t.length===1 && t[0].length>=4){ c=list.filter(function(x){ return x.t[0]===t[0]; }); if(c.length===1) return c[0].k; }
+      return null;
+    };
+  }
+
+  // legenda gabungan dari banyak buku (dipakai sebagai cadangan untuk sheet yang tidak punya legenda)
+  function legendaBuku(book){ var m={}; Object.keys(book).forEach(function(n){ if(SKIP_TAB.test(n)) return; var l=legenda(book[n]); Object.keys(l).forEach(function(k){ if(!m[k]) m[k]=l[k]; }); }); return m; }
+  root.JadwalParse={ legendaBuku:legendaBuku,  parseTab:parseTab, parseBook:parseBook, buatPencocok:buatPencocok, sel:sel, serialYmd:serialYmd };
 })(typeof window!=='undefined'?window:globalThis);

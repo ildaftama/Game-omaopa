@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=8">
+<link rel="stylesheet" href="hris-theme.css?v=9">
 </head>
 <body>
 <div class="hris-shell">
@@ -25,8 +25,8 @@
 <div class="hris-toast" id="toast" role="status" hidden></div>
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
-<script type="module" src="core-omaopa.js?v=182"></script>
-<script type="module" src="core-hrd.js?v=11"></script>
+<script type="module" src="core-omaopa.js?v=183"></script>
+<script type="module" src="core-hrd.js?v=13"></script>
 <script src="hris-import.js?v=2"></script>
 <script>
 (function(){
@@ -63,8 +63,15 @@
     if(thn>0) parts.push(thn+' tahun'); if(sisa>0) parts.push(sisa+' bulan');
     return parts.length?parts.join(' '):'kurang dari 1 bulan';
   }
+  // lokasi absen HRIS: outlet yang ditandai hrisAbsen:false (dikelola manajemen lain) tidak ditawarkan
+  function lokasiAbsenHris(){
+    var all=window.OMA_OUTLETS||[], norm=function(s){ return String(s||'').replace(/^Oma Opa Cakery\s*/i,'').toLowerCase().replace(/\s+/g,' ').trim(); };
+    var blok={}; all.forEach(function(o){ if(o && o.hrisAbsen===false) blok[norm(o.name)]=1; });
+    var seen={}, out=[]; all.forEach(function(o){ var n=norm(o&&o.name); if(!n||blok[n]||seen[n]) return; seen[n]=1; out.push({ nama:String(o.name).replace(/^Oma Opa Cakery\s*/i,''), area:o.area||'Lainnya' }); });
+    return out;
+  }
   function buildOutletOpts(placeholder){
-    var by={}; (window.OMA_OUTLETS||[]).forEach(function(o){ var a=o.area||'Lainnya'; (by[a]=by[a]||[]).push((o.name||'').replace(/^Oma Opa Cakery\s*/i,'')); });
+    var by={}; lokasiAbsenHris().forEach(function(o){ (by[o.area]=by[o.area]||[]).push(o.nama); });
     var h='<option value="">'+esc(placeholder||'Pilih lokasi absen')+'</option>'; Object.keys(by).sort().forEach(function(a){ h+='<optgroup label="'+esc(a)+'">'+by[a].sort().map(function(n){return '<option>'+esc(n)+'</option>';}).join('')+'</optgroup>'; }); return h;
   }
   function initials(n){ var p=String(n||'?').trim().split(/\s+/); return (((p[0]||'?')[0]||'?')+((p[1]||'')[0]||'')).toUpperCase(); }
@@ -433,6 +440,8 @@
     if(!document.getElementById('aKpis') || tanggal!==state.absDate) return;
     var all=res[0], absen=res[1].absen||[], jadwal=res[1].jadwal||[];
     var byId={}; all.forEach(function(k){ byId[k.id]=k; });
+    var izinJadwal=jadwal.filter(function(j){ return j.libur && j.keterangan && j.keterangan!=='OFF'; });
+    jadwal=jadwal.filter(function(j){ return !j.libur; });
     var jByUid={}; jadwal.forEach(function(j){ if(j.karyawanUid) jByUid[j.karyawanUid]=j; });
     var orang={};
     function person(uid){ if(!orang[uid]){ var k=byId[uid]||null, j=jByUid[uid]||null;
@@ -440,7 +449,7 @@
       return orang[uid]; }
     absen.slice().sort(function(a,b){ return a.ts-b.ts; }).forEach(function(a){ if(!a.karyawanUid) return; var p=person(a.karyawanUid);
       if(a.type==='masuk'){ if(!p.masuk) p.masuk=a; } else if(a.type==='keluar') p.keluar=a;
-      if(a.faceCheckFailed) p.cek=true; if(a.mode==='wfa') p.wfa=true; else if(a.jarak!=null && a.jarak>RADIUS_ABSEN) p.jauh=true; });
+      if(a.faceCheckFailed) p.cek=true; if(a.mode==='wfa') p.wfa=true; else if(a.mode==='bebas') p.bebas=true; else if(a.jarak!=null && a.jarak>RADIUS_ABSEN) p.jauh=true; });
     jadwal.forEach(function(j){ if(j.karyawanUid) person(j.karyawanUid); });
     var now=new Date(), nowMin=now.getHours()*60+now.getMinutes();
     var list=Object.keys(orang).map(function(u){ var p=orang[u];
@@ -448,7 +457,7 @@
       p.outlet=(p.masuk&&p.masuk.outlet)||(p.jadwal&&p.jadwal.outlet)||(p.k&&p.k.outlet)||'';
       return p; });
     var hadir=list.filter(function(p){return p.masuk;}), telat=hadir.filter(function(p){return p.telat>0;});
-    var tidak=list.filter(function(p){ if(p.masuk||!p.jadwal) return false; if(tanggal<today) return true; var m=menitOf(p.jadwal.jamMulai); return m!=null && nowMin>m; });
+    var tidak=list.filter(function(p){ if(p.masuk||!p.jadwal) return false; if(tanggal<today || p.jadwal.keterangan==='ALPHA') return true; var m=menitOf(p.jadwal.jamMulai); return m!=null && nowMin>m; });
     var belumMulai=list.filter(function(p){ return !p.masuk && p.jadwal && tanggal===today && tidak.indexOf(p)<0; });
     var dicek=list.filter(function(p){ return p.cek||p.jauh; }), wfa=hadir.filter(function(p){return p.wfa;});
     var terjadwal=list.filter(function(p){return p.jadwal;}).length;
@@ -464,9 +473,11 @@
       var tags=[];
       if(p.telat>0) tags.push('<span class="pill warn">telat '+p.telat+' mnt</span>');
       if(p.wfa) tags.push('<span class="pill info">WFA</span>');
+      if(p.bebas) tags.push('<span class="pill info">bebas lokasi</span>');
       if(p.cek) tags.push('<span class="pill bad">cek wajah gagal</span>');
       if(p.jauh) tags.push('<span class="pill bad">di luar radius</span>');
-      if(!p.masuk && p.jadwal) tags.push('<span class="pill neutral">belum absen</span>');
+      if(p.ketJadwal) tags.push('<span class="pill info">'+esc(p.ketJadwal.toLowerCase())+'</span>');
+      else if(!p.masuk && p.jadwal) tags.push('<span class="pill neutral">belum absen</span>');
       var jam=p.masuk?('Masuk '+jamOf(p.masuk.ts)+(p.keluar?' · keluar '+jamOf(p.keluar.ts):'')):(p.jadwal?'Jadwal '+p.jadwal.jamMulai+'–'+p.jadwal.jamSelesai:'');
       return '<div class="hris-row clickable" data-p="'+esc(p.uid)+'" tabindex="0">'+avatar(p.nama)+'<div class="grow"><div class="nm">'+esc(p.nama)+'</div><div class="sub">'+esc(jam)+(p.outlet?' · '+esc(p.outlet):'')+'</div></div><div class="meta">'+tags.join('')+'<span class="chev">›</span></div></div>';
     }
@@ -486,6 +497,7 @@
       {id:'telat', n:telat.length, title:'Terlambat', note:'masuk setelah jam mulai jadwal', tone:'warn', items:telat},
       {id:'tidak', n:tidak.length, title:'Tidak hadir', note:'terjadwal tapi tidak absen masuk', tone:'bad', items:tidak},
       {id:'belum', n:belumMulai.length, title:'Belum mulai', note:'jadwalnya belum tiba', tone:'', items:belumMulai},
+      {id:'izin', n:izinJadwal.length, title:'Cuti, sakit, izin', note:'tercatat di sheet jadwal', tone:'info', items:izinJadwal.map(function(j){ var p=person(j.karyawanUid); p.ketJadwal=j.keterangan; return p; })},
       {id:'dicek', n:dicek.length, title:'Perlu dicek', note:'cek wajah gagal atau absen di luar radius '+RADIUS_ABSEN+' m', tone:'warn', items:dicek}
     ].filter(function(g){ return g.n>0 || g.id==='hadir'; });
     var main=mountDrill(document.getElementById('aMain'), { title:'Kehadiran',
@@ -508,7 +520,7 @@
   async function openAbsenDetail(p, tanggal){
     if(!p) return;
     function baris(a,label){ if(!a) return '<div class="info-row"><span>'+label+'</span><b class="muted">Belum absen</b></div>';
-      return '<div class="info-row"><span>'+label+'</span><b>'+jamOf(a.ts)+' · '+esc(a.outlet||'-')+(a.mode==='wfa'?' · WFA':(a.jarak!=null?' · '+Math.round(a.jarak)+' m dari titik':''))+(a.faceCheckFailed?' · <span class="pill bad">cek wajah gagal</span>':'')+'</b></div>'; }
+      return '<div class="info-row"><span>'+label+'</span><b>'+jamOf(a.ts)+' · '+esc(a.outlet||'-')+(a.mode==='wfa'?' · WFA':a.mode==='bebas'?' · bebas lokasi'+(a.jarak!=null?' ('+(a.jarak>=1000?(a.jarak/1000).toFixed(1)+' km':Math.round(a.jarak)+' m')+' dari outlet terdekat)':''):(a.jarak!=null?' · '+Math.round(a.jarak)+' m dari titik':''))+(a.faceCheckFailed?' · <span class="pill bad">cek wajah gagal</span>':'')+'</b></div>'; }
     var d=openDialog({ head:avatar(p.nama,'lg'), title:p.nama, sub:esc(p.divisi)+' · '+hariLabel(tanggal), focus:false,
       body:'<div class="info-list">'+(p.jadwal?'<div class="info-row"><span>Jadwal</span><b>'+esc(p.jadwal.jamMulai)+'–'+esc(p.jadwal.jamSelesai)+(p.telat>0?' · <span class="pill warn">telat '+p.telat+' menit</span>':'')+'</b></div>':'<div class="info-row"><span>Jadwal</span><b class="muted">Tidak ada jadwal</b></div>')
         +baris(p.masuk,'Masuk')+baris(p.keluar,'Keluar')+'</div>'
@@ -654,7 +666,8 @@
         +(s==='nonaktif'&&(hr.tanggalKeluar||hr.statusTermination||hr.alasanKeluar)?'<div class="alert info" style="margin-top:0">Keluar'+(hr.tanggalKeluar?' '+fmtTgl(hr.tanggalKeluar):'')+(hr.statusTermination||hr.statusKaryawan?' · '+esc(hr.statusTermination||hr.statusKaryawan):'')+(hr.alasanKeluar?' · '+esc(hr.alasanKeluar):'')+'</div>':'')
         +'<div class="form-section"><span class="label-caps">Identitas</span><div class="field-row"><div><label>Nama lengkap</label><input id="eNm" value="'+esc(k.namaLengkap||'')+'"></div><div><label>Nomor pegawai</label><input id="eNo" value="'+esc(k.nomorPegawai||'')+'" placeholder="mis. EMP-2026-001"></div></div>'
         +'<div class="field-row"><div><label>Nomor BPJS TK</label><input id="eBpjs" value="'+esc(hr.bpjsTk||'')+'" inputmode="numeric" placeholder="Belum ada"></div><div><label>PrivyID</label><input id="ePrivy" value="'+esc(hr.privyId||'')+'" placeholder="Belum ada"></div></div></div>'
-        +'<div class="form-section"><span class="label-caps">Posisi & lokasi</span>'+orgFieldsHtml('e')+'<label>Lokasi absen</label><select id="eOut">'+buildOutletOpts()+'</select></div>'
+        +'<div class="form-section"><span class="label-caps">Posisi & lokasi</span>'+orgFieldsHtml('e')+'<label>Lokasi absen</label><select id="eOut">'+buildOutletOpts()+'</select>'
+        +'<label>Cara absen</label><select id="eAbsen"><option value="">Otomatis menurut jabatan</option><option value="lokasi">Wajib di lokasi absen (radius 75 m)</option><option value="bebas">Bebas lokasi (seperti WFA, tanpa bukti izin)</option></select><div class="hint" id="eAbsenHint"></div></div>'
         +'<div class="form-section"><span class="label-caps">Kontrak</span><div class="field-row"><div><label>Tanggal masuk</label><input type="date" id="eJoin" value="'+esc(hr.tanggalMasuk||'')+'"></div><div><label>Jenis kontrak</label><select id="eKj"><option value="">Belum diatur</option><option>Training</option><option>Kontrak</option><option>Tetap</option></select></div></div>'
         +'<div class="field-row"><div><label>Kontrak berjalan mulai</label><input type="date" id="eKm" value="'+esc(hr.kontrakMulai||'')+'"></div><div><label>Berakhir</label><input type="date" id="eKs" value="'+esc(hr.kontrakSelesai||'')+'"></div></div><div class="hint" id="eDur"></div>'
         +((hr.riwayatKontrak||[]).length>1?'<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Riwayat kontrak ('+hr.riwayatKontrak.length+' kali)</summary><div class="info-list" style="margin-top:6px">'+hr.riwayatKontrak.map(function(c){ return '<div class="info-row"><span>Kontrak ke-'+c.ke+'</span><b>'+fmtRange(c.mulai,c.selesai)+'</b></div>'; }).join('')+'</div></details>':'')+'</div>'
@@ -664,6 +677,10 @@
         ? '<button class="btn danger" id="eRej">Tolak pendaftaran</button><span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn success" id="eSave">Simpan & setujui</button>'
         : (state.isMaster?'<button class="btn quiet sm danger-text" id="eHapus">'+ico('trash')+'Hapus permanen</button>':'')+'<button class="btn quiet sm" id="eToggle">'+(k.active===false?'Aktifkan lagi':'Nonaktifkan')+'</button><button class="btn quiet sm" id="ePrivy">Kirim notif kontrak Privy</button><span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="eSave">Simpan perubahan</button>' });
     d.q('#eOut').value=k.outlet||''; d.q('#eKj').value=hr.kontrakJenis||'';
+    d.q('#eAbsen').value=k.absenMode||'';
+    function absenHint(){ var bebas=O.absenBebasLokasi?O.absenBebasLokasi({absenMode:d.q('#eAbsen').value, outlet:d.q('#eOut').value, strukturalLevel:k.strukturalLevel}, {strukturalLevel:hr.strukturalLevel||k.strukturalLevel}):false;
+      d.q('#eAbsenHint').textContent=bebas?'Saat ini: bebas lokasi. Selfie dan lokasi GPS tetap dicatat, tanpa batas radius.':'Saat ini: wajib absen di lokasi'+(d.q('#eOut').value?' '+d.q('#eOut').value:'')+'. GM, manajer, dan SPV tanpa lokasi tetap otomatis bebas lokasi.'; }
+    d.q('#eAbsen').onchange=absenHint; d.q('#eOut').addEventListener('change',absenHint); absenHint();
     var readOrg=wireOrgFields(d,'e',ref,grades);
     if(!pending) drawCatatanSum(d.q('#eCat'), k, hr);
     // karyawan dari sheet: kolom yang diatur sheet dikunci supaya tidak tertimpa sinkron berikutnya
@@ -691,6 +708,7 @@
         if(fromSheet){ prof={}; hrUp={};
           if(!locked.eNo) prof.nomorPegawai=d.q('#eNo').value.trim();
           if(!locked.eOut) prof.outlet=d.q('#eOut').value; }
+        prof.absenMode=d.q('#eAbsen').value;
         if(Object.keys(prof).length) await O.updateKaryawanProfile(k.id,prof);
         if(Object.keys(hrUp).length) await O.updateKaryawanHR(k.id, hrUp);
         if(pending) await O.approveKaryawan(k.id);
@@ -1018,14 +1036,69 @@
     act.innerHTML='';
     body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'
       +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('grade','tag','Grade','Tingkatan untuk karyawan level staff')+disc('jc','leaf','Jenis cuti','Pilihan saat karyawan mengajukan cuti')
+      +'<div class="label-caps group-title">Jadwal kerja</div>'+disc('jadwal','cal','Sumber jadwal','Sheet jadwal tiap tim dan jam kerja Office')
       +'<div class="label-caps group-title">Komunikasi</div>'+disc('email','mail','Template email','Email otomatis untuk cuti, grade, dan kontrak')
       +'</div><div>'
-      +'<div class="label-caps group-title">Lokasi absen</div>'+disc('lokasi','home','Lokasi internal','Kantor dan pabrik untuk validasi GPS absen')+disc('gps','map','Perbaiki koordinat outlet','Kalau titik outlet di peta tidak tepat')
+      +'<div class="label-caps group-title">Lokasi absen</div>'+disc('lokasi','pin','Semua lokasi absen','Outlet, kantor, dan pabrik beserta titik koordinatnya')
       +'<div class="label-caps group-title">Kerja dari mana saja (WFA)</div>'+disc('wfatpl','file','Template laporan WFA','File .xlsx yang diunduh karyawan')+disc('wfalap','inbox','Laporan WFA masuk','Laporan yang sudah dikirim karyawan')
       +'<div class="label-caps group-title">Pengujian</div>'+disc('dummy','flask','Data contoh','Buat atau hapus karyawan dummy untuk uji coba')
       +'</div></div>';
     body.querySelectorAll('details.disc').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open && !dt.dataset.loaded){ dt.dataset.loaded='1'; var fn=DISC_LOADERS[dt.getAttribute('data-disc')]; if(fn) fn(document.getElementById('d-'+dt.getAttribute('data-disc'))); } }); });
   }
+  // ---------- Pengaturan › Sumber jadwal (sheet per tim + jadwal Office) ----------
+  function sheetIdDari(t){ var m=String(t||'').match(/\/d\/([a-zA-Z0-9_-]{20,})/); if(m) return m[1]; t=String(t||'').trim(); return /^[a-zA-Z0-9_-]{20,}$/.test(t)?t:''; }
+  var HARI_PENDEK=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+  DISC_LOADERS.jadwal=async function(box){
+    box.innerHTML=skRows(3);
+    var r=await Promise.all([O.getJadwalSumber(), O.getJadwalSyncStatus(), loadAll()]), cfg=r[0], st=r[1], all=r[2]||[];
+    var aktif=all.filter(function(k){ return statusOf(k)==='aktif'; }).sort(function(a,b){ return (a.namaLengkap||'').localeCompare(b.namaLengkap||''); });
+    var lap={}; ((st&&st.laporan)||[]).forEach(function(l){ lap[l.nama]=l; });
+    var tidak=[]; ((st&&st.laporan)||[]).forEach(function(l){ (l.tidakCocok||[]).forEach(function(x){ if(!cfg.alias[String(x.nama).toLowerCase().trim()]) tidak.push({ nama:x.nama, info:x.info, sumber:l.nama }); }); });
+    function simpan(msg){ busy=true; return O.saveJadwalSumber(cfg).then(function(){ toast(msg||'Disimpan. Sinkron berikutnya (paling lama 10 menit) memakai pengaturan ini.'); busy=false; DISC_LOADERS.jadwal(box); }).catch(function(e){ busy=false; toast(errMsg(e),true); }); }
+    var statusHtml = !st ? '<div class="alert info" style="margin-top:0"><div>Sinkron jadwal belum pernah berjalan. Setelah sumber diisi, jadwal masuk otomatis tiap 10 menit lewat Apps Script "Sinkron Karyawan HRIS".</div></div>'
+      : st.error ? '<div class="alert bad" style="margin-top:0"><div><b>Sinkron jadwal berhenti.</b> '+esc(st.error)+'</div></div>'
+      : '<div class="alert ok" style="margin-top:0"><div><b>'+st.total+' jadwal</b> tersinkron ('+fmtTgl(st.dari)+' – '+fmtTgl(st.sampai)+') · dicek '+agoText(st.lastRunAt)+'</div></div>';
+    var of=cfg.office||{};
+    box.innerHTML=statusHtml
+      +'<div class="label-caps" style="margin:14px 0 8px">Sheet jadwal</div><div class="list">'
+      +(cfg.sumber.length?cfg.sumber.map(function(s,i){ var l=lap[s.nama];
+        return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(s.nama)+(s.aktif===false?' <span class="pill neutral">Nonaktif</span>':'')+(l&&l.error?' <span class="pill bad">Gagal dibaca</span>':'')+'</div>'
+          +'<div class="sub">'+(l&&!l.error?(l.cocok+' dari '+l.orang+' nama cocok dengan karyawan'):(l&&l.error?esc(l.error.slice(0,90)):'belum disinkronkan'))+' · <a href="https://docs.google.com/spreadsheets/d/'+esc(s.sheetId)+'/edit" target="_blank" rel="noopener">buka sheet</a></div></div>'
+          +'<div class="meta"><button class="btn quiet sm" data-ed="'+i+'">Ubah</button></div></div>'; }).join(''):'<p class="muted">Belum ada sheet jadwal.</p>')
+      +'</div><button class="btn sm" id="jAdd" style="margin-top:10px">'+ico('plus')+'Tambah sheet jadwal</button>'
+      +'<div class="label-caps" style="margin:18px 0 8px">Jadwal Office</div>'
+      +'<label class="check-row" style="margin-top:0"><input type="checkbox" id="oAktif"'+(of.aktif!==false?' checked':'')+'> Isi jadwal otomatis untuk karyawan Office yang tidak ada di sheet</label>'
+      +'<div class="field-row"><div><label>Lokasi mengandung kata</label><input id="oKata" value="'+esc(of.kataLokasi||'Office')+'"></div><div><label>Jam kerja</label><div style="display:flex;gap:6px;align-items:center"><input type="time" id="oMulai" value="'+esc(of.jamMulai||'08:00')+'"><span>–</span><input type="time" id="oSelesai" value="'+esc(of.jamSelesai||'17:00')+'"></div></div></div>'
+      +'<label>Hari kerja</label><div class="chips" id="oHari">'+[1,2,3,4,5,6,0].map(function(d){ var on=(of.hari||[1,2,3,4,5]).indexOf(d)>=0; return '<button type="button" class="chip'+(on?' on':'')+'" data-d="'+d+'">'+HARI_PENDEK[d]+'</button>'; }).join('')+'</div>'
+      +'<button class="btn primary sm" id="oSave" style="margin-top:12px">Simpan jadwal Office</button>'
+      +(tidak.length?'<div class="label-caps" style="margin:18px 0 8px">Nama di sheet yang belum cocok ('+tidak.length+')</div><p class="hint" style="margin:0 0 8px">Pasangkan ke karyawan yang benar, atau abaikan bila orangnya tidak perlu dijadwalkan.</p>'
+        +tidak.map(function(x,i){ return '<div class="info-row" style="gap:10px;flex-wrap:wrap"><span><b>'+esc(x.nama)+'</b><br><small class="muted">'+esc(x.sumber)+(x.info?' · '+esc(x.info):'')+'</small></span><span style="display:flex;gap:6px;align-items:center"><select data-al="'+i+'" style="max-width:220px"><option value="">Pilih karyawan…</option><option value="-">Abaikan nama ini</option>'+aktif.map(function(k){ return '<option value="'+esc(k.id)+'">'+esc(k.namaLengkap)+(k.outlet?' · '+esc(k.outlet):'')+'</option>'; }).join('')+'</select><button class="btn sm" data-als="'+i+'">Simpan</button></span></div>'; }).join(''):'')
+      +(Object.keys(cfg.alias).length?'<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Pasangan nama manual ('+Object.keys(cfg.alias).length+')</summary>'+Object.keys(cfg.alias).map(function(n){ var k=all.filter(function(x){ return x.id===cfg.alias[n]; })[0]; return '<div class="info-row"><span>'+esc(n)+' → <b>'+(cfg.alias[n]==='-'?'diabaikan':esc(k?k.namaLengkap:cfg.alias[n]))+'</b></span><button class="btn quiet sm danger-text" data-unal="'+esc(n)+'">Lepas</button></div>'; }).join('')+'</details>':'');
+    function editSumber(i){
+      var s=i==null?{ nama:'', sheetId:'', aktif:true }:cfg.sumber[i];
+      var d=openDialog({ title:i==null?'Tambah sheet jadwal':'Ubah sheet jadwal', sub:'Akun Google pemilik Apps Script harus punya akses lihat ke sheet ini.',
+        body:'<label style="margin-top:0">Nama</label><input id="sNama" value="'+esc(s.nama)+'" placeholder="mis. Outlet Jogja (Area 1)"><label>Link sheet</label><input id="sLink" value="'+(s.sheetId?'https://docs.google.com/spreadsheets/d/'+esc(s.sheetId)+'/edit':'')+'" placeholder="https://docs.google.com/spreadsheets/d/…">'
+          +'<div class="hint">Format yang dikenali: tabel nama × tanggal berisi jam masuk (07:30) atau OFF/CUTI/SAKIT/IJIN/ALPHA. Jam pulang diambil dari legenda jam kerja di sheet.</div>'
+          +'<label class="check-row"><input type="checkbox" id="sAktif"'+(s.aktif!==false?' checked':'')+'> Aktif disinkronkan</label><div class="alert bad" id="sMsg"></div>',
+        foot:(i!=null?'<button class="btn quiet sm danger-text" id="sDel">Hapus sumber</button>':'')+'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="sOk">Simpan</button>' });
+      d.q('[data-cancel]').onclick=d.close;
+      d.q('#sOk').onclick=function(){ var nm=d.q('#sNama').value.trim(), id=sheetIdDari(d.q('#sLink').value);
+        if(!nm){ d.q('#sMsg').textContent='Isi nama dulu.'; return; } if(!id){ d.q('#sMsg').textContent='Link sheet belum benar. Salin link dari bilah alamat Google Sheets.'; return; }
+        var nx={ id:s.id||Date.now().toString(36), nama:nm, sheetId:id, aktif:d.q('#sAktif').checked, durasiJam:s.durasiJam||8 };
+        if(i==null) cfg.sumber.push(nx); else cfg.sumber[i]=nx; d.close(); simpan(); };
+      var del=d.q('#sDel'); if(del) del.onclick=async function(){ if(!(await confirmDialog({title:'Hapus sumber '+s.nama+'?', text:'Jadwal yang berasal dari sheet ini akan dihapus dari web pada sinkron berikutnya. Sheet-nya sendiri tidak berubah.', ok:'Hapus', tone:'danger'}))) return; cfg.sumber.splice(i,1); d.close(); simpan('Sumber dihapus.'); };
+    }
+    box.querySelectorAll('[data-ed]').forEach(function(b){ b.onclick=function(){ editSumber(+b.getAttribute('data-ed')); }; });
+    box.querySelector('#jAdd').onclick=function(){ editSumber(null); };
+    box.querySelectorAll('#oHari [data-d]').forEach(function(b){ b.onclick=function(){ b.classList.toggle('on'); }; });
+    box.querySelector('#oSave').onclick=function(){ if(busy) return;
+      cfg.office={ aktif:box.querySelector('#oAktif').checked, kataLokasi:box.querySelector('#oKata').value.trim()||'Office', jamMulai:box.querySelector('#oMulai').value||'08:00', jamSelesai:box.querySelector('#oSelesai').value||'17:00',
+        hari:[].slice.call(box.querySelectorAll('#oHari .chip.on')).map(function(b){ return +b.getAttribute('data-d'); }) };
+      simpan('Jadwal Office disimpan.'); };
+    box.querySelectorAll('[data-als]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-als'), v=box.querySelector('[data-al="'+i+'"]').value; if(!v){ toast('Pilih karyawan dulu.',true); return; }
+      cfg.alias[String(tidak[i].nama).toLowerCase().trim()]=v; simpan(v==='-'?'Nama diabaikan.':'Dipasangkan. Jadwalnya masuk pada sinkron berikutnya.'); }; });
+    box.querySelectorAll('[data-unal]').forEach(function(b){ b.onclick=function(){ delete cfg.alias[b.getAttribute('data-unal')]; simpan('Pasangan dilepas.'); }; });
+  };
   DISC_LOADERS.org=async function(box){
     try{ _orgCache=await O.getOrgStructure(); }catch(e){}
     box.innerHTML=(_orgCache.divisi.length? _orgCache.divisi.map(function(dv){ var subs=_orgCache.subDivisi[dv]||[];
@@ -1062,39 +1135,70 @@
     box.querySelectorAll('[data-save]').forEach(function(b){ b.onclick=async function(){ var k=b.getAttribute('data-save'), patch={}; patch[k]={subject:box.querySelector('[data-s="'+k+'"]').value, body:box.querySelector('[data-b="'+k+'"]').value};
       if(busy) return; busy=true; b.disabled=true; try{ await O.saveEmailTemplates(patch); toast('Template disimpan.'); }catch(e){ toast(errMsg(e),true); } b.disabled=false; busy=false; }; });
   };
+  // ---------- Pengaturan › Semua lokasi absen: ringkasan per area → daftar lokasi → ubah ----------
   DISC_LOADERS.lokasi=async function(box){
-    var arr=[]; try{ arr=await O.listOutlets(); }catch(e){}
-    var internal=arr.filter(function(o){return o.internalOnly;});
-    box.innerHTML='<div class="list">'+(internal.length? internal.map(function(o){ return '<div class="hris-row"><span class="avatar t5">'+ico('home')+'</span><div class="grow"><div class="nm">'+esc(o.name)+'</div><div class="sub">'+esc(o.area||'-')+' · '+(typeof o.lat==='number'?'koordinat tersimpan':'<span style="color:var(--bad)">belum ada koordinat</span>')+'</div></div><div class="meta">'+(o.maps?'<a class="btn ghost sm" href="'+esc(o.maps)+'" target="_blank" rel="noopener">Peta</a>':'')+'<button class="btn danger sm" data-del="'+esc(o.id)+'">Hapus</button></div></div>'; }).join('') : '<p class="muted" style="margin-top:10px">Belum ada lokasi internal.</p>')+'</div>'
-      +'<div class="form-section"><span class="label-caps">Tambah lokasi</span><div class="field-row"><div><label>Nama lokasi</label><input id="liN" placeholder="mis. Kantor Pusat"></div><div><label>Area</label><input id="liA" value="Kantor/Pabrik"></div></div>'
-      +'<label>Link Google Maps</label><input id="liM" placeholder="https://maps.app.goo.gl/…"><div class="hint" id="liP">Koordinat dibaca otomatis dari link.</div>'
-      +'<div class="field-row" id="liMan" hidden><div><label>Latitude</label><input id="liLat" placeholder="-7.xxxxxx"></div><div><label>Longitude</label><input id="liLng" placeholder="110.xxxxxx"></div></div>'
-      +'<button class="btn primary sm" id="liAdd" style="margin-top:12px">Tambah lokasi</button></div>';
-    box.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=async function(){ var o=internal.filter(function(x){return x.id===b.getAttribute('data-del');})[0];
-      if(!(await confirmDialog({title:'Hapus lokasi '+(o?o.name:'')+'?', text:'Karyawan yang absen di lokasi ini tidak bisa absen sampai lokasinya diganti.', ok:'Hapus', tone:'danger'}))) return;
-      try{ await O.deleteOutlet(b.getAttribute('data-del')); toast('Lokasi dihapus.'); DISC_LOADERS.lokasi(box); }catch(e){ toast(errMsg(e),true); } }; });
-    var mp=box.querySelector('#liM');
-    function parse(){ var link=mp.value.trim(), hint=box.querySelector('#liP'), man=box.querySelector('#liMan'); if(!link){ hint.textContent='Koordinat dibaca otomatis dari link.'; hint.style.color=''; return; }
-      var ll=null; try{ ll=O.parseMapsLatLng(link); }catch(e){}
-      if(ll){ hint.textContent='Koordinat terbaca: '+ll.lat.toFixed(5)+', '+ll.lng.toFixed(5); hint.style.color='var(--ok)'; box.querySelector('#liLat').value=ll.lat; box.querySelector('#liLng').value=ll.lng; man.hidden=true; }
-      else{ hint.textContent='Link tidak terbaca otomatis. Isi koordinat manual.'; hint.style.color='var(--bad)'; man.hidden=false; } }
-    mp.oninput=parse;
-    box.querySelector('#liAdd').onclick=async function(){ var nm=box.querySelector('#liN').value.trim(); if(!nm){ toast('Isi nama lokasi dulu.',true); return; } if(busy) return;
-      var lat=parseFloat(box.querySelector('#liLat').value), lng=parseFloat(box.querySelector('#liLng').value);
-      var pl={ name:nm, area:box.querySelector('#liA').value.trim()||'Kantor/Pabrik', maps:mp.value.trim(), internalOnly:true };
-      if(!isNaN(lat)&&!isNaN(lng)){ pl.lat=lat; pl.lng=lng; if(!pl.maps){ try{ pl.maps=O.buildMapsLink(lat,lng); }catch(e){} } }
-      busy=true; this.disabled=true; try{ await O.addOutlet(pl); toast('Lokasi '+nm+' ditambahkan.'); busy=false; DISC_LOADERS.lokasi(box); }catch(e){ toast(errMsg(e),true); this.disabled=false; busy=false; } };
-  };
-  DISC_LOADERS.gps=async function(box){
-    box.innerHTML='<label>Cari outlet</label><div class="search">'+ico('search')+'<input id="gq" type="search" placeholder="Ketik nama outlet"></div><div class="list" id="gRes" style="margin-top:6px"></div>';
-    var all=[]; try{ all=await O.listOutlets(); }catch(e){}
-    var res=box.querySelector('#gRes');
-    box.querySelector('#gq').oninput=function(){ var q=this.value.toLowerCase().trim(); if(!q){ res.innerHTML=''; return; }
-      var m=all.filter(function(o){ return (o.name||'').toLowerCase().indexOf(q)>=0; }).slice(0,6);
-      res.innerHTML=m.length? m.map(function(o){ return '<div class="hris-row" style="display:block"><div class="nm">'+esc(o.name)+'</div><div class="sub">'+(typeof o.lat==='number'?('Sekarang: '+o.lat.toFixed(5)+', '+o.lng.toFixed(5)):'Belum ada koordinat')+'</div><div class="inline-add"><input data-l="'+esc(o.id)+'" placeholder="Tempel link Google Maps yang benar"><button class="btn primary" data-g="'+esc(o.id)+'">Perbarui</button></div></div>'; }).join('') : '<p class="muted" style="margin-top:10px">Tidak ketemu.</p>';
-      res.querySelectorAll('[data-g]').forEach(function(b){ b.onclick=async function(){ var id=b.getAttribute('data-g'), link=res.querySelector('[data-l="'+id+'"]').value; var ll=null; try{ ll=O.parseMapsLatLng(link); }catch(e){}
-        if(!ll){ toast('Link tidak terbaca. Coba salin link dari tombol Bagikan di Google Maps.',true); return; } if(busy) return; busy=true; b.disabled=true;
-        try{ await O.updateOutlet(id,{lat:ll.lat,lng:ll.lng,maps:link}); toast('Koordinat diperbarui.'); }catch(e){ toast(errMsg(e),true); } b.disabled=false; busy=false; }; }); };
+    box.innerHTML=skRows(3);
+    var r=await Promise.all([O.listOutlets().catch(function(){return [];}), loadAll()]), arr=r[0], all=r[1]||[];
+    var norm=function(s){ return String(s||'').replace(/^Oma Opa Cakery\s*/i,'').toLowerCase().replace(/\s+/g,' ').trim(); };
+    var jml={}; all.forEach(function(k){ if(statusOf(k)!=='aktif') return; var n=norm(k.outlet); if(n) jml[n]=(jml[n]||0)+1; });
+    arr=arr.filter(function(o){ return o.active!==false; });
+    var kita=arr.filter(function(o){ return o.hrisAbsen!==false; }), lain=arr.filter(function(o){ return o.hrisAbsen===false; });
+    function grupArea(list){ var g={}; list.forEach(function(o){ var a=o.internalOnly?'Kantor & pabrik':(o.area||'Lainnya'); (g[a]=g[a]||[]).push(o); });
+      return Object.keys(g).sort(function(a,b){ return a==='Kantor & pabrik'?-1:b==='Kantor & pabrik'?1:a.localeCompare(b); }).map(function(a){ return { area:a, list:g[a].sort(function(x,y){ return x.name.localeCompare(y.name); }) }; }); }
+    function adaTitik(o){ return typeof o.lat==='number' && typeof o.lng==='number'; }
+    function noteArea(list){ var tanpa=list.filter(function(o){ return !adaTitik(o); }).length, org=list.reduce(function(s,o){ return s+(jml[norm(o.name)]||0); },0);
+      return org+' karyawan'+(tanpa?' · '+tanpa+' belum ada titik':''); }
+    function daftarView(judul, list){
+      return { title:judul,
+        html:function(){ return '<div class="list">'+list.map(function(o){ var n=jml[norm(o.name)]||0;
+          return '<div class="hris-row clickable" data-o="'+esc(o.id)+'" tabindex="0"><span class="avatar '+(o.internalOnly?'t5':'t2')+'">'+ico(o.internalOnly?'home':'pin')+'</span><div class="grow"><div class="nm">'+esc(o.name.replace(/^Oma Opa Cakery\s*/i,''))+(o.hrisAbsen===false?' <span class="pill neutral">manajemen lain</span>':'')+'</div>'
+            +'<div class="sub">'+(adaTitik(o)?o.lat.toFixed(6)+', '+o.lng.toFixed(6):'<span style="color:var(--bad)">belum ada titik koordinat</span>')+' · '+n+' karyawan</div></div><div class="meta"><span class="chev">›</span></div></div>'; }).join('')+'</div>'; },
+        bind:function(el){ el.querySelectorAll('[data-o]').forEach(function(rw){ function open(){ var o=arr.filter(function(x){ return x.id===rw.getAttribute('data-o'); })[0]; if(o) ubahLokasi(o); } rw.onclick=open; rw.onkeydown=function(e){ if(e.key==='Enter') open(); }; }); } };
+    }
+    var grup=grupArea(kita);
+    mountDrill(box,{ title:'Semua lokasi',
+      html:function(){ return '<p class="drill-lead"><b>'+kita.length+' lokasi absen</b> di '+grup.length+' area. Ketuk area untuk melihat titik tiap lokasi.</p><div class="sum-list">'
+        +grup.map(function(g){ var tanpa=g.list.some(function(o){ return !adaTitik(o); }); return sumRow('a:'+g.area,g.list.length,g.area,noteArea(g.list),tanpa?'warn':'info'); }).join('')
+        +(lain.length?sumRow('lain',lain.length,'Milik manajemen lain','tidak dipakai untuk absen HRIS',''):'')+'</div>'
+        +'<button class="btn sm" id="lokAdd" style="margin-top:12px">'+ico('plus')+'Tambah lokasi</button>'; },
+      bind:function(el,push){
+        el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var k=b.getAttribute('data-sum');
+          if(k==='lain') push(daftarView('Milik manajemen lain', lain.sort(function(x,y){ return x.name.localeCompare(y.name); })));
+          else { var g=grup.filter(function(x){ return 'a:'+x.area===k; })[0]; if(g) push(daftarView(g.area,g.list)); } }; });
+        el.querySelector('#lokAdd').onclick=function(){ ubahLokasi(null); };
+      } });
+
+    function ubahLokasi(o){
+      var baru=!o; o=o||{ name:'', area:'Kantor & pabrik', internalOnly:true, hrisAbsen:true };
+      var d=openDialog({ title:baru?'Tambah lokasi absen':o.name.replace(/^Oma Opa Cakery\s*/i,''), sub:baru?'Kantor, pabrik, atau gudang tempat karyawan absen.':(o.internalOnly?'Lokasi internal':'Outlet · '+esc(o.area||'')),
+        body:(baru?'<label style="margin-top:0">Nama lokasi</label><input id="uN" placeholder="mis. Gudang Semarang">':'')
+          +'<label'+(baru?'':' style="margin-top:0"')+'>Link Google Maps</label><input id="uM" value="'+esc(o.maps||'')+'" placeholder="https://maps.app.goo.gl/…"><div class="hint" id="uP">Tempel link lokasi, koordinat dibaca otomatis. Link pendek (maps.app.goo.gl) belum tentu terbaca; kalau begitu isi angka di bawah.</div>'
+          +'<div class="field-row"><div><label>Latitude</label><input id="uLat" value="'+(typeof o.lat==='number'?o.lat:'')+'" placeholder="-7.xxxxxx" inputmode="decimal"></div><div><label>Longitude</label><input id="uLng" value="'+(typeof o.lng==='number'?o.lng:'')+'" placeholder="110.xxxxxx" inputmode="decimal"></div></div>'
+          +(typeof o.lat==='number'?'<a class="btn ghost sm" style="margin-top:10px" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+o.lat+','+o.lng+'">'+ico('pin')+'Lihat titik di Google Maps</a>':'')
+          +(o.koordinatLama?'<div class="hint">Titik sebelumnya: '+esc(o.koordinatLama.lat)+', '+esc(o.koordinatLama.lng)+'</div>':'')
+          +'<label class="check-row"><input type="checkbox" id="uH"'+(o.hrisAbsen!==false?' checked':'')+'> Dipakai sebagai lokasi absen HRIS</label>'
+          +'<div class="alert bad" id="uMsg"></div>',
+        foot:(!baru&&o.internalOnly?'<button class="btn quiet sm danger-text" id="uDel">'+ico('trash')+'Hapus lokasi</button>':'')+'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="uOk">Simpan</button>' });
+      d.q('[data-cancel]').onclick=d.close;
+      d.q('#uM').oninput=function(){ var ll=null; try{ ll=O.parseMapsLatLng(this.value.trim()); }catch(e){} var h=d.q('#uP');
+        if(ll){ d.q('#uLat').value=ll.lat; d.q('#uLng').value=ll.lng; h.textContent='Koordinat terbaca: '+ll.lat.toFixed(6)+', '+ll.lng.toFixed(6); h.style.color='var(--ok)'; }
+        else if(this.value.trim()){ h.textContent='Koordinat belum terbaca dari link ini. Buka link di browser, salin angka koordinatnya, lalu isi di bawah.'; h.style.color='var(--warn)'; } };
+      d.q('#uOk').onclick=async function(){ if(busy) return; var msg=d.q('#uMsg'); msg.textContent='';
+        var lat=parseFloat(String(d.q('#uLat').value).replace(',','.')), lng=parseFloat(String(d.q('#uLng').value).replace(',','.'));
+        if(isNaN(lat)||isNaN(lng)||Math.abs(lat)>90||Math.abs(lng)>180){ msg.textContent='Koordinat belum benar.'; return; }
+        busy=true; this.disabled=true;
+        try{
+          if(baru){ var nm=d.q('#uN').value.trim(); if(!nm) throw {message:'Isi nama lokasi dulu.'};
+            await O.addOutlet({ name:nm, area:'Kantor & pabrik', internalOnly:true, lat:lat, lng:lng, maps:d.q('#uM').value.trim()||(O.buildMapsLink?O.buildMapsLink(lat,lng):'') }); }
+          else { var p={ lat:lat, lng:lng, maps:d.q('#uM').value.trim()||o.maps||'', hrisAbsen:d.q('#uH').checked };
+            if(typeof o.lat==='number' && (Math.abs(o.lat-lat)>1e-7 || Math.abs(o.lng-lng)>1e-7)) p.koordinatLama={ lat:o.lat, lng:o.lng };
+            await O.updateOutlet(o.id,p); }
+          d.close(); toast('Lokasi disimpan.'); busy=false; DISC_LOADERS.lokasi(box);
+        }catch(e){ msg.textContent=errMsg(e,'Gagal menyimpan.'); this.disabled=false; busy=false; } };
+      var del=d.q('#uDel'); if(del) del.onclick=async function(){ var n=jml[norm(o.name)]||0;
+        if(!(await confirmDialog({ title:'Hapus lokasi '+o.name+'?', text:(n?n+' karyawan masih memakai lokasi ini dan tidak bisa absen sampai lokasinya diganti. ':'')+'Lokasi ini akan dihapus permanen.', ok:'Hapus', tone:'danger' }))) return;
+        try{ await O.deleteOutlet(o.id); d.close(); toast('Lokasi dihapus.'); DISC_LOADERS.lokasi(box); }catch(e){ toast(errMsg(e),true); } };
+    }
   };
   DISC_LOADERS.wfatpl=async function(box){
     var url=''; try{ url=await O.getWfaTemplateUrl(); }catch(e){}
