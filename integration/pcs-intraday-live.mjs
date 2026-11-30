@@ -18,12 +18,13 @@ export function mergeLive(previous,results,date,asOf){
  return {schemaVersion:1,kind:'intraday-live',date,asOf,expected:results.length,rows:[...rows.values()].sort((a,b)=>a.id.localeCompare(b.id))};
 }
 const DAILY_EVERY_MS=14*60*1000;
+// Owner 2026-11-30: tarikan pertama mulai 08.30 WIB (outlet buka 08.00) sampai 22.59.
 export function inWindow(now=new Date()){
- const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',hour12:false}).format(now))%24;
- return hour>=9&&hour<=22;
+ const [h,m]=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(now).split(':').map(Number),hour=h%24;
+ return (hour===8&&m>=30)||(hour>=9&&hour<=22);
 }
 async function main(){
- if(!inWindow()){console.log('Di luar jam 09-22 WIB, tidak ada tarikan.');return;}
+ if(!inWindow()){console.log('Di luar jam 08.30-22.59 WIB, tidak ada tarikan.');return;}
  const config=JSON.parse(fs.readFileSync('integration/pcs-branches.json','utf8'));
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
  const client=createEsbClient({username:process.env.ESB_USERNAME,password:process.env.ESB_PASSWORD});let results;

@@ -62,13 +62,14 @@ function uji() {
   picu_('esb-forecast-orders-refresh.yml', null);
 }
 
-// UJI COBA (owner 2026-11-24): tarikan omzet ringan tiap 15 menit, 09.00-20.59 WIB.
-// Menit ke-50 ke atas dilewati karena tiapJam sudah memicu sekitar menit ke-57.
+// Tarikan omzet ringan tiap 15 menit, 08.30-20.59 WIB (owner 2026-11-24; mulai 08.30 sejak 2026-11-30).
+// Menit ke-50 ke atas dilewati (jam 09-20) karena tiapJam sudah memicu sekitar menit ke-57.
 // Catatan: fungsi "pasang" menghapus SEMUA pemicu, termasuk yang ini.
 function tiap15Menit() {
   const now = new Date();
   const jam = Number(Utilities.formatDate(now, 'Asia/Jakarta', 'H'));
   const mnt = Number(Utilities.formatDate(now, 'Asia/Jakarta', 'm'));
+  if (jam === 8 && mnt >= 30) return picu_('esb-intraday-live.yml', null);
   if (jam < 9 || jam > 20 || mnt >= 50) return;
   picu_('esb-intraday-live.yml', null);
 }
