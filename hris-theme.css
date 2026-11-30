@@ -526,3 +526,11 @@ button.chip.on{background:var(--navy);color:#fff}
 /* absen backup (/tim) */
 .today .t-foot{display:flex;flex-wrap:wrap;gap:8px 18px}
 .backup-sel{background:rgba(255,255,255,.95);color:var(--ink);border:0;min-height:40px}
+
+/* tombol mata bawaan Edge disembunyikan (bertabrakan dengan tombol lihat password kita) */
+input[type=password]::-ms-reveal,input[type=password]::-ms-clear{display:none}
+/* status masuk: pemutar kecil, bukan tulisan "Memeriksa…" */
+.btn.loading{pointer-events:none;opacity:.92}
+.btn-spin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;animation:fx-spin .7s linear infinite;flex-shrink:0}
+.gate-spin{display:block;width:26px;height:26px;margin:2px auto 4px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:fx-spin .8s linear infinite}
+@keyframes fx-spin{to{transform:rotate(360deg)}}

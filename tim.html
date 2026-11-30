@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#172b42">
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=20">
+<link rel="stylesheet" href="hris-theme.css?v=21">
 <link rel="stylesheet" href="tim-layout.css?v=3">
 <style>
   .bell{position:relative}
@@ -253,7 +253,7 @@
   // ---------------------------------------------------------------- boot
   var authWaitStart=Date.now();
   function authWaitOver(){ if(!O.isAuthReady || O.isAuthReady()) return true; if(Date.now()-authWaitStart>8000) return true; setTimeout(boot,400); return false; }
-  function renderAuthWait(){ main.classList.add('gate-mode'); main.innerHTML='<div class="auth-gate"><div class="auth-card" style="text-align:center"><img class="auth-logo" src="logo-omaopa.webp" alt="Oma Opa Cakery" style="margin:0 auto 14px"><p class="muted">Memeriksa sesi masuk…</p></div></div>'; }
+  function renderAuthWait(){ main.classList.add('gate-mode'); main.innerHTML='<div class="auth-gate"><div class="auth-card" style="text-align:center"><img class="auth-logo" src="logo-omaopa.webp" alt="Oma Opa Cakery" style="margin:0 auto 14px"><span class="gate-spin" aria-label="Memuat"></span></div></div>'; }
   var bootKey=null, chain=Promise.resolve();
   function boot(){ chain=chain.then(bootOnce).catch(function(){}); }
   async function bootOnce(){
@@ -1006,13 +1006,12 @@
   function renderLogin(){
     var a=document.getElementById('authForm');
     a.innerHTML='<form id="lf" novalidate><label for="lPhone">ID karyawan</label><input id="lPhone" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ID dari HRD">'
-      +'<label for="lPin">Password</label><div style="position:relative"><input id="lPin" type="password" autocomplete="current-password" placeholder="Password"><button type="button" class="btn quiet sm" id="lShow" style="position:absolute;right:4px;top:50%;transform:translateY(-50%)">Lihat</button></div>'
+      +'<label for="lPin">Password</label><input id="lPin" type="password" autocomplete="current-password" placeholder="Password">'
       +'<button class="btn primary block lg" type="submit">Masuk</button><span class="status" id="lMsg" role="status"></span></form><small>Belum punya akun atau lupa password? Hubungi HRD.</small>';
-    document.getElementById('lShow').onclick=function(){ var i=document.getElementById('lPin'); i.type=i.type==='password'?'text':'password'; this.textContent=i.type==='password'?'Lihat':'Sembunyikan'; };
     document.getElementById('lf').onsubmit=async function(e){ e.preventDefault(); if(busy) return; var b=this.querySelector('button'), m=document.getElementById('lMsg');
-      busy=true; b.disabled=true; b.textContent='Memeriksa…'; m.textContent='';
+      busy=true; b.disabled=true; b.classList.add('loading'); b.innerHTML='<span class="btn-spin" aria-hidden="true"></span><span>Masuk</span>'; m.textContent='';
       try{ await O.loginKaryawan(document.getElementById('lPhone').value,document.getElementById('lPin').value); }
-      catch(err){ m.textContent=/^auth\//.test(String(err&&err.code))?'ID atau password salah.':errMsg(err,'ID atau password salah.'); b.disabled=false; b.textContent='Masuk'; }
+      catch(err){ m.textContent=/^auth\//.test(String(err&&err.code))?'ID atau password salah.':errMsg(err,'ID atau password salah.'); b.disabled=false; b.classList.remove('loading'); b.textContent='Masuk'; }
       busy=false; };
   }
   async function renderDaftar(){

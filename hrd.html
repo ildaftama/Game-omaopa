@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=20">
+<link rel="stylesheet" href="hris-theme.css?v=21">
 <link rel="stylesheet" href="hrd-chat.css?v=2">
 <link rel="stylesheet" href="hrd-layout.css?v=3">
 </head>
@@ -205,9 +205,9 @@
     document.getElementById('hrdLoginForm').addEventListener('submit', async function(e){
       e.preventDefault();
       var f=e.target, btn=f.querySelector('button[type=submit]'), st=document.getElementById('lgStatus');
-      btn.disabled=true; btn.textContent='Memeriksa…'; st.textContent='';
+      btn.disabled=true; btn.classList.add('loading'); btn.innerHTML='<span class="btn-spin" aria-hidden="true"></span><span>Masuk</span>'; st.textContent='';
       try{ await O.loginHRDGate(f.elements.phone.value, f.elements.pin.value); }
-      catch(err){ st.textContent=errMsg(err,'Nomor HP atau PIN salah.'); btn.disabled=false; btn.textContent='Masuk'; }
+      catch(err){ st.textContent=errMsg(err,'Nomor HP atau PIN salah.'); btn.disabled=false; btn.classList.remove('loading'); btn.textContent='Masuk'; }
     });
   }
   function renderDenied(){
@@ -222,7 +222,7 @@
   // tunggu Firebase selesai memulihkan sesi dulu, supaya form login tidak sempat muncul saat refresh
   var authWaitStart=Date.now();
   function authWaitOver(){ if(!O.isAuthReady || O.isAuthReady()) return true; if(Date.now()-authWaitStart>8000) return true; setTimeout(boot,400); return false; }
-  function renderAuthWait(){ main.classList.add('gate-mode'); main.innerHTML='<div class="auth-gate"><div class="auth-card" style="text-align:center"><img class="auth-logo" src="logo-omaopa.webp" alt="Oma Opa Cakery" style="margin:0 auto 14px"><p class="muted">Memeriksa sesi masuk…</p></div></div>'; }
+  function renderAuthWait(){ main.classList.add('gate-mode'); main.innerHTML='<div class="auth-gate"><div class="auth-card" style="text-align:center"><img class="auth-logo" src="logo-omaopa.webp" alt="Oma Opa Cakery" style="margin:0 auto 14px"><span class="gate-spin" aria-label="Memuat"></span></div></div>'; }
   var bootKey=null, chain=Promise.resolve();
   function boot(){ chain=chain.then(bootOnce).catch(function(){}); }
   async function bootOnce(){
