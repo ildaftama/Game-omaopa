@@ -25,7 +25,7 @@ window.ForecastAddProd=(()=>{
  // Solo 200 rb/2 jam; lainnya sementara (diisi owner di Pengaturan > Produk).
  const DEF_ROUTES={'Semarang':[250000,3],'Magelang – Salatiga':[150000,2],'Solo':[200000,2],'Jogja':[50000,.75]};
  const DEF={cycle:2.5,cap:18,ovenFree:11,minProb:85};
- const LOAD=.25,N=400,LAST_USEFUL=19.5;
+ const LOAD=.25,N=400,LAST_USEFUL=19.5,MIN_SHARE=.12;
  // [label stok, keluarga angkatan, indeks HPP produk inti]
  const UNITS=[[0,'ogura',[0]],[1,'ogura',[1]],[2,'malmil',[2]],[3,'malmil',[3]],[6,'mini',[4,5,6]],[7,'chiffon',[7]],[8,'chiffon',[8]],[9,'chiffon',[9]],[11,'lite',[10]],[12,'lite',[11]]];
  const UNIT=new Map(UNITS.map(u=>[u[0],u]));
@@ -69,6 +69,9 @@ window.ForecastAddProd=(()=>{
      if(arr>=LAST_USEFUL||!(it.price>0))continue;
      const p=F.profile?.(id,it.lab,d);if(!p)continue;
      const cn=F.cum(p,now),ca=F.cum(p,arr),tf=tin.get(id+'|'+it.lab)||0,left=Math.max(0,it.left)+tf;
+     // Owner: tambah produksi hanya bila PENJUALAN MELEBIHI ESTIMASI. Bukti dari laju hari ini: sudah habis,
+     // atau dengan laju sejauh ini (minimal 12% porsi harian sudah lewat) stok jual hari ini habis sebelum tutup.
+     const pace=cn>0?it.sold/cn:0;if(!(it.st==='habis'||(cn>=MIN_SHARE&&pace>it.sell)))continue;
      const preM=it.demand*Math.max(0,ca-cn),postM=it.demand*(1-ca);if(postM<.3)continue;
      const sg=SIG[u[1]],un=new Int16Array(N);let mean=0,mx=0;
      for(let s=0;s<N;s++){const m=common[s]*Math.exp(sg*gauss(r)-sg*sg/2),pre=pois(r,preM*m),post=pois(r,postM*m),v=Math.max(0,post-Math.max(0,left-pre));un[s]=v;mean+=v;if(v>mx)mx=v;}
@@ -139,7 +142,7 @@ window.ForecastAddProd=(()=>{
  function view(c,ids){
   const r=plan(c);last=r;const cf=r.cf;
   const timing=`Oven dipakai mulai <b>${hm(r.start)}</b>${r.start>r.now+.01?` (produksi pagi selesai ±${hm(cf.ovenFree)})`:''}, kue siap kirim <b>±${hm(r.ready)}</b>.`;
-  const foot=`<p class="wl-foot">Saran dihitung ulang tiap tarikan data (15 menit) dari laju jual hari ini per outlet × produk dan pola jam outlet itu sendiri. Kekurangan = permintaan <b>setelah kue tiba</b> yang tidak tertutup sisa stok dan transfer yang disarankan (transfer dianggap jalan dulu karena lebih murah). Untung = (harga − HPP) × perkiraan laku − biaya sisa − ongkos kirim rute. Sisa Malmil dihitung waste; sisa produk lain dijual besok, biayanya HPP × porsi sisa kemarin yang biasanya akhirnya dibuang. Risiko memakai simulasi ${N} kemungkinan (penjualan sore bisa melambat atau naik bersamaan di semua outlet); saran hanya muncul bila peluang untung ≥ ${nf(cf.minProb)}%. Siklus ${String(cf.cycle).replace('.',',')} jam, maksimal ${nf(cf.cap)} angkatan; penuh-tidaknya oven tetap diputuskan forecaster. Ongkos & waktu tempuh per rute diatur di Pengaturan › Produk.</p>`;
+  const foot=`<p class="wl-foot">Saran dihitung ulang tiap tarikan data (15 menit) dari laju jual hari ini per outlet × produk dan pola jam outlet itu sendiri. Hanya outlet × produk yang <b>penjualannya melebihi stok hari ini</b>: sudah habis, atau laju jual sejauh ini akan menghabiskan stok sebelum tutup (dinilai setelah minimal ±12% porsi harian lewat, jadi pagi-pagi saran belum muncul). Kekurangan = permintaan <b>setelah kue tiba</b> yang tidak tertutup sisa stok dan transfer yang disarankan (transfer dianggap jalan dulu karena lebih murah). Untung = (harga − HPP) × perkiraan laku − biaya sisa − ongkos kirim rute. Sisa Malmil dihitung waste; sisa produk lain dijual besok, biayanya HPP × porsi sisa kemarin yang biasanya akhirnya dibuang. Risiko memakai simulasi ${N} kemungkinan (penjualan sore bisa melambat atau naik bersamaan di semua outlet); saran hanya muncul bila peluang untung ≥ ${nf(cf.minProb)}%. Siklus ${String(cf.cycle).replace('.',',')} jam, maksimal ${nf(cf.cap)} angkatan; penuh-tidaknya oven tetap diputuskan forecaster. Ongkos & waktu tempuh per rute diatur di Pengaturan › Produk.</p>`;
   const press=r.pressure?.length?`<div class="ap-press">${r.pressure.map(p=>{const d=p.stock>0?(p.dem/p.stock-1)*100:0;return `<span class="${d>5?'up':d<-5?'down':''}"><b>${esc(p.route)}</b> perkiraan laku ${nf(p.dem)} pcs vs stok ${nf(p.stock)} pcs <em>${d>=0?'+':''}${nf(d)}%</em></span>`;}).join('')}</div>`:'';
   if(r.late)return `<div class="st-empty"><b>Sudah terlalu sore untuk tambah produksi.</b><span>Produksi mulai ${hm(r.start)} baru siap ±${hm(r.ready)}; kue tidak sempat terjual sebelum tutup. ${timing}</span></div>${foot}`;
   const rows=(r.cands||[]).filter(x=>!ids||ids.has(x.id)).sort((a,b)=>b.mean*b.margin-a.mean*a.margin);
