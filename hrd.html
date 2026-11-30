@@ -1039,7 +1039,7 @@
       +'<div class="label-caps group-title">Jadwal kerja</div>'+disc('jadwal','cal','Sumber jadwal','Sheet jadwal tiap tim dan jam kerja Office')
       +'<div class="label-caps group-title">Komunikasi</div>'+disc('email','mail','Template email','Email otomatis untuk cuti, grade, dan kontrak')
       +'</div><div>'
-      +'<div class="label-caps group-title">Lokasi absen</div>'+disc('lokasi','home','Lokasi internal','Kantor dan pabrik untuk validasi GPS absen')+disc('gps','map','Perbaiki koordinat outlet','Kalau titik outlet di peta tidak tepat')
+      +'<div class="label-caps group-title">Lokasi absen</div>'+disc('lokasi','pin','Semua lokasi absen','Outlet, kantor, dan pabrik beserta titik koordinatnya')
       +'<div class="label-caps group-title">Kerja dari mana saja (WFA)</div>'+disc('wfatpl','file','Template laporan WFA','File .xlsx yang diunduh karyawan')+disc('wfalap','inbox','Laporan WFA masuk','Laporan yang sudah dikirim karyawan')
       +'<div class="label-caps group-title">Pengujian</div>'+disc('dummy','flask','Data contoh','Buat atau hapus karyawan dummy untuk uji coba')
       +'</div></div>';
@@ -1135,39 +1135,70 @@
     box.querySelectorAll('[data-save]').forEach(function(b){ b.onclick=async function(){ var k=b.getAttribute('data-save'), patch={}; patch[k]={subject:box.querySelector('[data-s="'+k+'"]').value, body:box.querySelector('[data-b="'+k+'"]').value};
       if(busy) return; busy=true; b.disabled=true; try{ await O.saveEmailTemplates(patch); toast('Template disimpan.'); }catch(e){ toast(errMsg(e),true); } b.disabled=false; busy=false; }; });
   };
+  // ---------- Pengaturan › Semua lokasi absen: ringkasan per area → daftar lokasi → ubah ----------
   DISC_LOADERS.lokasi=async function(box){
-    var arr=[]; try{ arr=await O.listOutlets(); }catch(e){}
-    var internal=arr.filter(function(o){return o.internalOnly;});
-    box.innerHTML='<div class="list">'+(internal.length? internal.map(function(o){ return '<div class="hris-row"><span class="avatar t5">'+ico('home')+'</span><div class="grow"><div class="nm">'+esc(o.name)+'</div><div class="sub">'+esc(o.area||'-')+' · '+(typeof o.lat==='number'?'koordinat tersimpan':'<span style="color:var(--bad)">belum ada koordinat</span>')+'</div></div><div class="meta">'+(o.maps?'<a class="btn ghost sm" href="'+esc(o.maps)+'" target="_blank" rel="noopener">Peta</a>':'')+'<button class="btn danger sm" data-del="'+esc(o.id)+'">Hapus</button></div></div>'; }).join('') : '<p class="muted" style="margin-top:10px">Belum ada lokasi internal.</p>')+'</div>'
-      +'<div class="form-section"><span class="label-caps">Tambah lokasi</span><div class="field-row"><div><label>Nama lokasi</label><input id="liN" placeholder="mis. Kantor Pusat"></div><div><label>Area</label><input id="liA" value="Kantor/Pabrik"></div></div>'
-      +'<label>Link Google Maps</label><input id="liM" placeholder="https://maps.app.goo.gl/…"><div class="hint" id="liP">Koordinat dibaca otomatis dari link.</div>'
-      +'<div class="field-row" id="liMan" hidden><div><label>Latitude</label><input id="liLat" placeholder="-7.xxxxxx"></div><div><label>Longitude</label><input id="liLng" placeholder="110.xxxxxx"></div></div>'
-      +'<button class="btn primary sm" id="liAdd" style="margin-top:12px">Tambah lokasi</button></div>';
-    box.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=async function(){ var o=internal.filter(function(x){return x.id===b.getAttribute('data-del');})[0];
-      if(!(await confirmDialog({title:'Hapus lokasi '+(o?o.name:'')+'?', text:'Karyawan yang absen di lokasi ini tidak bisa absen sampai lokasinya diganti.', ok:'Hapus', tone:'danger'}))) return;
-      try{ await O.deleteOutlet(b.getAttribute('data-del')); toast('Lokasi dihapus.'); DISC_LOADERS.lokasi(box); }catch(e){ toast(errMsg(e),true); } }; });
-    var mp=box.querySelector('#liM');
-    function parse(){ var link=mp.value.trim(), hint=box.querySelector('#liP'), man=box.querySelector('#liMan'); if(!link){ hint.textContent='Koordinat dibaca otomatis dari link.'; hint.style.color=''; return; }
-      var ll=null; try{ ll=O.parseMapsLatLng(link); }catch(e){}
-      if(ll){ hint.textContent='Koordinat terbaca: '+ll.lat.toFixed(5)+', '+ll.lng.toFixed(5); hint.style.color='var(--ok)'; box.querySelector('#liLat').value=ll.lat; box.querySelector('#liLng').value=ll.lng; man.hidden=true; }
-      else{ hint.textContent='Link tidak terbaca otomatis. Isi koordinat manual.'; hint.style.color='var(--bad)'; man.hidden=false; } }
-    mp.oninput=parse;
-    box.querySelector('#liAdd').onclick=async function(){ var nm=box.querySelector('#liN').value.trim(); if(!nm){ toast('Isi nama lokasi dulu.',true); return; } if(busy) return;
-      var lat=parseFloat(box.querySelector('#liLat').value), lng=parseFloat(box.querySelector('#liLng').value);
-      var pl={ name:nm, area:box.querySelector('#liA').value.trim()||'Kantor/Pabrik', maps:mp.value.trim(), internalOnly:true };
-      if(!isNaN(lat)&&!isNaN(lng)){ pl.lat=lat; pl.lng=lng; if(!pl.maps){ try{ pl.maps=O.buildMapsLink(lat,lng); }catch(e){} } }
-      busy=true; this.disabled=true; try{ await O.addOutlet(pl); toast('Lokasi '+nm+' ditambahkan.'); busy=false; DISC_LOADERS.lokasi(box); }catch(e){ toast(errMsg(e),true); this.disabled=false; busy=false; } };
-  };
-  DISC_LOADERS.gps=async function(box){
-    box.innerHTML='<label>Cari outlet</label><div class="search">'+ico('search')+'<input id="gq" type="search" placeholder="Ketik nama outlet"></div><div class="list" id="gRes" style="margin-top:6px"></div>';
-    var all=[]; try{ all=await O.listOutlets(); }catch(e){}
-    var res=box.querySelector('#gRes');
-    box.querySelector('#gq').oninput=function(){ var q=this.value.toLowerCase().trim(); if(!q){ res.innerHTML=''; return; }
-      var m=all.filter(function(o){ return (o.name||'').toLowerCase().indexOf(q)>=0; }).slice(0,6);
-      res.innerHTML=m.length? m.map(function(o){ return '<div class="hris-row" style="display:block"><div class="nm">'+esc(o.name)+'</div><div class="sub">'+(typeof o.lat==='number'?('Sekarang: '+o.lat.toFixed(5)+', '+o.lng.toFixed(5)):'Belum ada koordinat')+'</div><div class="inline-add"><input data-l="'+esc(o.id)+'" placeholder="Tempel link Google Maps yang benar"><button class="btn primary" data-g="'+esc(o.id)+'">Perbarui</button></div></div>'; }).join('') : '<p class="muted" style="margin-top:10px">Tidak ketemu.</p>';
-      res.querySelectorAll('[data-g]').forEach(function(b){ b.onclick=async function(){ var id=b.getAttribute('data-g'), link=res.querySelector('[data-l="'+id+'"]').value; var ll=null; try{ ll=O.parseMapsLatLng(link); }catch(e){}
-        if(!ll){ toast('Link tidak terbaca. Coba salin link dari tombol Bagikan di Google Maps.',true); return; } if(busy) return; busy=true; b.disabled=true;
-        try{ await O.updateOutlet(id,{lat:ll.lat,lng:ll.lng,maps:link}); toast('Koordinat diperbarui.'); }catch(e){ toast(errMsg(e),true); } b.disabled=false; busy=false; }; }); };
+    box.innerHTML=skRows(3);
+    var r=await Promise.all([O.listOutlets().catch(function(){return [];}), loadAll()]), arr=r[0], all=r[1]||[];
+    var norm=function(s){ return String(s||'').replace(/^Oma Opa Cakery\s*/i,'').toLowerCase().replace(/\s+/g,' ').trim(); };
+    var jml={}; all.forEach(function(k){ if(statusOf(k)!=='aktif') return; var n=norm(k.outlet); if(n) jml[n]=(jml[n]||0)+1; });
+    arr=arr.filter(function(o){ return o.active!==false; });
+    var kita=arr.filter(function(o){ return o.hrisAbsen!==false; }), lain=arr.filter(function(o){ return o.hrisAbsen===false; });
+    function grupArea(list){ var g={}; list.forEach(function(o){ var a=o.internalOnly?'Kantor & pabrik':(o.area||'Lainnya'); (g[a]=g[a]||[]).push(o); });
+      return Object.keys(g).sort(function(a,b){ return a==='Kantor & pabrik'?-1:b==='Kantor & pabrik'?1:a.localeCompare(b); }).map(function(a){ return { area:a, list:g[a].sort(function(x,y){ return x.name.localeCompare(y.name); }) }; }); }
+    function adaTitik(o){ return typeof o.lat==='number' && typeof o.lng==='number'; }
+    function noteArea(list){ var tanpa=list.filter(function(o){ return !adaTitik(o); }).length, org=list.reduce(function(s,o){ return s+(jml[norm(o.name)]||0); },0);
+      return org+' karyawan'+(tanpa?' · '+tanpa+' belum ada titik':''); }
+    function daftarView(judul, list){
+      return { title:judul,
+        html:function(){ return '<div class="list">'+list.map(function(o){ var n=jml[norm(o.name)]||0;
+          return '<div class="hris-row clickable" data-o="'+esc(o.id)+'" tabindex="0"><span class="avatar '+(o.internalOnly?'t5':'t2')+'">'+ico(o.internalOnly?'home':'pin')+'</span><div class="grow"><div class="nm">'+esc(o.name.replace(/^Oma Opa Cakery\s*/i,''))+(o.hrisAbsen===false?' <span class="pill neutral">manajemen lain</span>':'')+'</div>'
+            +'<div class="sub">'+(adaTitik(o)?o.lat.toFixed(6)+', '+o.lng.toFixed(6):'<span style="color:var(--bad)">belum ada titik koordinat</span>')+' · '+n+' karyawan</div></div><div class="meta"><span class="chev">›</span></div></div>'; }).join('')+'</div>'; },
+        bind:function(el){ el.querySelectorAll('[data-o]').forEach(function(rw){ function open(){ var o=arr.filter(function(x){ return x.id===rw.getAttribute('data-o'); })[0]; if(o) ubahLokasi(o); } rw.onclick=open; rw.onkeydown=function(e){ if(e.key==='Enter') open(); }; }); } };
+    }
+    var grup=grupArea(kita);
+    mountDrill(box,{ title:'Semua lokasi',
+      html:function(){ return '<p class="drill-lead"><b>'+kita.length+' lokasi absen</b> di '+grup.length+' area. Ketuk area untuk melihat titik tiap lokasi.</p><div class="sum-list">'
+        +grup.map(function(g){ var tanpa=g.list.some(function(o){ return !adaTitik(o); }); return sumRow('a:'+g.area,g.list.length,g.area,noteArea(g.list),tanpa?'warn':'info'); }).join('')
+        +(lain.length?sumRow('lain',lain.length,'Milik manajemen lain','tidak dipakai untuk absen HRIS',''):'')+'</div>'
+        +'<button class="btn sm" id="lokAdd" style="margin-top:12px">'+ico('plus')+'Tambah lokasi</button>'; },
+      bind:function(el,push){
+        el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var k=b.getAttribute('data-sum');
+          if(k==='lain') push(daftarView('Milik manajemen lain', lain.sort(function(x,y){ return x.name.localeCompare(y.name); })));
+          else { var g=grup.filter(function(x){ return 'a:'+x.area===k; })[0]; if(g) push(daftarView(g.area,g.list)); } }; });
+        el.querySelector('#lokAdd').onclick=function(){ ubahLokasi(null); };
+      } });
+
+    function ubahLokasi(o){
+      var baru=!o; o=o||{ name:'', area:'Kantor & pabrik', internalOnly:true, hrisAbsen:true };
+      var d=openDialog({ title:baru?'Tambah lokasi absen':o.name.replace(/^Oma Opa Cakery\s*/i,''), sub:baru?'Kantor, pabrik, atau gudang tempat karyawan absen.':(o.internalOnly?'Lokasi internal':'Outlet · '+esc(o.area||'')),
+        body:(baru?'<label style="margin-top:0">Nama lokasi</label><input id="uN" placeholder="mis. Gudang Semarang">':'')
+          +'<label'+(baru?'':' style="margin-top:0"')+'>Link Google Maps</label><input id="uM" value="'+esc(o.maps||'')+'" placeholder="https://maps.app.goo.gl/…"><div class="hint" id="uP">Tempel link lokasi, koordinat dibaca otomatis. Link pendek (maps.app.goo.gl) belum tentu terbaca; kalau begitu isi angka di bawah.</div>'
+          +'<div class="field-row"><div><label>Latitude</label><input id="uLat" value="'+(typeof o.lat==='number'?o.lat:'')+'" placeholder="-7.xxxxxx" inputmode="decimal"></div><div><label>Longitude</label><input id="uLng" value="'+(typeof o.lng==='number'?o.lng:'')+'" placeholder="110.xxxxxx" inputmode="decimal"></div></div>'
+          +(typeof o.lat==='number'?'<a class="btn ghost sm" style="margin-top:10px" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+o.lat+','+o.lng+'">'+ico('pin')+'Lihat titik di Google Maps</a>':'')
+          +(o.koordinatLama?'<div class="hint">Titik sebelumnya: '+esc(o.koordinatLama.lat)+', '+esc(o.koordinatLama.lng)+'</div>':'')
+          +'<label class="check-row"><input type="checkbox" id="uH"'+(o.hrisAbsen!==false?' checked':'')+'> Dipakai sebagai lokasi absen HRIS</label>'
+          +'<div class="alert bad" id="uMsg"></div>',
+        foot:(!baru&&o.internalOnly?'<button class="btn quiet sm danger-text" id="uDel">'+ico('trash')+'Hapus lokasi</button>':'')+'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="uOk">Simpan</button>' });
+      d.q('[data-cancel]').onclick=d.close;
+      d.q('#uM').oninput=function(){ var ll=null; try{ ll=O.parseMapsLatLng(this.value.trim()); }catch(e){} var h=d.q('#uP');
+        if(ll){ d.q('#uLat').value=ll.lat; d.q('#uLng').value=ll.lng; h.textContent='Koordinat terbaca: '+ll.lat.toFixed(6)+', '+ll.lng.toFixed(6); h.style.color='var(--ok)'; }
+        else if(this.value.trim()){ h.textContent='Koordinat belum terbaca dari link ini. Buka link di browser, salin angka koordinatnya, lalu isi di bawah.'; h.style.color='var(--warn)'; } };
+      d.q('#uOk').onclick=async function(){ if(busy) return; var msg=d.q('#uMsg'); msg.textContent='';
+        var lat=parseFloat(String(d.q('#uLat').value).replace(',','.')), lng=parseFloat(String(d.q('#uLng').value).replace(',','.'));
+        if(isNaN(lat)||isNaN(lng)||Math.abs(lat)>90||Math.abs(lng)>180){ msg.textContent='Koordinat belum benar.'; return; }
+        busy=true; this.disabled=true;
+        try{
+          if(baru){ var nm=d.q('#uN').value.trim(); if(!nm) throw {message:'Isi nama lokasi dulu.'};
+            await O.addOutlet({ name:nm, area:'Kantor & pabrik', internalOnly:true, lat:lat, lng:lng, maps:d.q('#uM').value.trim()||(O.buildMapsLink?O.buildMapsLink(lat,lng):'') }); }
+          else { var p={ lat:lat, lng:lng, maps:d.q('#uM').value.trim()||o.maps||'', hrisAbsen:d.q('#uH').checked };
+            if(typeof o.lat==='number' && (Math.abs(o.lat-lat)>1e-7 || Math.abs(o.lng-lng)>1e-7)) p.koordinatLama={ lat:o.lat, lng:o.lng };
+            await O.updateOutlet(o.id,p); }
+          d.close(); toast('Lokasi disimpan.'); busy=false; DISC_LOADERS.lokasi(box);
+        }catch(e){ msg.textContent=errMsg(e,'Gagal menyimpan.'); this.disabled=false; busy=false; } };
+      var del=d.q('#uDel'); if(del) del.onclick=async function(){ var n=jml[norm(o.name)]||0;
+        if(!(await confirmDialog({ title:'Hapus lokasi '+o.name+'?', text:(n?n+' karyawan masih memakai lokasi ini dan tidak bisa absen sampai lokasinya diganti. ':'')+'Lokasi ini akan dihapus permanen.', ok:'Hapus', tone:'danger' }))) return;
+        try{ await O.deleteOutlet(o.id); d.close(); toast('Lokasi dihapus.'); DISC_LOADERS.lokasi(box); }catch(e){ toast(errMsg(e),true); } };
+    }
   };
   DISC_LOADERS.wfatpl=async function(box){
     var url=''; try{ url=await O.getWfaTemplateUrl(); }catch(e){}
