@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=21">
-<link rel="stylesheet" href="tim-layout.css?v=13">
+<link rel="stylesheet" href="tim-layout.css?v=14">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -72,6 +72,7 @@
   <header class="hris-topbar" id="kyTopbar" hidden>
     <a class="hris-brand" href="tim.html"><img class="hris-brand-logo" src="logo-omaopa.webp" alt="Oma Opa Cakery" width="36" height="36"><span>oma opa<small>CAKERY · TIM</small></span></a>
     <div class="hris-header-right">
+      <div class="info-wrap"><button class="btn quiet icon bell" id="infoBtn" aria-label="Pengumuman & pembaruan sistem" title="Pengumuman & pembaruan sistem"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span class="dotn" id="infoCount" hidden></span></button><div class="info-pop" id="infoPop" hidden></div></div>
       <button class="btn quiet icon bell" id="inboxBtn" aria-label="Kotak pesan"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="dotn" id="inboxCount" hidden></span></button>
       <button class="btn sm" id="logoutBtn">Keluar</button>
     </div>
@@ -82,7 +83,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=184"></script>
-<script type="module" src="core-hrd.js?v=43"></script>
+<script type="module" src="core-hrd.js?v=44"></script>
 <script src="outlets-data.js"></script>
 <script>
 (function(){
@@ -271,7 +272,7 @@
     try{ hrProfile=await O.getKaryawanHRProfile(); }catch(e){ hrProfile={}; } hrProfile=hrProfile||{};
     try{ scope=await O.getMyOrgScope(); }catch(e){ scope=null; }
     if(profile.fotoProfil){ try{ profile._fotoUrl=await O.getKaryawanProfilePhotoUrl(profile.fotoProfil); }catch(e){} }
-    showTop(true); renderShell(); refreshInbox(); hitungTimku();
+    showTop(true); renderShell(); refreshInbox(); hitungTimku(); muatInfo(); var ib=document.getElementById('infoBtn'); if(ib) ib.onclick=function(e){ e.stopPropagation(); bukaInfo(); };
     setTimeout(tawarDataDiri, 600);   // data diri belum lengkap → langsung diminta melengkapi
   }
   function showTop(v){ document.getElementById('kyTopbar').hidden=!v; main.classList.toggle('gate-mode',!v); }
@@ -315,7 +316,7 @@
   // ---------------------------------------------------------------- Beranda
   async function renderBeranda(body){
     var now=new Date(), tl=teamLink();
-    body.innerHTML='<div class="beranda"><div class="b-main"><div class="today"><div class="t-date">'+HARI[now.getDay()]+', '+now.getDate()+' '+BULAN[now.getMonth()]+'</div><div class="t-sched" id="tSched">Memeriksa jadwal…</div>'
+    body.innerHTML='<div class="beranda2"><div class="today b-hero"><div class="t-date">'+HARI[now.getDay()]+', '+now.getDate()+' '+BULAN[now.getMonth()]+'</div><div class="t-sched" id="tSched">Memeriksa jadwal…</div>'
       +'<span class="t-status" id="tStatus"><span class="dot"></span>Memeriksa absen…</span>'
       +'<div class="t-actions"><button class="btn light" id="absenMasuk">Absen masuk</button><button class="btn outline" id="absenKeluar">Absen keluar</button></div>'
       +(bebasLokasi()?'<div class="t-foot"><span class="t-date" style="opacity:.9">Absen bebas lokasi · selfie & lokasi GPS tetap dicatat</span></div><input type="checkbox" id="wfaMode" hidden>':'<div class="t-foot"><label class="switch"><input type="checkbox" id="wfaMode"><span class="track"></span>Kerja dari luar lokasi (WFA)</label>'
@@ -323,12 +324,10 @@
       +(bisaBackup()&&!bebasLokasi()?'<div id="backupBox" hidden style="margin-top:10px"><select id="backupOutlet" class="backup-sel">'+outletBackup().map(function(n){ return '<option>'+esc(n)+'</option>'; }).join('')+'</select><div class="t-date" style="margin-top:6px;opacity:.9">Absen di outlet yang kamu backup. Terhitung masuk setelah di-ACC SPV / manajer.</div></div>':'')
       +'<div class="t-date" id="wfaHint" hidden style="margin-top:8px">Absen masuk WFA: unggah tangkapan layar persetujuan atasan dari galeri. Absen keluar WFA tidak perlu foto.</div></div>'
       +'<input type="file" id="selfieInput" accept="image/*" capture="user" hidden><input type="file" id="wfaInput" accept="image/*" hidden>'
-      +'<div id="absenOut"></div><div id="ddBanner">'+(ddKurang().length?'<div class="alert bad" style="margin:14px 0 0;align-items:center"><div style="flex:1"><b>Lengkapi data diri dulu sebelum absen.</b> Kurang: '+esc(ddKurang().join(', '))+'.</div><button class="btn sm primary" id="ddIsi">Lengkapi</button></div>':'')+'</div><div id="pwBanner">'+(profile.wajibGantiPassword?'<div class="alert warn" style="margin:14px 0 0;align-items:center"><div style="flex:1"><b>Ganti password awalmu.</b> Password dari HRD sebaiknya segera diganti dengan password milikmu sendiri.</div><button class="btn sm primary" id="pwGanti">Ganti sekarang</button></div>':'')+'</div><div id="wajahBanner"></div>'
-      +'<div class="sec-title"><h3>Bulan ini</h3><span>'+BULAN[now.getMonth()]+' '+now.getFullYear()+'</span></div>'
-      +'<div class="card"><div class="sum-list" id="ringkas">'+sk(4)+'</div></div></div><div class="b-side">'
-      +'<div class="card"><div class="card-head"><div><h3>Jadwal 7 hari</h3><p>Diatur oleh atasanmu</p></div></div><div id="jadwal">'+sk(2)+'</div></div>'
-      +'<div class="card"><div class="card-head"><div><h3>Pesan terbaru</h3></div><button class="btn ghost sm" id="allMsg">Lihat semua</button></div><div id="latestMsg">'+sk(1)+'</div></div>'
-      +(tl?'<a class="card" href="'+esc(tl.href)+'" style="display:flex;align-items:center;gap:14px;color:inherit"><span class="e-ico" style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)">'+ico('users')+'</span><span class="grow"><b style="display:block">'+esc(tl.label)+'</b><span class="muted">'+esc(tl.desc)+'</span></span><span class="chev" style="color:var(--sub-2)">›</span></a>':'')+'</div></div>';
+      +'<div class="b-week card"><div class="wk-head"><div><h3>Jadwal minggu ini</h3><p>Ketuk hari untuk melihat detailnya</p></div><button type="button" class="btn ghost sm" id="wkSemua">Lihat 3 minggu</button></div><div id="jadwal">'+sk(2)+'</div></div>'
+      +'<div class="b-alerts"><div id="absenOut"></div><div id="ddBanner">'+(ddKurang().length?'<div class="alert bad" style="margin:14px 0 0;align-items:center"><div style="flex:1"><b>Lengkapi data diri dulu sebelum absen.</b> Kurang: '+esc(ddKurang().join(', '))+'.</div><button class="btn sm primary" id="ddIsi">Lengkapi</button></div>':'')+'</div><div id="pwBanner">'+(profile.wajibGantiPassword?'<div class="alert warn" style="margin:14px 0 0;align-items:center"><div style="flex:1"><b>Ganti password awalmu.</b> Password dari HRD sebaiknya segera diganti dengan password milikmu sendiri.</div><button class="btn sm primary" id="pwGanti">Ganti sekarang</button></div>':'')+'</div><div id="wajahBanner"></div></div>'
+      +'<div class="b-stats"><div class="sec-title"><h3>Bulan ini</h3><span>'+BULAN[now.getMonth()]+' '+now.getFullYear()+'</span></div><div class="stat-grid" id="ringkas">'+sk(2)+'</div></div>'
+      +(tl?'<a class="card b-team" href="'+esc(tl.href)+'" style="display:flex;align-items:center;gap:14px;color:inherit"><span class="e-ico" style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)">'+ico('users')+'</span><span class="grow"><b style="display:block">'+esc(tl.label)+'</b><span class="muted">'+esc(tl.desc)+'</span></span><span class="chev" style="color:var(--sub-2)">›</span></a>':'')+'</div>';
     document.getElementById('wfaMode').onchange=function(){ document.getElementById('wfaHint').hidden=!this.checked; var b=document.getElementById('backupMode'); if(this.checked&&b){ b.checked=false; document.getElementById('backupBox').hidden=true; } };
     var bmode=document.getElementById('backupMode'); if(bmode) bmode.onchange=function(){ document.getElementById('backupBox').hidden=!this.checked; if(this.checked){ var w=document.getElementById('wfaMode'); w.checked=false; document.getElementById('wfaHint').hidden=true; } };
     // absen biasa & bebas lokasi: kamera langsung + kedip, diperiksa server. WFA tetap memakai tangkapan layar izin atasan.
@@ -337,7 +336,7 @@
     document.getElementById('absenKeluar').onclick=function(){ if(ddKurang().length){ toast('Lengkapi data diri dulu di tab Profil.',true); if(ddb) ddb.click(); return; } pendingType='keluar'; if(document.getElementById('wfaMode').checked) doAbsen('keluar',null,true); else absenServer('keluar'); };
     document.getElementById('selfieInput').onchange=function(e){ var f=e.target.files&&e.target.files[0]; e.target.value=''; if(f&&pendingType) doAbsen(pendingType,f,false); };
     document.getElementById('wfaInput').onchange=function(e){ var f=e.target.files&&e.target.files[0]; e.target.value=''; if(f&&pendingType) doAbsen(pendingType,f,true); };
-    document.getElementById('allMsg').onclick=openInbox;
+    document.getElementById('wkSemua').onclick=function(){ bukaJadwalPanjang(); };
     var pg=document.getElementById('pwGanti'); if(pg) pg.onclick=function(){ setTab('profil','password'); };
     refreshToday(); loadJadwal(); drawLatestMsg(); drawRingkas(); muatStatusWajah();
   }
@@ -352,7 +351,7 @@
       ['kpi', k?(k.skor):'–', 'Skor KPI', k?('penilaian '+periodeLabel(k.periode)):'belum ada penilaian', k?toneSkor(+k.skor):''],
       ['kontrak', sisa==null?'–':(sisa<0?'!':sisa>99?Math.round(sisa/30.4)+'bl':sisa), 'Kontrak', hr.kontrakSelesai?(sisa<0?'berakhir '+fmtTgl(hr.kontrakSelesai)+' · hubungi HRD':((sisa>99?'sekitar '+Math.round(sisa/30.4)+' bulan lagi':sisa+' hari lagi')+' · sampai '+fmtTgl(hr.kontrakSelesai))):'belum tercatat', sisa==null?'':(sisa<0?'bad':sisa<=30?'warn':'info')]
     ];
-    box.innerHTML=rows.map(function(r){ return sumRow(r[0],r[1],r[2],r[3],r[4]); }).join('');
+    box.innerHTML=rows.map(function(r){ return '<button type="button" class="stat t-'+(r[4]||'none')+'" data-sum="'+esc(r[0])+'"><span class="st-l">'+esc(r[2])+'</span><b class="st-n">'+r[1]+'</b><small>'+esc(r[3]||'')+'</small></button>'; }).join('');
     bindSums(box,{ hadir:function(){ setTab('hadir'); }, telat:function(){ setTab('hadir','telat'); }, denda:function(){ setTab('performa','denda'); }, sp:function(){ setTab('performa','sp'); }, kpi:function(){ setTab('performa'); }, kontrak:function(){ setTab('profil','kontrak'); } });
   }
   async function refreshToday(){
@@ -370,24 +369,34 @@
     m.className='btn '+(inNow||off?'outline':'light'); k.className='btn '+(inNow?'light':'outline');
     var tc=s.closest('.today'); if(tc) tc.classList.toggle('t-off', off);   // hari cuti/libur: kartu lebih tenang, tombol tetap bisa dipakai
   }
+  // Jadwal minggu ini: rel 7 hari (warna = jenis shift), ketuk hari → detail jam & durasi
+  function infoShift(j){
+    if(!j) return { kl:'kosong', lbl:'Belum ada jadwal', jam:'', dur:'' };
+    if(j.libur){ var ket=String(j.keterangan||''); if(/^(cuti|sakit|izin)/i.test(ket)) return { kl:'cuti', lbl:ket.split(' · ')[0], jam:ket.indexOf(' · ')>0?ket.split(' · ').slice(1).join(' · '):'Disetujui atasan', dur:'' }; return { kl:'libur', lbl:'Libur', jam:'Selamat istirahat', dur:'' }; }
+    var mm=menitOf(j.jamMulai), dj=menitOf(j.jamSelesai)-mm; if(dj<=0) dj+=1440;
+    var kl=dj>=660?'panjang':dj<=390?'half':mm>=1080||mm<240?'malam':mm>=600?'siang':'pagi';
+    return { kl:kl, lbl:{ pagi:'Shift pagi', siang:'Shift siang', malam:'Shift malam', panjang:'Shift panjang', half:'Half' }[kl], jam:j.jamMulai+' – '+j.jamSelesai+(j.keterangan?' · '+j.keterangan:''), dur:Math.floor(dj/60)+' jam'+(dj%60?' '+dj%60+'m':'') };
+  }
+  var jadwalSaya=[], wkPilih=0;
   async function loadJadwal(){
     var box=document.getElementById('jadwal'); if(!box) return;
     var list=[]; try{ list=await O.listMyJadwal(); }catch(e){}
-    var today=ymd(new Date()); list=list.filter(function(x){ return x.tanggal>=today; }).slice(0,14);
+    var today=ymd(new Date()); jadwalSaya=list.filter(function(x){ return x.tanggal>=today; });
     if(!document.getElementById('jadwal')) return;
-    if(!list.length){ box.innerHTML=empty('cal','Belum ada jadwal','Jadwal yang diatur atasanmu akan muncul di sini.'); return; }
-    var shift=list.filter(function(x){ return !x.libur && x.jamMulai; }), next=shift[0]||list[0], dn=toDate(next.tanggal), nLibur=list.length-shift.length;
-    // agenda 7 hari: satu baris per hari — tanggal, titik warna jenis shift, label lengkap, jam & durasi
-    var peta7={}; list.forEach(function(x){ peta7[x.tanggal]=x; }); var strip='';
-    function durJam(a,b){ var x=menitOf(b)-menitOf(a); if(x<=0) x+=1440; var h=Math.floor(x/60), m=x%60; return h+' jam'+(m?' '+m+' mnt':''); }
-    for(var i7=0;i7<7;i7++){ var d7=new Date(); d7.setDate(d7.getDate()+i7); var y7=ymd(d7), j7=peta7[y7], kl, lbl, det='';
-      if(!j7){ kl='kosong'; lbl='Belum ada jadwal'; }
-      else if(j7.libur){ var ket=String(j7.keterangan||''); if(/^(cuti|sakit|izin)/i.test(ket)){ kl='cuti'; lbl=ket.split(' · ')[0]; det=ket.indexOf(' · ')>0?ket.split(' · ').slice(1).join(' · '):'disetujui atasan'; } else { kl='libur'; lbl='Libur'; } }
-      else { var mm=menitOf(j7.jamMulai), dj=menitOf(j7.jamSelesai)-mm; if(dj<=0) dj+=1440; kl=dj>=660?'panjang':dj<=390?'half':mm>=1080||mm<240?'malam':mm>=600?'siang':'pagi';
-        lbl={ pagi:'Shift pagi', siang:'Shift siang', malam:'Shift malam', panjang:'Shift panjang', half:'Half' }[kl]; det=esc(j7.jamMulai)+' – '+esc(j7.jamSelesai)+' · '+durJam(j7.jamMulai,j7.jamSelesai)+(j7.keterangan?' · '+esc(j7.keterangan):''); }
-      strip+='<div class="ag-row'+(i7===0?' today':'')+'"><div class="ag-date"><span>'+(i7===0?'Hari ini':i7===1?'Besok':HARI[d7.getDay()].slice(0,3))+'</span><b>'+d7.getDate()+'</b></div><i class="ag-dot '+kl+'"></i><div class="ag-main"><b>'+esc(lbl)+'</b>'+(det?'<small>'+det+'</small>':'')+'</div></div>'; }
-    mountDrill(box,{ title:'Jadwal', html:function(){ return '<div class="ag-list">'+strip+'</div><div class="sum-list" style="margin-top:12px">'+sumRow('all',shift.length,shift.length+' shift ke depan',(shift.length?'berikutnya '+(next.tanggal===today?'hari ini':HARI[dn.getDay()]+' '+dn.getDate()+' '+BLN[dn.getMonth()])+' · '+next.jamMulai+'–'+next.jamSelesai:'belum ada shift')+(nLibur?' · '+nLibur+' hari libur/cuti':''),'info')+'</div>'; },
-      bind:function(el,push){ bindSums(el,{ all:function(){ push({ title:'Shift ke depan', html:function(){ return list.map(function(x){ return dayRow({tanggal:x.tanggal,jadwal:x,status:''}); }).join(''); } }); } }); } });
+    var peta={}; jadwalSaya.forEach(function(x){ peta[x.tanggal]=x; });
+    var hari=[]; for(var i=0;i<7;i++){ var d=new Date(); d.setDate(d.getDate()+i); hari.push(d); }
+    function gambar(){
+      var d=hari[wkPilih], inf=infoShift(peta[ymd(d)]);
+      box.innerHTML='<div class="wk-rail">'+hari.map(function(h,i){ var f=infoShift(peta[ymd(h)]); return '<button type="button" class="wk-chip k-'+f.kl+(i===wkPilih?' on':'')+(i===0?' today':'')+'" data-i="'+i+'" title="'+esc(f.lbl)+'"><span>'+(i===0?'Hari ini':HARI[h.getDay()].slice(0,3))+'</span><b>'+h.getDate()+'</b><i></i></button>'; }).join('')+'</div>'
+        +'<div class="wk-detail k-'+inf.kl+'"><span class="wk-dot"></span><div class="grow"><b>'+esc(inf.lbl)+'</b><small>'+(wkPilih===0?'Hari ini':wkPilih===1?'Besok':HARI[d.getDay()])+', '+d.getDate()+' '+BLN[d.getMonth()]+(inf.jam?' · '+esc(inf.jam):'')+'</small></div>'+(inf.dur?'<em>'+inf.dur+'</em>':'')+'</div>'
+        +'<div class="wk-legend"><span class="k-pagi">Pagi</span><span class="k-siang">Siang</span><span class="k-malam">Malam</span><span class="k-libur">Libur</span><span class="k-cuti">Cuti</span></div>';
+      box.querySelectorAll('[data-i]').forEach(function(b){ b.onclick=function(){ wkPilih=+b.getAttribute('data-i'); gambar(); }; });
+    }
+    gambar();
+  }
+  function bukaJadwalPanjang(){
+    var d=openDialog({ title:'Jadwalmu 3 minggu ke depan', sub:'Diatur oleh atasanmu. Perubahan akan diberitahukan lewat lonceng.', body:'<div class="ag-list">'+(jadwalSaya.slice(0,21).map(function(x){ var t=toDate(x.tanggal), f=infoShift(x);
+      return '<div class="ag-row'+(x.tanggal===ymd(new Date())?' today':'')+'"><div class="ag-date"><span>'+HARI[t.getDay()].slice(0,3)+'</span><b>'+t.getDate()+'</b></div><i class="ag-dot '+f.kl+'"></i><div class="ag-main"><b>'+esc(f.lbl)+'</b><small>'+esc(f.jam)+(f.dur?' · '+f.dur:'')+'</small></div></div>'; }).join('')||empty('cal','Belum ada jadwal','Jadwal yang diatur atasanmu akan muncul di sini.'))+'</div>' });
   }
   function bebasLokasi(){ return !!(O && O.absenBebasLokasi && O.absenBebasLokasi(profile, hrProfile)); }
   function outletTerdekat(lat,lng){ var best=null; (window.OMA_OUTLETS||[]).forEach(function(o){ if(typeof o.lat!=='number'||typeof o.lng!=='number'||o.hrisAbsen===false) return; var j=O.haversineMeters(lat,lng,o.lat,o.lng); if(j!=null&&(!best||j<best.j)) best={ nama:String(o.name).replace(/^Oma Opa Cakery\s*/i,''), j:j }; }); return best; }
@@ -1431,6 +1440,30 @@
   function wireMsgs(root){ root.querySelectorAll('[data-id]').forEach(function(r){ r.onclick=function(){ var m=inbox.filter(function(x){return x.id===r.getAttribute('data-id');})[0];
     if(m&&!m.isRead){ m.isRead=true; try{ O.markKaryawanNotifRead(m.id); }catch(e){} var d=r.querySelector('.dot'); if(d) d.style.opacity=0; updateBell(); }
     if(m&&m.link==='timku'&&adalahAtasan()){ var bd=document.querySelector('.hris-backdrop [data-x]'); if(bd) bd.click(); setTab('timku'); } }; }); }
+  // ---------------------------------------------------------------- Pengumuman & pembaruan sistem (topbar)
+  var PEMBARUAN=[
+    { at:'2026-12-01', judul:'Jadwal minggu ini yang baru', teks:'Beranda kini menampilkan jadwal 7 hari dalam bentuk ringkas. Ketuk hari untuk melihat jam dan durasinya.' },
+    { at:'2026-12-01', judul:'Cuti otomatis masuk jadwal', teks:'Cuti, izin, atau sakit yang sudah disetujui atasan langsung mengubah jadwalmu, dan kamu mendapat pemberitahuan.' },
+    { at:'2026-11-30', judul:'Lembur wajib diajukan', teks:'Ajukan lembur di tab Cuti & lembur sebelum mulai lembur. Lembur dihitung setelah di-ACC SPV / manajer.' },
+    { at:'2026-11-30', judul:'Lengkapi data diri', teks:'Data diri (terutama kontak darurat) wajib lengkap sebelum bisa absen. Isi di tab Profil.' }
+  ];
+  var infoList=[], infoSeen=0;
+  function infoKunci(){ return 'timInfoSeen_'+((profile&&profile.id)||''); }
+  async function muatInfo(){
+    var srv=[]; try{ srv=(await O.pengumumanTim())||[]; }catch(e){}
+    infoList=srv.map(function(x){ return { at:x.at, judul:x.judul||'Pengumuman', teks:x.teks||'', jenis:'Pengumuman' }; })
+      .concat(PEMBARUAN.map(function(x){ return { at:new Date(x.at+'T08:00:00+07:00').getTime(), judul:x.judul, teks:x.teks, jenis:'Pembaruan sistem' }; }))
+      .sort(function(a,b){ return b.at-a.at; });
+    try{ infoSeen=+localStorage.getItem(infoKunci())||0; }catch(e){}
+    var n=infoList.filter(function(x){ return x.at>infoSeen; }).length, c=document.getElementById('infoCount'); if(c){ c.hidden=!n; c.textContent=n>9?'9+':String(n); }
+  }
+  function bukaInfo(){
+    var pop=document.getElementById('infoPop'); if(!pop) return; var buka=pop.hidden; pop.hidden=!buka; if(!buka) return;
+    pop.innerHTML='<div class="info-h"><b>Pengumuman</b><span>Kabar terbaru dari HRD & pembaruan sistem</span></div><div class="info-list">'
+      +(infoList.length?infoList.map(function(x){ var t=new Date(x.at); return '<div class="info-item'+(x.at>infoSeen?' baru':'')+'"><div class="info-meta"><span class="'+(x.jenis==='Pengumuman'?'ij-p':'ij-s')+'">'+esc(x.jenis)+'</span><time>'+t.getDate()+' '+BLN[t.getMonth()]+'</time></div><b>'+esc(x.judul)+'</b><p>'+esc(x.teks)+'</p></div>'; }).join(''):'<p class="muted" style="padding:16px">Belum ada pengumuman.</p>')+'</div>';
+    infoSeen=Date.now(); try{ localStorage.setItem(infoKunci(), String(infoSeen)); }catch(e){} var c=document.getElementById('infoCount'); if(c) c.hidden=true;
+  }
+  document.addEventListener('click',function(e){ var pop=document.getElementById('infoPop'); if(pop && !pop.hidden && !e.target.closest('.info-wrap')) pop.hidden=true; });
   function updateBell(){ var n=inbox.filter(function(m){return !m.isRead;}).length, c=document.getElementById('inboxCount'); c.hidden=!n; c.textContent=n>9?'9+':String(n); }
   var inboxAwal=true, timkuTimer=null;
   async function refreshInbox(){ var lama={}; inbox.forEach(function(m){ lama[m.id]=1; });

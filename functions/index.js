@@ -801,7 +801,9 @@ exports.chatKirim = onCall(async (req) => {
   if (system && p.peran !== 'master' && p.peran !== 'gm') throw new HttpsError('permission-denied', 'Hanya Master/GM yang bisa mengirim sebagai System.');
   const tab = system && /^[a-z]{3,20}$/.test(d.tab || '') ? d.tab : '';
   const judul = system ? String(d.judul || '').trim().slice(0, 120) : '';
-  const ref = await db.collection('hrdChat').add({ by: p.uid, name: system ? 'System' : p.namaTampil, pengirimAsli: p.namaTampil, peran: p.nama, text: teks, title: judul, system, tab, notif: system && d.notif !== false, at: admin.firestore.Timestamp.now() });
+  const ref = await db.collection('hrdChat').add({ by: p.uid, name: system ? 'System' : p.namaTampil, pengirimAsli: p.namaTampil, peran: p.nama, text: teks, title: judul, system, tab, notif: system && d.notif !== false, keTim: system && !!d.keTim, at: admin.firestore.Timestamp.now() });
+  // pengumuman System yang juga ditujukan ke semua karyawan → tampil di tombol 📣 Pengumuman di /tim
+  if (system && d.keTim) await db.collection('pengumumanTim').doc(ref.id).set({ judul: judul || 'Pengumuman', teks, oleh: p.namaTampil, at: admin.firestore.Timestamp.now() });
   return { id: ref.id };
 });
 exports.chatAmbil = onCall(async (req) => {
@@ -834,12 +836,18 @@ exports.chatEdit = onCall(async (req) => {
   await s.ref.update({ text: teks, editedAt: admin.firestore.Timestamp.now() });
   await PRES().set({ rev: admin.firestore.FieldValue.increment(1) }, { merge: true }); return { ok: true };
 });
+// daftar pengumuman untuk semua karyawan (/tim)
+exports.pengumumanTim = onCall(async (req) => {
+  butuhLogin(req);
+  const s = await db.collection('pengumumanTim').orderBy('at', 'desc').limit(20).get();
+  return s.docs.map((x) => { const v = x.data(); return { id: x.id, judul: v.judul || '', teks: v.teks || '', at: v.at ? v.at.toMillis() : 0 }; });
+});
 exports.chatHapus = onCall(async (req) => {
   const p = await pengirimChat(req), id = String((req.data && req.data.id) || '');
   const s = await db.doc('hrdChat/' + id).get(); if (!s.exists) return { ok: true };
   const sendiri = s.get('by') === p.uid && Date.now() - s.get('at').toMillis() < 120000;
   if (!sendiri && p.peran !== 'master' && p.peran !== 'gm') throw new HttpsError('permission-denied', 'Pesan hanya bisa ditarik pengirimnya dalam 2 menit, atau dihapus Master/GM.');
-  await s.ref.delete();
+  await s.ref.delete(); await db.doc('pengumumanTim/' + id).delete().catch(() => {});
   await PRES().set({ rev: admin.firestore.FieldValue.increment(1) }, { merge: true }); return { ok: true };
 });
 

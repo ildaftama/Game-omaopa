@@ -68,7 +68,7 @@
     return '<form class="hc-sysform"><b>Pesan sebagai System</b><input name="judul" maxlength="120" placeholder="Judul (opsional), mis. Update fitur cuti">'
       +'<textarea name="teks" rows="3" maxlength="2000" placeholder="Isi pengumuman…" required></textarea>'
       +'<div class="hc-sysrow"><select name="tab"><option value="">Tanpa tautan tab</option>'+(C.tabs||[]).map(function(t){ return '<option value="'+esc(t.id)+'">Tautan ke tab '+esc(t.label)+'</option>'; }).join('')+'</select>'
-      +'<label><input type="checkbox" name="notif" checked> Kirim juga ke lonceng notifikasi</label></div>'
+      +'<label><input type="checkbox" name="notif" checked> Kirim juga ke lonceng notifikasi</label><label><input type="checkbox" name="keTim"> Tampilkan juga ke semua karyawan (📣 di /tim)</label></div>'
       +'<div class="hc-sysrow"><button type="button" data-sysbatal>Batal</button><button type="submit" class="pri">Kirim pengumuman</button></div></form>';
   }
   function gambar(jagaScroll){
@@ -162,7 +162,7 @@
     el.querySelector('.hc-sysbtn').onclick=function(){ sysForm=!sysForm; sysWrap.innerHTML=sysForm?formSys():''; if(!sysForm) return;
       var f=sysWrap.querySelector('form'); f.querySelector('[data-sysbatal]').onclick=function(){ sysForm=false; sysWrap.innerHTML=''; };
       f.onsubmit=async function(e){ e.preventDefault(); var b=f.querySelector('.pri'); if(b.disabled) return; b.disabled=true; b.textContent='Mengirim…';
-        try{ await C.O.chatKirim({ system:true, judul:f.judul.value, teks:f.teks.value, tab:f.tab.value, notif:f.notif.checked }); sysForm=false; sysWrap.innerHTML=''; await ambil(); tandaiBaca(); if(C.toast) C.toast('Pengumuman System terkirim.'); }
+        try{ await C.O.chatKirim({ system:true, judul:f.judul.value, teks:f.teks.value, tab:f.tab.value, notif:f.notif.checked, keTim:f.keTim.checked }); sysForm=false; sysWrap.innerHTML=''; await ambil(); tandaiBaca(); if(C.toast) C.toast('Pengumuman System terkirim.'); }
         catch(x){ b.disabled=false; b.textContent='Kirim pengumuman'; err.textContent=(x&&x.message)||'Pengumuman belum terkirim.'; } };
       f.teks.focus(); };
     // aksi di daftar pesan
