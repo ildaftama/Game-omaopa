@@ -10,7 +10,8 @@ export const STOCK_LIVE_KEY = 'reference_0000000000000003_0';
 // Indeks produk PCS ESB (pcs-sales.mjs PRODUCTS) -> indeks label Daily Report (STOCK_LABELS).
 // Mini 3 rasa digabung seperti di Daily Report. Chiffon Kurma tidak dipetakan di penjualan PCS.
 export const PCS_TO_STOCK = [0, 1, 2, 3, 6, 6, 6, 7, 8, 9, 11, 12, 13, 14, 15, 17, 16, 18, 4, 5];
-const MAX_SNAPS = 70;
+// 5 menit x 12 jam = ~145 catatan (~250 KB); batas 170 memberi ruang tanpa mendekati 1 MB.
+const MAX_SNAPS = 170;
 
 export function soldVector(result) {
   const v = STOCK_LABELS.map(() => 0);

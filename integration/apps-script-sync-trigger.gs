@@ -84,3 +84,27 @@ function pasang15Menit() {
 function hapus15Menit() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'tiap15Menit').forEach(t => ScriptApp.deleteTrigger(t));
 }
+
+// STOK LEBIH REAL TIME (owner 2026-11-30): tarikan ringan tiap 5 menit, 09.00-20.59 WIB, untuk
+// keputusan transfer. Menggantikan pemicu 15 menit. Menit ke-55 ke atas dilewati karena tiapJam
+// memicu sekitar menit ke-57. Daily Report tetap dibaca tiap ~15 menit (diatur di workflow).
+function tiap5Menit() {
+  const now = new Date();
+  const jam = Number(Utilities.formatDate(now, 'Asia/Jakarta', 'H'));
+  const mnt = Number(Utilities.formatDate(now, 'Asia/Jakarta', 'm'));
+  if (jam < 9 || jam > 20 || mnt >= 55) return;
+  picu_('esb-intraday-live.yml', null);
+}
+
+// Jalankan SEKALI: pasang pemicu 5 menit dan lepas pemicu 15 menit (pemicu lain tidak disentuh).
+function pasang5Menit() {
+  hapus15Menit();
+  hapus5Menit();
+  ScriptApp.newTrigger('tiap5Menit').timeBased().everyMinutes(5).create();
+  console.log('Pemicu tiap 5 menit terpasang (pemicu 15 menit dilepas).');
+}
+
+// Kembali ke 15 menit: jalankan hapus5Menit lalu pasang15Menit.
+function hapus5Menit() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'tiap5Menit').forEach(t => ScriptApp.deleteTrigger(t));
+}

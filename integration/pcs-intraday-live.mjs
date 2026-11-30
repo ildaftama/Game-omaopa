@@ -17,6 +17,7 @@ export function mergeLive(previous,results,date,asOf){
  for(const r of results)if(r.complete)rows.set(r.id,{id:r.id,qty:r.qty,...(Number.isFinite(r.netSales)&&r.netVersion===2?{netSales:r.netSales,netVersion:2}:{})});
  return {schemaVersion:1,kind:'intraday-live',date,asOf,expected:results.length,rows:[...rows.values()].sort((a,b)=>a.id.localeCompare(b.id))};
 }
+const DAILY_EVERY_MS=14*60*1000;
 export function inWindow(now=new Date()){
  const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',hour12:false}).format(now))%24;
  return hour>=9&&hour<=22;
@@ -36,9 +37,13 @@ async function main(){
  // Stok berjalan: Daily Report hari ini + penjualan kumulatif tarikan ini. Gagal tidak menggagalkan omzet.
  try{
   let daily=null,dailyAt=null;
-  try{const office=await readSmallDoc(OFFICE_KEY,idToken);if(office?.dailyFolder){const d=await pullDailyToday(office.dailyFolder);daily=d.daily;dailyAt=new Date().toISOString();console.log('Daily Report hari ini terbaca: '+d.read+'/'+d.tabs+' tab, '+Object.keys(d.daily).length+' outlet berisi.');}}
-  catch{console.log('Daily Report hari ini belum terbaca, memakai data tarikan sebelumnya.');}
   const prev=await readSmallDoc(STOCK_LIVE_KEY,idToken);
+  // Daily Report diisi manual (jarang berubah) dan tiap baca = 28 permintaan ke Google: cukup tiap ~15 menit
+  // walau penjualan ESB ditarik tiap 5 menit. Pembacaan terakhir dipakai ulang lewat mergeStockLive.
+  const dailyFresh=prev?.date===today&&prev?.dailyAt&&Date.now()-Date.parse(prev.dailyAt)<DAILY_EVERY_MS;
+  if(dailyFresh)console.log('Daily Report dibaca <15 menit lalu, memakai pembacaan sebelumnya.');
+  else try{const office=await readSmallDoc(OFFICE_KEY,idToken);if(office?.dailyFolder){const d=await pullDailyToday(office.dailyFolder);daily=d.daily;dailyAt=new Date().toISOString();console.log('Daily Report hari ini terbaca: '+d.read+'/'+d.tabs+' tab, '+Object.keys(d.daily).length+' outlet berisi.');}}
+  catch{console.log('Daily Report hari ini belum terbaca, memakai data tarikan sebelumnya.');}
   // Hari baru: hitung lost sales final hari sebelumnya dari stok berjalan yang masih tersimpan.
   if(prev?.date&&prev.date<today){
    try{
