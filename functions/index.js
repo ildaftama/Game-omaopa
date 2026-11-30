@@ -256,6 +256,72 @@ function dataDiriKurang(hr, kw) {
   return out;
 }
 
+// Isi data diri karyawan dari sheet database HR (sheet "ID KARYAWAN" › tab Database, dibagikan lewat tautan).
+// Hanya mengisi kolom yang masih kosong di karyawanHR, tidak menimpa isian karyawan. Data tidak dikembalikan ke pemanggil, hanya jumlahnya.
+const SHEET_DATA_DIRI = 'https://docs.google.com/spreadsheets/d/1_RppMXo5iGcCgsFxa6OIWfrIyWFWNVzgorI7LSpd9O0/export?format=csv&gid=1998148763';
+function parseCsv(t) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+const BULAN_EN = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, mei: 5, jun: 6, jul: 7, aug: 8, agu: 8, agt: 8, sep: 9, oct: 10, okt: 10, nov: 11, dec: 12, des: 12 };
+function tglSheet(v) {
+  const s = String(v || '').trim(); if (!s) return '';
+  const pad = (n) => String(n).padStart(2, '0'), ok = (y, m, d) => (y > 1940 && y < 2015 && m >= 1 && m <= 12 && d >= 1 && d <= 31) ? y + '-' + pad(m) + '-' + pad(d) : '';
+  let m;
+  if ((m = s.match(/^(\d{5})$/))) { const dt = new Date(Date.UTC(1899, 11, 30) + Number(m[1]) * 864e5); return ok(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()); }
+  if ((m = s.match(/^(\d{1,2})[ -]([A-Za-z]+)[ -](\d{4})$/))) { const b = BULAN_EN[m[2].slice(0, 3).toLowerCase()]; return b ? ok(+m[3], b, +m[1]) : ''; }
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) { let a = +m[1], b = +m[2]; if (a > 12) [a, b] = [b, a]; return ok(+m[3], a, b); }   // umumnya bulan/tanggal/tahun
+  return '';
+}
+exports.isiDataDiriDariSheet = onCall({ timeoutSeconds: 120 }, async (req) => {
+  await pastikanIzin(req, 'ubahKaryawan');
+  const res = await fetch(SHEET_DATA_DIRI); if (!res.ok) throw new HttpsError('unavailable', 'Sheet database tidak bisa dibaca (' + res.status + ').');
+  const rows = parseCsv(await res.text());
+  const hi = rows.findIndex((r) => r.includes('NIP')); if (hi < 0) throw new HttpsError('failed-precondition', 'Kolom NIP tidak ditemukan di sheet.');
+  const h = rows[hi], col = (n) => h.indexOf(n), iNip = col('NIP'), iNama = col('NAMA KARYAWAN'), iDob = col('TANGGAL LAHIR'), iKtp = col('NO. KTP'),
+    iMail = col('E-MAIL'), iHp = col('NOMOR HP'), iAlKtp = col('ALAMAT KTP'), iAlNow = col('ALAMAT TINGGAL SEKARANG'),
+    iIbu = col('NAMA IBU KANDUNG'), iHpIbu = col('NO HP IBU KANDUNG'), iKel = col('NAMA KELUARGA LAIN'), iHpKel = col('NO HP KELUARGA LAIN');
+  const normNama = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+  const hpSheet = (s) => { let v = String(s || '').replace(/\D/g, ''); if (v.startsWith('62')) v = '0' + v.slice(2); else if (v.startsWith('8')) v = '0' + v; return v.length >= 9 && v.length <= 14 ? v : ''; };
+  const byNip = {}, byNama = {};
+  rows.slice(hi + 1).forEach((r) => { const nip = String(r[iNip] || '').trim(), nm = normNama(r[iNama]); if (!nm) return; if (/^\d{10}$/.test(nip)) byNip[nip] = r; (byNama[nm] = byNama[nm] || []).push(r); });
+  const [snapK, snapH] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').get()]);
+  const hrMap = {}; snapH.forEach((d) => { hrMap[d.id] = d.data(); });
+  let cocok = 0, diubah = 0; const per = { dob: 0, noKtp: 0, noHp: 0, alamat: 0, email: 0, kontakDarurat: 0 };
+  let batch = db.batch(), nb = 0;
+  for (const d of snapK.docs) {
+    const k = d.data(); if (k.isDummy) continue;
+    let r = k.nomorPegawai && byNip[String(k.nomorPegawai).trim()];
+    if (!r) { const c = byNama[normNama(k.namaLengkap)]; if (c && c.length === 1) r = c[0]; }
+    if (!r) continue; cocok++;
+    const hr = hrMap[d.id] || {}, set = {};
+    const kosong = (v) => v == null || String(v).trim() === '';
+    if (kosong(hr.dob)) { const v = tglSheet(r[iDob]); if (v) { set.dob = v; per.dob++; } }
+    if (kosong(hr.noKtp)) { const v = String(r[iKtp] || '').replace(/\D/g, ''); if (v.length === 16) { set.noKtp = v; per.noKtp++; } }
+    if (kosong(hr.noHp)) { const v = hpSheet(r[iHp]); if (v) { set.noHp = v; per.noHp++; } }
+    if (kosong(hr.alamat)) { const v = String(r[iAlNow] || '').trim() || String(r[iAlKtp] || '').trim(); if (v && v !== '-') { set.alamat = v.slice(0, 500); per.alamat++; } }
+    if (kosong(hr.email) && kosong(k.email)) { const v = String(r[iMail] || '').trim(); if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { set.email = v; per.email++; } }
+    if (kosong(hr.kontakDaruratNama) && kosong(hr.kontakDaruratHp)) {
+      const nm = String(r[iKel] || '').trim() || String(r[iIbu] || '').trim(), hp = hpSheet(r[iHpKel]) || hpSheet(r[iHpIbu]);
+      if (nm && hp && hp !== (set.noHp || hpSheet(hr.noHp))) { set.kontakDaruratNama = nm; set.kontakDaruratHp = hp; per.kontakDarurat++; }
+    }
+    if (!Object.keys(set).length) continue;
+    set.dataDiriDariSheet = admin.firestore.FieldValue.serverTimestamp();
+    batch.set(db.doc('karyawanHR/' + d.id), set, { merge: true }); nb++; diubah++;
+    if (nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; }
+  }
+  if (nb) await batch.commit();
+  return { ok: true, cocok, diubah, per };
+});
+
 // Pisahkan akun Master & GM (permintaan pemilik 30 Nov): akun nomor HP pemilik tetap jadi Master (juga dipakai web forecast,
 // jadi uid-nya TIDAK diubah). Data karyawan yang menempel di akun itu dipindah ke akun baru ber-ID (mis. fadli.ambartama) berperan GM.
 // Password akun baru diketik sendiri oleh pemilik di layar. Sinkron sheet membaca settings/karyawanPindah agar menulis ke dokumen baru.

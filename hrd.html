@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=184"></script>
-<script type="module" src="core-hrd.js?v=38"></script>
+<script type="module" src="core-hrd.js?v=39"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=2"></script>
 <script>
@@ -1429,7 +1429,7 @@
     if(!boleh('pengaturan')){ body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml+'</div><div></div></div>';
       body.querySelectorAll('details.disc').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open && !dt.dataset.loaded){ dt.dataset.loaded='1'; var fn=DISC_LOADERS[dt.getAttribute('data-disc')]; if(fn) fn(document.getElementById('d-'+dt.getAttribute('data-disc'))); } }); }); return; }
     body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml
-      +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('grade','tag','Grade','Tingkatan untuk karyawan level staff')+disc('jc','leaf','Jenis cuti','Pilihan saat karyawan mengajukan cuti')
+      +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('grade','tag','Grade','Tingkatan untuk karyawan level staff')+disc('jc','leaf','Jenis cuti','Pilihan saat karyawan mengajukan cuti')+disc('datadiri','file','Data diri dari sheet database','Isi tanggal lahir, NIK, HP, alamat, email yang masih kosong')
       +'<div class="label-caps group-title">Jadwal kerja</div>'+disc('jadwal','cal','Sumber jadwal','Sheet jadwal tiap tim dan jam kerja Office')
       +'<div class="label-caps group-title">Komunikasi</div>'+disc('email','mail','Template email','Email otomatis untuk cuti, grade, dan kontrak')
       +'</div><div>'
@@ -1547,6 +1547,13 @@
       var b=this; b.disabled=true; b.textContent='Memproses…';
       try{ var r=await O.pisahkanAkunGM(id,pw); box.innerHTML='<div class="alert ok" style="display:block">Selesai. GM sekarang masuk dengan ID <b>'+esc(r.loginId)+'</b> (di halaman HRD maupun /tim). '+r.dipindah+' catatan ikut dipindah. Akun nomor HP ini tetap Master.</div>'; toast('Akun Master & GM sudah dipisah.'); state.all=null; }
       catch(e){ msg.textContent=errMsg(e); b.disabled=false; b.textContent='Pisahkan akun'; } };
+  };
+  DISC_LOADERS.datadiri=function(box){
+    box.innerHTML='<p class="hint" style="margin:0 0 10px">Mengambil data dari sheet <b>ID KARYAWAN › Database</b> lalu mengisi data diri karyawan yang <b>masih kosong</b> (dicocokkan lewat nomor pegawai, atau nama bila unik). Isian karyawan sendiri tidak ditimpa. Kontak darurat tetap diisi karyawan bila di sheet kosong.</p><button class="btn primary sm" id="ddJalan">Isi sekarang</button><div id="ddHasil" style="margin-top:10px"></div>';
+    box.querySelector('#ddJalan').onclick=async function(){ if(busy) return; busy=true; this.disabled=true; this.textContent='Memproses…';
+      try{ var r=await O.isiDataDiriDariSheet(); box.querySelector('#ddHasil').innerHTML='<div class="alert ok" style="display:block">'+r.cocok+' karyawan cocok, '+r.diubah+' diperbarui · tanggal lahir '+r.per.dob+' · NIK '+r.per.noKtp+' · HP '+r.per.noHp+' · alamat '+r.per.alamat+' · email '+r.per.email+' · kontak darurat '+r.per.kontakDarurat+'</div>'; toast('Data diri diisi dari sheet.'); }
+      catch(e){ box.querySelector('#ddHasil').innerHTML='<div class="alert bad" style="display:block">'+esc(errMsg(e))+'</div>'; }
+      busy=false; this.disabled=false; this.textContent='Isi sekarang'; };
   };
   DISC_LOADERS.peran=async function(box){
     box.innerHTML=skRows(3);
