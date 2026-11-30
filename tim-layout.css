@@ -50,3 +50,47 @@
   body.tim-lebar .kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
   body.tim-lebar .jt-scroll{max-height:calc(100vh - 290px)}
 }
+
+/* ---------- editor shift (dialog "Ubah jadwal") ---------- */
+.hris-dialog.se-dialog{max-width:560px}
+.se-dialog .hris-dialog-head p:empty{display:none}
+.se-head{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(135deg,#f7f9fc,#fff)}
+.se-head .grow b{display:block;font-family:var(--font-head);font-size:15.5px;color:var(--ink)}
+.se-head .grow small{display:block;color:var(--sub);font-size:12px}
+.se-tgl{display:flex;flex-direction:column;align-items:center;min-width:58px;padding:6px 8px;border-radius:12px;background:var(--navy);color:#fff;line-height:1.1}
+.se-tgl span{font-size:10.5px;opacity:.8;text-transform:uppercase;letter-spacing:.6px}.se-tgl b{font-family:var(--font-head);font-size:22px}.se-tgl small{font-size:10.5px;opacity:.85}
+.se-now-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 2px 4px;font-size:12.5px}
+.se-now{font-weight:700;font-size:12.5px;padding:3px 10px;border-radius:999px}
+.se-now-row small{color:var(--sub-2)}
+.se-mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 4px;padding:4px;background:#eef2f6;border-radius:12px}
+.se-mode button{display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:transparent;border-radius:9px;padding:9px;font:600 13.5px var(--font);color:var(--sub);cursor:pointer;transition:background var(--fx-fast),color var(--fx-fast),box-shadow var(--fx-fast)}
+.se-mode button.on{background:#fff;color:var(--ink);box-shadow:var(--shadow-1)}
+.se-lbl{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:14px 0 7px;font-size:12px;font-weight:700;color:var(--ink-2)}
+.se-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.se-pre{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 11px;border:1.5px solid transparent;border-radius:12px;cursor:pointer;text-align:left;font-family:var(--font);transition:transform var(--fx-fast),box-shadow var(--fx-fast),border-color var(--fx-fast)}
+.se-pre span{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;opacity:.8}
+.se-pre b{font-family:var(--font-head);font-size:14.5px}
+.se-pre small{font-size:11px;opacity:.75}
+.se-pre:hover{transform:translateY(-1px);box-shadow:0 6px 14px -8px rgba(23,43,77,.4)}
+.se-pre.on{border-color:currentColor;box-shadow:0 0 0 3px rgba(47,93,146,.12)}
+.se-time{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.se-time label{margin:0;display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:600;color:var(--sub)}
+.se-time input{width:128px;font-family:var(--font-head);font-size:16px;font-weight:600}
+.se-time>i{font-style:normal;color:var(--sub-2);padding-bottom:10px}
+.se-dur{padding-bottom:6px;display:flex;flex-direction:column;line-height:1.2}
+.se-dur b{font-size:13px;color:var(--accent)}.se-dur small{font-size:11px;color:var(--warn)}
+.se-ket{min-height:40px}
+.se-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.se-chips button,.se-quick button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px;font:600 12px var(--font);color:var(--ink-2);cursor:pointer}
+.se-chips button.on,.se-chips button:hover,.se-quick button:hover{border-color:var(--accent-2);background:var(--accent-soft);color:var(--accent)}
+.se-quick{display:flex;gap:5px;flex-wrap:wrap;font-weight:500}
+.se-libur{display:flex;align-items:center;gap:12px;margin-top:12px;padding:14px;border-radius:12px;background:#eef1f5;color:#56657c}
+.se-libur .ico{width:22px;height:22px}.se-libur b{display:block;color:var(--ink)}.se-libur small{font-size:12px}
+.se-days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.se-day{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 7px;border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font-family:var(--font);transition:border-color var(--fx-fast),background var(--fx-fast)}
+.se-day span{font-size:10.5px;font-weight:700;color:var(--sub);text-transform:uppercase}
+.se-day b{font-family:var(--font-head);font-size:16px;color:var(--ink)}
+.se-day i{font-style:normal;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;margin-top:2px}
+.se-day.on{border-color:var(--accent-2);background:#f2f6fc}
+.se-day.utama{border-color:var(--navy);box-shadow:0 0 0 2px rgba(23,43,66,.12);cursor:default}
+@media (max-width:520px){ .se-days{grid-template-columns:repeat(4,1fr)} .se-time input{width:110px} }
