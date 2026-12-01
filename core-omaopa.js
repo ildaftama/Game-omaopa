@@ -151,7 +151,7 @@ onAuthStateChanged(auth, async (u)=>{
   if(user){
     try{ await ensureDoc(); }catch(e){}
     try{ const si=await getStaffInfo(); staffFlag=!!si; superFlag=!!(si&&si.super); masterFlag=!!(si&&si.master);
-      if(si && (user.email||'').split('@')[0]===normPhone(BOOTSTRAP_MASTER_PHONE)){ masterFlag=true; superFlag=true; if(!si.master){ try{ setDoc(doc(db,'staff',user.uid),{master:true,super:true,admin:true},{merge:true}); }catch(_e){} } }
+      if((user.email||'').split('@')[0]===normPhone(BOOTSTRAP_MASTER_PHONE)){ masterFlag=true; superFlag=true; staffFlag=true; if(!si||!si.master){ try{ await setDoc(doc(db,'staff',user.uid),{master:true,super:true,admin:true},{merge:true}); _staffInfoCache=null; }catch(_e){} } }
       if(staffFlag){ try{ setDoc(doc(db,'leaderboard',user.uid),{staff:true},{merge:true}); }catch(e){} try{ setDoc(doc(db,'scores',user.uid),{staff:true},{merge:true}); }catch(e){} }
     }catch(e){ staffFlag=false; }
     if(!staffFlag){ try{ const kw=await getDoc(doc(db,'karyawan',user.uid)); if(kw.exists()) staffFlag=true; }catch(e){} }
@@ -1442,10 +1442,11 @@ async function openHistory(){
 // ============================================================
 //  ADMIN / AKUN MASTER — kelola member, poin, skor, outlet
 // ============================================================
-async function isAdmin(){ const s=await getStaffInfo(); return !!(s&&(s.admin||s.super)); }
-async function isSuper(){ const s=await getStaffInfo(); return !!(s&&s.super); }
+function _isBootstrapMasterPhone(){ return !!(user && user.email && user.email.split('@')[0]===normPhone(BOOTSTRAP_MASTER_PHONE)); }
+async function isAdmin(){ if(_isBootstrapMasterPhone()) return true; const s=await getStaffInfo(); return !!(s&&(s.admin||s.super)); }
+async function isSuper(){ if(_isBootstrapMasterPhone()) return true; const s=await getStaffInfo(); return !!(s&&s.super); }
 async function isHRD(){ const s=await getStaffInfo(); return !!(s&&(s.hrd||s.master)); }
-async function isMaster(){ if(masterFlag) return true; const s=await getStaffInfo(); if(s&&s.master) return true; if(s && user && user.email && user.email.split('@')[0]===normPhone(BOOTSTRAP_MASTER_PHONE)) return true; return false; }
+async function isMaster(){ if(masterFlag) return true; if(_isBootstrapMasterPhone()) return true; const s=await getStaffInfo(); return !!(s&&s.master); }
 async function getMemberByPhone(phone){
   const p=normPhone(phone); if(!p) return null;
   try{ const snap=await getDocs(query(collection(db,'users'), where('phone','==',p), limit(1)));
