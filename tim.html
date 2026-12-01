@@ -83,7 +83,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=53"></script>
+<script type="module" src="core-hrd.js?v=55"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="outlets-data.js"></script>
 <script>
@@ -1520,7 +1520,7 @@
       (p.komponenTambahan||[]).forEach(function(k){ rows.push([k.nama,k.nominal]); });
       if(p.potonganAbsen) rows.push(['Tidak hadir · '+(p.hariAlpha||0)+' hari',-p.potonganAbsen]);
       (p.komponenPotongan||[]).forEach(function(k){ rows.push([k.nama,-(k.nominal||0)]); });
-      return '<details class="slip"'+(i===0?' open':'')+'><summary><span class="e-ico" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--ok-soft);color:var(--ok);flex-shrink:0">'+ico('wallet')+'</span><span><b style="display:block">'+esc(periodeLabel(p.periode))+'</b><span class="muted" style="font-size:12.5px">Hadir '+(p.hariHadir||0)+' dari '+(p.hariKerja||0)+' hari</span></span><span class="amt">'+fmtRp(p.totalGaji)+'<small>diterima</small></span></summary>'
+      return '<details class="slip"'+(i===0?' open':'')+'><summary><span class="e-ico" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--ok-soft);color:var(--ok);flex-shrink:0">'+ico('wallet')+'</span><span><b style="display:block">'+esc(periodeLabel(p.periode))+(p.tambahan?' · '+esc(p.grupNama||'slip tambahan'):'')+'</b><span class="muted" style="font-size:12.5px">Hadir '+(p.hariHadir||0)+' dari '+(p.hariKerja||0)+' hari</span></span><span class="amt">'+fmtRp(p.totalGaji)+'<small>diterima</small></span></summary>'
         +'<div class="s-body"><div class="info-list">'+rows.map(function(r){ return '<div class="info-row"><span>'+esc(r[0])+'</span><b class="num'+(r[1]<0?' neg':'')+'">'+fmtRp(r[1])+'</b></div>'; }).join('')+'</div>'
         +'<div class="s-total"><span>Total diterima</span><span class="num">'+fmtRp(p.totalGaji)+'</span></div>'+(p.catatan?'<p class="hint" style="margin-top:10px">Catatan HRD: '+esc(p.catatan)+'</p>':'')+'</div></details>';
     }).join('');
