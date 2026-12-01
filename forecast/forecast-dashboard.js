@@ -1396,7 +1396,10 @@ window.ForecastDashboard=(()=>{
   // Owner 2026-12-01: angka final baru mulai 21.00 WIB. Baris harian yang tertulis lebih awal (tarikan lama 19.05)
   // tidak dianggap final -- sebelum 21.00 kartu tetap memakai tarikan sementara terbaru.
   const hNow=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',hour12:false}).format(new Date()))%24;
-  if(fin.length&&(hNow>=21||!xs[0])&&fin.length>=(xs[0]?.rows.length||0))return {date:d,asOf:xs[0]?.asOf||new Date().toISOString(),rows:fin,final:hNow>=21};
+  // Baris harian dipakai sebagai final hanya bila tidak lebih kecil dari tarikan sementara terbaru (owner 2026-12-01
+  // 21.00: baris lama 19.05 Rp38,6 jt sempat menimpa tarikan 20.38 Rp40,8 jt sebelum tarikan final 21.02 jalan).
+  const netOf=rs=>rs.reduce((a,r)=>a+(Number.isFinite(r.netSales)?r.netSales:0),0);
+  if(fin.length&&(hNow>=21||!xs[0])&&fin.length>=(xs[0]?.rows.length||0)&&(!xs[0]||netOf(fin)>=netOf(xs[0].rows)))return {date:d,asOf:xs[0]?.asOf||new Date().toISOString(),rows:fin,final:hNow>=21};
   return xs[0]||null;}
  // Estimasi omzet sampai tutup (owner 2026-12-01): bagian omzet sehari yang biasanya sudah terjual s.d. jam
  // tarikan, dari pola jual per jam tiap outlet (ForecastHourProfile, sama dengan tab Stok & Transfer; rata-rata
@@ -1418,7 +1421,16 @@ window.ForecastDashboard=(()=>{
      const hppOf=x=>{const c=LAB_CORE[x.lab];if(c!=null&&H[c]>0)return H[c];const v=bl[x.lab]?.outlet;return v>0?v:(x.price||0)*ratio;};
      for(const x of o.items){const pr=x.price||0;soldG+=(x.sold||0)*pr;if(x.rest==null)continue;
      leftG+=Math.max(0,x.left)*pr;const can=Math.min(x.rest,Math.max(0,x.left));{const w=Math.max(0,x.left-can)*hppOf(x);wasteH+=w;if(w>0&&![2,3,4,5].includes(x.lab)){carryH+=w;const f=FAMN[x.lab]||'Lainnya';carryF.set(f,(carryF.get(f)||0)+w);}}rem+=can*pr;want+=x.rest*pr;if(x.left<=0){out++;outO.add(o.id);}if(x.d0>0){dd+=x.demand*pr;d0+=x.d0*pr;}}}
-    if(soldG>0){const k=Math.max(.7,Math.min(1.3,sum/soldG));return {est:sum+rem*k,share:null,pace:d0>0?dd/d0:null,rem:rem*k,want:want*k,out,outO:outO.size,leftG,wasteH,carryH,carryF:[...carryF].sort((a,b)=>b[1]-a[1]).map(x=>x[0]),stock:true};}}}catch{}
+    // Owner 2026-12-01 20.38 ("estimasi kok sama dengan real"): outlet ternyata masih berjualan setelah 20.00
+    // (20.09-20.39: 18 outlet, ~28 pcs/jam), padahal pola per jam berhenti di 20.00. Ekor 20.00-21.00 = laju
+    // jual terkini (stok berjalan, 60 menit terakhir) x nilai net per pcs hari ini x jam efektif tersisa
+    // (laju menurun ke 0 di 21.00; sebelum 20.00 laju setelah 20.00 dianggap ±setengah laju sekarang).
+    let tail=0;try{const L=window.ForecastStockLive,sn=(L?.snaps||[]).map(x=>({h:(([a,b])=>a+b/60)(String(x.t).split(':').map(Number)),s:x.s})).sort((x,y)=>x.h-y.h);
+     const pc=x=>{let t=0;for(const id of ids){const v=x.s[id];if(Array.isArray(v))for(const q of v)t+=q||0;}return t;};
+     const last=sn.at(-1),ref=last&&[...sn].reverse().find(x=>x.h<=last.h-.75);
+     if(last&&ref&&last.h<21){const rate=Math.max(0,pc(last)-pc(ref))/(last.h-ref.h),pcs=pc(last),vpp=pcs>0?sum/pcs:0;
+      tail=rate*vpp*(last.h>=20?Math.min(1,(21-last.h))*.5:.3);}}catch{}
+    if(soldG>0){const k=Math.max(.7,Math.min(1.3,sum/soldG));return {est:sum+rem*k+tail,tail,share:null,pace:d0>0?dd/d0:null,rem:rem*k,want:want*k,out,outO:outO.size,leftG,wasteH,carryH,carryF:[...carryF].sort((a,b)=>b[1]-a[1]).map(x=>x[0]),stock:true};}}}catch{}
   const P=window.ForecastHourProfile,ty=[0,6].includes(new Date(it.date+'T12:00:00Z').getUTCDay())?1:0;
   const hp=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(it.asOf)).split(':').map(Number),h=hp[0]%24+hp[1]/60;
   const OPEN=8,CLOSE=20,cum=(p,x)=>{if(x<=OPEN)return 0;if(x>=CLOSE)return 1;let a=0;const i=Math.floor(x-OPEN);for(let k=0;k<i;k++)a+=p[k];return Math.min(1,a+p[i]*(x-OPEN-i));};
