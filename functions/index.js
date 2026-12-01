@@ -1617,6 +1617,16 @@ exports.absenWajah = onCall(async (req) => {
     }
   }
 
+  // 0c. tidak boleh absen ganda (owner 1 Des 2026): masuk & pulang masing-masing sekali per hari.
+  //     Absen yang sudah berhasil (termasuk pulang sebelum jadwal setelah diperingatkan) tetap terhitung.
+  {
+    const hariIni = tanggalJkt(new Date()), as = await db.collection('attendance').where('karyawanUid', '==', uid).get();
+    const sama = as.docs.map((x) => x.data()).filter((v) => v.type === type && v.createdAt && tanggalJkt(v.createdAt.toDate()) === hariIni && !(v.mode === 'backup' && v.backupStatus === 'ditolak'))
+      .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
+    if (sama.length) { const j = jamJkt(sama[0].createdAt.toDate());
+      throw new HttpsError('already-exists', type === 'masuk' ? 'Kamu sudah absen masuk hari ini pukul ' + j + '. Absen masuk hanya bisa sekali sehari.' : 'Kamu sudah absen pulang hari ini pukul ' + j + '. Absen pulang hanya bisa sekali sehari.'); }
+  }
+
   // b. lokasi
   const lat = typeof d.lat === 'number' ? d.lat : null, lng = typeof d.lng === 'number' ? d.lng : null;
   const bebas = bebasLokasi(kw, hr);

@@ -576,3 +576,6 @@ td.jt-pm.pm-bad{background:#fdf1ef!important}
 .wfa-aju[hidden]{display:none}
 .wfa-ok{font-weight:700;color:#bff0d3}
 .wfa-tunggu{font-weight:700;color:#ffe3a3}
+
+/* tombol absen yang sudah dipakai hari ini (1 Des 2026) */
+.t-actions .btn.sudah{opacity:.75}

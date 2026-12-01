@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
-<link rel="stylesheet" href="tim-layout.css?v=33">
+<link rel="stylesheet" href="tim-layout.css?v=34">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -83,7 +83,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=64"></script>
+<script type="module" src="core-hrd.js?v=66"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="hris-versi.js?v=1" defer></script>
 <script src="outlets-data.js"></script>
@@ -334,8 +334,8 @@
     var bmode=document.getElementById('backupMode'); if(bmode) bmode.onchange=function(){ document.getElementById('backupBox').hidden=!this.checked; if(this.checked){ var w=document.getElementById('wfaMode'); w.checked=false; document.getElementById('wfaHint').hidden=true; } };
     // absen biasa & bebas lokasi: kamera langsung + kedip, diperiksa server. WFA tetap memakai tangkapan layar izin atasan.
     var ddb=document.getElementById('ddIsi'); if(ddb) ddb.onclick=function(){ tawarDataDiri(); };
-    document.getElementById('absenMasuk').onclick=async function(){ if(ddKurang().length){ toast('Lengkapi data diri dulu di tab Profil.',true); if(ddb) ddb.click(); return; } if(await wajahBelumSiap()) return; pendingType='masuk'; if(document.getElementById('wfaMode').checked) document.getElementById('wfaInput').click(); else absenServer('masuk'); };
-    document.getElementById('absenKeluar').onclick=async function(){ if(ddKurang().length){ toast('Lengkapi data diri dulu di tab Profil.',true); if(ddb) ddb.click(); return; } if(!sudahMasukHariIni() && await wajahBelumSiap(true)) return; pendingType='keluar'; if(document.getElementById('wfaMode').checked) doAbsen('keluar',null,true); else absenServer('keluar'); };
+    document.getElementById('absenMasuk').onclick=async function(){ if(masukHari){ sudahAbsenDialog('masuk'); return; } if(ddKurang().length){ toast('Lengkapi data diri dulu di tab Profil.',true); if(ddb) ddb.click(); return; } if(await wajahBelumSiap()) return; pendingType='masuk'; if(document.getElementById('wfaMode').checked) document.getElementById('wfaInput').click(); else absenServer('masuk'); };
+    document.getElementById('absenKeluar').onclick=async function(){ if(keluarHari){ sudahAbsenDialog('keluar'); return; } if(ddKurang().length && !sudahMasukHariIni()){ toast('Lengkapi data diri dulu di tab Profil.',true); if(ddb) ddb.click(); return; } if(!sudahMasukHariIni() && await wajahBelumSiap(true)) return; if(!(await konfirmasiPulangAwal())) return; pendingType='keluar'; if(document.getElementById('wfaMode').checked) doAbsen('keluar',null,true); else absenServer('keluar'); };
     document.getElementById('selfieInput').onchange=function(e){ var f=e.target.files&&e.target.files[0]; e.target.value=''; if(f&&pendingType) doAbsen(pendingType,f,false); };
     document.getElementById('wfaInput').onchange=function(e){ var f=e.target.files&&e.target.files[0]; e.target.value=''; if(f&&pendingType) doAbsen(pendingType,f,true); };
     document.getElementById('wkSemua').onclick=function(){ bukaJadwalPanjang(); };
@@ -356,7 +356,25 @@
     box.innerHTML=rows.map(function(r){ return '<button type="button" class="stat t-'+(r[4]||'none')+'" data-sum="'+esc(r[0])+'"><span class="st-l">'+esc(r[2])+'</span><b class="st-n">'+r[1]+'</b><small>'+esc(r[3]||'')+'</small></button>'; }).join('');
     bindSums(box,{ hadir:function(){ setTab('hadir'); }, telat:function(){ setTab('hadir','telat'); }, denda:function(){ setTab('performa','denda'); }, sp:function(){ setTab('performa','sp'); }, kpi:function(){ setTab('performa'); }, kontrak:function(){ setTab('profil','kontrak'); } });
   }
-  var absenHariIni=false, jadwalHariIni=null; function sudahMasukHariIni(){ return absenHariIni; }
+  var absenHariIni=false, jadwalHariIni=null, masukHari=null, keluarHari=null; function sudahMasukHariIni(){ return absenHariIni; }
+  // absen ganda dicegah (owner 1 Des 2026): masuk & pulang masing-masing sekali sehari
+  function sudahAbsenDialog(type){ var a=type==='masuk'?masukHari:keluarHari;
+    var d=openDialog({ title:type==='masuk'?'Kamu sudah absen masuk hari ini':'Kamu sudah absen pulang hari ini', sub:'Absen '+(type==='masuk'?'masuk':'pulang')+' hanya bisa sekali sehari.',
+      body:'<div class="alert ok" style="display:block;margin:0">Tercatat pukul <b>'+jam(a.ts)+'</b>'+(a.outlet?' di '+esc(a.outlet):'')+'.'+(type==='masuk'&&!keluarHari?' Jangan lupa absen pulang nanti ya 😊':'')+'</div>',
+      foot:'<span class="spacer"></span><button class="btn primary" data-no>Oke</button>' }); d.q('[data-no]').onclick=d.close; }
+  // pulang sebelum jadwal selesai: peringatkan dulu; kalau tetap dilanjutkan, tercatat sebagai absen pulang hari ini
+  function konfirmasiPulangAwal(){ return new Promise(function(res){
+    var j=jadwalHariIni, now=new Date(), mNow=now.getHours()*60+now.getMinutes();
+    if(!j || j.libur || !j.jamSelesai || !j.jamMulai || menitOf(j.jamSelesai)<=menitOf(j.jamMulai) || mNow>=menitOf(j.jamSelesai)){ res(true); return; }
+    var sisa=menitOf(j.jamSelesai)-mNow;
+    var d=openDialog({ title:'Belum waktunya pulang', sub:'Jadwalmu sampai '+j.jamSelesai+' · masih '+teksMenit(sisa)+' lagi.',
+      body:'<div class="alert warn" style="display:block;margin:0">Kalau tetap absen sekarang, ini <b>tercatat sebagai absen pulang hari ini</b> dan tidak bisa diulang. Ada keperluan? Ajukan izin pulang lebih awal supaya tercatat dengan keterangan.</div>',
+      foot:'<button class="btn quiet" id="pkIzin">Ajukan izin dulu</button><span class="spacer"></span><button class="btn" data-no>Batal</button><button class="btn primary" id="pkLanjut">Tetap absen pulang</button>' });
+    var selesai=false; function akhiri(v){ if(selesai) return; selesai=true; d.close(); res(v); }
+    d.q('[data-no]').onclick=function(){ akhiri(false); }; d.q('#pkLanjut').onclick=function(){ akhiri(true); };
+    d.q('#pkIzin').onclick=function(){ akhiri(false); bukaIzinCepat('pulang', String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')); };
+    var x=d.q('[data-x]'); if(x) x.addEventListener('click',function(){ akhiri(false); });
+  }); }
   // ---- pesan lucu saat telat absen masuk (owner 1 Des 2026): acak, tidak mengulang pesan yang baru muncul ----
   var PESAN_TELAT={
     ringan:['Waduuh, telat {m} nih! Hampir aja tepat waktu 😅','Eits, {m} lewat dari jadwal. Kopinya diminum di jalan ya? ☕','Dikit lagi on time! Besok berangkat 10 menit lebih awal, yuk 🏃',
@@ -452,18 +470,22 @@
   }   // sudah absen hari ini → absen keluar tetap boleh
   async function refreshToday(){
     var today=ymd(new Date()), list=[], last=null;
-    try{ var r=await Promise.all([O.listMyJadwal().catch(function(){return [];}), O.getLastAttendance().catch(function(){return null;})]); list=r[0]; last=r[1]; }catch(e){}
-    absenHariIni=!!(last && last.ts && ymd(new Date(last.ts))===today);
+    var hariL=[]; try{ var r=await Promise.all([O.listMyJadwal().catch(function(){return [];}), O.listMyAbsensi(today,today).catch(function(){return [];})]); list=r[0]; hariL=(r[1]||[]).filter(function(a){ return !(a.mode==='backup' && a.backupStatus==='ditolak'); }); }catch(e){}
+    masukHari=hariL.filter(function(a){ return a.type==='masuk'; })[0]||null; keluarHari=hariL.filter(function(a){ return a.type==='keluar'; })[0]||null;
+    last=hariL.length?hariL[hariL.length-1]:null;
+    absenHariIni=!!masukHari;
     var s=document.getElementById('tSched'); if(!s) return;
     var j=list.filter(function(x){return x.tanggal===today;})[0]; jadwalHariIni=j||null;
     s.textContent=!j?'Tidak ada jadwal hari ini':(j.libur?labelKet(j.keterangan)+' hari ini':(j.jamMulai?'Shift '+j.jamMulai+' – '+j.jamSelesai:'Terjadwal hari ini'))+(j&&j.tugas?' · '+j.tugas:'');
     var st=document.getElementById('tStatus'), inNow=false;
     if(last && last.ts && ymd(new Date(last.ts))===today){
-      inNow=last.type==='masuk';
-      st.innerHTML=inNow?'<span class="dot ok live"></span>Sudah masuk pukul '+jam(last.ts):'<span class="dot"></span>Sudah keluar pukul '+jam(last.ts);
+      inNow=!!masukHari && !keluarHari;
+      st.innerHTML=keluarHari?'<span class="dot"></span>Absen hari ini selesai'+(masukHari?' · masuk '+jam(masukHari.ts):'')+' · pulang '+jam(keluarHari.ts):'<span class="dot ok live"></span>Sudah masuk pukul '+jam(masukHari.ts);
     } else st.innerHTML=j&&j.libur?'<span class="dot"></span>'+(/^(cuti|sakit|izin)/i.test(j.keterangan||'')?'Selamat istirahat — tidak perlu absen':'Hari libur — tidak perlu absen'):'<span class="dot warn"></span>Belum absen hari ini';
     var m=document.getElementById('absenMasuk'), k=document.getElementById('absenKeluar'), off=!!(j&&j.libur&&!inNow);
-    m.className='btn '+(inNow||off?'outline':'light'); k.className='btn '+(inNow?'light':'outline');
+    m.className='btn '+(inNow||off||masukHari?'outline':'light'); k.className='btn '+(inNow?'light':'outline');
+    m.textContent=masukHari?'✓ Masuk '+jam(masukHari.ts):'Absen masuk'; k.textContent=keluarHari?'✓ Pulang '+jam(keluarHari.ts):'Absen keluar';
+    m.classList.toggle('sudah', !!masukHari); k.classList.toggle('sudah', !!keluarHari);
     var tc=s.closest('.today'); if(tc) tc.classList.toggle('t-off', off);   // hari cuti/libur: kartu lebih tenang, tombol tetap bisa dipakai
   }
   // Jadwal minggu ini: rel 7 hari (warna = jenis shift), ketuk hari → detail jam & durasi

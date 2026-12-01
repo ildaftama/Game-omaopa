@@ -319,7 +319,7 @@ async function daftarPeranAkses(){ return panggil('daftarPeranAkses'); }
 async function simpanPeranAkses(peran){ return panggil('simpanPeranAkses', { peran }); }
 async function ubahPeran(x){ return panggil('ubahPeran', x); }
 const retensiAmbil=()=>panggil('retensiAmbil'), simpanRetensi=(x)=>panggil('simpanRetensi', x), retensiJalankan=()=>panggil('retensiJalankan'),
-  dataRingkasan=()=>panggil('dataRingkasan'), dataWajah=()=>panggil('dataWajah'), dataAbsen=(x)=>panggil('dataAbsen', x);
+  dataRingkasan=()=>panggil('dataRingkasan'), dataWajah=(x)=>panggil('dataWajah', x||{}), dataAbsen=(x)=>panggil('dataAbsen', x);
 async function hapusPeran(id){ return panggil('hapusPeran', { id }); }
 async function riwayatPeran(){ return panggil('riwayatPeran', {}); }
 async function pulihkanPeran(id){ return panggil('pulihkanPeran', { id }); }
@@ -364,7 +364,7 @@ async function listMyAbsensi(fromYmd, toYmd){
   const snap=await getDocs(query(collection(db,'attendance'), where('karyawanUid','==',auth.currentUser.uid)));
   const arr=[];
   snap.forEach(d=>{ const x=d.data(), ts=(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0;
-    if(ts>=from && ts<=to) arr.push({ id:d.id, type:x.type||'', outlet:x.outlet||'', mode:x.mode||'normal', jarak:(typeof x.jarak==='number'?x.jarak:null), faceCheckFailed:x.faceCheckFailed===true, ts }); });
+    if(ts>=from && ts<=to) arr.push({ id:d.id, type:x.type||'', outlet:x.outlet||'', mode:x.mode||'normal', backupStatus:x.backupStatus||'', jarak:(typeof x.jarak==='number'?x.jarak:null), faceCheckFailed:x.faceCheckFailed===true, ts }); });
   arr.sort((a,b)=>a.ts-b.ts);
   return arr;
 }
