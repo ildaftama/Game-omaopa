@@ -152,3 +152,35 @@
 }
 .js-sec summary::after{order:1}
 .js-sec summary small{order:2;margin-top:-4px}
+
+/* v7: Log harian & Saran SP */
+.abs-seg{max-width:100%}
+.js-cell.s-kec{background:repeating-linear-gradient(135deg,#f3f5f8 0 6px,#e9edf2 6px 12px);color:var(--sub);border-color:#dde3eb}
+.js-legend .s-kec::before{background:#e9edf2}
+.js-kec{margin:0 18px 12px;padding:10px 12px;border-radius:12px;background:#f3f5f8;border:1px dashed #cfd7e2;font-size:12.5px;color:var(--ink-2)}
+.js-kec small{color:var(--sub)}
+.lh-day{border-top:1px solid var(--line-2);padding:12px 18px}
+.lh-tgl{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13.5px}
+.lh-row{display:flex;align-items:flex-start;gap:12px;padding:8px 0}
+.lh-row+.lh-row{border-top:1px dashed var(--line-2)}
+.lh-ico{flex-shrink:0;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.lh-ico .ico{width:16px;height:16px}
+.lh-row b{font-size:13.5px;color:var(--ink)}
+.lh-row p{margin:2px 0;font-size:13px;color:var(--ink-2)}
+.lh-row small{font-size:11.5px;color:var(--sub)}
+.lh-row.batal{opacity:.6}.lh-row.batal>.grow>b,.lh-row.batal>.grow>p{text-decoration:line-through}
+.sp-row{border-top:1px solid var(--line-2);padding:14px 18px}
+.sp-top{display:flex;align-items:center;gap:12px}
+.sp-top .nm{font-weight:700;font-size:14px;color:var(--ink)}.sp-top .sub{font-size:12px;color:var(--sub)}
+.sp-badge{flex-shrink:0;font-size:12px;font-weight:800;padding:4px 11px;border-radius:999px;background:#fdf1d8;color:#93580c}
+.sp-badge.k2{background:#fde8e5;color:#a8352a}.sp-badge.k3{background:#a8352a;color:#fff}
+.sp-why{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0 48px}
+.sp-why em{font-style:normal;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:#fde8e5;color:#a8352a}
+.sp-why em.info{background:#e3ecf8;color:#2f5d92}
+.sp-det{margin:8px 0 0 48px;display:flex;flex-direction:column;gap:4px}
+.sp-det>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px}
+.sp-det span{min-width:74px;color:var(--sub);font-weight:600}
+.sp-det i{font-style:normal;padding:1px 7px;border-radius:6px;background:#fdf1d8;color:#7a4a08}
+.sp-det i.bad{background:#fde8e5;color:#a8352a}
+.sp-act{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap}
+@media (max-width:640px){ .sp-why,.sp-det{margin-left:0} }

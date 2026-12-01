@@ -83,7 +83,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=184"></script>
-<script type="module" src="core-hrd.js?v=47"></script>
+<script type="module" src="core-hrd.js?v=48"></script>
 <script src="outlets-data.js"></script>
 <script>
 (function(){
@@ -728,7 +728,7 @@
       }
       var isi=document.getElementById('ptIsi'); if(!isi) return;
       isi.innerHTML=peralihan+tiles+'<div class="pt-grid">'+blokPerhatian+kartu('telat')+kartu('tidak')+kartu('sp')+kartu('kpi')+kartu('denda')+kartu('cuti')+'</div>'+blokKel
-        +'<p class="pt-foot">Terlambat = absen masuk lewat dari jam mulai jadwal. Tidak hadir = terjadwal masuk tetapi tanpa absen masuk (absen backup yang ditolak tidak dihitung). SP, denda & KPI dari catatan HRD.</p>';
+        +'<p class="pt-foot">Tanggal yang dikecualikan HRD (Log harian) tidak dihitung. Terlambat = absen masuk lewat dari jam mulai jadwal. Tidak hadir = terjadwal masuk tetapi tanpa absen masuk (absen backup yang ditolak tidak dihitung). SP, denda & KPI dari catatan HRD.</p>';
       isi.onclick=function(e){ var b=e.target.closest('[data-orang]'); if(b){ ptOrang(b.getAttribute('data-orang')); return; }
         var s2=e.target.closest('[data-semua]'); if(s2){ var id=s2.getAttribute('data-semua'); ptSemua(id); return; }
         var tr=e.target.closest('[data-kel]'); if(tr){ ptKel=tr.getAttribute('data-kel'); sel.value=ptKel; gambar(); window.scrollTo({top:0,behavior:'smooth'}); return; }
@@ -758,7 +758,7 @@
         +(o.kpiRiwayat.length?sek('Riwayat KPI', '<div class="pt-kpi">'+o.kpiRiwayat.slice().reverse().map(function(x){ return '<div><i class="s-'+(toneSkor(x.skor)||'mid')+'" style="height:'+Math.max(6,Math.min(100,x.skor))+'%"></i><b>'+x.skor+'</b><small>'+esc(BLN[+String(x.periode).slice(5,7)-1]||'')+'</small></div>'; }).join('')+'</div>'):'')
         +(o.denda.length?sek('Denda bulan ini', o.denda.map(function(x){ return '<div class="pt-li"><b>'+(x.tanggal?ptTgl(x.tanggal):'')+'</b><span>'+esc(x.alasan||'-')+'</span><em class="c-warn">'+fmtRp(x.nominal)+'</em></div>'; }).join('')):'')
         +(o.cutiList.length?sek('Cuti, izin & sakit', '<div class="pt-tags">'+o.cutiList.map(function(x){ return '<span>'+ptTgl(x.tgl)+' · '+esc(x.label)+'</span>'; }).join('')+'</div>'):'')
-        +'<div class="pt-extra">'+(o.mulaiAbsen?'Mulai absen di web '+ptTgl(o.mulaiAbsen)+(o.belumDihitung?' ('+o.belumDihitung+' hari terjadwal sebelumnya tidak dinilai)':'')+' · ':'<b>Belum pernah absen di web</b> · ')+'Libur '+o.libur+' hari · Lembur disetujui '+o.lemburN+'× ('+ptJam(o.lemburMenit)+')'+(o.tanpaJadwal?' · Masuk tanpa jadwal '+o.tanpaJadwal+'×':'')+'</div>';
+        +'<div class="pt-extra">'+(o.mulaiAbsen?'Mulai absen di web '+ptTgl(o.mulaiAbsen)+(o.belumDihitung?' ('+o.belumDihitung+' hari terjadwal sebelumnya tidak dinilai)':'')+' · ':'<b>Belum pernah absen di web</b> · ')+(o.dikecualikan?'Dikecualikan HRD '+o.dikecualikan+' hari ('+esc(o.kecList.map(function(x){ return ptTgl(x.tgl); }).join(', '))+') · ':'')+'Libur '+o.libur+' hari · Lembur disetujui '+o.lemburN+'× ('+ptJam(o.lemburMenit)+')'+(o.tanpaJadwal?' · Masuk tanpa jadwal '+o.tanpaJadwal+'×':'')+'</div>';
       openDialog({ title:a.nama, sub:esc([a.posisi||a.subDivisi, ptKelOf(a), ptBlnLbl(ptBulan)].filter(Boolean).join(' · ')), body:html });
     }
     gambar();
