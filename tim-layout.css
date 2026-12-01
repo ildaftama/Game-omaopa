@@ -518,3 +518,21 @@ td.jt-pm.pm-bad{background:#fdf1ef!important}
 .iz-p em{grid-column:2;font-style:normal;font-size:12.5px;font-weight:700;color:var(--accent)}
 .iz-p.habis{opacity:.6}.iz-p.habis em{color:var(--sub)}
 @media (max-width:640px){.iz-pilih{grid-template-columns:1fr;padding:2px 12px 14px}}
+/* ---- Persetujuan izin (atasan) ---- */
+.iza-card{padding:0!important;overflow:hidden}
+.iza-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line-2)}
+.iza-tools{display:flex;gap:8px;flex-wrap:wrap}
+.iza-tools select{width:auto;min-width:170px;min-height:36px;font-size:13px}
+.iza-cari{min-width:180px}.iza-cari input{min-height:36px;font-size:13px}
+.iza-massal{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:#f3faf6;border-bottom:1px solid #d7efe2;font-size:13px;color:#17603f}
+.iza-item{display:flex;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line-2)}
+.iza-item:last-child{border-bottom:0}
+.iza-item.tunggu{background:linear-gradient(90deg,#fffaf0,#fff 40%)}
+.iza-item .avatar{flex-shrink:0}
+.iza-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.iza-top b{font-size:14px;color:var(--ink)}.iza-top .iz-tag{margin-left:0}
+.iza-w{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.iza-w svg,.iza-w .ico{width:15px;height:15px;color:var(--sub)}
+.iza-alasan{margin-top:6px;padding:8px 10px;border-radius:10px;background:#f6f8fb;font-size:13px;color:var(--ink-2);line-height:1.45}
+.iza-ctx{margin-top:6px;font-size:11.5px;color:var(--sub)}.iza-ctx.warn{color:#93580c;font-weight:600}
+.iza-act{display:flex;gap:8px;margin-top:10px}
+@media (max-width:640px){.iza-bar{padding:12px}.iza-tools{width:100%}.iza-tools select,.iza-cari{flex:1;min-width:0}.iza-item{padding:12px}.iza-act .btn{flex:1}}

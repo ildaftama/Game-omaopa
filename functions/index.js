@@ -2030,11 +2030,12 @@ exports.validasiIzinHRD = onCall(async (req) => {
 exports.izinHRD = onCall(async (req) => {
   await pastikanIzin(req, 'setujuiCuti'); const d = req.data || {};
   const bulan = /^\d{4}-\d{2}$/.test(d.bulan || '') ? d.bulan : tanggalJkt(new Date()).slice(0, 7);
-  const [th, bl] = bulan.split('-').map(Number), dari = bulan + '-01', sampai = new Date(Date.UTC(th, bl, 0)).toISOString().slice(0, 10);
+  const [th, bl] = bulan.split('-').map(Number), pakaiRentang = YMD.test(d.dari || '') && YMD.test(d.sampai || '') && d.sampai >= d.dari;
+  const dari = pakaiRentang ? d.dari : bulan + '-01', sampai = pakaiRentang ? d.sampai : new Date(Date.UTC(th, bl, 0)).toISOString().slice(0, 10);
   const [sBulan, sPending] = await Promise.all([db.collection('izin').where('tanggalMulai', '>=', dari).where('tanggalMulai', '<=', sampai).get(), db.collection('izin').where('status', '==', 'pending').get()]);
   const peta = {}; sBulan.forEach((x) => { peta[x.id] = ringkasIzin(x.data(), x.id); }); sPending.forEach((x) => { peta[x.id] = ringkasIzin(x.data(), x.id); });
   const items = Object.keys(peta).map((k) => peta[k]).sort((a, b) => b.ts - a.ts);
-  return { bulan, items, aturan: await aturanIzinList() };
+  return { bulan, dari, sampai, items, aturan: await aturanIzinList() };
 });
 
 // ================================================================ SALARY SUMMARY (ringkasan gaji bulanan semua karyawan, termasuk manajemen)
@@ -2100,4 +2101,22 @@ exports.imporSalarySummary = onCall({ timeoutSeconds: 120, memory: '512MiB' }, a
   batch.set(db.doc('salarySummary/' + periode), { periode, berkas: String(d.berkas || '').slice(0, 120), ringkas, orang, cocok, diimpor: now, oleh: await namaPengguna(uidHRD) });
   await batch.commit(); await denyut('payroll');
   return { ok: true, periode, manajemen: nMan, cocok: { nCek, sama, beda: beda.length, hanyaSummary: hanyaSummary.length, hanyaWeb: hanyaWeb.length } };
+});
+
+// ---- persetujuan izin untuk atasan (/tim › Persetujuan izin): yang menunggu + riwayat tim 60 hari terakhir s.d. 4 bulan ke depan
+exports.izinTim = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, { lingkup, anggota } = await timDari(uid);
+  if (lingkup.kosong) return { atasan: false };
+  const ids = new Set(anggota.map((a) => a.uid)), info = {}; anggota.forEach((a) => { info[a.uid] = a; });
+  const dari = YMD.test(d.dari || '') ? d.dari : tanggalJkt(new Date(Date.now() - 60 * 864e5)), sampai = YMD.test(d.sampai || '') ? d.sampai : tanggalJkt(new Date(Date.now() + 120 * 864e5));
+  const [sR, sP] = await Promise.all([db.collection('izin').where('tanggalMulai', '>=', dari).where('tanggalMulai', '<=', sampai).get(), db.collection('izin').where('status', '==', 'pending').get()]);
+  const peta = {}; [sR, sP].forEach((sn) => sn.forEach((x) => { if (ids.has(x.get('karyawanUid'))) peta[x.id] = ringkasIzin(x.data(), x.id); }));
+  const items = Object.keys(peta).map((k) => { const x = peta[k], a = info[x.uid] || {}; return Object.assign(x, { posisi: a.posisi || '', outlet: x.outlet || a.outlet || '', subDivisi: x.subDivisi || a.subDivisi || '', divisi: x.divisi || a.divisi || '' }); }).sort((a, b) => b.ts - a.ts);
+  return { atasan: true, items, dari, sampai, hariIni: tanggalJkt(new Date()), jumlahAnggota: anggota.length };
+});
+exports.putuskanIzinBanyak = onCall({ timeoutSeconds: 120 }, async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, ids = (Array.isArray(d.ids) ? d.ids : []).map(String).slice(0, 50); if (!ids.length) throw new HttpsError('invalid-argument', 'Pilih pengajuan.');
+  let n = 0; const gagal = [];
+  for (const id of ids) { try { await putuskanIzin(id, !!d.setuju, d.catatan, uid, true); n++; } catch (e) { gagal.push(e.message || String(e)); } }
+  return { ok: true, n, gagal };
 });

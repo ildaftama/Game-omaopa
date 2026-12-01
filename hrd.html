@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=41">
+<link rel="stylesheet" href="hrd-layout.css?v=43">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=58"></script>
+<script type="module" src="core-hrd.js?v=60"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=4"></script>
@@ -431,7 +431,7 @@
   async function openVerifikasiWajah(){
     var berubah=false;
     var d=openDialog({ wide:true, title:'Verifikasi wajah', sub:'Pastikan ketiga foto adalah karyawan yang benar sebelum disetujui.', body:'<div id="vwList">'+skRows(3)+'</div>', foot:'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>',
-      onClose:function(){ if(berubah && state.tab==='ringkasan') renderHRDApp(); } });   // muat ulang Ringkasan supaya baris antrean ikut hilang
+      onClose:function(){ if(berubah){ countsAt=0; refreshCounts(true); if(state.tab==='ringkasan'||state.tab==='kelengkapan') renderHRDApp(); } } });   // muat ulang Ringkasan supaya baris antrean ikut hilang
     d.q('[data-cancel]').onclick=d.close;
     var items=[]; try{ items=(await O.daftarWajahHRD('menunggu',false)).items||[]; }catch(e){ d.q('#vwList').innerHTML=empty('x','Belum bisa dimuat',errMsg(e)); return; }
     function draw(){
@@ -615,11 +615,17 @@
     { id:'privy',   label:'PrivyID',                 kelompok:'Kepegawaian',  cek:function(k,h){ return !!h.privyId; } },
     { id:'kontrak', label:'Kontrak tercatat',        kelompok:'Kepegawaian',  cek:function(k,h){ return /tetap/i.test(h.kontrakJenis||'') || !!h.kontrakSelesai; } }
   ];
+  function bannerTindakan(body, list){ list=(list||[]).filter(function(x){ return x.n>0; }); var lama=body.querySelector(':scope > .tindak-banner'); if(lama) lama.remove(); if(!list.length || !body.isConnected) return;
+    var el=document.createElement('div'); el.className='tindak-banner'; el.setAttribute('role','status');
+    el.innerHTML='<div class="tb-h">'+ico('alert')+'<b>Perlu tindakanmu</b><small>angka merah di tab ini berasal dari sini</small></div>'+list.map(function(x,i){ return '<div class="tb-row"><span class="tb-n">'+x.n+'</span><div class="grow"><b>'+esc(x.judul)+'</b><small>'+esc(x.ket)+'</small></div><button type="button" class="btn sm primary" data-tb="'+i+'">'+esc(x.tombol)+' ›</button></div>'; }).join('');
+    body.insertBefore(el, body.firstChild); el.querySelectorAll('[data-tb]').forEach(function(b){ b.onclick=function(){ list[+b.getAttribute('data-tb')].aksi(); }; }); }
   async function renderKelengkapan(body,act){
     act.innerHTML='<button class="btn" id="klExp">'+ico('down')+'Unduh daftar</button>';
     body.innerHTML='<div id="klLd"></div><div id="klWrap" hidden><div class="kpis" id="klK">'+skKpis(4)+'</div><div class="grid-2">'
       +'<div class="card drill-card" id="klCard"><div class="card-head"><div><h3>Per jenis data</h3><p>Ketuk untuk melihat siapa yang belum, per kelompok.</p></div></div><div id="klMain">'+skRows(5)+'</div></div>'
       +'<div class="card drill-card"><div class="card-head"><div><h3>Per kelompok</h3><p>Rata-rata kelengkapan, dikelompokkan seperti Sebaran karyawan. Ketuk untuk membuka.</p></div></div><div id="klDiv">'+skRows(4)+'</div></div></div></div>';
+    if(O.daftarWajahHRD && boleh('verifikasiWajah')) O.daftarWajahHRD('menunggu',true).then(function(r){ var n=((r||{}).items||[]).length; setCount('kelengkapan', n);
+      bannerTindakan(body,[{ n:n, judul:n+' foto wajah menunggu verifikasi HRD', ket:'Karyawan sudah mendaftarkan wajah untuk absen. Cocokkan ketiga fotonya dengan orangnya, lalu setujui atau tolak.', tombol:'Verifikasi wajah', aksi:openVerifikasiWajah }]); }).catch(function(){});
     var ld=HrisLoader.tunggu(document.getElementById('klLd'),{ judul:'Memeriksa kelengkapan data', langkah:['Mengambil data karyawan','Memeriksa akun, wajah & data diri','Menghitung per kelompok'], perkiraan:3000 });
     var r=await Promise.all([loadAll(true), O.listKaryawanHRSemua().catch(function(){ return {}; }), O.statusWajahSemua?O.statusWajahSemua():Promise.resolve(null)]);
     if(!document.getElementById('klK')) return; await ld.selesai(); if(!document.getElementById('klK')) return;
@@ -1251,6 +1257,8 @@
   // ---------------------------------------------------------------- Karyawan
   var STATUS_TABS=[['aktif','Aktif'],['pending','Menunggu'],['nonaktif','Nonaktif'],['ditolak','Ditolak'],['semua','Semua']];
   async function renderKaryawan(body,act){
+    setTimeout(function(){ var n=(countsPrev||{}).pendaftar||0; if(state.kStatus==='pending' || !boleh('ubahKaryawan')) return;
+      bannerTindakan(body,[{ n:n, judul:n+' pendaftar baru menunggu persetujuan', ket:'Karyawan yang mendaftar sendiri lewat /tim belum bisa absen sebelum disetujui HRD.', tombol:'Tinjau pendaftar', aksi:function(){ goTab('karyawan',{ kStatus:'pending' }); } }]); },0);
     state.kSel=null;
     act.innerHTML=(boleh('hapusKaryawan')||boleh('ubahKaryawan')?'<button class="btn" id="selBtn">'+ico('check')+'Pilih</button>':'')+'<button class="btn" id="impBtn">'+ico('file')+'Impor</button><button class="btn" id="expBtn">'+ico('down')+'Ekspor</button><button class="btn primary" id="addBtn">'+ico('plus')+'Tambah karyawan</button>';
     var selBtn=document.getElementById('selBtn'); if(selBtn) selBtn.onclick=function(){ state.kSel=state.kSel?null:{}; selBtn.classList.toggle('active',!!state.kSel); drawKaryawan(); };
@@ -1722,10 +1730,58 @@
   function izWaktu(x){ var tg=fmtRange(x.tanggalMulai,x.tanggalSelesai||x.tanggalMulai);
     if(x.satuan==='jam') return tg+' · '+(x.kategori==='pulang'?'pulang ':x.kategori==='datang'?'datang ':'')+'jam '+esc(x.jam)+(x.jamSelesai?'–'+esc(x.jamSelesai):'');
     return tg+' · '+(x.hari||hariAntara(x.tanggalMulai,x.tanggalSelesai||x.tanggalMulai))+' hari'; }
-  async function renderIzinKar(body,act){
+  // Izin › sub-tab: Validasi (seperti Cuti & Lembur) dan Ringkasan per jenis
+  function renderIzinKar(body,act){
+    var mode=state.izMode||'validasi';
+    body.innerHTML='<nav class="sub-tabs" role="tablist">'+[['validasi','Validasi','check'],['ringkas','Ringkasan per jenis','chart']].map(function(x){ return '<button type="button" role="tab" class="sub-tab'+(mode===x[0]?' active':'')+'" data-izm="'+x[0]+'">'+ico(x[2])+'<span>'+x[1]+'</span></button>'; }).join('')+'</nav><div id="izBody"></div>';
+    body.querySelectorAll('[data-izm]').forEach(function(b){ b.onclick=function(){ if(state.izMode===b.getAttribute('data-izm')) return; state.izMode=b.getAttribute('data-izm'); renderIzinKar(body,act); }; });
+    var box=document.getElementById('izBody');
+    if(mode==='ringkas') return renderIzinRingkas(box,act);
+    renderIzinValidasi(box,act);
+  }
+  var IZV_ST=[['belum','Perlu validasi'],['pending','Menunggu atasan'],['valid','Tervalidasi'],['ditolak','Ditolak'],['semua','Semua']];
+  async function renderIzinValidasi(box,act){
+    act.innerHTML=boleh('pengaturan')?'<button class="btn quiet" id="izAtur">'+ico('gear')+'Atur jenis izin</button>':'';
+    var at=document.getElementById('izAtur'); if(at) at.onclick=function(){ state.bukaDisc='izinj'; goTab('pengaturan'); };
+    var hariIni=ymdOf(new Date()), d60=new Date(); d60.setDate(d60.getDate()-60);
+    if(!state.izvDari){ state.izvDari=ymdOf(d60); state.izvSampai=ymdOf(new Date(Date.now()+60*864e5)); }
+    var st=state.izvSt||'belum';
+    box.innerHTML='<div class="card" style="margin-bottom:16px"><div class="filters"><div class="f"><span>Status</span><div class="seg" id="izvSt">'+IZV_ST.map(function(s){ return '<button type="button" data-s="'+s[0]+'" class="'+(st===s[0]?'active':'')+'">'+s[1]+'<span class="n" data-n="'+s[0]+'"></span></button>'; }).join('')+'</div></div>'
+      +'<div class="f"><span>Dari tanggal</span><input type="date" id="izvF" value="'+state.izvDari+'"></div><div class="f"><span>Sampai tanggal</span><input type="date" id="izvT" value="'+state.izvSampai+'"></div></div>'
+      +'<div class="alert info">Izin <b>hanya bisa disetujui atau ditolak atasan</b> (SPV, Manajer, GM, atau Captain / Koordinator) lewat omaopa.fun/tim, tab <b>Persetujuan izin</b>. HRD tidak menyetujui, tetapi <b>memvalidasi</b> izin yang sudah disetujui supaya tercatat untuk absensi dan payroll.</div></div>'
+      +'<div class="card flush"><div class="card-head izv-head"><div><h3>Pengajuan izin</h3><p id="izvInfo">Memuat…</p></div><div class="iz-head-r" id="izvAksi"></div></div><div class="list" id="izvList">'+skRows(5)+'</div></div>';
+    box.querySelectorAll('#izvSt [data-s]').forEach(function(b){ b.onclick=function(){ state.izvSt=st=b.getAttribute('data-s'); box.querySelectorAll('#izvSt [data-s]').forEach(function(x){ x.classList.toggle('active',x===b); }); gambar(); }; });
+    document.getElementById('izvF').onchange=function(){ if(this.value){ state.izvDari=this.value; renderIzinValidasi(box,act); } };
+    document.getElementById('izvT').onchange=function(){ if(this.value){ state.izvSampai=this.value; renderIzinValidasi(box,act); } };
+    var r; try{ r=await O.izinHRD({ dari:state.izvDari, sampai:state.izvSampai }); }catch(e){ var l0=document.getElementById('izvList'); if(l0) l0.innerHTML='<div class="alert bad" style="margin:12px">'+esc(errMsg(e))+'</div>'; return; }
+    if(!document.getElementById('izvList')) return;
+    var L=r.items.filter(function(x){ return x.status!=='dibatalkan'; });
+    var cocok={ belum:function(x){ return x.status==='approved'&&!x.validatedByHRD; }, pending:function(x){ return x.status==='pending'; }, valid:function(x){ return x.status==='approved'&&x.validatedByHRD; }, ditolak:function(x){ return x.status==='ditolak'; }, semua:function(){ return true; } };
+    Object.keys(cocok).forEach(function(k){ var el=box.querySelector('[data-n="'+k+'"]'); if(el){ var n=L.filter(cocok[k]).length; el.textContent=n?' '+n:''; } });
+    setCount('izinkar', L.filter(cocok.belum).length+L.filter(cocok.pending).length);
+    function gambar(){ var D=L.filter(cocok[st]), el=document.getElementById('izvList'), belum=D.filter(cocok.belum);
+      document.getElementById('izvInfo').textContent=D.length+' pengajuan · '+fmtRange(state.izvDari,state.izvSampai);
+      document.getElementById('izvAksi').innerHTML=belum.length>1?'<button class="btn success sm" id="izvSemua">'+ico('check')+'Validasi semua ('+belum.length+')</button>':'';
+      el.innerHTML=D.length?D.map(function(x){ var canVal=cocok.belum(x);
+        var lamp=(x.dokumenPaths||[]).length?'<div class="thumb-row" style="margin-top:6px">'+x.dokumenPaths.map(function(p,i){ return '<button type="button" class="thumb" data-bukti="'+esc(p)+'" data-nama="'+esc(x.nama+' · dokumen '+(i+1))+'"><span class="thumb-img" data-thumb="'+esc(p)+'"></span><small>Dokumen '+(i+1)+'</small></button>'; }).join('')+'</div>':'';
+        return '<div class="hris-row">'+avatar(x.nama)+'<div class="grow"><div class="nm">'+esc(x.nama)+' <span class="iz-tag '+esc(x.kategori)+'">'+esc(x.jenisNama)+'</span></div>'
+          +'<div class="sub">'+izWaktu(x)+(x.dibayar?'':' · <span class="iz-unpaid">tidak dibayar</span>')+' · '+esc([x.subDivisi||x.divisi, x.outlet].filter(Boolean).join(' · '))+'</div>'
+          +(x.alasan?'<div class="sub">“'+esc(x.alasan)+'”</div>':'')+lamp
+          +(x.status!=='pending'&&x.diputuskanOlehNama?'<div class="sub">'+(x.status==='ditolak'?'Ditolak':'Disetujui')+' oleh '+esc(x.diputuskanOlehNama)+(x.diputuskanOlehPeran?' ('+esc(x.diputuskanOlehPeran)+')':'')+(x.catatan?' · '+esc(x.catatan):'')+'</div>':'')+'</div>'
+          +'<div class="meta">'+(x.status==='pending'?'<span class="pill warn" title="Atasan menyetujui atau menolak di omaopa.fun/tim, tab Persetujuan izin">Menunggu atasan (/tim)</span>':(IZ_PILL[x.status]||''))+(x.validatedByHRD?'<span class="pill info" title="'+esc(x.validatedByNama||'')+'">Tervalidasi</span>':'')+(canVal?'<button class="btn success sm" data-val="'+esc(x.id)+'">'+ico('check')+'Validasi</button>':'')+'</div></div>'; }).join('')
+        :empty('clock','Tidak ada izin', st==='belum'?'Semua izin yang disetujui atasan sudah divalidasi.':st==='pending'?'Tidak ada izin yang menunggu keputusan atasan.':'Coba ubah filter status atau tanggal.');
+      muatThumb(el);
+      el.querySelectorAll('[data-val]').forEach(function(b){ b.onclick=async function(){ if(busy) return; busy=true; b.disabled=true;
+        try{ await O.validasiIzinHRD([b.getAttribute('data-val')]); var it=L.filter(function(z){ return z.id===b.getAttribute('data-val'); })[0]; if(it) it.validatedByHRD=true; b.outerHTML='<span class="pill info">Tervalidasi</span>'; toast('Izin divalidasi.'); busy=false; Object.keys(cocok).forEach(function(k){ var n=box.querySelector('[data-n="'+k+'"]'); if(n){ var c=L.filter(cocok[k]).length; n.textContent=c?' '+c:''; } }); setCount('izinkar', L.filter(cocok.belum).length+L.filter(cocok.pending).length); }
+        catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; });
+      var vs=document.getElementById('izvSemua'); if(vs) vs.onclick=async function(){ if(busy) return; if(!(await confirmDialog({ title:'Validasi '+belum.length+' izin?', text:'Semua izin yang sudah disetujui atasan pada daftar ini ditandai tervalidasi HRD.', ok:'Validasi', tone:'success' }))) return;
+        busy=true; vs.disabled=true; try{ var x=await O.validasiIzinHRD(belum.map(function(z){ return z.id; })); toast(x.n+' izin divalidasi.'); busy=false; renderIzinValidasi(box,act); }catch(e){ toast(errMsg(e),true); vs.disabled=false; busy=false; } }; }
+    gambar();
+  }
+  async function renderIzinRingkas(body,act){
     if(!state.izBulan){ state.izBulan=ymdOf(new Date()).slice(0,7); }
     act.innerHTML='<label class="py-per">'+ico('cal')+'<input type="month" id="izBln" value="'+state.izBulan+'" aria-label="Bulan izin"></label>'+(boleh('pengaturan')?'<button class="btn quiet" id="izAtur">'+ico('gear')+'Atur jenis izin</button>':'');
-    document.getElementById('izBln').onchange=function(){ if(!this.value) return; state.izBulan=this.value; renderIzinKar(body,act); };
+    document.getElementById('izBln').onchange=function(){ if(!this.value) return; state.izBulan=this.value; renderIzinRingkas(body,act); };
     var at=document.getElementById('izAtur'); if(at) at.onclick=function(){ state.bukaDisc='izinj'; goTab('pengaturan'); };
     var ld=HrisLoader.tunggu(body,{ judul:'Memuat izin '+periodeLabel(state.izBulan), langkah:['Mengambil pengajuan izin','Menyusun ringkasan'], perkiraan:1800 }), r;
     try{ r=await O.izinHRD({ bulan:state.izBulan }); }catch(e){ ld.gagal(errMsg(e)); return; }
@@ -1762,12 +1818,12 @@
         :empty('clock','Tidak ada izin', st==='pending'?'Tidak ada izin yang menunggu keputusan atasan.':'Coba ubah filter status, jenis, atau bulan.');
       muatThumb(box);
       box.querySelectorAll('[data-val]').forEach(function(b){ b.onclick=async function(){ if(busy) return; busy=true; b.disabled=true;
-        try{ await O.validasiIzinHRD([b.getAttribute('data-val')]); var it=L.filter(function(z){ return z.id===b.getAttribute('data-val'); })[0]; if(it) it.validatedByHRD=true; toast('Izin divalidasi.'); renderIzinKar(body,act); }catch(e){ toast(errMsg(e),true); b.disabled=false; } busy=false; }; }); }
+        try{ await O.validasiIzinHRD([b.getAttribute('data-val')]); var it=L.filter(function(z){ return z.id===b.getAttribute('data-val'); })[0]; if(it) it.validatedByHRD=true; toast('Izin divalidasi.'); renderIzinRingkas(body,act); }catch(e){ toast(errMsg(e),true); b.disabled=false; } busy=false; }; }); }
     body.querySelectorAll('[data-st]').forEach(function(b){ b.onclick=function(){ state.izSt=st=b.getAttribute('data-st'); body.querySelectorAll('[data-st]').forEach(function(x){ x.classList.toggle('active',x===b); }); gambar(); }; });
     body.querySelectorAll('[data-jf]').forEach(function(b){ b.onclick=function(){ var v=b.getAttribute('data-jf'); state.izJenis=jf=(jf===v?'':v); body.querySelectorAll('[data-jf]').forEach(function(x){ x.classList.toggle('on',x.getAttribute('data-jf')===jf); }); gambar(); }; });
     var qi=document.getElementById('izQ'); qi.addEventListener('focus',function(){ qi.removeAttribute('readonly'); }); qi.oninput=gambar;
     var vs=document.getElementById('izValSemua'); if(vs) vs.onclick=async function(){ if(busy) return; if(!(await confirmDialog({ title:'Validasi '+belumVal.length+' izin?', text:'Semua izin yang sudah disetujui atasan di '+periodeLabel(bln)+' ditandai tervalidasi HRD.', ok:'Validasi', tone:'success' }))) return;
-      busy=true; vs.disabled=true; try{ var x=await O.validasiIzinHRD(belumVal.map(function(z){ return z.id; })); toast(x.n+' izin divalidasi.'); busy=false; renderIzinKar(body,act); }catch(e){ toast(errMsg(e),true); vs.disabled=false; busy=false; } };
+      busy=true; vs.disabled=true; try{ var x=await O.validasiIzinHRD(belumVal.map(function(z){ return z.id; })); toast(x.n+' izin divalidasi.'); busy=false; renderIzinRingkas(body,act); }catch(e){ toast(errMsg(e),true); vs.disabled=false; busy=false; } };
     gambar();
   }
   // ---------- Pengaturan › Jenis izin ----------
@@ -1826,6 +1882,9 @@
   var IZIN_PILL={ pending:'<span class="pill warn">Menunggu atasan</span>', approved:'<span class="pill ok">Disetujui</span>', ditolak:'<span class="pill bad">Ditolak</span>' };
   var izinCursor=null, izinAccum=[];
   function renderIzin(body,act){
+    setTimeout(function(){ var c=countsPrev||{}, perlu=state.izinStatus!=='approved';
+      if(perlu && boleh('setujuiCuti')) bannerTindakan(body,[{ n:c.cutiBelumValidasi||0, judul:(c.cutiBelumValidasi||0)+' cuti disetujui atasan, belum divalidasi', ket:'Validasi supaya tercatat untuk absensi dan payroll.', tombol:'Validasi cuti', aksi:function(){ state.izinMode='cuti'; state.izinStatus='approved'; renderHRDApp(); } },
+        { n:c.lemburBelumValidasi||0, judul:(c.lemburBelumValidasi||0)+' lembur disetujui atasan, belum divalidasi', ket:'Lembur baru dihitung payroll setelah divalidasi HRD.', tombol:'Validasi lembur', aksi:function(){ state.izinMode='lembur'; state.izinStatus='approved'; renderHRDApp(); } }]); },0);
     act.innerHTML='<div class="seg" id="izMode"><button data-m="cuti">Cuti</button><button data-m="lembur">Lembur</button></div>';
     act.querySelectorAll('[data-m]').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-m')===state.izinMode); b.onclick=function(){ state.izinMode=b.getAttribute('data-m'); renderHRDApp(); }; });
     body.innerHTML='<div class="card" style="margin-bottom:16px"><div class="filters"><div class="f"><span>Status</span><div class="seg" id="izSt"></div></div>'

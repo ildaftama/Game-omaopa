@@ -854,3 +854,15 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .ss-hasil{margin-top:12px;overflow:auto}
 @media (max-width:640px){.ss-card-h{flex-wrap:wrap}.ss-card-h .btn{order:3;width:100%}.ss-f{grid-template-columns:1fr;gap:2px}}
 .ss-kol{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px}.ss-kol span{font-size:11.5px;padding:3px 9px;border-radius:999px;background:#e8f5ef;color:#17603f}
+.izv-head{align-items:center!important;padding:16px 18px 12px!important}
+#izvSt .n{font-weight:700;color:var(--accent);margin-left:2px}
+
+/* ---- Perlu tindakan: penjelasan angka merah di tab ---- */
+.hris-tab.active .count{background:#fff;color:#c0392b}
+.tindak-banner{margin:0 0 16px;padding:12px 14px;border:1px solid #f1d79c;border-radius:14px;background:linear-gradient(180deg,#fffaf0,#fffdf8);box-shadow:0 6px 18px -14px rgba(147,88,12,.5)}
+.tb-h{display:flex;align-items:center;gap:8px;margin-bottom:6px;color:#7a4a08}
+.tb-h .ico{width:16px;height:16px;color:#c98a1b}.tb-h b{font-size:13px}.tb-h small{font-size:11.5px;color:#a0772f}
+.tb-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px dashed #f1d79c}
+.tb-n{flex-shrink:0;display:grid;place-items:center;min-width:30px;height:30px;padding:0 8px;border-radius:999px;background:var(--bad,#c0392b);color:#fff;font-weight:800;font-size:13px}
+.tb-row b{display:block;font-size:13.5px;color:var(--ink)}.tb-row small{display:block;font-size:12px;color:var(--sub);line-height:1.4}
+@media (max-width:640px){.tb-row{flex-wrap:wrap}.tb-row .btn{width:100%}.tb-h small{display:none}}
