@@ -160,6 +160,17 @@ function chatSetup(r){
   async cleanup(){const s=await getDocs(query(chatCol,where('expireAt','<',Timestamp.now()),limit(100)));await Promise.all(s.docs.map(d=>deleteDoc(d.ref).catch(()=>{})));},
   listenPresence(cb){return onSnapshot(collection(db,'forecastPresence'),s=>cb(s.docs.map(d=>({uid:d.id,...d.data({serverTimestamps:'estimate'})}))),()=>cb(null));},
  };
+ // Pengumuman System & lonceng (forecast-notice.js) — sama dengan web Forecast.
+ const noticeCol=collection(db,'forecastNotice');
+ window.ForecastNoticeAPI={
+  uid:()=>auth.currentUser?.uid||null,isMaster:()=>r.role==='master',
+  listen(cb){return onSnapshot(query(noticeCol,where('at','>=',Timestamp.fromMillis(Date.now()-30*DAY)),orderBy('at','desc'),limit(100)),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})})).reverse()),()=>cb(null));},
+  send(n){const text=String(n.text||'').trim().slice(0,1000);if(!text||!auth.currentUser)return Promise.reject(Error('kosong'));return setDoc(doc(noticeCol),{title:String(n.title||'').trim().slice(0,80),text,link:String(n.link||'').slice(0,30),chat:!!n.chat,notif:!!n.notif,at:serverTimestamp(),by:auth.currentUser.uid,expireAt:Timestamp.fromMillis(Date.now()+30*DAY)});},
+  remove(id){return deleteDoc(doc(db,'forecastNotice',id));},
+  async cleanup(){},
+ };
+ // Tautan pengumuman ke tab Forecast: dari halaman CS dibuka di web Forecast (akun Admin CS tidak punya tab itu).
+ const fixGo=setInterval(()=>{const N=window.ForecastNotice;if(!N)return;clearInterval(fixGo);N.goTo=link=>{if(r.role==='cs'){alert('Tautan ini mengarah ke tab di web Forecast.');return false;}location.href='./index.html';return true;};},500);
  window.ForecastMarkSeen=(field,t)=>{if(!['chatRead','noticeRead'].includes(field)||!(t>0))return;return beat({[field]:Timestamp.fromMillis(Math.floor(t))});};
  clearInterval(beatT);beat();beatT=setInterval(()=>beat(),60e3);
  window.addEventListener('pagehide',()=>{try{setDoc(presRef(),{online:false,at:serverTimestamp()},{merge:true});}catch{}});

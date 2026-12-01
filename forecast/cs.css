@@ -194,3 +194,7 @@
 .cs-ochips button.on{background:#172b4d;border-color:#172b4d;color:#fff}
 
 .cs-editing.view{background:#edf2f8;color:#244c78}
+
+/* chat di halaman CS sama dengan web Forecast */
+.fc-form textarea{overflow:hidden}
+.cs-top .header-right{display:flex;align-items:center;gap:8px}
