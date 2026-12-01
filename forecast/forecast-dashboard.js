@@ -1343,7 +1343,8 @@ window.ForecastDashboard=(()=>{
  }
  function accuracyCardRaw(trend,outletId){
   const days=trend.rows.filter(r=>r.date.startsWith(trend.ym)&&trend.lastActual&&r.date<=trend.lastActual&&r.actualTotal!=null&&r.forecastTotal!=null);
-  if(!days.length)return '';
+  // Owner 2026-12-01: kartu jangan hilang di awal bulan -- tampilkan keterangan sampai hari pertama selesai.
+  if(!days.length){const m=months[Number(trend.ym.slice(5,7))-1];return `<article class="workspace-card fd-accuracy"><span class="micro-label">AKURASI ${m.toUpperCase()} · PREDIKSI SISTEM VS RENCANA FORECASTER · DALAM RUPIAH</span><p class="workspace-note" style="margin:8px 0 0">Belum ada hari ${esc(m)} yang selesai. Akurasi muncul setelah angka final ESB tanggal 1 masuk (mulai 21.00 WIB).</p></article>`;}
   const rows=[];let est=null;
   // 1) Prediksi sistem: versi H-1 yang dibekukan vs omzet real (semua produk, termasuk pesanan).
   {const A=days.reduce((s,r)=>s+r.actualTotal,0),F=days.reduce((s,r)=>s+r.forecastTotal,0),E=days.reduce((s,r)=>s+Math.abs(r.forecastTotal-r.actualTotal),0);
@@ -1384,7 +1385,7 @@ window.ForecastDashboard=(()=>{
    const up=r.bias>0,k=Math.round(Math.abs(r.bias));
    return `<li class="${up?'over':'under'}"><b>${esc(r.label)}</b> cenderung ${pct1(Math.abs(r.bias))} ${up?'di atas':'di bawah'} real (${moneyBig(r.F)} vs ${moneyBig(r.A)}). ${up?'Kurangi':'Tambah'} ${esc(r.verb)} sekitar ${k}% ${up?'agar waste tidak menumpuk':'agar tidak kehabisan stok'}.</li>`;
   });
-  return `<article class="workspace-card fd-accuracy"><span class="micro-label">AKURASI ${month.toUpperCase()} · ${dateRange(days[0].date,days.at(-1).date).toUpperCase()} · DALAM RUPIAH</span>
+  return `<article class="workspace-card fd-accuracy"><span class="micro-label">AKURASI ${month.toUpperCase()} · ${dateRange(days[0].date,days.at(-1).date).toUpperCase()} · PREDIKSI SISTEM VS RENCANA FORECASTER · DALAM RUPIAH</span>
    <div class="fd-outlet-table-wrap"><table class="fd-acc-table"><thead><tr><th></th><th>Akurasi</th><th>Selisih total</th><th>Prediksi/rencana vs real</th></tr></thead><tbody>${rows.map(line).join('')}</tbody></table></div>
    </article>`;
  }
