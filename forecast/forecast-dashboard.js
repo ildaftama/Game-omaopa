@@ -22,6 +22,10 @@ window.ForecastDashboard=(()=>{
   const t=today(),h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',hour12:false}).format(new Date()));
   if(h<21)return t;const s=window.PcsPanels?.data?.()?.sales;if(!s)return t;
   const ok=s.days.filter(r=>r.date===t&&r.complete&&Array.isArray(r.qty)&&r.qty.some(v=>v>0)).length;
+  // Owner 2026-12-01: baris harian yang lebih kecil dari tarikan sementara terbaru = sisa tarikan lama (19.05),
+  // belum final -> hari ini belum dihitung (akurasi, grafik) sampai tarikan final 21.02 masuk.
+  {const net=rs=>rs.reduce((a,r)=>a+(Number.isFinite(r.netSales)?r.netSales:0),0),xs=[s.intraday,window.ForecastLiveIntraday].filter(x=>x?.date===t&&Array.isArray(x.rows));
+   const fin=net(s.days.filter(r=>r.date===t));if(xs.some(x=>net(x.rows)>fin))return t;}
   return ok>=Math.max(1,Math.ceil((s.outletIds?.length||28)*.9))?window.ForecastPlanner.shift(t,1):t;
  }
  const dayLabel=d=>Number(d.slice(8,10));
