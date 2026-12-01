@@ -127,7 +127,7 @@ window.ForecastTopdown=(()=>{
  const optimistic=()=>!!date&&date>=OPT_FROM&&window.ForecastSettings?.get?.().display?.optimistic!==false;
  function compute(){
   const d=data(),recsAll=cloud().records||[];cloud().watch?.(model.shift(date,-28),date);
-  const key=date+'|'+d.sales.days.length+'|'+(d.orders?.days?.length||0)+'|'+recsAll.filter(r=>r.date<date).length+'|'+optimistic();
+  const key=date+'|'+d.sales.days.length+'|'+(d.orders?.days?.length||0)+'|'+recsAll.filter(r=>r.date<date).length+'|'+optimistic()+'|cs'+(window.ForecastCsOrders?.version||0);
   if(cache?.key===key)return cache;
   const ids=[...d.sales.outletIds],from=model.shift(date,-56),byOutlet=new Map();
   for(const r of d.sales.days){if(r.date<from||r.date>=date||!r.complete||!Array.isArray(r.qty)||wd(r.date)!==wd(date))continue;if(!byOutlet.has(r.id))byOutlet.set(r.id,[]);byOutlet.get(r.id).push(r);}

@@ -2,7 +2,7 @@
 // forecastUsers/{uid}. Akun lama (nomor HP + PIN) tetap berjalan sampai login lama dimatikan.
 window.ForecastAccounts=(()=>{
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const ROLES=['master','factory','spv','forecaster','analyst','esbadmin','guest'],STATUS={pending:'Menunggu persetujuan',active:'Aktif',disabled:'Nonaktif'};
+ const ROLES=['master','factory','spv','forecaster','analyst','esbadmin','guest','cs'],STATUS={pending:'Menunggu persetujuan',active:'Aktif',disabled:'Nonaktif'};
  let users=null,stop=null,msg='',msgOk=true,busy=false;
  const api=()=>window.ForecastAccountsAPI,label=r=>window.ForecastRolePolicy?.ROLE_LABEL?.[r]||'Belum ada peran';
  const rerender=()=>window.dispatchEvent(new Event('forecast-settings-render'));

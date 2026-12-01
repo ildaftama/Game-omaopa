@@ -1,0 +1,98 @@
+/* POS pesanan CS (owner 2026-12-01): keluarga estetika Forecast (navy, putih, pastel lembut). */
+.cs-body{background:#f5f7fa;margin:0;color:#172b4d}
+.cs-top{display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:20}
+.cs-top .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#172b4d;font-weight:700}
+.cs-top .brand small{display:block;font-size:9px;letter-spacing:1.4px;color:#637187;font-weight:600}
+.cs-apps{display:flex;gap:4px;padding:4px;background:#edf2f8;border-radius:10px}
+.cs-apps a{padding:7px 14px;border-radius:8px;color:#52647d;text-decoration:none;font-size:13px;font-weight:600}
+.cs-apps a.on{background:#fff;color:#172b4d;box-shadow:0 1px 3px rgba(23,43,77,.12)}
+.cs-who{color:#637187;font-size:12px;margin-right:8px}
+.cs-main{max-width:1280px;margin:0 auto;padding:18px 20px 40px}
+.cs-loading,.cs-empty{color:#8592a0;font-size:13px;padding:14px 4px;list-style:none}
+.cs-login{max-width:380px;margin:60px auto;background:#fff;border:1px solid #e2e7ef;border-radius:14px;padding:26px}
+.cs-login h1{margin:0 0 4px;font-size:22px}.cs-login p{color:#637187;font-size:13px;margin:0 0 16px}
+.cs-login form{display:flex;flex-direction:column;gap:12px}.cs-login label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#637187}
+.cs-login input{padding:10px 12px;border:1px solid #cfd8e0;border-radius:8px;font:inherit;font-size:14px}
+.cs-msg{color:#9a4b23;font-size:12.5px;margin:4px 0 0;min-height:16px}
+
+.cs-pos{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start}
+.cs-menu{background:#fff;border:1px solid #e2e7ef;border-radius:14px;padding:14px}
+.cs-menu-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cs-cats{display:flex;flex-wrap:wrap;gap:6px}
+.cs-cats button{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid #e2e7ef;border-radius:999px;background:#fff;color:#52647d;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.cs-cats button i{width:8px;height:8px;border-radius:50%}
+.cs-cats button.on{background:#172b4d;border-color:#172b4d;color:#fff}
+.cs-search{flex:0 1 220px;padding:8px 12px;border:1px solid #cfd8e0;border-radius:999px;font:inherit;font-size:13px}
+.cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.cs-card{position:relative;display:flex;flex-direction:column;border:1px solid #e6ebf1;border-left:4px solid var(--fam);border-radius:12px;background:#fff;overflow:hidden;transition:box-shadow .15s,transform .15s}
+.cs-card:hover{box-shadow:0 4px 14px rgba(23,43,77,.09);transform:translateY(-1px)}
+.cs-card-main{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:12px 12px 12px;border:0;background:transparent;font:inherit;cursor:pointer;min-height:78px;color:#172b4d}
+.cs-card-main b{font-size:14px;line-height:1.25}.cs-card-main span{font-size:12.5px;color:#637187}
+.cs-card-main em{font-style:normal;font-size:11px;font-weight:700;color:#1c6b49;background:#e6f4ec;border-radius:999px;padding:1px 8px;margin-top:2px}
+.cs-box{border:0;border-top:1px dashed #e2e7ef;background:#faf8fc;color:#6a4f92;font:inherit;font-size:12px;font-weight:700;padding:6px;cursor:pointer}
+.cs-src{color:#8592a0;font-size:11.5px;margin:12px 0 0}
+
+.cs-cart{position:sticky;top:80px;background:#fff;border:1px solid #e2e7ef;border-radius:14px;padding:14px;max-height:calc(100vh - 96px);overflow:auto}
+.cs-cart header,.cs-list header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.cs-cart h2,.cs-list h2{margin:0;font-size:17px}
+.cs-link{border:0;background:none;color:#244c78;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:2px 4px}.cs-link.danger{color:#b3402a}
+.cs-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.cs-form .w2{grid-column:span 2}
+.cs-form label,.cs-note,.cs-pay label{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:600;color:#6d7d8d}
+.cs-form input,.cs-form select,.cs-note textarea,.cs-note input,.cs-pay input{padding:8px 10px;border:1px solid #cfd8e0;border-radius:8px;font:inherit;font-size:13px;color:#172b4d;background:#fff;width:100%;box-sizing:border-box;min-height:0}
+.cs-seg{display:flex;gap:4px;padding:3px;background:#f0f3f7;border-radius:9px}
+.cs-seg button{flex:1;padding:7px 8px;border:0;border-radius:7px;background:transparent;color:#52647d;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.cs-seg button.on{background:#fff;color:#172b4d;box-shadow:0 1px 3px rgba(23,43,77,.12)}
+.cs-lines{list-style:none;margin:0 0 10px;padding:0;border-top:1px solid #eef2f5}
+.cs-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto 22px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #eef2f5}
+.cs-line-main{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:0;background:none;padding:0;text-align:left;font:inherit;color:#172b4d;cursor:pointer;min-width:0}
+.cs-line-main:disabled{cursor:default}
+.cs-line-main b{font-size:13px}.cs-line-main small{font-size:11.5px;color:#6a4f92}.cs-line-main small.nt{color:#8a6a2a}.cs-line-main span{font-size:11.5px;color:#8592a0}
+.cs-step{display:inline-flex;align-items:center;border:1px solid #d9e1e8;border-radius:8px;overflow:hidden}
+.cs-step button{width:26px;height:28px;border:0;background:#f6f8fa;font:inherit;font-size:15px;cursor:pointer;color:#172b4d}
+.cs-step input{width:34px;height:28px;border:0;text-align:center;font:inherit;font-size:13px;padding:0;min-height:0;display:inline-block}
+.cs-step.big button{width:36px;height:38px}.cs-step.big input{width:44px;height:38px;font-size:15px}
+.cs-lt{font-size:13px;min-width:70px;text-align:right}
+.cs-x{width:22px;height:22px;border:0;border-radius:6px;background:none;color:#8592a0;font-size:16px;cursor:pointer}.cs-x:hover{background:#fbeae6;color:#b3402a}
+.cs-note{margin-bottom:10px}
+.cs-pay{display:flex;gap:8px;align-items:flex-end;margin-bottom:10px}.cs-pay .cs-seg{flex:1}.cs-pay label{width:120px}
+.cs-total{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;padding:10px 12px;background:#f6f8fa;border-radius:10px;margin-bottom:10px}
+.cs-total span{font-size:12px;color:#637187}.cs-total strong{font-size:22px}.cs-total small{width:100%;text-align:right;font-size:12px;color:#9a4b23}
+.cs-save{width:100%;min-height:44px;font-size:15px}
+
+.cs-list{margin-top:18px;background:#fff;border:1px solid #e2e7ef;border-radius:14px;padding:14px}
+.cs-filt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cs-chips{display:flex;flex-wrap:wrap;gap:6px}
+.cs-chips button{padding:6px 12px;border:1px solid #e2e7ef;border-radius:999px;background:#fff;color:#52647d;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.cs-chips button.on{background:#edf2f8;border-color:#b9c8dc;color:#172b4d}
+.cs-filt select{padding:6px 10px;border:1px solid #cfd8e0;border-radius:8px;font:inherit;font-size:12.5px;width:auto;display:inline-block}
+.cs-sum{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:0 0 12px;padding:8px 12px;background:#f2faf5;border:1px solid #cfe9da;border-radius:10px;font-size:12.5px;color:#1c6b49}
+.cs-sum b{background:#fff;border:1px solid #cfe9da;border-radius:999px;padding:2px 9px;font-weight:600}
+.cs-warn{padding:8px 12px;background:#fff7e6;border:1px dashed #d99a2b;border-radius:9px;color:#694509;font-size:12.5px}
+.cs-orders{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.cs-o{border:1px solid #e6ebf1;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.cs-o.off{opacity:.55;background:#fafbfc}
+.cs-o-h b{display:block;font-size:14px}.cs-o-h span{font-size:12px;color:#637187}
+.cs-o-items{font-size:13px;line-height:1.55}.cs-o-items small{color:#6a4f92}
+.cs-o-note{margin:0;font-size:12px;color:#8a6a2a;background:#fffaf0;border-radius:7px;padding:5px 8px}
+.cs-o-f{display:flex;align-items:center;gap:8px;margin-top:auto}.cs-o-f strong{margin-right:auto;font-size:14px}
+.cs-o-f .pay{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;background:#eef2f5;color:#4b5b6a}
+.cs-o-f .pay.lunas{background:#e6f4ec;color:#1c6b49}.cs-o-f .pay.dp{background:#fff1d6;color:#8a5a0b}.cs-o-f .pay.belum{background:#fbeae6;color:#b3402a}
+.cs-o-f strong{order:-1}
+.cs-o-by{color:#9aa6b2;font-size:11px}
+
+.cs-modal{position:fixed;inset:0;z-index:50;background:rgba(23,43,77,.35);display:grid;place-items:center;padding:16px}
+.cs-mbox{width:min(520px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(23,43,77,.25)}
+.cs-mbox header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.cs-mbox header b{display:block;font-size:17px}.cs-mbox header span{font-size:12.5px;color:#637187}
+.cs-tmodes{margin-bottom:12px}
+.cs-tops{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.cs-tops button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1px solid #e2e7ef;border-radius:10px;background:#fff;font:inherit;cursor:pointer;color:#172b4d;text-align:left}
+.cs-tops button b{font-size:13px}.cs-tops button span{font-size:12px;color:#637187}
+.cs-tops button.on{border-color:#6a4f92;background:#f6f1fc;box-shadow:0 0 0 2px #e4d8f3}
+.cs-hint{font-size:12.5px;color:#8592a0;margin:0 0 12px}
+.cs-mbox footer{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:4px}
+.cs-mbox footer .button{flex:1;min-height:42px}
+
+@media (max-width:980px){.cs-pos{grid-template-columns:1fr}.cs-cart{position:static;max-height:none}}
+@media (max-width:560px){.cs-main{padding:12px}.cs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cs-top .brand span{display:none}.cs-who{display:none}}

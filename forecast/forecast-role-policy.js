@@ -2,7 +2,7 @@
 // Peran Forecast. Akun lama (nomor HP + PIN) memakai flag di staff/{uid}. Akun baru (ID + password,
 // owner 2026-11-24) memakai forecastUsers/{uid} dan dipetakan ke flag yang sama lewat fromUser().
 (function(root){
- const ROLE_LABEL={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu'};
+ const ROLE_LABEL={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',cs:'CS'};
  const api={
   allowed:r=>!!r&&(r.admin===true||r.super===true||r.master===true),
   manager:r=>!!r&&(r.super===true||r.master===true),
@@ -11,7 +11,10 @@
   // Boleh membuka web Forecast. Data Analis hanya melihat.
   // Data Analis, Admin ESB, dan Tamu (pihak outlet, owner 2026-11-24) melihat semua data tanpa mengubah.
   viewer:r=>api.planner(r)||(!!r&&(r.analyst===true||r.esbadmin===true||r.guest===true)),
-  member:r=>api.viewer(r),
+  // Owner 2026-12-01: CS hanya membuka tab Pesanan CS (POS). Master/Factory/SPV/Forecaster ikut bisa membuka & mengisi.
+  csUser:r=>!!r&&(r.cs===true||api.planner(r)),
+  csOnly:r=>!!r&&r.cs===true,
+  member:r=>api.viewer(r)||(!!r&&r.cs===true),
   guestOnly:()=>false,
   // Boleh mengubah pengaturan (ambang batas, produk, tampilan, sumber data).
   settingsEditor:r=>api.planner(r)&&r.noSettings!==true,
@@ -34,6 +37,7 @@
    if(d.role==='forecaster')return {...base,forecaster:true,noSettings:true};
    if(d.role==='analyst')return {...base,analyst:true,noSettings:true};
    if(d.role==='esbadmin')return {...base,esbadmin:true,noSettings:true};
+   if(d.role==='cs')return {...base,cs:true,noSettings:true};
    if(d.role==='guest')return {...base,guest:true,noSettings:true,...(!d.char||d.char==='guest'?{audit:true}:{})};
    return null;
   },

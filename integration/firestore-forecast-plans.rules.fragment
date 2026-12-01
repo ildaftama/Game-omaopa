@@ -44,7 +44,7 @@ function forecastUserValid(d) {
     && d.id is string && d.id.matches('^[a-z0-9][a-z0-9._-]{2,29}$')
     && d.name is string && d.name.size() > 0 && d.name.size() <= 40
     && d.status in ['pending','active','disabled']
-    && d.role in ['','master','factory','spv','forecaster','analyst','esbadmin','guest']
+    && d.role in ['','master','factory','spv','forecaster','analyst','esbadmin','guest','cs']
     && (!('char' in d) || d.char in ['','f1','f2','ga1','ga2','ga3','gmk','ghr','gbd','gout','gfba']);
 }
 // Daftar sendiri: hanya akun @forecast.omaopa.fun miliknya, status menunggu, tanpa peran.
@@ -352,6 +352,24 @@ match /forecastTransfer/{id} {
     && request.resource.data.editedAt == request.time
     && ((resource.data.by == request.auth.uid && forecastPlanner()) || forecastMasterUser());
   allow delete: if (resource.data.by == request.auth.uid && forecastPlanner()) || forecastMasterUser();
+}
+// Pesanan CS (owner 2026-12-01): diisi akun CS lewat POS di web Forecast, dibaca penyusun rencana.
+// Tidak pernah dihapus; pembatalan = status 'batal'.
+function csOrderValid(d) {
+  return d.keys().hasOnly(['date','time','outlet','mode','customer','phone','note','items','total','pay','dp','status','by','byName','at','editedBy','editedAt'])
+    && d.date is string && d.date.size() == 10 && d.outlet is string && d.outlet.size() <= 40
+    && d.items is list && d.items.size() > 0 && d.items.size() <= 60
+    && d.customer is string && d.customer.size() <= 60 && d.note is string && d.note.size() <= 400
+    && d.status in ['aktif','batal'] && d.total is int;
+}
+match /csOrders/{id} {
+  allow read: if forecastPlanner() || forecastUserIn(['cs']);
+  allow create: if (forecastUserIn(['cs']) || forecastPlanner()) && csOrderValid(request.resource.data)
+    && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+  allow update: if (forecastUserIn(['cs']) || forecastPlanner()) && csOrderValid(request.resource.data)
+    && request.resource.data.by == resource.data.by && request.resource.data.at == resource.data.at
+    && request.resource.data.editedBy == request.auth.uid && request.resource.data.editedAt == request.time;
+  allow delete: if false;
 }
 // Status online: tiap akun hanya menulis dokumennya sendiri.
 match /forecastPresence/{uid} {

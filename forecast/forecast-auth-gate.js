@@ -93,6 +93,8 @@ onAuthStateChanged(auth,async user=>{const run=++generation;
  try{flStage(0,2,5,'Memeriksa hak akses');if(registering)await registering.catch(()=>{});const r=await resolveRole(user);if(run!==generation)return;const role=r.role;
   if(r.src==='staff'&&!PHONE_OK.includes(user.uid)){locked('Login nomor HP sudah ditutup. Silakan masuk dengan ID & password dari Master.');return;}
   if(!window.ForecastRolePolicy.member(role)){locked(deniedText(r));return;}
+  // Akun CS hanya memakai halaman Pesanan CS.
+  if(window.ForecastRolePolicy.csOnly?.(role)){location.replace('cs.html');return;}
   window.ForecastAuth={uid:user.uid,role,source:r.src};roleStop=onSnapshot(doc(db,r.src,user.uid),s=>{const d=s.exists()?s.data():null,next=roleOf(r.src,d);if(!window.ForecastRolePolicy.member(next)){root.hidden=true;gate.hidden=false;locked(r.src==='staff'?'Akses akun ini sudah dinonaktifkan.':deniedText({src:r.src,raw:d}));}else if(r.src!=='staff'&&next.fu!==window.ForecastAuth.role?.fu)location.reload();},()=>{root.hidden=true;locked('Akses akun belum dapat diperiksa. Muat ulang halaman.');});
   LT('role');preloadApp();await loadPrivate(role);await loadApp();LT('scripts');if(run!==generation)return;await finishLoader();LT('finish');if(run!==generation)return;gate.hidden=true;root.hidden=false;watchLive();startPresence();accountButton();
  }catch(e){if(run===generation){locked(e.message==='missing-private-data'?'Akun terverifikasi. Data privat sedang disiapkan.':'Data belum dapat dibuka. Periksa koneksi dan coba lagi.');importer();}}
@@ -186,6 +188,8 @@ window.ForecastNoticeAPI={
 // Jumlah akhirnya mengikuti Daily Report bila sudah terisi; jam transfer mengikuti catatan web.
 const tfCol=collection(db,'forecastTransfer');
 const tfClean=t=>{const items={};for(const [k,v] of Object.entries(t.items||{})){const q=Math.round(+v);if(/^\d{1,2}$/.test(k)&&q>0&&q<=500)items[k]=q;}return {date:String(t.date).slice(0,10),time:String(t.time).slice(0,5),from:String(t.from).slice(0,40),to:String(t.to).slice(0,40),items,note:String(t.note||'').trim().slice(0,200)};};
+// Pesanan CS (owner 2026-12-01): dibaca penyusun rencana untuk ditambahkan ke rekap pesanan.
+window.ForecastCsAPI={listen(fromDate,cb){return onSnapshot(query(collection(db,'csOrders'),where('date','>=',fromDate)),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),()=>cb(null));}};
 window.ForecastTransferAPI={
  uid:()=>auth.currentUser?.uid||null,
  canWrite:()=>window.ForecastRolePolicy.planner(window.ForecastAuth?.role),

@@ -1,0 +1,27 @@
+// Pesanan CS -> Forecast (owner 2026-12-01). Pesanan yang dicatat CS di POS (cs.html, koleksi csOrders)
+// ditambahkan ke rekap pesanan (pcs-orders) untuk 12 produk inti: per outlet & tanggal ambil, atau ke
+// pesanan pabrik bila outlet = 'pabrik'. Pesanan berstatus 'batal' tidak dihitung. Rekap sheet PESANAN
+// tetap dipakai; pesanan CS DITAMBAHKAN di atasnya (jangan dicatat dua kali di sheet dan di POS).
+window.ForecastCsOrders=(()=>{
+ const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
+ const addD=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
+ let list=[],version=0,stop=null,memo=null,err=false;
+ function start(){
+  if(stop||!window.ForecastCsAPI||!window.ForecastAuth)return;
+  if(!window.ForecastRolePolicy?.planner?.(window.ForecastAuth.role))return;
+  stop=window.ForecastCsAPI.listen(addD(today(),-60),l=>{if(!l){err=true;return;}err=false;list=l.filter(o=>o&&o.status!=='batal'&&Array.isArray(o.items));version++;memo=null;window.dispatchEvent(new Event('forecast-cs-orders'));});
+ }
+ const timer=setInterval(()=>{start();if(stop)clearInterval(timer);},2000);
+ // Jumlah per tanggal|outlet -> qty[12] untuk produk inti.
+ function sums(){const m=new Map();for(const o of list)for(const it of o.items){const p=Number(it.p);if(!(p>=0&&p<12))continue;const k=o.date+'|'+o.outlet,a=m.get(k)||Array(12).fill(0);a[p]+=Math.max(0,Math.round(Number(it.q)||0));m.set(k,a);}return m;}
+ const add=(e,a)=>{const qty=(e.qty||Array(12).fill(0)).map((v,p)=>(Number.isInteger(v)?v:(e.knownQty?.[p]||0))+a[p]);return {...e,qty,knownQty:e.knownQty?e.knownQty.map((v,p)=>(v||0)+a[p]):undefined,cs:a};};
+ function merge(orders){
+  if(!orders||!list.length)return orders;if(memo&&memo.src===orders&&memo.v===version)return memo.out;
+  const S=sums(),days=(orders.days||[]).slice(),fac=(orders.factoryDays||[]).slice(),cov=new Set(orders.coveredDates||[]);
+  for(const [k,a] of S){const [date,id]=k.split('|');cov.add(date);
+   if(id==='pabrik'){const i=fac.findIndex(r=>r.date===date);if(i>=0)fac[i]=add(fac[i],a);else fac.push({date,qty:a.slice(),cs:a});continue;}
+   const i=days.findIndex(r=>r.date===date&&r.id===id);if(i>=0)days[i]=add(days[i],a);else days.push({date,id,qty:a.slice(),cs:a});}
+  const out={...orders,days,factoryDays:fac,coveredDates:[...cov].sort(),csVersion:version};memo={src:orders,v:version,out};return out;
+ }
+ return {merge,start,list:()=>list,get version(){return version},get error(){return err}};
+})();

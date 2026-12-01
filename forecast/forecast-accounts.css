@@ -96,3 +96,8 @@
 .fa-chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:8px 0 12px}
 .fa-chars label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#6d7d8d}
 .fa-chars input{padding:7px 9px;border:1px solid #cfd8e0;border-radius:8px;font:inherit;font-size:13px;color:#172b42;background:#fff}
+
+.app-switch{display:flex;gap:4px;padding:4px;background:#edf2f8;border-radius:10px;margin-right:auto;margin-left:24px}
+.app-switch[hidden]{display:none}
+.app-switch a{padding:7px 14px;border-radius:8px;color:#52647d;text-decoration:none;font-size:13px;font-weight:600}
+.app-switch a.on{background:#fff;color:#172b4d;box-shadow:0 1px 3px rgba(23,43,77,.12)}
