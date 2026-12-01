@@ -275,7 +275,7 @@
     ['pengaturan','org','Pengaturan · struktur organisasi'],['pengaturan','jadwal','Pengaturan · sumber jadwal'],['pengaturan','lokasi','Pengaturan · lokasi absen'],['pengaturan','peran','Pengaturan · peran & otoritas']
   ];
   function daftarTautan(){ return TAUTAN_HRD.filter(function(x){ var t=TABS.filter(function(y){ return y.id===x[0]; })[0]; return t && tabTerlihat(t); })
-    .map(function(x){ var t=TABS.filter(function(y){ return y.id===x[0]; })[0]; return { id:x[0]+(x[1]?':'+x[1]:''), label:x[2], pendek:x[2].split(' · ').pop().replace(/^./,function(c){ return c.toUpperCase(); }), grup:t.label }; }); }
+    .map(function(x){ var t=TABS.filter(function(y){ return y.id===x[0]; })[0]; return { id:x[0]+(x[1]?':'+x[1]:''), label:x[2], pendek:x[2].replace(' · semua',''), grup:t.label }; }); }
   // sorot bagian yang dituju begitu muncul di layar (tunggu sampai isi tab selesai dimuat)
   function sorot(sel, n){ n=n||0; var el=document.querySelector(sel); if(!el){ if(n<40) setTimeout(function(){ sorot(sel,n+1); },250); return; }
     if(el.tagName==='DETAILS') el.open=true; el.scrollIntoView({ behavior:'smooth', block:'start' }); el.classList.remove('disorot'); void el.offsetWidth; el.classList.add('disorot'); setTimeout(function(){ el.classList.remove('disorot'); },2600); }
