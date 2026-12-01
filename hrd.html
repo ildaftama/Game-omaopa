@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=21">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=8">
+<link rel="stylesheet" href="hrd-layout.css?v=9">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=184"></script>
-<script type="module" src="core-hrd.js?v=49"></script>
+<script type="module" src="core-hrd.js?v=50"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=4"></script>
 <script>
@@ -1763,12 +1763,33 @@
       this.disabled=false; busy=false; };
     loadPayroll();
   }
+  // bilah progres bergaya web Forecast: persen, bilah berkilau, langkah dengan centang
+  function bilahProgres(judul, langkah){
+    var el=document.createElement('div'); el.className='card ld-card';
+    el.innerHTML='<div class="ld-head"><b>'+esc(judul)+'</b><strong>0%</strong></div><div class="ld-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>'
+      +'<div class="ld-meta"><span></span><span>Mohon tunggu</span></div><ul class="ld-steps">'+langkah.map(function(t){ return '<li><i></i>'+esc(t)+'</li>'; }).join('')+'</ul>';
+    var bar=el.querySelector('.ld-bar'), fill=bar.querySelector('i'), pct=el.querySelector('.ld-head strong'), meta=el.querySelector('.ld-meta span'), li=el.querySelectorAll('.ld-steps li');
+    return { el:el,
+      set:function(v, teks){ v=Math.max(0,Math.min(100,Math.round(v))); fill.style.transform='scaleX('+(v/100)+')'; pct.textContent=v+'%'; bar.setAttribute('aria-valuenow',v); if(teks!=null) meta.textContent=teks; },
+      langkah:function(n){ li.forEach(function(x,i){ x.className=i<n?'done':i===n?'on':''; }); },
+      selesai:function(teks){ this.langkah(li.length); this.set(100, teks); el.classList.add('ok'); el.querySelector('.ld-meta span:last-child').textContent='Selesai'; },
+      gagal:function(teks){ el.classList.add('bad'); meta.textContent=teks; el.querySelector('.ld-meta span:last-child').textContent='Gagal'; } };
+  }
   async function generatePayroll(){
     var p=state.pyPeriode, btn=document.getElementById('pyGen'); if(busy) return;
-    busy=true; if(btn){ btn.disabled=true; btn.textContent='Menghitung…'; }
-    toast('Menghitung kehadiran dan lembur '+periodeLabel(p)+'…');
-    try{ var r=await O.generatePayrollDraft(p); toast('Draft siap: '+r.ok+' karyawan'+(r.skip?(', '+r.skip+' dilewati'):'')+'.'); await loadPayroll(); }
-    catch(e){ toast(errMsg(e,'Gagal menghitung.'),true); }
+    busy=true; if(btn){ btn.disabled=true; btn.innerHTML='<span class="ld-dot"></span>Menghitung'; }
+    var old=document.querySelector('.ld-card'); if(old) old.remove();
+    var pb=bilahProgres('Menghitung gaji '+periodeLabel(p), ['Mengambil data karyawan','Menghitung kehadiran, alpha & lembur','Menyimpan draft slip','Menampilkan hasil']);
+    var kp=document.getElementById('pyKpis'); if(kp) kp.parentNode.insertBefore(pb.el, kp);
+    pb.langkah(0); pb.set(2,'Menghubungkan ke server');
+    try{
+      var r=await O.generatePayrollDraft(p, function(n, total, nama){ if(!total) return; pb.langkah(n>=total?2:1); pb.set(5+n/total*85, n+' dari '+total+' karyawan'+(nama?' · '+nama:'')); });
+      pb.langkah(3); pb.set(94,'Memuat tabel payroll');
+      await loadPayroll();
+      pb.selesai('Draft siap: '+r.ok+' karyawan'+(r.skip?', '+r.skip+' dilewati':''));
+      setTimeout(function(){ pb.el.classList.add('ld-hilang'); setTimeout(function(){ pb.el.remove(); },400); },2600);
+    }
+    catch(e){ pb.gagal(errMsg(e,'Gagal menghitung.')); toast(errMsg(e,'Gagal menghitung.'),true); }
     if(btn){ btn.disabled=false; btn.textContent='Hitung draft'; } busy=false;
   }
   async function loadPayroll(){

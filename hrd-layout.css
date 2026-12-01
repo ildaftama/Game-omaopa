@@ -211,3 +211,30 @@
 .gr-kpi i{display:block;width:100%;max-width:26px;border-radius:6px 6px 2px 2px;background:var(--accent-2)}
 .gr-kpi i.ok{background:var(--ok)}.gr-kpi i.bad{background:var(--bad)}
 .gr-kpi b{font-size:12px}.gr-kpi small{font-size:10.5px;color:var(--sub-2)}
+
+/* v9: bilah progres (gaya web Forecast) */
+.ld-card{padding:18px 20px!important;margin-bottom:14px;transition:opacity .35s,transform .35s}
+.ld-card.ld-hilang{opacity:0;transform:translateY(-6px)}
+.ld-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:9px}
+.ld-head b{font-size:14px;color:#172b42}
+.ld-head strong{font-size:18px;color:#1f6f8b;font-variant-numeric:tabular-nums}
+.ld-bar{position:relative;height:10px;overflow:hidden;border-radius:6px;background:#e7edf2}
+.ld-bar i{position:absolute;inset:0;display:block;overflow:hidden;border-radius:6px;background:linear-gradient(90deg,#1f6f8b,#35a0a8);transform:scaleX(0);transform-origin:left;transition:transform .32s ease-out}
+.ld-bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 25%,rgba(255,255,255,.5) 50%,transparent 75%);transform:translateX(-100%);animation:ldShine 1.5s linear infinite}
+.ld-meta{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:12px;color:#6d7d8d}
+.ld-meta span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ld-meta span:last-child{font-weight:600;white-space:nowrap}
+.ld-steps{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.ld-steps li{display:flex;align-items:center;gap:9px;font-size:13px;color:#9aa8b5;transition:color .2s}
+.ld-steps i{position:relative;flex:none;width:16px;height:16px;box-sizing:border-box;border:2px solid #d5dee5;border-radius:50%}
+.ld-steps li.on{color:#172b42;font-weight:700}
+.ld-steps li.on i{border-color:#d5e8ec;border-top-color:#1f6f8b;animation:ldSpin .8s linear infinite}
+.ld-steps li.done{color:#47705c}
+.ld-steps li.done i{border-color:#2f9e6a;background:#2f9e6a}
+.ld-steps li.done i::after{content:"";position:absolute;left:3.5px;top:.5px;width:3px;height:7px;border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(42deg)}
+.ld-card.ok .ld-bar i{background:linear-gradient(90deg,#2f9e6a,#4cbf8a)}.ld-card.ok .ld-bar i::after{animation:none;opacity:0}
+.ld-card.ok .ld-meta span:last-child{color:#2f9e6a}
+.ld-card.bad .ld-bar i{background:#d4574a}.ld-card.bad .ld-bar i::after{animation:none}.ld-card.bad .ld-meta{color:#a8352a}
+.ld-dot{display:inline-block;width:12px;height:12px;margin-right:7px;border:2px solid rgba(31,111,139,.2);border-top-color:#1f6f8b;border-radius:50%;animation:ldSpin .8s linear infinite;vertical-align:-1px}
+@keyframes ldShine{to{transform:translateX(100%)}}@keyframes ldSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ld-bar i{transition:none}.ld-bar i::after,.ld-steps li.on i,.ld-dot{animation:none}}

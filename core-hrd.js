@@ -1341,19 +1341,21 @@ function computePayrollTotal(p){
   return (Number(p.gajiPokok)||0) + (Number(p.lemburNominal)||0) + (Number(p.bonus)||0) + tambahan - (Number(p.potonganAbsen)||0) - potongan;
 }
 
-async function generatePayrollDraft(periode){
+async function generatePayrollDraft(periode, onProgress){
   if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
   const range=periodeRange(periode); if(!range) throw {message:'Format periode harus YYYY-MM, misal 2026-11.'};
-  const fromStr=range.start.toISOString().slice(0,10), toStr=range.end.toISOString().slice(0,10);
+  const fromStr=periode+'-01', toStr=periode+'-'+String(range.end.getDate()).padStart(2,'0');
   const cfg=await getPayrollConfig();
   const kwSnap=await getDocs(query(collection(db,'karyawan'), where('approvalStatus','==','approved')));
-  let ok=0, skip=0;
-  for(const d of kwSnap.docs){
+  let ok=0, skip=0, selesai=0; const total=kwSnap.docs.length;
+  const lapor=(nama)=>{ selesai++; if(onProgress) try{ onProgress(selesai, total, nama||''); }catch(e){} };
+  if(onProgress) try{ onProgress(0, total, ''); }catch(e){}
+  const satu=async function(d){
     const uid=d.id; const kw=d.data()||{};
-    if(kw.active===false){ skip++; continue; }
+    if(kw.active===false){ skip++; return; }
     const id=uid+'_'+periode;
     let existing=null; try{ const eSnap=await getDoc(doc(db,'payroll',id)); existing = eSnap.exists() ? eSnap.data() : null; }catch(e){}
-    if(existing && existing.status==='final'){ skip++; continue; } // udah final, jangan ditimpa
+    if(existing && existing.status==='final'){ skip++; return; } // udah final, jangan ditimpa
 
     let hr={}; try{ const hSnap=await getDoc(doc(db,'karyawanHR',uid)); if(hSnap.exists()) hr=hSnap.data(); }catch(e){}
 
@@ -1366,7 +1368,7 @@ async function generatePayrollDraft(periode){
       const aSnap=await getDocs(query(collection(db,'attendance'), where('karyawanUid','==',uid), where('type','==','masuk'), where('createdAt','>=',range.start), where('createdAt','<=',range.end)));
       const days=new Set();
       aSnap.forEach(function(ad){ const x=ad.data(); if(x.mode==='backup' && x.backupStatus!=='disetujui') return;   // absen backup baru dihitung setelah di-ACC atasan
-        const t=(x.createdAt && x.createdAt.toDate) ? x.createdAt.toDate() : null; if(t) days.add(t.toISOString().slice(0,10)); });
+        const t=(x.createdAt && x.createdAt.toDate) ? x.createdAt.toDate() : null; if(t) days.add(t.getFullYear()+'-'+(t.getMonth()+1)+'-'+t.getDate()); });
       hariHadir=days.size;
     }catch(e){}
     const hariAlpha=Math.max(0, hariKerja-hariHadir);
@@ -1394,7 +1396,9 @@ async function generatePayrollDraft(periode){
     payload.totalGaji = computePayrollTotal(payload);
     if(!existing) payload.createdAt=serverTimestamp();
     try{ await setDoc(doc(db,'payroll',id), payload, {merge:true}); ok++; }catch(e){ skip++; }
-  }
+  };
+  const antre=kwSnap.docs.slice();
+  await Promise.all(Array.from({ length:Math.min(6, antre.length) }, async function(){ while(antre.length){ const d=antre.shift(); try{ await satu(d); }catch(e){ skip++; } lapor((d.data()||{}).namaLengkap); } }));
   return { ok:ok, skip:skip };
 }
 
