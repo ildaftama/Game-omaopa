@@ -738,19 +738,21 @@ async function hitungDisiplin(anggota, dari, sampai) {
     .forEach((v) => { const t = v.createdAt.toDate(), k = v.karyawanUid + '_' + tanggalJkt(t); if (!masuk[k]) masuk[k] = { jam: jamJkt(t), backup: v.mode === 'backup' ? (v.backupStatus || 'menunggu') : '' }; });
   const per = {};
   anggota.forEach((a) => { per[a.uid] = { uid: a.uid, terjadwal: 0, hadir: 0, telat: 0, telatMenit: 0, tidak: 0, libur: 0, cutiHari: 0, tanpaJadwal: 0, lemburMenit: 0, lemburN: 0,
-    telatList: [], tidakList: [], cutiList: [], kecList: [], sp: [], spSemua: [], denda: [], dendaTotal: 0, kpi: null, kpiRiwayat: [], mulaiAbsen: mulaiPakai[a.uid] || '', belumDihitung: 0, dikecualikan: 0 }; });
-  const adaJadwal = new Set();
+    telatList: [], tidakList: [], cutiList: [], kecList: [], hadirList: [], sp: [], spSemua: [], denda: [], dendaTotal: 0, kpi: null, kpiRiwayat: [], mulaiAbsen: mulaiPakai[a.uid] || '', belumDihitung: 0, dikecualikan: 0 }; });
+  const adaJadwal = new Set(), harian = {};
+  const hr1 = (t) => (harian[t] = harian[t] || { tgl: t, hadir: 0, telat: 0, alpha: 0, cuti: 0, libur: 0, kec: 0, belumWeb: 0 });
   js.forEach((x) => { const v = x.data(), o = per[v.karyawanUid]; if (!o) return; const tgl = v.tanggal; adaJadwal.add(v.karyawanUid + '_' + tgl);
-    if (v.libur === true) { if (v.cuti && v.cuti.label) { o.cutiHari++; o.cutiList.push({ tgl, label: v.cuti.label }); } else o.libur++; return; }
+    if (v.libur === true) { if (v.cuti && v.cuti.label) { o.cutiHari++; o.cutiList.push({ tgl, label: v.cuti.label }); if (tgl <= hariIni) hr1(tgl).cuti++; } else { o.libur++; if (tgl <= hariIni) hr1(tgl).libur++; } return; }
     if (tgl > hariIni) return;
     const kc = kec.find((p) => p.tanggal === tgl && cocokPengecualian(p, info[v.karyawanUid]));
-    if (kc) { o.dikecualikan++; o.kecList.push({ tgl, alasan: kc.alasan || '' }); return; }   // dikecualikan HRD → tidak dinilai
-    if (!o.mulaiAbsen || tgl < o.mulaiAbsen) { o.belumDihitung++; return; }   // belum memakai absen web → belum dinilai
+    if (kc) { o.dikecualikan++; o.kecList.push({ tgl, alasan: kc.alasan || '' }); hr1(tgl).kec++; return; }   // dikecualikan HRD → tidak dinilai
+    if (!o.mulaiAbsen || tgl < o.mulaiAbsen) { o.belumDihitung++; hr1(tgl).belumWeb++; return; }   // belum memakai absen web → belum dinilai
     const mm = menitDari(v.jamMulai), a = masuk[v.karyawanUid + '_' + tgl];
-    if (a) { o.terjadwal++; o.hadir++;
-      if (mm != null && a.backup !== 'menunggu') { let tl = menitDari(a.jam) - mm; if (tl < -720) tl += 1440; if (tl > 0) { o.telat++; o.telatMenit += tl; o.telatList.push({ tgl, jam: a.jam, mulai: v.jamMulai, m: tl }); } }
+    if (a) { o.terjadwal++; o.hadir++; o.hadirList.push(tgl); let tlt = false;
+      if (mm != null && a.backup !== 'menunggu') { let tl = menitDari(a.jam) - mm; if (tl < -720) tl += 1440; if (tl > 0) { tlt = true; o.telat++; o.telatMenit += tl; o.telatList.push({ tgl, jam: a.jam, mulai: v.jamMulai, m: tl }); } }
+      if (tlt) hr1(tgl).telat++; else hr1(tgl).hadir++;
       return; }
-    if (tgl < hariIni || (mm != null && nowMin > mm + 15)) { o.terjadwal++; o.tidak++; o.tidakList.push({ tgl, mulai: v.jamMulai || '' }); } });
+    if (tgl < hariIni || (mm != null && nowMin > mm + 15)) { o.terjadwal++; o.tidak++; o.tidakList.push({ tgl, mulai: v.jamMulai || '' }); hr1(tgl).alpha++; } });
   Object.keys(masuk).forEach((k) => { if (!adaJadwal.has(k)) { const u = k.slice(0, k.lastIndexOf('_')); if (per[u]) per[u].tanpaJadwal++; } });
   cs.forEach((x) => { const v = x.data(), o = per[v.karyawanUid]; if (!o) return; const a = String(v.tanggalMulai || ''), b = String(v.tanggalSelesai || a);
     if (!a || b < dari || a > sampai) return; if (o.cutiList.length) return;
@@ -767,7 +769,7 @@ async function hitungDisiplin(anggota, dari, sampai) {
     o.kpiRiwayat = kp.slice(0, 6).map((x) => ({ periode: x.periode, skor: Number(x.skor) || 0 }));
     o.hr = h;
     ['telatList', 'tidakList', 'cutiList', 'kecList'].forEach((k) => o[k].sort((p, q) => p.tgl.localeCompare(q.tgl))); });
-  return { per, hariIni, pengecualian: kec };
+  return { per, hariIni, pengecualian: kec, harian: Object.keys(harian).sort().map((t) => harian[t]) };
 }
 exports.performaTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {};
@@ -775,11 +777,23 @@ exports.performaTim = onCall(async (req) => {
   const [th, bl] = bulan.split('-').map(Number), akhirBulan = new Date(Date.UTC(th, bl, 0)).toISOString().slice(0, 10), dari = bulan + '-01';
   const { lingkup, anggota } = await timDari(uid);
   if (lingkup.kosong) return { atasan: false };
-  const { per } = await hitungDisiplin(anggota, dari, akhirBulan);
+  const { per, harian } = await hitungDisiplin(anggota, dari, akhirBulan);
   const performa = anggota.map((a) => { const o = Object.assign({}, per[a.uid]); delete o.hr; delete o.spSemua; return o; });
-  return { atasan: true, lingkup, bulan, hariIni, anggota: anggota.map((a) => ({ uid: a.uid, nama: a.nama, outlet: a.outlet, divisi: a.divisi, subDivisi: a.subDivisi, posisi: a.posisi, strukturalLevel: a.strukturalLevel, peran: a.peran })), performa };
+  return { atasan: true, lingkup, bulan, hariIni, harian, anggota: anggota.map((a) => ({ uid: a.uid, nama: a.nama, outlet: a.outlet, divisi: a.divisi, subDivisi: a.subDivisi, posisi: a.posisi, strukturalLevel: a.strukturalLevel, peran: a.peran })), performa };
 });
 
+// tren kehadiran harian seluruh karyawan aktif (HRD › Ringkasan)
+exports.trenKehadiran = onCall(async (req) => {
+  await pastikanIzin(req, 'lihatAbsensi'); const n = Math.max(7, Math.min(31, Math.round(Number((req.data || {}).hari) || 14)));
+  const hariIni = tanggalJkt(new Date()), dari = tanggalJkt(new Date(Date.now() - (n - 1) * 864e5));
+  const [snapK, snapH] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').select('divisi', 'strukturalLevel').get()]);
+  const hrMap = {}; snapH.forEach((x) => { hrMap[x.id] = x.data(); });
+  const anggota = []; snapK.forEach((x) => { const v = x.data(), h = hrMap[x.id] || {}; if (v.active === false || v.isDummy) return; anggota.push({ uid: x.id, outlet: v.outlet || '', divisi: h.divisi || v.divisi || '' }); });
+  const { harian } = await hitungDisiplin(anggota, dari, hariIni);
+  const peta = {}; harian.forEach((h) => { peta[h.tgl] = h; });
+  const hasil = []; for (let i = 0; i < n; i++) { const t = tanggalJkt(new Date(Date.now() - (n - 1 - i) * 864e5)); hasil.push(peta[t] || { tgl: t, hadir: 0, telat: 0, alpha: 0, cuti: 0, libur: 0, kec: 0, belumWeb: 0 }); }
+  return { hariIni, harian: hasil };
+});
 // ---- log harian: HRD mengecualikan tanggal (semua / outlet / divisi / satu orang) beserta alasannya
 async function namaPengguna(uid) { const k = await db.doc('karyawan/' + uid).get(); return (k.exists && k.get('namaLengkap')) || 'HRD'; }
 exports.pengecualianDaftar = onCall(async (req) => {

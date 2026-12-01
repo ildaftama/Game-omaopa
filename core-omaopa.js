@@ -32,6 +32,9 @@ const firebaseConfig = {
 // Halaman bisa minta sesi login terpisah dengan menulis window.OMAOPA_AUTH_SCOPE='nama' SEBELUM memuat file ini
 // (dipakai hrd.html & tim.html supaya sesi HRIS tidak bentrok dengan sesi forecast/member di domain yang sama).
 const AUTH_SCOPE = (typeof window!=='undefined' && window.OMAOPA_AUTH_SCOPE) ? String(window.OMAOPA_AUTH_SCOPE) : '';
+// HRIS (/hrd, /tim) berdiri sendiri: jendela web member (login member, tukar poin, kartu member, profil, check-in, papan skor)
+// tidak dipasang otomatis. Fungsinya tetap ada dan baru dipasang bila benar-benar dibuka.
+const PASANG_UI_MEMBER = AUTH_SCOPE !== 'hris';
 const app  = AUTH_SCOPE ? initializeApp(firebaseConfig, AUTH_SCOPE) : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 let authSettled = false;
@@ -370,7 +373,7 @@ bk.innerHTML = `<div class="oo-card" style="position:relative">
   <div id="ooBody"></div>
 </div>`;
 function mount(){ if(!document.body.contains(bk)) document.body.appendChild(bk); }
-if(document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
+if(!PASANG_UI_MEMBER){} else if(document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
 
 let tab='masuk';
 function openLogin(){ mount(); renderOverlay(); bk.classList.add('show'); }
@@ -1098,7 +1101,7 @@ rwBk.innerHTML = `<div class="oo-card" style="position:relative">
   <div id="rwBody"></div>
 </div>`;
 function mountRw(){ if(!document.body.contains(rwBk)) document.body.appendChild(rwBk); }
-if(document.body) mountRw(); else document.addEventListener('DOMContentLoaded', mountRw);
+if(!PASANG_UI_MEMBER){} else if(document.body) mountRw(); else document.addEventListener('DOMContentLoaded', mountRw);
 let rwTab='katalog', rwBanner='';
 function openRewards(){ mountRw(); rwTab='katalog'; rwBanner=''; renderRewards(); rwBk.classList.add('show'); refreshStock(); }
 function openVouchers(){ mountRw(); rwTab='voucher'; rwBanner=''; renderRewards(); rwBk.classList.add('show'); }
@@ -1201,7 +1204,7 @@ mcBk.innerHTML = `<div class="oo-card" style="position:relative;text-align:cente
   <button class="oo-out" id="mcOut" style="margin-top:12px">Keluar akun</button>
 </div>`;
 function mountMc(){ if(!document.body.contains(mcBk)) document.body.appendChild(mcBk); }
-if(document.body) mountMc(); else document.addEventListener('DOMContentLoaded', mountMc);
+if(!PASANG_UI_MEMBER){} else if(document.body) mountMc(); else document.addEventListener('DOMContentLoaded', mountMc);
 mcBk.querySelector('#mcX').onclick = ()=> mcBk.classList.remove('show');
 mcBk.querySelector('#mcOut').onclick = async ()=>{ try{ await doSignOut(); }catch(e){} mcBk.classList.remove('show'); };
 mcBk.addEventListener('click', e=>{ if(e.target===mcBk) mcBk.classList.remove('show'); });
@@ -1248,7 +1251,7 @@ pfBk.innerHTML = `<div class="oo-card" style="position:relative">
   <button class="oo-out" id="pfDel" style="margin-top:8px;color:#a11;border-color:#e5b4b4;font-size:.82rem">Hapus akun</button>
 </div>`;
 function mountPf(){ if(!document.body.contains(pfBk)) document.body.appendChild(pfBk); }
-if(document.body) mountPf(); else document.addEventListener('DOMContentLoaded', mountPf);
+if(!PASANG_UI_MEMBER){} else if(document.body) mountPf(); else document.addEventListener('DOMContentLoaded', mountPf);
 pfBk.querySelector('#pfX').onclick = ()=> pfBk.classList.remove('show');
 pfBk.querySelector('#pfOut').onclick = async ()=>{ try{ await doSignOut(); }catch(e){} pfBk.classList.remove('show'); };
 pfBk.querySelector('#pfCard').onclick = ()=>{ pfBk.classList.remove('show'); openMemberCard(); };
@@ -1330,7 +1333,7 @@ ciBk.innerHTML=`<div class="oo-card" style="position:relative;text-align:center"
   <div class="oo-mini" style="margin-top:8px">Login & klaim tiap hari. Lewat sehari, streak mulai dari awal ya 😊</div>
 </div>`;
 function mountCi(){ if(!document.body.contains(ciBk)) document.body.appendChild(ciBk); }
-if(document.body) mountCi(); else document.addEventListener('DOMContentLoaded', mountCi);
+if(!PASANG_UI_MEMBER){} else if(document.body) mountCi(); else document.addEventListener('DOMContentLoaded', mountCi);
 ciBk.querySelector('#ciX').onclick=()=>ciBk.classList.remove('show');
 ciBk.addEventListener('click',e=>{ if(e.target===ciBk) ciBk.classList.remove('show'); });
 function renderCheckin(){
@@ -1360,7 +1363,7 @@ function makeListOverlay(){
   const bk=document.createElement('div'); bk.className='oo-bk';
   bk.innerHTML=`<div class="oo-card" style="position:relative"><button class="oo-x">×</button><div class="oo-h"></div><div class="lb-body"></div></div>`;
   function mount(){ if(!document.body.contains(bk)) document.body.appendChild(bk); }
-  if(document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
+  if(!PASANG_UI_MEMBER){} else if(document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
   bk.querySelector('.oo-x').onclick=()=>bk.classList.remove('show');
   bk.addEventListener('click',e=>{ if(e.target===bk) bk.classList.remove('show'); });
   return { bk, mount, head:bk.querySelector('.oo-h'), body:bk.querySelector('.lb-body') };
