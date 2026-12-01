@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=13">
+<link rel="stylesheet" href="hrd-layout.css?v=17">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=52"></script>
+<script type="module" src="core-hrd.js?v=53"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=4"></script>
@@ -599,6 +599,7 @@
     { id:'alamat',  label:'Alamat',                  kelompok:'Data diri',    cek:function(k,h){ return !!h.alamat; } },
     { id:'ktp',     label:'NIK KTP',                 kelompok:'Data diri',    cek:function(k,h){ return /^\d{16}$/.test(String(h.noKtp||'').replace(/\D/g,'')); } },
     { id:'darurat', label:'Kontak darurat',          kelompok:'Data diri',    cek:function(k,h){ return !!(h.kontakDaruratNama&&h.kontakDaruratHp); } },
+    { id:'jk',      label:'Jenis kelamin',           kelompok:'Data diri',    cek:function(k,h){ return h.jenisKelamin==='P'||h.jenisKelamin==='L'; } },
     { id:'bpjs',    label:'BPJS Ketenagakerjaan',    kelompok:'Kepegawaian',  cek:function(k,h){ return !!h.bpjsTk; } },
     { id:'privy',   label:'PrivyID',                 kelompok:'Kepegawaian',  cek:function(k,h){ return !!h.privyId; } },
     { id:'kontrak', label:'Kontrak tercatat',        kelompok:'Kepegawaian',  cek:function(k,h){ return /tetap/i.test(h.kontrakJenis||'') || !!h.kontrakSelesai; } }
@@ -691,18 +692,22 @@
     ['naik','Siap naik level','ok'], ['kpi','KPI ≥ 85 tiga bulan berturut-turut','info'], ['nilai','Waktunya dinilai','warn'], ['rekom','Menunggu rekomendasi SPV','warn'],
     ['gate','Tertahan Gate System (SP aktif / alpha)','warn'], ['extended','Extended / Remedi','warn'], ['turun','Turun level / tidak lolos','bad'], ['monitoring','Batas monitoring Staff','warn'], ['belum','Level belum diisi','']
   ];
+  function grNama(x,l){ return (x&&x.levelNama&&x.levelNama[l-1])||GR_LV[l]; }
+  function grJalur(x){ var I=state.grData&&state.grData.info; return x&&I?I[x.jalur]:null; }
+  function grSyarat(x,l){ var J=grJalur(x); if(!J) return GR_SYARAT[l]; var lv=J.level[l-1]||{}; return (lv.keterangan||J.syarat[l-1])+(lv.output?' Output: '+lv.output:''); }
   function grGrupOf(x){ var k=x.evaluasi.kode; if(k==='remedi') return 'extended'; if(k==='gagal') return 'turun'; return k; }
-  function grPill(x){ var g=x.grading; if(!g||!g.level) return '<span class="pill neutral">Belum diisi</span>'; var st=g.status&&g.status!=='normal'?' · '+(GR_STATUS[g.level][g.status]||g.status):''; return '<span class="gr-pill l'+g.level+'">'+GR_LV[g.level]+esc(st)+'</span>'; }
-  async function grMuat(paksa){ if(!state.grData||paksa){ state.grData=await O.gradingSemua(); terapkanAturanGrading(state.grData.aturan, state.grData.syarat); } return state.grData; }
+  function grPill(x){ var g=x.grading; if(!g||!g.level) return '<span class="pill neutral">Belum diisi</span>'; var st=g.status&&g.status!=='normal'?' · '+(GR_STATUS[g.level][g.status]||g.status):''; return '<span class="gr-pill l'+g.level+'">'+esc(grNama(x,g.level))+esc(st)+'</span>'; }
+  async function grMuat(paksa){ if(!state.grData||paksa){ state.grData=await O.gradingSemua(); } return state.grData; }
   async function renderGrading(body,act){
-    act.innerHTML='<button class="btn" id="grExp">'+ico('down')+'Unduh daftar</button>';
+    act.innerHTML='<button class="btn quiet" id="grAtur">'+ico('gear')+'Aturan per divisi</button><button class="btn" id="grExp">'+ico('down')+'Unduh daftar</button>';
+    document.getElementById('grAtur').onclick=function(){ goTab('pengaturan'); setTimeout(function(){ var dt=document.querySelector('details[data-disc="grade"]'); if(dt){ dt.open=true; dt.scrollIntoView({ behavior:'smooth', block:'start' }); } },300); };
     var ld=state.grData?null:HrisLoader.tunggu(body,{ judul:'Menyiapkan grading karyawan', langkah:['Mengambil data karyawan','Menghitung kehadiran 90 hari','Menilai aturan grading'], perkiraan:4500 });
     var r; try{ r=await grMuat(); }catch(e){ if(ld) ld.gagal(errMsg(e)); else body.innerHTML=empty('x','Grading belum bisa dimuat',errMsg(e)); return; }
     if(state.tab!=='grading') return; if(ld) await ld.selesai(); if(state.tab!=='grading') return;
     var L=r.daftar, per={1:[],2:[],3:[],4:[]}, belum=[]; L.forEach(function(x){ var g=x.grading; if(g&&g.level) per[g.level].push(x); else belum.push(x); });
     body.innerHTML='<div class="kpis gr-kpis">'+[1,2,3,4].map(function(l){ return kpi({label:GR_LV[l], value:per[l].length, note:l===1?'masa adaptasi':l===2?'mandiri dasar':l===3?'stabil':'leader tanpa jabatan'}); }).join('')+kpi({label:'Belum diisi', value:belum.length, note:'dari '+L.length+' karyawan (tanpa manajer & GM)', tone:belum.length?'warn':'ok'})+'</div>'
       +'<div class="grid-2"><div class="card drill-card"><div class="card-head"><div><h3>Perlu tindakan</h3><p>Saran dari aturan grading. Ketuk untuk melihat orangnya.</p></div></div><div id="grAksi"></div></div>'
-      +'<div class="card drill-card"><div class="card-head"><div><h3>Sebaran level</h3><p>Ketuk level untuk melihat per kelompok, lalu orangnya.</p></div></div><div id="grSebar"></div></div></div>';
+      +'<div class="card drill-card"><div class="card-head"><div><h3>Sebaran level</h3><p>Ketuk level untuk melihat per jalur divisi, lalu orangnya.</p></div></div><div id="grSebar"></div></div></div>';
     // ---- daftar orang (dipakai beberapa tampilan)
     function orangView(title, list, lead, pilih){
       list=list.slice().sort(function(a,b){ return String(a.nama).localeCompare(String(b.nama)); });
@@ -726,15 +731,15 @@
         return '<div class="bars">'+[1,2,3,4].map(function(l){ return '<button type="button" class="bar-row clickable" data-l="'+l+'"><span>'+GR_LV[l]+'</span><div class="bar-track"><i style="width:'+(per[l].length?Math.max(3,Math.round(per[l].length/max*100)):0)+'%"></i></div><b>'+per[l].length+'</b></button>'; }).join('')
           +'<button type="button" class="bar-row clickable" data-l="0"><span>Belum diisi</span><div class="bar-track"><i style="width:'+(belum.length?Math.max(3,Math.round(belum.length/max*100)):0)+'%;background:#c9d1db"></i></div><b>'+belum.length+'</b></button></div>'; },
       bind:function(el,push){ el.querySelectorAll('[data-l]').forEach(function(b){ b.onclick=function(){ var l=+b.getAttribute('data-l'), list=l?per[l]:belum, nm=l?GR_LV[l]:'Belum diisi';
-        var kel={}; list.forEach(function(x){ var k=x.divisi==='Outlet Operations'||x.divisi==='Business Development'?'Outlet & BD':(x.divisi==='Production'||x.divisi==='Logistics'||x.divisi==='Operasional Pabrik')?'Pabrik':(NAMA_DIVISI[x.divisi]||x.divisi||'Tanpa divisi'); (kel[k]=kel[k]||[]).push(x); });
+        var kel={}; list.forEach(function(x){ var J=grJalur(x), k=J?J.nama:'Lainnya'; (kel[k]=kel[k]||[]).push(x); });
         var ks=Object.keys(kel).sort(function(a,b){ return kel[b].length-kel[a].length; });
         if(ks.length<2){ push(orangView(nm, list, '', !l)); return; }
         push({ title:nm, html:function(){ return '<p class="drill-lead"><b>'+list.length+' karyawan</b> · '+nm+'</p><div class="sum-list">'+ks.map(function(k){ return sumRow(k, kel[k].length, k, '', ''); }).join('')+'</div>'; },
           bind:function(el2,push2){ el2.querySelectorAll('[data-sum]').forEach(function(b2){ b2.onclick=function(){ var k=b2.getAttribute('data-sum'); push2(orangView(nm+' · '+k, kel[k], '', !l)); }; }); } }); }; }); } });
     document.getElementById('grExp').onclick=function(){
-      var lines=[['Nama','Divisi','Sub divisi','Outlet','Level','Status','Mulai level','Saran','Nilai terakhir','Periode','KPI terakhir'].map(csvCell).join(',')];
+      var lines=[['Nama','Divisi','Sub divisi','Outlet','Jalur grading','Level','Status','Mulai level','Saran','Nilai terakhir','Periode','KPI terakhir'].map(csvCell).join(',')];
       L.forEach(function(x){ var g=x.grading||{}, p=(g.penilaian||[])[0]||{}, k=(x.kpi||[])[0]||{};
-        lines.push([x.nama,x.divisi,x.subDivisi,x.outlet,g.level?GR_LV[g.level]:'',g.level?(GR_STATUS[g.level][g.status]||g.status||''):'',g.mulai||'',x.evaluasi.teks,p.nilai!=null?p.nilai:'',p.periode||'',k.skor!=null?k.skor:''].map(csvCell).join(',')); });
+        lines.push([x.nama,x.divisi,x.subDivisi,x.outlet,(grJalur(x)||{}).nama||'',g.level?grNama(x,g.level):'',g.level?(GR_STATUS[g.level][g.status]||g.status||''):'',g.mulai||'',x.evaluasi.teks,p.nilai!=null?p.nilai:'',p.periode||'',k.skor!=null?k.skor:''].map(csvCell).join(',')); });
       downloadCSV(lines,'grading-karyawan.csv'); };
   }
   function grStatusOpsi(level, pilih){ return Object.keys(GR_STATUS[level]).map(function(s){ return '<option value="'+s+'"'+(s===pilih?' selected':'')+'>'+GR_STATUS[level][s]+'</option>'; }).join(''); }
@@ -742,11 +747,11 @@
   function bukaAturLevel(uids, x, onDone){
     var g=(x&&x.grading)||{}, lv=g.level||1;
     var d=openDialog({ title:uids.length>1?'Isi level '+uids.length+' karyawan':'Atur level '+(x?x.nama:''), sub:'Level grading: Trainee → Junior → Staff → Senior.',
-      body:'<div class="field-row"><div><label>Level</label><select id="glLv">'+[1,2,3,4].map(function(l){ return '<option value="'+l+'"'+(l===lv?' selected':'')+'>'+l+' · '+GR_LV[l]+'</option>'; }).join('')+'</select></div><div><label>Status</label><select id="glSt">'+grStatusOpsi(lv,g.status||'normal')+'</select></div></div>'
+      body:'<div class="field-row"><div><label>Level</label><select id="glLv">'+[1,2,3,4].map(function(l){ return '<option value="'+l+'"'+(l===lv?' selected':'')+'>'+l+' · '+esc(grNama(x,l))+'</option>'; }).join('')+'</select></div><div><label>Status</label><select id="glSt">'+grStatusOpsi(lv,g.status||'normal')+'</select></div></div>'
         +'<label>Mulai di level ini sejak</label><input type="date" id="glMulai" value="'+esc(g.mulai||ymdHari(0))+'"><div class="hint" id="glSyarat"></div>'
         +'<label>Catatan</label><textarea id="glCat" rows="2" maxlength="300" placeholder="mis. Naik dari Junior setelah evaluasi November">'+esc(g.catatan||'')+'</textarea><div class="hint" id="glErr" style="color:var(--bad)"></div>',
       foot:'<button class="btn quiet" data-batal>Batal</button><button class="btn primary" id="glOk">Simpan level</button>' });
-    function syarat(){ var l=+d.q('#glLv').value; d.q('#glSyarat').textContent='Syarat naik dari '+GR_LV[l]+': '+GR_SYARAT[l]; }
+    function syarat(){ var l=+d.q('#glLv').value; d.q('#glSyarat').textContent=x?('Syarat naik dari '+grNama(x,l)+': '+grSyarat(x,l)):'Syarat naik mengikuti jalur divisi masing-masing karyawan.'; }
     d.q('#glLv').onchange=function(){ d.q('#glSt').innerHTML=grStatusOpsi(+this.value,'normal'); syarat(); }; syarat();
     d.q('[data-batal]').onclick=d.close;
     d.q('#glOk').onclick=async function(){ var b=this; b.disabled=true; b.textContent='Menyimpan…';
@@ -758,15 +763,15 @@
   function bukaGrading(x, onChange){
     var g=x.grading||{}, ev=x.evaluasi, lv=g.level||0;
     var pn=(g.penilaian||[]), kp=x.kpi||[], fmtBln=function(p){ var a=String(p||'').split('-'); return (JS_BLN[+a[1]-1]||'')+' '+a[0]; };
-    var html='<div class="gr-head">'+grPill(x)+(lv?'<span>sejak '+esc(fmtTgl(g.mulai))+' · '+String(ev.lama).replace('.',',')+' bulan</span>':'')+'</div>'
+    var html='<div class="gr-head">'+grPill(x)+(grJalur(x)?'<span class="pill neutral">Jalur: '+esc(grJalur(x).nama)+'</span>':'')+(lv?'<span>sejak '+esc(fmtTgl(g.mulai))+' · '+String(ev.lama).replace('.',',')+' bulan</span>':'')+'</div>'
       +(lv?'<div class="gr-saran t-'+(ev.tone||'n')+'"><b>'+esc(ev.teks)+'</b>'+(ev.gate?'<small>Gate System: '+esc(ev.gateAlasan.join(', '))+'</small>':'<small>Lolos Gate System (tanpa SP aktif & alpha)</small>')+(ev.kpiBagus?'<small>★ KPI ≥ 85 tiga bulan berturut-turut — pertimbangkan penilaian naik level</small>':'')+'</div>'
-        +'<p class="hint" style="margin:8px 0 0">Syarat naik dari '+GR_LV[lv]+': '+esc(GR_SYARAT[lv])+'</p>':'<div class="gr-saran"><b>Level belum diisi</b><small>Isi level awal karyawan ini dulu.</small></div>')
-      +(x.gajiAcuan?'<p class="hint">Gaji acuan '+GR_LV[lv]+': <b>'+fmtRp(x.gajiAcuan)+'</b>'+(x.gajiAcuanBerikut?' · '+GR_LV[lv+1]+': '+fmtRp(x.gajiAcuanBerikut):'')+'</p>':'')
+        +'<p class="hint" style="margin:8px 0 0">Syarat naik dari '+esc(grNama(x,lv))+': '+esc(grSyarat(x,lv))+'</p>':'<div class="gr-saran"><b>Level belum diisi</b><small>Isi level awal karyawan ini dulu.</small></div>')
+      +(x.gajiAcuan?'<p class="hint">Gaji acuan '+esc(grNama(x,lv))+': <b>'+fmtRp(x.gajiAcuan)+'</b>'+(x.gajiAcuanBerikut?' · '+esc(grNama(x,lv+1))+': '+fmtRp(x.gajiAcuanBerikut):'')+'</p>':'')
       +'<div class="gr-btns"><button class="btn sm" data-atur>'+(lv?'Ubah level / status':'Isi level')+'</button>'+(lv?'<button class="btn primary sm" data-nilai>Tambah penilaian</button>':'')+'</div>'
       +'<div class="gr-kol"><div class="form-section"><span class="label-caps">Penilaian grading</span>'+(pn.length?pn.map(function(p){ var hijau=p.nilai>=85;
-          return '<div class="info-row"><span><b>'+esc(fmtBln(p.periode))+'</b> · '+GR_LV[p.level]+' · '+(p.level===1&&p.poin!=null?p.poin+'/18 poin':'nilai '+p.nilai)+' <span class="gr-warna '+(hijau?'h':'m')+'">'+(hijau?'Hijau':'Merah')+'</span>'+(p.rekomendasi?' <span class="pill ok">rekomendasi SPV</span>':'')+'<br><small class="muted">'+esc(p.olehNama||'')+(p.catatan?' · '+esc(p.catatan):'')+'</small></span><button class="btn quiet sm danger-text" data-hapus="'+esc(p.periode)+'|'+p.level+'">Hapus</button></div>'; }).join(''):'<p class="hint">Belum ada penilaian.</p>')+'</div>'
+          return '<div class="info-row"><span><b>'+esc(fmtBln(p.periode))+'</b> · '+esc(grNama(x,p.level))+' · '+(p.level===1&&p.poin!=null?p.poin+'/18 poin':'nilai '+p.nilai)+' <span class="gr-warna '+(hijau?'h':'m')+'">'+(hijau?'Hijau':'Merah')+'</span>'+(p.rekomendasi?' <span class="pill ok">rekomendasi SPV</span>':'')+'<br><small class="muted">'+esc(p.olehNama||'')+(p.catatan?' · '+esc(p.catatan):'')+'</small></span><button class="btn quiet sm danger-text" data-hapus="'+esc(p.periode)+'|'+p.level+'">Hapus</button></div>'; }).join(''):'<p class="hint">Belum ada penilaian.</p>')+'</div>'
       +'<div><div class="form-section"><span class="label-caps">KPI 6 bulan terakhir</span>'+(kp.length?'<div class="gr-kpi">'+kp.slice().reverse().map(function(k){ return '<div><i class="'+(k.skor>=85?'ok':k.skor>=70?'mid':'bad')+'" style="height:'+Math.max(8,Math.min(100,k.skor))+'%"></i><b>'+k.skor+'</b><small>'+esc(fmtBln(k.periode).split(' ')[0])+'</small></div>'; }).join('')+'</div>':'<p class="hint">Belum ada skor KPI.</p>')+'</div>'
-      +((g.riwayat||[]).length?'<div class="form-section"><span class="label-caps">Riwayat level</span>'+g.riwayat.slice().reverse().map(function(h){ return '<div class="info-row"><span><b>'+GR_LV[h.level]+(h.status&&h.status!=='normal'?' · '+esc(GR_STATUS[h.level][h.status]||h.status):'')+'</b> sejak '+esc(fmtTgl(h.mulai))+(h.dari?' <small class="muted">(dari '+GR_LV[h.dari.level]+')</small>':'')+'<br><small class="muted">'+esc(h.olehNama||'')+(h.catatan?' · '+esc(h.catatan):'')+'</small></span></div>'; }).join('')+'</div>':'')+'</div></div>';
+      +((g.riwayat||[]).length?'<div class="form-section"><span class="label-caps">Riwayat level</span>'+g.riwayat.slice().reverse().map(function(h){ return '<div class="info-row"><span><b>'+esc(grNama(x,h.level))+(h.status&&h.status!=='normal'?' · '+esc(GR_STATUS[h.level][h.status]||h.status):'')+'</b> sejak '+esc(fmtTgl(h.mulai))+(h.dari?' <small class="muted">(dari '+esc(grNama(x,h.dari.level))+')</small>':'')+'<br><small class="muted">'+esc(h.olehNama||'')+(h.catatan?' · '+esc(h.catatan):'')+'</small></span></div>'; }).join('')+'</div>':'')+'</div></div>';
     var d=openDialog({ title:x.nama, sub:esc([x.posisi||x.subDivisi, x.outlet||x.divisi].filter(Boolean).join(' · ')), body:html, wide:true, focus:false });
     function selesai(){ d.close(); state.grData=null; grMuat(true).then(function(r){ var baru=r.daftar.filter(function(y){ return y.uid===x.uid; })[0]; if(baru) bukaGrading(baru,onChange); if(onChange) onChange(); }).catch(function(){}); }
     d.q('[data-atur]').onclick=function(){ bukaAturLevel([x.uid], x, selesai); };
@@ -776,10 +781,11 @@
   }
   function bukaNilai(x, onDone){
     var lv=x.grading.level, now=ymdHari(0).slice(0,7);
-    var d=openDialog({ title:'Penilaian grading · '+x.nama, sub:'Level '+GR_LV[lv]+'. Hijau bila nilai ≥ 85.',
+    var J0=grJalur(x), hj=J0?J0.angka.hijau:85;
+    var d=openDialog({ title:'Penilaian grading · '+x.nama, sub:'Level '+esc(grNama(x,lv))+(J0?' · jalur '+esc(J0.nama):'')+'. Hijau bila nilai ≥ '+hj+'.',
       body:'<div class="field-row"><div><label>Periode</label><input type="month" id="gnPer" value="'+now+'"></div><div>'+(lv===1?'<label>Skor Trainee (0–18 poin)</label><input id="gnPoin" inputmode="numeric" maxlength="2" placeholder="mis. 14">':'<label>Nilai (0–100)</label><input id="gnNilai" inputmode="numeric" maxlength="3" placeholder="mis. 86">')+'</div></div>'
         +'<label class="check-row" style="margin-top:12px"><input type="checkbox" id="gnRek"> Direkomendasikan SPV'+(lv===3?' & Manager':'')+'</label>'
-        +'<label>Catatan</label><textarea id="gnCat" rows="3" maxlength="400" placeholder="Area yang sudah / belum memenuhi standar"></textarea><p class="hint">'+esc(GR_SYARAT[lv])+'</p><div class="hint" id="gnErr" style="color:var(--bad)"></div>',
+        +'<label>Catatan</label><textarea id="gnCat" rows="3" maxlength="400" placeholder="Area yang sudah / belum memenuhi standar"></textarea><p class="hint">'+esc(grSyarat(x,lv))+'</p><div class="hint" id="gnErr" style="color:var(--bad)"></div>',
       foot:'<button class="btn quiet" data-batal>Batal</button><button class="btn primary" id="gnOk">Simpan penilaian</button>' });
     d.q('[data-batal]').onclick=d.close;
     d.q('#gnOk').onclick=async function(){ var b=this; b.disabled=true; b.textContent='Menyimpan…';
@@ -1401,7 +1407,7 @@
         +(function(){ var kr=O.dataDiriKurang?O.dataDiriKurang(hr,k):[], hp=hr.noHp||k.phone||'';
             function r(l,v){ return '<div class="info-row"><span>'+l+'</span><b>'+(v?esc(v):'<span class="muted" style="font-weight:500">belum diisi</span>')+'</b></div>'; }
             return '<div class="form-section"><span class="label-caps">Data diri (diisi karyawan)</span> '+(kr.length?'<span class="pill warn">belum lengkap</span>':'<span class="pill ok">lengkap</span>')
-              +'<div class="info-list" style="margin-top:8px">'+r('Tanggal lahir',hr.dob?fmtTgl(hr.dob):'')+r('Nomor HP',hp)+r('Email',hr.email||k.email)+r('NIK',hr.noKtp)+r('Alamat',hr.alamat)+r('Kontak darurat',[hr.kontakDaruratNama,hr.kontakDaruratHp].filter(Boolean).join(' · '))+'</div>'
+              +'<div class="info-list" style="margin-top:8px">'+r('Jenis kelamin',hr.jenisKelamin==='P'?'Perempuan':hr.jenisKelamin==='L'?'Laki-laki':'')+r('Tanggal lahir',hr.dob?fmtTgl(hr.dob):'')+r('Nomor HP',hp)+r('Email',hr.email||k.email)+r('NIK',hr.noKtp)+r('Alamat',hr.alamat)+r('Kontak darurat',[hr.kontakDaruratNama,hr.kontakDaruratHp].filter(Boolean).join(' · '))+'</div>'
               +(kr.length?'<div class="hint">Kurang: '+esc(kr.join(', '))+'. Karyawan belum bisa absen sebelum datanya lengkap.</div>':'')+'</div>'; })()
         +'<div class="form-section"><span class="label-caps">Posisi & lokasi</span>'+orgFieldsHtml('e')+'<label>Lokasi absen</label><select id="eOut">'+buildOutletOpts()+'</select>'
         +'<label>Cara absen</label><select id="eAbsen"><option value="">Otomatis menurut jabatan</option><option value="lokasi">Wajib di lokasi absen (sesuai radius lokasi)</option><option value="bebas">Bebas lokasi (seperti WFA, tanpa bukti izin)</option></select><div class="hint" id="eAbsenHint"></div></div>'
@@ -1886,8 +1892,9 @@
       +(state.isMaster&&state.peranId!=='gm'?disc('akungm','users','Pisahkan akun Master & GM','Master masuk dengan nomor HP, GM masuk dengan ID sendiri'):'');
     if(!boleh('pengaturan')){ body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml+'</div><div></div></div>';
       body.querySelectorAll('details.disc').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open && !dt.dataset.loaded){ dt.dataset.loaded='1'; var fn=DISC_LOADERS[dt.getAttribute('data-disc')]; if(fn) fn(document.getElementById('d-'+dt.getAttribute('data-disc'))); } }); }); return; }
-    body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml
-      +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('grade','tag','Grading','Level, durasi, syarat naik level, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+disc('datadiri','file','Data diri dari sheet database','Isi tanggal lahir, NIK, HP, alamat, email yang masih kosong')
+    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading per jalur divisi','Kasir, Baker, Produksi, Logistik, Office: level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+'</div>'
+      +'<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml
+      +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('datadiri','file','Data diri dari sheet database','Isi tanggal lahir, NIK, HP, alamat, email yang masih kosong')
       +'<div class="label-caps group-title">Jadwal kerja</div>'+disc('jadwal','cal','Sumber jadwal','Sheet jadwal tiap tim dan jam kerja Office')
       +'<div class="label-caps group-title">Komunikasi</div>'+disc('email','mail','Template email','Email otomatis untuk cuti, grade, dan kontrak')
       +'</div><div>'
@@ -2077,40 +2084,83 @@
     }
     draw();
   }
-  // ---------- Pengaturan › Grading: nama level, durasi, angka syarat naik, gaji acuan ----------
-  function terapkanAturanGrading(a, syarat){ if(!a) return; for(var i=1;i<=4;i++){ GR_LV[i]=a.nama[i-1]||GR_LV[i]; GR_STATUS[i].normal=GR_LV[i]; } if(syarat) for(var j=1;j<=4;j++) if(syarat[j]) GR_SYARAT[j]=syarat[j]; }
-  function syaratGradingKlien(a){ return { 1:a.durasi[0]+' bulan · skor ≥ '+a.traineeLulus+'/18 poin + rekomendasi SPV · tanpa pelanggaran fatal. Skor '+a.traineeExtendedMin+'–'+(a.traineeLulus-1)+': Extended maks. '+a.extendedMaks+' bulan.',
-    2:a.durasi[1]+' bulan · nilai ≥ '+a.juniorLulus+' + rekomendasi SPV · tanpa pelanggaran fatal. Nilai '+a.juniorRemediMin+'–'+(a.juniorLulus-1)+': Remedi maks. '+a.remediMaks+' bulan. (Baker: juga ujian praktik ≥ 85.)',
-    3:a.durasi[2]+' bulan · Hijau (nilai ≥ '+a.hijau+') '+a.staffHijauBeruntun+' bulan berturut-turut · lolos Gate System · rekomendasi SPV & Manager. Monitoring lanjutan maks. '+a.monitoringMaks+' bulan.',
-    4:'Evaluasi tiap '+a.durasi[3]+' bulan · tetap Hijau (≥ '+a.hijau+') · lolos Gate System. Merah → turun ke '+a.nama[2]+'.' }; }
+  // ---------- Pengaturan › Grading per jalur divisi ----------
+  // Tiap jalur: divisi yang dicakup, 4 level (nama, durasi, fokus, keterangan syarat, output, gaji acuan), angka syarat naik, pelanggaran fatal.
+  function terapkanAturanGrading(){ }   // nama level kini per jalur (x.levelNama), tidak lagi global
+  function rpRingkas(n){ n=Number(n)||0; if(!n) return '–'; return n>=1e6?(Math.round(n/1e5)/10).toString().replace('.',',')+' jt':Math.round(n/1e3)+' rb'; }
+  function syaratJalurKlien(J){ var a=J.angka, n=J.level.map(function(l){ return l.nama; });
+    return [J.level[0].durasi+' bulan · skor ≥ '+a.traineeLulus+'/18 poin + rekomendasi SPV · tanpa pelanggaran fatal. Skor '+a.traineeExtendedMin+'–'+(a.traineeLulus-1)+': Extended maks. '+a.extendedMaks+' bulan.',
+      J.level[1].durasi+' bulan · nilai ≥ '+a.juniorLulus+' + rekomendasi SPV · tanpa pelanggaran fatal. Nilai '+a.juniorRemediMin+'–'+(a.juniorLulus-1)+': Remedi maks. '+a.remediMaks+' bulan.',
+      J.level[2].durasi+' bulan · Hijau (nilai ≥ '+a.hijau+') '+a.staffHijauBeruntun+' bulan berturut-turut · lolos Gate System · rekomendasi SPV & Manager. Monitoring lanjutan maks. '+a.monitoringMaks+' bulan.',
+      'Evaluasi tiap '+J.level[3].durasi+' bulan · tetap Hijau (≥ '+a.hijau+') · lolos Gate System. Merah → turun ke '+n[2]+'.']; }
   DISC_LOADERS.grade=async function(box){
     var r; try{ r=await O.aturanGradingAmbil(); }catch(e){ box.innerHTML='<p class="hint">'+esc(errMsg(e))+'</p>'; return; }
-    var a=JSON.parse(JSON.stringify(r.aturan)), B=r.bawaan;
-    function angka(id,label,v,akhiran){ return '<label class="ag-f"><span>'+label+'</span><span class="ag-in"><input data-k="'+id+'" inputmode="numeric" value="'+esc(v)+'">'+(akhiran?'<em>'+akhiran+'</em>':'')+'</span></label>'; }
+    var A=JSON.parse(JSON.stringify(r.aturan)), B=r.bawaan, jumlah=r.jumlah||{}, ubah=false;
+    var all=await loadAll(), divs={}; all.forEach(function(k){ if(statusOf(k)==='aktif'){ var d=k.divisi||k.claimDivisi; if(d) divs[d]=1; } });
+    function cakupan(J){ return J.divisi.length?J.divisi.map(function(d){ return NAMA_DIVISI[d]||d; }).join(', ')+(J.kata?' · sub-divisi/posisi mengandung "'+J.kata.replace(/\|/g,'" atau "')+'"':''):'Semua divisi lain yang tidak masuk jalur di atas'; }
+    function rpPendek(n){ n=Number(n)||0; return n>=1e6?'Rp'+(Math.round(n/1e5)/10).toString().replace('.',',')+' jt':'Rp'+Math.round(n/1e3)+' rb'; }
+    function rentangGaji(J){ var v=[]; J.level.forEach(function(l){ if(l.gaji) v.push(l.gaji); if(J.perArea&&l.gajiSmg) v.push(l.gajiSmg); }); if(!v.length) return ''; var a=Math.min.apply(null,v), b=Math.max.apply(null,v); return a===b?rpPendek(a):rpPendek(a).replace(' jt','')+'–'+rpPendek(b).replace('Rp',''); }
+    var terbuka={}; if(A.jalur[0]) terbuka[A.jalur[0].id]=1;
     function gambar(){
-      box.innerHTML='<p class="hint" style="margin-top:2px">Bawaan dari sheet GRADING SSU. Berlaku untuk semua divisi (kecuali manajer & GM). Perubahan langsung dipakai di tab Grading.</p>'
-        +'<div class="ag-tbl-wrap"><table class="ag-tbl"><thead><tr><th>Level</th><th>Nama</th><th>Durasi</th><th>Gaji acuan kasir Jogja-Solo</th><th>Kasir Semarang</th><th>Baker</th></tr></thead><tbody>'
-        +[0,1,2,3].map(function(i){ return '<tr><td><b>'+(i+1)+'</b></td><td><input data-nama="'+i+'" value="'+esc(a.nama[i])+'" maxlength="30"></td><td><span class="ag-in"><input data-durasi="'+i+'" inputmode="numeric" value="'+a.durasi[i]+'"><em>bln</em></span></td>'
-          +['kasirJS','kasirSmg','baker'].map(function(k){ return '<td><span class="ag-in rp"><em>Rp</em><input data-gaji="'+k+'|'+i+'" inputmode="numeric" value="'+(a.gaji[k][i]||0)+'"></span></td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div>'
-        +'<div class="ag-grup"><b>Naik dari level 1 ('+esc(a.nama[0])+')</b>'+angka('traineeLulus','Lulus bila skor ≥',a.traineeLulus,'/18 poin')+angka('traineeExtendedMin','Extended bila skor ≥',a.traineeExtendedMin,'/18 poin')+angka('extendedMaks','Extended paling lama',a.extendedMaks,'bulan')+'</div>'
-        +'<div class="ag-grup"><b>Naik dari level 2 ('+esc(a.nama[1])+')</b>'+angka('juniorLulus','Lulus bila nilai ≥',a.juniorLulus,'')+angka('juniorRemediMin','Remedi bila nilai ≥',a.juniorRemediMin,'')+angka('remediMaks','Remedi paling lama',a.remediMaks,'bulan')+'</div>'
-        +'<div class="ag-grup"><b>Level 3 & 4</b>'+angka('hijau','Hijau bila nilai ≥',a.hijau,'')+angka('staffHijauBeruntun','Hijau berturut-turut untuk naik',a.staffHijauBeruntun,'bulan')+angka('monitoringMaks','Monitoring lanjutan paling lama',a.monitoringMaks,'bulan')+'</div>'
-        +'<div class="ag-grup"><b>Saran dari KPI</b>'+angka('kpiBagus','KPI bagus bila skor ≥',a.kpiBagus,'')+angka('kpiBulan','berturut-turut selama',a.kpiBulan,'bulan')+'</div>'
-        +'<div class="ag-pre"><b>Syarat yang berlaku</b><ol>'+[1,2,3,4].map(function(l){ return '<li><b>'+esc(a.nama[l-1])+'</b> — '+esc(syaratGradingKlien(a)[l])+'</li>'; }).join('')+'</ol></div>'
-        +'<div class="ag-act"><button class="btn quiet" type="button" data-bawaan>Kembalikan ke bawaan sheet</button><button class="btn primary" type="button" data-simpan>Simpan aturan grading</button></div><div class="hint" data-msg></div>';
-      box.querySelectorAll('input').forEach(function(inp){ inp.oninput=function(){ baca(); var pre=box.querySelector('.ag-pre ol'); pre.innerHTML=[1,2,3,4].map(function(l){ return '<li><b>'+esc(a.nama[l-1])+'</b> — '+esc(syaratGradingKlien(a)[l])+'</li>'; }).join(''); }; });
-      box.querySelector('[data-bawaan]').onclick=function(){ a=JSON.parse(JSON.stringify(B)); gambar(); box.querySelector('[data-msg]').textContent='Angka bawaan dipasang. Tekan Simpan untuk memakainya.'; };
-      box.querySelector('[data-simpan]').onclick=async function(){ var b=this; baca(); b.disabled=true; b.textContent='Menyimpan…';
-        try{ var x=await O.simpanAturanGrading(a); a=JSON.parse(JSON.stringify(x.aturan)); terapkanAturanGrading(x.aturan, x.syarat); state.grData=null; gambar(); toast('Aturan grading tersimpan.'); }
+      var syarAll=A.jalur.map(syaratJalurKlien);
+      box.innerHTML='<p class="gj-intro">Setiap karyawan (kecuali manajer & GM) mengikuti <b>jalur pertama yang cocok</b> dengan divisinya. Isi Kasir Outlet & Baker diambil dari sheet GRADING SSU; jalur lain memakai angka yang sama, gaji acuannya belum diisi.</p>'
+        +'<div class="gj-global"><div class="gj-global-l"><b>Berlaku untuk semua jalur</b><span>'+ico('alert')+'Gate System: naik level tertahan bila ada SP aktif atau alpha.</span></div>'
+        +'<div class="gj-kalimat">Sarankan penilaian bila skor KPI ≥ <input class="gj-num" data-g="kpiBagus" inputmode="numeric" maxlength="3" value="'+A.kpiBagus+'" aria-label="Skor KPI minimal"> selama <input class="gj-num" data-g="kpiBulan" inputmode="numeric" maxlength="2" value="'+A.kpiBulan+'" aria-label="Jumlah bulan"> bulan berturut-turut</div></div>'
+        +'<div class="gj-list">'+A.jalur.map(function(J,i){ var syar=syarAll[i], rg=rentangGaji(J);
+          var tags=(J.divisi.length?J.divisi.map(function(d){ return '<span>'+esc(NAMA_DIVISI[d]||d)+'</span>'; }).join(''):'<span>Semua divisi lain</span>')+(J.kata?'<span class="kw">kata kunci: '+esc(J.kata.split('|').join(', '))+'</span>':'');
+          return '<details class="gj-card" data-jid="'+esc(J.id)+'"'+(terbuka[J.id]?' open':'')+'><summary class="gj-sum"><span class="gj-no">'+(i+1)+'</span><div class="gj-title"><b>'+esc(J.nama)+'</b><div class="gj-tags">'+tags+'</div></div>'
+            +'<div class="gj-meta"><div><b>'+(jumlah[J.id]||0)+'</b><small>karyawan</small></div><div><b'+(rg?'':' class="muted"')+'>'+(rg||'Belum diisi')+'</b><small>gaji acuan</small></div></div><span class="gj-chev" aria-hidden="true">›</span></summary>'
+            +'<div class="gj-body"><ol class="gj-ladder">'+J.level.map(function(l,k){
+              var gaji=l.gaji||(J.perArea&&l.gajiSmg)?'<div class="gj-pay">'+(l.gaji?'<div><b>'+rpPendek(l.gaji)+'</b><small>'+(J.perArea?'Jogja-Solo':'per bulan')+'</small></div>':'')+(J.perArea&&l.gajiSmg?'<div><b>'+rpPendek(l.gajiSmg)+'</b><small>Semarang</small></div>':'')+'</div>':'<div class="gj-pay kosong">Gaji acuan belum diisi</div>';
+              return '<li class="gj-step l'+(k+1)+'"><div class="gj-step-h"><span class="gj-badge">'+(k+1)+'</span><b>'+esc(l.nama)+'</b><span class="gj-dur">'+(k===3?'evaluasi tiap ':'')+l.durasi+' bulan</span></div>'+gaji
+                +'<dl>'+(l.fokus?'<dt>Fokus</dt><dd>'+esc(l.fokus)+'</dd>':'')+'<dt>'+(k===3?'Bertahan bila':'Syarat naik')+'</dt><dd>'+esc(l.keterangan||syar[k])+'</dd>'+(l.output?'<dt>Output</dt><dd>'+esc(l.output)+'</dd>':'')+'</dl></li>'; }).join('')+'</ol>'
+            +'<div class="gj-foot">'+(J.fatal?'<div class="gj-fatal">'+ico('alert')+'<div><b>Pelanggaran fatal</b><span>'+esc(J.fatal)+'</span></div></div>':'<span></span>')
+            +'<div class="gj-actions"><div class="gj-urut" role="group" aria-label="Urutan pencocokan"><button class="btn quiet sm icon" type="button" data-naik="'+i+'" title="Pindah ke atas"'+(i?'':' disabled')+'>↑</button><button class="btn quiet sm icon" type="button" data-turun="'+i+'" title="Pindah ke bawah"'+(i<A.jalur.length-1?'':' disabled')+'>↓</button></div><button class="btn sm" type="button" data-ubah="'+i+'">Ubah jalur</button></div></div></div></details>'; }).join('')+'</div>'
+        +'<div class="gj-bawah"><div class="hint" data-msg>'+(ubah?'Ada perubahan yang belum disimpan.':!A.tersimpan?'Aturan bawaan sudah berlaku. Simpan untuk menguncinya.':'Tersimpan.')+'</div><div class="ag-act" style="margin:0"><button class="btn quiet" type="button" data-tambah>'+ico('plus')+'Tambah jalur</button><button class="btn quiet" type="button" data-bawaan>Kembalikan ke bawaan sheet</button><button class="btn primary" type="button" data-simpan'+(ubah||!A.tersimpan?'':' disabled')+'>Simpan aturan grading</button></div></div>';
+      box.querySelectorAll('details.gj-card').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open) terbuka[dt.getAttribute('data-jid')]=1; else delete terbuka[dt.getAttribute('data-jid')]; }); });
+      box.querySelectorAll('[data-g]').forEach(function(x){ x.oninput=function(){ A[x.getAttribute('data-g')]=+String(x.value).replace(/\D/g,'')||0; ubah=true; box.querySelector('[data-simpan]').disabled=false; }; });
+      box.querySelectorAll('[data-naik]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-naik'); var t=A.jalur[i-1]; A.jalur[i-1]=A.jalur[i]; A.jalur[i]=t; ubah=true; gambar(); }; });
+      box.querySelectorAll('[data-turun]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-turun'); var t=A.jalur[i+1]; A.jalur[i+1]=A.jalur[i]; A.jalur[i]=t; ubah=true; gambar(); }; });
+      box.querySelectorAll('[data-ubah]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-ubah'); formJalur(A.jalur[i], Object.keys(divs).sort(), function(x){ if(x===null) A.jalur.splice(i,1); else A.jalur[i]=x; ubah=true; gambar(); }); }; });
+      box.querySelector('[data-tambah]').onclick=function(){ var dasar=JSON.parse(JSON.stringify(B.jalur[B.jalur.length-1])); dasar.id='jalur-'+Date.now().toString(36); dasar.nama=''; dasar.divisi=[]; dasar.level.forEach(function(l){ l.gaji=0; l.gajiSmg=0; });
+        formJalur(dasar, Object.keys(divs).sort(), function(x){ if(x){ A.jalur.splice(Math.max(0,A.jalur.length-1),0,x); ubah=true; gambar(); } }, true); };
+      box.querySelector('[data-bawaan]').onclick=function(){ A=JSON.parse(JSON.stringify(B)); A.tersimpan=false; ubah=true; gambar(); };
+      box.querySelector('[data-simpan]').onclick=async function(){ var b=this; b.disabled=true; b.textContent='Menyimpan…';
+        try{ var x=await O.simpanAturanGrading({ kpiBagus:A.kpiBagus, kpiBulan:A.kpiBulan, jalur:A.jalur }); A=JSON.parse(JSON.stringify(x.aturan)); ubah=false; state.grData=null;
+          try{ var r2=await O.aturanGradingAmbil(); jumlah=r2.jumlah||{}; }catch(e2){} gambar(); toast('Aturan grading tersimpan.'); }
         catch(e){ box.querySelector('[data-msg]').textContent=errMsg(e); b.disabled=false; b.textContent='Simpan aturan grading'; } };
     }
-    function baca(){ var n=function(v){ v=String(v).replace(/[^\d]/g,''); return v===''?0:+v; };
-      box.querySelectorAll('[data-nama]').forEach(function(x){ a.nama[+x.getAttribute('data-nama')]=x.value.trim()||a.nama[+x.getAttribute('data-nama')]; });
-      box.querySelectorAll('[data-durasi]').forEach(function(x){ a.durasi[+x.getAttribute('data-durasi')]=n(x.value)||1; });
-      box.querySelectorAll('[data-gaji]').forEach(function(x){ var p=x.getAttribute('data-gaji').split('|'); a.gaji[p[0]][+p[1]]=n(x.value); });
-      box.querySelectorAll('[data-k]').forEach(function(x){ a[x.getAttribute('data-k')]=n(x.value); }); }
     gambar();
   };
+  function formJalur(J, daftarDivisi, done, baru){
+    J=JSON.parse(JSON.stringify(J)); var semuaDiv=daftarDivisi.slice(); J.divisi.forEach(function(d){ if(semuaDiv.indexOf(d)<0) semuaDiv.push(d); });
+    var a=J.angka, angka=function(k,label,akhiran){ return '<label class="ag-f"><span>'+label+'</span><span class="ag-in"><input data-a="'+k+'" inputmode="numeric" value="'+a[k]+'">'+(akhiran?'<em>'+akhiran+'</em>':'')+'</span></label>'; };
+    var d=openDialog({ title:baru?'Tambah jalur grading':'Ubah jalur: '+J.nama, wide:true,
+      body:'<div class="field-row"><div><label style="margin-top:0">Nama jalur</label><input id="gjNama" maxlength="60" value="'+esc(J.nama)+'" placeholder="mis. Packing"></div><div><label style="margin-top:0">Kata kunci sub-divisi / posisi <span class="muted" style="font-weight:500">(opsional)</span></label><input id="gjKata" maxlength="120" value="'+esc(J.kata)+'" placeholder="mis. baker atau cashier|kasir"></div></div>'
+        +'<label>Divisi yang dicakup <span class="muted" style="font-weight:500">(kosong = semua divisi yang tidak masuk jalur lain)</span></label><div class="gj-div">'+semuaDiv.map(function(dv){ return '<label class="check-row" style="margin:0"><input type="checkbox" value="'+esc(dv)+'"'+(J.divisi.indexOf(dv)>=0?' checked':'')+'> '+esc(NAMA_DIVISI[dv]||dv)+'</label>'; }).join('')+'</div>'
+        +'<label class="check-row"><input type="checkbox" id="gjArea"'+(J.perArea?' checked':'')+'> Gaji acuan berbeda untuk Semarang (outlet Area 3)</label>'
+        +'<div class="gj-lv">'+J.level.map(function(l,k){ return '<div class="gj-lvbox"><b>Level '+(k+1)+'</b><div class="field-row"><div><label>Nama</label><input data-l="'+k+'|nama" maxlength="30" value="'+esc(l.nama)+'"></div><div><label>Durasi (bulan)</label><input data-l="'+k+'|durasi" inputmode="numeric" value="'+l.durasi+'"></div></div>'
+          +'<div class="field-row"><div><label>Gaji acuan <span class="gj-js">'+(J.perArea?'Jogja-Solo':'')+'</span></label><input data-l="'+k+'|gaji" inputmode="numeric" value="'+(l.gaji||'')+'" placeholder="0 = belum ada"></div><div class="gj-smg"'+(J.perArea?'':' hidden')+'><label>Gaji acuan Semarang</label><input data-l="'+k+'|gajiSmg" inputmode="numeric" value="'+(l.gajiSmg||'')+'"></div></div>'
+          +'<label>Fokus utama</label><input data-l="'+k+'|fokus" maxlength="300" value="'+esc(l.fokus)+'">'
+          +'<label>Keterangan syarat naik <span class="muted" style="font-weight:500">(kosong = pakai syarat sistem)</span></label><textarea data-l="'+k+'|keterangan" rows="2" maxlength="500">'+esc(l.keterangan)+'</textarea>'
+          +'<label>Output / hasil yang diharapkan</label><input data-l="'+k+'|output" maxlength="300" value="'+esc(l.output)+'"></div>'; }).join('')+'</div>'
+        +'<div class="ag-grup"><b>Angka yang dipakai sistem untuk saran naik / turun level</b>'+angka('traineeLulus','Level 1 lulus bila skor ≥','/18')+angka('traineeExtendedMin','Extended bila skor ≥','/18')+angka('extendedMaks','Extended paling lama','bulan')
+          +angka('juniorLulus','Level 2 lulus bila nilai ≥','')+angka('juniorRemediMin','Remedi bila nilai ≥','')+angka('remediMaks','Remedi paling lama','bulan')
+          +angka('hijau','Hijau bila nilai ≥','')+angka('staffHijauBeruntun','Hijau berturut-turut untuk naik dari level 3','bulan')+angka('monitoringMaks','Monitoring lanjutan paling lama','bulan')+'</div>'
+        +'<label>Pelanggaran fatal & sanksinya</label><textarea id="gjFatal" rows="2" maxlength="400">'+esc(J.fatal)+'</textarea><div class="hint" id="gjErr" style="color:var(--bad)"></div>',
+      foot:(baru?'':'<button class="btn quiet danger-text" data-hapus>Hapus jalur</button>')+'<button class="btn quiet" data-batal>Batal</button><button class="btn primary" data-ok>Pakai</button>', focus:false });
+    d.q('#gjArea').onchange=function(){ var on=this.checked; d.qa('.gj-smg').forEach(function(x){ x.hidden=!on; }); d.qa('.gj-js').forEach(function(x){ x.textContent=on?'Jogja-Solo':''; }); };
+    d.q('[data-batal]').onclick=d.close;
+    var hp=d.q('[data-hapus]'); if(hp) hp.onclick=async function(){ if(!(await confirmDialog({ title:'Hapus jalur '+J.nama+'?', text:'Karyawan di jalur ini akan masuk ke jalur lain yang cocok setelah disimpan. Level & penilaian mereka tidak terhapus.', ok:'Hapus', tone:'danger' }))) return; d.close(); done(null); };
+    d.q('[data-ok]').onclick=function(){ var n=function(v){ v=String(v).replace(/\D/g,''); return v===''?0:+v; }, nama=d.q('#gjNama').value.trim();
+      if(!nama){ d.q('#gjErr').textContent='Isi nama jalur.'; return; }
+      var kata=d.q('#gjKata').value.trim(); if(kata){ try{ new RegExp(kata,'i'); }catch(e){ d.q('#gjErr').textContent='Kata kunci tidak valid. Pisahkan beberapa kata dengan tanda |'; return; } }
+      J.nama=nama; J.kata=kata; J.perArea=d.q('#gjArea').checked; J.fatal=d.q('#gjFatal').value.trim();
+      J.divisi=[].slice.call(d.qa('.gj-div input:checked')).map(function(c){ return c.value; });
+      d.qa('[data-l]').forEach(function(x){ var p=x.getAttribute('data-l').split('|'), l=J.level[+p[0]]; l[p[1]]=(p[1]==='durasi'||p[1]==='gaji'||p[1]==='gajiSmg')?n(x.value):x.value.trim(); });
+      d.qa('[data-a]').forEach(function(x){ J.angka[x.getAttribute('data-a')]=n(x.value); });
+      d.close(); done(J); };
+  }
 
   // ---------- Pengaturan › Jenis cuti: aturan lengkap per jenis ----------
   var KAT_CUTI={ tahunan:'Cuti tahunan', sakit:'Sakit', izin:'Izin', khusus:'Cuti khusus / alasan penting', melahirkan:'Melahirkan / keguguran', haid:'Haid', lainnya:'Lainnya' };
