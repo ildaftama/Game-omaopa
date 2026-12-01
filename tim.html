@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
-<link rel="stylesheet" href="tim-layout.css?v=27">
+<link rel="stylesheet" href="tim-layout.css?v=28">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -330,7 +330,7 @@
     var bmode=document.getElementById('backupMode'); if(bmode) bmode.onchange=function(){ document.getElementById('backupBox').hidden=!this.checked; if(this.checked){ var w=document.getElementById('wfaMode'); w.checked=false; document.getElementById('wfaHint').hidden=true; } };
     // absen biasa & bebas lokasi: kamera langsung + kedip, diperiksa server. WFA tetap memakai tangkapan layar izin atasan.
     var ddb=document.getElementById('ddIsi'); if(ddb) ddb.onclick=function(){ tawarDataDiri(); };
-    document.getElementById('absenMasuk').onclick=function(){ if(ddKurang().length){ toast('Lengkapi data diri dulu di tab Profil.',true); if(ddb) ddb.click(); return; } pendingType='masuk'; if(document.getElementById('wfaMode').checked) document.getElementById('wfaInput').click(); else absenServer('masuk'); };
+    document.getElementById('absenMasuk').onclick=async function(){ if(ddKurang().length){ toast('Lengkapi data diri dulu di tab Profil.',true); if(ddb) ddb.click(); return; } if(await wajahBelumSiap()) return; pendingType='masuk'; if(document.getElementById('wfaMode').checked) document.getElementById('wfaInput').click(); else absenServer('masuk'); };
     document.getElementById('absenKeluar').onclick=function(){ if(ddKurang().length){ toast('Lengkapi data diri dulu di tab Profil.',true); if(ddb) ddb.click(); return; } pendingType='keluar'; if(document.getElementById('wfaMode').checked) doAbsen('keluar',null,true); else absenServer('keluar'); };
     document.getElementById('selfieInput').onchange=function(e){ var f=e.target.files&&e.target.files[0]; e.target.value=''; if(f&&pendingType) doAbsen(pendingType,f,false); };
     document.getElementById('wfaInput').onchange=function(e){ var f=e.target.files&&e.target.files[0]; e.target.value=''; if(f&&pendingType) doAbsen(pendingType,f,true); };
@@ -520,6 +520,14 @@
 
   // ---------------------------------------------------------------- status & pendaftaran wajah
   var statusWajah=null;
+  // absen wajib wajah terdaftar (owner 1 Des 2026): belum daftar / ditolak → tidak bisa absen masuk. Menunggu HRD tetap boleh.
+  async function wajahBelumSiap(){ if(!statusWajah) await muatStatusWajah(); var s=(statusWajah||{}).status;
+    if(s!=='belum' && s!=='ditolak') return false;
+    var d=openDialog({ title:s==='ditolak'?'Daftar ulang wajahmu dulu':'Daftarkan wajahmu dulu', sub:'Absen hanya bisa dipakai setelah wajahmu terdaftar.',
+      body:'<div class="wj-wajib">'+ico('user')+'<div><b>'+(s==='ditolak'?'Pendaftaran wajahmu ditolak HRD.':'Wajahmu belum terdaftar.')+'</b><p>'+(s==='ditolak'&&statusWajah.catatan?'Catatan HRD: '+esc(statusWajah.catatan)+'<br>':'')+'Absen dicocokkan dengan wajahmu supaya tidak bisa diwakilkan. Daftar sekali saja: 3 foto dari kamera depan, sekitar 1 menit. Setelah terkirim, kamu langsung bisa absen sambil menunggu pemeriksaan HRD.</p></div></div>',
+      foot:'<span class="spacer"></span><button class="btn" data-no>Nanti</button><button class="btn primary" id="wjSekarang">Daftar wajah sekarang</button>' });
+    d.q('[data-no]').onclick=d.close; d.q('#wjSekarang').onclick=function(){ d.close(); daftarWajahFlow(); };
+    return true; }
   async function muatStatusWajah(){ try{ statusWajah=await O.statusWajahSaya(); }catch(e){ statusWajah={ status:'tidak_tersedia' }; } gambarBannerWajah(); return statusWajah; }
   function gambarBannerWajah(){
     var box=document.getElementById('wajahBanner'); if(!box||!statusWajah) return;
@@ -527,8 +535,8 @@
     if(s==='disetujui'||s==='tidak_tersedia'){ box.innerHTML=''; return; }
     var teks = s==='menunggu' ? '<b>Wajahmu sedang diperiksa HRD.</b> Sementara itu absen tetap bisa dipakai.'
       : s==='ditolak' ? '<b>Pendaftaran wajah ditolak HRD.</b> '+esc(statusWajah.catatan||'Silakan daftar ulang.')
-      : '<b>Daftarkan wajahmu.</b> Absen akan dicocokkan dengan wajahmu supaya tidak bisa diwakilkan.';
-    box.innerHTML='<div class="alert '+(s==='ditolak'?'bad':s==='menunggu'?'info':'warn')+'" style="margin:14px 0 0;align-items:center"><div style="flex:1">'+teks+'</div>'+(s==='menunggu'?'':'<button class="btn sm primary" id="wajahDaftar">Daftar wajah</button>')+'</div>';
+      : '<b>Daftarkan wajahmu dulu.</b> Absen belum bisa dipakai sebelum wajahmu terdaftar.';
+    box.innerHTML='<div class="alert '+(s==='ditolak'||s==='belum'?'bad':s==='menunggu'?'info':'warn')+'" style="margin:14px 0 0;align-items:center"><div style="flex:1">'+teks+'</div>'+(s==='menunggu'?'':'<button class="btn sm primary" id="wajahDaftar">Daftar wajah</button>')+'</div>';
     var b=document.getElementById('wajahDaftar'); if(b) b.onclick=daftarWajahFlow;
   }
   async function daftarWajahFlow(){

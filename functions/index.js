@@ -1418,6 +1418,16 @@ exports.absenWajah = onCall(async (req) => {
   const kurang = dataDiriKurang(hr, kw);
   if (kurang.length) throw new HttpsError('failed-precondition', 'Lengkapi data diri dulu di tab Profil (' + kurang.join(', ') + '), lalu absen lagi.');
 
+  // 0b. wajah wajib sudah terdaftar (owner 1 Des 2026). Menunggu pemeriksaan HRD tetap boleh.
+  //     Absen keluar tetap boleh bila hari ini sudah absen masuk, supaya shift yang terlanjur dimulai bisa ditutup.
+  const wjAwal = wjS.exists ? wjS.data() : null;
+  if (!wjAwal || wjAwal.status === 'ditolak') {
+    let bolehKeluar = false;
+    if (type === 'keluar') { const hariIni = tanggalJkt(new Date()), as = await db.collection('attendance').where('karyawanUid', '==', uid).get();
+      bolehKeluar = as.docs.some((x) => x.get('type') === 'masuk' && x.get('createdAt') && tanggalJkt(x.get('createdAt').toDate()) === hariIni); }
+    if (!bolehKeluar) throw new HttpsError('failed-precondition', wjAwal ? 'Pendaftaran wajahmu ditolak HRD. Daftar ulang wajah di Beranda (tombol Daftar wajah), lalu absen lagi.' : 'Wajahmu belum terdaftar. Daftarkan wajah dulu di Beranda (tombol Daftar wajah), lalu absen lagi.');
+  }
+
   // a. wajah
   const buf = fotoDariBase64(d.foto);
   const r = await W().sidikWajah(buf);
