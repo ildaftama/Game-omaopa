@@ -1753,7 +1753,7 @@ exports.hitungPayroll = onCall({ timeoutSeconds: 300, memory: '1GiB' }, async (r
     db.collection('payrollInput').where('periode', '==', periode).get(), db.collection('payroll').where('periode', '==', periode).get()]);
   const hrMap = {}; snapH.forEach((x) => { hrMap[x.id] = x.data(); }); const inp = {}, ekstra = []; snapI.forEach((x) => { if (x.get('tambahan')) ekstra.push(x.data()); else inp[x.get('karyawanUid')] = x.data(); });
   const lama = {}, lamaDoc = {}; snapP.forEach((x) => { lamaDoc[x.id] = x.data(); if (!x.get('tambahan')) lama[x.get('karyawanUid')] = x.data(); });
-  const anggota = []; snapK.forEach((x) => { const v = x.data(), h = hrMap[x.id] || {}; if (v.active === false || v.isDummy) return; const g = h.gaji || {}; if (!Number(g.gaji_pokok)) return;
+  const anggota = []; snapK.forEach((x) => { const v = x.data(), h = hrMap[x.id] || {}; if (v.isDummy || (v.active === false && !(inp[x.id] && inp[x.id].kehadiran))) return; const g = h.gaji || {}; if (!Number(g.gaji_pokok) && !(inp[x.id] && inp[x.id].kehadiran)) return;   // tanpa gaji pokok tetap dihitung bila ada di file payroll (mis. kasir 0 jam yang masih dapat bonus/BPJS)
     anggota.push({ uid: x.id, nama: v.namaLengkap || '', outlet: v.outlet || '', divisi: h.divisi || v.divisi || '', subDivisi: h.subDivisi || v.subDivisi || '', posisi: v.posisi || '' }); });
   const perluWeb = anggota.filter((a) => !(inp[a.uid] && inp[a.uid].kehadiran)), web = perluWeb.length ? await kehadiranWeb(perluWeb, R.dari, R.sampai) : {};
   let batch = db.batch(), nb = 0, n = 0, lewat = 0, tanpaKh = 0, dibersihkan = 0; const T = {};
