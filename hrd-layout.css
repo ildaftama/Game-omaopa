@@ -274,3 +274,19 @@
 .jc-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
 .jc-chips span{font-size:11.5px;padding:2px 8px;border-radius:999px;background:#eef2f7;color:var(--ink-2)}
 .jc-item p{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--ink-2)}
+
+/* v14: grading per jalur divisi */
+.gj-list{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.gj-card{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.gj-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gj-top b{display:block;font-size:14px;color:var(--ink)}.gj-top small{display:block;font-size:12px;color:var(--sub);line-height:1.4}
+.gj-no{flex-shrink:0;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font:700 12.5px var(--font-head)}
+.gj-btn{display:flex;gap:4px;align-items:center}
+.gj-tbl td{vertical-align:top;font-size:12px}
+.gj-tbl td.gj-teks{min-width:180px;line-height:1.45;color:var(--ink-2)}
+.gj-tbl td .muted{color:var(--sub)}
+.gj-fatal{margin:8px 0 0;padding:7px 10px;border-radius:10px;background:#fff3f1;color:#a8352a;font-size:12px;line-height:1.45}
+.gj-div{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;padding:10px 12px;border-radius:12px;background:#f6f8fb}
+.gj-lv{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:12px}
+.gj-lvbox{padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.gj-lvbox>b{font-size:13px;color:var(--accent)}

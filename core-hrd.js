@@ -324,7 +324,7 @@ async function listKaryawanHRSemua(){
   if(!(await isHRD())) return {};
   const snap=await getDocs(collection(db,'karyawanHR')), out={};
   snap.forEach(d=>{ const x=d.data()||{}; out[d.id]={ email:x.email||'', dob:x.dob||'', alamat:x.alamat||'', noKtp:x.noKtp||'', noHp:x.noHp||'',
-    kontakDaruratNama:x.kontakDaruratNama||'', kontakDaruratHp:x.kontakDaruratHp||'', bpjsTk:x.bpjsTk||'', privyId:x.privyId||'',
+    kontakDaruratNama:x.kontakDaruratNama||'', kontakDaruratHp:x.kontakDaruratHp||'', bpjsTk:x.bpjsTk||'', privyId:x.privyId||'', jenisKelamin:x.jenisKelamin||'', tanggalMasuk:x.tanggalMasuk||'',
     kontrakJenis:x.kontrakJenis||'', kontrakSelesai:x.kontrakSelesai||'', divisi:x.divisi||'', strukturalLevel:x.strukturalLevel||'' }; });
   return out;
 }
@@ -530,7 +530,7 @@ async function listKaryawanHR(opts){
         claimDivisi:b.claimDivisi||'', claimSubDivisi:b.claimSubDivisi||'', claimPosisi:b.claimPosisi||'', claimStrukturalLevel:b.claimStrukturalLevel||'',
         posisi:h.posisi||'', divisi:h.divisi||'', subDivisi:h.subDivisi||'', strukturalLevel:h.strukturalLevel||'', grade:h.grade||'',
         kontrakJenis:h.kontrakJenis||'', kontrakMulai:h.kontrakMulai||'', kontrakSelesai:h.kontrakSelesai||'',
-        dob:h.dob||'', alamat:h.alamat||'', noKtp:h.noKtp||'', kontakDaruratNama:h.kontakDaruratNama||'', kontakDaruratHp:h.kontakDaruratHp||'', email:h.email||'', customFields:h.customFields||{} };
+        dob:h.dob||'', alamat:h.alamat||'', noKtp:h.noKtp||'', kontakDaruratNama:h.kontakDaruratNama||'', kontakDaruratHp:h.kontakDaruratHp||'', email:h.email||'', jenisKelamin:h.jenisKelamin||'', customFields:h.customFields||{} };
       item.orgLabel = computeOrgLabel(h, b.outlet);
       arr.push(item);
     }
@@ -600,7 +600,8 @@ function dataDiriKurang(hr, kw){ const h=hr||{}, out=[];
 async function updateKaryawanOwnProfile(patch){
   if(!auth.currentUser) throw {message:'Belum login.'};
   if(patch && ('kontakDaruratHp' in patch) && hpNorm(patch.kontakDaruratHp) && hpNorm(patch.kontakDaruratHp)===hpNorm(patch.noHp)) throw {message:'Nomor HP kontak darurat tidak boleh sama dengan nomor HP-mu sendiri.'};
-  const allowed=['dob','alamat','noKtp','kontakDaruratNama','kontakDaruratHp','email','noHp','customFields'];
+  const allowed=['dob','alamat','noKtp','kontakDaruratNama','kontakDaruratHp','email','noHp','jenisKelamin','customFields'];
+  if(data && data.jenisKelamin!=null && ['','P','L'].indexOf(data.jenisKelamin)<0) throw {message:'Jenis kelamin tidak valid.'};
   const clean={}; Object.keys(patch||{}).forEach(k=>{ if(allowed.indexOf(k)>=0) clean[k]=patch[k]; });
   clean.updatedAt=serverTimestamp();
   await setDoc(doc(db,'karyawanHR',auth.currentUser.uid), clean, {merge:true});

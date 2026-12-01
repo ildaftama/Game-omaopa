@@ -465,3 +465,8 @@ td.jt-pm.pm-bad{background:#fdf1ef!important}
 .cu-tag{font-size:11.5px;padding:2px 8px;border-radius:999px;background:#eef2f7;color:var(--ink-2)}
 .cu-cek{flex-basis:100%;font-size:12px;line-height:1.45}
 .cu-cek.bad{color:#a8352a;font-weight:600}.cu-cek.warn{color:#93580c}.cu-cek.ok{color:#17734b}
+
+/* v22: pilihan jenis kelamin */
+.seg-pilih{display:flex;gap:6px}
+.seg-pilih button{flex:1;height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;font:600 13.5px var(--font);color:var(--ink-2);cursor:pointer}
+.seg-pilih button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}

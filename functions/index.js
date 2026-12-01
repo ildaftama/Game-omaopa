@@ -281,6 +281,8 @@ function tglSheet(v) {
   if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) { let a = +m[1], b = +m[2]; if (a > 12) [a, b] = [b, a]; return ok(+m[3], a, b); }   // umumnya bulan/tanggal/tahun
   return '';
 }
+function kelaminDariNik(nik) { const v = String(nik || '').replace(/\D/g, ''); if (v.length !== 16) return ''; const t = Number(v.slice(6, 8)); return t >= 41 && t <= 71 ? 'P' : t >= 1 && t <= 31 ? 'L' : ''; }
+function kelaminSheet(s) { const v = String(s || '').trim().toLowerCase(); return /^(p|perempuan|wanita|female)$/.test(v) ? 'P' : /^(l|laki|laki-laki|laki laki|pria|male)$/.test(v) ? 'L' : ''; }
 exports.isiDataDiriDariSheet = onCall({ timeoutSeconds: 120 }, async (req) => {
   await pastikanIzin(req, 'ubahKaryawan');
   const res = await fetch(SHEET_DATA_DIRI); if (!res.ok) throw new HttpsError('unavailable', 'Sheet database tidak bisa dibaca (' + res.status + ').');
@@ -288,22 +290,30 @@ exports.isiDataDiriDariSheet = onCall({ timeoutSeconds: 120 }, async (req) => {
   const hi = rows.findIndex((r) => r.includes('NIP')); if (hi < 0) throw new HttpsError('failed-precondition', 'Kolom NIP tidak ditemukan di sheet.');
   const h = rows[hi], col = (n) => h.indexOf(n), iNip = col('NIP'), iNama = col('NAMA KARYAWAN'), iDob = col('TANGGAL LAHIR'), iKtp = col('NO. KTP'),
     iMail = col('E-MAIL'), iHp = col('NOMOR HP'), iAlKtp = col('ALAMAT KTP'), iAlNow = col('ALAMAT TINGGAL SEKARANG'),
-    iIbu = col('NAMA IBU KANDUNG'), iHpIbu = col('NO HP IBU KANDUNG'), iKel = col('NAMA KELUARGA LAIN'), iHpKel = col('NO HP KELUARGA LAIN');
+    iIbu = col('NAMA IBU KANDUNG'), iHpIbu = col('NO HP IBU KANDUNG'), iKel = col('NAMA KELUARGA LAIN'), iHpKel = col('NO HP KELUARGA LAIN'),
+    iJk = col('JENIS KELAMIN'), iJoin = col('TANGGAL JOIN');
   const normNama = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
   const hpSheet = (s) => { let v = String(s || '').replace(/\D/g, ''); if (v.startsWith('62')) v = '0' + v.slice(2); else if (v.startsWith('8')) v = '0' + v; return v.length >= 9 && v.length <= 14 ? v : ''; };
   const byNip = {}, byNama = {};
   rows.slice(hi + 1).forEach((r) => { const nip = String(r[iNip] || '').trim(), nm = normNama(r[iNama]); if (!nm) return; if (/^\d{10}$/.test(nip)) byNip[nip] = r; (byNama[nm] = byNama[nm] || []).push(r); });
   const [snapK, snapH] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').get()]);
   const hrMap = {}; snapH.forEach((d) => { hrMap[d.id] = d.data(); });
-  let cocok = 0, diubah = 0; const per = { dob: 0, noKtp: 0, noHp: 0, alamat: 0, email: 0, kontakDarurat: 0 };
+  let cocok = 0, diubah = 0; const per = { dob: 0, noKtp: 0, noHp: 0, alamat: 0, email: 0, kontakDarurat: 0, jenisKelamin: 0, tanggalMasuk: 0, jenisKelaminNik: 0 };
+  const sudah = new Set();
   let batch = db.batch(), nb = 0;
   for (const d of snapK.docs) {
     const k = d.data(); if (k.isDummy) continue;
     let r = k.nomorPegawai && byNip[String(k.nomorPegawai).trim()];
     if (!r) { const c = byNama[normNama(k.namaLengkap)]; if (c && c.length === 1) r = c[0]; }
-    if (!r) continue; cocok++;
     const hr = hrMap[d.id] || {}, set = {};
     const kosong = (v) => v == null || String(v).trim() === '';
+    if (!r) {   // tidak cocok dengan sheet: jenis kelamin masih bisa dari NIK
+      if (kosong(hr.jenisKelamin)) { const jk = kelaminDariNik(hr.noKtp); if (jk) { batch.set(db.doc('karyawanHR/' + d.id), { jenisKelamin: jk, jenisKelaminDari: 'nik' }, { merge: true }); nb++; diubah++; per.jenisKelaminNik++; if (nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } } }
+      continue;
+    }
+    cocok++;
+    if (kosong(hr.jenisKelamin)) { const jk = kelaminSheet(iJk >= 0 ? r[iJk] : '') || kelaminDariNik(hr.noKtp || (iKtp >= 0 ? r[iKtp] : '')); if (jk) { set.jenisKelamin = jk; per.jenisKelamin++; } }
+    if (kosong(hr.tanggalMasuk) && iJoin >= 0) { const v = tglSheet(r[iJoin]); if (v) { set.tanggalMasuk = v; per.tanggalMasuk++; } }
     if (kosong(hr.dob)) { const v = tglSheet(r[iDob]); if (v) { set.dob = v; per.dob++; } }
     if (kosong(hr.noKtp)) { const v = String(r[iKtp] || '').replace(/\D/g, ''); if (v.length === 16) { set.noKtp = v; per.noKtp++; } }
     if (kosong(hr.noHp)) { const v = hpSheet(r[iHp]); if (v) { set.noHp = v; per.noHp++; } }
@@ -927,10 +937,14 @@ async function periksaCuti(uid, jenisNama, mulai, selesai, kecualiId, list) {
       const a = String(v.tanggalMulai || ''), b = String(v.tanggalSelesai || a); if (a.slice(0, 4) !== th && b.slice(0, 4) !== th) return;
       const aa = a.slice(0, 4) < th ? th + '-01-01' : a, bb = b.slice(0, 4) > th ? th + '-12-31' : b; pakai += Math.max(0, hariAntara(aa, bb)); });
     hasil.kuota = { tahun: th, total: batasHari, terpakai: pakai, sisa: Math.max(0, batasHari - pakai) };
-    if (pakai + hari > batasHari) hasil.blokir.push('Kuota ' + j.nama + ' ' + th + ' tidak cukup: sisa ' + Math.max(0, batasHari - pakai) + ' hari, diajukan ' + hari + ' hari.');
+    // pengajuan yang melewati akhir tahun: hanya hari di tahun mulai yang memotong kuota tahun itu
+    const hariTh = selesai.slice(0, 4) > th ? hariAntara(mulai, th + '-12-31') : hari;
+    if (pakai + hariTh > batasHari) hasil.blokir.push('Kuota ' + j.nama + ' ' + th + ' tidak cukup: sisa ' + Math.max(0, batasHari - pakai) + ' hari, diajukan ' + hariTh + ' hari' + (hariTh < hari ? ' di tahun ' + th : '') + '.');
   }
   if (j.minPengajuanHari && j.kategori !== 'sakit') { const jarak = hariAntara(hariIni, mulai) - 1; if (jarak < j.minPengajuanHari) hasil.peringatan.push('Diajukan ' + (jarak < 0 ? 'sesudah tanggal mulai' : jarak + ' hari sebelumnya') + '; aturan ' + j.nama + ' minimal H-' + j.minPengajuanHari + '.'); }
-  if (j.gender) hasil.info.push('Khusus karyawan ' + (j.gender === 'P' ? 'perempuan' : 'laki-laki') + '.');
+  if (j.gender) { const jk = h.jenisKelamin || kelaminDariNik(h.noKtp);
+    if (jk && jk !== j.gender) hasil.blokir.push(j.nama + ' khusus karyawan ' + (j.gender === 'P' ? 'perempuan' : 'laki-laki') + '.');
+    else if (!jk) hasil.info.push('Khusus karyawan ' + (j.gender === 'P' ? 'perempuan' : 'laki-laki') + ' (jenis kelamin belum tercatat).'); }
   if (!j.dibayar) hasil.info.push('Tidak dibayar.');
   return hasil;
 }
@@ -964,67 +978,114 @@ const GRADE = {
 };
 // gaji acuan per level (sheet: Sheet10 kasir, tab Baker); divisi lain belum ada acuan
 const GAJI_ACUAN = { kasir: { js: [1300000, 1500000, 1600000, 2200000], smg: [1600000, 1800000, 1900000, 2500000] }, baker: [1800000, 2000000, 2200000, 2500000] };
-// Angka-angka aturan grading (bisa diubah HRD di Pengaturan › Grading). Bawaan = sheet GRADING SSU.
+// Aturan grading per JALUR (kelompok divisi). Tiap jalur: divisi yang dicakup, 4 level (nama, durasi, fokus, keterangan syarat,
+// output, gaji acuan), dan angka syarat naik. Bawaan = sheet GRADING SSU (tab Outlet Operations & Baker); jalur lain memakai angka sama.
+const ANGKA_BAWAAN = { traineeLulus: 13, traineeExtendedMin: 10, extendedMaks: 2, juniorLulus: 80, juniorRemediMin: 70, remediMaks: 3, hijau: 85, staffHijauBeruntun: 5, monitoringMaks: 18 };
+const LV = (nama, durasi, fokus, keterangan, output, gaji, gajiSmg) => ({ nama, durasi, fokus, keterangan, output, gaji: gaji || 0, gajiSmg: gajiSmg || 0 });
 const GRADING_BAWAAN = {
-  nama: ['Trainee', 'Junior', 'Staff', 'Senior'], durasi: [3, 3, 5, 3],
-  traineeLulus: 13, traineeExtendedMin: 10, extendedMaks: 2,
-  juniorLulus: 80, juniorRemediMin: 70, remediMaks: 3,
-  hijau: 85, staffHijauBeruntun: 5, monitoringMaks: 18, kpiBagus: 85, kpiBulan: 3,
-  gaji: { kasirJS: GAJI_ACUAN.kasir.js, kasirSmg: GAJI_ACUAN.kasir.smg, baker: GAJI_ACUAN.baker },
+  kpiBagus: 85, kpiBulan: 3,
+  jalur: [
+    { id: 'kasir', nama: 'Kasir Outlet', divisi: ['Outlet Operations'], kata: 'cashier|kasir', perArea: true, angka: Object.assign({}, ANGKA_BAWAAN),
+      fatal: 'Fraud, manipulasi transaksi, penyalahgunaan uang perusahaan, pelanggaran SOP berat → kontrak dicukupkan / proses disiplin.',
+      level: [
+        LV('Trainee', 3, 'Adaptasi, attitude, disiplin, SOP dasar, service dasar', 'Skor ≥ 13/18 poin (70%) + rekomendasi SPV, tanpa pelanggaran fatal. Skor 10–12: perpanjangan maks. 2 bulan.', 'Menjalankan SOP & pelayanan dasar dengan pengawasan minimal, siap menjadi Junior.', 1300000, 1600000),
+        LV('Junior', 3, 'Kemandirian kerja, konsistensi SOP, stabilitas performa, tanggung jawab', 'Nilai akhir ≥ 80 + rekomendasi SPV, tanpa pelanggaran fatal. Nilai 70–79: remedi 2–3 bulan.', 'Bekerja mandiri, pelayanan stabil, transaksi akurat, siap menjadi Staff. Reward: naik ke Staff + perpanjangan kontrak 6 bulan.', 1500000, 1800000),
+        LV('Staff', 5, 'Stabilitas operasional, problem solving, koordinasi tim, kesiapan memimpin', 'Nilai ≥ 85, Hijau 5 bulan berturut-turut, tidak kena Gate System, rekomendasi SPV & Manager. Belum memenuhi: tetap Staff + coaching (maks. 18 bulan).', 'Menjaga operasional outlet, menyelesaikan masalah dasar, menjadi role model.', 1600000, 1900000),
+        LV('Senior', 3, 'Leadership operasional, coaching tim, monitoring outlet, kesiapan SPV', 'Evaluasi tiap 3 bulan: nilai ≥ 85 (Hijau), tidak kena Gate System, memenuhi Contribution Log. Merah → turun ke Staff.', 'Role model operasional, menjaga stabilitas tim, kandidat SPV.', 2200000, 2500000),
+      ] },
+    { id: 'baker', nama: 'Baker', divisi: ['Production'], kata: 'baker', perArea: false, angka: Object.assign({}, ANGKA_BAWAAN),
+      fatal: 'Kontaminasi produk, pelanggaran food safety / K3, salah bahan atau mengubah resep, manipulasi data, alpha (masa trainee) → kontrak tidak dilanjutkan / turun level.',
+      level: [
+        LV('Trainee', 3, 'Adaptasi area produksi, attitude, disiplin, SOP produksi, hygiene & food safety', 'Skor ≥ 13/18 poin (70%) + rekomendasi SPV, tanpa pelanggaran fatal. Skor 10–12: perpanjangan maks. 2 bulan.', 'Menjalankan SOP dasar produksi, menjaga hygiene & food safety, siap menjadi Junior Baker.', 1800000),
+        LV('Junior', 3, 'Produksi sesuai SOP, konsistensi kualitas, ketelitian, produktivitas, food safety', 'Readiness Check ≥ 80 dan Ujian Praktik ≥ 85, tanpa pelanggaran fatal. Nilai 70–79 / belum lulus ujian praktik: remedi 2–3 bulan.', 'Bekerja mandiri sesuai SOP, kualitas produk konsisten, siap menjadi Staff Baker.', 2000000),
+        LV('Staff', 5, 'Stabilitas produksi, kualitas produk, produktivitas, multi skill, waste control', 'Nilai ≥ 85 (Hijau) 5 periode berturut-turut, tidak kena Gate System, rekomendasi SPV. Belum memenuhi: tetap Staff + coaching (maks. 18 bulan).', 'Menjaga stabilitas produksi & kualitas, multi skill, menjadi role model.', 2200000),
+        LV('Senior', 3, 'Leadership produksi, quality control, coaching tim, kesiapan Kapten', 'Evaluasi tiap 3 bulan: nilai ≥ 85 (Hijau), tidak kena Gate System, memenuhi Contribution Log. Merah → turun ke Staff.', 'Mengendalikan operasional produksi, kandidat Kapten Produksi.', 2500000),
+      ] },
+    { id: 'produksi', nama: 'Produksi lainnya (Packing, dll.)', divisi: ['Production', 'Operasional Pabrik'], kata: '', perArea: false, angka: Object.assign({}, ANGKA_BAWAAN), fatal: 'Pelanggaran food safety / K3, manipulasi data, tindakan merugikan perusahaan.',
+      level: [LV('Trainee', 3, 'Adaptasi, disiplin, SOP & hygiene area kerja', '', 'Mengikuti alur kerja dasar sesuai SOP.'), LV('Junior', 3, 'Bekerja mandiri sesuai SOP, ketelitian', '', 'Mandiri dengan kesalahan minimal.'), LV('Staff', 5, 'Konsistensi kualitas & produktivitas', '', 'Stabil dan bisa diandalkan.'), LV('Senior', 3, 'Koordinasi & membimbing tim', '', 'Leader tanpa jabatan, kandidat Kapten.')] },
+    { id: 'logistik', nama: 'Logistik', divisi: ['Logistics'], kata: '', perArea: false, angka: Object.assign({}, ANGKA_BAWAAN), fatal: 'Penyalahgunaan barang / kendaraan perusahaan, manipulasi data, pelanggaran K3 berat.',
+      level: [LV('Trainee', 3, 'Adaptasi, rute & SOP pengiriman', '', 'Mengikuti SOP pengiriman dasar.'), LV('Junior', 3, 'Pengiriman tepat waktu & akurat', '', 'Mandiri menangani rute harian.'), LV('Staff', 5, 'Konsistensi, ketepatan stok & waktu', '', 'Stabil dan bisa diandalkan.'), LV('Senior', 3, 'Koordinasi armada & membimbing tim', '', 'Leader tanpa jabatan.')] },
+    { id: 'outlet', nama: 'Outlet non-kasir (Admin, CS, BD)', divisi: ['Outlet Operations', 'Business Development'], kata: '', perArea: false, angka: Object.assign({}, ANGKA_BAWAAN), fatal: 'Fraud, manipulasi data, penyalahgunaan wewenang.',
+      level: [LV('Trainee', 3, 'Adaptasi & SOP dasar', '', 'Mengikuti alur kerja dasar.'), LV('Junior', 3, 'Kemandirian kerja', '', 'Mandiri menjalankan tugas.'), LV('Staff', 5, 'Konsistensi & problem solving', '', 'Stabil dan bisa diandalkan.'), LV('Senior', 3, 'Leadership & koordinasi', '', 'Rujukan tim.')] },
+    { id: 'office', nama: 'Office / kantor (divisi lainnya)', divisi: [], kata: '', perArea: false, angka: Object.assign({}, ANGKA_BAWAAN), fatal: 'Fraud, manipulasi data, pelanggaran kerahasiaan.',
+      level: [LV('Trainee', 3, 'Tugas administratif / teknis dasar sesuai arahan atasan', '', 'Lulus masa percobaan.'), LV('Junior', 3, 'Menjalankan fungsi kerja secara mandiri', '', 'Bertanggung jawab atas target individu.'), LV('Staff', 5, 'Menangani pekerjaan kompleks', '', 'Menjadi rujukan tim.'), LV('Senior', 3, 'Koordinasi fungsi kerja, mendukung manajer', '', 'Kandidat Lead / Koordinator.')] },
+  ],
 };
+function rapikanJalur(x, i) {
+  const angka = (v, lo, hi, def) => { v = Math.round(Number(v)); return isFinite(v) && v >= lo && v <= hi ? v : def; }, B = ANGKA_BAWAAN, a = x.angka || {};
+  const teks = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+  const level = [0, 1, 2, 3].map((k) => { const l = (x.level || [])[k] || {}, d = GRADE[k + 1];
+    return { nama: teks(l.nama, 30) || d.nama, durasi: angka(l.durasi, 1, 36, d.durasi), fokus: teks(l.fokus, 300), keterangan: teks(l.keterangan, 500), output: teks(l.output, 300), gaji: angka(l.gaji, 0, 100000000, 0), gajiSmg: angka(l.gajiSmg, 0, 100000000, 0) }; });
+  const ag = { traineeLulus: angka(a.traineeLulus, 1, 18, B.traineeLulus), traineeExtendedMin: angka(a.traineeExtendedMin, 0, 18, B.traineeExtendedMin), extendedMaks: angka(a.extendedMaks, 0, 12, B.extendedMaks),
+    juniorLulus: angka(a.juniorLulus, 1, 100, B.juniorLulus), juniorRemediMin: angka(a.juniorRemediMin, 0, 100, B.juniorRemediMin), remediMaks: angka(a.remediMaks, 0, 12, B.remediMaks),
+    hijau: angka(a.hijau, 1, 100, B.hijau), staffHijauBeruntun: angka(a.staffHijauBeruntun, 1, 24, B.staffHijauBeruntun), monitoringMaks: angka(a.monitoringMaks, 1, 60, B.monitoringMaks) };
+  if (ag.traineeExtendedMin >= ag.traineeLulus) ag.traineeExtendedMin = ag.traineeLulus - 1;
+  if (ag.juniorRemediMin >= ag.juniorLulus) ag.juniorRemediMin = ag.juniorLulus - 1;
+  const nama = teks(x.nama, 60); if (!nama) return null;
+  return { id: teks(x.id, 40) || ('jalur' + i), nama, divisi: (Array.isArray(x.divisi) ? x.divisi : []).map((v) => teks(v, 80)).filter(Boolean).slice(0, 20), kata: teks(x.kata, 120), perArea: !!x.perArea, fatal: teks(x.fatal, 400), angka: ag, level };
+}
 let _aturanGrading = null, _aturanGradingAt = 0;
 async function aturanGrading(paksa) {
   if (!paksa && _aturanGrading && Date.now() - _aturanGradingAt < 60e3) return _aturanGrading;
   const s = await db.doc('settings/gradingAturan').get(), v = s.exists ? s.data() : {};
-  const a = Object.assign({}, GRADING_BAWAAN, v, { gaji: Object.assign({}, GRADING_BAWAAN.gaji, v.gaji || {}) });
-  for (let i = 1; i <= 4; i++) { GRADE[i].nama = a.nama[i - 1] || GRADE[i].nama; GRADE[i].durasi = Number(a.durasi[i - 1]) || GRADE[i].durasi; }
-  GAJI_ACUAN.kasir.js = a.gaji.kasirJS; GAJI_ACUAN.kasir.smg = a.gaji.kasirSmg; GAJI_ACUAN.baker = a.gaji.baker;
-  _aturanGrading = a; _aturanGradingAt = Date.now(); return a;
+  const jalur = (Array.isArray(v.jalur) && v.jalur.length ? v.jalur : GRADING_BAWAAN.jalur).map(rapikanJalur).filter(Boolean);
+  _aturanGrading = { kpiBagus: Number(v.kpiBagus) || GRADING_BAWAAN.kpiBagus, kpiBulan: Number(v.kpiBulan) || GRADING_BAWAAN.kpiBulan, jalur, tersimpan: s.exists && Array.isArray(v.jalur) };
+  _aturanGradingAt = Date.now(); return _aturanGrading;
 }
-function syaratGrading(a) {
-  return {
-    1: a.durasi[0] + ' bulan · skor ≥ ' + a.traineeLulus + '/18 poin + rekomendasi SPV · tanpa pelanggaran fatal. Skor ' + a.traineeExtendedMin + '–' + (a.traineeLulus - 1) + ': Extended maks. ' + a.extendedMaks + ' bulan.',
-    2: a.durasi[1] + ' bulan · nilai ≥ ' + a.juniorLulus + ' + rekomendasi SPV · tanpa pelanggaran fatal. Nilai ' + a.juniorRemediMin + '–' + (a.juniorLulus - 1) + ': Remedi maks. ' + a.remediMaks + ' bulan. (Baker: juga ujian praktik ≥ 85.)',
-    3: a.durasi[2] + ' bulan · Hijau (nilai ≥ ' + a.hijau + ') ' + a.staffHijauBeruntun + ' bulan berturut-turut · lolos Gate System · rekomendasi SPV & Manager. Monitoring lanjutan maks. ' + a.monitoringMaks + ' bulan.',
-    4: 'Evaluasi tiap ' + a.durasi[3] + ' bulan · tetap Hijau (≥ ' + a.hijau + ') · lolos Gate System. Merah → turun ke ' + a.nama[2] + '.',
-  };
+// jalur seorang karyawan: yang pertama cocok (divisi tercakup & kata kunci sub-divisi/posisi cocok); jalur tanpa divisi = cadangan
+function jalurUntuk(A, o) {
+  const teks = (o.subDivisi || '') + ' ' + (o.posisi || '');
+  for (const J of A.jalur) { if (!J.divisi.length) continue; if (!J.divisi.includes(o.divisi)) continue;
+    if (J.kata) { let re = null; try { re = new RegExp(J.kata, 'i'); } catch (e) { re = null; } if (!re || !re.test(teks)) continue; }
+    return J; }
+  return A.jalur.find((J) => !J.divisi.length) || A.jalur[A.jalur.length - 1];
 }
+// syarat naik level menurut angka aturan (dipakai sistem), per jalur
+function syaratSistem(J) {
+  const a = J.angka, n = J.level.map((l) => l.nama);
+  return [
+    J.level[0].durasi + ' bulan · skor ≥ ' + a.traineeLulus + '/18 poin + rekomendasi SPV · tanpa pelanggaran fatal. Skor ' + a.traineeExtendedMin + '–' + (a.traineeLulus - 1) + ': Extended maks. ' + a.extendedMaks + ' bulan.',
+    J.level[1].durasi + ' bulan · nilai ≥ ' + a.juniorLulus + ' + rekomendasi SPV · tanpa pelanggaran fatal. Nilai ' + a.juniorRemediMin + '–' + (a.juniorLulus - 1) + ': Remedi maks. ' + a.remediMaks + ' bulan.',
+    J.level[2].durasi + ' bulan · Hijau (nilai ≥ ' + a.hijau + ') ' + a.staffHijauBeruntun + ' bulan berturut-turut · lolos Gate System · rekomendasi SPV & Manager. Monitoring lanjutan maks. ' + a.monitoringMaks + ' bulan.',
+    'Evaluasi tiap ' + J.level[3].durasi + ' bulan · tetap Hijau (≥ ' + a.hijau + ') · lolos Gate System. Merah → turun ke ' + n[2] + '.',
+  ];
+}
+function infoJalur(A) { const o = {}; A.jalur.forEach((J) => { o[J.id] = { id: J.id, nama: J.nama, perArea: J.perArea, fatal: J.fatal, angka: J.angka, level: J.level, syarat: syaratSistem(J) }; }); return o; }
 exports.simpanAturanGrading = onCall(async (req) => {
   await pastikanIzin(req, 'ubahKaryawan'); const d = req.data || {};
+  const jalur = (Array.isArray(d.jalur) ? d.jalur : []).slice(0, 20).map(rapikanJalur).filter(Boolean);
+  if (!jalur.length) throw new HttpsError('invalid-argument', 'Minimal satu jalur grading.');
+  const ids = new Set(); jalur.forEach((x, i) => { while (ids.has(x.id)) x.id += '-' + i; ids.add(x.id); });
   const angka = (v, lo, hi, def) => { v = Math.round(Number(v)); return isFinite(v) && v >= lo && v <= hi ? v : def; };
-  const B = GRADING_BAWAAN, nama = (Array.isArray(d.nama) ? d.nama : []).map((x, i) => String(x || '').trim().slice(0, 30) || B.nama[i]).slice(0, 4);
-  while (nama.length < 4) nama.push(B.nama[nama.length]);
-  const durasi = [0, 1, 2, 3].map((i) => angka((d.durasi || [])[i], 1, 36, B.durasi[i]));
-  const gajiArr = (k) => [0, 1, 2, 3].map((i) => angka(((d.gaji || {})[k] || [])[i], 0, 100000000, B.gaji[k][i]));
-  const a = { nama, durasi,
-    traineeLulus: angka(d.traineeLulus, 1, 18, B.traineeLulus), traineeExtendedMin: angka(d.traineeExtendedMin, 0, 18, B.traineeExtendedMin), extendedMaks: angka(d.extendedMaks, 0, 12, B.extendedMaks),
-    juniorLulus: angka(d.juniorLulus, 1, 100, B.juniorLulus), juniorRemediMin: angka(d.juniorRemediMin, 0, 100, B.juniorRemediMin), remediMaks: angka(d.remediMaks, 0, 12, B.remediMaks),
-    hijau: angka(d.hijau, 1, 100, B.hijau), staffHijauBeruntun: angka(d.staffHijauBeruntun, 1, 24, B.staffHijauBeruntun), monitoringMaks: angka(d.monitoringMaks, 1, 60, B.monitoringMaks),
-    kpiBagus: angka(d.kpiBagus, 1, 100, B.kpiBagus), kpiBulan: angka(d.kpiBulan, 1, 12, B.kpiBulan),
-    gaji: { kasirJS: gajiArr('kasirJS'), kasirSmg: gajiArr('kasirSmg'), baker: gajiArr('baker') } };
-  if (a.traineeExtendedMin >= a.traineeLulus) a.traineeExtendedMin = a.traineeLulus - 1;
-  if (a.juniorRemediMin >= a.juniorLulus) a.juniorRemediMin = a.juniorLulus - 1;
-  await db.doc('settings/gradingAturan').set(Object.assign({}, a, { updatedAt: admin.firestore.FieldValue.serverTimestamp() }));
-  const baru = await aturanGrading(true); return { aturan: baru, syarat: syaratGrading(baru) };
+  await db.doc('settings/gradingAturan').set({ kpiBagus: angka(d.kpiBagus, 1, 100, 85), kpiBulan: angka(d.kpiBulan, 1, 12, 3), jalur, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  return { aturan: await aturanGrading(true) };
 });
-exports.aturanGradingAmbil = onCall(async (req) => { await pastikanIzin(req, 'lihatKaryawan'); const a = await aturanGrading(true); return { aturan: a, bawaan: GRADING_BAWAAN, syarat: syaratGrading(a) }; });
+exports.aturanGradingAmbil = onCall(async (req) => {
+  await pastikanIzin(req, 'lihatKaryawan'); const A = await aturanGrading(true);
+  // jumlah karyawan per jalur (untuk ditampilkan di Pengaturan)
+  const [snapK, snapH] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').select('divisi', 'subDivisi', 'strukturalLevel').get()]);
+  const hrMap = {}; snapH.forEach((x) => { hrMap[x.id] = x.data(); }); const jumlah = {};
+  snapK.forEach((x) => { const v = x.data(), h = hrMap[x.id] || {}; if (v.active === false || v.isDummy) return;
+    const o = { divisi: h.divisi || v.divisi || '', subDivisi: h.subDivisi || v.subDivisi || '', posisi: v.posisi || '', strukturalLevel: h.strukturalLevel || v.strukturalLevel || 'staff', peran: v.peran || '' };
+    if (!ikutGrading(o)) return; const J = jalurUntuk(A, o); jumlah[J.id] = (jumlah[J.id] || 0) + 1; });
+  return { aturan: A, bawaan: GRADING_BAWAAN, info: infoJalur(A), jumlah };
+});
 function ikutGrading(o) { const l = o.strukturalLevel || 'staff'; return l !== 'manajer' && l !== 'gm' && o.peran !== 'gm'; }
-function gajiAcuan(o, level) {
-  if (!level) return 0; const t = (o.subDivisi || '') + ' ' + (o.posisi || '');
-  if (/cashier|kasir/i.test(t) || (o.divisi === 'Outlet Operations' && !/admin|cs|management/i.test(t))) return GAJI_ACUAN.kasir[areaOutlet(o.outlet) === 3 ? 'smg' : 'js'][level - 1];
-  if (/baker/i.test(t)) return GAJI_ACUAN.baker[level - 1];
-  return 0;
+function gajiAcuan(o, level, J) {
+  if (!level || !J) return 0; const l = J.level[level - 1]; if (!l) return 0;
+  return J.perArea && areaOutlet(o.outlet) === 3 && l.gajiSmg ? l.gajiSmg : (l.gaji || 0);
 }
 function selisihBulan(a, b) { return (new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / (30.44 * 864e5); }
 function periodeGeser(p, n) { const [y, m] = p.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); }
-function evaluasiGrading(g, kpi, spAktif, alphaList, hariIni, A) {
-  A = A || GRADING_BAWAAN;
+function evaluasiGrading(g, kpi, spAktif, alphaList, hariIni, A, J) {
+  J = J || rapikanJalur(GRADING_BAWAAN.jalur[GRADING_BAWAAN.jalur.length - 1], 0);
+  A = Object.assign({}, ANGKA_BAWAAN, J.angka, { kpiBagus: (A && A.kpiBagus) || 85, kpiBulan: (A && A.kpiBulan) || 3 });
   const hasil = { kode: 'belum', teks: 'Level belum diisi HRD', tone: '', gate: false, gateAlasan: [], kpiBagus: false, lama: 0 };
   // KPI bagus 3 bulan berturut-turut (periode bulanan beruntun, ≥ 85)
   const kp = (kpi || []).filter((x) => x.periode).sort((a, b) => String(b.periode).localeCompare(String(a.periode)));
   const nb = A.kpiBulan || 3; if (kp.length >= nb && kp.slice(0, nb).every((x, i) => Number(x.skor) >= A.kpiBagus && (i === 0 || periodeGeser(kp[i - 1].periode, -1) === x.periode))) hasil.kpiBagus = true;
   if (!g || !g.level) return hasil;
-  const L = GRADE[g.level], mulai = g.mulai || hariIni, lama = selisihBulan(mulai, hariIni); hasil.lama = Math.max(0, Math.round(lama * 10) / 10);
+  const L = { nama: J.level[g.level - 1].nama, durasi: Number(J.level[g.level - 1].durasi) || GRADE[g.level].durasi }, mulai = g.mulai || hariIni, lama = selisihBulan(mulai, hariIni); hasil.lama = Math.max(0, Math.round(lama * 10) / 10);
   const batasGate = [mulai, tanggalJkt(new Date(Date.now() - 90 * 864e5))].sort().pop(), alpha = (alphaList || []).filter((t) => t >= batasGate);
   if (spAktif) hasil.gateAlasan.push('SP' + spAktif.ke + ' aktif'); if (alpha.length) hasil.gateAlasan.push('alpha ' + alpha.length + '×');
   hasil.gate = hasil.gateAlasan.length > 0;
@@ -1040,7 +1101,7 @@ function evaluasiGrading(g, kpi, spAktif, alphaList, hariIni, A) {
       if (hasil.gate) return set('gate', 'Nilai memenuhi syarat, tapi tertahan Gate System (' + hasil.gateAlasan.join(', ') + ')', 'warn');
       if (!akhir.rekomendasi) return set('rekom', 'Nilai memenuhi syarat, menunggu rekomendasi SPV', 'warn');
       if (lama < L.durasi) return set('jalan', 'Memenuhi syarat, tunggu masa ' + L.durasi + ' bulan (sisa ' + sisa + ' hari)', 'ok');
-      return set('naik', 'Siap naik ke ' + GRADE[g.level + 1].nama, 'ok');
+      return set('naik', 'Siap naik ke ' + J.level[g.level].nama, 'ok');
     }
     if (g.level === 1) { const poin = akhir.poin != null ? Number(akhir.poin) : Math.round(skor * 18 / 100); return poin >= A.traineeExtendedMin && !lebih ? set('extended', 'Skor ' + poin + '/18: perpanjang ' + L.nama + ' (Extended) maks. ' + A.extendedMaks + ' bulan', 'warn') : set('gagal', 'Skor ' + poin + '/18 di bawah standar ' + L.nama, 'bad'); }
     return skor >= A.juniorRemediMin && !lebih ? set('remedi', 'Nilai ' + skor + ': Remedi maks. ' + A.remediMaks + ' bulan', 'warn') : set('gagal', 'Nilai ' + skor + ' di bawah standar ' + L.nama, 'bad');
@@ -1054,14 +1115,14 @@ function evaluasiGrading(g, kpi, spAktif, alphaList, hariIni, A) {
     if (beruntun >= target) {
       if (hasil.gate) return set('gate', 'Hijau ' + target + ' bulan, tapi tertahan Gate System (' + hasil.gateAlasan.join(', ') + ')', 'warn');
       if (!akhir.rekomendasi) return set('rekom', 'Hijau ' + target + ' bulan berturut-turut, menunggu rekomendasi SPV & Manager', 'warn');
-      return set('naik', 'Siap Assessment ' + GRADE[4].nama + ' (Hijau ' + target + ' bulan berturut-turut)', 'ok');
+      return set('naik', 'Siap Assessment ' + J.level[3].nama + ' (Hijau ' + target + ' bulan berturut-turut)', 'ok');
     }
     if (!akhir && lama >= 1) return set('nilai', 'Belum ada penilaian bulanan ' + L.nama, 'warn');
     return set('jalan', 'Hijau berturut-turut ' + beruntun + '/' + target + ' bulan', beruntun ? 'ok' : '');
   }
   // Senior: evaluasi tiap 3 bulan; Merah → turun ke Staff
   const siklus = L.durasi, tiga = pn.filter((x) => x.periode >= periodeGeser(hariIni.slice(0, 7), -(siklus - 1)));
-  if (tiga.length && nilaiDari(tiga[0]) < A.hijau) return set('turun', 'Nilai ' + nilaiDari(tiga[0]) + ' (Merah) — turun ke ' + GRADE[3].nama, 'bad');
+  if (tiga.length && nilaiDari(tiga[0]) < A.hijau) return set('turun', 'Nilai ' + nilaiDari(tiga[0]) + ' (Merah) — turun ke ' + J.level[2].nama, 'bad');
   if (!tiga.length && lama >= siklus) return set('nilai', 'Evaluasi ' + siklus + ' bulanan ' + L.nama + ' jatuh tempo', 'warn');
   if (hasil.gate) return set('gate', L.nama + ' dengan ' + hasil.gateAlasan.join(', ') + ' — perlu ditinjau', 'warn');
   return set('aman', L.nama + ' Hijau' + (g.status === 'kandidat' ? ' · kandidat SPV / Kapten' : ''), 'ok');
@@ -1080,11 +1141,11 @@ exports.gradingSemua = onCall(async (req) => {
     if (ikutGrading(o)) anggota.push(o); });
   const { per } = await hitungDisiplin(anggota, tanggalJkt(new Date(Date.now() - 89 * 864e5)), hariIni);
   const daftar = anggota.map((a) => { const h = hrMap[a.uid] || {}, g = h.grading || null, o = per[a.uid] || {};
-    const sp = (o.sp || [])[0] || null, ev = evaluasiGrading(g, h.kpi, sp, (o.tidakList || []).map((t) => t.tgl), hariIni, A);
+    const J = jalurUntuk(A, a), sp = (o.sp || [])[0] || null, ev = evaluasiGrading(g, h.kpi, sp, (o.tidakList || []).map((t) => t.tgl), hariIni, A, J);
     return Object.assign({}, a, { grading: g ? { level: g.level || 0, status: g.status || 'normal', mulai: g.mulai || '', catatan: g.catatan || '', diubahOleh: g.diubahOlehNama || '', riwayat: (g.riwayat || []).slice(-12), penilaian: (g.penilaian || []).slice().sort((p, q) => String(q.periode).localeCompare(String(p.periode))).slice(0, 24) } : null,
       kpi: (h.kpi || []).map((x) => ({ periode: x.periode, skor: Number(x.skor) || 0 })).sort((p, q) => String(q.periode).localeCompare(String(p.periode))).slice(0, 6),
-      spAktif: sp, alpha90: (o.tidakList || []).length, evaluasi: ev, gajiAcuan: g && g.level ? gajiAcuan(a, g.level) : 0, gajiAcuanBerikut: g && g.level && g.level < 4 ? gajiAcuan(a, g.level + 1) : 0 }); });
-  return { hariIni, level: GRADE, aturan: A, syarat: syaratGrading(A), daftar };
+      spAktif: sp, alpha90: (o.tidakList || []).length, evaluasi: ev, jalur: J.id, levelNama: J.level.map((l) => l.nama), gajiAcuan: g && g.level ? gajiAcuan(a, g.level, J) : 0, gajiAcuanBerikut: g && g.level && g.level < 4 ? gajiAcuan(a, g.level + 1, J) : 0 }); });
+  return { hariIni, level: GRADE, aturan: A, info: infoJalur(A), daftar };
 });
 // satu karyawan (uid) atau banyak sekaligus (uids, untuk mengisi level awal)
 exports.simpanGrading = onCall(async (req) => {
@@ -1102,10 +1163,10 @@ async function simpanGradingSatu(target, level, status, mulai, catatan, uid, ole
   if (!kw.exists) { if (ketat) throw new HttpsError('not-found', 'Karyawan tidak ditemukan.'); return false; }
   const h = hr.exists ? hr.data() : {}, o = { strukturalLevel: h.strukturalLevel || kw.get('strukturalLevel') || 'staff', peran: kw.get('peran') || '' };
   if (!ikutGrading(o)) { if (ketat) throw new HttpsError('failed-precondition', 'Manajer & GM tidak memakai grading.'); return false; }
-  const lama = h.grading || {};
+  const lama = h.grading || {}, Jn = jalurUntuk(await aturanGrading(), { divisi: h.divisi || kw.get('divisi') || '', subDivisi: h.subDivisi || kw.get('subDivisi') || '', posisi: kw.get('posisi') || '' }), nmL = (n) => (Jn.level[n - 1] || GRADE[n]).nama;
   const riwayat = (lama.riwayat || []).concat([{ level, status, mulai, catatan, oleh: uid, olehNama: oleh, pada: new Date().toISOString(), dari: lama.level ? { level: lama.level, status: lama.status || 'normal' } : null }]).slice(-40);
   await db.doc('karyawanHR/' + target).set({ grading: Object.assign({}, lama, { level, status, mulai, catatan, diubahOleh: uid, diubahOlehNama: oleh, diubahPada: new Date().toISOString(), riwayat, penilaian: lama.penilaian || [] }) }, { merge: true });
-  if (lama.level && lama.level !== level) await db.collection('karyawanNotif').add({ karyawanUid: target, isRead: false, createdAt: admin.firestore.FieldValue.serverTimestamp(), title: 'Level kamu: ' + GRADE[level].nama, body: 'Level grading kamu diperbarui dari ' + GRADE[lama.level].nama + ' menjadi ' + GRADE[level].nama + '.' + (catatan ? ' Catatan: ' + catatan : '') });
+  if (lama.level && lama.level !== level) await db.collection('karyawanNotif').add({ karyawanUid: target, isRead: false, createdAt: admin.firestore.FieldValue.serverTimestamp(), title: 'Level kamu: ' + nmL(level), body: 'Level grading kamu diperbarui dari ' + nmL(lama.level) + ' menjadi ' + nmL(level) + '.' + (catatan ? ' Catatan: ' + catatan : '') });
   return true;
 }
 exports.nilaiGrading = onCall(async (req) => {

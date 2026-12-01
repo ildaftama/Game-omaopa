@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
-<link rel="stylesheet" href="tim-layout.css?v=21">
+<link rel="stylesheet" href="tim-layout.css?v=22">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -83,7 +83,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=52"></script>
+<script type="module" src="core-hrd.js?v=53"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="outlets-data.js"></script>
 <script>
@@ -1547,6 +1547,7 @@
       +'<div class="card"><div class="card-head"><div><h3>Data kepegawaian</h3><p>Diatur oleh HRD. Hubungi HRD bila ada yang keliru.</p></div></div><div class="info-list">'+info.map(function(r){ return '<div class="info-row"><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>'; }).join('')+'</div></div>'
       +'<details class="card disc" id="ddCard"'+(ddKurang().length?' open':'')+'><summary><b>Data diri</b><span class="muted">'+(ddKurang().length?'<span style="color:var(--bad)">Wajib dilengkapi sebelum absen</span>':'Email, alamat, KTP, kontak darurat')+'</span></summary><div class="d-body">'
       +'<div class="field-row"><div><label style="margin-top:0">Email</label><input type="email" id="pEmail" autocomplete="off" name="dd-pEmail" readonly onfocus="this.readOnly=false" value="'+esc(p.email||'')+'" placeholder="nama@email.com"></div><div><label style="margin-top:0">Tanggal lahir</label><input type="date" id="pDob" value="'+esc(p.dob||'')+'"></div></div>'
+      +'<label>Jenis kelamin</label><div class="seg-pilih" id="pJk">'+[['P','Perempuan'],['L','Laki-laki']].map(function(x){ return '<button type="button" data-jk="'+x[0]+'" class="'+((p.jenisKelamin||'')===x[0]?'on':'')+'">'+x[1]+'</button>'; }).join('')+'</div>'
       +'<label>Alamat</label><textarea id="pAlamat" placeholder="Alamat lengkap">'+esc(p.alamat||'')+'</textarea>'
       +'<div class="field-row"><div><label>Nomor HP</label><input id="pHp" type="tel" autocomplete="off" name="dd-pHp" readonly onfocus="this.readOnly=false" value="'+esc(p.noHp||p.phone||'')+'" inputmode="tel" placeholder="08xxxxxxxxxx"></div><div><label>Nomor KTP (NIK)</label><input id="pKtp" autocomplete="off" name="dd-pKtp" readonly onfocus="this.readOnly=false" value="'+esc(p.noKtp||'')+'" placeholder="16 digit NIK" inputmode="numeric" maxlength="16"></div></div>'
       +'<div class="field-row"><div><label>Kontak darurat</label><input id="pKdNama" autocomplete="off" name="dd-pKdNama" readonly onfocus="this.readOnly=false" value="'+esc(p.kontakDaruratNama||'')+'" placeholder="Nama"></div><div><label>Nomor HP kontak darurat <span class="muted" style="font-weight:500">(bukan nomormu sendiri)</span></label><input id="pKdHp" type="tel" autocomplete="off" name="dd-pKdHp" readonly onfocus="this.readOnly=false" value="'+esc(p.kontakDaruratHp||'')+'" inputmode="tel" placeholder="08xxxxxxxxxx"></div></div>'
@@ -1566,8 +1567,10 @@
       try{ var c=await compressImage(f,320); await O.uploadKaryawanProfilePhoto(c.blob); profile._fotoUrl=URL.createObjectURL(c.blob);
         document.querySelectorAll('#pfAvatar,#heroAvatar').forEach(function(a){ a.innerHTML='<img src="'+profile._fotoUrl+'" alt="">'; }); toast('Foto profil diperbarui.');
       }catch(err){ toast(errMsg(err,'Gagal mengunggah foto.'),true); } busy=false; };
+    document.querySelectorAll('#pJk [data-jk]').forEach(function(b){ b.onclick=function(){ document.querySelectorAll('#pJk [data-jk]').forEach(function(x){ x.classList.toggle('on', x===b); }); }; });
     document.getElementById('pSave').onclick=async function(){ if(busy) return; busy=true; this.disabled=true;
-      var patch={ email:document.getElementById('pEmail').value, dob:document.getElementById('pDob').value, alamat:document.getElementById('pAlamat').value, noKtp:document.getElementById('pKtp').value, noHp:document.getElementById('pHp').value, kontakDaruratNama:document.getElementById('pKdNama').value, kontakDaruratHp:document.getElementById('pKdHp').value };
+      var jkOn=document.querySelector('#pJk .on');
+      var patch={ jenisKelamin:jkOn?jkOn.getAttribute('data-jk'):(p.jenisKelamin||''), email:document.getElementById('pEmail').value, dob:document.getElementById('pDob').value, alamat:document.getElementById('pAlamat').value, noKtp:document.getElementById('pKtp').value, noHp:document.getElementById('pHp').value, kontakDaruratNama:document.getElementById('pKdNama').value, kontakDaruratHp:document.getElementById('pKdHp').value };
       var kr=O.dataDiriKurang?O.dataDiriKurang(patch, profile):[];
       try{ await O.updateKaryawanOwnProfile(patch); hrProfile=Object.assign({},hrProfile,patch); toast(kr.length?'Tersimpan. Masih kurang: '+kr.join(', ')+'.':'Data diri lengkap. Sekarang kamu bisa absen.', !!kr.length); var bn=document.getElementById('ddBanner'); if(bn&&!kr.length) bn.innerHTML=''; }catch(e){ toast(errMsg(e,'Gagal menyimpan.'),true); }
       this.disabled=false; busy=false; };
