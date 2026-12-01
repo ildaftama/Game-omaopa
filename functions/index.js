@@ -1548,7 +1548,7 @@ async function aturanPayroll() {
   const lamaOffice = !v.grup && Array.isArray(v.komponen) && v.komponen.length ? { komponen: v.komponen, prorata: v.prorata } : null;   // aturan versi 1 (hanya office)
   const grup = {}; GRUP_PAYROLL.forEach((g) => { grup[g] = rapikanGrup(g, (v.grup || {})[g] || (g === 'office' ? lamaOffice : null)); });
   const sumber = {}; GRUP_PAYROLL.forEach((g) => { const x = (v.sumber || {})[g]; sumber[g] = typeof x === 'string' && x ? x : B.sumber[g]; });
-  return { periode: Object.assign({}, B.periode, v.periode || {}), grup, sumber, folder: v.folder || B.folder, tersimpan: s.exists && !!v.grup };
+  return { periodeGaji: v.periodeGaji || '', periode: Object.assign({}, B.periode, v.periode || {}), grup, sumber, folder: v.folder || B.folder, tersimpan: s.exists && !!v.grup };
 }
 // grup seorang karyawan: yang tersimpan di data gajinya, atau tebakan dari divisi
 function grupKaryawan(o, gaji) {
@@ -1569,7 +1569,7 @@ function hitungSlip(G, gaji, kh, manual, ctx, ubah) {
   const masuk = +kh.masuk || 0, cuti = +kh.cuti || 0, sakit = +kh.sakit || 0, sakitP = +kh.sakitPenambah || 0;
   const hariBayar = masuk + cuti + sakitP, pt = !!gaji.partTime, P = G.prorata, rincian = [], rp = (n) => Math.round(n).toLocaleString('id-ID');
   G.komponen.forEach((k) => {
-    if (!k.aktif) return; let v = 0, ket = '';
+    const pakaiUbah = ubah[k.id] != null && ubah[k.id] !== ''; if (!k.aktif && !pakaiUbah) return; let v = 0, ket = '';
     if (k.cara === 'karyawan') {
       v = Number(gaji[k.id]) || 0; const pb = Number(gaji.pembagiHari) || P.pembagiGaji;
       if (k.prorata === 'gaji' && v && (masuk + cuti + sakit) < P.minHari) { v = v / pb * (masuk + cuti); ket = 'prorata ' + (masuk + cuti) + '/' + pb + ' hari'; }
@@ -1582,7 +1582,7 @@ function hitungSlip(G, gaji, kh, manual, ctx, ubah) {
     else if (k.cara === 'perAlpha') { const n = +kh.alpa || 0; v = k.nilai * n; ket = n + ' hari × ' + rp(k.nilai); }
     else if (k.cara === 'manual') v = Number(manual[k.id]) || 0;
     else if (k.cara === 'tetap') v = k.nilai;
-    if (k.cara !== 'manual' && ubah[k.id] != null && ubah[k.id] !== '') { v = Number(ubah[k.id]) || 0; ket = 'diubah manual' + (ket ? ' (rumus: ' + ket + ')' : ''); }
+    if (pakaiUbah) { v = Number(ubah[k.id]) || 0; ket = 'disesuaikan' + (ket ? ' (rumus: ' + ket + ')' : ''); }
     v = Math.round(v); if (!v) return;
     rincian.push({ id: k.id, nama: k.nama, jenis: k.jenis, nilai: v, ket });
   });
@@ -1596,7 +1596,7 @@ exports.simpanPayrollAturan = onCall(async (req) => {
   const grup = {}; GRUP_PAYROLL.forEach((g) => { grup[g] = rapikanGrup(g, (d.grup || {})[g]); if (!grup[g].komponen.length) throw new HttpsError('invalid-argument', 'Grup ' + g + ' butuh minimal satu komponen.'); });
   const sumber = {}; GRUP_PAYROLL.forEach((g) => { const m = String((d.sumber || {})[g] || '').match(/[-\w]{25,}/); sumber[g] = m ? m[0] : B.sumber[g]; });
   const t = Math.round(Number((d.periode || {}).tanggalMulai));
-  await db.doc('settings/payrollAturan').set({ grup, sumber, periode: { tanggalMulai: t >= 1 && t <= 28 ? t : 21 }, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  await db.doc('settings/payrollAturan').set({ grup, sumber, periode: { tanggalMulai: t >= 1 && t <= 28 ? t : 21 }, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });   // merge: periodeGaji tetap
   return { aturan: await aturanPayroll() };
 });
 // data gaji per karyawan: grup + nilai komponen "per karyawan" (per jam untuk kasir outlet)
@@ -1651,10 +1651,17 @@ const angkaSheet = (v) => { if (typeof v === 'number') return v; let t = String(
 const jamSheet = (v) => { const m = String(v || '').trim().match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/); return m ? (+m[1]) + (+m[2]) / 60 + (+(m[3] || 0)) / 3600 : angkaSheet(v); };
 const idNorm = (v) => String(v || '').replace(/\D/g, '').replace(/^0+/, '');
 function colSheet(T, nama, ke) { const n0 = nama.toUpperCase(); let n = 0; for (let i = 0; i < T.hdr.length; i++) { const h = T.hdr[i].toUpperCase(); if (h === n0 || h.startsWith(n0 + ' (')) { if (n === (ke || 0)) return i; n++; } } return -1; }
+// kolom uang di tab "Laporan Payroll Aktif" per komponen: saat impor, slip disamakan dengan angka sheet bila rumus web berbeda
+// (tarif bulan lama, angka yang diketik langsung, komponen yang sedang dinonaktifkan)
+const KOLOM_LAPORAN = { gaji_pokok: ['Gaji Pokok'], uang_makan: ['Uang Makan'], uang_transport: ['Uang Transport'], shift_malam: ['Shift Malam', 1], bonus_gudang: ['Bonus Gudang/TAKAR'],
+  uang_lembur: ['Uang Lembur'], bonus_jabatan: ['Bonus Jabatan'], bonus_masa_kerja: ['Bonus Masa Kerja'], bonus_kinerja: ['Bonus Kinerja'], bonus_pelayanan: ['Bonus Pelayanan'],
+  bonus_upselling: ['Bonus Up Selling+'], bonus_lainnya: ['Bonus Lainnya'], bonus_kasir_smg: ['Bonus Kasir Semarang Awal'], bonus_event: ['Bonus Event'], bpjs_tunjangan: ['BPJS TK', 0],
+  angsuran_hutang: ['Angsuran Hutang'], pelunasan_hutang: ['Pelunasan Hutang'], pot_alpha: ['Alpha'], pot_terlambat: ['Keterlambatan'], denda_lainnya: ['Denda Lainnya'], bpjs_potongan: ['BPJS TK', 1] };
 exports.imporPayrollSheet = onCall({ timeoutSeconds: 540, memory: '1GiB' }, async (req) => {
   await pastikanPayroll(req); const d = req.data || {}, A = await aturanPayroll();
   const periode = /^\d{4}-\d{2}$/.test(d.periode || '') ? d.periode : tanggalJkt(new Date()).slice(0, 7);
-  const sumber = {}; GRUP_PAYROLL.forEach((g) => { const m = String(((d.sumber || {})[g]) || A.sumber[g] || '').match(/[-\w]{25,}/); if (m) sumber[g] = m[0]; });
+  const terbaru = !A.periodeGaji || periode >= A.periodeGaji;   // impor bulan lama tidak menimpa data gaji karyawan saat ini
+  const sumber = {}; GRUP_PAYROLL.forEach((g) => { const m = String(((d.sumber || {})[g]) || (terbaru ? A.sumber[g] : '') || '').match(/[-\w]{25,}/); if (m) sumber[g] = m[0]; });
   const [snapK, snapH] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').get()]);
   const hrMap = {}; snapH.forEach((x) => { hrMap[x.id] = x.data(); });
   const byId = {}, byNik = {}, byNama = {}, kw = {}, normNama = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
@@ -1663,71 +1670,83 @@ exports.imporPayrollSheet = onCall({ timeoutSeconds: 540, memory: '1GiB' }, asyn
   const gaji = {}, input = {}, laporan = {}, set = (uid, k, v) => { (gaji[uid] = gaji[uid] || {})[k] = v; }, man = (uid) => (input[uid] = input[uid] || { manual: {} }).manual;
   const hasil = {}, U = (k) => String(k).split('|')[0];
   for (const g of GRUP_PAYROLL) {
-    if (!sumber[g]) continue; const cariG = (a1, a2, a3) => { const u = cari(a1, a2, a3); return u ? u + '|' + g : null; };   // kunci uid|grup: satu orang bisa ada di 2 file (pindah grup)
-    const G = A.grup[g], info = await tabSheet(sumber[g]), T = info.tab, tidakCocok = new Set(); let nKh = 0;
+    if (!sumber[g]) continue;
+    // kunci uid|grup: satu orang bisa ada di 2 file (pindah grup). Yang tidak ada di data karyawan web (mis. sudah keluar) disimpan sebagai arsip_<ID sheet>
+    const cariG = (a1, a2, a3) => { const u = cari(a1, a2, a3) || (idNorm(a1) ? 'arsip_' + idNorm(a1) : null); return u ? u + '|' + g : null; };
+    const G = A.grup[g], info = await tabSheet(sumber[g]), T = info.tab, arsip = new Set(); let nKh = 0;
     const baca = async (nama, kunci) => (T[nama] ? tabelSheet(await csvTab(sumber[g], T[nama]), kunci) : { hdr: [], data: [] });
     const [GP, DB, PD, LP, PT] = await Promise.all([baca('GAJI POKOK', 'ID KARYAWAN'), baca('DATABASE KARYAWAN', 'NIP'), baca('PENDAPATAN', 'ID KARYAWAN'), baca('LAPORAN PAYROLL AKTIF', 'ID KARYAWAN'), T['POTONGAN'] ? baca('POTONGAN', 'ID KARYAWAN') : baca('UTANG KARYAWAN', 'ID KARYAWAN')]);
-    // data induk gaji (hanya untuk karyawan yang muncul di Laporan grup ini; dipakai bila Pendapatan kosong)
-    const induk = {}; const gI = { id: colSheet(GP, 'ID KARYAWAN'), nik: colSheet(GP, 'NO KTP'), nama: colSheet(GP, 'Nama Lengkap'), pokok: colSheet(GP, 'Gaji Pokok'), mk: colSheet(GP, 'Bonus Masa Kerja'), jab: colSheet(GP, 'Bonus Jabatan'), gd: colSheet(GP, 'Bonus Gudang/Takar') };
-    GP.data.forEach((r) => { const uid = cari(r[gI.id], r[gI.nik], r[gI.nama]); if (uid) induk[uid] = r; });
+    if (!LP.data.length) throw new HttpsError('failed-precondition', 'Tab "Laporan Payroll Aktif" tidak ditemukan di file ' + (info.judul || g) + '.');
+    const induk = {}; const gI = { id: colSheet(GP, 'ID KARYAWAN'), nik: colSheet(GP, 'NO KTP'), nama: colSheet(GP, 'Nama Lengkap'), pokok: colSheet(GP, 'Gaji Pokok') };
+    GP.data.forEach((r) => { const k = cariG(r[gI.id], r[gI.nik], r[gI.nama]); if (k) induk[U(k)] = r; });
     const bpjs = {}; const dI = { id: colSheet(DB, 'NIP'), nama: colSheet(DB, 'NAMA KARYAWAN'), bpjs: colSheet(DB, 'STATUS BPJS TK'), nik: colSheet(DB, 'NO. KTP') };
-    DB.data.forEach((r) => { const uid = cari(r[dI.id], r[dI.nik], r[dI.nama]); if (!uid) return; const s2 = String(r[dI.bpjs] || '').toUpperCase(); bpjs[uid] = s2.includes('TERDAFTAR') && !s2.includes('TIDAK'); });
+    DB.data.forEach((r) => { const k = cariG(r[dI.id], r[dI.nik], r[dI.nama]); if (!k) return; const s2 = String(r[dI.bpjs] || '').toUpperCase(); bpjs[U(k)] = s2.includes('TERDAFTAR') && !s2.includes('TIDAK'); });
     // Laporan: daftar karyawan grup ini + kehadiran periode
-    const L = (n, k) => colSheet(LP, n, k), lI = { id: L('ID Karyawan'), nama: L('Nama Karyawan'), lvl: L('Level'), pen: L('Penempatan'), masuk: L('Masuk (hari)'), jam: L('Masuk (jam kerja)'), cuti: L('Cuti'), ijin: L('Ijin'), sakit: L('Sakit'),
+    const L = (n, k) => colSheet(LP, n, k), lI = { id: L('ID Karyawan'), nama: L('Nama Karyawan'), jab: L('Jabatan'), lvl: L('Level'), pen: L('Penempatan'), masuk: L('Masuk (hari)'), jam: L('Masuk (jam kerja)'), cuti: L('Cuti'), ijin: L('Ijin'), sakit: L('Sakit'),
       sakitP: L('Sakit Penambah Transport dan Makan'), alpa: L('Alpa'), telat: L('Total Terlambat'), malam: L('Shift Malam', 0), lemJam: L('Lembur'), gp: L('Gaji Pokok'), lembur: L('Uang Lembur'), bpjsT: L('BPJS TK', 0), bpjsP: L('BPJS TK', 1) };
-    const kLem = G.komponen.find((k) => k.cara === 'perJamLembur') || { nilai: 12500 };
-    LP.data.forEach((r) => { const nama = String(r[lI.nama] || '').trim(); if (!nama || !String(r[lI.id] || '').trim()) return; const uid = cariG(r[lI.id], '', nama); if (!uid) { tidakCocok.add(nama); return; } const u0 = U(uid);
+    const kLem = G.komponen.find((k) => k.cara === 'perJamLembur') || { nilai: 12500 }, teks = (r, c) => (c >= 0 ? String(r[c] || '').trim() : '');
+    LP.data.forEach((r) => { const nama = String(r[lI.nama] || '').trim(); if (!nama || !String(r[lI.id] || '').trim()) return; const uid = cariG(r[lI.id], '', nama); if (!uid) return; const u0 = U(uid);
+      if (u0.startsWith('arsip_')) arsip.add(nama);
       const n = (c) => (c >= 0 ? angkaSheet(r[c]) : 0), ir = induk[u0], smg = areaOutlet(String(r[lI.pen] || (kw[u0] || {}).outlet || '')) === 3; nKh++;
-      laporan[uid] = g; set(uid, 'grup', g); set(uid, 'partTime', /part ?time/i.test(String(r[lI.lvl] || '')));
-      if (g === 'office') set(uid, 'pembagiHari', /office|kantor/i.test(String(r[lI.pen] || '')) ? 22 : 26);
+      laporan[uid] = g; set(uid, 'grup', g); set(uid, 'partTime', /part ?time/i.test(teks(r, lI.lvl)));
+      if (g === 'office') set(uid, 'pembagiHari', /office|kantor/i.test(teks(r, lI.pen)) ? 22 : 26);
       ['bonus_masa_kerja', 'bonus_jabatan', 'bonus_gudang'].forEach((k) => set(uid, k, 0));   // diisi dari tab Pendapatan di bawah
       if (ir && gI.pokok >= 0 && g !== 'outlet') set(uid, 'gaji_pokok', angkaSheet(ir[gI.pokok]));
       const kh = { masuk: n(lI.masuk), cuti: n(lI.cuti), izin: n(lI.ijin), sakit: n(lI.sakit), sakitPenambah: n(lI.sakitP), alpa: n(lI.alpa), terlambat: n(lI.telat), shiftMalam: n(lI.malam), sumber: 'sheet' };
       if (g === 'outlet') { kh.jamKerja = lI.jam >= 0 ? jamSheet(r[lI.jam]) : 0; kh.lemburJam = lI.lemJam >= 0 ? jamSheet(r[lI.lemJam]) : 0; if (kh.jamKerja && n(lI.gp)) set(uid, 'gaji_pokok', Math.round(n(lI.gp) / kh.jamKerja * 1000) / 1000); }
       else kh.lemburJam = n(lI.lembur) / ((smg && kLem.nilaiSmg) || kLem.nilai || 12500);
-      (input[uid] = input[uid] || { manual: {} }).kehadiran = kh;
+      const I = input[uid] = input[uid] || { manual: {} }; I.kehadiran = kh;
+      I.info = { nama, idSheet: idNorm(r[lI.id]), jabatan: teks(r, lI.jab), level: teks(r, lI.lvl), penempatan: teks(r, lI.pen) };
       if (lI.bpjsT >= 0) set(uid, 'bpjs_tunjangan', n(lI.bpjsT)); else set(uid, 'bpjs_tunjangan', bpjs[u0] ? 14172 : 0);
       if (lI.bpjsP >= 0) set(uid, 'bpjs_potongan', n(lI.bpjsP)); else set(uid, 'bpjs_potongan', bpjs[u0] ? 14172 : 0); });
-    // Pendapatan bulan ini: nilai per orang terbaru + bonus manual
+    // Pendapatan bulan ini: nilai per orang + bonus manual
     const P2 = (n) => colSheet(PD, n), pI = { id: P2('ID Karyawan'), nama: P2('Nama Karyawan') };
     PD.data.forEach((r) => { const uid = cariG(r[pI.id], '', r[pI.nama]); if (!uid || laporan[uid] !== g) return;
       [['gaji_pokok', 'Gaji Pokok'], ['bonus_gudang', 'Bonus Gudang/takar'], ['bonus_jabatan', 'Bonus Jabatan'], ['bonus_masa_kerja', 'Bonus Masa Kerja']].forEach(([k, nm]) => { const c = P2(nm); if (c < 0) return; const v = angkaSheet(r[c]); if (k === 'gaji_pokok' && (g === 'outlet' || !v)) return; set(uid, k, v); });
       const m = man(uid); [['bonus_kinerja', 'Bonus Kinerja'], ['bonus_pelayanan', 'Bonus Pelayanan'], ['bonus_upselling', 'Bonus Up Selling+'], ['bonus_lainnya', 'Bonus Lainnya'], ['bonus_kasir_smg', 'Bonus Kasir Semarang Awal'], ['bonus_event', 'Bonus Event']].forEach(([k, nm]) => { const c = P2(nm); if (c >= 0) m[k] = angkaSheet(r[c]); }); });
-    // pembagi prorata per orang (sheet kadang ÷22, kadang ÷26) & keterlambatan yang diketik manual
-    const kTel = G.komponen.find((k) => k.cara === 'perTerlambat');
-    LP.data.forEach((r) => { const uid = cariG(r[lI.id], '', String(r[lI.nama] || '').trim()); if (!uid || laporan[uid] !== g) return; const kh = input[uid].kehadiran, gg = gaji[uid] || {}, n = (c) => (c >= 0 ? angkaSheet(r[c]) : 0);
-      const gp = n(lI.gp), pk = Number(gg.gaji_pokok) || 0, hari = kh.masuk + kh.cuti;
-      if (g !== 'outlet' && gp && pk && hari && (kh.masuk + kh.cuti + kh.sakit) < G.prorata.minHari) { const pb = pk * hari / gp; if (Math.abs(pb - 22) < 0.5) set(uid, 'pembagiHari', 22); else if (Math.abs(pb - 26) < 0.5) set(uid, 'pembagiHari', 26); }
-      if (g !== 'outlet' && gp && pk) { const pb = Number(gg.pembagiHari) || G.prorata.pembagiGaji, ex = (kh.masuk + kh.cuti + kh.sakit) < G.prorata.minHari ? pk / pb * hari : pk; if (Math.abs(ex - gp) > 2) (input[uid].ubah = input[uid].ubah || {}).gaji_pokok = Math.round(gp); }   // prorata yang diketik manual di sheet
-      const kt = colSheet(LP, 'Keterlambatan'); if (kt >= 0 && kTel) { const v = angkaSheet(r[kt]), r0 = gg.partTime && kTel.nilaiPartTime ? kTel.nilaiPartTime : kTel.nilai; if (Math.abs(v - r0 * (kh.terlambat || 0)) > 1) (input[uid].ubah = input[uid].ubah || {})[kTel.id] = v; } });
     // Potongan / Utang bulan ini
     const uI = { id: colSheet(PT, 'ID Karyawan'), nama: colSheet(PT, 'Nama Karyawan') };
     PT.data.forEach((r) => { const uid = cariG(r[uI.id], '', r[uI.nama]); if (!uid || laporan[uid] !== g) return; const m = man(uid);
       [['angsuran_hutang', 'Angsuran Hutang'], ['pelunasan_hutang', 'Pelunasan Hutang'], ['denda_lainnya', 'Denda Lainnya']].forEach(([k, nm]) => { const c = colSheet(PT, nm); if (c >= 0) m[k] = angkaSheet(r[c]); }); });
-    hasil[g] = { file: info.judul, karyawan: nKh, tidakCocok: [...tidakCocok].sort().slice(0, 100), nTidakCocok: tidakCocok.size };
+    // pembagi prorata per orang (sheet kadang ÷22, kadang ÷26), lalu samakan tiap komponen dengan angka di Laporan
+    const kotS = L('Total Gaji Kotor'), potS = L('Total Potongan'), cek = { kotorSheet: 0, potonganSheet: 0, kotorWeb: 0, potonganWeb: 0 }, sudah = new Set(); let nSesuai = 0;
+    LP.data.forEach((r) => { const uid = cariG(r[lI.id], '', String(r[lI.nama] || '').trim()); if (!uid || laporan[uid] !== g || sudah.has(uid)) return; sudah.add(uid);
+      const I = input[uid], kh = I.kehadiran, gg = gaji[uid] || {}, n = (c) => (c >= 0 ? angkaSheet(r[c]) : 0), ctx = { smg: areaOutlet(String(r[lI.pen] || (kw[U(uid)] || {}).outlet || '')) === 3 };
+      const gp = n(lI.gp), pk = Number(gg.gaji_pokok) || 0, hari = kh.masuk + kh.cuti;
+      if (g !== 'outlet' && gp && pk && hari && (kh.masuk + kh.cuti + kh.sakit) < G.prorata.minHari) { const pb = pk * hari / gp; if (Math.abs(pb - 22) < 0.5) set(uid, 'pembagiHari', 22); else if (Math.abs(pb - 26) < 0.5) set(uid, 'pembagiHari', 26); }
+      I.manual = I.manual || {}; I.ubah = {};
+      const h = hitungSlip(G, gg, kh, I.manual, ctx, I.ubah);
+      G.komponen.forEach((k) => { const kol = KOLOM_LAPORAN[k.id]; if (!kol) return; const c = L(kol[0], kol[1] || 0); if (c < 0) return;
+        const vs = Math.round(angkaSheet(r[c])), vw = (h.rincian.find((x) => x.id === k.id) || {}).nilai || 0; if (Math.abs(vs - vw) <= 2) return;
+        if (k.cara === 'manual' && k.aktif) I.manual[k.id] = vs; else I.ubah[k.id] = vs; nSesuai++; });
+      const h2 = hitungSlip(G, gg, kh, I.manual, ctx, I.ubah);
+      cek.kotorSheet += n(kotS); cek.potonganSheet += n(potS); cek.kotorWeb += h2.kotor; cek.potonganWeb += h2.potongan; });
+    Object.keys(cek).forEach((k) => { cek[k] = Math.round(cek[k]); });
+    hasil[g] = { file: info.judul, karyawan: nKh, arsip: [...arsip].sort().slice(0, 100), nArsip: arsip.size, disesuaikan: nSesuai, cek,
+      tidakCocok: [...arsip].sort().slice(0, 100), nTidakCocok: arsip.size };
   }
   const now = new Date().toISOString(), oleh = await namaPengguna(req.auth.uid); let batch = db.batch(), nb = 0;
   const tulis = async (ref, data, ganti) => { if (ganti) batch.set(ref, data); else batch.set(ref, data, { merge: true }); if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } };
-  // satu orang bisa ada di 2 file (pindah grup di tengah periode): grup dengan hari kerja terbanyak = grup utama (data gaji & slip utama),
-  // grup lain jadi slip tambahan payroll/{uid}_{periode}_{grup} dengan data gajinya sendiri
+  // satu orang bisa ada di 2 file (pindah grup di tengah periode): grup dengan hari kerja terbanyak = slip utama, grup lain = slip tambahan {uid}_{periode}_{grup}
   const perOrang = {}; Object.keys(laporan).forEach((k) => { (perOrang[U(k)] = perOrang[U(k)] || []).push(laporan[k]); });
   const hari = (k) => { const kh = (input[k] || {}).kehadiran || {}; return (kh.masuk || 0) + (kh.cuti || 0) + (kh.jamKerja || 0) / 8; };
-  const baru = new Set(); Object.keys(perOrang).forEach((uid) => { if (perOrang[uid].length > 1) perOrang[uid].forEach((g) => baru.add(uid + '_' + periode + '_' + g)); });
-  const lamaTambahan = await db.collection('payrollInput').where('periode', '==', periode).where('tambahan', '==', true).get();
-  for (const x of lamaTambahan.docs) { if (baru.has(x.id)) continue; batch.delete(x.ref); if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } }
-  let nTambahan = 0;
+  // input periode ini yang berasal dari impor lama tapi tidak ada lagi di file → dihapus (input buatan HRD untuk karyawan web tetap)
+  const baru = new Set(); Object.keys(perOrang).forEach((uid) => { const gs = perOrang[uid]; baru.add(uid + '_' + periode); gs.forEach((g) => baru.add(uid + '_' + periode + '_' + g)); });
+  const lamaInput = await db.collection('payrollInput').where('periode', '==', periode).get();
+  for (const x of lamaInput.docs) { if (baru.has(x.id) || !(x.get('tambahan') || x.get('arsip') || x.get('diimpor'))) continue; batch.delete(x.ref); if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } }
+  let nTambahan = 0, nArsip = 0;
   for (const uid of Object.keys(perOrang)) {
-    const gs = perOrang[uid].slice().sort((a, b) => hari(uid + '|' + b) - hari(uid + '|' + a)), utama = gs[0];
-    await tulis(db.doc('karyawanHR/' + uid), { gaji: Object.assign({}, gaji[uid + '|' + utama], { sumber: 'sheet', diimpor: now, diubahOleh: oleh }) });
-    await tulis(db.doc('payrollInput/' + uid + '_' + periode), Object.assign({ karyawanUid: uid, periode, grup: utama, diimpor: now, ubah: {}, tambahan: false }, input[uid + '|' + utama]), true);
-    for (const g of gs.slice(1)) { nTambahan++;
-      await tulis(db.doc('payrollInput/' + uid + '_' + periode + '_' + g), Object.assign({ karyawanUid: uid, periode, grup: g, diimpor: now, ubah: {}, tambahan: true, gaji: gaji[uid + '|' + g] || {} }, input[uid + '|' + g]), true); }
+    const gs = perOrang[uid].slice().sort((a, b) => hari(uid + '|' + b) - hari(uid + '|' + a)), utama = gs[0], isArsip = uid.startsWith('arsip_');
+    if (isArsip) nArsip++;
+    else if (terbaru) await tulis(db.doc('karyawanHR/' + uid), { gaji: Object.assign({}, gaji[uid + '|' + utama], { sumber: 'sheet', diimpor: now, diubahOleh: oleh, periode }) });
+    for (const g of gs) { const tb = g !== utama; if (tb) nTambahan++;
+      await tulis(db.doc('payrollInput/' + uid + '_' + periode + (tb ? '_' + g : '')), Object.assign({ karyawanUid: uid, periode, grup: g, diimpor: now, ubah: {}, manual: {}, tambahan: tb, arsip: isArsip, gaji: gaji[uid + '|' + g] || {} }, input[uid + '|' + g]), true); }
   }
   if (nb) await batch.commit();
-  await db.doc('settings/payrollAturan').set({ sumber: Object.assign({}, A.sumber, sumber) }, { merge: true });
-  return { ok: true, periode, grup: hasil, karyawan: Object.keys(perOrang).length, tambahan: nTambahan };
+  if (terbaru) await db.doc('settings/payrollAturan').set({ sumber: Object.assign({}, A.sumber, sumber), periodeGaji: periode }, { merge: true });
+  return { ok: true, periode, grup: hasil, karyawan: Object.keys(perOrang).length, tambahan: nTambahan, arsip: nArsip, dataGajiDiperbarui: terbaru };
 });
-// ---- hitung payroll satu periode; karyawan tanpa kehadiran lengkap dilewati, slip final tidak ditimpa
+// ---- hitung payroll satu periode: dari data impor (per slip), lalu karyawan aktif lain dari absen web; slip final tidak ditimpa
 async function kehadiranWeb(anggota, dari, sampai) {
   const { per } = await hitungDisiplin(anggota, dari, sampai), out = {};
   anggota.forEach((a) => { const o = per[a.uid] || {}; const lab = (l) => (o.cutiList || []).filter((x) => x.label === l).length;
@@ -1746,66 +1765,97 @@ function dataSlip(a, periode, R, grup, kh, h, catatan, ubah) {
     hariKerja: (kh.masuk || 0) + (kh.alpa || 0), hariHadir: kh.masuk || 0, hariAlpha: kh.alpa || 0, lemburMenit: Math.round((kh.lemburJam || 0) * 60), catatan: catatan || '', ubah: ubah || {},
     updatedAt: admin.firestore.FieldValue.serverTimestamp() }, kompatSlip(h));
 }
+function orangSlip(uid, kwv, h0, I) {   // identitas slip: dari data karyawan web, atau dari sheet untuk arsip
+  const inf = (I && I.info) || {};
+  if (kwv) return { uid, nama: kwv.namaLengkap || '', outlet: kwv.outlet || '', divisi: h0.divisi || kwv.divisi || '', subDivisi: h0.subDivisi || kwv.subDivisi || '', posisi: kwv.posisi || '' };
+  return { uid, nama: inf.nama || '', outlet: inf.penempatan || '', divisi: '', subDivisi: '', posisi: inf.jabatan || '' };
+}
 exports.hitungPayroll = onCall({ timeoutSeconds: 300, memory: '1GiB' }, async (req) => {
   await pastikanPayroll(req); const d = req.data || {}, A = await aturanPayroll();
   const periode = /^\d{4}-\d{2}$/.test(d.periode || '') ? d.periode : tanggalJkt(new Date()).slice(0, 7), R = rentangPayroll(periode, A.periode.tanggalMulai);
   const [snapK, snapH, snapI, snapP] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').get(),
     db.collection('payrollInput').where('periode', '==', periode).get(), db.collection('payroll').where('periode', '==', periode).get()]);
-  const hrMap = {}; snapH.forEach((x) => { hrMap[x.id] = x.data(); }); const inp = {}, ekstra = []; snapI.forEach((x) => { if (x.get('tambahan')) ekstra.push(x.data()); else inp[x.get('karyawanUid')] = x.data(); });
-  const lama = {}, lamaDoc = {}; snapP.forEach((x) => { lamaDoc[x.id] = x.data(); if (!x.get('tambahan')) lama[x.get('karyawanUid')] = x.data(); });
-  const anggota = []; snapK.forEach((x) => { const v = x.data(), h = hrMap[x.id] || {}; if (v.isDummy || (v.active === false && !(inp[x.id] && inp[x.id].kehadiran))) return; const g = h.gaji || {}; if (!Number(g.gaji_pokok) && !(inp[x.id] && inp[x.id].kehadiran)) return;   // tanpa gaji pokok tetap dihitung bila ada di file payroll (mis. kasir 0 jam yang masih dapat bonus/BPJS)
-    anggota.push({ uid: x.id, nama: v.namaLengkap || '', outlet: v.outlet || '', divisi: h.divisi || v.divisi || '', subDivisi: h.subDivisi || v.subDivisi || '', posisi: v.posisi || '' }); });
-  const perluWeb = anggota.filter((a) => !(inp[a.uid] && inp[a.uid].kehadiran)), web = perluWeb.length ? await kehadiranWeb(perluWeb, R.dari, R.sampai) : {};
-  let batch = db.batch(), nb = 0, n = 0, lewat = 0, tanpaKh = 0, dibersihkan = 0; const T = {};
-  for (const a of anggota) {
-    if (lama[a.uid] && lama[a.uid].status === 'final') { lewat++; continue; }
-    const gaji = (hrMap[a.uid] || {}).gaji || {}, grup = grupKaryawan(a, gaji), G = A.grup[grup], I = inp[a.uid] || {}, w = web[a.uid] || {};
-    if (!I.kehadiran && (!w.masuk || w.belumDinilai || G.satuan === 'jam')) { tanpaKh++; if (lama[a.uid]) { batch.delete(db.doc('payroll/' + a.uid + '_' + periode)); dibersihkan++; if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } } continue; }
-    const kh = I.kehadiran || w, h = hitungSlip(G, gaji, kh, I.manual, { smg: areaOutlet(a.outlet) === 3 }, I.ubah);
-    const t = (T[grup] = T[grup] || { n: 0, kotor: 0, potongan: 0, bersih: 0 }); t.n++; t.kotor += h.kotor; t.potongan += h.potongan; t.bersih += h.bersih; n++;
-    batch.set(db.doc('payroll/' + a.uid + '_' + periode), Object.assign(dataSlip(a, periode, R, grup, kh, h, (lama[a.uid] || {}).catatan, I.ubah), lama[a.uid] ? {} : { createdAt: admin.firestore.FieldValue.serverTimestamp() }), { merge: true });
-    if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; }
+  const hrMap = {}, kwAll = {}, lamaDoc = {}, adaInput = new Set(); snapH.forEach((x) => { hrMap[x.id] = x.data(); }); snapK.forEach((x) => { kwAll[x.id] = x.data(); });
+  snapP.forEach((x) => { lamaDoc[x.id] = x.data(); }); snapI.forEach((x) => { if (x.get('kehadiran')) adaInput.add(x.get('karyawanUid')); });
+  let batch = db.batch(), nb = 0, n = 0, lewat = 0, tanpaKh = 0, dibersihkan = 0; const T = {}, ditulis = new Set();
+  const simpan = async (id, a, g, kh, h, I, extra) => { ditulis.add(id); const t = (T[g] = T[g] || { n: 0, kotor: 0, potongan: 0, bersih: 0 }); t.n++; t.kotor += h.kotor; t.potongan += h.potongan; t.bersih += h.bersih; n++;
+    batch.set(db.doc('payroll/' + id), Object.assign(dataSlip(a, periode, R, g, kh, h, (lamaDoc[id] || {}).catatan, I.ubah), extra, { createdAt: (lamaDoc[id] || {}).createdAt || admin.firestore.FieldValue.serverTimestamp() }));
+    if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } };
+  // 1) slip dari data impor sheet / input HRD (id slip = id input)
+  for (const x of snapI.docs) {
+    const I = x.data(), uid = I.karyawanUid, id = x.id, v = kwAll[uid]; if (!I.kehadiran || (v && v.isDummy)) continue;
+    if (!v && !I.arsip) continue;   // karyawan sudah dihapus permanen
+    if ((lamaDoc[id] || {}).status === 'final') { ditulis.add(id); lewat++; continue; }
+    const a = orangSlip(uid, v, hrMap[uid] || {}, I), gaji = I.gaji || (hrMap[uid] || {}).gaji || {}, g = A.grup[I.grup] ? I.grup : grupKaryawan(a, gaji);
+    const h = hitungSlip(A.grup[g], gaji, I.kehadiran, I.manual, { smg: areaOutlet(a.outlet) === 3 }, I.ubah);
+    await simpan(id, a, g, I.kehadiran, h, I, { tambahan: !!I.tambahan, arsip: !!I.arsip, info: I.info || {}, grupNama: A.grup[g].nama, namaArsip: I.arsip ? a.nama : '' });
   }
-  // slip tambahan: karyawan yang juga tercatat di file grup lain pada periode ini
-  const kwAll = {}; snapK.forEach((x) => { kwAll[x.id] = x.data(); }); const adaTambahan = new Set();
-  for (const I of ekstra) {
-    const uid = I.karyawanUid, v = kwAll[uid], g = I.grup; if (!v || v.isDummy || !A.grup[g] || !I.kehadiran) continue;
-    const id = uid + '_' + periode + '_' + g; adaTambahan.add(id); if ((lamaDoc[id] || {}).status === 'final') { lewat++; continue; }
-    const h0 = hrMap[uid] || {}, a = { uid, nama: v.namaLengkap || '', outlet: v.outlet || '', divisi: h0.divisi || v.divisi || '', subDivisi: h0.subDivisi || v.subDivisi || '', posisi: v.posisi || '' };
-    const h = hitungSlip(A.grup[g], I.gaji || {}, I.kehadiran, I.manual, { smg: areaOutlet(a.outlet) === 3 }, I.ubah);
-    const t = (T[g] = T[g] || { n: 0, kotor: 0, potongan: 0, bersih: 0 }); t.n++; t.kotor += h.kotor; t.potongan += h.potongan; t.bersih += h.bersih; n++;
-    batch.set(db.doc('payroll/' + id), Object.assign(dataSlip(a, periode, R, g, I.kehadiran, h, (lamaDoc[id] || {}).catatan, I.ubah), { tambahan: true, grupNama: A.grup[g].nama }, lamaDoc[id] ? {} : { createdAt: admin.firestore.FieldValue.serverTimestamp() }), { merge: true });
-    if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; }
+  // 2) karyawan aktif tanpa data impor: kehadiran dari absen web (hanya periode terbaru; bulan lama mengikuti file payroll saja)
+  if (!A.periodeGaji || periode >= A.periodeGaji) {
+    const anggota = []; snapK.forEach((x) => { const v = x.data(), h = hrMap[x.id] || {}; if (v.isDummy || v.active === false || adaInput.has(x.id) || !Number((h.gaji || {}).gaji_pokok)) return; anggota.push(orangSlip(x.id, v, h, null)); });
+    const web = anggota.length ? await kehadiranWeb(anggota, R.dari, R.sampai) : {};
+    for (const a of anggota) {
+      const id = a.uid + '_' + periode; if ((lamaDoc[id] || {}).status === 'final') { ditulis.add(id); lewat++; continue; }
+      const gaji = (hrMap[a.uid] || {}).gaji || {}, g = grupKaryawan(a, gaji), w = web[a.uid] || {};
+      if (!w.masuk || w.belumDinilai || A.grup[g].satuan === 'jam') { tanpaKh++; continue; }
+      const h = hitungSlip(A.grup[g], gaji, w, {}, { smg: areaOutlet(a.outlet) === 3 }, {});
+      await simpan(id, a, g, w, h, {}, { grupNama: A.grup[g].nama });
+    }
   }
-  for (const id of Object.keys(lamaDoc)) { if (lamaDoc[id].tambahan && !adaTambahan.has(id) && lamaDoc[id].status !== 'final') { batch.delete(db.doc('payroll/' + id)); dibersihkan++; if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } } }
+  // 3) draft lama yang tidak dihitung lagi dihapus
+  for (const id of Object.keys(lamaDoc)) { if (ditulis.has(id) || lamaDoc[id].status === 'final') continue; batch.delete(db.doc('payroll/' + id)); dibersihkan++; if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } }
   if (nb) await batch.commit();
   await db.doc('payrollRingkas/' + periode).set({ tanpaKehadiran: tanpaKh, dihitung: n, pada: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
   return { ok: true, periode, dari: R.dari, sampai: R.sampai, n, lewat, tanpaKehadiran: tanpaKh, dibersihkan, perGrup: T };
 });
+// pengelompokan untuk sebaran gaji: Office / Pabrik / Outlet / Manajemen (SPV ke atas), area & outlet, divisi
+const AREA_NAMA = { 1: 'Jogja', 2: 'Solo', 3: 'Semarang' };
+function kelompokSlip(v, k, h) {
+  const inf = v.info || {}, lvl = h.strukturalLevel || k.strukturalLevel || '', nm = String(k.namaLengkap || inf.nama || v.namaArsip || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const manajemen = ['spv', 'manajer', 'gm'].includes(lvl) || !!SPV_AREA[nm] || /supervisor|manager|manajer/i.test(inf.level || '') || /management/i.test(inf.jabatan || '');
+  const grup = v.grup || 'office', tempat = grup === 'outlet' ? (inf.penempatan || k.outlet || '') : (k.outlet || '');
+  const am = String(inf.jabatan || '').match(/cashier\s+([a-z]+)/i), area = am ? am[1].charAt(0).toUpperCase() + am[1].slice(1).toLowerCase() : (AREA_NAMA[areaOutlet(tempat)] || (SPV_AREA[nm] ? AREA_NAMA[SPV_AREA[nm]] : ''));
+  const divisi = h.subDivisi || k.subDivisi || h.divisi || k.divisi || inf.jabatan || '';
+  return { kelompok: manajemen ? 'manajemen' : grup, area: grup === 'outlet' || manajemen ? area : '', tempat: grup === 'outlet' ? tempat : '', divisiS: divisi };
+}
 exports.payrollDaftar = onCall(async (req) => {
   await pastikanPayroll(req); const d = req.data || {}, A = await aturanPayroll();
   const periode = /^\d{4}-\d{2}$/.test(d.periode || '') ? d.periode : tanggalJkt(new Date()).slice(0, 7);
-  const [snapP, snapK, snapH, rk] = await Promise.all([db.collection('payroll').where('periode', '==', periode).get(), db.collection('karyawan').get(), db.collection('karyawanHR').select('divisi', 'subDivisi').get(), db.doc('payrollRingkas/' + periode).get()]);
+  const [snapP, snapK, snapH, rk] = await Promise.all([db.collection('payroll').where('periode', '==', periode).get(), db.collection('karyawan').get(), db.collection('karyawanHR').select('divisi', 'subDivisi', 'strukturalLevel').get(), db.doc('payrollRingkas/' + periode).get()]);
   const kw = {}; snapK.forEach((x) => { kw[x.id] = x.data(); }); const hr = {}; snapH.forEach((x) => { hr[x.id] = x.data(); });
-  const slip = snapP.docs.map((x) => { const v = x.data(), k = kw[v.karyawanUid] || {}, h = hr[v.karyawanUid] || {};
-    return Object.assign({ id: x.id, nama: k.namaLengkap || '(tidak ditemukan)', outlet: k.outlet || '', divisi: h.divisi || k.divisi || '', subDivisi: h.subDivisi || k.subDivisi || '' }, v, { createdAt: null, updatedAt: null, finalizedAt: null }); });
+  const slip = snapP.docs.map((x) => { const v = x.data(), k = kw[v.karyawanUid] || {}, h = hr[v.karyawanUid] || {}, inf = v.info || {};
+    return Object.assign({ id: x.id, nama: k.namaLengkap || v.namaArsip || inf.nama || '(tidak ditemukan)', outlet: k.outlet || (v.grup === 'outlet' ? inf.penempatan || '' : ''), divisi: h.divisi || k.divisi || '', subDivisi: h.subDivisi || k.subDivisi || inf.jabatan || '' },
+      v, kelompokSlip(v, k, h), { createdAt: null, updatedAt: null, finalizedAt: null }); });
   slip.sort((a, b) => a.nama.localeCompare(b.nama));
   const grup = {}; GRUP_PAYROLL.forEach((g) => { grup[g] = { id: g, nama: A.grup[g].nama, pt: A.grup[g].pt, satuan: A.grup[g].satuan, komponen: A.grup[g].komponen }; });
-  return { periode, rentang: rentangPayroll(periode, A.periode.tanggalMulai), slip, grup, tanpaKehadiran: (rk.data() || {}).tanpaKehadiran || 0, sumber: A.sumber, folder: A.folder };
+  return { periode, rentang: rentangPayroll(periode, A.periode.tanggalMulai), slip, grup, tanpaKehadiran: (rk.data() || {}).tanpaKehadiran || 0, sumber: A.sumber, folder: A.folder, periodeGaji: A.periodeGaji || '' };
+});
+// rekap setahun untuk grafik sebaran & tren: satu baris ringkas per slip
+exports.payrollRekap = onCall({ memory: '512MiB' }, async (req) => {
+  await pastikanPayroll(req); const t = String((req.data || {}).tahun || ''), tahun = /^\d{4}$/.test(t) ? t : tanggalJkt(new Date()).slice(0, 4);
+  const [snapP, snapK, snapH] = await Promise.all([
+    db.collection('payroll').where('periode', '>=', tahun + '-01').where('periode', '<=', tahun + '-12').select('karyawanUid', 'periode', 'grup', 'totalGaji', 'totalKotor', 'info', 'namaArsip', 'status').get(),
+    db.collection('karyawan').select('namaLengkap', 'outlet', 'divisi', 'subDivisi', 'strukturalLevel').get(), db.collection('karyawanHR').select('divisi', 'subDivisi', 'strukturalLevel').get()]);
+  const kw = {}; snapK.forEach((x) => { kw[x.id] = x.data(); }); const hr = {}; snapH.forEach((x) => { hr[x.id] = x.data(); });
+  const baris = snapP.docs.map((x) => { const v = x.data(), k = kw[v.karyawanUid] || {}, h = hr[v.karyawanUid] || {}, s = kelompokSlip(v, k, h);
+    return [v.periode, v.grup || 'office', s.kelompok, s.area, s.tempat, s.divisiS, Math.round(v.totalGaji || 0), Math.round(v.totalKotor || 0), k.namaLengkap || v.namaArsip || (v.info || {}).nama || '', v.karyawanUid, v.status === 'final' ? 1 : 0]; });
+  return { tahun, kolom: ['periode', 'grup', 'kelompok', 'area', 'tempat', 'divisi', 'bersih', 'kotor', 'nama', 'uid', 'final'], baris };
 });
 exports.payrollInputSimpan = onCall(async (req) => {
   await pastikanPayroll(req); const d = req.data || {}, uid = String(d.uid || ''), periode = String(d.periode || '');
   if (!uid || !/^\d{4}-\d{2}$/.test(periode)) throw new HttpsError('invalid-argument', 'Data tidak lengkap.');
-  const ext = d.tambahan && GRUP_PAYROLL.includes(d.grup) ? '_' + d.grup : '';
-  const ref = db.doc('payroll/' + uid + '_' + periode + ext), cur = await ref.get(); if (cur.exists && cur.get('status') === 'final') throw new HttpsError('failed-precondition', 'Slip sudah final.');
-  const A = await aturanPayroll(), num = (v) => { v = Number(v); return isFinite(v) && v >= 0 ? v : 0; }, inRef = db.doc('payrollInput/' + uid + '_' + periode + ext), inLama = (await inRef.get()).data() || {};
+  const ext = d.tambahan && GRUP_PAYROLL.includes(d.grup) ? '_' + d.grup : '', id = uid + '_' + periode + ext;
+  const ref = db.doc('payroll/' + id), cur = await ref.get(); if (cur.exists && cur.get('status') === 'final') throw new HttpsError('failed-precondition', 'Slip sudah final.');
+  const A = await aturanPayroll(), num = (v) => { v = Number(v); return isFinite(v) && v >= 0 ? v : 0; }, inRef = db.doc('payrollInput/' + id), inLama = (await inRef.get()).data() || {};
   const kh = d.kehadiran ? Object.assign({}, inLama.kehadiran || (cur.exists ? cur.get('kehadiran') : {}) || {}, ...['masuk', 'jamKerja', 'cuti', 'izin', 'sakit', 'sakitPenambah', 'alpa', 'terlambat', 'shiftMalam', 'lemburJam'].map((k) => (k in d.kehadiran ? { [k]: num(d.kehadiran[k]) } : {})), { sumber: 'manual' }) : (inLama.kehadiran || (cur.exists ? cur.get('kehadiran') : {}) || {});
   const manual = Object.assign({}, inLama.manual || {}); Object.keys(d.manual || {}).forEach((k) => { manual[k] = Math.round(num(d.manual[k])); });
   const ubah = Object.assign({}, inLama.ubah || {}); Object.keys(d.ubah || {}).forEach((k) => { if (d.ubah[k] === null || d.ubah[k] === '') delete ubah[k]; else ubah[k] = Math.round(num(d.ubah[k])); });
-  await inRef.set({ karyawanUid: uid, periode, kehadiran: kh, manual, ubah, diubah: new Date().toISOString() }, { merge: true });
-  const [kwS, hrS] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get()]); const k = kwS.data() || {}, h0 = hrS.data() || {};
-  const a = { uid, outlet: k.outlet || '', divisi: h0.divisi || k.divisi || '', subDivisi: h0.subDivisi || k.subDivisi || '', posisi: k.posisi || '' }, gaji = ext ? (inLama.gaji || {}) : (h0.gaji || {}), grup = ext ? d.grup : grupKaryawan(a, gaji);
+  await inRef.set({ karyawanUid: uid, periode, kehadiran: kh, diubah: new Date().toISOString() }, { merge: true });
+  await inRef.update({ manual, ubah });   // update mengganti map utuh (koreksi yang dikosongkan ikut hilang)
+  const [kwS, hrS] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get()]), h0 = hrS.data() || {};
+  const a = orangSlip(uid, kwS.exists ? kwS.data() : null, h0, inLama), gaji = inLama.gaji || h0.gaji || {}, grup = A.grup[inLama.grup] ? inLama.grup : (ext ? d.grup : grupKaryawan(a, gaji));
   const h = hitungSlip(A.grup[grup], gaji, kh, manual, { smg: areaOutlet(a.outlet) === 3 }, ubah), R = rentangPayroll(periode, A.periode.tanggalMulai);
-  await ref.set(Object.assign(dataSlip(a, periode, R, grup, kh, h, String(d.catatan != null ? d.catatan : (cur.exists ? cur.get('catatan') || '' : '')).slice(0, 300), ubah), ext ? { tambahan: true, grupNama: A.grup[grup].nama } : {}), { merge: true });
+  await ref.set(Object.assign(dataSlip(a, periode, R, grup, kh, h, String(d.catatan != null ? d.catatan : (cur.exists ? cur.get('catatan') || '' : '')).slice(0, 300), ubah),
+    { tambahan: !!ext, arsip: !!inLama.arsip, info: inLama.info || {}, grupNama: A.grup[grup].nama, namaArsip: inLama.arsip ? a.nama : '', createdAt: (cur.exists && cur.get('createdAt')) || admin.firestore.FieldValue.serverTimestamp() }));
   return { ok: true };
 });

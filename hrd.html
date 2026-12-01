@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=31">
+<link rel="stylesheet" href="hrd-layout.css?v=32">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=55"></script>
+<script type="module" src="core-hrd.js?v=56"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=4"></script>
@@ -1798,11 +1798,12 @@
     var per=state.pyPeriode; var mode=state.pyMode||'slip';
     act.innerHTML='<label class="py-per">'+ico('cal')+'<input type="month" id="pyPer" value="'+per+'" aria-label="Periode payroll"></label>'
       +(mode==='slip'?'<button class="btn quiet" id="pyImp">'+ico('down')+'Impor dari sheet</button><button class="btn primary" id="pyHit">Hitung payroll</button><button class="btn success" id="pyFin">'+ico('check')+'Finalisasi</button>':'');
-    body.innerHTML='<nav class="sub-tabs" role="tablist">'+[['slip','Slip gaji','wallet'],['gaji','Data gaji karyawan','users']].map(function(x){ return '<button type="button" role="tab" class="sub-tab'+(mode===x[0]?' active':'')+'" data-pm="'+x[0]+'">'+ico(x[2])+'<span>'+x[1]+'</span></button>'; }).join('')+'</nav><div id="pyBody"></div>';
+    body.innerHTML='<nav class="sub-tabs" role="tablist">'+[['slip','Slip gaji','wallet'],['sebaran','Sebaran gaji','chart'],['gaji','Data gaji karyawan','users']].map(function(x){ return '<button type="button" role="tab" class="sub-tab'+(mode===x[0]?' active':'')+'" data-pm="'+x[0]+'">'+ico(x[2])+'<span>'+x[1]+'</span></button>'; }).join('')+'</nav><div id="pyBody"></div>';
     body.querySelectorAll('[data-pm]').forEach(function(b){ b.onclick=function(){ if(state.pyMode===b.getAttribute('data-pm')) return; state.pyMode=b.getAttribute('data-pm'); renderPayroll(body,act); }; });
     document.getElementById('pyPer').onchange=function(){ if(!this.value) return; state.pyPeriode=this.value; renderPayroll(body,act); };
     var box=document.getElementById('pyBody');
     if(mode==='gaji') return renderGajiKaryawan(box);
+    if(mode==='sebaran') return renderSebaran(box);
     document.getElementById('pyImp').onclick=function(){ imporPayroll(function(){ renderPayroll(body,act); }); };
     document.getElementById('pyHit').onclick=async function(){ var b=this; if(busy) return; busy=true; b.disabled=true;
       var ld=HrisLoader.tunggu(box,{ judul:'Menghitung payroll '+periodeLabel(state.pyPeriode), langkah:['Mengambil aturan & data gaji','Menghitung kehadiran, lembur & potongan','Menyimpan slip draft'], perkiraan:7000 });
@@ -1867,17 +1868,19 @@
       +'<div class="grid-2 py-grid"><div class="card"><div class="card-head"><div><h3>Komposisi pendapatan</h3><p>Total per komponen · '+esc(nm)+'</p></div></div>'+bars(perK,'k')+'</div>'
       +'<div class="card"><div class="card-head"><div><h3>Potongan</h3><p>Total per komponen · '+esc(nm)+'</p></div></div>'+bars(perP,'p')+'</div></div>'
       +(r.tanpaKehadiran?'<div class="py-info">'+ico('alert')+'<span><b>'+r.tanpaKehadiran+' karyawan belum dihitung</b> karena kehadirannya periode ini belum lengkap: tidak ada di file payroll dan belum memakai absen web (kasir outlet perlu jam kerja dari sheet). Mereka masuk otomatis begitu kehadirannya tersedia.</span></div>':'')
-      +'<div class="card flush py-tabel"><div class="card-head"><div><h3>Rincian per karyawan</h3><p>Klik baris untuk membuka slip</p></div><div class="py-cari">'+ico('search')+'<input id="pyQ" type="search" placeholder="Cari nama" autocomplete="off" readonly></div></div>'
-      +'<div class="hris-table-wrap"><table class="hris-table py-t"><thead><tr><th>Karyawan</th><th class="r">Hadir</th><th class="r">Gaji pokok</th><th class="r">Tunjangan</th><th class="r">Bonus</th><th class="r">Lembur</th><th class="r">Potongan</th><th class="r">Diterima</th><th></th></tr></thead><tbody id="pyRows"></tbody></table></div></div>'
+      +'<details class="card flush py-tabel py-rinci"'+(state.pyRinciBuka?' open':'')+'><summary><span><b>Rincian per karyawan</b><small>'+S.length+' slip · '+esc(nm)+' · klik untuk '+'<span class="py-rb">menampilkan</span><span class="py-rt">menyembunyikan</span></small></span><em class="py-chev">›</em></summary>'
+      +'<div class="py-rinci-b"><div class="py-rinci-top"><p>Klik baris untuk membuka slip</p><div class="py-cari">'+ico('search')+'<input id="pyQ" type="search" placeholder="Cari nama" autocomplete="off" readonly></div></div>'
+      +'<div class="hris-table-wrap"><table class="hris-table py-t"><thead><tr><th>Karyawan</th><th class="r">Hadir</th><th class="r">Gaji pokok</th><th class="r">Tunjangan</th><th class="r">Bonus</th><th class="r">Lembur</th><th class="r">Potongan</th><th class="r">Diterima</th><th></th></tr></thead><tbody id="pyRows"></tbody></table></div></div></details>'
       +(boleh('hapusAbsensi')?'<div class="py-bawah"><button class="btn quiet sm danger-text" id="pyDel">'+ico('trash')+'Hapus semua slip '+esc(periodeLabel(per))+'</button></div>':'');
     box.querySelectorAll('[data-gf]').forEach(function(b){ b.onclick=function(){ state.pyGrupF=b.getAttribute('data-gf'); renderSlipPayroll(box, r); }; });
     function gambar(){ var q=(document.getElementById('pyQ').value||'').toLowerCase();
       document.getElementById('pyRows').innerHTML=S.filter(function(s){ return !q || s.nama.toLowerCase().indexOf(q)>=0; }).map(function(s){ var g=kelompokNilai(s), kh=s.kehadiran||{}, jam=(s.grup==='outlet');
         var sub=[gf==='semua'?pyNamaGrup(s.grup):'', s.subDivisi||s.divisi, s.outlet].filter(Boolean).join(' · ');
-        return '<tr data-sid="'+esc(s.id)+'"><td><div class="py-nm"><b>'+esc(s.nama)+(s.tambahan?' <i class="py-tb" title="Karyawan ini juga tercatat di file grup lain periode ini">slip '+esc(pyNamaGrup(s.grup))+'</i>':'')+'</b><small>'+esc(sub)+'</small></div></td><td class="r">'+(jam?'<span class="py-hd">'+jamLbl(kh.jamKerja)+'</span><small class="py-sat">jam</small>':'<span class="py-hd">'+(kh.masuk||0)+'</span><small class="py-sat">hari</small>')+(kh.sumber==='web'&&kh.belumDinilai?'<i class="py-warn" title="Sebagian hari belum tercatat di absen web">!</i>':'')+'</td>'
+        return '<tr data-sid="'+esc(s.id)+'"><td><div class="py-nm"><b>'+esc(s.nama)+(s.tambahan?' <i class="py-tb" title="Karyawan ini juga tercatat di file grup lain periode ini">slip '+esc(pyNamaGrup(s.grup))+'</i>':'')+(s.arsip?' <i class="py-tb arsip" title="Tidak ada di data karyawan web (mis. sudah keluar); data dari file payroll">arsip</i>':'')+'</b><small>'+esc(sub)+'</small></div></td><td class="r">'+(jam?'<span class="py-hd">'+jamLbl(kh.jamKerja)+'</span><small class="py-sat">jam</small>':'<span class="py-hd">'+(kh.masuk||0)+'</span><small class="py-sat">hari</small>')+(kh.sumber==='web'&&kh.belumDinilai?'<i class="py-warn" title="Sebagian hari belum tercatat di absen web">!</i>':'')+'</td>'
           +'<td class="r">'+rpAngka(g.pokok)+'</td><td class="r">'+(g.tunj?rpAngka(g.tunj):'<span class="py-nol">–</span>')+'</td><td class="r">'+(g.bonus?rpAngka(g.bonus):'<span class="py-nol">–</span>')+'</td><td class="r">'+(g.lembur?rpAngka(g.lembur):'<span class="py-nol">–</span>')+'</td>'
           +'<td class="r py-min">'+(g.pot?'−'+rpAngka(g.pot):'<span class="py-nol">–</span>')+'</td><td class="r"><b class="py-net">'+rpAngka(s.totalGaji)+'</b></td><td><span class="pill '+(s.status==='final'?'ok':'neutral')+'">'+(s.status==='final'?'Final':'Draft')+'</span></td></tr>'; }).join('')||'<tr><td colspan="9" class="py-nol" style="padding:24px;text-align:center">Tidak ada yang cocok.</td></tr>'; }
     var qi=document.getElementById('pyQ'); qi.addEventListener('focus',function(){ qi.removeAttribute('readonly'); }); qi.oninput=gambar; gambar();
+    var rd=box.querySelector('.py-rinci'); if(rd) rd.addEventListener('toggle',function(){ state.pyRinciBuka=rd.open; });
     document.getElementById('pyRows').onclick=function(e){ var tr=e.target.closest('[data-sid]'); if(!tr) return; var s=S.filter(function(x){ return x.id===tr.getAttribute('data-sid'); })[0]; if(s) bukaSlip(s, ((r.grup||{})[s.grup||'office']||{}).komponen, function(){ renderSlipPayroll(box); }); };
     var pd=document.getElementById('pyDel'); if(pd) pd.onclick=async function(){ if(!(await confirmDialog({ title:'Hapus payroll '+periodeLabel(per)+'?', text:'Semua slip periode ini (semua grup, draft maupun final) dihapus permanen, termasuk yang sudah terlihat di halaman Tim karyawan.', ok:'Hapus', tone:'danger' }))) return;
       try{ var x=await O.hapusData('payroll',{ periode:per }); toast(x.dihapus+' slip dihapus.'); renderSlipPayroll(box); }catch(e){ toast(errMsg(e),true); } };
@@ -1887,18 +1890,18 @@
     var sumber={ sheet:'dari sheet payroll', web:'dari absen web', manual:'diubah manual' }[kh.sumber]||'';
     var kh1=(grup==='outlet'?[['jamKerja','Jam kerja','jam']]:[['masuk','Masuk','hari']]).concat([['cuti','Cuti','hari'],['sakit','Sakit','hari'],['izin','Izin','hari'],['alpa','Alpa','hari'],['terlambat','Terlambat','kali']]).concat(grup==='pabrik'?[['shiftMalam','Shift malam','shift']]:[]).concat([['lemburJam','Lembur','jam']]);
     var dsp=function(k,v){ return (k==='lemburJam'||k==='jamKerja')?jamLbl(v):(v||0); };
-    function baris(x){ var ub=String(x.ket||'').indexOf('diubah manual')===0, ket=ub?String(x.ket).replace(/^diubah manual\s*/,'').replace(/^\(rumus: (.*)\)$/,'rumus: $1'):x.ket;
-      return '<div class="sl-row"><span><b>'+esc(x.nama)+(ub?' <i class="sl-ub">dikoreksi</i>':'')+'</b>'+(ket?'<small>'+esc(String(ket).replace(/(\d+)\.(\d{1,2}) (jam|shift|hari|kali)/g,'$1,$2 $3'))+'</small>':'')+'</span><em>'+rpAngka(x.nilai)+'</em></div>'; }
-    var aktifK=(komponen||[]).filter(function(k){ return k.aktif; }), manualK=aktifK.filter(function(k){ return k.cara==='manual'; }), rumusK=aktifK.filter(function(k){ return k.cara!=='manual'; });
+    function baris(x){ var ub=/^(diubah manual|disesuaikan)/.test(String(x.ket||'')), ket=ub?String(x.ket).replace(/^(diubah manual|disesuaikan)\s*/,'').replace(/^\(rumus: (.*)\)$/,'rumus web: $1'):x.ket;
+      return '<div class="sl-row"><span><b>'+esc(x.nama)+(ub?' <i class="sl-ub" title="Nilai disamakan dengan file payroll atau diubah HRD">disesuaikan</i>':'')+'</b>'+(ket?'<small>'+esc(String(ket).replace(/(\d+)\.(\d{1,2}) (jam|shift|hari|kali)/g,'$1,$2 $3'))+'</small>':'')+'</span><em>'+rpAngka(x.nilai)+'</em></div>'; }
+    var aktifK=(komponen||[]).filter(function(k){ return k.aktif; }), manualK=aktifK.filter(function(k){ return k.cara==='manual'; }), rumusK=(komponen||[]).filter(function(k){ return (k.aktif && k.cara!=='manual') || ubah[k.id]!=null; });
     var nUb=Object.keys(ubah).length;
     var d=openDialog({ title:s.nama, sub:esc([pyNamaGrup(grup), s.subDivisi||s.divisi, s.outlet].filter(Boolean).join(' · '))+' · <span class="pill '+(draft?'neutral':'ok')+'">'+(draft?'Draft':'Final')+'</span>', wide:true, focus:false,
-      body:(s.tambahan?'<div class="py-info" style="margin:0 0 12px">'+ico('alert')+'<span><b>Slip tambahan '+esc(pyNamaGrup(grup))+'.</b> Karyawan ini juga tercatat di file grup lain pada periode ini (pindah grup); slip utamanya terpisah.</span></div>':'')
+      body:(s.arsip?'<div class="py-info" style="margin:0 0 12px">'+ico('alert')+'<span><b>Slip arsip.</b> Nama ini tidak ada di data karyawan web (mis. sudah keluar); identitas dan angka diambil dari file payroll.</span></div>':'')+(s.tambahan?'<div class="py-info" style="margin:0 0 12px">'+ico('alert')+'<span><b>Slip tambahan '+esc(pyNamaGrup(grup))+'.</b> Karyawan ini juga tercatat di file grup lain pada periode ini (pindah grup); slip utamanya terpisah.</span></div>':'')
         +'<div class="sl-per"><b>Slip gaji '+esc(periodeLabel(s.periode))+'</b><span>Kehadiran '+esc(rentangLbl({ dari:s.dari, sampai:s.sampai }))+(sumber?' · '+sumber:'')+'</span></div>'
         +'<div class="sl-kh" style="grid-template-columns:repeat('+kh1.length+',minmax(0,1fr))">'+kh1.map(function(x){ return '<div><b>'+dsp(x[0],kh[x[0]])+'</b><small>'+x[1]+' · '+x[2]+'</small></div>'; }).join('')+'</div>'
         +'<div class="sl-kol"><div><h4>Pendapatan</h4>'+(P.map(baris).join('')||'<p class="hint">Tidak ada.</p>')+'<div class="sl-sub"><span>Total pendapatan</span><b>'+rpAngka(s.totalKotor)+'</b></div></div>'
         +'<div><h4>Potongan</h4>'+(Q.map(baris).join('')||'<p class="hint">Tidak ada potongan.</p>')+'<div class="sl-sub"><span>Total potongan</span><b>'+rpAngka(s.totalPotongan)+'</b></div></div></div>'
         +'<div class="sl-net"><span>Diterima karyawan</span><b>'+rpAngka(s.totalGaji)+'</b></div>'+(s.catatan?'<p class="hint">Catatan HRD: '+esc(s.catatan)+'</p>':'')
-        +(draft?'<details class="sl-edit"><summary>Ubah kehadiran & komponen'+(nUb?' <span class="pill warn">'+nUb+' dikoreksi</span>':'')+'</summary><div class="sl-edit-b"><h5 class="sl-h5">Kehadiran</h5><div class="sl-kh-in">'+kh1.map(function(x){ return '<label><span>'+x[1]+'</span><input data-kh="'+x[0]+'" inputmode="decimal" value="'+String(x[0]==='lemburJam'||x[0]==='jamKerja'?Math.round((kh[x[0]]||0)*100)/100:(kh[x[0]]||0)).replace('.',',')+'"><em>'+x[2]+'</em></label>'; }).join('')
+        +(draft?'<details class="sl-edit"><summary>Ubah kehadiran & komponen'+(nUb?' <span class="pill warn">'+nUb+' disesuaikan</span>':'')+'</summary><div class="sl-edit-b"><h5 class="sl-h5">Kehadiran</h5><div class="sl-kh-in">'+kh1.map(function(x){ return '<label><span>'+x[1]+'</span><input data-kh="'+x[0]+'" inputmode="decimal" value="'+String(x[0]==='lemburJam'||x[0]==='jamKerja'?Math.round((kh[x[0]]||0)*100)/100:(kh[x[0]]||0)).replace('.',',')+'"><em>'+x[2]+'</em></label>'; }).join('')
           +(grup!=='outlet'?'<label><span>Sakit penambah</span><input data-kh="sakitPenambah" inputmode="numeric" value="'+(kh.sakitPenambah||0)+'"><em>hari</em></label>':'')+'</div>'
           +(manualK.length?'<h5 class="sl-h5">Komponen manual bulan ini</h5><div class="sl-man">'+manualK.map(function(k){ var cur=(R.filter(function(x){ return x.id===k.id; })[0]||{}).nilai||0; return '<label><span>'+esc(k.nama)+(k.jenis==='potongan'?' <small>(potongan)</small>':'')+'</span>'+rpInputHtml('data-man="'+esc(k.id)+'"', cur)+'</label>'; }).join('')+'</div>':'')
           +'<details class="sl-kor"'+(nUb?' open':'')+'><summary>Koreksi nilai rumus <small>kosongkan agar ikut rumus</small></summary><div class="sl-man">'+rumusK.map(function(k){ var cur=(R.filter(function(x){ return x.id===k.id; })[0]||{}).nilai||0, set=ubah[k.id]!=null; return '<label class="'+(set?'on':'')+'"><span>'+esc(k.nama)+(k.jenis==='potongan'?' <small>(potongan)</small>':'')+'</span>'+rpInputHtml('data-ub="'+esc(k.id)+'" placeholder="'+(set?'':Math.round(cur).toLocaleString('id-ID'))+'"', set?ubah[k.id]:0).replace(' placeholder="0"','')+'</label>'; }).join('')+'</div></details>'
@@ -2009,6 +2012,91 @@
     d.q('[data-ok]').onclick=function(){ var nama=d.q('#pkNama').value.trim(); if(!nama){ d.q('#pkErr').textContent='Isi nama komponen.'; return; }
       k.nama=nama; k.ket=d.q('#pkKet').value.trim(); var nv=d.q('#pkNilai'); k.nilai=nv?bacaRp(nv):0; var pt=d.q('#pkPt'); k.nilaiPartTime=pt?bacaRp(pt):0; var sm=d.q('#pkSmg'); k.nilaiSmg=sm?bacaRp(sm):0; var pr=d.q('#pkPro'); k.prorata=pr?pr.value:'tidak';
       d.close(); done(k); };
+  }
+  // ---------- Payroll › Sebaran gaji: tren setahun, sebaran per orang, rincian per area/outlet/divisi ----------
+  // warna per kelompok (tetap per entitas, urutan tumpukan Office–Outlet–Pabrik–Manajemen lolos validasi palet)
+  var SB_K=[['office','Office','#2a78d6'],['outlet','Outlet','#eb6834'],['pabrik','Pabrik','#1baf7a'],['manajemen','Manajemen','#eda100']];
+  ICONS.chart='<path d="M3 3v18h18"/><path d="M7 16V11M12 16V7M17 16v-3"/>';
+  function sbWarna(k){ return (SB_K.filter(function(x){ return x[0]===k; })[0]||SB_K[0])[2]; }
+  function sbNama(k){ return (SB_K.filter(function(x){ return x[0]===k; })[0]||['', k])[1]; }
+  function sbMedian(a){ if(!a.length) return 0; var s=a.slice().sort(function(x,y){ return x-y; }), m=Math.floor(s.length/2); return s.length%2?s[m]:(s[m-1]+s[m])/2; }
+  function sbTip(){ var t=document.getElementById('sbTip'); if(!t){ t=document.createElement('div'); t.id='sbTip'; t.className='sb-tip'; t.hidden=true; t.innerHTML='<b></b><span></span><small></small>'; document.body.appendChild(t); } return t; }
+  function sbPasangTip(root){ var t=sbTip();
+    function tampil(el, x, y){ t.querySelector('b').textContent=el.getAttribute('data-v')||''; t.querySelector('span').textContent=el.getAttribute('data-l')||''; t.querySelector('small').textContent=el.getAttribute('data-s')||'';
+      t.hidden=false; var w=t.offsetWidth, h=t.offsetHeight; t.style.left=Math.max(8,Math.min(window.innerWidth-w-8, x+14))+'px'; t.style.top=Math.max(8, y-h-12)+'px'; }
+    root.addEventListener('pointermove',function(e){ var el=e.target.closest('[data-v]'); if(!el||!root.contains(el)){ t.hidden=true; return; } tampil(el, e.clientX, e.clientY); });
+    root.addEventListener('pointerleave',function(){ t.hidden=true; });
+    root.addEventListener('focusin',function(e){ var el=e.target.closest('[data-v]'); if(!el) return; var b=el.getBoundingClientRect(); tampil(el, b.left+b.width/2, b.top); });
+    root.addEventListener('focusout',function(){ t.hidden=true; }); }
+  async function renderSebaran(box){
+    var per=state.pyPeriode, th=per.slice(0,4), r=state.pyRekap&&state.pyRekap.tahun===th?state.pyRekap:null;
+    if(!r){ var ld=HrisLoader.tunggu(box,{ judul:'Menyusun sebaran gaji '+th, langkah:['Mengambil slip setahun','Mengelompokkan per divisi & outlet'], perkiraan:3500 });
+      try{ r=await O.payrollRekap(th); }catch(e){ ld.gagal(errMsg(e)); return; } await ld.selesai(); if(!box.isConnected || state.pyPeriode.slice(0,4)!==th) return; state.pyRekap=r; }
+    // satu baris per orang per bulan (slip tambahan pindah grup digabung ke slip terbesarnya)
+    var perBulan={}; r.baris.forEach(function(x){ var o={ p:x[0], g:x[1], k:x[2], area:x[3]||'', tempat:x[4]||'', div:x[5]||'', b:x[6], kt:x[7], nama:x[8]||'(tanpa nama)', uid:x[9] };
+      var m=perBulan[o.p]=perBulan[o.p]||{}, a=m[o.uid]; if(!a){ m[o.uid]=o; return; } if(o.b>a.b){ var b0=a.b; Object.assign(a,o); a.b+=b0; } else a.b+=o.b; });
+    var bulan=Object.keys(perBulan).sort();
+    if(!bulan.length){ box.innerHTML='<div class="card py-kosong">'+ico('chart')+'<b>Belum ada slip di '+th+'</b><p>Impor file payroll lalu hitung payroll; grafik sebaran muncul otomatis dari slip yang sudah ada.</p></div>'; return; }
+    if(!perBulan[per]){ state.pyPeriode=per=bulan[bulan.length-1]; var pi=document.getElementById('pyPer'); if(pi) pi.value=per; }
+    var L=Object.keys(perBulan[per]).map(function(u){ return perBulan[per][u]; });
+    var selK=state.sbK||'outlet'; if(!L.some(function(o){ return o.k===selK; })) selK=(L[0]||{}).k||'office';
+    var BLN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+    // ---- tren: kolom bertumpuk total per kelompok per bulan
+    var tot={}, mx=0; bulan.forEach(function(p){ var t=tot[p]={ all:0 }; Object.keys(perBulan[p]).forEach(function(u){ var o=perBulan[p][u]; t[o.k]=(t[o.k]||0)+o.b; t.all+=o.b; }); mx=Math.max(mx,t.all); });
+    var skala=Math.pow(10,Math.floor(Math.log10(mx||1))), atas=Math.ceil(mx/skala/ (mx/skala>5?2:1))*skala*(mx/skala>5?2:1); if(atas<mx) atas=mx;
+    var tik=[0,atas/2,atas];
+    var tren='<div class="card sb-card"><div class="card-head"><div><h3>Total gaji per bulan · '+th+'</h3><p>Gaji bersih yang dibayar, ditumpuk per kelompok. Klik bulan untuk melihat sebarannya.</p></div>'
+      +'<div class="sb-leg">'+SB_K.map(function(k){ return '<span><i style="background:'+k[2]+'"></i>'+k[1]+'</span>'; }).join('')+'</div></div>'
+      +'<div class="sb-tren"><div class="sb-y">'+tik.slice().reverse().map(function(v){ return '<span>'+(v?rpJt(v).replace('Rp',''):'0')+'</span>'; }).join('')+'</div><div class="sb-plot"><div class="sb-grid">'+tik.map(function(){ return '<i></i>'; }).join('')+'</div>'
+      +'<div class="sb-kols">'+bulan.map(function(p){ var t=tot[p], bi=+p.slice(5)-1, on=p===per;
+        return '<button type="button" class="sb-kol'+(on?' on':'')+'" data-bln="'+p+'" aria-label="'+BLN[bi]+' '+th+': '+rpJt(t.all)+'"><span class="sb-tot">'+(on?rpJt(t.all):'')+'</span><span class="sb-stack" style="height:'+(t.all/atas*100)+'%">'
+          +SB_K.map(function(k){ var v=t[k[0]]||0; return v?'<i style="background:'+k[2]+';flex:'+v+' 0 0" data-v="'+rpJt(v)+'" data-l="'+k[1]+' · '+BLN[bi]+' '+th+'" data-s="'+Math.round(v/t.all*100)+'% dari '+rpJt(t.all)+'"></i>':''; }).reverse().join('')+'</span><em>'+BLN[bi]+'</em></button>'; }).join('')+'</div></div></div>'
+      +'<details class="sb-tabel"><summary>Lihat sebagai tabel</summary><div class="hris-table-wrap"><table class="hris-table py-t"><thead><tr><th>Bulan</th>'+SB_K.map(function(k){ return '<th class="r">'+k[1]+'</th>'; }).join('')+'<th class="r">Total</th></tr></thead><tbody>'
+      +bulan.map(function(p){ var t=tot[p]; return '<tr><td>'+esc(periodeLabel(p))+'</td>'+SB_K.map(function(k){ return '<td class="r">'+rpAngka(t[k[0]]||0)+'</td>'; }).join('')+'<td class="r"><b>'+rpAngka(t.all)+'</b></td></tr>'; }).join('')+'</tbody></table></div></details></div>';
+    // ---- kartu kelompok bulan terpilih
+    var KL={}; SB_K.forEach(function(k){ KL[k[0]]=L.filter(function(o){ return o.k===k[0]; }); });
+    var totAll=L.reduce(function(t,o){ return t+o.b; },0);
+    var kartu='<div class="sb-kk">'+SB_K.map(function(k){ var a=KL[k[0]], s=a.reduce(function(t,o){ return t+o.b; },0), v=a.map(function(o){ return o.b; });
+      return '<button type="button" class="sb-k'+(selK===k[0]?' on':'')+'" data-k="'+k[0]+'"'+(a.length?'':' disabled')+'><span class="sb-k-h"><i style="background:'+k[2]+'"></i><b>'+k[1]+'</b><small>'+a.length+' orang</small></span>'
+        +'<strong>'+(a.length?rpJt(s):'–')+'</strong><span class="sb-k-bar"><i style="width:'+(totAll?s/totAll*100:0)+'%;background:'+k[2]+'"></i></span>'
+        +'<span class="sb-k-f"><span>Rata-rata <b>'+(a.length?rpJt(s/a.length):'–')+'</b></span><span>Median <b>'+(a.length?rpJt(sbMedian(v)):'–')+'</b></span></span></button>'; }).join('')+'</div>';
+    // ---- sebaran per orang: titik per orang pada sumbu rupiah yang sama
+    var mxB=Math.max.apply(null, L.map(function(o){ return o.b; }).concat([1])), stp=mxB>20e6?5e6:mxB>8e6?2e6:1e6, ujung=Math.ceil(mxB/stp)*stp, tk=[]; for(var v0=0; v0<=ujung; v0+=stp) tk.push(v0);
+    var acak=function(i){ var x=Math.sin(i*12.9898)*43758.5453; return x-Math.floor(x); };
+    var sebar='<div class="card sb-card"><div class="card-head"><div><h3>Sebaran gaji per orang · '+esc(periodeLabel(per))+'</h3><p>Satu titik = satu orang (gaji bersih). Garis tegak = median kelompok. Arahkan kursor ke titik untuk melihat nama.</p></div></div>'
+      +'<div class="sb-strip">'+SB_K.map(function(k){ var a=KL[k[0]]; if(!a.length) return ''; var md=sbMedian(a.map(function(o){ return o.b; }));
+        return '<div class="sb-row'+(selK===k[0]?' on':'')+'"><div class="sb-rl"><b>'+k[1]+'</b><small>'+a.length+' orang · median '+rpJt(md)+'</small></div><div class="sb-track"><span class="sb-md" style="left:'+(md/ujung*100)+'%"></span>'
+          +a.map(function(o,i){ return '<button type="button" class="sb-dot" style="left:'+(o.b/ujung*100)+'%;top:'+(18+acak(i+1)*64)+'%" data-v="'+rpAngka(o.b)+'" data-l="'+esc(o.nama)+'" data-s="'+esc([k[1], o.tempat||o.div, o.area].filter(Boolean).join(' · '))+'" aria-label="'+esc(o.nama)+' '+rpAngka(o.b)+'"><i style="background:'+k[2]+'"></i></button>'; }).join('')+'</div></div>'; }).join('')
+      +'<div class="sb-row sb-ax"><div class="sb-rl"></div><div class="sb-axis">'+tk.map(function(v){ return '<span style="left:'+(v/ujung*100)+'%">'+(v?(v/1e6).toLocaleString('id-ID')+' jt':'0')+'</span>'; }).join('')+'</div></div></div></div>';
+    box.innerHTML='<div class="py-head"><div><b>Sebaran gaji '+esc(periodeLabel(per))+'</b><span>'+L.length+' orang · total '+rpJt(totAll)+' · manajemen = SPV, manajer, GM</span></div></div>'+tren+kartu+sebar+'<div id="sbRinci"></div>';
+    box.querySelectorAll('[data-bln]').forEach(function(b){ b.onclick=function(){ state.pyPeriode=b.getAttribute('data-bln'); var pi=document.getElementById('pyPer'); if(pi) pi.value=state.pyPeriode; renderSebaran(box); }; });
+    box.querySelectorAll('[data-k]').forEach(function(b){ b.onclick=function(){ state.sbK=b.getAttribute('data-k'); state.sbF={}; renderSebaran(box); }; });
+    sbPasangTip(box); sbRinci(document.getElementById('sbRinci'), KL[selK], selK);
+  }
+  // rincian satu kelompok: outlet → area → outlet → orang; lainnya → divisi → orang
+  function sbRinci(el, A, k){ var f=state.sbF=state.sbF||{}, warna=sbWarna(k), outlet=k==='outlet';
+    var D=A.filter(function(o){ return (!f.area||o.area===f.area) && (!f.tempat||o.tempat===f.tempat) && (!('div' in f)||o.div===f.div); });
+    var tingkat=outlet?(f.tempat?'orang':f.area?'tempat':'area'):(('div' in f)?'orang':'div'), kosong={ area:'Tanpa area', tempat:'Tanpa outlet', div:'Divisi tidak tercatat' };
+    var areas=[]; A.forEach(function(o){ if(o.area && areas.indexOf(o.area)<0) areas.push(o.area); }); areas.sort();
+    var tempats=[]; A.filter(function(o){ return !f.area||o.area===f.area; }).forEach(function(o){ if(o.tempat && tempats.indexOf(o.tempat)<0) tempats.push(o.tempat); }); tempats.sort();
+    var divs=[]; A.forEach(function(o){ var d=o.div||''; if(divs.indexOf(d)<0) divs.push(d); }); divs.sort();
+    var kontrol=outlet?'<div class="sb-ctl"><div class="seg">'+[['','Semua area']].concat(areas.map(function(a){ return [a,a]; })).map(function(a){ return '<button type="button" data-fa="'+esc(a[0])+'" class="'+((f.area||'')===a[0]?'active':'')+'">'+esc(a[1])+'</button>'; }).join('')+'</div>'
+        +'<select id="sbTempat" aria-label="Pilih outlet"><option value="">Semua outlet'+(f.area?' '+esc(f.area):'')+'</option>'+tempats.map(function(t){ return '<option'+(f.tempat===t?' selected':'')+'>'+esc(t)+'</option>'; }).join('')+'</select></div>'
+      :'<div class="sb-ctl"><select id="sbDiv" aria-label="Pilih divisi"><option value="">Semua divisi</option>'+divs.map(function(d){ return '<option value="'+esc(d)+'"'+(('div' in f)&&f.div===d?' selected':'')+'>'+esc(d||kosong.div)+'</option>'; }).join('')+'</select></div>';
+    var baris;
+    if(tingkat==='orang'){ var mx=Math.max.apply(null,D.map(function(o){ return o.b; }).concat([1]));
+      baris=D.slice().sort(function(a,b){ return b.b-a.b; }).map(function(o){ return '<div class="sb-br orang"><span class="sb-bn"><b>'+esc(o.nama)+'</b><small>'+esc(outlet?(o.tempat||''):(o.div||''))+'</small></span><span class="sb-bt"><i style="width:'+(o.b/mx*100)+'%;background:'+warna+'"></i></span><span class="sb-bv"><b>'+rpAngka(o.b)+'</b></span></div>'; }).join('');
+    } else { var G={}; D.forEach(function(o){ var key=o[tingkat]||''; var g=G[key]=G[key]||{ n:0, s:0, v:[] }; g.n++; g.s+=o.b; g.v.push(o.b); });
+      var ks=Object.keys(G).sort(function(a,b){ return G[b].s-G[a].s; }), mx2=Math.max.apply(null, ks.map(function(x){ return G[x].s; }).concat([1]));
+      baris=ks.map(function(x){ var g=G[x]; return '<button type="button" class="sb-br" data-buka="'+esc(x)+'"><span class="sb-bn"><b>'+esc(x||kosong[tingkat])+'</b><small>'+g.n+' orang · rata-rata '+rpJt(g.s/g.n)+' · median '+rpJt(sbMedian(g.v))+'</small></span><span class="sb-bt"><i style="width:'+(g.s/mx2*100)+'%;background:'+warna+'"></i></span><span class="sb-bv"><b>'+rpJt(g.s)+'</b><small>'+Math.round(g.s/D.reduce(function(t,o){ return t+o.b; },0)*100)+'%</small></span><span class="sb-go">›</span></button>'; }).join(''); }
+    var jejak=[sbNama(k)].concat(outlet?[f.area,f.tempat]:[('div' in f)?(f.div||kosong.div):'']).filter(Boolean);
+    var judul={ area:'Per area', tempat:'Per outlet', div:'Per divisi', orang:'Per orang' }[tingkat];
+    el.innerHTML='<div class="card sb-card"><div class="card-head"><div><h3>Rincian '+esc(sbNama(k))+' · '+judul.toLowerCase()+'</h3><p class="sb-jejak">'+jejak.map(esc).join(' › ')+' · '+D.length+' orang · '+rpJt(D.reduce(function(t,o){ return t+o.b; },0))+'</p></div>'+kontrol+'</div>'
+      +'<div class="sb-bars">'+(baris||'<p class="hint" style="padding:0 18px 18px">Tidak ada data.</p>')+'</div></div>';
+    el.querySelectorAll('[data-fa]').forEach(function(b){ b.onclick=function(){ f.area=b.getAttribute('data-fa'); f.tempat=''; sbRinci(el,A,k); }; });
+    var st=el.querySelector('#sbTempat'); if(st) st.onchange=function(){ f.tempat=st.value; if(st.value){ var o=A.filter(function(x){ return x.tempat===st.value; })[0]; if(o) f.area=o.area; } sbRinci(el,A,k); };
+    var sd=el.querySelector('#sbDiv'); if(sd) sd.onchange=function(){ if(sd.selectedIndex===0) delete f.div; else f.div=sd.value; sbRinci(el,A,k); };
+    el.querySelectorAll('[data-buka]').forEach(function(b){ b.onclick=function(){ var v=b.getAttribute('data-buka'); if(tingkat==='area') f.area=v; else if(tingkat==='tempat') f.tempat=v; else f.div=v; sbRinci(el,A,k); }; });
   }
   function bilahProgres(judul, langkah){ return HrisLoader.bar(judul, langkah); }
   // ---------------------------------------------------------------- Pengaturan
