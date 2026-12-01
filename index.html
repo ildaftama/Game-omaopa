@@ -27,26 +27,26 @@
     padding:9px 12px;font-size:.82rem;color:#8A6520;margin:4px 0 18px;}
   h2.sec{font-family:'Fredoka';font-weight:600;color:var(--coklat);font-size:1.1rem;margin:0 2px 12px;display:flex;align-items:center;gap:10px;}
   h2.sec::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,#F0DDB8,transparent);border-radius:2px;}
-  .games{display:grid;grid-template-columns:repeat(2,1fr);gap:13px;}
-  .gcard{background:#fff;border:1.5px solid #EDD9B0;border-radius:18px;padding:16px 12px;
+  .games{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+  .gcard{background:#fff;border:1.5px solid #EDD9B0;border-radius:16px;padding:11px 9px;
     display:flex;flex-direction:column;align-items:center;text-align:center;text-decoration:none;
     color:inherit;transition:transform .12s;}
   .gcard:active{transform:scale(.97);}
-  .gicon{width:60px;height:60px;border-radius:18px;display:flex;align-items:center;justify-content:center;
-    font-size:32px;margin-bottom:10px;}
-  .gname{font-family:'Fredoka';font-weight:600;font-size:.98rem;color:#4A2F1C;}
-  .gdesc{font-size:.72rem;color:#A9854B;margin:2px 0 11px;}
-  .gbtn{width:100%;padding:8px 0;border-radius:11px;font-family:'Fredoka';font-weight:600;font-size:.86rem;}
+  .gicon{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+    font-size:24px;margin-bottom:7px;}
+  .gname{font-family:'Fredoka';font-weight:600;font-size:.86rem;color:#4A2F1C;}
+  .gdesc{font-size:.63rem;color:#A9854B;margin:2px 0 8px;}
+  .gbtn{width:100%;padding:6px 0;border-radius:10px;font-family:'Fredoka';font-weight:600;font-size:.76rem;}
   .gbtn.play{background:linear-gradient(150deg,var(--kuning-hi),var(--kuning));color:#5A3A05;box-shadow:0 3px 0 var(--kuning-d);}
   .soon .gicon{background:#EFEDE6;}
   .soon .gname{color:#7C7A72;}
   .gbtn.soon-b{background:#EFEDE6;color:#7C7A72;}
-  .gcard.soon{border-color:#E7E5DE;position:relative;overflow:hidden;min-height:150px;justify-content:center;}
+  .gcard.soon{border-color:#E7E5DE;position:relative;overflow:hidden;min-height:118px;justify-content:center;}
   .gcard.soon .blurwrap{filter:blur(3.5px);opacity:.5;pointer-events:none;display:flex;flex-direction:column;align-items:center;}
   .gcard.soon .soon-tag{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
   .gcard.soon .soon-tag span{background:rgba(97,57,37,.82);color:#fff;font-family:'Fredoka';font-weight:600;font-size:.8rem;padding:6px 13px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.18);}
-  .gcard.add{border:1.6px dashed #D8C9A6;justify-content:center;min-height:150px;color:#A9854B;}
-  .gcard.add .gicon{background:transparent;font-size:30px;color:#C2A86E;margin:0;}
+  .gcard.add{border:1.6px dashed #D8C9A6;justify-content:center;min-height:118px;color:#A9854B;}
+  .gcard.add .gicon{background:transparent;font-size:24px;color:#C2A86E;margin:0;}
   .reward{display:flex;align-items:center;gap:10px;background:var(--merah);border-radius:14px;box-shadow:0 4px 0 #C32F47;
     padding:12px 14px;margin-top:18px;text-decoration:none;}
   .reward .rt{flex:1;color:#fff;font-family:'Fredoka';font-weight:600;font-size:.92rem;}
@@ -58,7 +58,7 @@
   .nav div.on{color:var(--pop);}
   .nav .ic{font-size:20px;}
   .nav .ic svg{width:23px;height:23px;display:block;}
-  .gicon svg{width:34px;height:34px;display:block;}
+  .gicon svg{width:26px;height:26px;display:block;}
   .reward .ra svg{width:26px;height:26px;display:block;}
   .act{display:flex;align-items:center;gap:12px;background:linear-gradient(150deg,var(--kuning-hi),var(--kuning));color:var(--coklat);border-radius:16px;padding:13px 15px;margin-top:12px;text-decoration:none;box-shadow:0 4px 0 var(--kuning-d);transition:transform .12s;}
   .act:active{transform:scale(.985);}
@@ -81,7 +81,7 @@
   .mini.member .mi{background:#FCEFC2;color:#C98A1B;}
   .mini.cc{background:linear-gradient(150deg,var(--kuning-hi),var(--kuning));color:var(--coklat);box-shadow:0 4px 0 var(--kuning-d);}
   .mini.cc .mi{background:#fff;color:var(--pop);}
-  .gcard.add .gicon svg{width:30px;height:30px;}
+  .gcard.add .gicon svg{width:24px;height:24px;}
   /* === poin-first: hero poin + reward populer === */
   .hero{position:relative;margin:14px 0 0;border-radius:22px;padding:18px 18px 16px;overflow:hidden;cursor:pointer;background:linear-gradient(145deg,var(--kuning-hi),var(--kuning) 58%,#FFB200);box-shadow:0 6px 0 var(--kuning-d),0 16px 26px -16px rgba(229,161,0,.9);color:var(--coklat);}
   .hero:active{transform:translateY(2px);}
@@ -161,7 +161,150 @@
 
   <div id="checkinCard" style="display:none;margin:13px 0 0"></div>
 
+  <style>
+    #nyThemeWrap{display:none;margin:13px 0 4px}
+    #nyThemeWrap.on{display:block}
+    .ny-hero{position:relative;border-radius:22px;overflow:hidden;aspect-ratio:1100/1190;box-shadow:0 4px 0 rgba(80,55,30,.18);background:#1A1030}
+    .ny-hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}
+    .ny-hero-fade{position:absolute;left:0;right:0;bottom:0;height:12%;background:linear-gradient(180deg,rgba(255,246,230,0) 0%,#FFF6E6 96%)}
+    .ny-spark{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.95),rgba(255,214,74,.4) 45%,transparent 72%);animation:nySparkPulse 2.6s ease-in-out infinite}
+    @keyframes nySparkPulse{0%,100%{opacity:.25;transform:scale(.7)}50%{opacity:1;transform:scale(1.05)}}
+    .ny-ribbons{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+    .ny-rb{position:absolute;top:-24px;border-radius:2px;animation:nyRibbonFall linear infinite}
+    @keyframes nyRibbonFall{0%{transform:translateY(-24px) translateX(0) rotate(0deg)}50%{transform:translateY(240px) translateX(14px) rotate(180deg)}100%{transform:translateY(520px) translateX(-6px) rotate(360deg)}}
+    .ny-topbtn{position:absolute;top:3%;z-index:3;width:11%;aspect-ratio:1;border-radius:50%;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .ny-promobtn{right:3.5%;background:#E2425A;box-shadow:0 3px 0 #B22E44}
+    .ny-promobtn svg{width:50%;height:50%}
+    .ny-ping{position:absolute;right:2.8%;top:2.3%;width:3%;aspect-ratio:1;background:#FFC21A;border-radius:50%;border:2px solid #fff;z-index:4;animation:nyPing 1.4s ease-in-out infinite}
+    @keyframes nyPing{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
 
+    /* badge "Poin kamu" diselaraskan ke tema tahun baru: kuning-emas brand, bukan coklat */
+    .hero.ny-themed{background:linear-gradient(150deg,#FFD64A,#FFC21A 55%,#FFB200)!important;
+      box-shadow:0 6px 0 #E5A100,0 16px 26px -16px rgba(229,161,0,.9)!important;color:#5A3017!important;}
+    .hero.ny-themed .big{color:#5A3017;}
+    .hero.ny-themed .hbar{background:rgba(90,48,23,.16)!important;}
+    .hero.ny-themed .hbar i{background:#FF6A3D!important;}
+    .hero.ny-themed .hhint{color:#6B3C1E!important;}
+
+    /* kembang api meledak-ledak (percikan radial dari satu titik), dipakai dalam scene maupun layar penuh */
+    .ny-burstwrap{position:absolute;width:0;height:0;pointer-events:none}
+    .ny-burstwrap i{position:absolute;left:0;top:0;width:3px;height:17px;border-radius:2px;
+      transform-origin:50% 100%;opacity:0;animation:nyBurstGo 1.9s ease-out infinite}
+    @keyframes nyBurstGo{
+      0%{opacity:0;transform:rotate(var(--a)) translateY(0) scale(.25)}
+      8%{opacity:1}
+      55%{opacity:.95;transform:rotate(var(--a)) translateY(-48px) scale(1)}
+      100%{opacity:0;transform:rotate(var(--a)) translateY(-60px) scale(1)}
+    }
+    /* kembang api layar penuh (overlay tetap mengikuti scroll, di atas semua konten tapi tidak menutup klik) */
+    #nyFullFw{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden}
+    #nyFullFw .ny-burstwrap i{width:3px;height:22px}
+  </style>
+  <div id="nyThemeWrap">
+    <div class="ny-hero" id="nyHero">
+      <img class="ny-hero-bg" src="tema-tahun-baru/hero-tahun-baru.webp" alt="Oma dan Opa merayakan Tahun Baru">
+      <div class="ny-ribbons" id="nyRibbons"></div>
+      <div class="ny-hero-fade"></div>
+      <button class="ny-topbtn ny-promobtn" id="nyPromoBtn" aria-label="Lihat promo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="11" rx="1"/><path d="M12 9v11M3 9h18M7 9a2.5 2.5 0 0 1 0-5c2 0 4 2 5 5m5-0a2.5 2.5 0 0 0 0-5c-2 0-4 2-5 5"/></svg></button>
+      <div class="ny-ping"></div>
+    </div>
+  </div>
+  <div id="nyFullFw"></div>
+  <script>
+  (function(){
+    function nyActiveLocal(){
+      var t=Date.now();
+      var s=new Date('2026-12-01T00:00:00+07:00').getTime();
+      var e=new Date('2027-01-08T00:00:00+07:00').getTime();
+      return t>=s && t<e;
+    }
+    var wrap=document.getElementById('nyThemeWrap');
+    if(!nyActiveLocal()){ return; } // di luar periode: section tidak pernah ditampilkan, layout balik normal
+    wrap.classList.add('on');
+    var heroCardEl=document.getElementById('heroCard');
+    if(heroCardEl) heroCardEl.classList.add('ny-themed'); // otomatis lepas lagi kalau di luar periode (class ini tak pernah ditambahkan)
+
+    // helper lokal (mandiri, tidak bergantung urutan script lain di halaman ini)
+    function nyReady(fn){
+      if(window.OmaOpa){ try{ fn(); }catch(e){} return; }
+      var done=false;
+      function go(){ if(done||!window.OmaOpa) return; done=true; try{ fn(); }catch(e){} }
+      window.addEventListener('omaopa:ready', go, {once:true});
+      var n=0; var iv=setInterval(function(){ n++; if(done||n>30){ clearInterval(iv); return; } go(); }, 200);
+    }
+
+    // percikan kembang api (overlay kedap-kedip di atas gambar)
+    var sparkSpots=[[16,11,34],[83,9,30],[50,23,26],[90,33,22]];
+    var hero=document.getElementById('nyHero');
+    sparkSpots.forEach(function(p,i){
+      var d=document.createElement('div');
+      d.className='ny-spark';
+      d.style.left=p[0]+'%'; d.style.top=p[1]+'%'; d.style.width=p[2]+'px'; d.style.height=p[2]+'px';
+      d.style.animationDelay=(i*0.5)+'s';
+      hero.insertBefore(d, document.getElementById('nyRibbons'));
+    });
+
+    // kembang api meledak-ledak (percikan garis radial dari beberapa titik, bergantian)
+    var burstSpots=[[14,13],[84,10],[48,20],[70,16]];
+    var burstCols=['#FFD64A','#fff','#FF6A3D','#8CD9C6','#F2A4B8'];
+    burstSpots.forEach(function(p,bi){
+      var bw=document.createElement('div');
+      bw.className='ny-burstwrap';
+      bw.style.left=p[0]+'%'; bw.style.top=p[1]+'%';
+      for(var k=0;k<10;k++){
+        var sp=document.createElement('i');
+        sp.style.setProperty('--a',(k*36)+'deg');
+        sp.style.background='linear-gradient('+burstCols[k%burstCols.length]+',transparent)';
+        sp.style.animationDelay=(bi*0.9+Math.random()*0.4)+'s';
+        bw.appendChild(sp);
+      }
+      hero.insertBefore(bw, document.getElementById('nyRibbons'));
+    });
+
+    // kembang api satu layar penuh (ikut mengambang di atas semua konten selama tema aktif)
+    var fullFw=document.getElementById('nyFullFw');
+    var fullSpots=[[8,14],[28,8],[50,20],[72,10],[90,16],[15,34],[62,30],[85,42],[35,46]];
+    fullSpots.forEach(function(p,fi){
+      var bw=document.createElement('div');
+      bw.className='ny-burstwrap';
+      bw.style.left=p[0]+'%'; bw.style.top=p[1]+'%';
+      for(var k=0;k<10;k++){
+        var sp=document.createElement('i');
+        sp.style.setProperty('--a',(k*36)+'deg');
+        sp.style.background='linear-gradient('+burstCols[(k+fi)%burstCols.length]+',transparent)';
+        sp.style.animationDuration=(1.6+Math.random()*0.8)+'s';
+        sp.style.animationDelay=(fi*0.5+Math.random()*0.6)+'s';
+        bw.appendChild(sp);
+      }
+      fullFw.appendChild(bw);
+    });
+
+    // pita-pita jatuh
+    var rb=document.getElementById('nyRibbons');
+    var rcols=['#FFD64A','#FF6A3D','#8CD9C6','#fff','#E2425A'];
+    for(var i=0;i<16;i++){
+      var r=document.createElement('div');
+      r.className='ny-rb';
+      r.style.left=(Math.random()*100)+'%';
+      r.style.width='4px'; r.style.height=(14+Math.random()*10)+'px';
+      r.style.background=rcols[i%rcols.length];
+      r.style.animationDuration=(4+Math.random()*4)+'s';
+      r.style.animationDelay=(Math.random()*5)+'s';
+      rb.appendChild(r);
+    }
+
+    // ikon hadiah (promo berlangsung)
+    document.getElementById('nyPromoBtn').addEventListener('click', function(e){
+      e.stopPropagation();
+      nyReady(function(){
+        window.OmaOpa.getPromo().then(function(p){
+          if(p && p.active){ alert('Promo Tahun Baru lagi jalan! Bonus '+(p.bonus||0)+' poin ekstra per transaksi, s/d '+(p.end||'-')+'.'); }
+          else { alert('Belum ada promo khusus yang jalan sekarang. Tetap kumpulin poin dari game di bawah ya!'); }
+        }).catch(function(){ alert('Promo lagi disiapkan, coba lagi sebentar ya.'); });
+      });
+    });
+  })();
+  </script>
 
   <h2 class="sec tight">Main &amp; kumpulin poin</h2>
   <div class="games">

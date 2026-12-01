@@ -1358,6 +1358,40 @@ ciBk.querySelector('#ciBtn').onclick=async function(){
 };
 async function openCheckin(){ if(!user){ openLogin(); return; } mountCi(); renderCheckin(); ciBk.classList.add('show'); }
 
+// ====== Hadiah Tahun Baru (kotak hadiah musiman, buka sekali per akun) ======
+const NY_START = new Date('2026-12-01T00:00:00+07:00').getTime();
+const NY_END   = new Date('2027-01-08T00:00:00+07:00').getTime(); // aktif s/d akhir 7 Jan WIB
+function isNewYearActive(){ const t=Date.now(); return t>=NY_START && t<NY_END; }
+const NY_REWARDS = {
+  spotA:{ points:30,  label:'+30 Poin' },
+  spotB:{ points:50,  label:'+50 Poin' },
+  spotC:{ points:20,  label:'+20 Poin' },
+  spotD:{ points:40,  label:'+40 Poin' },
+  spotE:{ points:100, label:'+100 Poin' }
+};
+async function getNewYearGiftState(){
+  const base = { active:isNewYearActive(), eligible:false, opened:{} };
+  if(!base.active || !user) return base;
+  base.opened = (profile && profile.nyGifts) || {};
+  try{ const txns = await listMyTransactions(); base.eligible = txns.some(function(t){ return t.ts>=NY_START && t.ts<NY_END; }); }catch(e){}
+  return base;
+}
+async function claimNewYearGift(spotId){
+  if(!isNewYearActive()) throw {message:'Edisi Tahun Baru sudah berakhir.'};
+  if(!user){ openLogin(); throw {message:'Masuk dulu ya.'}; }
+  const reward = NY_REWARDS[spotId]; if(!reward) throw {message:'Hadiah tidak ditemukan.'};
+  const opened = (profile && profile.nyGifts) || {};
+  if(opened[spotId]) return { already:true, reward:opened[spotId] };
+  let txns=[]; try{ txns = await listMyTransactions(); }catch(e){}
+  const eligible = txns.some(function(t){ return t.ts>=NY_START && t.ts<NY_END; });
+  if(!eligible) throw {message:'Belanja dulu di periode Tahun Baru ini buat buka hadiahnya ya 😊'};
+  const merged = Object.assign({}, opened, { [spotId]: reward.label });
+  if(reward.points) addPoints(reward.points, 'newyear');
+  try{ await setDoc(doc(db,'users',user.uid), { nyGifts: merged }, {merge:true}); }catch(e){}
+  if(profile) profile.nyGifts = merged;
+  return { claimed:true, reward:reward.label };
+}
+
 // ====== Leaderboard / Riwayat ======
 function makeListOverlay(){
   const bk=document.createElement('div'); bk.className='oo-bk';
@@ -2227,6 +2261,7 @@ window.OmaOpa = {
   openRewards, openVouchers, closeRewards,
   openMemberCard, openProfile, changeMyPin, getCheckinStatus, dailyCheckin, openCheckin,
   openLeaderboard, openScoreboard, openHistory,
+  getNewYearGiftState, claimNewYearGift, isNewYearActive,
   submitScore, listPointLeaderboard, listScoreLeaderboard, listMyTransactions,
   redeem, listVouchers, listRewardsPublic,
   isStaff, findVoucher, markVoucherUsed,
