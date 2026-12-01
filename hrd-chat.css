@@ -220,3 +220,7 @@
 .hc-bar .hc-onbtn{justify-content:flex-start}
 .hc-bar .hc-onbtn em{margin-left:auto}
 .hc-act.sys{font-size:12.5px}
+.hc-card label,.hc-card legend{margin:0}
+.hc-card .hc-f>span,.hc-card .hc-cek>span{margin:0}
+.hc-mform{gap:14px}
+.hc-fs{gap:10px}
