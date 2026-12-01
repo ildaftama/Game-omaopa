@@ -99,7 +99,7 @@
     var j=jendela(kepala(ubah?'Edit pesan System':'Kirim pesan System','Dikirim atas nama <b>System</b>, bukan nama Anda.'+(adaDraf?' <span class="hc-draf">Draf terakhir dipulihkan</span>':''))
       +'<div class="hc-mbody"><div class="hc-mform">'
       +'<label class="hc-f"><span>Judul <small>opsional, tampil tebal</small></span><input name="judul" maxlength="120" placeholder="mis. Update fitur cuti" value="'+esc(x.judul)+'"></label>'
-      +'<label class="hc-f"><span>Pesan</span><textarea name="teks" rows="7" maxlength="2000" placeholder="Tulis isi pengumuman. Alamat web (https://…) otomatis bisa diklik.">'+esc(x.teks)+'</textarea><small class="hc-count">0/2000</small></label>'
+      +'<label class="hc-f"><span>Pesan</span><textarea name="teks" rows="7" maxlength="2000" placeholder="Tulis isi pengumuman. Alamat web (https://…) otomatis bisa diklik.">'+esc(x.teks)+'</textarea><small class="hc-hitung">0/2000</small></label>'
       +'<label class="hc-f"><span>Tautan ke tab / bagian <small>pembaca tinggal klik untuk langsung ke sana</small></span><select name="tab">'+opsiTautan()+'</select></label>'
       +(ubah?'<p class="hc-mnote">Pengiriman ke lonceng'+(x.keTim?' dan 📣 /tim':'')+' tidak diulang. Judul & isi yang baru langsung tampil di chat'+(x.keTim?' dan di 📣 /tim':'')+'.</p>'
         :'<fieldset class="hc-fs"><legend>Kirim ke</legend><label class="hc-cek"><input type="checkbox" checked disabled><span>Chat HRD <small>selalu, tampil sebagai pesan System</small></span></label>'
@@ -111,7 +111,7 @@
           if(ubah){ if((v.judul!==x.judul||v.teks!==x.teks||v.tab!==x.tab) && !window.confirm('Buang perubahan pada pesan System ini?')) return false; }
           else drafSys=(v.judul.trim()||v.teks.trim())?v:null; } });   // pesan baru yang belum terkirim disimpan sebagai draf
     var f=j.f, box=j.m.querySelector('.hc-mprev-box'), msg=j.m.querySelector('.hc-merr'); f.tab.value=x.tab;
-    function prev(){ var v=ambilForm(f); f.querySelector('.hc-count').textContent=f.teks.value.length+'/2000'; box.innerHTML=sysHtml({ title:v.judul.trim(), text:v.teks.trim(), tab:v.tab, notif:v.notif, edited:ubah },true); }
+    function prev(){ var v=ambilForm(f); f.querySelector('.hc-hitung').textContent=f.teks.value.length+'/2000'; box.innerHTML=sysHtml({ title:v.judul.trim(), text:v.teks.trim(), tab:v.tab, notif:v.notif, edited:ubah },true); }
     f.addEventListener('input',prev); f.addEventListener('change',prev); prev();
     var hd=j.m.querySelector('[data-hapusdraf]'); if(hd) hd.onclick=function(){ f.judul.value=''; f.teks.value=''; f.tab.value=''; drafSys=null; prev(); hd.remove(); var dr=j.m.querySelector('.hc-draf'); if(dr) dr.remove(); f.judul.focus(); };
     f.onsubmit=async function(e){ e.preventDefault(); var v=ambilForm(f), b=f.querySelector('[type=submit]');
@@ -127,13 +127,13 @@
     var j=jendela(kepala('📣 Pengumuman untuk semua karyawan','Tampil di tombol 📣 Pengumuman di halaman /tim.')
       +'<div class="hc-mbody satu"><div class="hc-mform">'
       +'<label class="hc-f"><span>Judul</span><input name="judul" maxlength="120" placeholder="mis. Libur nasional 25 Desember"></label>'
-      +'<label class="hc-f"><span>Isi pengumuman</span><textarea name="teks" rows="6" maxlength="2000" placeholder="Tulis isi pengumuman…"></textarea><small class="hc-count">0/2000</small></label>'
+      +'<label class="hc-f"><span>Isi pengumuman</span><textarea name="teks" rows="6" maxlength="2000" placeholder="Tulis isi pengumuman…"></textarea><small class="hc-hitung">0/2000</small></label>'
       +(puncak()?'<label class="hc-cek"><input type="checkbox" name="sys"><span>Kirim sebagai System <small>bukan atas nama Anda</small></span></label>':'<p class="hc-mnote">Dikirim atas nama Anda.</p>')
       +'<div class="hc-pdaftar"><span class="hc-mlbl">Sudah terkirim</span><div class="hc-plist2"><small>Memuat…</small></div></div></div></div>'
       +'<p class="hc-merr" role="status"></p><footer class="hc-mfoot"><span class="hc-mspacer"></span><button type="button" class="hc-mbtn" data-mtutup>Tutup</button><button type="submit" class="hc-mbtn pri">Kirim</button></footer>',
       { sebelumTutup:function(f){ if((f.judul.value.trim()||f.teks.value.trim()) && !window.confirm('Pengumuman belum dikirim. Tutup dan buang tulisannya?')) return false; } });
     var f=j.f, msg=j.m.querySelector('.hc-merr');
-    f.addEventListener('input',function(){ f.querySelector('.hc-count').textContent=f.teks.value.length+'/2000'; });
+    f.addEventListener('input',function(){ f.querySelector('.hc-hitung').textContent=f.teks.value.length+'/2000'; });
     async function daftar(){ var box=f.querySelector('.hc-plist2'), l=[]; try{ l=await C.O.pengumumanTim(); }catch(e){}
       box.innerHTML=l.length?l.slice(0,8).map(function(x){ return '<div class="hc-prow2"><div><b>'+esc(x.judul)+'</b><span>'+(x.system?'System':esc(x.oleh||'HRD'))+' · '+new Date(x.at).toLocaleDateString('id-ID',{ day:'numeric', month:'short' })+'</span></div>'+(!x.system||puncak()?'<button type="button" data-phapus="'+esc(x.id)+'">Hapus</button>':'')+'</div>'; }).join(''):'<small>Belum ada pengumuman.</small>';
       box.querySelectorAll('[data-phapus]').forEach(function(b){ b.onclick=async function(){ if(!window.confirm('Hapus pengumuman ini dari /tim?')) return; b.disabled=true; try{ await C.O.hapusPengumumanTim(b.getAttribute('data-phapus')); daftar(); }catch(e){ b.disabled=false; msg.textContent=(e&&e.message)||'Gagal menghapus.'; } }; }); }
@@ -141,7 +141,7 @@
     f.onsubmit=async function(e){ e.preventDefault(); var b=f.querySelector('[type=submit]'); if(b.disabled) return;
       if(!f.teks.value.trim()){ msg.textContent='Isi pengumuman masih kosong.'; f.teks.focus(); return; }
       b.disabled=true; b.textContent='Mengirim…'; msg.textContent='';
-      try{ await C.O.kirimPengumumanTim({ judul:f.judul.value, teks:f.teks.value, system:!!(f.sys&&f.sys.checked) }); f.judul.value=''; f.teks.value=''; f.querySelector('.hc-count').textContent='0/2000'; if(C.toast) C.toast('Pengumuman terkirim ke semua karyawan.'); daftar(); }
+      try{ await C.O.kirimPengumumanTim({ judul:f.judul.value, teks:f.teks.value, system:!!(f.sys&&f.sys.checked) }); f.judul.value=''; f.teks.value=''; f.querySelector('.hc-hitung').textContent='0/2000'; if(C.toast) C.toast('Pengumuman terkirim ke semua karyawan.'); daftar(); }
       catch(x){ msg.textContent=(x&&x.message)||'Pengumuman belum terkirim.'; }
       b.disabled=false; b.textContent='Kirim'; };
     setTimeout(function(){ f.judul.focus(); },0);
