@@ -536,7 +536,7 @@
     return [l?l+' sudah lewat':'', d?d+' habis ≤14 hari':'', r?r+' habis ≤45 hari':''].filter(Boolean).join(' · ');
   }
   function kontrakDivisiView(kontrak){
-    var groups=groupCount(kontrak, function(x){ return x.divisi||'Tanpa divisi'; });
+    var groups=groupCount(kontrak, function(x){ return grupAtas(x.divisi, x.k&&x.k.strukturalLevel); });
     return { title:'Kontrak perlu diperbarui',
       html:function(){ return '<p class="drill-lead"><b>'+kontrak.length+' karyawan</b> di '+groups.length+' divisi. Ketuk divisi untuk melihat siapa saja.</p><div class="sum-list">'
         +groups.map(function(g){ var tone=g.items.some(function(x){return x.sisa<0;})?'bad':g.items.some(function(x){return x.sisa<=14;})?'warn':''; return sumRow(g.key,g.items.length,g.key,urgencyNote(g.items),tone); }).join('')+'</div>'; },
@@ -573,6 +573,8 @@
   function kategoriLokasi(o){ var n=String(o||''); if(!n) return 'Lainnya'; if(/office|kantor/i.test(n)) return 'Office'; if(/factory|pabrik|gudang|warehouse/i.test(n)) return 'Pabrik'; for(var i=0;i<AREA_OUTLET.length;i++) if(AREA_OUTLET[i][1].test(n)) return AREA_OUTLET[i][0]; return 'Lainnya'; }
   function areaDari(k){ var n=String(k.outlet||''); for(var i=0;i<AREA_OUTLET.length;i++) if(AREA_OUTLET[i][1].test(n)) return AREA_OUTLET[i][0]; return AREA_DARI_SUB[subOf(k)]||'Area lain'; }
   function divOf(k){ return k.divisi||k.claimDivisi||''; }
+  // nama kelompok atas yang dipakai di semua tab (sama dengan pohon Sebaran): Outlet & BD, Pabrik, FBA, HRD, …
+  function grupAtas(d, lvl){ return (d==='Outlet Operations'||d==='Business Development'||(!d&&lvl==='kepalaOutlet'))?'Outlet & BD':(d==='Production'||d==='Logistics'||d==='Operasional Pabrik')?'Pabrik':(NAMA_DIVISI[d]||d||'Tanpa divisi'); }
   function subOf(k){ return k.subDivisi||k.claimSubDivisi||''; }
   function posOf(k){ return k.posisi||k.claimPosisi||''; }
   function manajemen(k){ return k.strukturalLevel==='manajer'||k.strukturalLevel==='spv'||k.strukturalLevel==='gm'||/management/i.test(subOf(k)); }
@@ -1174,7 +1176,7 @@
     var jByUid={}; jadwal.forEach(function(j){ if(j.karyawanUid) jByUid[j.karyawanUid]=j; });
     var orang={};
     function person(uid){ if(!orang[uid]){ var k=byId[uid]||null, j=jByUid[uid]||null;
-      orang[uid]={ uid:uid, k:k, nama:(k&&k.namaLengkap)||'(akun tidak ditemukan)', divisi:(k&&(k.divisi||k.claimDivisi))||(j&&j.divisi)||'Tanpa divisi', jadwal:j, masuk:null, keluar:null, cek:false, wfa:false, jauh:false }; }
+      orang[uid]={ uid:uid, k:k, nama:(k&&k.namaLengkap)||'(akun tidak ditemukan)', divisi:grupAtas((k&&(k.divisi||k.claimDivisi))||(j&&j.divisi)||'', k&&k.strukturalLevel), jadwal:j, masuk:null, keluar:null, cek:false, wfa:false, jauh:false }; }
       return orang[uid]; }
     absen.slice().sort(function(a,b){ return a.ts-b.ts; }).forEach(function(a){ if(!a.karyawanUid) return; var p=person(a.karyawanUid);
       (p.semua=p.semua||[]).push(a);
@@ -2117,17 +2119,30 @@
       try{ var r2=await O.retensiJalankan(); toast('Selesai. '+hasilTeks(r2.hasil)); busy=false; dataRingkasView(box); }catch(e){ toast(errMsg(e),true); busy=false; this.disabled=false; this.textContent='Bersihkan sekarang'; } };
   }
   var WJ_PILL={ disetujui:'<span class="pill ok">Terverifikasi</span>', menunggu:'<span class="pill warn">Menunggu</span>', ditolak:'<span class="pill bad">Ditolak</span>', dihapus:'<span class="pill neutral">Dihapus</span>', belum:'<span class="pill neutral">Belum daftar</span>' };
-  // folder per divisi dari data karyawan yang sudah dimuat halaman HRD (tanpa baca tambahan ke database)
-  function folderDivisi(all){
-    var g={}; all.filter(function(k){ return !k.isDummy && k.approvalStatus==='approved'; }).forEach(function(k){
-      var dv=k.active===false?'Karyawan nonaktif':(k.divisi||k.claimDivisi||'Tanpa divisi'); (g[dv]=g[dv]||[]).push(k); });
-    return Object.keys(g).map(function(dv){ return { nama:dv, orang:g[dv].sort(function(a,b){ return (a.namaLengkap||'').localeCompare(b.namaLengkap||''); }) }; })
-      .sort(function(a,b){ return (a.nama==='Karyawan nonaktif')-(b.nama==='Karyawan nonaktif') || b.orang.length-a.orang.length || a.nama.localeCompare(b.nama); });
+  // folder mengikuti pohon Sebaran (Outlet & BD › Manajemen / Admin / CS / BD / Area › outlet; Pabrik › …; divisi lain)
+  // dari data karyawan yang sudah dimuat halaman HRD — tanpa baca tambahan ke database
+  function folderDivisi(all, denganNonaktif){
+    var ok=all.filter(function(k){ return !k.isDummy && k.approvalStatus==='approved'; }), aktif=ok.filter(function(k){ return k.active!==false; }), non=ok.filter(function(k){ return k.active===false; });
+    var akar=(pohonSebaran(aktif).anak||[]).slice();
+    if(denganNonaktif && non.length) akar.push(simpul('Karyawan nonaktif', non, null));
+    return akar;
+  }
+  function urutNama(l){ return l.slice().sort(function(a,b){ return (a.namaLengkap||'').localeCompare(b.namaLengkap||''); }); }
+  // satu tampilan folder: sub-folder (bila ada) + tombol lihat semua anggota
+  function folderView(n, bukaOrang, sub){
+    return { title:n.judul, html:function(){
+        var anak=(n.anak||[]).filter(function(c){ return c.items.length; });
+        return (sub?'<p class="drill-lead">'+esc(sub)+'</p>':'')+'<div class="sum-list">'+sumRow('__semua', n.items.length, 'Semua di '+n.judul, 'lihat seluruh anggota', 'info')
+          +anak.map(function(c,ix){ return sumRow('c'+ix, c.items.length, c.judul, c.ket||(c.anak&&c.anak.length?c.anak.length+' kelompok':'karyawan'), ''); }).join('')+'</div>'; },
+      bind:function(el,push){ var anak=(n.anak||[]).filter(function(c){ return c.items.length; });
+        el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var id=b.getAttribute('data-sum');
+          if(id==='__semua'){ push(bukaOrang(n)); return; } var c=anak[+id.slice(1)]; if(!c) return;
+          push(c.anak&&c.anak.filter(function(x){ return x.items.length; }).length?folderView(c, bukaOrang, sub):bukaOrang(c)); }; }); } };
   }
   function cariOrangHtml(id){ return '<input type="search" id="'+id+'" class="dt-cari" placeholder="Cari nama karyawan…">'; }
   async function dataWajahView(box){
     box.innerHTML=skRows(3); var all; try{ all=(await loadAll())||[]; }catch(e){ all=[]; }
-    var folder=folderDivisi(all), cache={};
+    var folder=folderDivisi(all, true), cache={};
     function detailWajah(k, x, bolehFoto){
       var d=openDialog({ wide:true, title:'Wajah · '+(k.namaLengkap||''), sub:(WJ_PILL[x?x.status:'belum']||'')+' &nbsp;'+esc(k.outlet||''),
         body:!x?'<p class="muted">Karyawan ini belum mendaftarkan wajah.</p>':'<div class="info-list">'+[['Daftar',tglJam(x.dibuat)],['Konsistensi 3 foto',x.konsistensi?Math.round(x.konsistensi>1?x.konsistensi:x.konsistensi*100)+'%':'–'],['Diputuskan',x.diputuskan?tglJam(x.diputuskan)+(x.oleh?' · '+x.oleh:''):'–'],['Catatan HRD',x.catatan||'–']].concat(x.dihapus?[['Dihapus',tglJam(x.dihapus)+' (lama penyimpanan)']]:[]).map(function(rw){ return '<div class="info-row"><span>'+esc(rw[0])+'</span><b>'+esc(rw[1])+'</b></div>'; }).join('')+'</div>'
@@ -2136,27 +2151,28 @@
         foot:'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>' });
       d.q('[data-cancel]').onclick=d.close; muatThumb(document);
     }
-    function divisiView(f){
-      var hasil=null, galat='';
+    function divisiView(n){
+      var f={ nama:n.judul, orang:urutNama(n.items) }, hasil=null, galat='';
       return { title:f.nama, html:function(){
           if(galat) return '<div class="alert bad" style="display:block">'+esc(galat)+'</div>'; if(!hasil) return skRows(3);
           var hit={}; f.orang.forEach(function(k){ var x=hasil.peta[k.id]; var st=x?x.status:'belum'; hit[st]=(hit[st]||0)+1; });
           return '<p class="drill-lead">'+f.orang.length+' karyawan · '+['disetujui','menunggu','ditolak','belum','dihapus'].filter(function(k){ return hit[k]; }).map(function(k){ return hit[k]+' '+({disetujui:'terverifikasi',menunggu:'menunggu',ditolak:'ditolak',belum:'belum daftar',dihapus:'dihapus'})[k]; }).join(' · ')+'</p><div class="list">'
             +f.orang.map(function(k){ var x=hasil.peta[k.id]; return '<div class="hris-row dt-row clickable" data-uid="'+esc(k.id)+'">'+avatar(k.namaLengkap)+'<div class="grow"><div class="nm">'+esc(k.namaLengkap||'')+'</div><div class="sub">'+esc(k.outlet||'-')+(x?' · daftar '+tglJam(x.dibuat)+(x.diputuskan?' · diputuskan '+(x.oleh?esc(x.oleh):'')+' '+tglJam(x.diputuskan):''):'')+'</div></div>'+(WJ_PILL[x?x.status:'belum']||'')+'<span class="chev">›</span></div>'; }).join('')+'</div>'; },
         bind:function(el){ var v=this;
-          if(!hasil && !galat){ (cache[f.nama]?Promise.resolve(cache[f.nama]):O.dataWajah({ uids:f.orang.map(function(k){ return k.id; }) }).then(function(r){ var peta={}; (r.items||[]).forEach(function(x){ peta[x.uid]=x; }); cache[f.nama]={ peta:peta, bolehFoto:r.bolehFoto }; return cache[f.nama]; }))
-            .then(function(r){ hasil=r; }).catch(function(e){ galat=errMsg(e); }).then(function(){ if(box.contains(el)){ el.innerHTML=v.html(); v.bind(el); } }); return; }
+          if(!hasil && !galat){ var perlu=f.orang.filter(function(k){ return !(k.id in cache); }).map(function(k){ return k.id; });   // cache per orang: sub-folder tidak membaca ulang
+            (perlu.length?O.dataWajah({ uids:perlu }).then(function(r){ var ada={}; (r.items||[]).forEach(function(x){ ada[x.uid]=x; }); perlu.forEach(function(u){ cache[u]=ada[u]||null; }); cache.__foto=r.bolehFoto; }):Promise.resolve())
+            .then(function(){ var peta={}; f.orang.forEach(function(k){ if(cache[k.id]) peta[k.id]=cache[k.id]; }); hasil={ peta:peta, bolehFoto:cache.__foto!==false }; }).catch(function(e){ galat=errMsg(e); }).then(function(){ if(box.contains(el)){ el.innerHTML=v.html(); v.bind(el); } }); return; }
           el.querySelectorAll('[data-uid]').forEach(function(rw){ rw.onclick=function(){ var k=f.orang.filter(function(o){ return o.id===rw.getAttribute('data-uid'); })[0]; if(k) detailWajah(k, hasil&&hasil.peta[k.id], hasil&&hasil.bolehFoto); }; });
         } };
     }
     mountDrill(box,{ title:'Semua divisi', html:function(){
-        return '<p class="drill-lead">Pilih divisi untuk melihat status wajah anggotanya. Data diambil per divisi supaya hemat.</p>'+cariOrangHtml('dwCari')+'<div id="dwHasil"></div><div class="sum-list">'+folder.map(function(f,ix){ return sumRow('f'+ix, f.orang.length, f.nama, 'karyawan', f.nama==='Karyawan nonaktif'?'':'info'); }).join('')+'</div>'; },
+        return '<p class="drill-lead">Pilih kelompok untuk melihat status wajah anggotanya. Data diambil per kelompok supaya hemat.</p>'+cariOrangHtml('dwCari')+'<div id="dwHasil"></div><div class="sum-list">'+folder.map(function(f,ix){ return sumRow('f'+ix, f.items.length, f.judul, f.anak&&f.anak.length?f.anak.length+' kelompok':'karyawan', f.judul==='Karyawan nonaktif'?'':'info'); }).join('')+'</div>'; },
       bind:function(el,push){
-        el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ push(divisiView(folder[+b.getAttribute('data-sum').slice(1)])); }; });
+        el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var n=folder[+b.getAttribute('data-sum').slice(1)]; push(n.anak&&n.anak.length?folderView(n, divisiView):divisiView(n)); }; });
         var ci=el.querySelector('#dwCari'), hs=el.querySelector('#dwHasil'), t0=null;
         ci.oninput=function(){ clearTimeout(t0); var q=ci.value.trim().toLowerCase(); t0=setTimeout(function(){
           if(q.length<2){ hs.innerHTML=''; return; }
-          var l=[]; folder.forEach(function(f){ f.orang.forEach(function(k){ if((k.namaLengkap||'').toLowerCase().indexOf(q)>=0) l.push(k); }); });
+          var l=[]; folder.forEach(function(f){ f.items.forEach(function(k){ if((k.namaLengkap||'').toLowerCase().indexOf(q)>=0) l.push(k); }); });
           hs.innerHTML=l.length?'<div class="list" style="margin-bottom:12px">'+l.slice(0,12).map(function(k){ return '<div class="hris-row dt-row clickable" data-cari="'+esc(k.id)+'">'+avatar(k.namaLengkap)+'<div class="grow"><div class="nm">'+esc(k.namaLengkap)+'</div><div class="sub">'+esc(k.divisi||k.claimDivisi||'-')+' · '+esc(k.outlet||'-')+'</div></div><span class="chev">›</span></div>'; }).join('')+'</div>':'<p class="muted">Tidak ditemukan.</p>';
           hs.querySelectorAll('[data-cari]').forEach(function(rw){ rw.onclick=async function(){ var k=all.filter(function(o){ return o.id===rw.getAttribute('data-cari'); })[0]; if(!k) return;
             try{ var r=await O.dataWajah({ uids:[k.id] }); detailWajah(k,(r.items||[])[0],r.bolehFoto); }catch(e){ toast(errMsg(e),true); } }; }); },200); };
@@ -2166,15 +2182,15 @@
   var _absenHari={};
   async function dataAbsenView(box){
     box.innerHTML=skRows(3); var all; try{ all=(await loadAll())||[]; }catch(e){ all=[]; }
-    var folder=folderDivisi(all).filter(function(f){ return f.nama!=='Karyawan nonaktif'; }), hariIni=ymdOf(new Date());
+    var folder=folderDivisi(all, false), hariIni=ymdOf(new Date());
     var tgl=state.daTgl||hariIni;
     function hari(t){ if(!_absenHari[t]) _absenHari[t]=O.dataAbsen({ tanggal:t }).then(function(r){ var per={}; (r.items||[]).forEach(function(a){ (per[a.uid]=per[a.uid]||[]).push(a); }); return per; }).catch(function(e){ delete _absenHari[t]; throw e; }); return _absenHari[t]; }
     function jamOf(ms){ return new Date(ms).toLocaleTimeString('id-ID',{ hour:'2-digit', minute:'2-digit' }); }
     function wjPill(a){ if(!a||!a.wajah) return ''; return a.wajah==='cocok'?'<span class="pill ok">wajah cocok'+(a.skor!=null?' · '+a.skor:'')+'</span>':'<span class="pill warn">'+({ tidak_cocok:'wajah tidak cocok', belum_terdaftar:'wajah belum terdaftar', gagal:'cek wajah gagal' }[a.wajah]||esc(a.wajah))+'</span>'; }
     function foto(a, label, nama){ if(!a) return '<span class="dt-ft kosong" title="Belum absen '+label+'">'+ico('clock')+'</span>';
       return a.photoPath?'<button type="button" class="thumb dt-ft" data-bukti="'+esc(a.photoPath)+'" data-nama="'+esc(nama+' · '+label+' '+jamOf(a.ts))+'"><span class="thumb-img" data-thumb="'+esc(a.photoPath)+'"></span></button>':'<span class="dt-ft kosong" title="'+(a.fotoDihapus?'Foto dihapus sesuai lama penyimpanan':'Tanpa foto')+'">'+ico('camera')+'</span>'; }
-    function divisiView(f){
-      var per=null, galat='';
+    function divisiView(n){
+      var f={ nama:n.judul, orang:urutNama(n.items) }, per=null, galat='';
       return { title:f.nama, html:function(){
           if(galat) return '<div class="alert bad" style="display:block">'+esc(galat)+'</div>'; if(!per) return skRows(4);
           var sudah=f.orang.filter(function(k){ return per[k.id]; }).length;
@@ -2189,9 +2205,9 @@
     }
     var dr=mountDrill(box,{ title:'Semua divisi', html:function(){
         return '<div class="dt-tools"><label class="dt-tgl">Tanggal<input type="date" id="daTgl" value="'+tgl+'" max="'+hariIni+'"></label><p class="hint" style="margin:0;flex:1;min-width:200px">Pilih tanggal, lalu buka divisi. Data satu hari diambil sekali saja.</p></div>'
-          +'<div class="sum-list">'+folder.map(function(f,ix){ return sumRow('f'+ix, f.orang.length, f.nama, 'karyawan aktif', 'info'); }).join('')+'</div>'; },
+          +'<div class="sum-list">'+folder.map(function(f,ix){ return sumRow('f'+ix, f.items.length, f.judul, f.anak&&f.anak.length?f.anak.length+' kelompok':'karyawan aktif', 'info'); }).join('')+'</div>'; },
       bind:function(el,push){
-        el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ push(divisiView(folder[+b.getAttribute('data-sum').slice(1)])); }; });
+        el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var n=folder[+b.getAttribute('data-sum').slice(1)]; push(n.anak&&n.anak.length?folderView(n, divisiView):divisiView(n)); }; });
         el.querySelector('#daTgl').onchange=function(){ if(!this.value) return; tgl=state.daTgl=this.value; };
       } });
   }
