@@ -323,7 +323,22 @@ function leave(n){n.leaving=true;cancel(n);n.busy=false;n.held=0;n.food=null;n.t
 for(const id of GIDS){IDLE[id]=IDLE.guest;WORK[id]=WORK.guest;VOICE[id]=VOICE.tamu;}
 function onlineAs(id){return !!presOf(id);}
 // Owner 2026-12-01: tamu tampil dengan NAMA AKUN-nya (mis. Anisa), bukan nama karakter (Tamu). Bila tidak ada nama, pakai nama karakter.
-function guestNames(){for(const n of [GUEST,...GUESTS]){n.base=n.base||n.name;const p=presOf(n.id),nm=String(p?.name||'').trim().slice(0,24);n.name=nm||n.base;}}
+// Owner 2026-12-01: Master bisa mengganti nama karakter (disimpan di pengaturan tim: products.officeNames).
+// Karakter tetap: kunci = id karakter. Tamu: kunci 'u:'+uid akun (nama akun juga ikut diganti di Akun & akses).
+const officeNames=()=>window.DATA_SOURCES?.preferences?.products?.officeNames||{};
+function guestNames(){const O=officeNames(),G=[GUEST,...GUESTS];
+ for(const n of G){n.base=n.base||n.name;const p=presOf(n.id),nm=String((p&&O['u:'+p.uid])||p?.name||'').trim().slice(0,24);n.name=nm||n.base;n.uid=p?.uid||null;}
+ for(const n of NPC){if(G.includes(n))continue;if(!n.ov)n.def=n.name;const v=String(O[n.id]||'').trim().slice(0,24);if(v){n.ov=1;n.name=v;}else if(n.ov){n.ov=0;n.name=n.def;}}}
+async function renameChar(n){
+ const isG=[GUEST,...GUESTS].includes(n),cur=n.name,def=isG?n.base:(n.ov?n.def:n.name);
+ const v=window.prompt(`Nama baru untuk ${cur}${isG?' (nama akun tamu ini ikut diganti)':''}.\nKosongkan untuk kembali ke nama bawaan (${def}).`,cur);if(v==null)return;
+ const nm=v.trim().replace(/\s+/g,' ').slice(0,24),key=isG?(n.uid?'u:'+n.uid:null):n.id;if(!key){alert('Akun tamu ini sedang tidak online, jadi akunnya belum bisa dikenali. Ganti namanya di Pengaturan › Akun & akses.');return;}
+ const cfgNow=window.DATA_SOURCES||{},pr=cfgNow.preferences||{},prod=pr.products||{},map={...(prod.officeNames||{})};if(nm&&nm!==def)map[key]=nm;else delete map[key];
+ const cfg={...cfgNow,updatedAt:new Date().toISOString(),preferences:{...pr,products:{...prod,officeNames:map}}};
+ try{await window.ForecastSourceCloud.save(cfg,[`Kantor: nama ${cur} → ${nm||def}`]);window.DATA_SOURCES=cfg;
+  if(isG&&nm&&n.uid&&window.ForecastAccountsAPI?.update)await window.ForecastAccountsAPI.update(n.uid,{name:nm.slice(0,40)}).catch(()=>{});
+  guestNames();panel();}catch(e){alert('Nama belum tersimpan: '+(e?.message||e));}
+}
 function presOf(id){const now=Date.now(),role={mgr:'factory',spv:'spv',guest:'guest'}[id];return (S.pres||[]).find(p=>p.online!==false&&now-(p.at?.toMillis?.()||0)<150e3&&(GIDS.includes(id)?p.role==='guest'&&p.char===id:id==='guest'?p.role==='guest'&&!GIDS.includes(p.char):role?p.role===role:(p.role==='forecaster'&&p.char===id)))||null;}
 function dutyTick(){guestNames();for(const n of [MGR,SPV,GUEST,...GUESTS]){const want=onlineAs(n.id)&&!asleep();if(want&&!n.present)arrive(n);else if(!want&&n.present&&!n.leaving)leave(n);}if(!officeReady){for(const n of [FW,FE]){const want=onlineAs(n.id)&&!asleep();if(want&&!n.present)arrive(n);else if(!want&&n.present&&!n.leaving)leave(n);else if(!want&&!n.present&&!n.leaving){n.present=false;n.pose='away';n.x=4;n.y=15;}}return;}for(const n of [FW,FE]){const want=onShift(n)||(onlineAs(n.id)&&!asleep());if(!dutyReady){if(want){n.present=true;n.pose='sit';n.face=1;n.x=n.seat[0];n.y=n.seat[1];}else{n.present=false;n.pose='away';n.x=4;n.y=15;}}else if(want&&!n.present)arrive(n);else if(!want&&n.present&&!n.leaving)leave(n);}if(!dutyReady){dutyReady=true;pickFC();}}
 // ===== Obrolan interaktif =====
@@ -615,8 +630,9 @@ function render(){
 }
 
 // ===== Panel =====
-$('roster').innerHTML=NPC.map(n=>`<button type="button" data-id="${n.id}"><span class="dot" style="background:${n.color}"></span><b></b><small></small><span class="bar"><i></i></span></button>`).join('');
-$('roster').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.sel=b.dataset.id;const n=by(b.dataset.id);if(mine(n)&&ready(n))FC=n;});
+const isMasterAcc=()=>!!window.ForecastRolePolicy?.accountAdmin?.(window.ForecastAuth?.role);
+$('roster').innerHTML=NPC.map(n=>`<button type="button" data-id="${n.id}"><span class="dot" style="background:${n.color}"></span><b></b><small></small><span class="bar"><i></i></span>${isMasterAcc()?`<span class="kt-ren" role="button" tabindex="0" data-ren="${n.id}" title="Ganti nama" aria-label="Ganti nama">✎</span>`:''}</button>`).join('');
+$('roster').addEventListener('click',e=>{const rn=e.target.closest('[data-ren]');if(rn){e.stopPropagation();if(isMasterAcc())renameChar(by(rn.dataset.ren));return;}const b=e.target.closest('button');if(!b)return;S.sel=b.dataset.id;const n=by(b.dataset.id);if(mine(n)&&ready(n))FC=n;});
 const ACTIONS=[['kopi','☕','Bikin kopi'],['snack','🍩','Ambil snack'],['makan','🍱','Makan'],['sofa','🛋️','Duduk sofa'],['nap','😴','Tidur sofa'],['toilet','🚻','Toilet'],['kerja','💻','Balik kerja']];
 $('dock').innerHTML=ACTIONS.map(([id,ic,l])=>`<button type="button" data-do="${id}"><span aria-hidden="true">${ic}</span>${l}</button>`).join('');
 $('dock').addEventListener('click',e=>{const b=e.target.closest('button');if(b)playerDo(b.dataset.do);});

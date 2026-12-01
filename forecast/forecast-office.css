@@ -52,3 +52,8 @@
 .kt-guide-b ol{margin:0 0 8px;padding-left:20px}
 .kt-guide-b li{margin:3px 0}
 .kt-guide-note{color:#6b5f73;font-size:12.5px}
+
+.kantor .kt-roster button{position:relative}
+.kantor .kt-ren{position:absolute;top:4px;right:6px;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;color:var(--k-muted);font-size:13px;opacity:.55;cursor:pointer}
+.kantor .kt-roster button:hover .kt-ren,.kantor .kt-ren:focus-visible{opacity:1}
+.kantor .kt-ren:hover{background:var(--k-card2);color:var(--k-ink)}
