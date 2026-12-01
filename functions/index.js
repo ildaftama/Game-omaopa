@@ -2083,13 +2083,20 @@ exports.imporSalarySummary = onCall({ timeoutSeconds: 120, memory: '512MiB' }, a
   const perUid = {}, hanyaSummary = [], beda = []; let sama = 0, nCek = 0, totSS = 0, totWeb = 0;
   orang.forEach((o) => { if (/^management$/i.test(o.sheet)) { const uid = cariUid(o.nama); if (!uid || !slipWeb[uid]) return; }   // manajemen tanpa slip payroll = slip ringkasan di atas
     const uid = cariUid(o.nama); if (!uid || !slipWeb[uid]) { hanyaSummary.push({ nama: o.nama, sheet: o.sheet, bagian: o.bagian, awal: o.awal }); return; }
-    const p = perUid[uid] = perUid[uid] || { nama: o.nama, sheet: [], awal: 0, akhir: 0, transfer: 0 }; p.sheet.push(o.bagian || o.sheet); p.awal += o.awal; p.akhir += o.akhir; p.transfer += o.transfer; });
-  Object.keys(perUid).forEach((uid) => { const p = perUid[uid], web = slipWeb[uid].reduce((s, v) => s + (Number(v.totalGaji) || 0), 0); nCek++; totSS += p.awal; totWeb += web;
-    if (Math.abs(p.awal - web) <= 2) sama++; else beda.push({ nama: p.nama, sheet: p.sheet.join(' + '), summary: p.awal, akhir: p.akhir, transfer: p.transfer, web, selisih: p.awal - web, grup: slipWeb[uid].map((v) => v.grup).join(' + ') }); });
+    const p = perUid[uid] = perUid[uid] || { nama: o.nama, sheet: [] }; p.sheet.push(o.bagian || o.sheet); SS_ANGKA.forEach((k) => { p[k] = (p[k] || 0) + (o[k] || 0); }); });
+  // Salary Summary tidak seragam: kasir → Gaji Awal = gaji bersih; office/pabrik → Gaji Awal belum dipotong BPJS, Transfer sudah dipotong kasbon/minus.
+  // Dianggap cocok bila gaji bersih web sama dengan salah satu kolom setara; kolom yang cocok dicatat.
+  const kandidat = (p) => [['Gaji Awal', p.awal], ['Transfer', p.transfer], ['Gaji Awal − BPJS', p.awal - p.bpjs], ['Transfer + kasbon/minus/investasi', p.transfer + p.kasbon + p.minus + p.investasi], ['Gaji Akhir − BPJS − potongan', p.akhir - p.bpjs - p.potongan], ['Gaji Pengajuan', p.pengajuan]];
+  const kolomCocok = {};
+  Object.keys(perUid).forEach((uid) => { const p = perUid[uid], web = slipWeb[uid].reduce((s, v) => s + (Number(v.totalGaji) || 0), 0), K = kandidat(p); nCek++; totWeb += web;
+    const pas = K.find((k) => Math.abs(k[1] - web) <= 2);
+    if (pas) { sama++; totSS += web; kolomCocok[pas[0]] = (kolomCocok[pas[0]] || 0) + 1; return; }
+    const dekat = K.slice().sort((a, b) => Math.abs(a[1] - web) - Math.abs(b[1] - web))[0]; totSS += dekat[1];
+    beda.push({ nama: p.nama, sheet: p.sheet.join(' + '), summary: dekat[1], kolom: dekat[0], awal: p.awal, akhir: p.akhir, transfer: p.transfer, web, selisih: dekat[1] - web, grup: slipWeb[uid].map((v) => v.grup).join(' + ') }); });
   const kw = {}; snapK.forEach((x) => { kw[x.id] = x.data(); });
   const hanyaWeb = Object.keys(slipWeb).filter((uid) => !perUid[uid]).map((uid) => ({ nama: (kw[uid] || {}).namaLengkap || slipWeb[uid][0].namaArsip || (slipWeb[uid][0].info || {}).nama || uid, grup: slipWeb[uid].map((v) => v.grup).join(' + '), web: slipWeb[uid].reduce((s, v) => s + (Number(v.totalGaji) || 0), 0) }));
   beda.sort((a, b) => Math.abs(b.selisih) - Math.abs(a.selisih));
-  const cocok = { nCek, sama, beda, hanyaSummary, hanyaWeb, manajemenDibuat: nMan, totalSummary: totSS, totalWeb: totWeb };
+  const cocok = { nCek, sama, beda, hanyaSummary, hanyaWeb, manajemenDibuat: nMan, totalSummary: totSS, totalWeb: totWeb, kolomCocok };
   batch.set(db.doc('salarySummary/' + periode), { periode, berkas: String(d.berkas || '').slice(0, 120), ringkas, orang, cocok, diimpor: now, oleh: await namaPengguna(uidHRD) });
   await batch.commit(); await denyut('payroll');
   return { ok: true, periode, manajemen: nMan, cocok: { nCek, sama, beda: beda.length, hanyaSummary: hanyaSummary.length, hanyaWeb: hanyaWeb.length } };

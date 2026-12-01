@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=40">
+<link rel="stylesheet" href="hrd-layout.css?v=41">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -1945,8 +1945,9 @@
     return '<details class="card ss-card'+(pas?' pas':'')+'"'+(state.ssBuka?' open':'')+'><summary class="ss-card-h"><span class="ss-ic">'+ico(pas?'check':'alert')+'</span><div class="grow"><b>Pencocokan Salary Summary · '+(pas?'semua cocok':c.sama+' dari '+c.nCek+' orang sama persis')+'</b>'
       +'<small>'+(c.manajemenDibuat?c.manajemenDibuat+' slip manajemen dari Salary Summary · ':'')+'Summary '+rpJt(c.totalSummary||0)+' vs web '+rpJt(c.totalWeb||0)+(beda.length?' · '+beda.length+' beda':'')+(hs.length?' · '+hs.length+' hanya di Summary':'')+(hw.length?' · '+hw.length+' hanya di web':'')+' · '+esc(pc.berkas||'')+'</small></div>'
       +'<button class="btn sm quiet" data-ss-up>'+ico('down')+'Unggah ulang</button><em class="py-chev">›</em></summary><div class="ss-body">'
-      +'<p class="hint">Dibandingkan: kolom <b>Gaji Awal</b> di Salary Summary dengan <b>gaji bersih</b> slip payroll web (jumlah semua slip orang itu bulan ini). Manajemen yang tidak ada di file payroll dibuatkan slip ringkasan bergrup Manajemen.</p>'
-      +daftar('Beda nominal', beda, [['Nama','nama'],['Bagian di Summary','sheet'],['Grup web','grup'],['Summary','summary',1],['Web','web',1],['Selisih','selisih',1]])
+      +'<p class="hint">Gaji bersih slip payroll web (jumlah semua slip orang itu bulan ini) dibandingkan dengan kolom Salary Summary yang setara: kasir memakai <b>Gaji Awal</b>, office & pabrik memakai <b>Transfer</b> atau <b>Gaji Awal − BPJS</b> (kasbon, minus, dan investasi dipotong di luar payroll). Manajemen yang tidak ada di file payroll dibuatkan slip ringkasan bergrup Manajemen.</p>'
+      +(c.kolomCocok&&Object.keys(c.kolomCocok).length?'<div class="ss-kol">'+Object.keys(c.kolomCocok).sort(function(a,b){ return c.kolomCocok[b]-c.kolomCocok[a]; }).map(function(k){ return '<span>Cocok lewat <b>'+esc(k)+'</b> · '+c.kolomCocok[k]+' orang</span>'; }).join('')+'</div>':'')
+      +daftar('Beda nominal', beda, [['Nama','nama'],['Bagian di Summary','sheet'],['Grup web','grup'],['Kolom terdekat','kolom'],['Summary','summary',1],['Web','web',1],['Selisih','selisih',1]])
       +daftar('Hanya di Salary Summary', hs, [['Nama','nama'],['Bagian','bagian'],['Tab','sheet'],['Gaji awal','awal',1]])
       +daftar('Hanya di payroll web', hw, [['Nama','nama'],['Grup','grup'],['Gaji bersih','web',1]])
       +(pas?'<p class="hint" style="margin:0">Semua orang di Salary Summary punya slip web dengan nominal yang sama.</p>':'')+'</div></details>'; }

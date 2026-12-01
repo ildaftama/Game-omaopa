@@ -853,3 +853,4 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .ss-f.err{background:#fdf2f1;border-color:#f3c9c4}.ss-f.err em{color:#9b3127}
 .ss-hasil{margin-top:12px;overflow:auto}
 @media (max-width:640px){.ss-card-h{flex-wrap:wrap}.ss-card-h .btn{order:3;width:100%}.ss-f{grid-template-columns:1fr;gap:2px}}
+.ss-kol{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px}.ss-kol span{font-size:11.5px;padding:3px 9px;border-radius:999px;background:#e8f5ef;color:#17603f}
