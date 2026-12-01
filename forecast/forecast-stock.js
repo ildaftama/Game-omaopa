@@ -204,11 +204,15 @@ window.ForecastStock=(()=>{
  // Owner 2026-11-30: pengirim harus benar-benar kelebihan -- tiap kue yang dikirim peluang lakunya di pengirim
  // paling tinggi 30%, jadi outlet pengirim tidak dipaksa saat ia sendiri masih bisa menjualnya.
  const DONOR_MAX_SELL=.3;
- const tfMemo=new WeakMap();
- function transfers(c){
-  if(tfMemo.has(c))return tfMemo.get(c);
+ const tfMemo=new WeakMap(),tfMemoFull=new WeakMap();
+ // Owner 2026-12-01: rekomendasi transfer lengkap baru muncul mulai 13.00 (data pagi masih sering berubah).
+ // Sebelum itu hanya transfer DARURAT: penerima sudah benar-benar habis dan masih ada pembeli yang tidak kebagian.
+ // Tambah produksi tetap memakai hitungan lengkap (opt.full) supaya sarannya tidak ikut berubah.
+ const TF_OPEN=13;
+ function transfers(c,opt){
+  const early=!opt?.full&&c.now<TF_OPEN,memo=early?tfMemo:tfMemoFull;if(memo.has(c))return memo.get(c);
   const C=coords(),d=today(),now=c.now,byId=new Map(c.outlets.map(o=>[o.id,o])),trips=[],gaps=[];
-  if(now>=LAST_ARRIVE-PREP){const res={trips,gaps,late:true};tfMemo.set(c,res);return res;}
+  if(now>=LAST_ARRIVE-PREP){const res={trips,gaps,late:true};memo.set(c,res);return res;}
   const cf=tfCfg();let seed=2166136261;for(const ch of d+'|'+(c.lastH??''))seed=Math.imul(seed^ch.charCodeAt(0),16777619);
   const r=tfRng(seed),common=Array.from({length:TF_N},()=>Math.exp(.14*tfGauss(r)-.0098));
   // Sisa permintaan dari sekarang s.d. tutup (sampel), per outlet x produk.
@@ -230,7 +234,7 @@ window.ForecastStock=(()=>{
      for(const from of pool){if(from===to)continue;const k=km(C,from,to);if(k==null)continue;const arr=now+PREP+k/SPEED;if(arr>LAST_ARRIVE)continue;const cost=fee(ar,k);
       const items=[],prof=new Float64Array(TF_N).fill(-cost);let ev=-cost;
       for(let lab=0;lab<LABELS.length;lab++){const rv=S.get(to+'|'+lab),gv=S.get(from+'|'+lab);if(!rv||!gv)continue;const avail=gv.left-gv.out;if(avail<1)continue;
-       const u0=sold(rv,arr,999);let mu=0;for(let s=0;s<TF_N;s++)mu+=u0[s];if(mu/TF_N<.3)continue;
+       if(early&&rv.x.st!=='habis')continue;const u0=sold(rv,arr,999);let mu=0;for(let s=0;s<TF_N;s++)mu+=u0[s];if(mu/TF_N<(early?MIN_QTY:.3))continue;
        // Owner 2026-11-30: untung transfer juga memperhitungkan WASTE kalau tidak dipindah. Per sampel:
        // (margin penerima + biaya waste) x tambahan laku di penerima - (margin pengirim + biaya waste) x penjualan
        // pengirim yang hilang. Biaya waste = harga pabrik->outlet x porsi sisa yang biasanya dibuang.
@@ -246,11 +250,11 @@ window.ForecastStock=(()=>{
     trips.push({area:a.title,from:best.from,to:best.to,km:best.k,arr:best.arr,cost:best.cost,ev:best.ev,p:best.p,items:best.items,pcs:best.items.reduce((s,x)=>s+x.qty,0),rp:best.items.reduce((s,x)=>s+x.gain*cf.plainOf(x.lab,best.to),0)});
    }
    // Masih kurang setelah transfer yang layak (minimal 2 pcs).
-   for(const to of a.ids)for(let lab=0;lab<LABELS.length;lab++){const st=S.get(to+'|'+lab);if(!st||!(st.x.st==='habis'||st.x.st==='kurang'))continue;
+   for(const to of a.ids)for(let lab=0;lab<LABELS.length;lab++){const st=S.get(to+'|'+lab);if(!st||!(st.x.st==='habis'||(!early&&st.x.st==='kurang')))continue;
     const arr=Math.min(now+PREP+.5,LAST_ARRIVE),un=sold(st,arr,999),need=Math.round(un.reduce((x,y)=>x+y,0)/TF_N);if(need>=MIN_QTY)gaps.push({area:a.title,id:to,lab,need,x:st.x});}
   }
   trips.sort((p,q)=>q.ev-p.ev);gaps.sort((p,q)=>q.need*(q.x.price||0)-p.need*(p.x.price||0));
-  const res={trips,gaps,late:false};tfMemo.set(c,res);return res;
+  const res={trips,gaps,late:false,early};memo.set(c,res);return res;
  }
  const tripText=t=>`${name(t.from)} → ${name(t.to)}: ${t.items.map(i=>`${LABELS[i.lab]} ${nf(i.qty)}`).join(', ')}`;
  // ---- Rekomendasi transfer (desain ulang 2026-11-30: kartu putih ringkas, bahasa desain sama dengan tab lain) ----
@@ -274,6 +278,7 @@ window.ForecastStock=(()=>{
   const T=transfers(c),inSel=t=>!ids||ids.has(t.from)||ids.has(t.to),trips=T.trips.filter(t=>inSel(t)&&t.items.some(x=>inGroup(x.lab))).map(t=>{const items=t.items.filter(x=>inGroup(x.lab));return {...t,items,pcs:items.reduce((s,x)=>s+x.qty,0),rp:items.reduce((s,x)=>s+x.qty*(x.recv.price||0),0)};}),gaps=T.gaps.filter(g=>(!ids||ids.has(g.id))&&inGroup(g.lab));
   lastTrips=trips;
   if(T.late)return `<div class="st-empty"><b>Sudah terlalu sore untuk transfer.</b><span>Kue tidak akan tiba cukup awal sebelum tutup 20.00. Rekomendasi muncul lagi besok pagi.</span></div>`;
+  const earlyNote=T.early?`<div class="tx-early" role="status"><b>Sebelum ${TF_OPEN}.00: hanya transfer darurat</b><span>Yang muncul hanya outlet yang <u>sudah habis</u> dan masih ada pembeli yang tidak kebagian. Rekomendasi lengkap (termasuk outlet yang diperkirakan habis nanti) muncul mulai pukul ${TF_OPEN}.00, saat data penjualan sudah lebih stabil.</span></div>`:'';
   const pcs=trips.reduce((s,t)=>s+t.pcs,0),val=trips.reduce((s,t)=>s+(t.ev||0),0),cost=trips.reduce((s,t)=>s+(t.cost||0),0),gPcs=gaps.reduce((s,g)=>s+g.need,0);
   const kpis=`<div class="tx-kpis">
    <div class="tx-kpi ok"><span>Transfer disarankan</span><strong>${nf(trips.length)}</strong><small>±${nf(pcs)} pcs dipindah</small></div>
@@ -281,13 +286,13 @@ window.ForecastStock=(()=>{
    <div class="tx-kpi warn"><span>Kurang tanpa pengirim</span><strong>±${nf(gPcs)} pcs</strong><small>${nf(new Set(gaps.map(g=>g.id)).size)} outlet · catat untuk kirim besok</small></div>
   </div>`;
   const tg=[];trips.forEach((t,i)=>{let g=tg.find(x=>x.title===t.area);if(!g)tg.push(g={title:t.area,items:[]});g.items.push([t,i]);});
-  const list=trips.length?`<div class="tx-head"><h3>Transfer per area</h3>${trips.length>1?'<button type="button" class="st-copy" data-st-copy="all">Salin semua</button>':''}</div><div class="tx-areas">${tg.map(g=>`<section class="tx-area"><div class="tx-area-h"><b>${esc(g.title)}</b><span>${nf(g.items.length)} transfer · ±${nf(g.items.reduce((s,[t])=>s+t.pcs,0))} pcs · untung ${rp(g.items.reduce((s,[t])=>s+(t.ev||0),0))}</span></div><div class="tx-grid">${g.items.map(([t,i])=>tripCard(t,i)).join('')}</div></section>`).join('')}</div>`:`<div class="st-empty"><b>Belum ada transfer yang untung setelah ongkir.</b><span>Saran muncul otomatis bila ada outlet yang benar-benar kelebihan dan outlet lain yang kekurangan di area yang sama.</span></div>`;
+  const list=trips.length?`<div class="tx-head"><h3>Transfer per area</h3>${trips.length>1?'<button type="button" class="st-copy" data-st-copy="all">Salin semua</button>':''}</div><div class="tx-areas">${tg.map(g=>`<section class="tx-area"><div class="tx-area-h"><b>${esc(g.title)}</b><span>${nf(g.items.length)} transfer · ±${nf(g.items.reduce((s,[t])=>s+t.pcs,0))} pcs · untung ${rp(g.items.reduce((s,[t])=>s+(t.ev||0),0))}</span></div><div class="tx-grid">${g.items.map(([t,i])=>tripCard(t,i)).join('')}</div></section>`).join('')}</div>`:`<div class="st-empty"><b>Belum ada transfer yang untung setelah ongkir.</b><span>${T.early?`Belum ada outlet yang sudah habis dan bisa dibantu transfer. Rekomendasi lengkap muncul mulai pukul ${TF_OPEN}.00.`:'Saran muncul otomatis bila ada outlet yang benar-benar kelebihan dan outlet lain yang kekurangan di area yang sama.'}</span></div>`;
   const gHead='<thead><tr><th>Outlet</th><th>Produk</th><th>Kondisi</th><th>Kurang</th></tr></thead>';
   const gRow=(g,cs)=>`<tr><td>${outletTag(g.id,cs)}</td><td>${kchip(g.lab)}</td><td>${g.x.st==='habis'?`sudah habis${g.x.at?` ${hm(g.x.at)}`:''}`:g.x.at?`habis ±${hm(g.x.at)}`:'stok tipis'}</td><td><b>±${nf(g.need)} pcs</b></td></tr>`;
   const gGroups=areaGroups([...gaps].sort((a,b)=>b.need-a.need),g=>g.id);
   const gapList=gaps.length?`<section class="tx-sec"><div class="tx-head"><h3>Kurang, tapi tidak ada pengirim</h3><span>${nf(gaps.length)} outlet-produk · ±${nf(gPcs)} pcs</span></div><p class="tx-sub">Tidak ada outlet satu area yang kelebihannya cukup, atau transfernya tidak menutup ongkir. Klik area untuk rincian.</p>${gGroups.map((g,i)=>areaBlock(g,-1,`${nf(new Set(g.items.map(x=>x.id)).size)} outlet · ±${nf(g.items.reduce((s,x)=>s+x.need,0))} pcs`,`<table class="ap-table">${gHead}<tbody>${g.items.map(x=>gRow(x,g.centers)).join('')}</tbody></table>`)).join('')}</section>`:'';
   const how=`<details class="tx-how"><summary>Cara menghitung</summary><p>Transfer hanya antar-outlet satu area (Center area itu ikut menjadi pengirim); Stand Alone tidak diikutkan. Pengirim harus benar-benar kelebihan: tiap kue yang dikirim peluang lakunya di pengirim paling tinggi 30%. Untung = margin outlet per produk (Daftar harga & HPP: harga jual polos − harga dari pabrik) × (peluang laku di penerima − peluang laku di pengirim) + waste yang terhindar − ongkir kurir area (bawaan Rp10 rb s.d. 4 km + Rp2.500/km). Disarankan bila untung bersih &gt; 0 dan peluang untung ≥ 70%. Lost sales memakai harga jual; lost profit = lost × margin outlet. Jarak dari koordinat outlet (×1,35), 25 km/jam + 15 menit persiapan. Transfer yang sudah <b>dicatat di web</b> langsung mengubah stok, jadi saran ikut berubah. Angka-angka diatur di Pengaturan › Operasional.</p></details>`;
-  return kpis+list+gapList+how;
+  return earlyNote+kpis+list+gapList+how;
  }
  // ---------- Tampilan ----------
  let lastTrips=[];

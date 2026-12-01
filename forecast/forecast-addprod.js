@@ -106,7 +106,7 @@ window.ForecastAddProd=(()=>{
   const stock=null,late=ready+LOAD>=LAST_USEFUL;
   const rm=rainMap(d),base={cf,now,start,ready,readyStock,stock,late,cands:[],pressure:[],rainOut:[],rainLoading:rainCache.loading,rainFailed:rainCache.failed};
   if(late)return base;
-  const T=F.transfers(c),tin=new Map();for(const t of T.trips||[])for(const x of t.items){const k=t.to+'|'+x.lab;tin.set(k,(tin.get(k)||0)+x.qty);}
+  const T=F.transfers(c,{full:true}),tin=new Map();for(const t of T.trips||[])for(const x of t.items){const k=t.to+'|'+x.lab;tin.set(k,(tin.get(k)||0)+x.qty);}
   // Acakan simulasi tetap per hari supaya saran tidak goyang hanya karena angka acak (owner 2026-11-30).
   const r=rng(hash(d)),common=Array.from({length:N},()=>Math.exp(COMMON*gauss(r)-COMMON*COMMON/2));
   const hpp=window.ForecastProducts?.hpp?.()||[],carry=carryRates(d),byId=new Map(c.outlets.map(o=>[o.id,o])),tc=F.tfCfg?.();

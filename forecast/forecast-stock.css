@@ -479,3 +479,6 @@
 
 .st-dev{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#fff1d6;color:#8a5a0b;font-size:10px;font-weight:600;vertical-align:1px}
 .st-devnote{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:0 0 12px;padding:8px 13px;border:1px dashed #d99a2b;border-radius:9px;background:#fff7e6;color:#694509;font-size:13px}
+
+.tx-early{display:flex;flex-direction:column;gap:3px;margin:0 0 12px;padding:10px 14px;border:1px solid #f0d9a8;border-left:4px solid #d99a2b;border-radius:10px;background:#fffaf0;color:#694509;font-size:13px}
+.tx-early b{color:#5a3b07}
