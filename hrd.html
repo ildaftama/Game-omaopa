@@ -2467,12 +2467,12 @@
   function puncak(){ return state.isMaster || state.peranId==='gm'; }
   function boleh(k){ return puncak() || !!(state.izin && state.izin[k]); }
   // Payroll dikunci sementara: Master, GM, Manajer HRD, atau peran khusus "Payroll" (sama dengan pemeriksaan di server)
-  function bolehPayroll(){ return puncak() || state.peranId==='manajerHrd' || (/payroll/i.test((state.peranId||'')+' '+(state.peranNama||'')) && boleh('kelolaPayroll')); }
+  function bolehPayroll(){ return puncak() || state.peranId==='manajerHrd' || state.peranId==='hrdPayroll' || (/payroll/i.test((state.peranId||'')+' '+(state.peranNama||'')) && boleh('kelolaPayroll')); }
   function tabTerlihat(t){ if(t.id==='pengaturan') return boleh('pengaturan')||boleh('aturPeran'); if(t.id==='payroll') return bolehPayroll(); var k=IZIN_TAB[t.id]; return !k || boleh(k); }
   var _peranCache=null;
   async function muatPeranAkses(paksa){ if(!_peranCache||paksa){ _peranCache=await O.daftarPeranAkses(); } return _peranCache; }
   function daftarUrutPeran(d){ return Object.keys(d.peran).map(function(id){ return Object.assign({ id:id }, d.peran[id]); }).sort(function(a,b){ return (a.urut||8)-(b.urut||8) || a.nama.localeCompare(b.nama); }); }
-  function namaPeran(id){ var d=_peranCache&&_peranCache.peran; return (d&&d[id]&&d[id].nama)||({manajerHrd:'Manajer HRD',hrd:'HRD',gm:'General Manager',manajer:'Manajer',spv:'Supervisor',kepalaOutlet:'Captain / Koordinator',master:'Master'})[id]||id; }
+  function namaPeran(id){ var d=_peranCache&&_peranCache.peran; return (d&&d[id]&&d[id].nama)||({manajerHrd:'Manajer HRD',hrd:'HRD',hrdRekrutmen:'HRD Rekrutmen & Development',hrdPayroll:'HRD Payroll',gm:'General Manager',manajer:'Manajer',spv:'Supervisor',kepalaOutlet:'Captain / Koordinator',master:'Master'})[id]||id; }
 
   // dialog ganti peran satu karyawan
   async function openPeranKaryawan(k, sesudah){

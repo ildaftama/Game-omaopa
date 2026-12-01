@@ -22,7 +22,10 @@ const dengan = (...ids) => Object.assign(kosong(), ids.reduce((o, k) => { o[k] =
 const BAWAAN = {
   master:       { nama: 'Master',        tingkat: 'gm',           urut: 1, terkunci: true, izin: SEMUA },
   manajerHrd:   { nama: 'Manajer HRD',   tingkat: 'manajer',      urut: 2, izin: dengan('aksesHrd', 'lihatKaryawan', 'ubahKaryawan', 'buatAkun', 'aturPeran', 'verifikasiWajah', 'lihatAbsensi', 'setujuiCuti', 'catatDisiplin', 'kelolaPayroll', 'pengaturan', 'hapusAbsensi') },
-  hrd:          { nama: 'HRD',           tingkat: 'staff',        urut: 3, izin: dengan('aksesHrd', 'lihatKaryawan', 'ubahKaryawan', 'buatAkun', 'verifikasiWajah', 'lihatAbsensi', 'setujuiCuti', 'catatDisiplin', 'kelolaPayroll') },
+  hrd:          { nama: 'HRD',           tingkat: 'staff',        urut: 3, izin: dengan('aksesHrd', 'lihatKaryawan', 'ubahKaryawan', 'buatAkun', 'verifikasiWajah', 'lihatAbsensi', 'setujuiCuti', 'catatDisiplin') },
+  // owner 1 Des 2026: HRD dipecah per bidang; payroll hanya HRD Payroll (+ Master, GM, Manajer HRD)
+  hrdRekrutmen: { nama: 'HRD Rekrutmen & Development', tingkat: 'staff', urut: 3, izin: dengan('aksesHrd', 'lihatKaryawan', 'ubahKaryawan', 'buatAkun', 'verifikasiWajah', 'lihatAbsensi', 'setujuiCuti', 'catatDisiplin') },
+  hrdPayroll:   { nama: 'HRD Payroll',   tingkat: 'staff',        urut: 4, izin: dengan('aksesHrd', 'lihatKaryawan', 'lihatAbsensi', 'setujuiCuti', 'kelolaPayroll') },
   gm:           { nama: 'General Manager', tingkat: 'gm',         urut: 2, terkunci: true, izin: SEMUA },   // setara Master (permintaan pemilik)
   manajer:      { nama: 'Manajer',       tingkat: 'manajer',      urut: 5, izin: kosong() },
   spv:          { nama: 'Supervisor',    tingkat: 'spv',          urut: 6, izin: kosong() },

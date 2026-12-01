@@ -1604,7 +1604,7 @@ function hitungSlip(G, gaji, kh, manual, ctx, ubah) {
 }
 // Payroll DIKUNCI sementara (owner 1 Des 2026): hanya Master, GM, dan Manajer HRD — walau peran lain diberi "kelola payroll".
 // Akun Payroll terpisah yang akan dibuat owner: peran yang id/namanya mengandung "payroll" + otoritas kelolaPayroll.
-const PAYROLL_PERAN = ['master', 'gm', 'manajerHrd'];
+const PAYROLL_PERAN = ['master', 'gm', 'manajerHrd', 'hrdPayroll'];   // HRD lain (HRD, HRD Rekrutmen & Development) tidak bisa
 async function pastikanPayroll(req) {
   const p = await peranPengguna(req), khusus = /payroll/i.test(p.peran + ' ' + (p.nama || '')) && !!p.izin.kelolaPayroll;
   if (!PAYROLL_PERAN.includes(p.peran) && !khusus) throw new HttpsError('permission-denied', 'Payroll sementara hanya untuk Master, GM, dan Manajer HRD.');
