@@ -248,3 +248,29 @@
   .js-orang .js-ket{order:3;flex-basis:100%;max-width:none;text-align:left;padding-left:48px}
   .js-orang .chev{display:none}
 }
+
+/* v13: Pengaturan › Grading & Jenis cuti */
+.ag-tbl-wrap{overflow-x:auto;margin:10px 0 4px}
+.ag-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.ag-tbl th{text-align:left;font-size:10.5px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--sub-2);padding:6px 6px;border-bottom:1px solid var(--line)}
+.ag-tbl td{padding:5px 6px;border-bottom:1px solid var(--line-2)}
+.ag-tbl input{width:100%;min-width:70px;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:8px;font:13px var(--font)}
+.ag-in{display:flex;align-items:center;gap:4px}
+.ag-in em{font-style:normal;font-size:11.5px;color:var(--sub);white-space:nowrap}
+.ag-in input{width:64px;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:8px;font:13px var(--font);text-align:right}
+.ag-in.rp input{width:100%;min-width:96px}
+.ag-grup{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:12px;padding:10px 12px;border-radius:12px;background:#f6f8fb}
+.ag-grup>b{flex-basis:100%;font-size:12.5px;color:var(--ink)}
+.ag-f{display:flex;align-items:center;gap:8px;margin:0;font-size:12.5px;font-weight:500;color:var(--ink-2)}
+.ag-pre{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px dashed var(--line);font-size:12.5px;color:var(--ink-2)}
+.ag-pre ol{margin:6px 0 0;padding-left:18px}.ag-pre li{margin:3px 0}
+.ag-act{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px}
+.jc-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.jc-item{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.jc-item.off{opacity:.55;background:#f6f8fb}
+.jc-top{display:flex;align-items:center;gap:10px}
+.jc-top b{display:block;font-size:13.5px;color:var(--ink)}.jc-top small{display:block;font-size:11.5px;color:var(--sub)}
+.jc-sw{display:flex;align-items:center;gap:5px;margin:0;font-size:12px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.jc-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.jc-chips span{font-size:11.5px;padding:2px 8px;border-radius:999px;background:#eef2f7;color:var(--ink-2)}
+.jc-item p{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--ink-2)}

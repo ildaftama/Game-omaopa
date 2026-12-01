@@ -623,6 +623,8 @@ async function submitCuti(data){
   if(!jenisCuti) throw {message:'Pilih jenis cuti dulu.'};
   if(!buktiPath) throw {message:'Lampirkan foto persetujuan dari atasanmu.'};
   if(!tanggalMulai || !tanggalSelesai) throw {message:'Isi tanggal mulai & selesai.'};
+  try{ const cek=await cekCuti({ jenisCuti, tanggalMulai, tanggalSelesai }); if(cek && cek.blokir && cek.blokir.length) throw {message:cek.blokir.join(' ')}; }
+  catch(e){ if(e && e.message && !/internal|unavailable|deadline/i.test(String(e.code||''))) throw e; }
   const hrSnap = await getDoc(doc(db,'karyawanHR',auth.currentUser.uid));
   const hr = hrSnap.exists() ? hrSnap.data() : {};
   let outlet='';
@@ -840,6 +842,11 @@ const aturanDisiplin=()=>panggil('aturanDisiplin', {});
 const simpanAturanDisiplin=(d)=>panggil('simpanAturanDisiplin', d||{});
 const gradingSemua=()=>panggil('gradingSemua', {});
 const trenKehadiran=(hari)=>panggil('trenKehadiran', { hari });
+const aturanGradingAmbil=()=>panggil('aturanGradingAmbil', {});
+const simpanAturanGrading=(d)=>panggil('simpanAturanGrading', d||{});
+const aturanCuti=(semua)=>panggil('aturanCuti', { semua:!!semua });
+const cekCuti=(d)=>panggil('cekCuti', d||{});
+const simpanAturanCuti=(list)=>panggil('simpanAturanCuti', { list });
 const simpanGrading=(d)=>panggil('simpanGrading', d||{});
 const nilaiGrading=(d)=>panggil('nilaiGrading', d||{});
 const hapusNilaiGrading=(uid,periode,level)=>panggil('hapusNilaiGrading', { uid, periode, level });
@@ -1464,7 +1471,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, jadwalSemuaHRD, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, ajukanLembur, hapusJadwalWeb, pengumumanTim, kirimPengumumanTim, hapusPengumumanTim, performaTim, pengecualianDaftar, pengecualianSimpan, pengecualianBatal, saranSP, abaikanSaranSP, aturanDisiplin, simpanAturanDisiplin, gradingSemua, trenKehadiran, simpanGrading, nilaiGrading, hapusNilaiGrading, jadwalTim, simpanJadwalTim, isiDataDiriDariSheet, hapusAkunKaryawan, dataDiriKurang, getRadiusBawaan, saveRadiusBawaan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, jadwalSemuaHRD, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, ajukanLembur, hapusJadwalWeb, pengumumanTim, kirimPengumumanTim, hapusPengumumanTim, performaTim, pengecualianDaftar, pengecualianSimpan, pengecualianBatal, saranSP, abaikanSaranSP, aturanDisiplin, simpanAturanDisiplin, gradingSemua, trenKehadiran, aturanGradingAmbil, simpanAturanGrading, aturanCuti, cekCuti, simpanAturanCuti, simpanGrading, nilaiGrading, hapusNilaiGrading, jadwalTim, simpanJadwalTim, isiDataDiriDariSheet, hapusAkunKaryawan, dataDiriKurang, getRadiusBawaan, saveRadiusBawaan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,

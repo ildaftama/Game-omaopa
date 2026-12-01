@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
-<link rel="stylesheet" href="tim-layout.css?v=20">
+<link rel="stylesheet" href="tim-layout.css?v=21">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -83,7 +83,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=51"></script>
+<script type="module" src="core-hrd.js?v=52"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="outlets-data.js"></script>
 <script>
@@ -1285,8 +1285,13 @@
       +kpi('Hadir hari ini',hadir.length,telat.length?telat.length+' terlambat':'tepat waktu semua',telat.length?'warn':'ok')+kpi('Belum absen',belum.length,'sudah lewat jam mulai',belum.length?'bad':'');
     var l=r.lingkup||{}; document.getElementById('tmCakupan').textContent=l.semua?'Semua karyawan':[l.area?'Outlet Area '+l.area+(['',' · Jogja & sekitarnya',' · Solo Raya',' · Semarang & sekitarnya'][l.area]||''):'',(l.divisi||[]).length?'Divisi: '+l.divisi.join(', '):'',(l.outlet||[]).length?'Outlet: '+l.outlet.join(', '):'',l.divSub?'Sub-divisi '+l.divSub.filter(Boolean).join(' · '):''].filter(Boolean).join(' · ')||'—';
     // perlu keputusan
+    function cekCutiHtml(c){ if(!c) return ''; var h='';
+      if(c.kuota) h+='<span class="cu-tag">Kuota '+c.kuota.tahun+': sisa '+c.kuota.sisa+' dari '+c.kuota.total+' hari</span>';
+      if(c.dibayar===false) h+='<span class="cu-tag">Tidak dibayar</span>';
+      (c.blokir||[]).forEach(function(t){ h+='<div class="cu-cek bad">⚠ '+esc(t)+'</div>'; }); (c.peringatan||[]).forEach(function(t){ h+='<div class="cu-cek warn">'+esc(t)+'</div>'; });
+      return h?'<div class="cu-cek-box">'+h+'</div>':'<div class="cu-cek-box"><div class="cu-cek ok">✓ Sesuai aturan jenis cuti</div></div>'; }
     function rowCuti(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+esc(x.jenisCuti||'Cuti')+' · '+fmtRange(x.tanggalMulai,x.tanggalSelesai)+' · '+hariAntara(x.tanggalMulai,x.tanggalSelesai)+' hari'+(x.alasan?' · “'+esc(x.alasan)+'”':'')+'</div><div style="margin-top:6px">'+lampiranHtml(x)+'</div>'
-      +'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm danger" data-tolak="cuti:'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-setuju="cuti:'+esc(x.id)+'">Setujui</button></div></div></div>'; }
+      +cekCutiHtml(x.cek)+'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm danger" data-tolak="cuti:'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-setuju="cuti:'+esc(x.id)+'">Setujui</button></div></div></div>'; }
     function rowLembur(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+fmtTgl(x.tanggal)+' · '+(x.jamKeluarAktual?'keluar '+esc(x.jamKeluarAktual)+' (jadwal s/d '+esc(x.jamSelesaiJadwal||'-')+') · lembur '+fmtMenit(x.durasiLemburMenit):'belum absen keluar'+(x.rencanaSelesai?' · rencana s/d '+esc(x.rencanaSelesai):''))+'</div>'+(x.alasan?'<div class="sub">“'+esc(x.alasan)+'”</div>':'')
       +'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm danger" data-tolak="lembur:'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-setuju="lembur:'+esc(x.id)+'">Setujui</button></div></div></div>'; }
     function rowBackup(x){ var t=new Date(x.ts); return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">Backup di <b>'+esc(x.outlet)+'</b> (outlet asal '+esc(x.outletAsal||'-')+') · masuk '+t.getDate()+' '+BLN[t.getMonth()]+' '+jam(x.ts)+(x.jarak!=null?' · '+x.jarak+' m dari titik':'')+(x.wajah==='cocok'?' · wajah cocok':x.wajah==='tidak_cocok'?' · wajah perlu dicek':'')+'</div>'
@@ -1411,8 +1416,8 @@
   }
   function openCutiForm(){
     var d=openDialog({ title:'Ajukan cuti', sub:'Dikirim ke atasanmu untuk disetujui.',
-      body:'<label style="margin-top:0">Jenis cuti</label><select id="cuJenis"><option value="">Memuat…</option></select>'
-        +'<div class="field-row"><div><label>Mulai</label><input type="date" id="cuMulai"></div><div><label>Selesai</label><input type="date" id="cuSelesai"></div></div><div class="hint" id="cuDur"></div>'
+      body:'<label style="margin-top:0">Jenis cuti</label><select id="cuJenis"><option value="">Memuat…</option></select><div id="cuAturan"></div>'
+        +'<div class="field-row"><div><label>Mulai</label><input type="date" id="cuMulai"></div><div><label>Selesai</label><input type="date" id="cuSelesai"></div></div><div class="hint" id="cuDur"></div><div id="cuCek"></div>'
         +'<label>Alasan</label><textarea id="cuAlasan" placeholder="Ceritakan singkat alasannya"></textarea>'
         +'<label>Foto persetujuan atasan <span style="color:var(--bad)">*</span></label><div class="hint" style="margin-top:0">Tangkapan layar chat atau foto surat yang menunjukkan atasanmu sudah setuju.</div>'
         +'<input type="file" id="cuBukti" accept="image/*" hidden><button type="button" class="btn block" id="cuBuktiBtn" style="margin-top:8px">'+ico('file')+'Pilih foto</button><div id="cuBuktiPrev" class="bukti-prev"></div>'
@@ -1420,13 +1425,33 @@
         +'<input type="file" id="cuDok" accept="image/*" multiple hidden><button type="button" class="btn block" id="cuDokBtn" style="margin-top:8px">'+ico('file')+'Tambah foto dokumen</button><div id="cuDokPrev" class="dok-prev"></div><div id="cuMsg"></div>',
       foot:'<span class="spacer"></span><button class="btn" data-no>Batal</button><button class="btn primary" id="cuSubmit">Kirim pengajuan</button>' });
     d.q('[data-no]').onclick=d.close;
-    O.listJenisCuti().then(function(l){ var s=d.q('#cuJenis'); if(s) s.innerHTML=l.length?('<option value="">Pilih jenis cuti</option>'+l.map(function(j){return '<option>'+esc(j)+'</option>';}).join('')):'<option value="">Jenis cuti belum diatur HRD</option>'; }).catch(function(){});
-    function dur(){ var n=hariAntara(d.q('#cuMulai').value,d.q('#cuSelesai').value); d.q('#cuDur').textContent=n?(n+' hari (termasuk hari libur)'):''; }
+    // aturan tiap jenis cuti dari HRD (Pengaturan › Jenis cuti): syarat, batas hari, kuota, dokumen
+    var ATURAN=[], KUOTA=null, cekHasil=null, cekTok=0;
+    function jenisDipilih(){ var v=d.q('#cuJenis').value; return ATURAN.filter(function(j){ return j.nama===v; })[0]||null; }
+    O.aturanCuti().then(function(r){ ATURAN=r.list||[]; KUOTA=r.kuota; var s=d.q('#cuJenis'); if(!s) return;
+      s.innerHTML=ATURAN.length?('<option value="">Pilih jenis cuti</option>'+ATURAN.map(function(j){ return '<option>'+esc(j.nama)+'</option>'; }).join('')):'<option value="">Jenis cuti belum diatur HRD</option>'; })
+      .catch(function(){ O.listJenisCuti().then(function(l){ var s=d.q('#cuJenis'); if(s) s.innerHTML='<option value="">Pilih jenis cuti</option>'+l.map(function(j){ return '<option>'+esc(j)+'</option>'; }).join(''); }); });
+    function gambarAturan(){ var j=jenisDipilih(), el=d.q('#cuAturan'); if(!j){ el.innerHTML=''; return; }
+      var c=[]; c.push(j.maks?('Maks. '+j.maks+' '+j.satuan+(j.per==='tahun'?' per tahun':j.per==='peristiwa'?' per peristiwa':' per pengajuan')):'Tanpa batas hari');
+      if(j.minMasaKerjaBulan) c.push('Masa kerja ≥ '+j.minMasaKerjaBulan+' bulan'); if(j.minPengajuanHari) c.push('Ajukan paling lambat H-'+j.minPengajuanHari);
+      c.push(j.dibayar?'Upah dibayar':'Tidak dibayar'); if(j.gender) c.push(j.gender==='P'?'Khusus karyawan perempuan':'Khusus karyawan laki-laki');
+      var kuota=(j.per==='tahun'&&KUOTA&&KUOTA.jenis===j.nama)?'<div class="cu-kuota"><b>'+KUOTA.sisa+'</b> dari '+KUOTA.total+' hari tersisa tahun '+esc(KUOTA.tahun)+(KUOTA.terpakai?' · terpakai '+KUOTA.terpakai+' hari':'')+'</div>':'';
+      el.innerHTML='<div class="cu-aturan">'+kuota+'<div class="cu-chips">'+c.map(function(t){ return '<span>'+esc(t)+'</span>'; }).join('')+'</div>'+(j.syarat?'<p>'+esc(j.syarat)+'</p>':'')
+        +(j.dokumen?'<p class="cu-dok">Wajib dilampirkan: <b>'+esc(j.dokumen)+'</b></p>':'')+(j.dasar?'<small>'+esc(j.dasar)+'</small>':'')+'</div>';
+      d.q('#cuDokWajib').innerHTML=j.dokumen?'<span style="color:var(--bad)">* wajib: '+esc(j.dokumen)+'</span>':'(opsional, maks. 3 foto)'; }
+    // periksa tanggal & kuota langsung ke server begitu jenis & tanggal terisi
+    async function periksa(){ var j=jenisDipilih(), a=d.q('#cuMulai').value, b=d.q('#cuSelesai').value, el=d.q('#cuCek'); cekHasil=null;
+      if(!j||!a||!b){ el.innerHTML=''; return; } var t=++cekTok;
+      try{ var r=await O.cekCuti({ jenisCuti:j.nama, tanggalMulai:a, tanggalSelesai:b }); if(t!==cekTok) return; cekHasil=r;
+        el.innerHTML=(r.blokir||[]).map(function(x){ return '<div class="alert bad" style="display:block;margin-top:8px">'+esc(x)+'</div>'; }).join('')
+          +(r.peringatan||[]).map(function(x){ return '<div class="alert warn" style="display:block;margin-top:8px">'+esc(x)+' Atasan akan melihat catatan ini.</div>'; }).join(''); }
+      catch(e){ el.innerHTML=''; } }
+    function dur(){ var n=hariAntara(d.q('#cuMulai').value,d.q('#cuSelesai').value); d.q('#cuDur').textContent=n?(n+' hari (termasuk hari libur)'):''; periksa(); }
     d.q('#cuMulai').onchange=function(){ var s=d.q('#cuSelesai'); if(!s.value||s.value<this.value) s.value=this.value; dur(); };
     d.q('#cuSelesai').onchange=dur;
     var bukti=null, dokumen=[];
-    function wajibSkd(){ return /sakit/i.test(d.q('#cuJenis').value||''); }
-    d.q('#cuJenis').addEventListener('change',function(){ d.q('#cuDokWajib').innerHTML=wajibSkd()?'<span style="color:var(--bad)">* wajib SKD untuk izin sakit</span>':'(opsional, maks. 3 foto)'; });
+    function wajibSkd(){ var j=jenisDipilih(); return j ? !!j.dokumen : /sakit/i.test(d.q('#cuJenis').value||''); }
+    d.q('#cuJenis').addEventListener('change',function(){ gambarAturan(); periksa(); });
     function gambarDok(){ d.q('#cuDokPrev').innerHTML=dokumen.map(function(x,i){ return '<span><img src="'+x.url+'" alt="Dokumen"><button type="button" data-hapusdok="'+i+'" aria-label="Hapus">✕</button></span>'; }).join('');
       d.q('#cuDokPrev').querySelectorAll('[data-hapusdok]').forEach(function(b){ b.onclick=function(){ dokumen.splice(+b.getAttribute('data-hapusdok'),1); gambarDok(); }; }); }
     d.q('#cuDokBtn').onclick=function(){ d.q('#cuDok').click(); };
@@ -1441,7 +1466,8 @@
       if(busy) return; var msg=d.q('#cuMsg'), a=d.q('#cuMulai').value, b=d.q('#cuSelesai').value;
       if(a&&b&&b<a){ msg.innerHTML='<div class="alert bad">Tanggal selesai harus setelah tanggal mulai.</div>'; return; }
       if(!bukti){ msg.innerHTML='<div class="alert bad">Lampirkan foto persetujuan dari atasanmu.</div>'; return; }
-      if(wajibSkd() && !dokumen.length){ msg.innerHTML='<div class="alert bad">Untuk izin sakit, lampirkan foto surat keterangan dokter (SKD).</div>'; return; }
+      if(wajibSkd() && !dokumen.length){ var jd=jenisDipilih(); msg.innerHTML='<div class="alert bad">Lampirkan foto '+esc(jd&&jd.dokumen?jd.dokumen:'surat keterangan dokter (SKD)')+'.</div>'; return; }
+      if(cekHasil && cekHasil.blokir && cekHasil.blokir.length){ msg.innerHTML='<div class="alert bad">'+esc(cekHasil.blokir.join(' '))+'</div>'; return; }
       busy=true; this.disabled=true; this.textContent='Mengirim…'; msg.innerHTML='';
       try{ var bp=await O.uploadBuktiCuti(bukti.blob), dp=[]; for(var di=0;di<dokumen.length;di++) dp.push(await O.uploadBuktiCuti(dokumen[di].blob));
         await O.submitCuti({ jenisCuti:d.q('#cuJenis').value, tanggalMulai:a, tanggalSelesai:b, alasan:d.q('#cuAlasan').value, buktiPath:bp, dokumenPaths:dp });

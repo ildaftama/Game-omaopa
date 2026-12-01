@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=12">
+<link rel="stylesheet" href="hrd-layout.css?v=13">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=51"></script>
+<script type="module" src="core-hrd.js?v=52"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=4"></script>
@@ -693,7 +693,7 @@
   ];
   function grGrupOf(x){ var k=x.evaluasi.kode; if(k==='remedi') return 'extended'; if(k==='gagal') return 'turun'; return k; }
   function grPill(x){ var g=x.grading; if(!g||!g.level) return '<span class="pill neutral">Belum diisi</span>'; var st=g.status&&g.status!=='normal'?' · '+(GR_STATUS[g.level][g.status]||g.status):''; return '<span class="gr-pill l'+g.level+'">'+GR_LV[g.level]+esc(st)+'</span>'; }
-  async function grMuat(paksa){ if(!state.grData||paksa){ state.grData=await O.gradingSemua(); } return state.grData; }
+  async function grMuat(paksa){ if(!state.grData||paksa){ state.grData=await O.gradingSemua(); terapkanAturanGrading(state.grData.aturan, state.grData.syarat); } return state.grData; }
   async function renderGrading(body,act){
     act.innerHTML='<button class="btn" id="grExp">'+ico('down')+'Unduh daftar</button>';
     var ld=state.grData?null:HrisLoader.tunggu(body,{ judul:'Menyiapkan grading karyawan', langkah:['Mengambil data karyawan','Menghitung kehadiran 90 hari','Menilai aturan grading'], perkiraan:4500 });
@@ -1418,7 +1418,7 @@
     function absenHint(){ var bebas=O.absenBebasLokasi?O.absenBebasLokasi({absenMode:d.q('#eAbsen').value, outlet:d.q('#eOut').value, strukturalLevel:k.strukturalLevel}, {strukturalLevel:hr.strukturalLevel||k.strukturalLevel}):false;
       d.q('#eAbsenHint').textContent=bebas?'Saat ini: bebas lokasi. Selfie dan lokasi GPS tetap dicatat, tanpa batas radius.':'Saat ini: wajib absen di lokasi'+(d.q('#eOut').value?' '+d.q('#eOut').value:'')+'. GM, manajer, dan SPV tanpa lokasi tetap otomatis bebas lokasi.'; }
     d.q('#eAbsen').onchange=absenHint; d.q('#eOut').addEventListener('change',absenHint); absenHint();
-    var readOrg=wireOrgFields(d,'e',ref,grades);
+    var readOrg=wireOrgFields(d,'e',ref,null);   // level grading diatur di tab Grading
     if(!pending && d.q('#eCat')) drawCatatanSum(d.q('#eCat'), k, hr);
     // karyawan dari sheet: kolom yang diatur sheet dikunci supaya tidak tertimpa sinkron berikutnya
     var fromSheet=k.source==='sheet', locked={};
@@ -1887,7 +1887,7 @@
     if(!boleh('pengaturan')){ body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml+'</div><div></div></div>';
       body.querySelectorAll('details.disc').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open && !dt.dataset.loaded){ dt.dataset.loaded='1'; var fn=DISC_LOADERS[dt.getAttribute('data-disc')]; if(fn) fn(document.getElementById('d-'+dt.getAttribute('data-disc'))); } }); }); return; }
     body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml
-      +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('grade','tag','Grade','Tingkatan untuk karyawan level staff')+disc('jc','leaf','Jenis cuti','Pilihan saat karyawan mengajukan cuti')+disc('datadiri','file','Data diri dari sheet database','Isi tanggal lahir, NIK, HP, alamat, email yang masih kosong')
+      +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('grade','tag','Grading','Level, durasi, syarat naik level, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+disc('datadiri','file','Data diri dari sheet database','Isi tanggal lahir, NIK, HP, alamat, email yang masih kosong')
       +'<div class="label-caps group-title">Jadwal kerja</div>'+disc('jadwal','cal','Sumber jadwal','Sheet jadwal tiap tim dan jam kerja Office')
       +'<div class="label-caps group-title">Komunikasi</div>'+disc('email','mail','Template email','Email otomatis untuk cuti, grade, dan kontrak')
       +'</div><div>'
@@ -2077,8 +2077,87 @@
     }
     draw();
   }
-  DISC_LOADERS.grade=async function(box){ var l=[]; try{ l=await O.listGrade(); }catch(e){} chipEditor(box,l,function(x){ return O.saveGradeList(x); },'mis. Training, Junior, Senior'); };
-  DISC_LOADERS.jc=async function(box){ var l=[]; try{ l=await O.listJenisCuti(); }catch(e){} chipEditor(box,l,function(x){ return O.saveJenisCutiList(x); },'mis. Cuti tahunan, Sakit'); };
+  // ---------- Pengaturan › Grading: nama level, durasi, angka syarat naik, gaji acuan ----------
+  function terapkanAturanGrading(a, syarat){ if(!a) return; for(var i=1;i<=4;i++){ GR_LV[i]=a.nama[i-1]||GR_LV[i]; GR_STATUS[i].normal=GR_LV[i]; } if(syarat) for(var j=1;j<=4;j++) if(syarat[j]) GR_SYARAT[j]=syarat[j]; }
+  function syaratGradingKlien(a){ return { 1:a.durasi[0]+' bulan · skor ≥ '+a.traineeLulus+'/18 poin + rekomendasi SPV · tanpa pelanggaran fatal. Skor '+a.traineeExtendedMin+'–'+(a.traineeLulus-1)+': Extended maks. '+a.extendedMaks+' bulan.',
+    2:a.durasi[1]+' bulan · nilai ≥ '+a.juniorLulus+' + rekomendasi SPV · tanpa pelanggaran fatal. Nilai '+a.juniorRemediMin+'–'+(a.juniorLulus-1)+': Remedi maks. '+a.remediMaks+' bulan. (Baker: juga ujian praktik ≥ 85.)',
+    3:a.durasi[2]+' bulan · Hijau (nilai ≥ '+a.hijau+') '+a.staffHijauBeruntun+' bulan berturut-turut · lolos Gate System · rekomendasi SPV & Manager. Monitoring lanjutan maks. '+a.monitoringMaks+' bulan.',
+    4:'Evaluasi tiap '+a.durasi[3]+' bulan · tetap Hijau (≥ '+a.hijau+') · lolos Gate System. Merah → turun ke '+a.nama[2]+'.' }; }
+  DISC_LOADERS.grade=async function(box){
+    var r; try{ r=await O.aturanGradingAmbil(); }catch(e){ box.innerHTML='<p class="hint">'+esc(errMsg(e))+'</p>'; return; }
+    var a=JSON.parse(JSON.stringify(r.aturan)), B=r.bawaan;
+    function angka(id,label,v,akhiran){ return '<label class="ag-f"><span>'+label+'</span><span class="ag-in"><input data-k="'+id+'" inputmode="numeric" value="'+esc(v)+'">'+(akhiran?'<em>'+akhiran+'</em>':'')+'</span></label>'; }
+    function gambar(){
+      box.innerHTML='<p class="hint" style="margin-top:2px">Bawaan dari sheet GRADING SSU. Berlaku untuk semua divisi (kecuali manajer & GM). Perubahan langsung dipakai di tab Grading.</p>'
+        +'<div class="ag-tbl-wrap"><table class="ag-tbl"><thead><tr><th>Level</th><th>Nama</th><th>Durasi</th><th>Gaji acuan kasir Jogja-Solo</th><th>Kasir Semarang</th><th>Baker</th></tr></thead><tbody>'
+        +[0,1,2,3].map(function(i){ return '<tr><td><b>'+(i+1)+'</b></td><td><input data-nama="'+i+'" value="'+esc(a.nama[i])+'" maxlength="30"></td><td><span class="ag-in"><input data-durasi="'+i+'" inputmode="numeric" value="'+a.durasi[i]+'"><em>bln</em></span></td>'
+          +['kasirJS','kasirSmg','baker'].map(function(k){ return '<td><span class="ag-in rp"><em>Rp</em><input data-gaji="'+k+'|'+i+'" inputmode="numeric" value="'+(a.gaji[k][i]||0)+'"></span></td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div>'
+        +'<div class="ag-grup"><b>Naik dari level 1 ('+esc(a.nama[0])+')</b>'+angka('traineeLulus','Lulus bila skor ≥',a.traineeLulus,'/18 poin')+angka('traineeExtendedMin','Extended bila skor ≥',a.traineeExtendedMin,'/18 poin')+angka('extendedMaks','Extended paling lama',a.extendedMaks,'bulan')+'</div>'
+        +'<div class="ag-grup"><b>Naik dari level 2 ('+esc(a.nama[1])+')</b>'+angka('juniorLulus','Lulus bila nilai ≥',a.juniorLulus,'')+angka('juniorRemediMin','Remedi bila nilai ≥',a.juniorRemediMin,'')+angka('remediMaks','Remedi paling lama',a.remediMaks,'bulan')+'</div>'
+        +'<div class="ag-grup"><b>Level 3 & 4</b>'+angka('hijau','Hijau bila nilai ≥',a.hijau,'')+angka('staffHijauBeruntun','Hijau berturut-turut untuk naik',a.staffHijauBeruntun,'bulan')+angka('monitoringMaks','Monitoring lanjutan paling lama',a.monitoringMaks,'bulan')+'</div>'
+        +'<div class="ag-grup"><b>Saran dari KPI</b>'+angka('kpiBagus','KPI bagus bila skor ≥',a.kpiBagus,'')+angka('kpiBulan','berturut-turut selama',a.kpiBulan,'bulan')+'</div>'
+        +'<div class="ag-pre"><b>Syarat yang berlaku</b><ol>'+[1,2,3,4].map(function(l){ return '<li><b>'+esc(a.nama[l-1])+'</b> — '+esc(syaratGradingKlien(a)[l])+'</li>'; }).join('')+'</ol></div>'
+        +'<div class="ag-act"><button class="btn quiet" type="button" data-bawaan>Kembalikan ke bawaan sheet</button><button class="btn primary" type="button" data-simpan>Simpan aturan grading</button></div><div class="hint" data-msg></div>';
+      box.querySelectorAll('input').forEach(function(inp){ inp.oninput=function(){ baca(); var pre=box.querySelector('.ag-pre ol'); pre.innerHTML=[1,2,3,4].map(function(l){ return '<li><b>'+esc(a.nama[l-1])+'</b> — '+esc(syaratGradingKlien(a)[l])+'</li>'; }).join(''); }; });
+      box.querySelector('[data-bawaan]').onclick=function(){ a=JSON.parse(JSON.stringify(B)); gambar(); box.querySelector('[data-msg]').textContent='Angka bawaan dipasang. Tekan Simpan untuk memakainya.'; };
+      box.querySelector('[data-simpan]').onclick=async function(){ var b=this; baca(); b.disabled=true; b.textContent='Menyimpan…';
+        try{ var x=await O.simpanAturanGrading(a); a=JSON.parse(JSON.stringify(x.aturan)); terapkanAturanGrading(x.aturan, x.syarat); state.grData=null; gambar(); toast('Aturan grading tersimpan.'); }
+        catch(e){ box.querySelector('[data-msg]').textContent=errMsg(e); b.disabled=false; b.textContent='Simpan aturan grading'; } };
+    }
+    function baca(){ var n=function(v){ v=String(v).replace(/[^\d]/g,''); return v===''?0:+v; };
+      box.querySelectorAll('[data-nama]').forEach(function(x){ a.nama[+x.getAttribute('data-nama')]=x.value.trim()||a.nama[+x.getAttribute('data-nama')]; });
+      box.querySelectorAll('[data-durasi]').forEach(function(x){ a.durasi[+x.getAttribute('data-durasi')]=n(x.value)||1; });
+      box.querySelectorAll('[data-gaji]').forEach(function(x){ var p=x.getAttribute('data-gaji').split('|'); a.gaji[p[0]][+p[1]]=n(x.value); });
+      box.querySelectorAll('[data-k]').forEach(function(x){ a[x.getAttribute('data-k')]=n(x.value); }); }
+    gambar();
+  };
+
+  // ---------- Pengaturan › Jenis cuti: aturan lengkap per jenis ----------
+  var KAT_CUTI={ tahunan:'Cuti tahunan', sakit:'Sakit', izin:'Izin', khusus:'Cuti khusus / alasan penting', melahirkan:'Melahirkan / keguguran', haid:'Haid', lainnya:'Lainnya' };
+  function ringkasJenisCuti(j){ var c=[];
+    c.push(j.maks?('Maks. '+j.maks+' '+j.satuan+(j.per==='tahun'?' per tahun':j.per==='peristiwa'?' per peristiwa':' per pengajuan')):'Tanpa batas hari');
+    if(j.minMasaKerjaBulan) c.push('Masa kerja ≥ '+j.minMasaKerjaBulan+' bln'); if(j.minPengajuanHari) c.push('Ajukan H-'+j.minPengajuanHari);
+    if(j.dokumen) c.push('Dokumen: '+j.dokumen); c.push(j.dibayar?'Dibayar':'Tidak dibayar'); if(j.gender) c.push(j.gender==='P'?'Khusus perempuan':'Khusus laki-laki');
+    return c; }
+  DISC_LOADERS.jc=async function(box){
+    var r; try{ r=await O.aturanCuti(true); }catch(e){ box.innerHTML='<p class="hint">'+esc(errMsg(e))+'</p>'; return; }
+    var list=r.list.slice(), bawaan=r.bawaan||[], ubah=false;
+    function gambar(){
+      box.innerHTML='<p class="hint" style="margin-top:2px">Bawaan mengacu pada UU 13/2003, UU 6/2023, dan UU 4/2024 (KIA); izin & ibadah mengikuti kebijakan perusahaan. Sesuaikan dengan peraturan perusahaan. Aturan ini tampil di form cuti karyawan, diperiksa saat pengajuan, dan terlihat oleh atasan saat menyetujui.</p>'
+        +'<div class="jc-list">'+list.map(function(j,i){ return '<div class="jc-item'+(j.aktif?'':' off')+'"><div class="jc-top"><div class="grow"><b>'+esc(j.nama)+'</b><small>'+esc(KAT_CUTI[j.kategori]||j.kategori)+(j.dasar?' · '+esc(j.dasar):'')+'</small></div>'
+          +'<label class="jc-sw" title="Tampilkan di form karyawan"><input type="checkbox" data-aktif="'+i+'"'+(j.aktif?' checked':'')+'> Aktif</label><button class="btn quiet sm" type="button" data-ubah="'+i+'">Ubah</button></div>'
+          +'<div class="jc-chips">'+ringkasJenisCuti(j).map(function(t){ return '<span>'+esc(t)+'</span>'; }).join('')+'</div>'+(j.syarat?'<p>'+esc(j.syarat)+'</p>':'')+'</div>'; }).join('')+'</div>'
+        +'<div class="ag-act"><button class="btn quiet" type="button" data-tambah>'+ico('plus')+'Tambah jenis cuti</button>'+(bawaan.some(function(b){ return !list.some(function(x){ return x.id===b.id; }); })?'<button class="btn quiet" type="button" data-pulih>Tambahkan jenis bawaan yang belum ada</button>':'')
+        +'<button class="btn primary" type="button" data-simpan'+(ubah?'':' disabled')+'>Simpan jenis cuti</button></div><div class="hint" data-msg>'+(ubah?'Ada perubahan yang belum disimpan.':'')+'</div>';
+      box.querySelectorAll('[data-aktif]').forEach(function(c){ c.onchange=function(){ list[+c.getAttribute('data-aktif')].aktif=c.checked; ubah=true; gambar(); }; });
+      box.querySelectorAll('[data-ubah]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-ubah'); formJenisCuti(list[i], function(x){ if(x===null){ list.splice(i,1); } else list[i]=x; ubah=true; gambar(); }); }; });
+      box.querySelector('[data-tambah]').onclick=function(){ formJenisCuti({ nama:'', kategori:'khusus', maks:1, satuan:'hari', per:'peristiwa', minMasaKerjaBulan:0, minPengajuanHari:0, dokumen:'', dibayar:true, gender:'', dasar:'', syarat:'', aktif:true }, function(x){ if(x){ list.push(x); ubah=true; gambar(); } }, true); };
+      var pl=box.querySelector('[data-pulih]'); if(pl) pl.onclick=function(){ bawaan.forEach(function(b){ if(!list.some(function(x){ return x.id===b.id; })) list.push(Object.assign({ aktif:true }, b)); }); ubah=true; gambar(); };
+      box.querySelector('[data-simpan]').onclick=async function(){ var b=this; b.disabled=true; b.textContent='Menyimpan…';
+        try{ var x=await O.simpanAturanCuti(list); list=x.list; ubah=false; gambar(); toast('Jenis cuti tersimpan.'); }
+        catch(e){ box.querySelector('[data-msg]').textContent=errMsg(e); b.disabled=false; b.textContent='Simpan jenis cuti'; } };
+    }
+    gambar();
+  };
+  function formJenisCuti(j, done, baru){
+    var opt=function(o,v){ return Object.keys(o).map(function(k){ return '<option value="'+k+'"'+(k===v?' selected':'')+'>'+esc(o[k])+'</option>'; }).join(''); };
+    var d=openDialog({ title:baru?'Tambah jenis cuti':'Ubah '+j.nama, wide:true,
+      body:'<div class="field-row"><div><label>Nama</label><input id="jcNama" maxlength="60" value="'+esc(j.nama)+'" placeholder="mis. Cuti Menikah"></div><div><label>Kategori</label><select id="jcKat">'+opt(KAT_CUTI,j.kategori)+'</select></div></div>'
+        +'<div class="field-row"><div><label>Maksimal (0 = tanpa batas)</label><div class="field-row" style="gap:6px"><input id="jcMaks" inputmode="numeric" value="'+j.maks+'"><select id="jcSat">'+opt({ hari:'hari', bulan:'bulan' },j.satuan)+'</select></div></div><div><label>Dihitung per</label><select id="jcPer">'+opt({ tahun:'Tahun (kuota tahunan)', pengajuan:'Pengajuan', peristiwa:'Peristiwa' },j.per)+'</select></div></div>'
+        +'<div class="field-row"><div><label>Masa kerja minimal (bulan)</label><input id="jcMk" inputmode="numeric" value="'+j.minMasaKerjaBulan+'"></div><div><label>Diajukan paling lambat (hari sebelum)</label><input id="jcH" inputmode="numeric" value="'+j.minPengajuanHari+'"></div></div>'
+        +'<div class="field-row"><div><label>Dokumen wajib (kosongkan bila tidak perlu)</label><input id="jcDok" maxlength="120" value="'+esc(j.dokumen)+'" placeholder="mis. Surat keterangan dokter"></div><div><label>Khusus untuk</label><select id="jcG">'+opt({ '':'Semua karyawan', P:'Karyawan perempuan', L:'Karyawan laki-laki' },j.gender)+'</select></div></div>'
+        +'<label class="check-row"><input type="checkbox" id="jcBayar"'+(j.dibayar?' checked':'')+'> Upah tetap dibayar</label>'
+        +'<label>Dasar aturan</label><input id="jcDasar" maxlength="120" value="'+esc(j.dasar)+'" placeholder="mis. UU 13/2003 Pasal 93 ayat 4 / Kebijakan perusahaan">'
+        +'<label>Syarat & keterangan untuk karyawan</label><textarea id="jcSyarat" rows="3" maxlength="500">'+esc(j.syarat)+'</textarea><div class="hint" id="jcErr" style="color:var(--bad)"></div>',
+      foot:(baru?'':'<button class="btn quiet danger-text" data-hapus>Hapus jenis ini</button>')+'<button class="btn quiet" data-batal>Batal</button><button class="btn primary" data-ok>Pakai</button>' });
+    d.q('[data-batal]').onclick=d.close;
+    var hp=d.q('[data-hapus]'); if(hp) hp.onclick=async function(){ if(!(await confirmDialog({ title:'Hapus '+j.nama+'?', text:'Jenis ini hilang dari pilihan karyawan setelah disimpan. Pengajuan lama tidak terhapus. Kalau hanya ingin menyembunyikan, matikan "Aktif".', ok:'Hapus', tone:'danger' }))) return; d.close(); done(null); };
+    d.q('[data-ok]').onclick=function(){ var n=function(id){ var v=String(d.q(id).value).replace(/[^\d]/g,''); return v===''?0:+v; }, nama=d.q('#jcNama').value.trim();
+      if(!nama){ d.q('#jcErr').textContent='Isi nama jenis cuti.'; return; }
+      d.close(); done(Object.assign({}, j, { nama:nama, kategori:d.q('#jcKat').value, maks:n('#jcMaks'), satuan:d.q('#jcSat').value, per:d.q('#jcPer').value, minMasaKerjaBulan:n('#jcMk'), minPengajuanHari:n('#jcH'),
+        dokumen:d.q('#jcDok').value.trim(), gender:d.q('#jcG').value, dibayar:d.q('#jcBayar').checked, dasar:d.q('#jcDasar').value.trim(), syarat:d.q('#jcSyarat').value.trim() })); };
+  }
+  // (Jenis cuti: lihat DISC_LOADERS.jc di atas)
   DISC_LOADERS.email=async function(box){
     var t={}; try{ t=await O.getEmailTemplates(); }catch(e){}
     var KEYS=[['cuti_approved','Cuti disetujui'],['cuti_rejected','Cuti ditolak'],['grade_changed','Grade diperbarui'],['kontrak_privy','Kontrak siap di Privy'],['wfa_wajib_lapor','Wajib lapor WFA']];
