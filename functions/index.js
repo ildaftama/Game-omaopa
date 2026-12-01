@@ -953,7 +953,8 @@ exports.aturanCuti = onCall(async (req) => {
   // kuota tahunan pemanggil tahun ini (untuk ditampilkan di form pengajuan)
   let kuota = null; const th = aktif.find((x) => x.per === 'tahun' && x.maks);
   if (th) { const p = await periksaCuti(uid, th.nama, tanggalJkt(new Date()), tanggalJkt(new Date()), '', list); if (p.kuota) kuota = Object.assign({ jenis: th.nama }, p.kuota, { sisa: p.kuota.sisa }); }
-  return { list: (req.data && req.data.semua) ? list : aktif, kuota, bawaan: (req.data && req.data.semua) ? CUTI_BAWAAN : undefined };
+  const tersimpan = (req.data && req.data.semua) ? (await db.doc('settings/jenisCutiDetail').get()).exists : undefined;
+  return { list: (req.data && req.data.semua) ? list : aktif, kuota, tersimpan, bawaan: (req.data && req.data.semua) ? CUTI_BAWAAN : undefined };
 });
 exports.cekCuti = onCall(async (req) => { const uid = butuhLogin(req), d = req.data || {}; const p = await periksaCuti(uid, d.jenisCuti, d.tanggalMulai, d.tanggalSelesai, ''); delete p.jenis; return p; });
 exports.simpanAturanCuti = onCall(async (req) => {

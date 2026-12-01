@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=18">
+<link rel="stylesheet" href="hrd-layout.css?v=19">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -2171,20 +2171,28 @@
     return c; }
   DISC_LOADERS.jc=async function(box){
     var r; try{ r=await O.aturanCuti(true); }catch(e){ box.innerHTML='<p class="hint">'+esc(errMsg(e))+'</p>'; return; }
-    var list=r.list.slice(), bawaan=r.bawaan||[], ubah=false;
+    var list=r.list.slice(), bawaan=r.bawaan||[], ubah=false, tersimpan=!!r.tersimpan;
     function gambar(){
-      box.innerHTML='<p class="hint" style="margin-top:2px">Bawaan mengacu pada UU 13/2003, UU 6/2023, dan UU 4/2024 (KIA); izin & ibadah mengikuti kebijakan perusahaan. Sesuaikan dengan peraturan perusahaan. Aturan ini tampil di form cuti karyawan, diperiksa saat pengajuan, dan terlihat oleh atasan saat menyetujui.</p>'
-        +'<div class="jc-list">'+list.map(function(j,i){ return '<div class="jc-item'+(j.aktif?'':' off')+'"><div class="jc-top"><div class="grow"><b>'+esc(j.nama)+'</b><small>'+esc(KAT_CUTI[j.kategori]||j.kategori)+(j.dasar?' · '+esc(j.dasar):'')+'</small></div>'
-          +'<label class="jc-sw" title="Tampilkan di form karyawan"><input type="checkbox" data-aktif="'+i+'"'+(j.aktif?' checked':'')+'> Aktif</label><button class="btn quiet sm" type="button" data-ubah="'+i+'">Ubah</button></div>'
-          +'<div class="jc-chips">'+ringkasJenisCuti(j).map(function(t){ return '<span>'+esc(t)+'</span>'; }).join('')+'</div>'+(j.syarat?'<p>'+esc(j.syarat)+'</p>':'')+'</div>'; }).join('')+'</div>'
-        +'<div class="ag-act"><button class="btn quiet" type="button" data-tambah>'+ico('plus')+'Tambah jenis cuti</button>'+(bawaan.some(function(b){ return !list.some(function(x){ return x.id===b.id; }); })?'<button class="btn quiet" type="button" data-pulih>Tambahkan jenis bawaan yang belum ada</button>':'')
-        +'<button class="btn primary" type="button" data-simpan'+(ubah?'':' disabled')+'>Simpan jenis cuti</button></div><div class="hint" data-msg>'+(ubah?'Ada perubahan yang belum disimpan.':'')+'</div>';
+      var GRUP_CUTI=[['Cuti tahunan & izin',['tahunan','izin']],['Kesehatan & kehamilan',['sakit','melahirkan','haid']],['Cuti alasan penting',['khusus']],['Lainnya',['lainnya']]];
+      function fakta(j){ var maks=j.maks?('<b>'+j.maks+' '+j.satuan+'</b><small>'+(j.per==='tahun'?'per tahun':j.per==='peristiwa'?'per peristiwa':'per pengajuan')+'</small>'):'<b>Fleksibel</b><small>'+(j.kategori==='sakit'?'sesuai SKD':'sesuai kebutuhan')+'</small>';
+        return '<div class="jc2-fakta"><div>'+maks+'</div><div><b>'+(j.minPengajuanHari?'H-'+j.minPengajuanHari:'Kapan saja')+'</b><small>batas pengajuan</small></div><div class="'+(j.dibayar?'ok':'no')+'"><b>'+(j.dibayar?'Dibayar':'Tidak dibayar')+'</b><small>upah</small></div></div>'; }
+      function kartu(j,i){ var tag=[]; if(j.minMasaKerjaBulan) tag.push('Masa kerja ≥ '+j.minMasaKerjaBulan+' bulan'); if(j.gender) tag.push(j.gender==='P'?'Khusus perempuan':'Khusus laki-laki');
+        return '<div class="jc2'+(j.aktif?'':' off')+'"><div class="jc2-h"><div class="grow"><b>'+esc(j.nama)+'</b>'+(j.dasar?'<small>'+esc(j.dasar)+'</small>':'')+'</div>'
+          +'<label class="sw" title="'+(j.aktif?'Tampil':'Disembunyikan')+' di form karyawan"><input type="checkbox" data-aktif="'+i+'"'+(j.aktif?' checked':'')+' aria-label="Aktifkan '+esc(j.nama)+'"><span></span></label></div>'
+          +fakta(j)+(j.syarat?'<p class="jc2-syarat">'+esc(j.syarat)+'</p>':'')
+          +'<div class="jc2-f"><div class="jc2-tag">'+(j.dokumen?'<span class="dok">'+ico('file')+esc(j.dokumen)+'</span>':'<span class="mute">Tanpa dokumen</span>')+tag.map(function(t){ return '<span>'+esc(t)+'</span>'; }).join('')+'</div><button class="btn quiet sm" type="button" data-ubah="'+i+'">Ubah</button></div></div>'; }
+      var dipakai={};
+      box.innerHTML='<p class="gj-intro">Bawaan mengacu pada UU 13/2003, UU 6/2023, dan UU 4/2024 (KIA); izin & ibadah mengikuti kebijakan perusahaan — sesuaikan dengan peraturan perusahaan. Aturan ini tampil di form cuti karyawan, diperiksa saat pengajuan, dan terlihat atasan saat menyetujui.</p>'
+        +GRUP_CUTI.map(function(g){ var isi=list.map(function(j,i){ return { j:j, i:i }; }).filter(function(x){ if(dipakai[x.i]) return false; var ok=g[1].indexOf(x.j.kategori)>=0 || (g[0]==='Lainnya' && !GRUP_CUTI.some(function(gg){ return gg[1].indexOf(x.j.kategori)>=0; })); if(ok) dipakai[x.i]=1; return ok; });
+          return isi.length?'<div class="jc2-grup"><div class="jc2-gh"><b>'+g[0]+'</b><span>'+isi.length+' jenis</span></div><div class="jc2-grid">'+isi.map(function(x){ return kartu(x.j,x.i); }).join('')+'</div></div>':''; }).join('')
+        +'<div class="gj-bawah"><div class="hint" data-msg>'+(ubah?'Ada perubahan yang belum disimpan.':tersimpan?'Tersimpan.':'Aturan bawaan sudah berlaku. Simpan untuk menguncinya.')+'</div><div class="ag-act" style="margin:0"><button class="btn quiet" type="button" data-tambah>'+ico('plus')+'Tambah jenis cuti</button>'+(bawaan.some(function(b){ return !list.some(function(x){ return x.id===b.id; }); })?'<button class="btn quiet" type="button" data-pulih>Tambahkan jenis bawaan yang belum ada</button>':'')
+        +'<button class="btn primary" type="button" data-simpan'+(ubah||!tersimpan?'':' disabled')+'>Simpan jenis cuti</button></div></div>';
       box.querySelectorAll('[data-aktif]').forEach(function(c){ c.onchange=function(){ list[+c.getAttribute('data-aktif')].aktif=c.checked; ubah=true; gambar(); }; });
       box.querySelectorAll('[data-ubah]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-ubah'); formJenisCuti(list[i], function(x){ if(x===null){ list.splice(i,1); } else list[i]=x; ubah=true; gambar(); }); }; });
       box.querySelector('[data-tambah]').onclick=function(){ formJenisCuti({ nama:'', kategori:'khusus', maks:1, satuan:'hari', per:'peristiwa', minMasaKerjaBulan:0, minPengajuanHari:0, dokumen:'', dibayar:true, gender:'', dasar:'', syarat:'', aktif:true }, function(x){ if(x){ list.push(x); ubah=true; gambar(); } }, true); };
       var pl=box.querySelector('[data-pulih]'); if(pl) pl.onclick=function(){ bawaan.forEach(function(b){ if(!list.some(function(x){ return x.id===b.id; })) list.push(Object.assign({ aktif:true }, b)); }); ubah=true; gambar(); };
       box.querySelector('[data-simpan]').onclick=async function(){ var b=this; b.disabled=true; b.textContent='Menyimpan…';
-        try{ var x=await O.simpanAturanCuti(list); list=x.list; ubah=false; gambar(); toast('Jenis cuti tersimpan.'); }
+        try{ var x=await O.simpanAturanCuti(list); list=x.list; ubah=false; tersimpan=true; gambar(); toast('Jenis cuti tersimpan.'); }
         catch(e){ box.querySelector('[data-msg]').textContent=errMsg(e); b.disabled=false; b.textContent='Simpan jenis cuti'; } };
     }
     gambar();
