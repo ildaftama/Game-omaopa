@@ -489,7 +489,7 @@ function hair(n,x,hy,f){
   if(n===GUEST){R(x-8,hy-1,16,14,h);R(x-8,hy+12,16,1,'#3e2a32');R(x-4,hy-5,3,.75,hl);}
   if(n.look?.hijab)hijab(x,hy,false,n.hj);
   // Owner 2026-12-01: Tamu BD rambut cepak ala tentara (atas tipis, samping & belakang dipangkas).
-  if(n.look?.buzz){R(x-7,hy-5.5,14,5,h);R(x-7.25,hy-.5,14.5,2.5,'rgba(29,26,26,.45)');for(let i=-5;i<6;i+=2)R(x+i,hy-4.75,.5,.5,'rgba(255,255,255,.12)');}
+  if(n.look?.buzz){fe(x,hy+1,7.25,6.25,n.skin);fe(x,hy-.5,7.5,6.75,h,true);R(x-7,hy-.75,14,2,'rgba(29,26,26,.55)');R(x-6.5,hy+1.25,13,.75,'rgba(29,26,26,.25)');for(let i=-5;i<6;i+=2)R(x+i,hy-5,.5,.5,'rgba(255,255,255,.12)');}
   if(n.look?.crew){R(x-7.5,hy-5,15,7,h);for(let i=-6;i<7;i+=2)R(x+i,hy-4,.5,5,'rgba(255,255,255,.1)');}
   if(n.look?.mid){R(x-7.75,hy-6,15.5,9.5,h);for(const [a,b2] of [[-5,-8.25],[-1.5,-8.75],[2.5,-8.25]])R(x+a,hy+b2,3,2.5,h);R(x-7.75,hy+3,15.5,.75,'rgba(0,0,0,.2)');R(x-4,hy-5,3,.75,hl);}
   if(n.look?.bob){R(x-8,hy-1,16,9,h);R(x-8,hy+7.5,16,1,'rgba(0,0,0,.18)');R(x-4,hy-5,3,.75,hl);}
@@ -503,7 +503,7 @@ function hair(n,x,hy,f){
  if(n===FE)hijab(x,hy,true);
  if(n===SPV)hijab(x,hy,true,n.hj);
  if(n.look?.hijab)hijab(x,hy,true,n.hj);
- if(n.look?.buzz){fe(x,hy-2.75,7.25,4.25,h,true);R(x-7.25,hy-3,1,2,'rgba(29,26,26,.45)');R(x+6.25,hy-3,1,2,'rgba(29,26,26,.45)');R(x-5.5,hy-3.25,11,.5,h);for(let i=-4;i<5;i+=2)R(x+i,hy-6,.5,.5,'rgba(255,255,255,.14)');}
+ if(n.look?.buzz){fe(x,hy-3.25,7,3.75,h,true);R(x-7.25,hy-3,1,2,'rgba(29,26,26,.45)');R(x+6.25,hy-3,1,2,'rgba(29,26,26,.45)');R(x-5.5,hy-3.25,11,.5,h);for(let i=-4;i<5;i+=2)R(x+i,hy-6,.5,.5,'rgba(255,255,255,.14)');}
  if(n.look?.crew){fe(x,hy-2,7.5,5.5,h,true);R(x-7.25,hy-2.75,1.25,2.5,h);R(x+6,hy-2.75,1.25,2.5,h);R(x-6,hy-3.5,12,1,h);for(let i=-5;i<6;i+=2)R(x+i,hy-6.5,.5,1.5,'rgba(255,255,255,.14)');}
  if(n.look?.mid){fe(x,hy-2,7.75,6,h,true);for(const [a,b2,w] of [[-5.5,-8.75,3],[-2,-9.25,3.5],[2,-8.75,3],[4.5,-7.5,2.5]])R(x+a,hy+b2,w,2.5,h);R(x-7.75,hy-3,1.75,3.5,h);R(x+6,hy-3,1.75,3,h);R(x-6.75,hy-4,6.5,2,h);R(x-1,hy-3.5,3.5,1.25,h);R(x-6.75,hy-2.25,1.25,1.25,h);R(x-2.5,hy-7.75,3,.75,hl);R(x+2.5,hy-7,2,.75,hl);}
  if(n.look?.bob){fe(x,hy-1.5,7.5,6,h,true);R(x-8.5,hy-2,2.5,9.5,h);R(x+6,hy-2,2.5,9.5,h);R(x-7,hy-3.5,7.5,2.25,h);R(x+.5,hy-3.25,5.5,1.5,h);R(x-4,hy-6,3,.75,hl);}
