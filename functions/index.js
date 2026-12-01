@@ -558,12 +558,14 @@ exports.timSaya = onCall(async (req) => {
   const ids = new Set(anggota.map((a) => a.uid)), tanggal = (req.data && /^\d{4}-\d{2}-\d{2}$/.test(req.data.tanggal || '')) ? req.data.tanggal : tglJkt(new Date());
   const mulai = new Date(tanggal + 'T00:00:00+07:00'), akhir = new Date(tanggal + 'T23:59:59.999+07:00');
   const bs = await db.collection('attendance').where('backupStatus', '==', 'menunggu').get();
-  const [cs, ls, as, js] = await Promise.all([
+  const [cs, ls, as, js, is] = await Promise.all([
     db.collection('cuti').where('status', '==', 'pending').get(),
     db.collection('lembur').where('status', '==', 'pending').get(),
     db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<=', akhir).get(),
     db.collection('jadwal').where('tanggal', '==', tanggal).get(),
+    db.collection('izin').where('status', '==', 'pending').get(),
   ]);
+  const izin = is.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => ringkasIzin(d.data(), d.id)).sort((a, b) => a.ts - b.ts);
   const nama = {}; anggota.forEach((a) => { nama[a.uid] = a.nama; });
   const cutiRaw = cs.docs.filter((d) => ids.has(d.get('karyawanUid')));
   const cuti = cutiRaw.map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', jenisCuti: x.jenisCuti || '', tanggalMulai: x.tanggalMulai || '', tanggalSelesai: x.tanggalSelesai || '', alasan: x.alasan || '', buktiPath: x.buktiPath || '', dokumenPaths: x.dokumenPaths || [] }; });
@@ -572,10 +574,11 @@ exports.timSaya = onCall(async (req) => {
   const jadwal = js.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { uid: x.karyawanUid, jamMulai: x.jamMulai || '', jamSelesai: x.jamSelesai || '', libur: x.libur === true, keterangan: x.keterangan || '' }; });
   const backup = bs.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', outlet: x.outlet || '', outletAsal: x.outletAsal || '', jarak: x.jarak, ts: x.createdAt ? x.createdAt.toMillis() : 0, photoPath: x.photoPath || '', wajah: x.wajah ? x.wajah.status : '' }; }).sort((a, b) => b.ts - a.ts);
   if (cuti.length) { const listCuti = await aturanCutiList(); await Promise.all(cuti.map(async (c) => { try { const p = await periksaCuti(c.uid, c.jenisCuti, c.tanggalMulai, c.tanggalSelesai, c.id, listCuti); c.cek = { blokir: p.blokir, peringatan: p.peringatan, info: p.info, kuota: p.kuota || null, hari: p.hari || 0, dibayar: p.jenis ? p.jenis.dibayar : true }; } catch (e) { /* lewati */ } })); }
-  return { atasan: true, lingkup, tanggal, anggota, cuti, lembur, absen, jadwal, backup };
+  return { atasan: true, lingkup, tanggal, anggota, cuti, lembur, absen, jadwal, backup, izin };
 });
 exports.putuskanTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {};
+  if (d.jenis === 'izin') return putuskanIzin(d.id, !!d.setuju, d.catatan, uid, true);
   if (d.jenis === 'backup') {
     const ref = db.doc('attendance/' + String(d.id || '')), s = await ref.get();
     if (!s.exists) throw new HttpsError('not-found', 'Absen tidak ditemukan.');
@@ -589,6 +592,7 @@ exports.putuskanTim = onCall(async (req) => {
     await db.collection('karyawanNotif').add({ karyawanUid: x.karyawanUid, isRead: false, createdAt: now,
       title: 'Absen backup ' + (setuju ? 'di-ACC' : 'ditolak'),
       body: 'Absen backup di ' + (x.outlet || '-') + (tgl ? ' tanggal ' + tgl : '') + (setuju ? ' sudah di-ACC atasan dan terhitung masuk.' : ' ditolak atasan, belum terhitung masuk.') + (catatan ? ' Catatan: ' + catatan : '') });
+    await denyut('absen');
     return { ok: true };
   }
   const kol = d.jenis === 'lembur' ? 'lembur' : d.jenis === 'cuti' ? 'cuti' : '';
@@ -608,12 +612,13 @@ exports.putuskanTim = onCall(async (req) => {
     body: kol === 'cuti' ? 'Pengajuan ' + (x.jenisCuti || 'cuti') + ' (' + (x.tanggalMulai || '') + ' s/d ' + (x.tanggalSelesai || '') + ') ' + (setuju ? 'disetujui atasan.' : 'ditolak atasan.') + (catatan ? ' Catatan: ' + catatan : '')
       : 'Lembur ' + (x.tanggal || '') + ' ' + (setuju ? 'disetujui atasan.' : 'ditolak atasan.') + (catatan ? ' Catatan: ' + catatan : '') });
   if (kol === 'cuti' && setuju) { try { await terapkanCutiKeJadwal(d.id, x, (pk.exists && pk.get('namaLengkap')) || 'Atasan'); } catch (e) { console.error('cuti→jadwal', e); } }
+  await denyut(kol, 'jadwal');
   return { ok: true };
 });
 // Cuti / izin / sakit yang disetujui → jadwal hari-hari itu otomatis jadi libur berketerangan jenis cutinya.
 // Ditandai source 'web' (dengan versi sheet tersimpan) supaya sinkron sheet tidak menimpanya; bisa dipulihkan lewat "Hapus jadwal web".
 function labelCuti(j) { const t = String(j || '').toLowerCase(); if (/sakit/.test(t)) return 'Sakit'; if (/izin|ijin/.test(t)) return 'Izin'; if (/melahirkan|hamil/.test(t)) return 'Cuti melahirkan'; return 'Cuti'; }
-async function terapkanCutiKeJadwal(cutiId, x, oleh) {
+async function terapkanCutiKeJadwal(cutiId, x, oleh, kol) {
   const uid = x.karyawanUid, a = String(x.tanggalMulai || ''), b = String(x.tanggalSelesai || x.tanggalMulai || '');
   if (!uid || !/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(b) || b < a) return 0;
   const label = labelCuti(x.jenisCuti), now = admin.firestore.FieldValue.serverTimestamp();
@@ -632,7 +637,7 @@ async function terapkanCutiKeJadwal(cutiId, x, oleh) {
   batch.set(db.collection('karyawanNotif').doc(), { karyawanUid: uid, isRead: false, createdAt: now, title: 'Jadwal diperbarui: ' + label,
     body: 'Jadwalmu ' + a + (b !== a ? ' s/d ' + b : '') + ' otomatis diubah menjadi ' + label + ' karena pengajuanmu sudah disetujui.' });
   await batch.commit();
-  await db.doc('cuti/' + cutiId).set({ jadwalDiterapkan: n }, { merge: true });
+  await db.doc((kol || 'cuti') + '/' + cutiId).set({ jadwalDiterapkan: n }, { merge: true });
   return n;
 }
 // dipakai jalur persetujuan lain (mis. Captain / Koordinator di halaman HRD): terapkan cuti yang sudah disetujui ke jadwal
@@ -679,6 +684,7 @@ exports.beritahuAtasan = onCall(async (req) => {
   const nama = ((await db.doc('karyawan/' + uid).get()).get('namaLengkap')) || 'Karyawan', x = s.data();
   const n = await kirimKeAtasan(uid, 'Pengajuan cuti baru', nama + ' mengajukan ' + (x.jenisCuti || 'cuti') + ' (' + (x.tanggalMulai || '') + (x.tanggalSelesai && x.tanggalSelesai !== x.tanggalMulai ? ' s/d ' + x.tanggalSelesai : '') + '). Buka tab Tim saya untuk menyetujui atau menolak.');
   await ref.set({ atasanDiberitahu: n }, { merge: true });
+  await denyut(kol);
   return { ok: true, n };
 });
 
@@ -734,13 +740,15 @@ async function hitungDisiplin(anggota, dari, sampai) {
   const ids = new Set(anggota.map((a) => a.uid)), info = {}; anggota.forEach((a) => { info[a.uid] = a; });
   const mulai = new Date(dari + 'T00:00:00+07:00'), akhir = new Date(new Date(sampai + 'T00:00:00+07:00').getTime() + 30 * 3600e3);
   const lihatMundur = new Date(mulai.getTime() - 62 * 864e5);
-  const [js, as, cs, ls, kec] = await Promise.all([
+  const [js, as, cs, ls, kec, izs] = await Promise.all([
     db.collection('jadwal').where('tanggal', '>=', dari).where('tanggal', '<=', sampai).get(),
     db.collection('attendance').where('createdAt', '>=', lihatMundur).where('createdAt', '<', akhir).get(),
     db.collection('cuti').where('status', '==', 'approved').get(),
     db.collection('lembur').where('tanggal', '>=', dari).where('tanggal', '<=', sampai).get(),
     ambilPengecualian(dari, sampai),
+    db.collection('izin').where('tanggalMulai', '>=', dari).where('tanggalMulai', '<=', sampai).get(),
   ]);
+  const izinDatang = {}; izs.forEach((x) => { const v = x.data(); if (v.status === 'approved' && v.kategori === 'datang' && ids.has(v.karyawanUid)) izinDatang[v.karyawanUid + '_' + v.tanggalMulai] = v.jam || '23:59'; });
   const hrRefs = anggota.map((a) => db.doc('karyawanHR/' + a.uid)), hrDocs = hrRefs.length ? await db.getAll(...hrRefs) : [];
   const hrMap = {}; hrDocs.forEach((x) => { if (x.exists) hrMap[x.id] = x.data(); });
   const masuk = {}, mulaiPakai = {};
@@ -761,7 +769,8 @@ async function hitungDisiplin(anggota, dari, sampai) {
     if (!o.mulaiAbsen || tgl < o.mulaiAbsen) { o.belumDihitung++; hr1(tgl).belumWeb++; return; }   // belum memakai absen web → belum dinilai
     const mm = menitDari(v.jamMulai), a = masuk[v.karyawanUid + '_' + tgl];
     if (a) { o.terjadwal++; o.hadir++; o.hadirList.push(tgl); let tlt = false;
-      if (mm != null && a.backup !== 'menunggu') { let tl = menitDari(a.jam) - mm; if (tl < -720) tl += 1440; if (tl > 0) { tlt = true; o.telat++; o.telatMenit += tl; o.telatList.push({ tgl, jam: a.jam, mulai: v.jamMulai, m: tl }); } }
+      if (mm != null && a.backup !== 'menunggu') { let tl = menitDari(a.jam) - mm; if (tl < -720) tl += 1440; if (tl > 0 && izinDatang[v.karyawanUid + '_' + tgl] && menitDari(a.jam) <= (menitDari(izinDatang[v.karyawanUid + '_' + tgl]) || 0) + 5) { o.izinDatang = (o.izinDatang || 0) + 1; tl = 0; }
+        if (tl > 0) { tlt = true; o.telat++; o.telatMenit += tl; o.telatList.push({ tgl, jam: a.jam, mulai: v.jamMulai, m: tl }); } }
       if (tlt) hr1(tgl).telat++; else hr1(tgl).hadir++;
       return; }
     if (tgl < hariIni || (mm != null && nowMin > mm + 15)) { o.terjadwal++; o.tidak++; o.tidakList.push({ tgl, mulai: v.jamMulai || '' }); hr1(tgl).alpha++; } });
@@ -962,7 +971,7 @@ exports.simpanAturanCuti = onCall(async (req) => {
   const list = (Array.isArray(d.list) ? d.list : []).slice(0, 40).map(rapikanJenisCuti).filter(Boolean);
   if (!list.filter((x) => x.aktif).length) throw new HttpsError('invalid-argument', 'Minimal satu jenis cuti aktif.');
   const ids = new Set(); list.forEach((x, i) => { while (ids.has(x.id)) x.id += '-' + i; ids.add(x.id); });
-  await db.doc('settings/jenisCutiDetail').set({ list, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  await db.doc('settings/jenisCutiDetail').set({ list, updatedAt: admin.firestore.FieldValue.serverTimestamp() }); await denyut('cutiAturan');
   await db.doc('settings/jenisCutiList').set({ list: list.filter((x) => x.aktif).map((x) => x.nama), updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });   // dipakai halaman lama
   return { ok: true, list };
 });
@@ -1222,6 +1231,7 @@ exports.simpanJadwalTim = onCall(async (req) => {
   Object.keys(perOrang).forEach((u) => { const l = perOrang[u].sort();
     batch.set(db.collection('karyawanNotif').doc(), { karyawanUid: u, isRead: false, createdAt: now, title: 'Jadwal kamu diubah', body: saya + ' mengubah jadwalmu: ' + l.slice(0, 7).join(', ') + (l.length > 7 ? ' (+' + (l.length - 7) + ' hari lagi)' : '') + '.' }); });
   await batch.commit();
+  await denyut('jadwal');
   return { ok: true, n: items.length };
 });
 
@@ -1253,6 +1263,7 @@ exports.ajukanLembur = onCall(async (req) => {
     durasiLemburMenit: durasi, divisi: hr.divisi || kw.divisi || '', subDivisi: hr.subDivisi || kw.subDivisi || '', outlet: kw.outlet || '',
     status: 'pending', validatedByHRD: false, createdAt: admin.firestore.FieldValue.serverTimestamp() });
   try { await kirimKeAtasan(uid, 'Pengajuan lembur', (kw.namaLengkap || 'Karyawan') + ' mengajukan lembur ' + tanggal + (rencana ? ' sampai ' + rencana : '') + ': ' + alasan + '. Buka tab Tim saya untuk menyetujui atau menolak.'); } catch (e) { /* notif gagal tidak menggagalkan pengajuan */ }
+  await denyut('lembur');
   return { ok: true, id: ref.id, durasi, sudahKeluar: !!keluar, hariIni: tanggal === hariIni };
 });
 
@@ -1272,6 +1283,7 @@ exports.hapusJadwalWeb = onCall(async (req) => {
     else { batch.delete(ref); hapus++; }
   }
   await batch.commit();
+  await denyut('jadwal');
   return { ok: true, pulih, hapus };
 });
 
@@ -1858,4 +1870,167 @@ exports.payrollInputSimpan = onCall(async (req) => {
   await ref.set(Object.assign(dataSlip(a, periode, R, grup, kh, h, String(d.catatan != null ? d.catatan : (cur.exists ? cur.get('catatan') || '' : '')).slice(0, 300), ubah),
     { tambahan: !!ext, arsip: !!inLama.arsip, info: inLama.info || {}, grupNama: A.grup[grup].nama, namaArsip: inLama.arsip ? a.nama : '', createdAt: (cur.exists && cur.get('createdAt')) || admin.firestore.FieldValue.serverTimestamp() }));
   return { ok: true };
+});
+
+// ================================================================ DENYUT (pembaruan otomatis tanpa refresh)
+// Tiap perubahan penting menaikkan settings/denyut.<topik>; /tim & /hrd mendengarkan dokumen ini dan memuat ulang tab yang relevan.
+const TOPIK_DENYUT = ['izin', 'izinAturan', 'cuti', 'cutiAturan', 'lembur', 'jadwal', 'absen', 'payroll', 'karyawan'];
+function denyut(...topik) {
+  const d = { pada: admin.firestore.FieldValue.serverTimestamp() }, t = Date.now(); topik.filter((x) => TOPIK_DENYUT.includes(x)).forEach((x) => { d[x] = t; });
+  return db.doc('settings/denyut').set(d, { merge: true }).catch((e) => console.error('denyut', e.message));
+}
+exports.denyutAmbil = onCall(async (req) => { butuhLogin(req); const s = await db.doc('settings/denyut').get(); const v = s.exists ? s.data() : {}; delete v.pada; return v; });
+// dipanggil klien sesudah menulis langsung ke Firestore (mis. absen)
+exports.kabarkan = onCall(async (req) => { butuhLogin(req); const t = String((req.data || {}).topik || ''); if (!['absen', 'cuti', 'lembur'].includes(t)) throw new HttpsError('invalid-argument', 'Topik tidak dikenal.'); await denyut(t); return { ok: true }; });
+
+// ================================================================ IZIN (sakit, pulang lebih awal, datang terlambat, darurat, lainnya)
+// Jenis izin diatur HRD (Pengaturan › Jenis izin) di settings/izinAturan; /tim membaca dokumen itu langsung sehingga perubahan langsung tampil.
+// Pengajuan disimpan di koleksi "izin" lewat server; diputuskan atasan (atau otomatis), lalu divalidasi HRD.
+// satuan 'hari' = tidak masuk seharian (jadwal hari itu jadi libur berketerangan Sakit/Izin); 'jam' = sebagian hari (pulang awal / datang terlambat).
+const KAT_IZIN = ['sakit', 'pulang', 'datang', 'darurat', 'lainnya'];
+const IZIN_BAWAAN = [
+  { id: 'sakit', nama: 'Izin Sakit', kategori: 'sakit', satuan: 'hari', maksHari: 3, maksPerBulan: 0, minPengajuanHari: 0, bolehMundurHari: 2, dokumen: 'Surat keterangan dokter (SKD)', buktiSetelahHari: 1, dibayar: true, persetujuan: 'atasan',
+    syarat: 'Kabari atasan sebelum jam masuk. Sakit 1 hari cukup foto/keterangan; lebih dari 1 hari wajib surat keterangan dokter. Lebih dari 3 hari ajukan lewat cuti sakit.' },
+  { id: 'pulang', nama: 'Pulang Lebih Awal', kategori: 'pulang', satuan: 'jam', maksHari: 0, maksPerBulan: 2, minPengajuanHari: 0, bolehMundurHari: 0, dokumen: '', buktiSetelahHari: 0, dibayar: true, persetujuan: 'atasan',
+    syarat: 'Ajukan sebelum pulang, isi jam pulang dan alasannya. Pastikan pekerjaan sudah diserahkan ke rekan. Maksimal 2× sebulan.' },
+  { id: 'datang', nama: 'Datang Terlambat', kategori: 'datang', satuan: 'jam', maksHari: 0, maksPerBulan: 2, minPengajuanHari: 0, bolehMundurHari: 0, dokumen: '', buktiSetelahHari: 0, dibayar: true, persetujuan: 'atasan',
+    syarat: 'Ajukan sebelum jam masuk dan isi perkiraan jam datang. Bila disetujui, keterlambatan sampai jam itu tidak dihitung telat. Maksimal 2× sebulan.' },
+  { id: 'darurat', nama: 'Izin Darurat', kategori: 'darurat', satuan: 'hari', maksHari: 1, maksPerBulan: 0, minPengajuanHari: 0, bolehMundurHari: 1, dokumen: '', buktiSetelahHari: 0, dibayar: false, persetujuan: 'atasan',
+    syarat: 'Untuk keadaan mendesak: keluarga sakit atau kecelakaan, bencana, urusan mendadak yang tidak bisa ditunda. Maksimal 1 hari; bila lebih, ajukan cuti.' },
+  { id: 'lainnya', nama: 'Izin Lainnya', kategori: 'lainnya', satuan: 'hari', maksHari: 1, maksPerBulan: 1, minPengajuanHari: 1, bolehMundurHari: 0, dokumen: '', buktiSetelahHari: 0, dibayar: false, persetujuan: 'atasan',
+    syarat: 'Keperluan pribadi yang sudah direncanakan (mis. urus dokumen, acara keluarga). Ajukan paling lambat sehari sebelumnya.' },
+];
+function rapikanJenisIzin(x, i) {
+  const angka = (v, lo, hi, def) => { v = Math.round(Number(v)); return isFinite(v) && v >= lo && v <= hi ? v : def; };
+  const nama = String(x.nama || '').trim().slice(0, 60); if (!nama) return null;
+  const kategori = KAT_IZIN.includes(x.kategori) ? x.kategori : 'lainnya';
+  return { id: String(x.id || nama.toLowerCase().replace(/[^a-z0-9]+/g, '-')).replace(/[^a-z0-9-]/gi, '').slice(0, 40) || ('i' + i), nama, kategori,
+    satuan: x.satuan === 'jam' ? 'jam' : 'hari', maksHari: angka(x.maksHari, 0, 30, 0), maksPerBulan: angka(x.maksPerBulan, 0, 31, 0),
+    minPengajuanHari: angka(x.minPengajuanHari, 0, 30, 0), bolehMundurHari: angka(x.bolehMundurHari, 0, 14, 0),
+    dokumen: String(x.dokumen || '').trim().slice(0, 120), buktiSetelahHari: angka(x.buktiSetelahHari, 0, 30, 0), dibayar: x.dibayar !== false,
+    persetujuan: x.persetujuan === 'otomatis' ? 'otomatis' : 'atasan', syarat: String(x.syarat || '').trim().slice(0, 500), aktif: x.aktif !== false };
+}
+async function aturanIzinList() {
+  const s = await db.doc('settings/izinAturan').get();
+  if (s.exists && Array.isArray(s.get('list')) && s.get('list').length) return s.get('list').map(rapikanJenisIzin).filter(Boolean);
+  return IZIN_BAWAAN.map((x, i) => rapikanJenisIzin(Object.assign({ aktif: true }, x), i));
+}
+const LABEL_IZIN = (j) => (j && j.kategori === 'sakit' ? 'Sakit' : 'Izin');
+function ringkasIzin(x, id) {
+  return { id, uid: x.karyawanUid, nama: x.nama || '', outlet: x.outlet || '', divisi: x.divisi || '', subDivisi: x.subDivisi || '', jenisId: x.jenisId || '', jenisNama: x.jenisNama || '', kategori: x.kategori || '', satuan: x.satuan || 'hari',
+    tanggalMulai: x.tanggalMulai || '', tanggalSelesai: x.tanggalSelesai || x.tanggalMulai || '', jam: x.jam || '', jamSelesai: x.jamSelesai || '', alasan: x.alasan || '', dokumenPaths: x.dokumenPaths || [], hari: x.hari || 0,
+    status: x.status || 'pending', catatan: x.catatan || '', diputuskanOlehNama: x.diputuskanOlehNama || '', diputuskanOlehPeran: x.diputuskanOlehPeran || '', validatedByHRD: !!x.validatedByHRD, validatedByNama: x.validatedByNama || '',
+    dibayar: x.dibayar !== false, otomatis: !!x.otomatis, ts: x.createdAt ? x.createdAt.toMillis() : 0, putusTs: x.diputuskanPada ? x.diputuskanPada.toMillis() : 0, validTs: x.validatedAt ? x.validatedAt.toMillis() : 0 };
+}
+// periksa satu pengajuan izin terhadap aturan jenisnya
+async function periksaIzin(uid, j, d, kecualiId) {
+  const hasil = { blokir: [], peringatan: [], info: [] }, hariIni = tanggalJkt(new Date());
+  const a = String(d.tanggalMulai || ''), b = j.satuan === 'jam' ? a : String(d.tanggalSelesai || a);
+  if (!YMD.test(a) || !YMD.test(b) || b < a) { hasil.blokir.push('Tanggal tidak valid.'); return hasil; }
+  const hari = hariAntara(a, b); hasil.hari = hari;
+  if (j.satuan === 'jam' && !JAM.test(String(d.jam || ''))) hasil.blokir.push(j.kategori === 'pulang' ? 'Isi jam pulang.' : j.kategori === 'datang' ? 'Isi perkiraan jam datang.' : 'Isi jam izin.');
+  if (j.satuan === 'jam' && d.jamSelesai && !JAM.test(String(d.jamSelesai))) hasil.blokir.push('Jam selesai tidak valid.');
+  if (j.maksHari && hari > j.maksHari) hasil.blokir.push(j.nama + ' maksimal ' + j.maksHari + ' hari per pengajuan (diajukan ' + hari + ' hari).');
+  const mundur = hariAntara(a, hariIni) - 1;
+  if (mundur > j.bolehMundurHari) hasil.blokir.push(j.bolehMundurHari ? j.nama + ' paling lambat diajukan ' + j.bolehMundurHari + ' hari sesudah tanggalnya.' : j.nama + ' tidak bisa diajukan untuk tanggal yang sudah lewat.');
+  if (j.minPengajuanHari) { const jarak = hariAntara(hariIni, a) - 1; if (jarak < j.minPengajuanHari) hasil.blokir.push(j.nama + ' diajukan paling lambat H-' + j.minPengajuanHari + '.'); }
+  if (hari > 62) hasil.blokir.push('Maksimal 62 hari.');
+  const semua = await db.collection('izin').where('karyawanUid', '==', uid).get();
+  const aktif = semua.docs.filter((x) => x.id !== kecualiId && ['pending', 'approved'].includes(x.get('status')));
+  if (j.maksPerBulan) { const bln = a.slice(0, 7), n = aktif.filter((x) => x.get('jenisId') === j.id && String(x.get('tanggalMulai') || '').slice(0, 7) === bln).length;
+    hasil.kuota = { bulan: bln, total: j.maksPerBulan, terpakai: n, sisa: Math.max(0, j.maksPerBulan - n) };
+    if (n >= j.maksPerBulan) hasil.blokir.push('Jatah ' + j.nama + ' bulan ini sudah habis (' + n + ' dari ' + j.maksPerBulan + '×).'); }
+  const bentrok = aktif.find((x) => { const xa = String(x.get('tanggalMulai') || ''), xb = String(x.get('tanggalSelesai') || xa); return !(xb < a || xa > b) && (x.get('satuan') === 'hari' || j.satuan === 'hari' || x.get('kategori') === j.kategori); });
+  if (bentrok) hasil.blokir.push('Sudah ada izin ' + (bentrok.get('jenisNama') || '') + ' di tanggal itu.');
+  const butuhDok = j.dokumen && hari > j.buktiSetelahHari;
+  if (butuhDok && !(Array.isArray(d.dokumenPaths) && d.dokumenPaths.length)) hasil.blokir.push('Lampirkan ' + j.dokumen + (j.buktiSetelahHari ? ' (izin lebih dari ' + j.buktiSetelahHari + ' hari)' : '') + '.');
+  if (!j.dibayar) hasil.info.push('Tidak dibayar.');
+  return hasil;
+}
+exports.izinAturan = onCall(async (req) => {
+  const uid = butuhLogin(req), list = await aturanIzinList(), semua = !!(req.data && req.data.semua);
+  const s = semua ? await db.doc('settings/izinAturan').get() : null;
+  // pemakaian bulan ini untuk jenis yang dibatasi per bulan
+  const bln = tanggalJkt(new Date()).slice(0, 7), dipakai = {};
+  const my = await db.collection('izin').where('karyawanUid', '==', uid).get();
+  my.forEach((x) => { if (['pending', 'approved'].includes(x.get('status')) && String(x.get('tanggalMulai') || '').slice(0, 7) === bln) dipakai[x.get('jenisId')] = (dipakai[x.get('jenisId')] || 0) + 1; });
+  return { list: semua ? list : list.filter((x) => x.aktif), dipakai, bulan: bln, tersimpan: s ? s.exists : undefined, bawaan: semua ? IZIN_BAWAAN : undefined };
+});
+exports.simpanAturanIzin = onCall(async (req) => {
+  await pastikanIzin(req, 'ubahKaryawan'); const d = req.data || {};
+  const list = (Array.isArray(d.list) ? d.list : []).slice(0, 30).map(rapikanJenisIzin).filter(Boolean);
+  if (!list.filter((x) => x.aktif).length) throw new HttpsError('invalid-argument', 'Minimal satu jenis izin aktif.');
+  const ids = new Set(); list.forEach((x, i) => { while (ids.has(x.id)) x.id += '-' + i; ids.add(x.id); });
+  await db.doc('settings/izinAturan').set({ list, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  await denyut('izinAturan');
+  return { ok: true, list };
+});
+exports.cekIzin = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, list = await aturanIzinList(), j = list.find((x) => x.id === d.jenisId && x.aktif);
+  if (!j) return { blokir: ['Jenis izin tidak tersedia.'], peringatan: [], info: [] };
+  return periksaIzin(uid, j, Object.assign({}, d, { dokumenPaths: d.adaDokumen ? ['x'] : [] }), '');
+});
+exports.ajukanIzin = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, list = await aturanIzinList(), j = list.find((x) => x.id === d.jenisId && x.aktif);
+  if (!j) throw new HttpsError('invalid-argument', 'Jenis izin tidak tersedia.');
+  const dok = (Array.isArray(d.dokumenPaths) ? d.dokumenPaths : []).map(String).filter((p) => p.startsWith('attendance-photos/' + uid + '/')).slice(0, 3);
+  const alasan = String(d.alasan || '').trim().slice(0, 500); if (alasan.length < 3) throw new HttpsError('invalid-argument', 'Tulis alasan izinnya.');
+  const cek = await periksaIzin(uid, j, Object.assign({}, d, { dokumenPaths: dok }), '');
+  if (cek.blokir.length) throw new HttpsError('failed-precondition', cek.blokir.join(' '));
+  const [kw, hr] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get()]); const k = kw.data() || {}, h = hr.data() || {};
+  const a = d.tanggalMulai, b = j.satuan === 'jam' ? a : (d.tanggalSelesai || a), otomatis = j.persetujuan === 'otomatis', now = admin.firestore.FieldValue.serverTimestamp();
+  const data = { karyawanUid: uid, nama: k.namaLengkap || '', outlet: k.outlet || '', divisi: h.divisi || k.divisi || '', subDivisi: h.subDivisi || k.subDivisi || '',
+    jenisId: j.id, jenisNama: j.nama, kategori: j.kategori, satuan: j.satuan, dibayar: j.dibayar, tanggalMulai: a, tanggalSelesai: b, hari: cek.hari,
+    jam: j.satuan === 'jam' ? String(d.jam) : '', jamSelesai: j.satuan === 'jam' && d.jamSelesai ? String(d.jamSelesai) : '', alasan, dokumenPaths: dok,
+    status: otomatis ? 'approved' : 'pending', otomatis, createdAt: now, validatedByHRD: false };
+  if (otomatis) Object.assign(data, { diputuskanOlehNama: 'Otomatis', diputuskanOlehPeran: 'Sistem', diputuskanPada: now });
+  const ref = await db.collection('izin').add(data);
+  const ket = j.nama + ' ' + a + (b !== a ? ' s/d ' + b : '') + (data.jam ? ' jam ' + data.jam : '');
+  if (otomatis) { if (j.satuan === 'hari') { try { await terapkanCutiKeJadwal(ref.id, { karyawanUid: uid, tanggalMulai: a, tanggalSelesai: b, jenisCuti: LABEL_IZIN(j) === 'Sakit' ? 'Sakit' : 'Izin' }, 'otomatis', 'izin'); } catch (e) { console.error('izin→jadwal', e); } } }
+  else { try { await kirimKeAtasan(uid, 'Pengajuan izin baru', (k.namaLengkap || 'Karyawan') + ' mengajukan ' + ket + '. Buka tab Tim saya untuk memutuskan.'); } catch (e) { console.error('izin notif', e); } }
+  await denyut('izin');
+  return { ok: true, id: ref.id, status: data.status };
+});
+exports.izinSaya = onCall(async (req) => {
+  const uid = butuhLogin(req), s = await db.collection('izin').where('karyawanUid', '==', uid).get();
+  return { list: s.docs.map((x) => ringkasIzin(x.data(), x.id)).sort((a, b) => b.ts - a.ts).slice(0, 200) };
+});
+exports.batalkanIzin = onCall(async (req) => {
+  const uid = butuhLogin(req), ref = db.doc('izin/' + String((req.data || {}).id || '')), s = await ref.get();
+  if (!s.exists || s.get('karyawanUid') !== uid) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
+  if (s.get('status') !== 'pending') throw new HttpsError('failed-precondition', 'Hanya pengajuan yang belum diputuskan yang bisa dibatalkan.');
+  await ref.set({ status: 'dibatalkan', dibatalkanPada: admin.firestore.FieldValue.serverTimestamp() }, { merge: true }); await denyut('izin'); return { ok: true };
+});
+// keputusan izin (atasan lewat putuskanTim, HRD lewat putuskanIzinHRD)
+async function putuskanIzin(id, setuju, catatan, olehUid, cekTim) {
+  const ref = db.doc('izin/' + String(id || '')), s = await ref.get();
+  if (!s.exists) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
+  const x = s.data(); if (x.status !== 'pending') throw new HttpsError('failed-precondition', 'Pengajuan ini sudah diputuskan.');
+  if (cekTim) { const { anggota } = await timDari(olehUid); if (!anggota.some((a) => a.uid === x.karyawanUid)) throw new HttpsError('permission-denied', 'Karyawan ini bukan anggota timmu.'); }
+  const [pk, ph] = await Promise.all([db.doc('karyawan/' + olehUid).get(), db.doc('karyawanHR/' + olehUid).get()]);
+  const lvl = (ph.exists && ph.get('strukturalLevel')) || (pk.exists && pk.get('strukturalLevel')) || '', namaP = (pk.exists && pk.get('namaLengkap')) || 'Atasan', now = admin.firestore.FieldValue.serverTimestamp();
+  await ref.set({ status: setuju ? 'approved' : 'ditolak', catatan: String(catatan || '').slice(0, 300), diputuskanOleh: olehUid, diputuskanOlehNama: namaP,
+    diputuskanOlehPeran: cekTim ? ({ spv: 'SPV', manajer: 'Manajer', gm: 'GM', kepalaOutlet: 'Captain / Koordinator' }[lvl] || 'Atasan') : 'HRD', diputuskanPada: now }, { merge: true });
+  await db.collection('karyawanNotif').add({ karyawanUid: x.karyawanUid, isRead: false, createdAt: now, link: 'izin', title: (x.jenisNama || 'Izin') + (setuju ? ' disetujui' : ' ditolak'),
+    body: (x.jenisNama || 'Izin') + ' ' + (x.tanggalMulai || '') + (x.tanggalSelesai && x.tanggalSelesai !== x.tanggalMulai ? ' s/d ' + x.tanggalSelesai : '') + (x.jam ? ' jam ' + x.jam : '') + (setuju ? ' disetujui ' : ' ditolak ') + namaP + '.' + (catatan ? ' Catatan: ' + catatan : '') });
+  if (setuju && x.satuan === 'hari') { try { await terapkanCutiKeJadwal(ref.id, { karyawanUid: x.karyawanUid, tanggalMulai: x.tanggalMulai, tanggalSelesai: x.tanggalSelesai, jenisCuti: x.kategori === 'sakit' ? 'Sakit' : 'Izin' }, namaP, 'izin'); } catch (e) { console.error('izin→jadwal', e); } }
+  await denyut('izin', 'jadwal');
+  return { ok: true };
+}
+exports.putuskanIzinHRD = onCall(async (req) => { const uid = await pastikanIzin(req, 'setujuiCuti'), d = req.data || {}; return putuskanIzin(d.id, !!d.setuju, d.catatan, uid, false); });
+exports.validasiIzinHRD = onCall(async (req) => {
+  const uid = await pastikanIzin(req, 'setujuiCuti'), ids = ((req.data || {}).ids || []).map(String).slice(0, 200); if (!ids.length) throw new HttpsError('invalid-argument', 'Pilih pengajuan.');
+  const nama = await namaPengguna(uid), b = db.batch(); let n = 0;
+  for (const id of ids) { const s = await db.doc('izin/' + id).get(); if (!s.exists || s.get('status') !== 'approved' || s.get('validatedByHRD')) continue;
+    b.set(s.ref, { validatedByHRD: true, validatedBy: uid, validatedByNama: nama, validatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true }); n++; }
+  if (n) await b.commit(); await denyut('izin'); return { ok: true, n };
+});
+exports.izinHRD = onCall(async (req) => {
+  await pastikanIzin(req, 'setujuiCuti'); const d = req.data || {};
+  const bulan = /^\d{4}-\d{2}$/.test(d.bulan || '') ? d.bulan : tanggalJkt(new Date()).slice(0, 7);
+  const [th, bl] = bulan.split('-').map(Number), dari = bulan + '-01', sampai = new Date(Date.UTC(th, bl, 0)).toISOString().slice(0, 10);
+  const [sBulan, sPending] = await Promise.all([db.collection('izin').where('tanggalMulai', '>=', dari).where('tanggalMulai', '<=', sampai).get(), db.collection('izin').where('status', '==', 'pending').get()]);
+  const peta = {}; sBulan.forEach((x) => { peta[x.id] = ringkasIzin(x.data(), x.id); }); sPending.forEach((x) => { peta[x.id] = ringkasIzin(x.data(), x.id); });
+  const items = Object.keys(peta).map((k) => peta[k]).sort((a, b) => b.ts - a.ts);
+  return { bulan, items, aturan: await aturanIzinList() };
 });
