@@ -206,7 +206,7 @@
       var t=e.target.closest('button'); if(!t||!el.contains(t)) return;
       if(t.hasAttribute('data-people')){ peopleOpen=!peopleOpen; el.querySelector('.hc-people-wrap').innerHTML=daftarOrang(); return; }
       if(t.hasAttribute('data-rcpt')){ var id=t.getAttribute('data-rcpt'); rcptOpen=rcptOpen===id?null:id; gambar(true); return; }
-      if(t.hasAttribute('data-go')){ C.goTab(t.getAttribute('data-go')); return; }
+      if(t.hasAttribute('data-go')){ var tuju=t.getAttribute('data-go'); if(window.innerWidth<1100) setOpen(false); C.goTab(tuju); return; }   // layar sempit: tutup chat supaya bagian yang dituju terlihat
       if(t.hasAttribute('data-edit')){ mulaiEdit(t.getAttribute('data-edit')); return; }
       if(t.hasAttribute('data-save')){ simpanEdit(); return; }
       if(t.hasAttribute('data-cancel')){ selesaiEdit(); return; }
