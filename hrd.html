@@ -8,8 +8,8 @@
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
-<link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=44">
+<link rel="stylesheet" href="hrd-chat.css?v=4">
+<link rel="stylesheet" href="hrd-layout.css?v=45">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -29,7 +29,7 @@
 <script type="module" src="core-hrd.js?v=60"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="hris-import.js?v=2"></script>
-<script src="hrd-chat.js?v=4"></script>
+<script src="hrd-chat.js?v=5"></script>
 <script>
 (function(){
   var O=null, main=document.getElementById('mainArea'), busy=false;
@@ -242,7 +242,7 @@
     if(mode==='hrd' && isMst){ try{ var pm=await O.peranSaya(); if(pm&&pm.peran){ state.peranId=pm.peran; state.peranNama=pm.nama; } }catch(e){} }
     if(mode==='hrd' && !isMst){ var ps=await O.peranSaya(); if(ps&&ps.izin){ state.izin=ps.izin; state.peranNama=ps.nama; state.peranId=ps.peran; } else state.izin={ aksesHrd:true, lihatKaryawan:true, ubahKaryawan:true, buatAkun:true, verifikasiWajah:true, lihatAbsensi:true, setujuiCuti:true, catatDisiplin:true, kelolaPayroll:true, pengaturan:true }; }
     if(mode==='hrd'){ showTopbar(true); document.getElementById('roleBadge').textContent=isMst?(state.peranId==='gm'?'GM':'MASTER'):String(state.peranNama||'HRD').toUpperCase(); var h=(location.hash||'').slice(1); if(TABS.some(function(t){return t.id===h;})) state.tab=h; renderHRDApp();
-      if(window.HrdChat) HrdChat.start({ O:O, toast:toast, tabs:TABS.filter(function(t){ return tabTerlihat(t); }), goTab:function(id){ if(TABS.some(function(t){ return t.id===id; })) goTab(id); } }); return; }
+      if(window.HrdChat) HrdChat.start({ O:O, toast:toast, tabs:TABS.filter(function(t){ return tabTerlihat(t); }), tautan:daftarTautan(), goTab:function(id){ bukaTautan(id); } }); return; }
     if(mode==='ko'){ showTopbar(true); document.getElementById('roleBadge').textContent='KEPALA OUTLET'; renderOutletApp(scope); return; }
     showTopbar(false); renderDenied();
   }
@@ -261,6 +261,40 @@
     {id:'payroll', label:'Payroll', title:'Payroll', desc:'Hitung gaji dari kehadiran dan lembur, periksa per karyawan, lalu finalisasi tiap bulan.'},
     {id:'pengaturan', label:'Pengaturan', title:'Pengaturan', desc:'Struktur organisasi, lokasi absen, template, dan alat bantu.'}
   ];
+  // ---- tautan pengumuman (seperti web forecast): tab atau tab · bagian. id 'tab:bagian' disimpan di pesan System ----
+  var TAUTAN_HRD=[
+    ['ringkasan','','Ringkasan'],
+    ['karyawan','','Karyawan · semua'],['karyawan','pending','Karyawan · pendaftar baru'],
+    ['kelengkapan','','Kelengkapan data'],['kelengkapan','wajah','Kelengkapan · verifikasi wajah'],
+    ['grading','','Grading karyawan'],
+    ['absensi','harian','Absensi · harian'],['absensi','jadwal','Absensi · jadwal seluruh divisi'],['absensi','log','Absensi · log harian'],['absensi','sp','Absensi · saran SP'],
+    ['izin','cuti','Cuti & Lembur · cuti'],['izin','lembur','Cuti & Lembur · lembur'],
+    ['izinkar','validasi','Izin · validasi'],['izinkar','ringkas','Izin · ringkasan per jenis'],
+    ['payroll','slip','Payroll · slip gaji'],['payroll','salary','Payroll · pencocokan Salary Summary'],['payroll','sebaran','Payroll · sebaran gaji'],['payroll','gaji','Payroll · data gaji karyawan'],
+    ['pengaturan','grade','Pengaturan · grading'],['pengaturan','jc','Pengaturan · jenis cuti'],['pengaturan','izinj','Pengaturan · jenis izin'],['pengaturan','payroll','Pengaturan · payroll'],
+    ['pengaturan','org','Pengaturan · struktur organisasi'],['pengaturan','jadwal','Pengaturan · sumber jadwal'],['pengaturan','lokasi','Pengaturan · lokasi absen'],['pengaturan','peran','Pengaturan · peran & otoritas']
+  ];
+  function daftarTautan(){ return TAUTAN_HRD.filter(function(x){ var t=TABS.filter(function(y){ return y.id===x[0]; })[0]; return t && tabTerlihat(t); })
+    .map(function(x){ var t=TABS.filter(function(y){ return y.id===x[0]; })[0]; return { id:x[0]+(x[1]?':'+x[1]:''), label:x[2], pendek:x[2].split(' · ').pop().replace(/^./,function(c){ return c.toUpperCase(); }), grup:t.label }; }); }
+  // sorot bagian yang dituju begitu muncul di layar (tunggu sampai isi tab selesai dimuat)
+  function sorot(sel, n){ n=n||0; var el=document.querySelector(sel); if(!el){ if(n<40) setTimeout(function(){ sorot(sel,n+1); },250); return; }
+    if(el.tagName==='DETAILS') el.open=true; el.scrollIntoView({ behavior:'smooth', block:'start' }); el.classList.remove('disorot'); void el.offsetWidth; el.classList.add('disorot'); setTimeout(function(){ el.classList.remove('disorot'); },2600); }
+  function bukaTautan(link){
+    var p=String(link||'').split(':'), t=p[0], sub=p[1]||'', tab=TABS.filter(function(x){ return x.id===t; })[0];
+    if(!tab || !tabTerlihat(tab)){ toast('Bagian ini tidak tersedia untuk akunmu.',true); return false; }
+    var lb=document.querySelector('.hris-backdrop [data-x], .hris-backdrop [data-cancel]'); if(lb) lb.click();
+    if(t==='karyawan') state.kStatus=sub||'aktif';
+    if(t==='absensi' && sub) state.absMode=sub;
+    if(t==='izin' && sub){ state.izinMode=sub; }
+    if(t==='izinkar' && sub) state.izMode=sub;
+    if(t==='payroll' && sub){ state.pyMode=sub==='salary'?'slip':sub; if(sub==='salary') state.ssBuka=true; }
+    if(t==='pengaturan' && sub) state.bukaDisc=sub;
+    goTab(t);
+    var target={ 'payroll:salary':'.ss-card', 'payroll:sebaran':'.sb-tren', 'payroll:gaji':'#pyBody', 'payroll:slip':'#pyBody', 'izinkar:validasi':'#izvSt', 'izinkar:ringkas':'.iz-jenis' }[t+':'+sub];
+    if(t==='pengaturan' && sub) target='details.disc[data-disc="'+sub+'"]';
+    if(target) setTimeout(function(){ sorot(target); },350);
+    if(t==='kelengkapan' && sub==='wajah') setTimeout(function(){ if(state.tab==='kelengkapan') openVerifikasiWajah(); },700);
+    return true; }
   function goTab(id, opts){ state.tab=id; if(opts&&opts.kStatus) state.kStatus=opts.kStatus; if(opts&&opts.izinMode) state.izinMode=opts.izinMode; history.replaceState(null,'','#'+id); renderHRDApp(); window.scrollTo({top:0,behavior:'smooth'}); }
   function setCount(id,n,more){ var v=n?(n+(more?'+':'')):''; state.counts[id]=v; var el=document.getElementById('cnt-'+id); if(el) el.textContent=v; }
   function renderHRDApp(){

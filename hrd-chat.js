@@ -37,7 +37,18 @@
     return '<button type="button" class="hc-rcpt '+(penuh?'all':sudah.length?'some':'')+'" data-rcpt="'+esc(m.id)+'" title="Klik untuk lihat siapa saja dan jam bacanya"><i>'+(sudah.length?'✓✓':'✓')+'</i>'+label+'</button>'+det;
   }
 
-  function tabLabel(id){ var t=(C.tabs||[]).find(function(x){ return x.id===id; }); return t?t.label:''; }
+  // label tautan: "tab · bagian" dari katalog halaman HRD (sama seperti web forecast); tautan lama berupa id tab saja tetap dikenali
+  function tabLabel(id){ var l=(C.tautan||[]).find(function(x){ return x.id===id; }); if(l) return l.pendek; var t=(C.tabs||[]).find(function(x){ return x.id===String(id).split(':')[0]; }); return t?t.label:''; }
+  function opsiTautan(){ var g={}, urut=[]; (C.tautan||[]).forEach(function(x){ if(!g[x.grup]){ g[x.grup]=[]; urut.push(x.grup); } g[x.grup].push(x); });
+    return '<option value="">Tanpa tautan</option>'+urut.map(function(k){ return '<optgroup label="'+esc(k)+'">'+g[k].map(function(x){ return '<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>'; }).join('')+'</optgroup>'; }).join(''); }
+  // pemberitahuan singkat pengumuman baru + tombol langsung ke tab/bagian yang ditautkan
+  var toastT=null;
+  function toastSys(m){ var lama=document.querySelector('.hc-toast'); if(lama) lama.remove(); clearTimeout(toastT);
+    var lab=m.tab&&tabLabel(m.tab), t=document.createElement('div'); t.className='hc-toast'; t.setAttribute('role','status');
+    t.innerHTML='<div class="grow"><small>📣 Pengumuman System</small>'+(m.title?'<b>'+esc(m.title)+'</b>':'')+'<p>'+esc(String(m.text||'').length>140?String(m.text).slice(0,140)+'…':m.text)+'</p>'+(lab?'<button type="button" class="hc-go" data-go="'+esc(m.tab)+'">Buka '+esc(lab)+' →</button>':'')+'</div><button type="button" class="hc-toast-x" aria-label="Tutup">✕</button>';
+    document.body.appendChild(t);
+    t.addEventListener('click',function(e){ var g=e.target.closest('[data-go]'); if(g){ t.remove(); C.goTab(g.getAttribute('data-go')); return; } if(e.target.closest('.hc-toast-x')) t.remove(); });
+    toastT=setTimeout(function(){ t.remove(); },15000); }
   // ringkas: "● N online" + nama yang online; klik → daftar lengkap (online sekarang & terakhir aktif)
   function daftarOrang(){
     var list=orang.slice().sort(function(a,b){ return online(b)-online(a)||b.at-a.at; }), on=list.filter(online), off=list.filter(function(p){ return !online(p); });
@@ -67,7 +78,8 @@
   function formSys(){
     return '<form class="hc-sysform"><b>Pesan sebagai System</b><input name="judul" maxlength="120" placeholder="Judul (opsional), mis. Update fitur cuti">'
       +'<textarea name="teks" rows="3" maxlength="2000" placeholder="Isi pengumuman…" required></textarea>'
-      +'<div class="hc-sysrow"><select name="tab"><option value="">Tanpa tautan tab</option>'+(C.tabs||[]).map(function(t){ return '<option value="'+esc(t.id)+'">Tautan ke tab '+esc(t.label)+'</option>'; }).join('')+'</select>'
+      +'<label class="hc-taglbl">Tautan ke tab / bagian <small>pembaca tinggal klik untuk langsung ke sana</small></label><select name="tab" class="hc-tagsel">'+opsiTautan()+'</select><div class="hc-tagprev" hidden></div>'
+      +'<div class="hc-sysrow">'
       +'<label><input type="checkbox" name="notif" checked> Kirim juga ke lonceng notifikasi</label><label><input type="checkbox" name="keTim"> Tampilkan juga di 📣 /tim</label></div>'
       +'<div class="hc-sysrow"><button type="button" data-sysbatal>Batal</button><button type="submit" class="pri">Kirim pengumuman</button></div></form>';
   }
@@ -113,7 +125,7 @@
       if(pertama){ var lr=aku().lastRead||0; unread=msgs.filter(function(m){ return m.at>lr && m.by!==saya && !m.system; }).length; pertama=false; }
       else if(baru.length){
         ting();
-        baru.filter(function(m){ return m.system&&m.notif; }).forEach(function(m){ if(C.toast) C.toast('📣 '+(m.title||m.text).slice(0,90)); });
+        var sysBaru=baru.filter(function(m){ return m.system&&m.notif; }); if(sysBaru.length) toastSys(sysBaru[sysBaru.length-1]);
         if(open && !document.hidden) tandaiBaca(); else unread+=baru.filter(function(m){ return !(m.system&&m.notif); }).length;
       }
       badge(); gambar(true); gambarBell();
@@ -143,7 +155,7 @@
     document.body.appendChild(el);
     var btn=el.querySelector('.hc-btn'), panel=el.querySelector('.hc-panel'), ta=el.querySelector('.hc-form textarea'), err=el.querySelector('.hc-err'), listEl=el.querySelector('.hc-list'), sysWrap=el.querySelector('.hc-sys-wrap');
     function setOpen(v){ open=v; panel.hidden=!v; btn.setAttribute('aria-expanded',String(v)); clearInterval(tick);
-      if(v){ el.querySelector('.hc-sysbtn').hidden=!puncak(); gambar(); tandaiBaca(); ambil();
+      if(v){ el.querySelector('.hc-sysbtn:not(.hc-pengbtn)').hidden=!puncak(); gambar(); tandaiBaca(); ambil();
         tick=setInterval(function(){ if(editing||msgs.some(function(m){ return m.by===saya&&Date.now()-m.at<EDIT+1500; })) gambar(true); else if(!peopleOpen) el.querySelector('.hc-people-wrap').innerHTML=daftarOrang(); },1000);
         setTimeout(function(){ ta.focus(); },0); }
       jadwal(); }
@@ -159,8 +171,9 @@
     ta.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); kirim(); } });
     ta.addEventListener('input',function(){ ta.style.height='auto'; ta.style.height=Math.min(120,ta.scrollHeight+2)+'px'; });
     // pesan System (Master/GM)
-    el.querySelector('.hc-sysbtn').onclick=function(){ sysForm=!sysForm; sysWrap.innerHTML=sysForm?formSys():''; if(!sysForm) return;
+    el.querySelector('.hc-sysbtn:not(.hc-pengbtn)').onclick=function(){ sysForm=!sysForm; pengForm=false; sysWrap.innerHTML=sysForm?formSys():''; if(!sysForm) return;
       var f=sysWrap.querySelector('form'); f.querySelector('[data-sysbatal]').onclick=function(){ sysForm=false; sysWrap.innerHTML=''; };
+      var tp=f.querySelector('.hc-tagprev'); f.tab.onchange=function(){ var lab=f.tab.value&&tabLabel(f.tab.value); tp.hidden=!lab; tp.innerHTML=lab?'Pembaca akan melihat tombol <span class="hc-go">Buka '+esc(lab)+' →</span> di chat, lonceng, dan pemberitahuan.':''; };
       f.onsubmit=async function(e){ e.preventDefault(); var b=f.querySelector('.pri'); if(b.disabled) return; b.disabled=true; b.textContent='Mengirim…';
         try{ await C.O.chatKirim({ system:true, judul:f.judul.value, teks:f.teks.value, tab:f.tab.value, notif:f.notif.checked, keTim:f.keTim.checked }); sysForm=false; sysWrap.innerHTML=''; await ambil(); tandaiBaca(); if(C.toast) C.toast('Pengumuman System terkirim.'); }
         catch(x){ b.disabled=false; b.textContent='Kirim pengumuman'; err.textContent=(x&&x.message)||'Pengumuman belum terkirim.'; } };

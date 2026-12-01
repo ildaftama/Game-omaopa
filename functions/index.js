@@ -1310,7 +1310,7 @@ exports.chatKirim = onCall(async (req) => {
   const teks = String(d.teks || '').trim().slice(0, 2000); if (!teks) throw new HttpsError('invalid-argument', 'Pesan kosong.');
   const system = !!d.system;
   if (system && p.peran !== 'master' && p.peran !== 'gm') throw new HttpsError('permission-denied', 'Hanya Master/GM yang bisa mengirim sebagai System.');
-  const tab = system && /^[a-z]{3,20}$/.test(d.tab || '') ? d.tab : '';
+  const tab = system && /^[a-z]{3,20}(:[a-z]{2,20})?$/.test(d.tab || '') ? d.tab : '';   // tab atau tab:bagian (mis. payroll:sebaran)
   const judul = system ? String(d.judul || '').trim().slice(0, 120) : '';
   const ref = await db.collection('hrdChat').add({ by: p.uid, name: system ? 'System' : p.namaTampil, pengirimAsli: p.namaTampil, peran: p.nama, text: teks, title: judul, system, tab, notif: system && d.notif !== false, keTim: system && !!d.keTim, at: admin.firestore.Timestamp.now() });
   // pengumuman System yang juga ditujukan ke semua karyawan → tampil di tombol 📣 Pengumuman di /tim

@@ -112,3 +112,17 @@
 .hc-prow2{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f3ead6}
 .hc-prow2 b{display:block;font-size:12.5px}.hc-prow2 span{font-size:11px;color:#8a7a5a}
 .hc-prow2 button{border:0;background:none;color:#b3402f;font:600 12px var(--font,inherit);cursor:pointer}
+
+/* ---- tautan tab/bagian di pengumuman System ---- */
+.hc-taglbl{display:block;margin:8px 0 4px;font-size:12px;font-weight:600;color:var(--ink-2,#334)}
+.hc-taglbl small{font-weight:500;color:var(--sub,#667)}
+.hc-tagsel{width:100%;min-height:36px;font-size:13px}
+.hc-tagprev{margin:6px 0 2px;font-size:12px;color:var(--sub,#667);line-height:1.6}
+.hc-tagprev .hc-go{pointer-events:none}
+.hc-toast{position:fixed;right:20px;bottom:92px;z-index:1200;display:flex;gap:10px;align-items:flex-start;width:min(360px,calc(100vw - 32px));padding:12px 14px;border-radius:14px;background:#fff;border:1px solid #e3e8ef;box-shadow:0 18px 40px -18px rgba(15,23,42,.45);animation:hcToastIn .25s ease}
+.hc-toast small{display:block;font-size:11px;color:#93580c;font-weight:700}
+.hc-toast b{display:block;margin-top:2px;font-size:13.5px;color:#14213d}
+.hc-toast p{margin:3px 0 0;font-size:12.5px;line-height:1.45;color:#4a5568}
+.hc-toast .hc-go{margin-top:8px}
+.hc-toast-x{border:0;background:none;color:#8a94a6;font-size:14px;cursor:pointer;padding:2px}
+@keyframes hcToastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

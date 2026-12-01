@@ -866,3 +866,6 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .tb-n{flex-shrink:0;display:grid;place-items:center;min-width:30px;height:30px;padding:0 8px;border-radius:999px;background:var(--bad,#c0392b);color:#fff;font-weight:800;font-size:13px}
 .tb-row b{display:block;font-size:13.5px;color:var(--ink)}.tb-row small{display:block;font-size:12px;color:var(--sub);line-height:1.4}
 @media (max-width:640px){.tb-row{flex-wrap:wrap}.tb-row .btn{width:100%}.tb-h small{display:none}}
+/* bagian yang dituju dari tautan pengumuman */
+.disorot{animation:sorotKedip 2.4s ease}
+@keyframes sorotKedip{0%,100%{box-shadow:0 0 0 0 rgba(47,93,146,0)}15%,60%{box-shadow:0 0 0 4px rgba(47,93,146,.35)}}
