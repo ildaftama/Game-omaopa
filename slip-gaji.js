@@ -25,7 +25,10 @@
     if(s.bonus) r.push({ nama:'Bonus', jenis:'pendapatan', nilai:s.bonus }); (s.komponenTambahan||[]).forEach(function(k){ r.push({ nama:k.nama, jenis:'pendapatan', nilai:k.nominal }); });
     if(s.potonganAbsen) r.push({ nama:'Potongan tidak hadir', jenis:'potongan', nilai:s.potonganAbsen }); (s.komponenPotongan||[]).forEach(function(k){ r.push({ nama:k.nama, jenis:'potongan', nilai:k.nominal }); });
     return r.filter(function(x){ return Number(x.nilai); }); }
-  function html(s, o){
+  function gayaWarna(w){ w=w||(window.HrisTema&&window.HrisTema.slip)||{}; var v=[];
+    [['kop','--sg-kop'],['aksen','--sg-aksen'],['plus','--sg-plus'],['min','--sg-min'],['net','--sg-net'],['draft','--sg-draft']].forEach(function(x){ if(/^#[0-9a-f]{6}$/i.test(w[x[0]]||'')) v.push(x[1]+':'+w[x[0]]); });
+    if(Number(w.logo)) v.push('--sg-logo:'+Math.round(Number(w.logo))+'px'); return v.join(';'); }
+  function html(s, o, warna){
     s=s||{}; o=o||{}; var R=rincianDari(s), P=R.filter(function(x){ return x.jenis!=='potongan'; }), Q=R.filter(function(x){ return x.jenis==='potongan'; });
     var tP=s.totalKotor!=null?s.totalKotor:P.reduce(function(a,x){ return a+(+x.nilai||0); },0), tQ=s.totalPotongan!=null?s.totalPotongan:Q.reduce(function(a,x){ return a+(+x.nilai||0); },0);
     var net=s.totalGaji!=null?s.totalGaji:(s.bersih!=null?s.bersih:tP-tQ), kh=s.kehadiran||{};
@@ -38,7 +41,7 @@
     var baris=function(x,i){ return '<tr><td class="sg-no">'+(i+1)+'</td><td>'+esc(x.nama)+'</td><td class="sg-rp">'+rp(x.nilai)+'</td></tr>'; };
     var tabel=function(judul, l, total, cls){ return '<div class="sg-kol '+cls+'"><div class="sg-kol-h">'+judul+'</div><table><tbody>'+(l.length?l.map(baris).join(''):'<tr><td class="sg-kosong" colspan="3">Tidak ada</td></tr>')+'</tbody></table><div class="sg-tot"><span>Total '+judul.toLowerCase()+'</span><b>'+rp(total)+'</b></div></div>'; };
     var dibuat=new Date();
-    return '<article class="slip-gaji'+(s.status&&s.status!=='final'?' sg-draft':'')+'">'
+    return '<article class="slip-gaji'+(s.status&&s.status!=='final'?' sg-draft':'')+'" style="'+gayaWarna(warna)+'">'
       +'<header class="sg-head"><img class="sg-logo" src="'+PERUSAHAAN.logo+'" alt="Oma Opa"><div class="sg-co"><b>'+PERUSAHAAN.nama+'</b><span>'+PERUSAHAAN.merek+'</span><small>'+PERUSAHAAN.alamat+'</small></div>'
         +'<div class="sg-judul"><small>Slip gaji</small><b>'+esc(periodeLabel(s.periode))+'</b>'+(s.dari&&s.sampai?'<span>Kehadiran '+esc(tgl(s.dari))+' – '+esc(tgl(s.sampai))+'</span>':'')+'</div></header>'
       +(s.status&&s.status!=='final'?'<div class="sg-pita">Draft · belum difinalisasi HRD</div>':'')
@@ -52,12 +55,12 @@
       +'</article>';
   }
   // jendela cetak: pengguna bisa memilih "Simpan sebagai PDF"
-  function cetak(s, o){
+  function cetak(s, o, warna){
     var w=window.open('', '_blank'); if(!w){ alert('Izinkan pop-up untuk mencetak slip.'); return; }
     var dasar=location.origin+'/';
     w.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Slip gaji '+esc(periodeLabel(s.periode))+' · '+esc(o&&o.nama||'')+'</title><base href="'+dasar+'">'
-      +'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="slip-gaji.css?v=7"></head>'
-      +'<body class="sg-cetak">'+html(s,o)+'<div class="sg-cetak-aksi"><button onclick="window.print()">Cetak / simpan PDF</button></div><script>window.onload=function(){ setTimeout(function(){ window.print(); },500); };<\/script></body></html>');
+      +'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="slip-gaji.css?v=8"></head>'
+      +'<body class="sg-cetak">'+html(s,o,warna)+'<div class="sg-cetak-aksi"><button onclick="window.print()">Cetak / simpan PDF</button></div><script>window.onload=function(){ setTimeout(function(){ window.print(); },500); };<\/script></body></html>');
     w.document.close();
   }
   window.SlipGaji={ html:html, cetak:cetak, rp:rp, terbilang:terbilang, periodeLabel:periodeLabel, PERUSAHAAN:PERUSAHAAN };

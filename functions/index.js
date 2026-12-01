@@ -1839,6 +1839,19 @@ async function pastikanPayroll(req) {
   return p.uid;
 }
 // slip gaji satu karyawan untuk tab Karyawan (owner 1 Des 2026) — hanya peran payroll (aturan sama dengan tab Payroll)
+// tampilan web (tema warna /hrd & /tim) dan warna slip gaji (owner 1 Des 2026)
+const TEMA_WEB = ['navy', 'cokelat', 'hijau', 'teal', 'marun', 'ungu', 'grafit'];
+const KUNCI_SLIP = ['kop', 'aksen', 'plus', 'min', 'net', 'draft'];
+exports.tampilanAmbil = onCall(async (req) => { butuhLogin(req); const s = await db.doc('settings/tampilan').get(); const v = s.exists ? s.data() : {}; return { tema: v.tema || 'navy', slip: v.slip || null }; });
+exports.simpanTampilan = onCall(async (req) => {
+  const p = await peranPengguna(req); if (!p.izin.pengaturan) throw new HttpsError('permission-denied', 'Peranmu (' + p.nama + ') tidak bisa mengubah tampilan.');
+  const d = req.data || {}, out = { diubahOleh: p.uid, updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+  if (d.tema != null) { if (!TEMA_WEB.includes(d.tema)) throw new HttpsError('invalid-argument', 'Tema tidak dikenal.'); out.tema = d.tema; }
+  if (d.slip != null) { const w = {}; KUNCI_SLIP.forEach((k) => { if (/^#[0-9a-f]{6}$/i.test(String(d.slip[k] || ''))) w[k] = String(d.slip[k]).toLowerCase(); });
+    const lg = Math.round(Number(d.slip.logo)); if (lg >= 60 && lg <= 140) w.logo = lg; out.slip = w; }
+  await db.doc('settings/tampilan').set(out, { merge: true });
+  denyut('tampilan'); return { ok: true };
+});
 exports.slipKaryawan = onCall(async (req) => {
   await pastikanPayroll(req);
   const uid = String((req.data || {}).uid || ''); if (!/^[\w-]{3,80}$/.test(uid)) throw new HttpsError('invalid-argument', 'Karyawan tidak valid.');
@@ -2123,7 +2136,7 @@ exports.payrollInputSimpan = onCall(async (req) => {
 
 // ================================================================ DENYUT (pembaruan otomatis tanpa refresh)
 // Tiap perubahan penting menaikkan settings/denyut.<topik>; /tim & /hrd mendengarkan dokumen ini dan memuat ulang tab yang relevan.
-const TOPIK_DENYUT = ['izin', 'izinAturan', 'cuti', 'cutiAturan', 'lembur', 'jadwal', 'absen', 'payroll', 'karyawan', 'peran', 'dataDiri'];
+const TOPIK_DENYUT = ['izin', 'izinAturan', 'cuti', 'cutiAturan', 'lembur', 'jadwal', 'absen', 'payroll', 'karyawan', 'peran', 'dataDiri', 'tampilan'];
 function denyut(...topik) {
   const d = { pada: admin.firestore.FieldValue.serverTimestamp() }, t = Date.now(); topik.filter((x) => TOPIK_DENYUT.includes(x)).forEach((x) => { d[x] = t; });
   return db.doc('settings/denyut').set(d, { merge: true }).catch((e) => console.error('denyut', e.message));

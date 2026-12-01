@@ -7,10 +7,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="hris-theme.css?v=22">
+<link rel="stylesheet" href="hris-theme.css?v=23">
+<script src="hris-tema.js?v=1"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=8">
-<link rel="stylesheet" href="hrd-layout.css?v=55">
-<link rel="stylesheet" href="slip-gaji.css?v=7">
+<link rel="stylesheet" href="hrd-layout.css?v=56">
+<link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -27,9 +28,9 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=69"></script>
+<script type="module" src="core-hrd.js?v=70"></script>
 <script src="hris-loader.js?v=1"></script>
-<script src="slip-gaji.js?v=3"></script>
+<script src="slip-gaji.js?v=4"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=8"></script>
 <script src="hris-versi.js?v=1" defer></script>
@@ -245,6 +246,7 @@
     if(mode==='hrd' && isMst){ try{ var pm=await O.peranSaya(); if(pm&&pm.peran){ state.peranId=pm.peran; state.peranNama=pm.nama; state.peranUrut=0; } }catch(e){} }
     if(mode==='hrd' && !isMst){ var ps=await O.peranSaya(); if(ps&&ps.izin){ state.izin=ps.izin; state.peranNama=ps.nama; state.peranId=ps.peran; state.peranUrut=ps.urut==null?6:ps.urut; } else state.izin={ aksesHrd:true, lihatKaryawan:true, ubahKaryawan:true, buatAkun:true, verifikasiWajah:true, lihatAbsensi:true, setujuiCuti:true, catatDisiplin:true, kelolaPayroll:true, pengaturan:true }; }
     if(mode==='hrd' && O.muatAturanDataDiri){ try{ await O.muatAturanDataDiri(); }catch(e){} }
+    if(mode==='hrd' && window.HrisTema) HrisTema.sinkron(O);
     if(mode==='hrd'){ showTopbar(true); document.getElementById('roleBadge').textContent=isMst?(state.peranId==='gm'?'GM':'MASTER'):String(state.peranNama||'HRD').toUpperCase(); var h=(location.hash||'').slice(1); if(TABS.some(function(t){return t.id===h;})) state.tab=h; renderHRDApp();
       if(window.HrdChat) HrdChat.start({ O:O, toast:toast, tabs:TABS.filter(function(t){ return tabTerlihat(t); }), tautan:daftarTautan(), goTab:function(id){ bukaTautan(id); } }); return; }
     if(mode==='ko'){ showTopbar(true); document.getElementById('roleBadge').textContent='KEPALA OUTLET'; renderOutletApp(scope); return; }
@@ -390,7 +392,7 @@
       segarkanTab(jenis);
     });
     // denyut server (izin, jadwal, aturan, dll.): tab yang sedang dibuka ikut diperbarui
-    if(O.pantauDenyut) O.pantauDenyut(function(topik){ topik.forEach(function(tp){ if(tp==='izin'){ izinHitungUlang(); } segarkanTab('d:'+tp); }); });
+    if(O.pantauDenyut) O.pantauDenyut(function(topik){ if(topik.indexOf('tampilan')>=0 && window.HrisTema) HrisTema.sinkron(O); topik.forEach(function(tp){ if(tp==='izin'){ izinHitungUlang(); } segarkanTab('d:'+tp); }); });
   }
   var izinHitungTimer=null;
   function izinHitungUlang(){ clearTimeout(izinHitungTimer); izinHitungTimer=setTimeout(async function(){ if(!boleh('setujuiCuti')) return; try{ var r=await O.izinHRD({}); var n=r.items.filter(function(x){ return x.status==='pending' || (x.status==='approved'&&!x.validatedByHRD); }).length; setCount('izinkar', n); }catch(e){} },400); }
@@ -2598,7 +2600,7 @@
       +(state.isMaster&&state.peranId!=='gm'?disc('akungm','users','Pisahkan akun Master & GM','Master masuk dengan nomor HP, GM masuk dengan ID sendiri'):'');
     if(!boleh('pengaturan')){ body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml+'</div><div></div></div>';
       body.querySelectorAll('details.disc').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open && !dt.dataset.loaded){ dt.dataset.loaded='1'; var fn=DISC_LOADERS[dt.getAttribute('data-disc')]; if(fn) fn(document.getElementById('d-'+dt.getAttribute('data-disc'))); } }); }); return; }
-    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading','Sub-divisi yang memakai grading, level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+disc('izinj','clock','Jenis izin','Sakit, pulang lebih awal, datang terlambat, darurat, lainnya: batas, dokumen, dan persetujuan')+disc('slipfmt','wallet','Format slip gaji','Tampilan slip yang dilihat karyawan di /tim: identitas, kehadiran, penerimaan, potongan, terbilang')+disc('ddwajib','user','Data diri wajib','Kolom data diri yang harus diisi karyawan sebelum bisa absen, termasuk alamat domisili')+(bolehPayroll()?disc('payroll','wallet','Payroll','Komponen pendapatan & potongan, tarif, prorata, dan sumber sheet payroll'):'')+'</div>'
+    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading','Sub-divisi yang memakai grading, level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+disc('izinj','clock','Jenis izin','Sakit, pulang lebih awal, datang terlambat, darurat, lainnya: batas, dokumen, dan persetujuan')+disc('tema','gear','Tema warna web','Warna dasar halaman HRD dan /tim untuk semua akun')+disc('slipfmt','wallet','Format slip gaji','Tampilan slip yang dilihat karyawan di /tim: identitas, kehadiran, penerimaan, potongan, terbilang')+disc('ddwajib','user','Data diri wajib','Kolom data diri yang harus diisi karyawan sebelum bisa absen, termasuk alamat domisili')+(bolehPayroll()?disc('payroll','wallet','Payroll','Komponen pendapatan & potongan, tarif, prorata, dan sumber sheet payroll'):'')+'</div>'
       +'<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml
       +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('datadiri','file','Data diri dari sheet database','Isi tanggal lahir, NIK, HP, alamat, email yang masih kosong')
       +'<div class="label-caps group-title">Jadwal kerja</div>'+disc('jadwal','cal','Sumber jadwal','Sheet jadwal tiap tim dan jam kerja Office')
@@ -2730,17 +2732,52 @@
       catch(e){ msg.textContent=errMsg(e); b.disabled=false; b.textContent='Pisahkan akun'; } };
   };
   // ---------- Pengaturan › Format slip gaji (contoh, bukan data karyawan asli) ----------
-  DISC_LOADERS.slipfmt=function(box){
-    var contoh={ periode:'2026-11', dari:'2026-10-21', sampai:'2026-11-20', status:'final', kehadiran:{ masuk:22, cuti:1, terlambat:2, lemburJam:3.5 },
+  function contohSlip(){
+    var c={ periode:'2026-11', dari:'2026-10-21', sampai:'2026-11-20', status:'final', kehadiran:{ masuk:22, cuti:1, terlambat:2, lemburJam:3.5 },
       rincian:[{ nama:'Gaji pokok', jenis:'pendapatan', nilai:3200000 },{ nama:'Tunjangan jabatan', jenis:'pendapatan', nilai:400000 },{ nama:'Uang makan', jenis:'pendapatan', nilai:330000 },{ nama:'Uang transport', jenis:'pendapatan', nilai:220000 },{ nama:'Lembur', jenis:'pendapatan', nilai:95000 },{ nama:'BPJS Ketenagakerjaan (dibayar perusahaan)', jenis:'pendapatan', nilai:36720 },
         { nama:'Denda keterlambatan', jenis:'potongan', nilai:40000 },{ nama:'BPJS Ketenagakerjaan', jenis:'potongan', nilai:36720 },{ nama:'JHT (dari gaji karyawan)', jenis:'potongan', nilai:64000 }] };
-    contoh.totalKotor=contoh.rincian.filter(function(r){ return r.jenis==='pendapatan'; }).reduce(function(a,r){ return a+r.nilai; },0);
-    contoh.totalPotongan=contoh.rincian.filter(function(r){ return r.jenis==='potongan'; }).reduce(function(a,r){ return a+r.nilai; },0);
-    contoh.totalGaji=contoh.totalKotor-contoh.totalPotongan;
-    var orang={ nama:'Contoh Karyawan', nip:'0000000000', jabatan:'Cashier', divisi:'Outlet & BD · Cashier Jogja', lokasi:'Jakal', status:'Karyawan kontrak' };
-    box.innerHTML='<p class="hint" style="margin:0 0 12px">Ini contoh tampilan slip yang dilihat karyawan di <b>/tim › Slip gaji</b> (angka di bawah hanya contoh). Komponen mengikuti payroll tiap orang; karyawan bisa mencetak atau menyimpannya sebagai PDF. Untuk melihat slip orang tertentu: <b>Payroll › Slip gaji › pilih nama › Lihat slip karyawan</b>.</p>'
-      +'<div class="sg-wrap">'+(window.SlipGaji?SlipGaji.html(contoh, orang):'')+'</div><div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn sm" id="sgContohCetak">'+ico('file')+'Coba cetak contoh</button></div>';
-    box.querySelector('#sgContohCetak').onclick=function(){ SlipGaji.cetak(contoh, orang); };
+    c.totalKotor=c.rincian.filter(function(r){ return r.jenis==='pendapatan'; }).reduce(function(a,r){ return a+r.nilai; },0);
+    c.totalPotongan=c.rincian.filter(function(r){ return r.jenis==='potongan'; }).reduce(function(a,r){ return a+r.nilai; },0);
+    c.totalGaji=c.totalKotor-c.totalPotongan; return c; }
+  // ---------- Pengaturan › Format slip gaji: warna & ukuran logo, pratinjau langsung (contoh, bukan data asli) ----------
+  DISC_LOADERS.slipfmt=function(box){
+    var contoh=contohSlip(), orang={ nama:'Contoh Karyawan', nip:'0000000000', jabatan:'Cashier', divisi:'Outlet & BD · Cashier Jogja', lokasi:'Jakal', status:'Karyawan kontrak' };
+    var T=window.HrisTema||{}, w=Object.assign({}, T.slip||T.SLIP_BAWAAN||{}), awal=JSON.stringify(w), bisa=boleh('pengaturan');
+    var KOLOM=[['kop','Kop & inisial'],['aksen','Aksen (merek & label)'],['plus','Kolom penerimaan'],['min','Kolom potongan'],['net','Gaji diterima'],['draft','Pita draft & catatan']];
+    box.innerHTML='<p class="hint" style="margin:0 0 12px">Warna di sini berlaku untuk <b>semua slip semua karyawan</b> (di /tim, Payroll, tab Karyawan, dan hasil cetak). Angka di pratinjau hanya contoh.</p>'
+      +'<div class="sgf"><div class="sgf-atur">'
+        +'<div class="label-caps" style="margin:0 0 8px">Paduan siap pakai</div><div class="sgf-paduan">'+Object.keys(T.SLIP_PADUAN||{}).map(function(id){ var p=T.SLIP_PADUAN[id]; return '<button type="button" data-paduan="'+id+'" title="'+esc(p.nama)+'"><span style="background:'+p.kop+'"></span><span style="background:'+p.aksen+'"></span><span style="background:'+p.min+'"></span><small>'+esc(p.nama)+'</small></button>'; }).join('')+'</div>'
+        +'<div class="label-caps" style="margin:16px 0 8px">Atur sendiri</div><div class="sgf-warna">'+KOLOM.map(function(k){ return '<label><input type="color" data-w="'+k[0]+'" value="'+esc(w[k[0]])+'"'+(bisa?'':' disabled')+'><span>'+k[1]+'<small data-kode="'+k[0]+'">'+esc(String(w[k[0]]).toUpperCase())+'</small></span></label>'; }).join('')+'</div>'
+        +'<label class="sgf-logo">Ukuran logo <b id="sgfLogoN">'+w.logo+' px</b><input type="range" min="64" max="132" step="4" id="sgfLogo" value="'+w.logo+'"'+(bisa?'':' disabled')+'></label>'
+        +(bisa?'<div class="sgf-aksi"><button class="btn sm quiet" id="sgfBawaan">Kembalikan bawaan</button><span class="spacer"></span><button class="btn sm" id="sgfCetak">'+ico('file')+'Coba cetak</button><button class="btn sm primary" id="sgfSimpan">Simpan</button></div>':'<p class="hint">Peranmu hanya bisa melihat pengaturan ini.</p>')
+      +'</div><div class="sgf-pratinjau sg-wrap" id="sgfPrev"></div></div>';
+    function gambar(){ box.querySelector('#sgfPrev').innerHTML=SlipGaji.html(contoh, orang, w);
+      box.querySelectorAll('[data-w]').forEach(function(x){ x.value=w[x.getAttribute('data-w')]; }); box.querySelectorAll('[data-kode]').forEach(function(x){ x.textContent=String(w[x.getAttribute('data-kode')]).toUpperCase(); });
+      box.querySelector('#sgfLogo').value=w.logo; box.querySelector('#sgfLogoN').textContent=w.logo+' px'; }
+    box.querySelectorAll('[data-w]').forEach(function(x){ x.oninput=function(){ w[x.getAttribute('data-w')]=x.value; gambar(); }; });
+    box.querySelector('#sgfLogo').oninput=function(){ w.logo=+this.value; gambar(); };
+    box.querySelectorAll('[data-paduan]').forEach(function(b){ b.onclick=function(){ if(!bisa) return; var p=T.SLIP_PADUAN[b.getAttribute('data-paduan')]; ['kop','aksen','plus','min','net','draft'].forEach(function(k){ w[k]=p[k]; }); gambar(); }; });
+    gambar();
+    if(!bisa) return;
+    box.querySelector('#sgfBawaan').onclick=function(){ w=Object.assign({}, T.SLIP_BAWAAN); gambar(); };
+    box.querySelector('#sgfCetak').onclick=function(){ SlipGaji.cetak(contoh, orang, w); };
+    box.querySelector('#sgfSimpan').onclick=async function(){ if(busy) return; busy=true; this.disabled=true; this.textContent='Menyimpan…';
+      try{ await O.simpanTampilan({ slip:w }); if(T.pasangSlip) T.pasangSlip(w); try{ var c=JSON.parse(localStorage.getItem('hrisTampilan')||'{}'); c.slip=w; localStorage.setItem('hrisTampilan',JSON.stringify(c)); }catch(e){} toast('Warna slip disimpan. Berlaku untuk semua slip.'); }
+      catch(e){ toast(errMsg(e),true); } busy=false; this.disabled=false; this.textContent='Simpan'; };
+  };
+  // ---------- Pengaturan › Tema warna web (/hrd & /tim) ----------
+  DISC_LOADERS.tema=function(box){
+    var T=window.HrisTema||{ TEMA:{} }, awal=T.aktif||'navy', pilih=awal, bisa=boleh('pengaturan');
+    box.innerHTML='<p class="hint" style="margin:0 0 12px">Warna dasar halaman HRD dan /tim untuk semua akun. Ketuk tema untuk mencoba langsung di layar ini; tekan <b>Simpan</b> supaya berlaku untuk semua orang. Warna status (hijau = baik, merah = masalah) tidak berubah supaya tetap mudah dibaca.</p>'
+      +'<div class="tema-grid">'+Object.keys(T.TEMA).map(function(id){ var t=T.TEMA[id]; return '<button type="button" class="tema-kartu" data-tema="'+id+'"><span class="tema-cth"><i style="background:'+t.navy+'"></i><i style="background:'+t.accent+'"></i><i style="background:'+t.accent2+'"></i><i style="background:'+t.soft+'"></i></span><b>'+esc(t.nama)+'</b><span class="tema-mini" style="--tn:'+t.navy+';--ta:'+t.accent+';--ts:'+t.soft+'"><em></em><u></u><u></u></span></button>'; }).join('')+'</div>'
+      +(bisa?'<div class="sgf-aksi" style="margin-top:12px"><button class="btn sm quiet" id="temaBatal">Kembalikan</button><span class="spacer"></span><button class="btn sm primary" id="temaSimpan">Simpan tema</button></div>':'<p class="hint">Peranmu hanya bisa melihat pengaturan ini.</p>');
+    function tandai(){ box.querySelectorAll('[data-tema]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tema')===pilih); }); }
+    box.querySelectorAll('[data-tema]').forEach(function(b){ b.onclick=function(){ if(!bisa) return; pilih=b.getAttribute('data-tema'); T.terapkan(pilih); tandai(); }; });
+    tandai(); if(!bisa) return;
+    box.querySelector('#temaBatal').onclick=function(){ pilih=awal; T.terapkan(awal); tandai(); };
+    box.querySelector('#temaSimpan').onclick=async function(){ if(busy) return; busy=true; this.disabled=true; this.textContent='Menyimpan…';
+      try{ await O.simpanTampilan({ tema:pilih }); awal=pilih; try{ var c=JSON.parse(localStorage.getItem('hrisTampilan')||'{}'); c.tema=pilih; localStorage.setItem('hrisTampilan',JSON.stringify(c)); }catch(e){} toast('Tema '+T.TEMA[pilih].nama+' disimpan untuk semua akun.'); }
+      catch(e){ toast(errMsg(e),true); } busy=false; this.disabled=false; this.textContent='Simpan tema'; };
   };
   // ---------- Pengaturan › Data diri wajib (owner 1 Des 2026) ----------
   DISC_LOADERS.ddwajib=async function(box){
