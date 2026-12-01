@@ -1271,3 +1271,8 @@ input,select,textarea{transition:border-color .2s,box-shadow .2s}
 .fpl-pick label{display:flex;gap:8px;align-items:baseline}
 .fpl-pick label b{color:#172b42;min-width:92px}
 .fpl-pick small{color:#8592a0}
+/* Filter grafik tren omzet (2026-12-01) */
+.fd-scope-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.fd-scope{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#637483;margin:0}
+.fd-scope select{width:auto;min-width:190px;max-width:260px;height:34px;padding:0 30px 0 10px;border:1px solid #d6e0e7;border-radius:8px;background-color:#fff;font-size:13px;color:#193e55;font-weight:600}
+@media (max-width:700px){.pcs-chart-title{flex-wrap:wrap}.fd-scope-row{width:100%;justify-content:space-between}.fd-scope select{min-width:0;max-width:none;flex:1}.fd-scope{flex:1}}

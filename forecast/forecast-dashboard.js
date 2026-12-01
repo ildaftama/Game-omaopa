@@ -31,7 +31,8 @@ window.ForecastDashboard=(()=>{
  // ym pakai bulan 1-indeks ("2026-11"). Date.UTC sendiri 0-indeks, jadi Date.UTC(y,m,1) dengan
  // m apa adanya (1-indeks) sudah otomatis jatuh ke bulan BERIKUTNYA — jangan ditambah lagi.
  function addMonth(ym){const [y,m]=ym.split('-').map(Number);return new Date(Date.UTC(y,m,1)).toISOString().slice(0,7);}
- function outletIds(outletId,sales){return outletId==='__all__'?(sales?.outletIds||[]):sales?.outletIds?.includes(outletId)?[outletId]:[];}
+ // Owner 2026-12-01: grafik tren omzet bisa difilter per area -> id 'area:Area 1' = semua outlet area itu.
+ function outletIds(outletId,sales){if(String(outletId).startsWith('area:')){const a=outletId.slice(5);return (sales?.outletIds||[]).filter(id=>OUTLET_AREA[id]===a);}return outletId==='__all__'?(sales?.outletIds||[]):sales?.outletIds?.includes(outletId)?[outletId]:[];}
  // planner.prices() sengaja menolak memakai harga rata-rata observasi untuk tanggal SEBELUM
  // periode observasi itu sendiri (source.through<target) -- itu tepat untuk FORECAST (jangan
  // sampai "mengintip" harga yang belum terjadi), tapi SALAH untuk menghitung omzet REAL di
@@ -632,7 +633,8 @@ window.ForecastDashboard=(()=>{
   const organicSeries=aggregateOrganicSeries(list);
   const trendNow=weekTrend(organicSeries,planner);
   const trendDriver=trendNow?(trendNow.fromZero||trendNow.pct>0?productDriver(organicSeries,'up',planner):trendNow.pct<0?productDriver(organicSeries,'down',planner):null):null;
-  const trendOutletName=outletId==='__all__'?null:(window.OUTLET_INTELLIGENCE?.outlets?.[outletId]?.name||outletId);
+  const isArea=String(outletId).startsWith('area:'),isGroup=outletId==='__all__'||isArea;
+  const trendOutletName=outletId==='__all__'?null:isArea?outletId.slice(5):(window.OUTLET_INTELLIGENCE?.outlets?.[outletId]?.name||outletId);
   const trendContext=trendNow?windowContext(trendNow.recentDates,trendOutletName):'';
 
   // Pisahkan omzet pesanan dari omzet reguler. PESANAN_PRODUCTS = 4 SKU inti (Ogura/Malmil,
@@ -699,7 +701,7 @@ window.ForecastDashboard=(()=>{
    return frozen.get(date);
   }
   const isPast=date=>lastActual&&date<=lastActual;
-  const outletAdjust=outletId==='__all__'?null:makeOutletAdjust(outletId,planner);
+  const outletAdjust=isGroup?null:makeOutletAdjust(outletId,planner);
   // Tanggal lewat: faktor dihitung dengan data s.d. H-1 (ikut dibekukan seperti prediksinya).
   const adj=date=>outletAdjust&&lastActual?outletAdjust(date,isPast(date)?planner.shift(date,-1):lastActual):1;
   // Penyesuaian performa tim (lihat perfAdjust): tanggal lewat memakai data sebelum tanggal itu,
@@ -752,7 +754,7 @@ window.ForecastDashboard=(()=>{
    cloud.watch?.(planner.shift(today(),-56),planner.shift(today(),62));
    const byPlanDate=new Map();
    for(const r of cloud.records||[]){
-    if(r.outlet==='pabrik'||(outletId!=='__all__'&&r.outlet!==outletId))continue;
+    if(r.outlet==='pabrik'||(isArea?!list.includes(r.outlet):outletId!=='__all__'&&r.outlet!==outletId))continue;
     const prices=r.baseline.prices;let sum=0;
     for(let p=0;p<12;p++)if(r.baseline.active[p]&&Number.isFinite(prices[p]?.value))sum+=(r.baseline.regular[p]+r.baseline.orders[p])*prices[p].value;
     byPlanDate.set(r.date,(byPlanDate.get(r.date)||0)+sum);
@@ -837,6 +839,8 @@ window.ForecastDashboard=(()=>{
   return `<div class="pcs-chart fd-chart-wrap"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Grafik tren omzet real vs prediksi vs rencana tim">${svg}</svg><div class="fd-tooltip" hidden></div></div><div class="fd-legend">${legend}</div><div class="pcs-chart-readout" aria-live="polite">Arahkan atau sentuh titik untuk lihat nominal langsung di grafik. Klik label untuk sembunyikan/tampilkan.</div>`;
  }
  function change(e){
+  const sc=e.target.closest?.('[data-fd-scope]');
+  if(sc){trendScope=sc.value;const card=document.getElementById('fd-trend-card');if(card){card.innerHTML='<div class="pcs-chart-empty"><p>Menghitung grafik…</p></div>';setTimeout(()=>{card.innerHTML=trendCardInner(trendScopeBase,null);},20);}return false;}
   const cb=e.target.closest?.('[data-fd-toggle]');
   if(!cb)return false;
   const key=cb.dataset.fdToggle;
@@ -1421,11 +1425,32 @@ window.ForecastDashboard=(()=>{
    ${fold('mon','Monitoring rencana tim','rencana vs penjualan per tanggal, outlet & produk · performa bulanan',()=>__tm('monitor',()=>window.ForecastWorkspace?.monitorSection?.())||'<p class="workspace-note">Data monitoring belum tersedia.</p>')}
    ${show.trend&&outletId==='__all__'?fold('trend','Kondisi outlet','omzet, waste & lost sales naik/turun 3 hari terakhir',__tm('trendWatchCard',()=>trendWatchCard(trend.trendNow))):''}
    ${show.wasteLost?fold('wl','Waste & lost sales per outlet','bulan berjalan · outlet di atas batas',__tm('wasteLostCard',()=>wasteLostCard(outletId))):''}
-   <article class="workspace-card pcs-main-chart"><div class="pcs-chart-title"><h3>Tren omzet · ${monthName(trend.ym)} &amp; ${monthName(trend.ymNext)}</h3>${trendBadgeHtml(trend.trendNow)}</div><div id="fd-chart-slot">${trend.hasHistory?__tm('chart',()=>chart(trend)):'<div class="pcs-chart-empty"><p>Riwayat penjualan belum cukup untuk grafik.</p></div>'}</div>${__tm('monthSummaryHtml',()=>monthSummaryHtml(trend))}</article>
+   <article class="workspace-card pcs-main-chart" id="fd-trend-card">${__tm('trendCard',()=>trendCardInner(outletId,trend))}</article>
    ${show.weather?`<article class="workspace-card weather-card"><span class="micro-label">CUACA HARI INI &amp; BESOK</span>${weatherHtml}</article>`:''}
    ${show.events?`<div class="product-comparison"><article class="workspace-card"><span class="micro-label">KEGIATAN 7 HARI KE DEPAN</span>${__tm('eventsSoon',()=>eventsSoon(outletId))}</article></div>`:''}
    ${show.operations?__tm('operationalSummary',()=>operationalSummary(outletId)):''}
    ${outletDetailId?outletDetailHtml(outletDetailId):''}`;
+ }
+ // Filter grafik tren omzet (owner 2026-12-01): semua outlet / per area / per outlet. Bawaan mengikuti
+ // pilihan outlet di atas; pilihan di sini hanya mengubah grafik & ringkasan bulanannya.
+ let trendScope=null,trendScopeBase=null;
+ function trendScopeOf(outletId){if(trendScopeBase!==outletId){trendScopeBase=outletId;trendScope=outletId;}return trendScope;}
+ function trendScopeOptions(sel){
+  const nm=id=>window.OUTLET_INTELLIGENCE?.outlets?.[id]?.name||id,ids=new Set(window.PcsPanels.data().sales?.outletIds||[]);
+  const opt=(v,l)=>`<option value="${esc(v)}" ${sel===v?'selected':''}>${esc(l)}</option>`;
+  let h=opt('__all__','Semua outlet');
+  for(const a of ['Area 1','Area 2','Area 3']){const list=Object.keys(OUTLET_AREA).filter(id=>OUTLET_AREA[id]===a&&ids.has(id)).sort((x,y)=>nm(x).localeCompare(nm(y),'id'));if(!list.length)continue;
+   h+=`<optgroup label="${esc(a)}">${opt('area:'+a,'Semua '+a+' ('+list.length+' outlet)')}${list.map(id=>opt(id,nm(id))).join('')}</optgroup>`;}
+  if(sel&&sel!=='__all__'&&!sel.startsWith('area:')&&!OUTLET_AREA[sel])h+=opt(sel,nm(sel));
+  return h;
+ }
+ function trendCardInner(outletId,baseTrend){
+  const months2=m=>months[Number(m.slice(5,7))-1]+' '+m.slice(0,4);
+  const scope=trendScopeOf(outletId),trend=scope===outletId&&baseTrend?baseTrend:revenueTrend(scope);
+  const sel=`<label class="fd-scope"><span>Lihat</span><select data-fd-scope aria-label="Filter grafik omzet">${trendScopeOptions(scope)}</select></label>`;
+  if(!trend)return `<div class="pcs-chart-title"><h3>Tren omzet</h3>${sel}</div><div class="pcs-chart-empty"><p>Data outlet ini belum tersedia.</p></div>`;
+  lastTrend=trend;
+  return `<div class="pcs-chart-title"><h3>Tren omzet · ${months2(trend.ym)} &amp; ${months2(trend.ymNext)}</h3><div class="fd-scope-row">${sel}${trendBadgeHtml(trend.trendNow)}</div></div><div id="fd-chart-slot">${trend.hasHistory?chart(trend):'<div class="pcs-chart-empty"><p>Riwayat penjualan belum cukup untuk grafik.</p></div>'}</div>${monthSummaryHtml(trend)}`;
  }
  function click(e){
   const fo=e.target.closest('[data-fold-open]');if(fo){foldOpen.add(fo.dataset.foldOpen);pendingFold=fo.dataset.foldOpen;}
