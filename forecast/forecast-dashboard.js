@@ -840,7 +840,7 @@ window.ForecastDashboard=(()=>{
  }
  function change(e){
   const sc=e.target.closest?.('[data-fd-scope]');
-  if(sc){trendScope=sc.value;const card=document.getElementById('fd-trend-card');if(card){card.innerHTML='<div class="pcs-chart-empty"><p>Menghitung grafik…</p></div>';setTimeout(()=>{card.innerHTML=trendCardInner(trendScopeBase,null);},20);}return false;}
+  if(sc){setTrendScope(sc.value);return false;}
   const cb=e.target.closest?.('[data-fd-toggle]');
   if(!cb)return false;
   const key=cb.dataset.fdToggle;
@@ -1444,15 +1444,27 @@ window.ForecastDashboard=(()=>{
   if(sel&&sel!=='__all__'&&!sel.startsWith('area:')&&!OUTLET_AREA[sel])h+=opt(sel,nm(sel));
   return h;
  }
+ // Ganti filter tanpa render ulang halaman; posisi gulir dijaga (filter juga ada di bawah grafik).
+ function setTrendScope(v){
+  trendScope=v;const card=document.getElementById('fd-trend-card');if(!card)return;
+  const y=window.scrollY;card.style.minHeight=card.offsetHeight+'px';card.classList.add('fd-busy');
+  setTimeout(()=>{card.innerHTML=trendCardInner(trendScopeBase,null);card.classList.remove('fd-busy');card.style.minHeight='';window.scrollTo({top:y});},20);
+ }
+ function trendScopeChips(scope){
+  const area=scope.startsWith('area:')?scope.slice(5):OUTLET_AREA[scope]||null;
+  const chip=(v,l,on)=>`<button type="button" class="fd-scope-chip ${on?'on':''}" data-fd-scope-btn="${esc(v)}">${esc(l)}</button>`;
+  return `<div class="fd-scope-bar"><span>Lihat grafik</span>${chip('__all__','Semua outlet',scope==='__all__')}${['Area 1','Area 2','Area 3'].map(a=>chip('area:'+a,a,area===a&&scope==='area:'+a)).join('')}<select data-fd-scope aria-label="Pilih outlet untuk grafik omzet">${trendScopeOptions(scope)}</select></div>`;
+ }
  function trendCardInner(outletId,baseTrend){
   const months2=m=>months[Number(m.slice(5,7))-1]+' '+m.slice(0,4);
   const scope=trendScopeOf(outletId),trend=scope===outletId&&baseTrend?baseTrend:revenueTrend(scope);
   const sel=`<label class="fd-scope"><span>Lihat</span><select data-fd-scope aria-label="Filter grafik omzet">${trendScopeOptions(scope)}</select></label>`;
   if(!trend)return `<div class="pcs-chart-title"><h3>Tren omzet</h3>${sel}</div><div class="pcs-chart-empty"><p>Data outlet ini belum tersedia.</p></div>`;
   lastTrend=trend;
-  return `<div class="pcs-chart-title"><h3>Tren omzet · ${months2(trend.ym)} &amp; ${months2(trend.ymNext)}</h3><div class="fd-scope-row">${sel}${trendBadgeHtml(trend.trendNow)}</div></div><div id="fd-chart-slot">${trend.hasHistory?chart(trend):'<div class="pcs-chart-empty"><p>Riwayat penjualan belum cukup untuk grafik.</p></div>'}</div>${monthSummaryHtml(trend)}`;
+  return `<div class="pcs-chart-title"><h3>Tren omzet · ${months2(trend.ym)} &amp; ${months2(trend.ymNext)}</h3><div class="fd-scope-row">${sel}${trendBadgeHtml(trend.trendNow)}</div></div><div id="fd-chart-slot">${trend.hasHistory?chart(trend):'<div class="pcs-chart-empty"><p>Riwayat penjualan belum cukup untuk grafik.</p></div>'}</div>${trendScopeChips(scope)}${monthSummaryHtml(trend)}`;
  }
  function click(e){
+  const sb=e.target.closest('[data-fd-scope-btn]');if(sb){setTrendScope(sb.dataset.fdScopeBtn);return false;}
   const fo=e.target.closest('[data-fold-open]');if(fo){foldOpen.add(fo.dataset.foldOpen);pendingFold=fo.dataset.foldOpen;}
   const open=e.target.closest('[data-outlet-detail]');
   if(open){outletDetailId=open.dataset.outletDetail;return true;}

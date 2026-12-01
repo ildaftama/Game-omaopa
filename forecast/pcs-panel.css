@@ -1276,3 +1276,11 @@ input,select,textarea{transition:border-color .2s,box-shadow .2s}
 .fd-scope{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#637483;margin:0}
 .fd-scope select{width:auto;min-width:190px;max-width:260px;height:34px;padding:0 30px 0 10px;border:1px solid #d6e0e7;border-radius:8px;background-color:#fff;font-size:13px;color:#193e55;font-weight:600}
 @media (max-width:700px){.pcs-chart-title{flex-wrap:wrap}.fd-scope-row{width:100%;justify-content:space-between}.fd-scope select{min-width:0;max-width:none;flex:1}.fd-scope{flex:1}}
+.fd-scope-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.fd-scope-bar>span{font-size:12px;color:#637483;margin-right:2px}
+.fd-scope-chip{height:32px;padding:0 14px;border:1px solid #d6e0e7;border-radius:999px;background:#fff;color:#395b70;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+.fd-scope-chip:hover{border-color:#9fb6c5;background:#f5f8fa}
+.fd-scope-chip.on{background:#193e55;border-color:#193e55;color:#fff}
+.fd-scope-bar select{width:auto;min-width:180px;max-width:240px;height:32px;padding:0 28px 0 10px;border:1px solid #d6e0e7;border-radius:999px;background-color:#fff;font-size:13px;color:#193e55;font-weight:600;margin-left:auto}
+#fd-trend-card.fd-busy{opacity:.55;transition:opacity .1s}
+@media (max-width:700px){.fd-scope-bar select{margin-left:0;flex:1 1 100%;max-width:none}}
