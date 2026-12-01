@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=22">
+<link rel="stylesheet" href="hrd-layout.css?v=23">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -1894,7 +1894,7 @@
       +(state.isMaster&&state.peranId!=='gm'?disc('akungm','users','Pisahkan akun Master & GM','Master masuk dengan nomor HP, GM masuk dengan ID sendiri'):'');
     if(!boleh('pengaturan')){ body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml+'</div><div></div></div>';
       body.querySelectorAll('details.disc').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open && !dt.dataset.loaded){ dt.dataset.loaded='1'; var fn=DISC_LOADERS[dt.getAttribute('data-disc')]; if(fn) fn(document.getElementById('d-'+dt.getAttribute('data-disc'))); } }); }); return; }
-    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading per jalur divisi','Kasir, Baker, Produksi, Logistik, Office: level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+'</div>'
+    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading','Sub-divisi yang memakai grading, level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+'</div>'
       +'<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml
       +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('datadiri','file','Data diri dari sheet database','Isi tanggal lahir, NIK, HP, alamat, email yang masih kosong')
       +'<div class="label-caps group-title">Jadwal kerja</div>'+disc('jadwal','cal','Sumber jadwal','Sheet jadwal tiap tim dan jam kerja Office')
@@ -2126,8 +2126,12 @@
                 +'<dl>'+(l.fokus?'<dt>Fokus</dt><dd>'+esc(l.fokus)+'</dd>':'')+'<dt>'+(k===3?'Bertahan bila':'Syarat naik')+'</dt><dd>'+esc(l.keterangan||syar[k])+'</dd>'+(l.output?'<dt>Output</dt><dd>'+esc(l.output)+'</dd>':'')+'</dl></li>'; }).join('')+'</ol>'
             +'<div class="gj-foot">'+(J.fatal?'<div class="gj-fatal">'+ico('alert')+'<div><b>Pelanggaran fatal</b><span>'+esc(J.fatal)+'</span></div></div>':'<span></span>')
             +'<div class="gj-actions"><button class="btn sm" type="button" data-ubah="'+i+'">Ubah grading</button></div></div></div></details>'; }).join(''):'<div class="gj-kosong">Belum ada grading. Buat dari sub-divisi di bawah.</div>')+'</div>'
-        +(tanpa.length?'<div class="gj-tanpa"><div class="gj-tanpa-h"><b>Belum ada grading</b><span>'+tanpa.reduce(function(s2,x){ return s2+x.n; },0)+' karyawan di '+tanpa.length+' sub-divisi belum dinilai</span></div><div class="gj-tanpa-list">'
-          +tanpa.map(function(x,k){ return '<div class="gj-tanpa-row"><span><b>'+esc(x.sub||'(tanpa sub-divisi)')+'</b><small>'+esc(NAMA_DIVISI[x.divisi]||x.divisi)+'</small></span><em>'+x.n+' orang</em>'+(x.sub?'<button class="btn quiet sm" type="button" data-buat="'+k+'">'+ico('plus')+'Buat grading</button>':'<small class="muted">isi sub-divisi karyawan dulu</small>')+'</div>'; }).join('')+'</div></div>':'')
+        +(tanpa.length?(function(){ var per={}, urut=[]; tanpa.forEach(function(x,k){ if(!per[x.divisi]){ per[x.divisi]=[]; urut.push(x.divisi); } per[x.divisi].push({ x:x, k:k }); });
+          urut.sort(function(p,q){ var a=(ORG.divisi||[]).indexOf(p), b=(ORG.divisi||[]).indexOf(q); return (a<0?99:a)-(b<0?99:b); });
+          return '<div class="gj-tanpa"><div class="gj-tanpa-h"><b>Belum ada grading</b><span>'+tanpa.reduce(function(s2,x){ return s2+x.n; },0)+' karyawan di '+tanpa.length+' sub-divisi belum dinilai. Klik sub-divisi untuk membuat gradingnya.</span></div>'
+            +urut.map(function(dv){ var it=per[dv], tot=it.reduce(function(s2,y){ return s2+y.x.n; },0);
+              return '<div class="gj-tanpa-div"><div class="gj-tanpa-dv"><b>'+esc(NAMA_DIVISI[dv]||dv)+'</b><small>'+tot+' orang</small></div><div class="gj-tanpa-chips">'
+                +it.map(function(y){ return y.x.sub?'<button type="button" class="gj-tchip" data-buat="'+y.k+'" title="Buat grading untuk '+esc(dv+' › '+y.x.sub)+'"><span>'+esc(y.x.sub)+'</span><em>'+y.x.n+'</em><i aria-hidden="true">+</i></button>':'<span class="gj-tchip off"><span>Tanpa sub-divisi</span><em>'+y.x.n+'</em></span>'; }).join('')+'</div></div>'; }).join('')+'</div>'; })():'')
         +'<div class="gj-bawah"><div class="hint" data-msg>'+(ubah?'Ada perubahan yang belum disimpan.':!A.tersimpan?'Aturan bawaan sudah berlaku. Simpan untuk menguncinya.':'Tersimpan.')+'</div><div class="ag-act" style="margin:0"><button class="btn quiet" type="button" data-tambah>'+ico('plus')+'Buat grading baru</button><button class="btn quiet" type="button" data-bawaan>Kembalikan ke bawaan sheet</button><button class="btn primary" type="button" data-simpan'+(ubah||!A.tersimpan?'':' disabled')+'>Simpan aturan grading</button></div></div>';
       box.querySelectorAll('details.gj-card').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open) terbuka[dt.getAttribute('data-jid')]=1; else delete terbuka[dt.getAttribute('data-jid')]; }); });
       box.querySelectorAll('[data-g]').forEach(function(x){ x.oninput=function(){ A[x.getAttribute('data-g')]=+String(x.value).replace(/\D/g,'')||0; ubah=true; box.querySelector('[data-simpan]').disabled=false; }; });
