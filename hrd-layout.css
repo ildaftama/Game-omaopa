@@ -802,3 +802,4 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .sb-bn small{white-space:normal;overflow:visible;line-height:1.35}
 .sb-br{grid-template-columns:minmax(0,260px) minmax(0,1fr) 120px 14px}.sb-br.orang{grid-template-columns:minmax(0,260px) minmax(0,1fr) 120px}
 @media (max-width:640px){.sb-br{grid-template-columns:minmax(0,1fr) 96px 12px}.sb-br.orang{grid-template-columns:minmax(0,1fr) 96px}.sb-ukur{order:3}}
+@media (max-width:640px){.sb-card .card-head>div:first-child{width:100%%}.sb-ctl{width:100%%}.sb-ctl .seg{max-width:100%%}.sb-ctl select{flex:1;min-width:0}.sb-kol em{font-size:9px;letter-spacing:-.2px}.sb-tren{grid-template-columns:34px minmax(0,1fr)}.sb-y{font-size:10px}}
