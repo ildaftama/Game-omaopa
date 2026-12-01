@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=26">
+<link rel="stylesheet" href="hrd-layout.css?v=27">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -1791,7 +1791,7 @@
     document.getElementById('pyImp').onclick=function(){ imporPayroll(function(){ renderPayroll(body,act); }); };
     document.getElementById('pyHit').onclick=async function(){ var b=this; if(busy) return; busy=true; b.disabled=true;
       var ld=HrisLoader.tunggu(box,{ judul:'Menghitung payroll '+periodeLabel(state.pyPeriode), langkah:['Mengambil aturan & data gaji','Menghitung kehadiran, lembur & potongan','Menyimpan slip draft'], perkiraan:6000 });
-      try{ var r=await O.hitungPayroll(state.pyPeriode); await ld.selesai(); toast(r.n+' slip dihitung'+(r.lewat?', '+r.lewat+' slip final tidak diubah':'')+'.'); }
+      try{ var r=await O.hitungPayroll(state.pyPeriode); await ld.selesai(); toast(r.n+' slip dihitung'+(r.lewat?', '+r.lewat+' slip final tidak diubah':'')+(r.tanpaKehadiran?'; '+r.tanpaKehadiran+' karyawan belum punya data kehadiran':'')+'.'); }
       catch(e){ ld.gagal(errMsg(e)); }
       b.disabled=false; busy=false; renderSlipPayroll(box); };
     document.getElementById('pyFin').onclick=async function(){ var p=state.pyPeriode, drafts=pyCache.filter(function(x){ return x.status!=='final'; }).length;
@@ -1831,6 +1831,7 @@
     box.innerHTML=head+'<div class="kpis py-kpis">'+kpi({label:'Total dibayar', value:rpJt(T.bersih), note:S.length+' karyawan · gaji bersih', tone:'info'})+kpi({label:'Pendapatan kotor', value:rpJt(T.kotor), note:'sebelum potongan'})+kpi({label:'Potongan', value:rpJt(T.pot), note:'keterlambatan, BPJS, dll.'})+kpi({label:'Rata-rata diterima', value:rpJt(T.bersih/S.length), note:'per karyawan'})+'</div>'
       +'<div class="grid-2 py-grid"><div class="card"><div class="card-head"><div><h3>Komposisi pendapatan</h3><p>Total per komponen, terbesar di atas</p></div></div>'+bars(perK,'k')+'</div>'
       +'<div class="card"><div class="card-head"><div><h3>Potongan</h3><p>Total per komponen</p></div></div>'+bars(perP,'p')+'</div></div>'
+      +(r.tanpaKehadiran?'<div class="py-info">'+ico('alert')+'<span><b>'+r.tanpaKehadiran+' karyawan belum dihitung</b> karena kehadirannya periode ini belum lengkap: tidak ada di sheet payroll dan belum memakai absen web. Mereka masuk otomatis begitu kehadirannya tersedia (impor sheet atau absen web).</span></div>':'')
       +'<div class="card flush py-tabel"><div class="card-head"><div><h3>Rincian per karyawan</h3><p>Klik baris untuk membuka slip</p></div><div class="py-cari">'+ico('search')+'<input id="pyQ" type="search" placeholder="Cari nama" autocomplete="off" readonly></div></div>'
       +'<div class="hris-table-wrap"><table class="hris-table py-t"><thead><tr><th>Karyawan</th><th class="r">Hadir</th><th class="r">Gaji pokok</th><th class="r">Tunjangan</th><th class="r">Bonus</th><th class="r">Lembur</th><th class="r">Potongan</th><th class="r">Diterima</th><th></th></tr></thead><tbody id="pyRows"></tbody></table></div></div>'
       +(boleh('hapusAbsensi')?'<div class="py-bawah"><button class="btn quiet sm danger-text" id="pyDel">'+ico('trash')+'Hapus semua slip '+esc(periodeLabel(per))+'</button></div>':'');

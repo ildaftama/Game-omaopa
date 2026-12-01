@@ -1599,7 +1599,10 @@ async function csvTab(sheetId, gid) {
   return parseCsv(await r.text());
 }
 function tabelSheet(rows, kunci) {
-  const hi = rows.findIndex((r, i) => i < 30 && r.some((c) => String(c).trim().toUpperCase() === kunci)); if (hi < 0) return { hdr: [], data: [] };
+  // baris judul = baris (dari 30 teratas) yang memuat kunci dan paling banyak berisi teks judul
+  let hi = -1, maks = -1;
+  rows.slice(0, 30).forEach((r, i) => { if (!r.some((c) => String(c).trim().toUpperCase() === kunci)) return; const n = r.filter((c) => /[A-Za-z]/.test(String(c))).length; if (n > maks) { maks = n; hi = i; } });
+  if (hi < 0) return { hdr: [], data: [] };
   const hdr = rows[hi].map((c) => String(c).replace(/\s+/g, ' ').trim());
   return { hdr, data: rows.slice(hi + 1).filter((r) => r.some((c) => String(c).trim())) };
 }
@@ -1687,10 +1690,13 @@ exports.hitungPayroll = onCall({ timeoutSeconds: 300, memory: '1GiB' }, async (r
   const anggota = []; snapK.forEach((x) => { const v = x.data(), h = hrMap[x.id] || {}; if (v.active === false || v.isDummy) return; const g = h.gaji || {}; if (!Number(g.gaji_pokok)) return;
     anggota.push({ uid: x.id, nama: v.namaLengkap || '', outlet: v.outlet || '', divisi: h.divisi || v.divisi || '', subDivisi: h.subDivisi || v.subDivisi || '' }); });
   const perluWeb = anggota.filter((a) => !(inp[a.uid] && inp[a.uid].kehadiran)), web = perluWeb.length ? await kehadiranWeb(perluWeb, R.dari, R.sampai) : {};
-  let batch = db.batch(), nb = 0, n = 0, lewat = 0; const T = { kotor: 0, potongan: 0, bersih: 0 }, now = admin.firestore.FieldValue.serverTimestamp();
+  let batch = db.batch(), nb = 0, n = 0, lewat = 0, tanpaKh = 0, dibersihkan = 0; const T = { kotor: 0, potongan: 0, bersih: 0 }, now = admin.firestore.FieldValue.serverTimestamp();
   for (const a of anggota) {
     if (lama[a.uid] && lama[a.uid].status === 'final') { lewat++; continue; }
-    const I = inp[a.uid] || {}, kh = I.kehadiran || web[a.uid] || {}, h = hitungSlip(A, (hrMap[a.uid] || {}).gaji, kh, I.manual);
+    const I = inp[a.uid] || {}, w = web[a.uid] || {};
+    // kehadiran harus lengkap: dari sheet/diisi HRD, atau absen web tanpa hari yang belum dinilai (masa peralihan)
+    if (!I.kehadiran && (!w.masuk || w.belumDinilai)) { tanpaKh++; if (lama[a.uid]) { batch.delete(db.doc('payroll/' + a.uid + '_' + periode)); dibersihkan++; if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } } continue; }
+    const kh = I.kehadiran || w, h = hitungSlip(A, (hrMap[a.uid] || {}).gaji, kh, I.manual);
     T.kotor += h.kotor; T.potongan += h.potongan; T.bersih += h.bersih; n++;
     batch.set(db.doc('payroll/' + a.uid + '_' + periode), Object.assign({ karyawanUid: a.uid, periode, dari: R.dari, sampai: R.sampai, status: 'draft', versi: 2,
       rincian: h.rincian, totalKotor: h.kotor, totalPotongan: h.potongan, kehadiran: kh, hariKerja: (kh.masuk || 0) + (kh.alpa || 0), hariHadir: kh.masuk || 0, hariAlpha: kh.alpa || 0,
@@ -1698,7 +1704,8 @@ exports.hitungPayroll = onCall({ timeoutSeconds: 300, memory: '1GiB' }, async (r
     if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; }
   }
   if (nb) await batch.commit();
-  return { ok: true, periode, dari: R.dari, sampai: R.sampai, n, lewat, total: T, tanpaGaji: snapK.size - anggota.length };
+  await db.doc('payrollRingkas/' + periode).set({ tanpaKehadiran: tanpaKh, dihitung: n, pada: now }, { merge: true });
+  return { ok: true, periode, dari: R.dari, sampai: R.sampai, n, lewat, tanpaKehadiran: tanpaKh, dibersihkan, total: T, tanpaGaji: snapK.size - anggota.length };
 });
 // daftar slip satu periode (dengan nama) untuk tabel HRD
 exports.payrollDaftar = onCall(async (req) => {
@@ -1709,7 +1716,8 @@ exports.payrollDaftar = onCall(async (req) => {
   const slip = snapP.docs.map((x) => { const v = x.data(), k = kw[v.karyawanUid] || {}, h = hr[v.karyawanUid] || {};
     return Object.assign({ id: x.id, nama: k.namaLengkap || '(tidak ditemukan)', outlet: k.outlet || '', divisi: h.divisi || k.divisi || '', subDivisi: h.subDivisi || k.subDivisi || '' }, v, { createdAt: null, updatedAt: null, finalizedAt: null }); });
   slip.sort((a, b) => a.nama.localeCompare(b.nama));
-  return { periode, rentang: rentangPayroll(periode, A.periode.tanggalMulai), slip, komponen: A.komponen };
+  const rk = (await db.doc('payrollRingkas/' + periode).get()).data() || {};
+  return { periode, rentang: rentangPayroll(periode, A.periode.tanggalMulai), slip, komponen: A.komponen, tanpaKehadiran: rk.tanpaKehadiran || 0 };
 });
 // ubah input satu slip (kehadiran & komponen manual), lalu hitung ulang slip itu
 exports.payrollInputSimpan = onCall(async (req) => {
