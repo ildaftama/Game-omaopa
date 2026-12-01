@@ -20,7 +20,8 @@ window.ForecastDashboard=(()=>{
  // besok terjadi malam itu juga. Dini hari (hari baru) tidak pernah lolos syarat jam ini.
  function actualCutoff(){
   const t=today(),h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',hour12:false}).format(new Date()));
-  if(h<21)return t;const s=window.PcsPanels?.data?.()?.sales;if(!s)return t;
+  const hm=(([a,b])=>(a%24)*60+b)(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':').map(Number));
+  if(hm<1250)return t;const s=window.PcsPanels?.data?.()?.sales;if(!s)return t;
   const ok=s.days.filter(r=>r.date===t&&r.complete&&Array.isArray(r.qty)&&r.qty.some(v=>v>0)).length;
   // Owner 2026-12-01: baris harian yang lebih kecil dari tarikan sementara terbaru = sisa tarikan lama (19.05),
   // belum final -> hari ini belum dihitung (akurasi, grafik) sampai tarikan final 21.02 masuk.
@@ -1344,7 +1345,7 @@ window.ForecastDashboard=(()=>{
  function accuracyCardRaw(trend,outletId){
   const days=trend.rows.filter(r=>r.date.startsWith(trend.ym)&&trend.lastActual&&r.date<=trend.lastActual&&r.actualTotal!=null&&r.forecastTotal!=null);
   // Owner 2026-12-01: kartu jangan hilang di awal bulan -- tampilkan keterangan sampai hari pertama selesai.
-  if(!days.length){const m=months[Number(trend.ym.slice(5,7))-1];return `<article class="workspace-card fd-accuracy"><span class="micro-label">AKURASI ${m.toUpperCase()} · PREDIKSI SISTEM VS RENCANA FORECASTER · DALAM RUPIAH</span><p class="workspace-note" style="margin:8px 0 0">Belum ada hari ${esc(m)} yang selesai. Akurasi muncul setelah angka final ESB tanggal 1 masuk (mulai 21.00 WIB).</p></article>`;}
+  if(!days.length){const m=months[Number(trend.ym.slice(5,7))-1];return `<article class="workspace-card fd-accuracy"><span class="micro-label">AKURASI ${m.toUpperCase()} · PREDIKSI SISTEM VS RENCANA FORECASTER · DALAM RUPIAH</span><p class="workspace-note" style="margin:8px 0 0">Belum ada hari ${esc(m)} yang selesai. Akurasi muncul setelah angka final ESB tanggal 1 masuk (mulai 20.50 WIB).</p></article>`;}
   const rows=[];let est=null;
   // 1) Prediksi sistem: versi H-1 yang dibekukan vs omzet real (semua produk, termasuk pesanan).
   {const A=days.reduce((s,r)=>s+r.actualTotal,0),F=days.reduce((s,r)=>s+r.forecastTotal,0),E=days.reduce((s,r)=>s+Math.abs(r.forecastTotal-r.actualTotal),0);
@@ -1400,11 +1401,11 @@ window.ForecastDashboard=(()=>{
   const fin=(sales?.days||[]).filter(r=>r.date===d);
   // Owner 2026-12-01: angka final baru mulai 21.00 WIB. Baris harian yang tertulis lebih awal (tarikan lama 19.05)
   // tidak dianggap final -- sebelum 21.00 kartu tetap memakai tarikan sementara terbaru.
-  const hNow=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',hour12:false}).format(new Date()))%24;
+  const hNow=(([a,b])=>a%24+b/60)(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':').map(Number)),FIN=20+50/60;
   // Baris harian dipakai sebagai final hanya bila tidak lebih kecil dari tarikan sementara terbaru (owner 2026-12-01
   // 21.00: baris lama 19.05 Rp38,6 jt sempat menimpa tarikan 20.38 Rp40,8 jt sebelum tarikan final 21.02 jalan).
   const netOf=rs=>rs.reduce((a,r)=>a+(Number.isFinite(r.netSales)?r.netSales:0),0);
-  if(fin.length&&(hNow>=21||!xs[0])&&fin.length>=(xs[0]?.rows.length||0)&&(!xs[0]||netOf(fin)>=netOf(xs[0].rows)))return {date:d,asOf:xs[0]?.asOf||new Date().toISOString(),rows:fin,final:hNow>=21};
+  if(fin.length&&(hNow>=FIN||!xs[0])&&fin.length>=(xs[0]?.rows.length||0)&&(!xs[0]||netOf(fin)>=netOf(xs[0].rows)))return {date:d,asOf:xs[0]?.asOf||new Date().toISOString(),rows:fin,final:hNow>=FIN};
   return xs[0]||null;}
  // Estimasi omzet sampai tutup (owner 2026-12-01): bagian omzet sehari yang biasanya sudah terjual s.d. jam
  // tarikan, dari pola jual per jam tiap outlet (ForecastHourProfile, sama dengan tab Stok & Transfer; rata-rata
@@ -1470,7 +1471,7 @@ window.ForecastDashboard=(()=>{
    ${col('est',it.final?'Omzet akhir hari ini':'Estimasi sampai tutup','',E?.est,E?(it.final?'angka final ESB':`${pc(E.est,pred)} dari prediksi · ${pc(E.est,plan)} dari rencana`):'pola jam belum tersedia')}
    ${col('plan','Rencana kirim tim','forecaster',plan,plan>0?`${E?.stock?`estimasi waste <b>${moneyBig(E.wasteH)}</b> (HPP)${E.carryH>0?`<br><small class="fd-tcarry">${moneyBig(E.carryH)} masih bisa dijual besok (${esc(E.carryF.slice(0,3).join(', '))})</small>`:''}`:'nilai kue dikirim'}`:'rencana belum disimpan')}
    ${col('pred','Prediksi sistem','mesin',pred,pred>0?`real ${pc(sum,pred)} · estimasi ${pc(E?.est,pred)}`:'—')}
-  </div>${why.length?`<p class="fd-twhy">Kenapa estimasi ${E.est<pred?'lebih rendah':'berbeda'}: ${why.join(' · ')}.</p>`:''}<small>${rows.length}/${ids.length} outlet terbaca. ${it.final?'Angka final ESB · kartu ini tampil sampai 00.00.':'Outlet umumnya tutup 20.00 — diperbarui tiap jam, angka final ESB masuk mulai 21.00. Estimasi = real + sisa laku sampai tutup, dibatasi stok yang masih ada di tiap outlet. Rencana kirim tim = jumlah kue yang dikirim × harga jual (termasuk buffer), bukan target omzet. Estimasi waste = perkiraan sisa saat tutup × HPP; Malmil tidak bisa dijual besok, produk lain (Ogura, Chiffon, Roti, dll.) masih bisa.'}</small></div>`;
+  </div>${why.length?`<p class="fd-twhy">Kenapa estimasi ${E.est<pred?'lebih rendah':'berbeda'}: ${why.join(' · ')}.</p>`:''}<small>${rows.length}/${ids.length} outlet terbaca. ${it.final?'Angka final ESB · kartu ini tampil sampai 00.00.':'Outlet umumnya tutup 20.00 — diperbarui tiap jam, angka final ESB masuk mulai 20.50. Estimasi = real + sisa laku sampai tutup, dibatasi stok yang masih ada di tiap outlet. Rencana kirim tim = jumlah kue yang dikirim × harga jual (termasuk buffer), bukan target omzet. Estimasi waste = perkiraan sisa saat tutup × HPP; Malmil tidak bisa dijual besok, produk lain (Ogura, Chiffon, Roti, dll.) masih bisa.'}</small></div>`;
  }
  // Omzet sementara hari ini = net sales ESB kalau semua outlet tarikan membawa netSales (sejak
  // 2026-11-25); tarikan lama tanpa netSales: PCS x harga x rasio net/kotor terkini.

@@ -11,6 +11,8 @@ on:
     # WIB_HOUR>=20 di bawah (lihat langkah "Ambil PCS..."), jadi tiap satu yang benar2 jalan
     # dalam jendela 20.00-23.59 WIB akan menarik hari itu dengan aman (merge, bukan timpa) --
     # kemungkinan SEMUA TIGA gagal jauh lebih kecil daripada kemungkinan satu-satunya gagal.
+    # Owner 2026-12-01: tarikan final pertama 20.50 WIB (13.50 UTC), sisanya mengulang/melengkapi.
+    - cron: '50 13 * * *'
     - cron: '2 14 * * *'
     - cron: '2 15 * * *'
     - cron: '2 16 * * *'
@@ -79,6 +81,8 @@ jobs:
           # (mergeSales menggabung, tidak menimpa), cuma outlet yang gagal yang diulang lagi.
           DAY=$(node -e "console.log(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date()))")
           WIB_HOUR=$(node -e "console.log(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',hour12:false}).format(new Date()))")
+          WIB_MIN=$(node -e "const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':').map(Number);console.log((p[0]%24)*60+p[1])")
+          # Owner 2026-12-01: angka final mulai 20.50 WIB (menit ke-1250).
           FROM="${{ github.event.inputs.backfill_from }}"
           TO="${{ github.event.inputs.backfill_to }}"
           # Tarikan sementara (owner 2026-11-12): omzet hari berjalan s.d. jam ini, disimpan
@@ -89,7 +93,7 @@ jobs:
           # Sejak owner 2026-11-13 (pemicu final ~19.05): jam >= 19 sudah dianggap final.
           # Owner 2026-12-01: angka FINAL baru jam >= 21. Pemicu apa pun jam 19-20 (tanpa tanggal
           # backfill) tetap tarikan sementara, jadi prediksi & estimasi sampai tutup jalan terus.
-          if { [ "${{ github.event.inputs.intraday }}" = "1" ] && [ "$WIB_HOUR" -lt 21 ]; } || { [ -z "${{ github.event.inputs.backfill_from }}" ] && [ "$WIB_HOUR" -ge 19 ] && [ "$WIB_HOUR" -lt 21 ]; }; then
+          if { [ "${{ github.event.inputs.intraday }}" = "1" ] && [ "$WIB_MIN" -lt 1250 ]; } || { [ -z "${{ github.event.inputs.backfill_from }}" ] && [ "$WIB_HOUR" -ge 19 ] && [ "$WIB_MIN" -lt 1250 ]; }; then
             INTRADAY=1 node integration/pcs-sales.mjs || echo "::warning::Tarikan sementara hari ini belum lengkap."
             exit 0
           fi
@@ -104,7 +108,7 @@ jobs:
             # >= 21 (bukan 20): outlet tutup 21.00. Sejak 2026-11-12 jam 18-20 ditarik sebagai
             # data sementara (input intraday), jadi tarikan "final" tidak boleh sebelum tutup.
             # >= 20: outlet umumnya tutup 20.00 (owner 2026-11-13).
-            if [ "$WIB_HOUR" -ge 21 ]; then
+            if [ "$WIB_MIN" -ge 1250 ]; then
               FROM="$DAY"; TO="$DAY"
             else
               echo "::warning::Run ini jalan jam ${WIB_HOUR}:xx WIB, jauh dari jadwal 21.02 WIB (kemungkinan tertunda GitHub Actions sampai lewat tengah malam). Melewati tarikan hari berjalan supaya tidak salah menandai hari yang baru mulai sebagai 'selesai & kosong'. Hari ini akan tertarik lewat sinkronisasi tiap jam di siang hari atau sinkronisasi malam berikutnya."
