@@ -290,3 +290,6 @@
 .gj-lv{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:12px}
 .gj-lvbox{padding:10px 12px;border:1px solid var(--line);border-radius:12px}
 .gj-lvbox>b{font-size:13px;color:var(--accent)}
+
+.aturan-lebar{margin-bottom:6px}
+@media (max-width:900px){ .hrd-page .grid-2[style*="1fr 1fr"]{grid-template-columns:1fr!important} }

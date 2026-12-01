@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=14">
+<link rel="stylesheet" href="hrd-layout.css?v=15">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -1892,8 +1892,9 @@
       +(state.isMaster&&state.peranId!=='gm'?disc('akungm','users','Pisahkan akun Master & GM','Master masuk dengan nomor HP, GM masuk dengan ID sendiri'):'');
     if(!boleh('pengaturan')){ body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml+'</div><div></div></div>';
       body.querySelectorAll('details.disc').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open && !dt.dataset.loaded){ dt.dataset.loaded='1'; var fn=DISC_LOADERS[dt.getAttribute('data-disc')]; if(fn) fn(document.getElementById('d-'+dt.getAttribute('data-disc'))); } }); }); return; }
-    body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml
-      +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('grade','tag','Grading','Level, durasi, syarat naik level, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+disc('datadiri','file','Data diri dari sheet database','Isi tanggal lahir, NIK, HP, alamat, email yang masih kosong')
+    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading per jalur divisi','Kasir, Baker, Produksi, Logistik, Office: level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+'</div>'
+      +'<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml
+      +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('datadiri','file','Data diri dari sheet database','Isi tanggal lahir, NIK, HP, alamat, email yang masih kosong')
       +'<div class="label-caps group-title">Jadwal kerja</div>'+disc('jadwal','cal','Sumber jadwal','Sheet jadwal tiap tim dan jam kerja Office')
       +'<div class="label-caps group-title">Komunikasi</div>'+disc('email','mail','Template email','Email otomatis untuk cuti, grade, dan kontrak')
       +'</div><div>'
