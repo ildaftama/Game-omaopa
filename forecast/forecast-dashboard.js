@@ -1411,7 +1411,7 @@ window.ForecastDashboard=(()=>{
    const sh=curve?cum(curve,h):Math.min(1,Math.max(0,(h-OPEN)/(CLOSE-OPEN)));W+=w;WS+=w*sh;}
   const share=W>0?WS/W:0;if(!(pred>0)||share<=0)return null;
   if(share>=.999)return {est:sum,share:1,pace:null};
-  const base=pred*(trend.netRatio||1),pace=sum/(base*share),k=Math.min(1,share/.4),used=Math.max(.5,Math.min(1.5,1+(pace-1)*k));
+  const base=pred,pace=sum/(base*share),k=Math.min(1,share/.4),used=Math.max(.5,Math.min(1.5,1+(pace-1)*k));
   return {est:sum+base*(1-share)*used,share,pace};
  }
  function intradayCard(trend,outletId){return `<div data-fd-today="${esc(outletId)}" style="display:contents">${intradayInner(trend,outletId)}</div>`;}
@@ -1434,7 +1434,7 @@ window.ForecastDashboard=(()=>{
    ${col('est',it.final?'Omzet akhir hari ini':'Estimasi sampai tutup','',E?.est,E?(it.final?'angka final ESB':`${pc(E.est,pred)} dari prediksi · ${pc(E.est,plan)} dari rencana`):'pola jam belum tersedia')}
    ${col('plan','Rencana tim','forecaster',plan,plan>0?`real ${pc(sum,plan)} · estimasi ${pc(E?.est,plan)}`:'rencana belum disimpan')}
    ${col('pred','Prediksi sistem','mesin',pred,pred>0?`real ${pc(sum,pred)} · estimasi ${pc(E?.est,pred)}`:'—')}
-  </div>${why.length?`<p class="fd-twhy">Kenapa estimasi ${E.est<pred*(trend.netRatio||1)?'lebih rendah':'berbeda'}: ${why.join(' · ')}.</p>`:''}<small>${rows.length}/${ids.length} outlet terbaca. ${it.final?'Angka final ESB · kartu ini tampil sampai 00.00.':'Outlet umumnya tutup 20.00 — diperbarui tiap jam, angka final masuk mulai 19.00 s.d. 22.00. Estimasi memakai pola jual per jam tiap outlet.'}</small></div>`;
+  </div>${why.length?`<p class="fd-twhy">Kenapa estimasi ${E.est<pred?'lebih rendah':'berbeda'}: ${why.join(' · ')}.</p>`:''}<small>${rows.length}/${ids.length} outlet terbaca. ${it.final?'Angka final ESB · kartu ini tampil sampai 00.00.':'Outlet umumnya tutup 20.00 — diperbarui tiap jam, angka final masuk mulai 19.00 s.d. 22.00. Estimasi memakai pola jual per jam tiap outlet.'}</small></div>`;
  }
  // Omzet sementara hari ini = net sales ESB kalau semua outlet tarikan membawa netSales (sejak
  // 2026-11-25); tarikan lama tanpa netSales: PCS x harga x rasio net/kotor terkini.
