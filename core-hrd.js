@@ -640,11 +640,19 @@ async function submitCuti(data){
   return ref.id;
 }
 
+// Kueri data milik akun sendiri TANPA indeks gabungan Firestore (karyawanUid + createdAt): ambil per karyawan,
+// urutkan terbaru di browser. Indeks gabungan sempat hilang (1 Des 2026) sehingga riwayat cuti, lembur, notifikasi,
+// laporan WFA, dan absen terakhir tampil kosong di /tim.
+async function milikSaya(kol, n){
+  const s=await getDocs(query(collection(db,kol), where('karyawanUid','==',auth.currentUser.uid)));
+  const t=d=>{ const c=d.get('createdAt'); return c&&c.seconds?c.seconds*1000+(c.nanoseconds||0)/1e6:Number.MAX_SAFE_INTEGER; };   // belum tercatat server = paling baru
+  const docs=s.docs.slice().sort((a,b)=>t(b)-t(a)), pilih=n?docs.slice(0,n):docs;
+  return { size:pilih.length, docs:pilih, forEach:f=>pilih.forEach(f) };
+}
 async function listMyCuti(){
   if(!auth.currentUser) return [];
   try{
-    const q=query(collection(db,'cuti'), where('karyawanUid','==',auth.currentUser.uid), orderBy('createdAt','desc'));
-    const snap=await getDocs(q); const arr=[];
+    const snap=await milikSaya('cuti'); const arr=[];
     snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, jenisCuti:x.jenisCuti||'', buktiPath:x.buktiPath||'', dokumenPaths:x.dokumenPaths||[], tanggalMulai:x.tanggalMulai||'', tanggalSelesai:x.tanggalSelesai||'', alasan:x.alasan||'', status:x.status||'pending', catatanHRD:x.catatanHRD||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0, putusTs:(x.approvedAt&&x.approvedAt.seconds)?x.approvedAt.seconds*1000:0, validHRD:x.validatedByHRD===true, validTs:(x.validatedAt&&x.validatedAt.seconds)?x.validatedAt.seconds*1000:0 }); });
     return arr;
   }catch(e){ return []; }
@@ -769,8 +777,7 @@ async function sendKaryawanNotif(karyawanUid, title, body){
 async function listMyKaryawanNotif(){
   if(!auth.currentUser) return [];
   try{
-    const q=query(collection(db,'karyawanNotif'), where('karyawanUid','==',auth.currentUser.uid), orderBy('createdAt','desc'), limit(50));
-    const snap=await getDocs(q); const arr=[];
+    const snap=await milikSaya('karyawanNotif', 50); const arr=[];
     snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, title:x.title||'', body:x.body||'', link:x.link||'', isRead:x.isRead===true, ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }); });
     return arr;
   }catch(e){ return []; }
@@ -967,8 +974,7 @@ async function recordAttendance(outlet, type, lat, lng, akurasi, jarak, photoPat
 async function getLastAttendance(){
   if(!auth.currentUser) return null;
   try{
-    const q = query(collection(db,'attendance'), where('karyawanUid','==',auth.currentUser.uid), orderBy('createdAt','desc'), limit(1));
-    const snap = await getDocs(q);
+    const snap = await milikSaya('attendance', 1);
     let result=null;
     snap.forEach(d=>{ const x=d.data(); result={ type:x.type||'', outlet:x.outlet||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }; });
     return result;
@@ -1006,8 +1012,7 @@ async function getWfaTemplateUrl(){
 async function listMyWfaLaporan(){
   if(!auth.currentUser) return [];
   try{
-    const q=query(collection(db,'wfaLaporan'), where('karyawanUid','==',auth.currentUser.uid), orderBy('createdAt','desc'), limit(30));
-    const snap=await getDocs(q); const arr=[];
+    const snap=await milikSaya('wfaLaporan', 30); const arr=[];
     snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, tanggalWfa:x.tanggalWfa||'', status:x.status||'perlu_lapor', fileUrl:x.fileUrl||'', managerEmail:x.managerEmail||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }); });
     return arr;
   }catch(e){ return []; }
@@ -1292,8 +1297,7 @@ async function rejectLembur(id, catatan){
 async function listMyLembur(){
   if(!auth.currentUser) return [];
   try{
-    const q=query(collection(db,'lembur'), where('karyawanUid','==',auth.currentUser.uid), orderBy('createdAt','desc'), limit(30));
-    const snap=await getDocs(q); const arr=[];
+    const snap=await milikSaya('lembur', 30); const arr=[];
     snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, tanggal:x.tanggal||'', jamKeluarAktual:x.jamKeluarAktual||'', jamSelesaiJadwal:x.jamSelesaiJadwal||'', durasiLemburMenit:x.durasiLemburMenit||0, status:x.status||'pending', catatan:x.catatan||'', alasan:x.alasan||'', rencanaSelesai:x.rencanaSelesai||'', pengajuan:x.pengajuan===true }); });
     return arr;
   }catch(e){ return []; }
