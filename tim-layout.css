@@ -566,3 +566,5 @@ td.jt-pm.pm-bad{background:#fdf1ef!important}
 @keyframes telatPop{from{transform:scale(.8) translateY(14px);opacity:0}to{transform:none;opacity:1}}
 @keyframes telatGoyang{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(5deg)}}
 @media(prefers-reduced-motion:reduce){.telat-kartu,.telat-ikon,.telat-pop{animation:none}}
+.telat-pop.awal .telat-ikon{background:#f1ecff}
+.telat-saran{margin:-6px 0 14px;color:#6b7a8c;font-size:12.5px;line-height:1.45}

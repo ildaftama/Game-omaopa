@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
-<link rel="stylesheet" href="tim-layout.css?v=31">
+<link rel="stylesheet" href="tim-layout.css?v=32">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -368,6 +368,9 @@
     pulang:['Terima kasih untuk hari ini! Hati-hati di jalan ya 😊','Kerja bagus hari ini! Sampai rumah langsung istirahat ya 🏠✨','Makasih udah berjuang hari ini 💛 Hati-hati di jalan!',
       'Shift selesai! Waktunya pulang dan rebahan sebentar 🛋️😌','Hari ini kamu keren! Pulang pelan-pelan aja, yang penting selamat 🛵','Terima kasih ya! Jangan lupa makan malam, oke? 🍲😊',
       'Satu hari lagi berhasil dilewati 🎉 Sampai ketemu besok!','Oma Opa bilang: makasih banyak, hati-hati di jalan ya cu 👵👴💕','Absen pulang tercatat ✅ Sekarang saatnya me-time 😎'],
+    awal:['Lho, kok udah pulang? 🤔 Jadwalmu sampai {s} lho','Ini kenapa nih kok kamu pulang duluan? 🤔 Semoga nggak ada apa-apa ya','Eh, pulang {m} lebih awal? Lagi kurang enak badan? 🥺',
+      'Pulang cepat hari ini? Semoga urusannya lancar ya 🙏','Hmm, jadwalmu belum selesai nih ({s}). Ada keperluan mendadak? 🤔','Kok buru-buru? Kalau ada kendala, jangan lupa ajukan izin ya 😊',
+      'Pulang {m} lebih cepat… semuanya aman kan? 🫶','Wah, udah absen pulang aja. Kalau ada yang bikin khawatir, cerita ke atasanmu ya 🤗'],
     lembur:['Lembur nihh, tetap semangaatt! 💪🔥','Wah lembur {l}! Makasih udah ekstra hari ini, kamu hebat 🙌','Lembur {l} tercatat. Jangan lupa istirahat yang cukup ya 😴💛',
       'Pahlawan lembur hari ini adalah… kamu! 🦸 Hati-hati di jalan ya','Kerja ekstra {l}, semangat ekstra juga! Pulang langsung istirahat ya 🏠✨','Lembur lagi? Kamu luar biasa, tapi jaga kesehatan juga ya 🥤💪',
       'Bintang lembur hari ini ⭐ Makasih banyak, hati-hati pulangnya!','Udah malam nih, terima kasih untuk lemburnya {l} 🌙 Sampai rumah kabari keluarga ya 😊']
@@ -394,8 +397,37 @@
     el.addEventListener('click',function(e){ if(e.target===el) tutup(); });
     setTimeout(function(){ var b=el.querySelector('[data-ok]'); if(b) b.focus(); },50);
   }
+  // pulang sebelum jadwal selesai: nada sedikit khawatir + pintasan izin pulang lebih awal / izin lain
+  function tampilkanPulangAwal(jm, selesai, menit){
+    var teks=pilihPesanTelat('awal').replace(/\{m\}/g,teksMenit(menit)).replace(/\{s\}/g,selesai);
+    var lama=document.querySelector('.telat-pop'); if(lama) lama.remove();
+    var el=document.createElement('div'); el.className='telat-pop awal'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true');
+    el.innerHTML='<div class="telat-kartu"><div class="telat-ikon" aria-hidden="true">🤔</div><p class="telat-teks">'+esc(teks)+'</p>'
+      +'<div class="telat-info">Jadwal selesai <b>'+esc(selesai)+'</b> · absen pulang <b>'+esc(jm)+'</b> · <b>'+esc(teksMenit(menit))+'</b> lebih awal</div>'
+      +'<p class="telat-saran">Kalau memang ada keperluan, ajukan izin supaya tidak dihitung pulang cepat tanpa keterangan.</p>'
+      +'<div class="telat-aksi"><button type="button" class="btn primary" data-izp>Ajukan izin pulang lebih awal</button>'
+      +'<button type="button" class="btn" data-izl>Izin lain (sakit, darurat, …)</button><button type="button" class="btn quiet sm" data-ok>Nanti saja</button></div></div>';
+    document.body.appendChild(el);
+    function tutup(){ el.classList.add('keluar'); setTimeout(function(){ el.remove(); },200); }
+    el.querySelector('[data-ok]').onclick=tutup;
+    el.querySelector('[data-izp]').onclick=function(){ tutup(); bukaIzinCepat('pulang', jm); };
+    el.querySelector('[data-izl]').onclick=function(){ tutup(); setTab('izin'); };
+    el.addEventListener('click',function(e){ if(e.target===el) tutup(); });
+    setTimeout(function(){ var b=el.querySelector('[data-izp]'); if(b) b.focus(); },50);
+  }
   // absen pulang: ucapan terima kasih, atau pesan semangat bila lembur (durasi dari server)
+  // pintasan izin dari kartu: buka form jenis izin kategori tertentu (mis. 'pulang') dengan jam terisi
+  async function bukaIzinCepat(kat, jamIsi){
+    var a; try{ a=await O.izinAturan(); }catch(e){ setTab('izin'); return; }
+    var J=(a.list||[]).filter(function(x){ return x.aktif!==false; }), j=J.filter(function(x){ return x.kategori===kat; })[0];
+    if(!j){ setTab('izin'); return; }
+    bukaFormIzin(j, (a.dipakai||{})[j.id]||0, function(){ if(activeTab==='izin') segarkanDiam(); });
+    if(jamIsi) setTimeout(function(){ var el=document.getElementById('izJam'); if(el && !el.value) el.value=String(jamIsi).replace('.',':'); },80);
+  }
   function tampilkanPulang(jamAbsen, lembur){
+    var jd=jadwalHariIni, jm=String(jamAbsen||'').replace('.',':'), awal=0;
+    if(jd && !jd.libur && jd.jamSelesai && jd.jamMulai && menitOf(jd.jamSelesai)>menitOf(jd.jamMulai)) awal=menitOf(jd.jamSelesai)-menitOf(jm);   // shift malam (lewat tengah malam) dilewati
+    if(awal>0 && !(lembur&&lembur.durasi>0)) return tampilkanPulangAwal(jm, jd.jamSelesai, awal);
     var lb=lembur&&lembur.durasi>0, teks=pilihPesanTelat(lb?'lembur':'pulang').replace(/\{l\}/g,lb?teksMenit(Math.round(lembur.durasi)):'');
     var lama=document.querySelector('.telat-pop'); if(lama) lama.remove();
     var el=document.createElement('div'); el.className='telat-pop '+(lb?'lembur':'pulang'); el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true');
