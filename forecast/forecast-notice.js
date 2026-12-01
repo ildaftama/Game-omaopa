@@ -12,6 +12,8 @@ window.ForecastNotice=(()=>{
   ['stock','Stok & Transfer · Stok'],['stock:transfer','Stok & Transfer · Rekomendasi transfer'],['stock:prod','Stok & Transfer · Tambah produksi'],['stock:log','Stok & Transfer · Catatan transfer'],
   ['forecast','Forecast'],['guide','Update Metode Forecast'],['office','Kantor Agen AI'],
   ['perf','Performa Forecaster'],['settings','Pengaturan'],
+  // Owner 2026-12-01: pesan sistem juga bisa menautkan halaman CS (cs.html).
+  ['cs','Web CS · Input pesanan'],['cs:list','Web CS · Daftar pesanan'],['cs:cek','Web CS · Cocokkan sheet'],['cs:produk','Web CS · Atur produk'],
  ];
  const linkLabel=k=>(LINKS.find(l=>l[0]===k)||[])[1]||'';
  const shortLabel=k=>linkLabel(k).split(' · ').pop();
@@ -42,6 +44,7 @@ window.ForecastNotice=(()=>{
  // Pindah ke tab yang ditautkan. Mengembalikan false bila tab itu tidak tersedia untuk akun ini.
  function goTo(link){
   const [f,sub]=String(link||'').split(':');if(!f)return false;
+  if(f==='cs'){if(!window.ForecastRolePolicy?.csUser?.(window.ForecastAuth?.role)){alert('Web CS tidak tersedia untuk akun Anda.');return false;}location.href='./cs.html'+(sub?'#'+sub:'');return true;}
   const b=f==='settings'?document.getElementById('sources-open'):document.querySelector(`.focus-tabs [data-focus="${CSS.escape(f)}"]`);
   if(!b||b.hidden||b.offsetParent===null){alert(`Tab "${linkLabel(link)||f}" tidak tersedia untuk akun Anda.`);return false;}
   if(f==='stock')window.ForecastStock?.setView?.(sub||'stok');
@@ -137,5 +140,8 @@ window.ForecastNotice=(()=>{
   });
  }
  const wait=setInterval(()=>{if(window.ForecastNoticeAPI&&window.ForecastAuth&&!document.getElementById('forecast-app')?.hidden){clearInterval(wait);start();}},1000);
+ // Tautan tab Forecast yang diklik dari web CS: dibuka begitu tab-tab Forecast siap.
+ {let pend=null;try{pend=sessionStorage.getItem('fn-go');sessionStorage.removeItem('fn-go');}catch{}
+  if(pend&&!document.getElementById('cs-root')){let n=0;const t=setInterval(()=>{n++;const [f]=pend.split(':');const b=f==='settings'?document.getElementById('sources-open'):document.querySelector(`.focus-tabs [data-focus="${CSS.escape(f)}"]`);if(b&&b.offsetParent!==null){clearInterval(t);setTimeout(()=>goTo(pend),300);}else if(n>90)clearInterval(t);},1000);}}
  return {goTo,compose,rich,linkLabel:shortLabel,items:()=>items,LINKS};
 })();

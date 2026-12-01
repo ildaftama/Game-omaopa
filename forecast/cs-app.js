@@ -146,7 +146,8 @@ onAuthStateChanged(auth,async u=>{
  loader(0);const r=await roleOf(u);
  if(!r||!(r.role==='cs'||PLANNER.includes(r.role))){loginView('Akun ini belum punya akses Pesanan CS. Minta Master mengatur peran CS.');try{await signOut(auth);}catch{}return;}
  S.user=u;S.role=r.role;S.name=r.name;$('cs-who').textContent=`${r.name||'Akun'} · ${r.role==='cs'?'Admin CS':r.role==='master'?'Master':'Tim Forecast · lihat saja'}`;$('cs-signout').hidden=false;$('cs-apps').hidden=r.role==='cs';
- if(!canEdit())S.view='list';
+ {const h=location.hash.slice(1);if(['kasir','list','cek','produk'].includes(h))S.view=h;}
+ if(!canEdit()&&['kasir','produk'].includes(S.view))S.view='list';
  chatSetup(r);
  loader(1);await loadCatalog();loader(2);await listen();loader(3);await new Promise(res=>setTimeout(res,250));paint();loader(3,true);
 });
@@ -180,7 +181,10 @@ function chatSetup(r){
   async cleanup(){},
  };
  // Tautan pengumuman ke tab Forecast: dari halaman CS dibuka di web Forecast (akun Admin CS tidak punya tab itu).
- const fixGo=setInterval(()=>{const N=window.ForecastNotice;if(!N)return;clearInterval(fixGo);N.goTo=link=>{if(r.role==='cs'){alert('Tautan ini mengarah ke tab di web Forecast.');return false;}location.href='./index.html';return true;};},500);
+ // Tautan ke web CS (cs, cs:list, cs:cek, cs:produk) langsung pindah tab di halaman ini.
+ const fixGo=setInterval(()=>{const N=window.ForecastNotice;if(!N)return;clearInterval(fixGo);N.goTo=link=>{const [f,sub]=String(link||'').split(':');if(!f)return false;
+  if(f==='cs'){let v=sub||'kasir';if(!canEdit()&&['kasir','produk'].includes(v))v='list';S.view=v;paintTabs();paintView();window.scrollTo({top:0});return true;}
+  if(r.role==='cs'){alert('Tautan ini mengarah ke tab di web Forecast.');return false;}try{sessionStorage.setItem('fn-go',link);}catch{}location.href='./index.html';return true;};},500);
  window.ForecastMarkSeen=(field,t)=>{if(!['chatRead','noticeRead'].includes(field)||!(t>0))return;return beat({[field]:Timestamp.fromMillis(Math.floor(t))});};
  clearInterval(beatT);beat();beatT=setInterval(()=>beat(),60e3);
  window.addEventListener('pagehide',()=>{try{setDoc(presRef(),{online:false,at:serverTimestamp()},{merge:true});}catch{}});
