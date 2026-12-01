@@ -2076,7 +2076,7 @@ exports.imporSalarySummary = onCall({ timeoutSeconds: 120, memory: '512MiB' }, a
     batch.set(db.doc('payroll/' + id), Object.assign({ karyawanUid: key, periode, grup: 'manajemen', grupNama: 'Manajemen', ringkasan: true, sumber: 'salarySummary', dari: R.dari, sampai: R.sampai, status: 'draft', versi: 2,
       rincian, totalKotor: kotor, totalPotongan: pot, kehadiran: {}, hariKerja: 0, hariHadir: 0, hariAlpha: 0, lemburMenit: 0, catatan: '', ubah: {}, tambahan: false, arsip: !uid,
       info: { nama: o.nama, jabatan: o.team, divisi: o.divisi, level: /low/i.test(o.team) ? 'Supervisor' : 'Manager' }, namaArsip: uid ? '' : o.nama, createdAt: now, updatedAt: now }, kompatSlip(h)));
-    dibuat.add(id); nMan++;
+    dibuat.add(id); nMan = dibuat.size;   // orang yang tercantum dua kali di tab Management dihitung sekali
   }
   lamaMan.forEach((id) => { if (!dibuat.has(id)) { const v = snapP.docs.find((x) => x.id === id).data(); if (v.status !== 'final') batch.delete(db.doc('payroll/' + id)); } });
   // 2) pencocokan per orang: kolom Gaji Awal Salary Summary vs gaji bersih slip payroll web
