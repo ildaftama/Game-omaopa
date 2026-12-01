@@ -483,6 +483,7 @@ const KOLEKSI_HAPUS = { cuti: 'cuti', lembur: 'lembur', payroll: 'payroll', wfa:
 exports.hapusData = onCall(async (req) => {
   const oleh = await pastikanIzin(req, 'hapusAbsensi');
   const d = req.data || {}, kol = KOLEKSI_HAPUS[d.jenis];
+  if (d.jenis === 'payroll') await pastikanPayroll(req);   // payroll dikunci: Master, GM, Manajer HRD
   if (!kol) throw new HttpsError('invalid-argument', 'Jenis data tidak dikenal.');
   let docs = [];
   if (d.jenis === 'payroll' && d.periode) {
@@ -1601,7 +1602,14 @@ function hitungSlip(G, gaji, kh, manual, ctx, ubah) {
   const kotor = rincian.filter((r) => r.jenis === 'pendapatan').reduce((s2, r) => s2 + r.nilai, 0), potongan = rincian.filter((r) => r.jenis === 'potongan').reduce((s2, r) => s2 + r.nilai, 0);
   return { rincian, kotor, potongan, bersih: kotor - potongan };
 }
-const pastikanPayroll = (req) => pastikanIzin(req, 'kelolaPayroll');
+// Payroll DIKUNCI sementara (owner 1 Des 2026): hanya Master, GM, dan Manajer HRD — walau peran lain diberi "kelola payroll".
+// Akun Payroll terpisah yang akan dibuat owner: peran yang id/namanya mengandung "payroll" + otoritas kelolaPayroll.
+const PAYROLL_PERAN = ['master', 'gm', 'manajerHrd'];
+async function pastikanPayroll(req) {
+  const p = await peranPengguna(req), khusus = /payroll/i.test(p.peran + ' ' + (p.nama || '')) && !!p.izin.kelolaPayroll;
+  if (!PAYROLL_PERAN.includes(p.peran) && !khusus) throw new HttpsError('permission-denied', 'Payroll sementara hanya untuk Master, GM, dan Manajer HRD.');
+  return p.uid;
+}
 exports.payrollAturanAmbil = onCall(async (req) => { await pastikanPayroll(req); return { aturan: await aturanPayroll(), bawaan: PAYROLL_BAWAAN, cara: CARA_PAYROLL }; });
 exports.simpanPayrollAturan = onCall(async (req) => {
   await pastikanPayroll(req); const d = req.data || {}, B = PAYROLL_BAWAAN;
@@ -2119,4 +2127,20 @@ exports.putuskanIzinBanyak = onCall({ timeoutSeconds: 120 }, async (req) => {
   let n = 0; const gagal = [];
   for (const id of ids) { try { await putuskanIzin(id, !!d.setuju, d.catatan, uid, true); n++; } catch (e) { gagal.push(e.message || String(e)); } }
   return { ok: true, n, gagal };
+});
+
+// finalisasi payroll lewat server (sebelumnya ditulis langsung dari browser): slip draft dikunci + notifikasi ke karyawan
+exports.finalisasiPayroll = onCall({ timeoutSeconds: 120 }, async (req) => {
+  const uid = await pastikanPayroll(req), periode = String((req.data || {}).periode || '');
+  if (!/^\d{4}-\d{2}$/.test(periode)) throw new HttpsError('invalid-argument', 'Periode tidak valid.');
+  const snap = await db.collection('payroll').where('periode', '==', periode).where('status', '==', 'draft').get();
+  const now = admin.firestore.FieldValue.serverTimestamp(); let batch = db.batch(), nb = 0, n = 0; const sudah = new Set();
+  for (const d of snap.docs) {
+    batch.set(d.ref, { status: 'final', finalizedAt: now, finalizedBy: uid }, { merge: true }); n++; if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; }
+    const k = d.get('karyawanUid'); if (k && !String(k).startsWith('arsip_') && !sudah.has(k)) { sudah.add(k);
+      batch.set(db.collection('karyawanNotif').doc(), { karyawanUid: k, isRead: false, createdAt: now, title: 'Slip Gaji Tersedia', body: 'Slip gaji periode ' + periode + ' kamu sudah tersedia, cek di tab Slip gaji.', link: 'gaji' });
+      if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } }
+  }
+  if (nb) await batch.commit(); await denyut('payroll');
+  return { ok: true, n };
 });

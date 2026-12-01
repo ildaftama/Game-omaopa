@@ -1480,6 +1480,10 @@ async function updatePayrollItem(uid, periode, patch){
 }
 
 async function finalizePayroll(periode){
+  if(!periode) throw {message:'Periode kosong.'};
+  return (await panggil('finalisasiPayroll', { periode })).n;   // lewat server: dikunci untuk Master, GM, Manajer HRD
+}
+async function finalizePayrollLama(periode){
   if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
   if(!periode) throw {message:'Periode kosong.'};
   const snap=await getDocs(query(collection(db,'payroll'), where('periode','==',periode), where('status','==','draft')));

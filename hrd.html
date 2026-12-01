@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=61"></script>
+<script type="module" src="core-hrd.js?v=62"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=6"></script>
@@ -274,7 +274,7 @@
     ['pengaturan','grade','Pengaturan · grading'],['pengaturan','jc','Pengaturan · jenis cuti'],['pengaturan','izinj','Pengaturan · jenis izin'],['pengaturan','payroll','Pengaturan · payroll'],
     ['pengaturan','org','Pengaturan · struktur organisasi'],['pengaturan','jadwal','Pengaturan · sumber jadwal'],['pengaturan','lokasi','Pengaturan · lokasi absen'],['pengaturan','peran','Pengaturan · peran & otoritas']
   ];
-  function daftarTautan(){ return TAUTAN_HRD.filter(function(x){ var t=TABS.filter(function(y){ return y.id===x[0]; })[0]; return t && tabTerlihat(t); })
+  function daftarTautan(){ return TAUTAN_HRD.filter(function(x){ var t=TABS.filter(function(y){ return y.id===x[0]; })[0]; return t && tabTerlihat(t) && !(x[0]==='pengaturan' && x[1]==='payroll' && !bolehPayroll()); })
     .map(function(x){ var t=TABS.filter(function(y){ return y.id===x[0]; })[0]; return { id:x[0]+(x[1]?':'+x[1]:''), label:x[2], pendek:x[2].replace(' · semua',''), grup:t.label }; }); }
   // sorot bagian yang dituju begitu muncul di layar (tunggu sampai isi tab selesai dimuat)
   function sorot(sel, n){ n=n||0; var el=document.querySelector(sel); if(!el){ if(n<40) setTimeout(function(){ sorot(sel,n+1); },250); return; }
@@ -2393,7 +2393,7 @@
       +(state.isMaster&&state.peranId!=='gm'?disc('akungm','users','Pisahkan akun Master & GM','Master masuk dengan nomor HP, GM masuk dengan ID sendiri'):'');
     if(!boleh('pengaturan')){ body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml+'</div><div></div></div>';
       body.querySelectorAll('details.disc').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open && !dt.dataset.loaded){ dt.dataset.loaded='1'; var fn=DISC_LOADERS[dt.getAttribute('data-disc')]; if(fn) fn(document.getElementById('d-'+dt.getAttribute('data-disc'))); } }); }); return; }
-    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading','Sub-divisi yang memakai grading, level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+disc('izinj','clock','Jenis izin','Sakit, pulang lebih awal, datang terlambat, darurat, lainnya: batas, dokumen, dan persetujuan')+disc('payroll','wallet','Payroll','Komponen pendapatan & potongan, tarif, prorata, dan sumber sheet payroll')+'</div>'
+    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading','Sub-divisi yang memakai grading, level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+disc('izinj','clock','Jenis izin','Sakit, pulang lebih awal, datang terlambat, darurat, lainnya: batas, dokumen, dan persetujuan')+(bolehPayroll()?disc('payroll','wallet','Payroll','Komponen pendapatan & potongan, tarif, prorata, dan sumber sheet payroll'):'')+'</div>'
       +'<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml
       +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('datadiri','file','Data diri dari sheet database','Isi tanggal lahir, NIK, HP, alamat, email yang masih kosong')
       +'<div class="label-caps group-title">Jadwal kerja</div>'+disc('jadwal','cal','Sumber jadwal','Sheet jadwal tiap tim dan jam kerja Office')
@@ -2466,7 +2466,9 @@
   var IZIN_TAB={ karyawan:'lihatKaryawan', kelengkapan:'lihatKaryawan', grading:'lihatKaryawan', absensi:'lihatAbsensi', izin:'setujuiCuti', izinkar:'setujuiCuti', payroll:'kelolaPayroll' };
   function puncak(){ return state.isMaster || state.peranId==='gm'; }
   function boleh(k){ return puncak() || !!(state.izin && state.izin[k]); }
-  function tabTerlihat(t){ if(t.id==='pengaturan') return boleh('pengaturan')||boleh('aturPeran'); var k=IZIN_TAB[t.id]; return !k || boleh(k); }
+  // Payroll dikunci sementara: Master, GM, Manajer HRD, atau peran khusus "Payroll" (sama dengan pemeriksaan di server)
+  function bolehPayroll(){ return puncak() || state.peranId==='manajerHrd' || (/payroll/i.test((state.peranId||'')+' '+(state.peranNama||'')) && boleh('kelolaPayroll')); }
+  function tabTerlihat(t){ if(t.id==='pengaturan') return boleh('pengaturan')||boleh('aturPeran'); if(t.id==='payroll') return bolehPayroll(); var k=IZIN_TAB[t.id]; return !k || boleh(k); }
   var _peranCache=null;
   async function muatPeranAkses(paksa){ if(!_peranCache||paksa){ _peranCache=await O.daftarPeranAkses(); } return _peranCache; }
   function daftarUrutPeran(d){ return Object.keys(d.peran).map(function(id){ return Object.assign({ id:id }, d.peran[id]); }).sort(function(a,b){ return (a.urut||8)-(b.urut||8) || a.nama.localeCompare(b.nama); }); }
