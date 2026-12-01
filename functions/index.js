@@ -1840,7 +1840,7 @@ async function pastikanPayroll(req) {
 }
 // slip gaji satu karyawan untuk tab Karyawan (owner 1 Des 2026) — hanya peran payroll (aturan sama dengan tab Payroll)
 // tampilan web (tema warna /hrd & /tim) dan warna slip gaji (owner 1 Des 2026)
-const TEMA_WEB = ['navy', 'cokelat', 'hijau', 'teal', 'marun', 'ungu', 'grafit'];
+const TEMA_WEB = ['navy', 'cokelat', 'hijau', 'teal', 'pink', 'fuchsia', 'marun', 'ungu', 'grafit'];
 const KUNCI_SLIP = ['kop', 'aksen', 'plus', 'min', 'net', 'draft'];
 exports.tampilanAmbil = onCall(async (req) => { butuhLogin(req); const s = await db.doc('settings/tampilan').get(); const v = s.exists ? s.data() : {}; return { tema: v.tema || 'navy', slip: v.slip || null }; });
 exports.simpanTampilan = onCall(async (req) => {

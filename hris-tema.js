@@ -8,6 +8,8 @@
     cokelat:{ nama:'Cokelat Oma Opa',   navy:'#3d2414', accent:'#6e4224', accent2:'#8a5a33', soft:'#f6eee6' },
     hijau:  { nama:'Hijau Daun',      navy:'#10362c', accent:'#1d6650', accent2:'#278063', soft:'#e7f3ee' },
     teal:   { nama:'Teal Laut',navy:'#113c46', accent:'#1b6170', accent2:'#237c8b', soft:'#e5f2f4' },
+    pink:   { nama:'Pink Mawar',        navy:'#5a1f3d', accent:'#a8346a', accent2:'#b8457a', soft:'#fbe9f1' },
+    fuchsia:{ nama:'Pink Fuchsia',      navy:'#4b1340', accent:'#9c2a86', accent2:'#b5409e', soft:'#f8e8f5' },
     marun:  { nama:'Marun Anggur',             navy:'#43141e', accent:'#7a2434', accent2:'#963243', soft:'#f6e9ec' },
     ungu:   { nama:'Ungu Senja',          navy:'#2a1d4a', accent:'#4a3880', accent2:'#5f4d9e', soft:'#eeebf7' },
     grafit: { nama:'Grafit Modern',            navy:'#1d2127', accent:'#39414d', accent2:'#525c6b', soft:'#eef0f3' }
