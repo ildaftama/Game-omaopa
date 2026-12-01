@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=4">
-<link rel="stylesheet" href="hrd-layout.css?v=46">
+<link rel="stylesheet" href="hrd-layout.css?v=47">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -2174,7 +2174,7 @@
       return '<div class="sl-row"><span><b>'+esc(x.nama)+(ub?' <i class="sl-ub" title="Nilai disamakan dengan file payroll atau diubah HRD">disesuaikan</i>':'')+'</b>'+(ket?'<small>'+esc(String(ket).replace(/(\d+)\.(\d{1,2}) (jam|shift|hari|kali)/g,'$1,$2 $3'))+'</small>':'')+'</span><em>'+rpAngka(x.nilai)+'</em></div>'; }
     var aktifK=(komponen||[]).filter(function(k){ return k.aktif; }), manualK=aktifK.filter(function(k){ return k.cara==='manual'; }), rumusK=(komponen||[]).filter(function(k){ return (k.aktif && k.cara!=='manual') || ubah[k.id]!=null; });
     var nUb=Object.keys(ubah).length;
-    var d=openDialog({ title:s.nama, sub:esc([pyNamaGrup(grup), s.subDivisi||s.divisi, s.outlet].filter(Boolean).join(' · '))+' · <span class="pill '+(draft?'neutral':'ok')+'">'+(draft?'Draft':'Final')+'</span>', wide:true, focus:false,
+    var d=openDialog({ title:s.nama, sub:esc([pyNamaGrup(grup), s.subDivisi||s.divisi, s.outlet].filter(Boolean).join(' · '))+' · <span class="pill '+(s.status==='final'?'ok':'neutral')+'">'+(s.status==='final'?'Final':'Draft')+'</span>', wide:true, focus:false,
       body:(s.arsip?'<div class="py-info" style="margin:0 0 12px">'+ico('alert')+'<span><b>Slip arsip.</b> Nama ini tidak ada di data karyawan web (mis. sudah keluar); identitas dan angka diambil dari file payroll.</span></div>':'')+(s.tambahan?'<div class="py-info" style="margin:0 0 12px">'+ico('alert')+'<span><b>Slip tambahan '+esc(pyNamaGrup(grup))+'.</b> Karyawan ini juga tercatat di file grup lain pada periode ini (pindah grup); slip utamanya terpisah.</span></div>':'')
         +'<div class="sl-per"><b>Slip gaji '+esc(periodeLabel(s.periode))+'</b><span>Kehadiran '+esc(rentangLbl({ dari:s.dari, sampai:s.sampai }))+(sumber?' · '+sumber:'')+'</span></div>'
         +(s.ringkasan?'<div class="py-info" style="margin:0">'+ico('file')+'<span><b>Slip ringkasan dari Salary Summary.</b> Gaji manajemen tidak ada di file payroll, jadi angkanya diambil dari tab Management (gaji akhir, BPJS, potongan, transfer) tanpa rincian kehadiran. Untuk mengubah, perbarui file lalu unggah ulang.</span></div>'
