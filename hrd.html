@@ -538,7 +538,7 @@
     var anakPabrik=[ simpul('Manajemen', pMan, kelompok(pMan, function(k){ var d=divOf(k); return k.strukturalLevel==='manajer'?'Manajer':'SPV '+(d==='Production'?'Produksi':d==='Logistics'?'Logistik':d); }), 'manajer & SPV'),
       simpul('Produksi', prod, kelompok(prod, function(k){ return subOf(k)||posOf(k)||'Lainnya'; })),
       simpul('Logistik', logi, kelompok(logi, function(k){ return subOf(k)||posOf(k)||'Lainnya'; })),
-      simpul('Lainnya', pSisa.filter(function(k){ return prod.indexOf(k)<0 && logi.indexOf(k)<0; })) ].filter(function(n){ return n.items.length; });
+      ].concat(kelompok(pSisa.filter(function(k){ return prod.indexOf(k)<0 && logi.indexOf(k)<0; }), function(k){ return subOf(k)||(divOf(k)==='Operasional Pabrik'?'Operasional pabrik':posOf(k))||'Lainnya'; })).filter(function(n){ return n.items.length; });   // tim kecil pabrik (mis. Operasional Pabrik) tampil dengan namanya sendiri
     var akar=[ simpul('Outlet & BD', outlet, anakOutlet), simpul('Pabrik', pabrik, anakPabrik) ].filter(function(n){ return n.items.length; });
     Object.keys(lain).forEach(function(d){ var it=lain[d], nm=NAMA_DIVISI[d]||d; akar.push(simpul(nm, it, kelompok(it, function(k){ return manajemen(k)?'Manajemen':(subOf(k)||'Lainnya'); }, ['Manajemen']), nm!==d?d:'')); });
     akar.sort(function(a,b){ var t=['Outlet & BD','Pabrik']; var ia=t.indexOf(a.judul), ib=t.indexOf(b.judul); return (ia<0?9:ia)-(ib<0?9:ib) || b.items.length-a.items.length; });
@@ -594,7 +594,7 @@
     act.innerHTML='<button class="btn" id="klExp">'+ico('down')+'Unduh daftar</button>';
     body.innerHTML='<div class="kpis" id="klK">'+skKpis(4)+'</div><div class="grid-2">'
       +'<div class="card drill-card" id="klCard"><div class="card-head"><div><h3>Per jenis data</h3><p>Ketuk untuk melihat siapa yang belum, per divisi.</p></div></div><div id="klMain">'+skRows(5)+'</div></div>'
-      +'<div class="card drill-card"><div class="card-head"><div><h3>Per divisi</h3><p>Rata-rata kelengkapan. Ketuk untuk melihat orangnya.</p></div></div><div id="klDiv">'+skRows(4)+'</div></div></div>';
+      +'<div class="card drill-card"><div class="card-head"><div><h3>Per kelompok</h3><p>Rata-rata kelengkapan, dikelompokkan seperti Sebaran karyawan. Ketuk untuk membuka.</p></div></div><div id="klDiv">'+skRows(4)+'</div></div></div>';
     var r=await Promise.all([loadAll(true), O.listKaryawanHRSemua().catch(function(){ return {}; }), O.statusWajahSemua?O.statusWajahSemua():Promise.resolve(null)]);
     if(!document.getElementById('klK')) return;
     var hrAll=r[1]||{}, wajahAll=r[2], wajahOk=!!wajahAll;
@@ -602,7 +602,8 @@
       var h=hrAll[k.id]||{}, w=(wajahAll||{})[k.id]||'belum', kurang=[], ada=0;
       var syarat=SYARAT.filter(function(x){ return x.id!=='wajah' || wajahOk; });
       syarat.forEach(function(x){ if(x.cek(k,h,w)) ada++; else kurang.push(x.id); });
-      return { k:k, h:h, wajah:w, kurang:kurang, pct:Math.round(ada/syarat.length*100), divisi:k.divisi||h.divisi||k.claimDivisi||'Tanpa divisi' };
+      var d0=divOf(k)||h.divisi||'', atas=(d0==='Outlet Operations'||d0==='Business Development'||(!d0&&k.strukturalLevel==='kepalaOutlet'))?'Outlet & BD':(d0==='Production'||d0==='Logistics'||d0==='Operasional Pabrik')?'Pabrik':(NAMA_DIVISI[d0]||d0||'Tanpa divisi');
+      return { k:k, h:h, wajah:w, kurang:kurang, pct:Math.round(ada/syarat.length*100), divisi:atas };
     });
     var syaratAktif=SYARAT.filter(function(x){ return x.id!=='wajah' || wajahOk; });
     var lengkap=orang.filter(function(o){ return !o.kurang.length; }).length, rata=orang.length?Math.round(orang.reduce(function(s,o){ return s+o.pct; },0)/orang.length):0;
@@ -625,7 +626,7 @@
     function divisiView(title, list, catatan){
       var g=groupCount(list,function(o){ return o.divisi; });
       return { title:title,
-        html:function(){ return '<p class="drill-lead"><b>'+list.length+' karyawan</b> di '+g.length+' divisi'+(catatan?' · '+catatan:'')+'</p><div class="sum-list">'+g.map(function(x){ return sumRow(x.key,x.items.length,x.key,'',''); }).join('')+'</div>'; },
+        html:function(){ return '<p class="drill-lead"><b>'+list.length+' karyawan</b> di '+g.length+' kelompok'+(catatan?' · '+catatan:'')+'</p><div class="sum-list">'+g.map(function(x){ return sumRow(x.key,x.items.length,x.key,'',''); }).join('')+'</div>'; },
         bind:function(el,push){ el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var x=g.filter(function(y){ return y.key===b.getAttribute('data-sum'); })[0]; if(x) push(orangView(x.key,x.items)); }; }); } };
     }
     // per jenis data: dikelompokkan Akun & absen / Data diri / Kepegawaian
@@ -638,11 +639,21 @@
       bind:function(el,push){ el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var x=SYARAT.filter(function(s){ return s.id===b.getAttribute('data-sum'); })[0]; if(!x) return;
         var belum=orang.filter(function(o){ return o.kurang.indexOf(x.id)>=0; }); if(!belum.length){ toast(x.label+': semua karyawan sudah lengkap.'); return; }
         push(divisiView(x.label+' belum', belum, x.id==='wajah'?'termasuk yang menunggu persetujuan':(x.kelompok==='Data diri'?'diisi karyawan sendiri di halaman Tim › Profil':''))); }; }); } });
-    // per divisi: rata-rata kelengkapan
-    var gd=groupCount(orang,function(o){ return o.divisi; }).map(function(x){ x.rata=Math.round(x.items.reduce(function(s,o){ return s+o.pct; },0)/x.items.length); return x; }).sort(function(a,b){ return a.rata-b.rata; });
-    mountDrill(document.getElementById('klDiv'),{ title:'Semua divisi',
-      html:function(){ return '<div class="bars">'+gd.map(function(x){ return '<button type="button" class="bar-row clickable" data-g="'+esc(x.key)+'"><span title="'+esc(x.key)+'">'+esc(x.key)+'</span><div class="bar-track"><i style="width:'+Math.max(3,x.rata)+'%"></i></div><b>'+x.rata+'%</b></button>'; }).join('')+'</div>'; },
-      bind:function(el,push){ el.querySelectorAll('[data-g]').forEach(function(b){ b.onclick=function(){ var x=gd.filter(function(y){ return y.key===b.getAttribute('data-g'); })[0]; if(x) push(orangView(x.key,x.items,'<b>'+x.items.length+' karyawan</b> · rata-rata '+x.rata+'% lengkap. Yang paling kurang di atas.')); }; }); } });
+    // per kelompok: pohon Sebaran (Outlet & BD › Manajemen/Admin/CS/BD/Area › outlet; Pabrik › Manajemen/Produksi/Logistik; divisi lain)
+    var oById={}; orang.forEach(function(o){ oById[o.k.id]=o; });
+    function rataDari(items){ var l=items.map(function(k){ return oById[k.id]; }).filter(Boolean); return l.length?Math.round(l.reduce(function(s2,o){ return s2+o.pct; },0)/l.length):0; }
+    function klView(n, root){
+      var anak=(n.anak||[]).filter(function(c){ return c.items.length; });
+      if(anak.length===1 && anak[0].items.length===n.items.length && !anak[0].anak) anak=[];
+      if(!anak.length) return orangView(n.judul, n.items.map(function(k){ return oById[k.id]; }).filter(Boolean), '<b>'+n.items.length+' karyawan</b> · rata-rata '+rataDari(n.items)+'% lengkap. Yang paling kurang di atas.');
+      var baris=anak.map(function(c,ix){ return { c:c, ix:ix, r:rataDari(c.items) }; });
+      if(root) baris.sort(function(a,b){ return a.r-b.r; });
+      return { title:root?'Semua kelompok':n.judul,
+        html:function(){ return (root?'':'<p class="drill-lead"><b>'+n.items.length+' karyawan</b> · rata-rata '+rataDari(n.items)+'% lengkap</p>')+'<div class="bars">'+baris.map(function(x){ var c=x.c, lengkapN=c.items.filter(function(k){ var o=oById[k.id]; return o && !o.kurang.length; }).length;
+            return '<button type="button" class="bar-row clickable" data-ix="'+x.ix+'"><span title="'+esc(c.judul+' · '+c.items.length+' orang · '+lengkapN+' lengkap')+'">'+esc(c.judul)+' <small style="color:var(--sub-2);font-weight:500">'+c.items.length+'</small></span><div class="bar-track"><i style="width:'+Math.max(3,x.r)+'%"></i></div><b>'+x.r+'%</b></button>'; }).join('')+'</div>'; },
+        bind:function(el,push){ el.querySelectorAll('[data-ix]').forEach(function(b){ b.onclick=function(){ var c=anak[+b.getAttribute('data-ix')]; if(c) push(klView(c,false)); }; }); } };
+    }
+    mountDrill(document.getElementById('klDiv'), klView(pohonSebaran(orang.map(function(o){ return o.k; })), true));
     document.getElementById('klExp').onclick=function(){
       var lines=[['Nama','Divisi','Lokasi','ID login','Kelengkapan (%)'].concat(syaratAktif.map(function(x){ return x.label; })).map(csvCell).join(',')];
       orang.forEach(function(o){ lines.push([o.k.namaLengkap,o.divisi,o.k.outlet,o.k.loginId||'',o.pct].concat(syaratAktif.map(function(x){ return o.kurang.indexOf(x.id)>=0?(x.id==='wajah'&&o.wajah==='menunggu'?'menunggu':'belum'):'ada'; })).map(csvCell).join(',')); });
