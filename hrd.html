@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=36">
+<link rel="stylesheet" href="hrd-layout.css?v=37">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -2080,7 +2080,7 @@
     var areas=[]; A.forEach(function(o){ if(o.area && areas.indexOf(o.area)<0) areas.push(o.area); }); areas.sort();
     var tempats=[]; A.filter(function(o){ return !f.area||o.area===f.area; }).forEach(function(o){ if(o.tempat && tempats.indexOf(o.tempat)<0) tempats.push(o.tempat); }); tempats.sort();
     var divs=[]; A.forEach(function(o){ var d=o.div||''; if(divs.indexOf(d)<0) divs.push(d); }); divs.sort();
-    var kontrol=outlet?'<div class="sb-ctl"><div class="seg">'+[['','Semua area']].concat(areas.map(function(a){ return [a,a]; })).map(function(a){ return '<button type="button" data-fa="'+esc(a[0])+'" class="'+((f.area||'')===a[0]?'active':'')+'">'+esc(a[1])+'</button>'; }).join('')+'</div>'
+    var kontrol=outlet?'<div class="sb-ctl"><div class="seg">'+[['','Semua']].concat(areas.map(function(a){ return [a,a]; })).map(function(a){ return '<button type="button" data-fa="'+esc(a[0])+'" class="'+((f.area||'')===a[0]?'active':'')+'">'+esc(a[1])+'</button>'; }).join('')+'</div>'
         +'<select id="sbTempat" aria-label="Pilih outlet"><option value="">Semua outlet'+(f.area?' '+esc(f.area):'')+'</option>'+tempats.map(function(t){ return '<option'+(f.tempat===t?' selected':'')+'>'+esc(t)+'</option>'; }).join('')+'</select></div>'
       :'<div class="sb-ctl"><select id="sbDiv" aria-label="Pilih divisi"><option value="">Semua divisi</option>'+divs.map(function(d){ return '<option value="'+esc(d)+'"'+(('div' in f)&&f.div===d?' selected':'')+'>'+esc(d||kosong.div)+'</option>'; }).join('')+'</select></div>';
     var baris;
