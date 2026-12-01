@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
-<link rel="stylesheet" href="tim-layout.css?v=37">
+<link rel="stylesheet" href="tim-layout.css?v=38">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 <style>
   .bell{position:relative}
@@ -835,7 +835,7 @@
   // ---------------------------------------------------------------- Performa tim (SPV / Manajer / Captain / GM)
   // ringkas dulu (angka tim) → peringkat per masalah → rincian satu orang
   var ptBulan=null, ptCache={}, ptKel='';
-  function ptKelOf(a){ return a.divisi==='Outlet Operations'||a.divisi==='Business Development'?(a.outlet||'Outlet'):(a.subDivisi||a.divisi||'Lainnya'); }
+  function ptKelOf(a){ return kelTim(a); }
   function ptTgl(y){ var d=new Date(y+'T12:00:00'); return HARI[d.getDay()].slice(0,3)+' '+d.getDate()+' '+BLN[d.getMonth()]; }
   function ptBlnLbl(ym){ var x=ym.split('-'); return BULAN[+x[1]-1]+' '+x[0]; }
   function ptGeser(ym,n){ var x=ym.split('-'), d=new Date(+x[0], +x[1]-1+n, 1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
@@ -867,12 +867,12 @@
     if(!r.atasan){ document.getElementById('ptIsi').innerHTML='<div class="card empty">Kamu belum memimpin tim.</div>'; return; }
     var info={}; r.anggota.forEach(function(a){ info[a.uid]=a; });
     var kel={}; r.anggota.forEach(function(a){ var k=ptKelOf(a); kel[k]=(kel[k]||0)+1; });
-    var kunci=Object.keys(kel).sort(); if(ptKel && !kel[ptKel]) ptKel='';
-    var sel=document.getElementById('ptKel'); sel.innerHTML='<option value="">Semua anggota ('+r.anggota.length+')</option>'+kunci.map(function(k){ return '<option'+(k===ptKel?' selected':'')+' value="'+esc(k)+'">'+esc(k)+' ('+kel[k]+')</option>'; }).join('');
+    var kunci=Object.keys(kel).sort(urutKel); if(ptKel && !kunci.some(function(k){ return cocokKel(k,ptKel); })) ptKel='';
+    var sel=document.getElementById('ptKel'); sel.innerHTML=opsiKel(kel, ptKel);
     sel.onchange=function(){ ptKel=this.value; gambar(); };
     document.getElementById('ptNote').textContent=ptBulan===bulanIni?'s.d. hari ini · diperbarui '+new Date(r._at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'satu bulan penuh';
     function gambar(){
-      var L=r.performa.filter(function(o){ return info[o.uid] && (!ptKel || ptKelOf(info[o.uid])===ptKel); });
+      var L=r.performa.filter(function(o){ return info[o.uid] && cocokKel(ptKelOf(info[o.uid]), ptKel); });
       var nm=function(o){ return info[o.uid].nama; };
       var T={ terjadwal:0, hadir:0, telat:0, telatMenit:0, tidak:0, cuti:0, lembur:0, denda:0 }, oTelat=0, oTidak=0, oSp=0, kpiL=[];
       var belum=L.filter(function(o){ return !o.mulaiAbsen; }), mulaiL=L.map(function(o){ return o.mulaiAbsen; }).filter(Boolean).sort(), mulaiAwal=mulaiL[0]||'';
@@ -909,8 +909,9 @@
         +(n?k.l.slice(0,5).map(function(o){ return orangRow(o, k.val(o)); }).join(''):'<div class="pt-calm">'+k.kosong+'</div>')+'</div>'; };
       // per kelompok (hanya saat melihat semua anggota dan ada lebih dari satu kelompok)
       var blokKel='';
-      if(!ptKel && kunci.length>1){
-        var rows=kunci.map(function(k){ var g=L.filter(function(o){ return ptKelOf(info[o.uid])===k; }), t=0, h=0, tl=0, td=0, sp=0, kk=[];
+      var kunciL=kunci.filter(function(k){ return cocokKel(k, ptKel); });
+      if(kunciL.length>1){
+        var rows=kunciL.map(function(k){ var g=L.filter(function(o){ return ptKelOf(info[o.uid])===k; }), t=0, h=0, tl=0, td=0, sp=0, kk=[];
           g.forEach(function(o){ t+=o.terjadwal; h+=o.hadir; tl+=o.telat; td+=o.tidak; if(o.sp.length) sp++; if(o.kpi) kk.push(o.kpi.skor); });
           var ph=t?Math.round(h/t*100):null, rk=kk.length?Math.round(kk.reduce(function(a,b){ return a+b; },0)/kk.length):null;
           return { k:k, n:g.length, ph:ph, tl:tl, td:td, sp:sp, rk:rk }; }).sort(function(a,b){ return (a.ph==null?101:a.ph)-(b.ph==null?101:b.ph); });
@@ -1159,8 +1160,8 @@
   }
   async function bukaBuatJadwal(r, grupOf, grupAwal, mulaiMinggu, sesudah){
     var grupSet={}; r.anggota.forEach(function(a){ var g=grupOf(a); (grupSet[g]=grupSet[g]||[]).push(a); });
-    var kunci=Object.keys(grupSet).sort(), DIV_PABRIK=['Production','Logistics','Operasional Pabrik'];
-    var semuaOutlet=r.anggota.every(function(a){ return a.divisi==='Outlet Operations'||a.divisi==='Business Development'; });
+    var kunci=Object.keys(grupSet).sort(urutKel), DIV_PABRIK=['Production','Logistics','Operasional Pabrik'];
+    var semuaOutlet=r.anggota.every(function(a){ return kelTim(a).indexOf('Outlet & BD')===0; });
     var depan=new Date(mulaiMinggu); depan.setDate(depan.getDate()+7);
     function anggotaPilihan(){ var g=d.q('#bjG').value; return g==='__semua__'?r.anggota:(grupSet[g]||[]); }
     function grupPilihan(){ var g=d.q('#bjG').value; return g==='__semua__'?kunci:[g]; }
@@ -1169,7 +1170,8 @@
     var d=openDialog({ title:'Buat jadwal', sub:'Rancang jadwal untuk rentang tanggal (sampai 2 bulan), periksa pratinjaunya, lalu simpan.',
       body:'<div class="field-row"><div><label style="margin-top:0">Kelompok</label><select id="bjG">'
           +(kunci.length>1?'<option value="__semua__">'+(semuaOutlet?'Semua outlet':'Semua kelompok')+' di timku ('+kunci.length+' kelompok · '+r.anggota.length+' orang)</option>':'')
-          +kunci.map(function(g){ return '<option value="'+esc(g)+'"'+(g===grupAwal&&kunci.length<=1?' selected':'')+'>'+esc(g)+' ('+grupSet[g].length+' orang)</option>'; }).join('')+'</select></div>'
+          +(function(){ var atas=[], per={}; kunci.forEach(function(g){ var t=g.split(' › ')[0]; if(!per[t]){ per[t]=[]; atas.push(t); } per[t].push(g); });
+              return atas.map(function(t){ return '<optgroup label="'+esc(t)+'">'+per[t].map(function(g){ return '<option value="'+esc(g)+'"'+(g===grupAwal&&kunci.length<=1?' selected':'')+'>'+esc(g.split(' › ').slice(1).join(' › ')||g)+' ('+grupSet[g].length+' orang)</option>'; }).join('')+'</optgroup>'; }).join(''); })()+'</select></div>'
         +'<div><label style="margin-top:0">Rentang tanggal</label><div class="bj-range"><input type="date" id="bjDari" value="'+ymdLokal(depan)+'"><span>s/d</span><input type="date" id="bjSampai" value="'+ymdLokal(new Date(depan.getFullYear(),depan.getMonth(),depan.getDate()+6))+'"></div>'
         +'<div class="bj-quick"><button type="button" data-rg="1">Minggu depan</button><button type="button" data-rg="2">2 minggu</button><button type="button" data-rg="bulan">Bulan depan</button><button type="button" data-rg="sisa">Sisa bulan ini</button></div></div></div>'
         +'<div class="se-mode" style="margin-top:14px"><button type="button" data-bm="auto" class="on">'+ico('star')+'Rancang otomatis</button><button type="button" data-bm="salin">'+ico('cal')+'Salin minggu lalu</button></div>'
@@ -1288,6 +1290,50 @@
   var TANDA={ ok:'✓', telat:'⏰', tidak:'✗', backup:'⏳', lebih:'＋' };
   // Produksi (Baker & Packing): malam harus lebih banyak dari pagi untuk menahan beban produksi (pemilik 1 Des)
   function kaptenTim(a){ return a.peran==='kepalaOutlet' || /captain|kapten|koordinator/i.test((a.posisi||'')+' '+(a.subDivisi||'')); }
+  // ---- kelompok anggota tim: SAMA dengan pohon Sebaran di HRD (owner 1 Des 2026) ----
+  //   Outlet & BD › Manajemen / Admin / CS / Business Development / Area n › outlet
+  //   Pabrik › Manajemen / Produksi › bagian / Logistik › bagian;  divisi lain (FBA, HRD, …) › Manajemen / sub-divisi
+  var NAMA_DIV_TIM={ 'Finance and Business Analyst':'FBA', 'Human Resources Development':'HRD', 'Risk Management & Customer Experience':'Risk & CX' };
+  var AREA_TIM=[['Area 1 · Jogja',/nusa ?indah|jakal|tajem|godean|umy|rajawali|merbabu|muntilan|magelang|temanggung/i],['Area 2 · Solo',/solo|\bums\b|\buns\b|makamhaji|boyolali|sukoharjo|sragen|karanganyar|laweyan|nusukan/i],['Area 3 · Semarang',/semarang|unnes|undip|udinus|unimus|kedungmundu|uksw|salatiga|ambarawa|ngaliyan|sampangan|gajah/i]];
+  var AREA_SUB_TIM={ 'Cashier Jogja':'Area 1 · Jogja', 'Cashier Solo':'Area 2 · Solo', 'Cashier Semarang':'Area 3 · Semarang' };
+  function manajemenTim(a){ var l=a.strukturalLevel||''; return l==='manajer'||l==='spv'||l==='gm'||/management/i.test(a.subDivisi||''); }
+  function areaTim(a){ var n=String(a.outlet||''); for(var i=0;i<AREA_TIM.length;i++) if(AREA_TIM[i][1].test(n)) return AREA_TIM[i][0]; return AREA_SUB_TIM[a.subDivisi||'']||'Area lain'; }
+  function kelTim(a){
+    var d=a.divisi||'', sub=a.subDivisi||'';
+    if(d==='Outlet Operations'||d==='Business Development'||(!d&&a.strukturalLevel==='kepalaOutlet')){
+      if(manajemenTim(a)) return 'Outlet & BD › Manajemen';
+      if(d==='Business Development') return 'Outlet & BD › Business Development';
+      if(/admin outlet/i.test(sub)) return 'Outlet & BD › Admin';
+      if(/admin cs|^cs$|customer service/i.test(sub)) return 'Outlet & BD › CS';
+      return 'Outlet & BD › '+areaTim(a)+' › '+(a.outlet||'Outlet belum diatur');
+    }
+    if(d==='Production'||d==='Logistics'||d==='Operasional Pabrik'){
+      if(manajemenTim(a)) return 'Pabrik › Manajemen';
+      if(d==='Production') return 'Pabrik › Produksi › '+(sub||a.posisi||'Lainnya');
+      if(d==='Logistics') return 'Pabrik › Logistik › '+(sub||a.posisi||'Lainnya');
+      return 'Pabrik › '+(sub||'Operasional pabrik');
+    }
+    return (NAMA_DIV_TIM[d]||d||'Tanpa divisi')+' › '+(manajemenTim(a)?'Manajemen':(sub||'Lainnya'));
+  }
+  var URUT_KEL={ 'Outlet & BD':0, 'Pabrik':1 }, URUT_BAG={ 'Manajemen':0, 'Admin':1, 'CS':2, 'Business Development':3, 'Area 1 · Jogja':4, 'Area 2 · Solo':5, 'Area 3 · Semarang':6, 'Area lain':7, 'Produksi':1, 'Logistik':2 };
+  function urutKel(x,y){ var a=x.split(' › '), b=y.split(' › '), ta=URUT_KEL[a[0]]!=null?URUT_KEL[a[0]]:2, tb=URUT_KEL[b[0]]!=null?URUT_KEL[b[0]]:2;
+    if(ta!==tb) return ta-tb; if(a[0]!==b[0]) return a[0].localeCompare(b[0]);
+    var ba=URUT_BAG[a[1]]!=null?URUT_BAG[a[1]]:9, bb=URUT_BAG[b[1]]!=null?URUT_BAG[b[1]]:9; return ba-bb || x.localeCompare(y); }
+  // filter: pilihan bisa satu kelompok, atau seluruh bagian/area (awalan)
+  function cocokKel(k, f){ return !f || k===f || k.indexOf(f+' › ')===0; }
+  // <option> berkelompok per bagian, dengan pilihan "semua di bagian/area ini"
+  function opsiKel(hitung, pilih, judulSemua){
+    var kunci=Object.keys(hitung).sort(urutKel), atas={}, urutAtas=[];
+    kunci.forEach(function(k){ var t=k.split(' › ')[0]; if(!atas[t]){ atas[t]=[]; urutAtas.push(t); } atas[t].push(k); });
+    var total=kunci.reduce(function(s2,k){ return s2+hitung[k]; },0);
+    return '<option value="">'+esc(judulSemua||'Semua anggota')+' ('+total+')</option>'+urutAtas.map(function(t){
+      var ks=atas[t], nAtas=ks.reduce(function(s2,k){ return s2+hitung[k]; },0), opsi=[], areaSudah={};
+      if(ks.length>1) opsi.push('<option value="'+esc(t)+'"'+(pilih===t?' selected':'')+'>Semua '+esc(t)+' ('+nAtas+')</option>');
+      ks.forEach(function(k){ var p=k.split(' › ');
+        if(p.length===3 && !areaSudah[p[1]]){ areaSudah[p[1]]=1; var pre=p[0]+' › '+p[1], nA=ks.filter(function(x){ return x.indexOf(pre+' › ')===0; }).reduce(function(s2,x){ return s2+hitung[x]; },0);
+          if(ks.filter(function(x){ return x.indexOf(pre+' › ')===0; }).length>1) opsi.push('<option value="'+esc(pre)+'"'+(pilih===pre?' selected':'')+'>'+esc(p[1])+' · semua ('+nA+')</option>'); }
+        opsi.push('<option value="'+esc(k)+'"'+(pilih===k?' selected':'')+'>'+esc(p.slice(1).join(' › '))+' ('+hitung[k]+')</option>'); });
+      return '<optgroup label="'+esc(t)+'">'+opsi.join('')+'</optgroup>'; }).join(''); }
   function produksiTim(a){ return a.divisi==='Production' && /baker|packing/i.test((a.subDivisi||'')+' '+(a.posisi||'')); }
   function hitungPM(list, ambil){ var c={ p:0, m:0 }; list.forEach(function(x){ var k=ambil(x); if(k==='pagi') c.p++; else if(k==='malam') c.m++; }); return c; }
   function selPM(c){ var ok=c.m>c.p; return '<td class="jt-pm '+(ok?'pm-ok':'pm-bad')+'" title="'+(ok?'Malam lebih banyak dari pagi':'Malam belum lebih banyak dari pagi')+'"><span>P <b>'+c.p+'</b></span><span>M <b>'+c.m+'</b></span></td>'; }
@@ -1307,19 +1353,20 @@
     if(!document.getElementById('mnList')) return;
     if(!r.atasan){ document.getElementById('mnList').innerHTML=empty('users','Belum ada tim','Kamu belum tercatat sebagai atasan.'); return; }
     var pj={}; r.jadwal.forEach(function(j){ pj[j.uid+'_'+j.tanggal]=j; }); var pa=petaAbsen(r.jadwal, r.absen||[]);
-    function grupOf(a){ return a.divisi==='Outlet Operations'||a.divisi==='Business Development'?(a.outlet||'Outlet'):(a.subDivisi||a.divisi||'Lainnya'); }
+    function grupOf(a){ return kelTim(a); }
     var orang=r.anggota.map(function(a){ var j=pj[a.uid+'_'+monTgl], ab=pa[a.uid+'_'+monTgl]||{}, st=statusAbsen(j,ab,monTgl); return { a:a, j:j, ab:ab, st:st, g:grupOf(a) }; });
     var grupSet={}; orang.forEach(function(o){ grupSet[o.g]=(grupSet[o.g]||0)+1; });
-    var sel=document.getElementById('mnGrup'); sel.innerHTML='<option value="">Semua anggota ('+orang.length+')</option>'+Object.keys(grupSet).sort().map(function(g){ return '<option'+(g===monFilter?' selected':'')+'>'+esc(g)+'</option>'; }).join('');
+    if(monFilter && !Object.keys(grupSet).some(function(k){ return cocokKel(k,monFilter); })) monFilter='';
+    var sel=document.getElementById('mnGrup'); sel.innerHTML=opsiKel(grupSet, monFilter);
     sel.onchange=function(){ monFilter=sel.value; gambar(); };
     function gambar(){
-      var list=orang.filter(function(o){ return !monFilter||o.g===monFilter; }), c={ jadwal:0, ok:0, telat:0, tidak:0, belum:0, libur:0, backup:0 };
+      var list=orang.filter(function(o){ return cocokKel(o.g, monFilter); }), c={ jadwal:0, ok:0, telat:0, tidak:0, belum:0, libur:0, backup:0 };
       list.forEach(function(o){ if(o.j&&!o.j.libur) c.jadwal++; if(c[o.st.s]!=null) c[o.st.s]++; });
       document.getElementById('mnK').innerHTML=kpi('Terjadwal masuk',c.jadwal,'orang','info')+kpi('Hadir',c.ok+c.telat+c.backup,c.telat?c.telat+' terlambat':'tepat waktu semua',c.telat?'warn':'ok')
         +kpi(monTgl<hariIni?'Tidak hadir':'Belum / tidak absen',c.tidak+(monTgl<hariIni?0:c.belum),monTgl<hariIni?'tanpa absen masuk':c.tidak+' lewat jam mulai',c.tidak?'bad':'')+kpi('Libur',c.libur,'sesuai jadwal','');
       var URUT={ tidak:0, telat:1, backup:2, lebih:3, belum:4, ok:5, nanti:6, libur:7, kosong:8 };
       var grup={}; list.forEach(function(o){ (grup[o.g]=grup[o.g]||[]).push(o); });
-      var kunci=Object.keys(grup).sort(function(a,b){ var ma=Math.min.apply(null,grup[a].map(function(o){ return URUT[o.st.s]; })), mb=Math.min.apply(null,grup[b].map(function(o){ return URUT[o.st.s]; })); return ma-mb||a.localeCompare(b); });
+      var kunci=Object.keys(grup).sort(function(a,b){ var ma=Math.min.apply(null,grup[a].map(function(o){ return URUT[o.st.s]; })), mb=Math.min.apply(null,grup[b].map(function(o){ return URUT[o.st.s]; })); return ma-mb||urutKel(a,b); });
       var PILL={ ok:['ok','Hadir'], telat:['warn','Terlambat'], tidak:['bad',monTgl<hariIni?'Tidak hadir':'Belum absen'], belum:['neutral','Belum mulai'], backup:['warn','Backup · menunggu ACC'], lebih:['info','Masuk di luar jadwal'], libur:['neutral','Libur'], kosong:['neutral','Tanpa jadwal'], nanti:['neutral','Terjadwal'] };
       document.getElementById('mnList').innerHTML=kunci.map(function(g){ var arr=grup[g].sort(function(x,y){ return URUT[x.st.s]-URUT[y.st.s]||String(x.a.nama).localeCompare(y.a.nama); }), mas=arr.filter(function(o){ return o.st.s==='tidak'||o.st.s==='telat'; }).length;
         return '<div class="mon-grp"><div class="mon-grp-h"><b>'+esc(g)+'</b><span>'+arr.length+' orang'+(mas?' · <em>'+mas+' perlu perhatian</em>':'')+'</span></div>'
@@ -1362,21 +1409,22 @@
     if(!r.atasan){ document.getElementById('jtGrid').innerHTML=empty('users','Belum ada tim','Kamu belum tercatat sebagai atasan.'); return; }
     var peta={}; r.jadwal.forEach(function(j){ peta[j.uid+'_'+j.tanggal]=j; }), pAbsen=petaAbsen(r.jadwal, r.absen||[]);
     // kelompok: outlet untuk tim outlet, sub-divisi untuk lainnya
-    function grupOf(a){ return a.divisi==='Outlet Operations'||a.divisi==='Business Development'?(a.outlet||'Outlet'):(a.subDivisi||a.divisi||'Lainnya'); }
+    function grupOf(a){ return kelTim(a); }
     var grupSet={}; r.anggota.forEach(function(a){ grupSet[grupOf(a)]=(grupSet[grupOf(a)]||0)+1; });
-    var sel=document.getElementById('jtGrup'); sel.innerHTML='<option value="">Semua anggota ('+r.anggota.length+')</option>'+Object.keys(grupSet).sort().map(function(g){ return '<option'+(g===jtFilter?' selected':'')+'>'+esc(g)+'</option>'; }).join('');
+    if(jtFilter && !Object.keys(grupSet).some(function(k){ return cocokKel(k,jtFilter); })) jtFilter='';
+    var sel=document.getElementById('jtGrup'); sel.innerHTML=opsiKel(grupSet, jtFilter);
     sel.onchange=function(){ jtFilter=sel.value; gambar(); };
     if(bukaBuatOtomatis){ bukaBuatOtomatis=false; setTimeout(function(){ var bb=document.getElementById('jtBuat'); if(bb) bb.click(); },0); }
-    document.getElementById('jtBuat').onclick=function(){ bukaBuatJadwal(r, grupOf, jtFilter||Object.keys(grupSet).sort()[0], jtMulai, function(w){ jtMulai=senin(w); renderJadwalTim(box); }); };
+    document.getElementById('jtBuat').onclick=function(){ bukaBuatJadwal(r, grupOf, (jtFilter&&grupSet[jtFilter]?jtFilter:'')||Object.keys(grupSet).sort(urutKel)[0], jtMulai, function(w){ jtMulai=senin(w); renderJadwalTim(box); }); };
     var tundaCari=null; document.getElementById('jtQ').oninput=function(){ var v=this.value; clearTimeout(tundaCari); tundaCari=setTimeout(function(){ jtCari=v; gambar(); },180); };
     // pilihan shift cepat = kombinasi jam yang paling sering dipakai tim ini
     var hitShift={}; r.jadwal.forEach(function(j){ if(!j.libur&&j.jamMulai&&j.jamSelesai){ var k=j.jamMulai+'–'+j.jamSelesai; hitShift[k]=(hitShift[k]||0)+1; } });
     var preset=Object.keys(hitShift).sort(function(a,b){ return hitShift[b]-hitShift[a]; }).slice(0,6);
     var hariSemua=hari;
     function gambar(){
-      var q=jtCari.toLowerCase().trim(), list=r.anggota.filter(function(a){ return (!jtFilter||grupOf(a)===jtFilter) && (!q||String(a.nama).toLowerCase().indexOf(q)>=0); });
+      var q=jtCari.toLowerCase().trim(), list=r.anggota.filter(function(a){ return cocokKel(grupOf(a), jtFilter) && (!q||String(a.nama).toLowerCase().indexOf(q)>=0); });
       var grup={}; list.forEach(function(a){ (grup[grupOf(a)]=grup[grupOf(a)]||[]).push(a); });
-      var kunci=Object.keys(grup).sort();
+      var kunci=Object.keys(grup).sort(urutKel);
       if(!list.length){ document.getElementById('jtGrid').innerHTML=empty('users','Tidak ada yang cocok','Ubah filter atau kata kunci.'); return; }
       var head='<tr><th class="jt-nm">Anggota</th>'+hari.map(function(d,ix){ var y=ymdLokal(d), awalBln=lebar&&(ix===0||d.getDate()===1); return '<th class="'+[y===hariIni?'jt-today':'', d.getDay()===0?'jt-min':'', awalBln&&ix>0?'jt-bln':''].filter(Boolean).join(' ')+'"><span>'+(awalBln?BLN[d.getMonth()]:(lebar?['Mg','Sn','Sl','Rb','Km','Jm','Sb'][d.getDay()]:HARI[d.getDay()].slice(0,3)))+'</span><b>'+d.getDate()+'</b></th>'; }).join('')+'</tr>';
       var kelasPada=function(a,y){ var j=peta[a.uid+'_'+y]; return shiftKelas(j); };
@@ -1391,10 +1439,10 @@
             var ttl=[(j&&j.keterangan)||'', j&&j.web?'diubah '+(j.webOleh||'di web'):'', stA.t||''].filter(Boolean).join(' · ');
             return '<td'+(y===ctx.hariIni?' class="jt-today"':'')+'><button type="button" class="jt-cell '+k+'" data-u="'+a.uid+'" data-t="'+y+'"'+(ttl||lebar?' title="'+esc([HARI[new Date(y+'T12:00:00').getDay()]+' '+y.slice(8)+' '+BLN[+y.slice(5,7)-1], j&&!j.libur?j.jamMulai+'–'+j.jamSelesai:'', ttl].filter(Boolean).join(' · '))+'"':'')+'>'+(j?(j.libur?(j.cuti?'<b class="jt-cuti">'+esc(lebar?String(j.cuti).slice(0,4):j.cuti)+'</b>':(lebar?'L':'Libur')):(lebar?j.jamMulai+'<small>'+j.jamSelesai+'</small>':j.jamMulai+'<br>'+j.jamSelesai)):'—')+(j&&j.web&&!j.cuti?'<i class="jt-dot"></i>':'')+tanda+'</button></td>'; }).join('')+'</tr>'); }); });
       // bilah produksi mengikuti filter: Baker saja / Packing saja / keduanya bila "Semua anggota"
-      var prodSemua=r.anggota.filter(function(a){ return produksiTim(a) && (!jtFilter||grupOf(a)===jtFilter); }), bilah='';
+      var prodSemua=r.anggota.filter(function(a){ return produksiTim(a) && cocokKel(grupOf(a), jtFilter); }), bilah='';
       if(prodSemua.length){ var kurang=0, sel=hari.map(function(d,ix){ var y=ys[ix], c=hitungPM(prodSemua, function(a){ return kelasPada(a,y); }); if(c.m<=c.p) kurang++;
           return '<div class="pm-day '+(c.m>c.p?'pm-ok':'pm-bad')+'"><span>'+HARI[d.getDay()].slice(0,3)+' '+d.getDate()+'</span><b>'+c.m+'<small>malam</small></b><i>'+c.p+' pagi</i></div>'; }).join('');
-        var judulPM=jtFilter?jtFilter:(function(){ var ks={}; prodSemua.forEach(function(a){ ks[grupOf(a)]=1; }); return Object.keys(ks).sort().join(' & '); })();
+        var judulPM=jtFilter?jtFilter.split(' › ').slice(-1)[0]:(function(){ var ks={}; prodSemua.forEach(function(a){ ks[grupOf(a).split(' › ').slice(-1)[0]]=1; }); return Object.keys(ks).sort().join(' & '); })();
         bilah='<div class="pm-bar'+(lebar?' pm-lebar':'')+'"><div class="pm-head"><b>Shift produksi · '+esc(judulPM)+' <small>'+prodSemua.length+' orang</small></b><span>'+(kurang?'<em>'+kurang+' hari malam belum lebih banyak dari pagi</em>':'Malam lebih banyak dari pagi setiap hari ✓')+'</span></div><div class="pm-days">'+sel+'</div></div>'; }
       // captain / koordinator dalam kelompok yang sama: libur atau shift bersamaan → beri tahu, sebut hari & nama
       var capBentrok=[];
@@ -1823,7 +1871,7 @@
   // ---------------------------------------------------------------- Persetujuan izin (SPV / Manajer / Captain / GM)
   // ringkas dulu (angka) → daftar yang menunggu dengan konteks (berapa kali izin bulan ini) → riwayat keputusan
   var izaSt='pending', izaKel='', izaQ='';
-  function izaKelOf(x){ return x.divisi==='Outlet Operations'||x.divisi==='Business Development'?(x.outlet||'Outlet'):(x.subDivisi||x.divisi||'Lainnya'); }
+  function izaKelOf(x){ return kelTim(x); }
   async function renderIzinAtasan(body){
     body.innerHTML='<div class="kpis" id="izaK">'+kpi('Menunggu keputusan','–','')+kpi('Disetujui','–','')+kpi('Ditolak','–','')+kpi('Izin hari ini','–','')+'</div><div class="card" id="izaBox">'+sk(3)+'</div>';
     var r; try{ r=await O.izinTim(); }catch(e){ var b0=document.getElementById('izaBox'); if(b0) b0.innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
@@ -1836,14 +1884,14 @@
     document.getElementById('izaK').innerHTML=kpi('Menunggu keputusan',pend.length,'pengajuan',pend.length?'warn':'ok')+kpi('Disetujui',ok30.length,'30 hari terakhir','info')+kpi('Ditolak',tolak30.length,'30 hari terakhir')+kpi('Izin hari ini',hariIniIzin.length,hariIniIzin.length?hariIniIzin.map(function(x){ return String(x.nama).split(' ')[0]; }).slice(0,3).join(', '):'semua masuk');
     // konteks keputusan: izin yang sudah disetujui bulan ini per orang
     var perOrang={}; L.forEach(function(x){ if(x.status==='approved' && String(x.tanggalMulai).slice(0,7)===bln){ var p=perOrang[x.uid]=perOrang[x.uid]||{ n:0, j:{} }; p.n++; p.j[x.jenisNama]=(p.j[x.jenisNama]||0)+1; } });
-    var kel={}; L.forEach(function(x){ kel[izaKelOf(x)]=1; });
+    var kel={}; L.forEach(function(x){ var k=izaKelOf(x); kel[k]=(kel[k]||0)+1; });
     if(!pend.length && izaSt==='pending' && L.length) izaSt='semua';
     var box=document.getElementById('izaBox'); box.className='card flush iza-card';
     box.innerHTML='<div class="iza-bar"><div class="seg" id="izaSeg">'+[['pending','Menunggu ('+pend.length+')'],['approved','Disetujui'],['ditolak','Ditolak'],['semua','Semua']].map(function(s){ return '<button type="button" data-st="'+s[0]+'" class="'+(izaSt===s[0]?'active':'')+'">'+s[1]+'</button>'; }).join('')+'</div>'
-      +'<div class="iza-tools">'+(Object.keys(kel).length>1?'<select id="izaKel" aria-label="Kelompok"><option value="">Semua kelompok</option>'+Object.keys(kel).sort().map(function(k){ return '<option'+(izaKel===k?' selected':'')+'>'+esc(k)+'</option>'; }).join('')+'</select>':'')
+      +'<div class="iza-tools">'+(Object.keys(kel).length>1?'<select id="izaKel" aria-label="Kelompok">'+opsiKel(kel, izaKel, 'Semua kelompok')+'</select>':'')
       +'<div class="search iza-cari">'+ico('search')+'<input id="izaQ" type="search" placeholder="Cari nama" value="'+esc(izaQ)+'" autocomplete="off" readonly onfocus="this.readOnly=false"></div></div></div>'
       +'<div id="izaMassal"></div><div id="izaList"></div>';
-    function saring(){ return L.filter(function(x){ return (izaSt==='semua'||x.status===izaSt) && x.status!=='dibatalkan' && (!izaKel||izaKelOf(x)===izaKel) && (!izaQ||String(x.nama).toLowerCase().indexOf(izaQ.toLowerCase())>=0); }); }
+    function saring(){ return L.filter(function(x){ return (izaSt==='semua'||x.status===izaSt) && x.status!=='dibatalkan' && cocokKel(izaKelOf(x), izaKel) && (!izaQ||String(x.nama).toLowerCase().indexOf(izaQ.toLowerCase())>=0); }); }
     function kartu(x){ var p=perOrang[x.uid], ctx=p?'Bulan ini sudah izin '+p.n+'× ('+Object.keys(p.j).map(function(k){ return k+(p.j[k]>1?' '+p.j[k]+'×':''); }).join(', ')+')':'Belum ada izin lain bulan ini';
       var dok=(x.dokumenPaths||[]).length?'<div style="margin-top:8px">'+lampiranHtml({ nama:x.nama, dokumenPaths:x.dokumenPaths })+'</div>':'';
       return '<div class="iza-item'+(x.status==='pending'?' tunggu':'')+'">'+avatarInisial(x.nama)+'<div class="grow"><div class="iza-top"><b>'+esc(x.nama)+'</b><span class="iz-tag '+esc(x.kategori)+'">'+esc(x.jenisNama)+'</span>'+(x.status!=='pending'?(IZ_STATUS[x.status]||''):'')+'</div>'
