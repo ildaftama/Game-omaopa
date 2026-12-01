@@ -77,7 +77,9 @@ function fcProducts(){const P=S.fcProd;if(!P)return null;
  const core=Array.from({length:12},(_,i)=>String(P.core?.[i]?.label||'').trim()).map((l,i)=>l||CORE[i]);
  const extra=(Array.isArray(P.extra)?P.extra:[]).map(x=>({name:String(x?.name||'').trim(),cat:Number(x?.cat)||3})).filter(x=>x.name);
  return {core,extra};}
-const inEsb=n=>MENU.some(m=>low(m.name)===low(n)||low(m.label)===low(n))||S.catalogNames.has(low(n));
+// Nama disamakan dulu (choco/chocolate/coklat, LS/less sugar, spasi & tanda) supaya beda ejaan tidak dianggap produk baru.
+const norm=n=>low(n).replace(/(chocolate|cokelat|coklat)/g,'choco').replace(/ls/g,'less sugar').replace(/(classic|satuan)/g,'').replace(/[^a-z0-9]+/g,'');
+const inEsb=n=>{const k=norm(n);return MENU.some(m=>norm(m.name)===k||norm(m.label)===k)||[...S.catalogNames].some(c=>norm(c)===k);};
 function productChanges(){
  const F=fcProducts();if(!F)return [];const seen=cfg().seen;if(!seen)return [];const out=[];
  F.core.forEach((l,i)=>{const was=seen.core?.[i];if(was&&was!==l)out.push({kind:'rename',text:`Nama "${was}" diganti menjadi "${l}" di Forecast`});});
