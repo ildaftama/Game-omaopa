@@ -199,6 +199,15 @@
     /* kembang api layar penuh (overlay tetap mengikuti scroll, di atas semua konten tapi tidak menutup klik) */
     #nyFullFw{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden}
     #nyFullFw .ny-burstwrap i{width:3px;height:22px}
+
+    /* carousel poster promo (di dalam popup ikon hadiah) */
+    .ny-pcar{position:relative;border-radius:14px;overflow:hidden}
+    .ny-pwrp{display:flex;transition:transform .5s cubic-bezier(.5,.05,.2,1)}
+    .ny-psl{min-width:100%;display:block;line-height:0}
+    .ny-pdt{position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:2}
+    .ny-pdt i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.6);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:.3s;cursor:pointer}
+    .ny-pdt i.on{background:#fff;width:18px;border-radius:99px}
+    @media(prefers-reduced-motion:reduce){.ny-pwrp{transition:none}}
   </style>
   <div id="nyThemeWrap">
     <div class="ny-hero" id="nyHero">
@@ -220,6 +229,7 @@
     }
     var wrap=document.getElementById('nyThemeWrap');
     if(!nyActiveLocal()){ return; } // di luar periode: section tidak pernah ditampilkan, layout balik normal
+    window.__nyActive = true; // dibaca carousel banner atas biar ikut disembunyikan selama musim ini
     wrap.classList.add('on');
     var heroCardEl=document.getElementById('heroCard');
     if(heroCardEl) heroCardEl.classList.add('ny-themed'); // otomatis lepas lagi kalau di luar periode (class ini tak pernah ditambahkan)
@@ -303,19 +313,34 @@
     }
     function nyShowPoster(items){
       nyMountPoster();
-      var body = !items.length
-        ? '<div class="oo-mini" style="text-align:center;padding:10px 4px">Belum ada promo yang jalan sekarang. Tetap kumpulin poin dari game di bawah ya!</div>'
-        : items.map(function(b){
-            var img='<img src="'+b.image.replace(/"/g,'&quot;')+'" alt="Poster promo" style="width:100%;border-radius:14px;display:block;margin-bottom:10px">';
-            return b.link ? '<a href="'+b.link.replace(/"/g,'&quot;')+'" target="_blank" rel="noopener">'+img+'</a>' : img;
-          }).join('');
-      nyPosterBk.innerHTML='<div class="oo-card" style="position:relative;max-width:360px">'
+      var body;
+      if(!items.length){
+        body='<div class="oo-mini" style="text-align:center;padding:10px 4px">Belum ada promo yang jalan sekarang. Tetap kumpulin poin dari game di bawah ya!</div>';
+      } else {
+        var slides=items.map(function(b){
+          var img='<img src="'+b.image.replace(/"/g,'&quot;')+'" alt="Poster promo" style="display:block;width:100%">';
+          return b.link ? '<a class="ny-psl" href="'+b.link.replace(/"/g,'&quot;')+'" target="_blank" rel="noopener">'+img+'</a>' : '<div class="ny-psl">'+img+'</div>';
+        }).join('');
+        var dots = items.length>1 ? '<div class="ny-pdt">'+items.map(function(_,i){return '<i class="'+(i===0?'on':'')+'"></i>';}).join('')+'</div>' : '';
+        body='<div class="ny-pcar"><div class="ny-pwrp" id="nyPcarWrp">'+slides+'</div>'+dots+'</div>';
+      }
+      nyPosterBk.innerHTML='<div class="oo-card" style="position:relative;max-width:360px;padding:16px 16px 18px">'
         +'<button class="oo-x" id="nyPosterX">×</button>'
-        +'<div class="oo-h">Promo lagi berlangsung</div>'
+        +'<div class="oo-h" style="margin-bottom:10px">Promo lagi berlangsung</div>'
         +body
         +'</div>';
       nyPosterBk.querySelector('#nyPosterX').onclick=function(){ nyPosterBk.classList.remove('show'); };
       nyPosterBk.classList.add('show');
+      if(items.length>1){
+        var wrap=document.getElementById('nyPcarWrp'), dotsEl=nyPosterBk.querySelector('.ny-pdt');
+        var n=items.length, idx=0;
+        function go(k){ idx=(k+n)%n; wrap.style.transform='translateX(-'+(idx*100)+'%)'; if(dotsEl) Array.prototype.forEach.call(dotsEl.children,function(d,j){ d.className=(j===idx)?'on':''; }); }
+        if(dotsEl) Array.prototype.forEach.call(dotsEl.children,function(d,j){ d.onclick=function(){ go(j); }; });
+        var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if(!reduce){
+          var iv=setInterval(function(){ if(!nyPosterBk.classList.contains('show')){ clearInterval(iv); return; } go(idx+1); }, 3500);
+        }
+      }
     }
     document.getElementById('nyPromoBtn').addEventListener('click', function(e){
       e.stopPropagation();
@@ -743,6 +768,7 @@
   function esc(t){ return String(t==null?'':t).replace(/"/g,'&quot;'); }
   function render(items){
     var box=document.getElementById('bannerCar'); if(!box) return;
+    if(window.__nyActive){ box.innerHTML=''; box.style.display='none'; return; } // selama tema Tahun Baru, promo cuma muncul lewat ikon hadiah
     if(!items || !items.length){ box.innerHTML=''; box.style.display='none'; return; }
     box.style.display='block';
     if(!document.getElementById('bannerCarCss')){
