@@ -605,3 +605,5 @@ details.gj-tanpa[open] .gj-tanpa-buka::after{font-size:16px;transform:rotate(90d
   .py-cari{min-width:0;flex:1}
   .py-imp-ok{grid-template-columns:1fr}
 }
+
+.py-kosong p b{font-family:inherit;font-size:inherit;color:var(--ink)}
