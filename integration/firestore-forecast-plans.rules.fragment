@@ -355,7 +355,7 @@ match /forecastTransfer/{id} {
 }
 // Pesanan CS (owner 2026-12-01): diisi akun CS lewat POS di web Forecast, dibaca penyusun rencana.
 function csOrderValid(d) {
-  return d.keys().hasOnly(['date','time','outlet','mode','customer','phone','note','items','total','pay','dp','status','by','byName','at','editedBy','editedByName','editedAt'])
+  return d.keys().hasOnly(['recv','sheetKey','src','date','time','outlet','mode','customer','phone','note','items','total','pay','dp','status','by','byName','at','editedBy','editedByName','editedAt'])
     && d.date is string && d.date.size() == 10 && d.outlet is string && d.outlet.size() <= 40
     && d.items is list && d.items.size() > 0 && d.items.size() <= 60
     && d.customer is string && d.customer.size() <= 60 && d.note is string && d.note.size() <= 400
@@ -370,6 +370,12 @@ match /csOrders/{id} {
     && request.resource.data.editedBy == request.auth.uid && request.resource.data.editedAt == request.time;
   // Owner 2026-12-01: pesanan salah input boleh dihapus oleh CS / penyusun rencana.
   allow delete: if forecastUserIn(['cs']) || forecastPlanner();
+}
+// Pengaturan menu POS CS (tampil/sembunyi, produk tambahan, patokan produk Forecast yang sudah dilihat).
+match /csConfig/{id} {
+  allow read: if forecastPlanner() || forecastUserIn(['cs']);
+  allow write: if (forecastPlanner() || forecastUserIn(['cs'])) && request.resource.data.keys().hasOnly(['hidden','custom','seen','updatedBy','updatedByName','updatedAt'])
+    && request.resource.data.updatedBy == request.auth.uid;
 }
 // Rincian sheet PESANAN sejak Des 2026 (ditulis akun sinkronisasi GitHub Actions), dibaca halaman CS.
 match /csSheet/{month} {
