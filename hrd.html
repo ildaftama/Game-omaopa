@@ -593,7 +593,7 @@
   async function renderKelengkapan(body,act){
     act.innerHTML='<button class="btn" id="klExp">'+ico('down')+'Unduh daftar</button>';
     body.innerHTML='<div class="kpis" id="klK">'+skKpis(4)+'</div><div class="grid-2">'
-      +'<div class="card drill-card" id="klCard"><div class="card-head"><div><h3>Per jenis data</h3><p>Ketuk untuk melihat siapa yang belum, per divisi.</p></div></div><div id="klMain">'+skRows(5)+'</div></div>'
+      +'<div class="card drill-card" id="klCard"><div class="card-head"><div><h3>Per jenis data</h3><p>Ketuk untuk melihat siapa yang belum, per kelompok.</p></div></div><div id="klMain">'+skRows(5)+'</div></div>'
       +'<div class="card drill-card"><div class="card-head"><div><h3>Per kelompok</h3><p>Rata-rata kelengkapan, dikelompokkan seperti Sebaran karyawan. Ketuk untuk membuka.</p></div></div><div id="klDiv">'+skRows(4)+'</div></div></div>';
     var r=await Promise.all([loadAll(true), O.listKaryawanHRSemua().catch(function(){ return {}; }), O.statusWajahSemua?O.statusWajahSemua():Promise.resolve(null)]);
     if(!document.getElementById('klK')) return;
