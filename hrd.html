@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=33">
+<link rel="stylesheet" href="hrd-layout.css?v=34">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -1795,7 +1795,7 @@
   function renderPayroll(body,act){
     // bawaan: periode yang terakhir selesai (sebelum tgl 21 → bulan lalu; periode bulan X = 21 bulan lalu s.d. 20 bulan X)
     if(!state.pyPeriode){ var t=new Date(); if(t.getDate()<=20) t.setMonth(t.getMonth()-1); state.pyPeriode=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0'); }
-    var per=state.pyPeriode; var mode=state.pyMode||'slip';
+    var per=state.pyPeriode; var mode=state.pyMode||'slip'; var tp=document.getElementById('sbTip'); if(tp) tp.hidden=true;
     act.innerHTML='<label class="py-per">'+ico('cal')+'<input type="month" id="pyPer" value="'+per+'" aria-label="Periode payroll"></label>'
       +(mode==='slip'?'<button class="btn quiet" id="pyImp">'+ico('down')+'Impor dari sheet</button><button class="btn primary" id="pyHit">Hitung payroll</button><button class="btn success" id="pyFin">'+ico('check')+'Finalisasi</button>':'');
     body.innerHTML='<nav class="sub-tabs" role="tablist">'+[['slip','Slip gaji','wallet'],['sebaran','Sebaran gaji','chart'],['gaji','Data gaji karyawan','users']].map(function(x){ return '<button type="button" role="tab" class="sub-tab'+(mode===x[0]?' active':'')+'" data-pm="'+x[0]+'">'+ico(x[2])+'<span>'+x[1]+'</span></button>'; }).join('')+'</nav><div id="pyBody"></div>';
