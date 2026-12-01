@@ -547,3 +547,22 @@ td.jt-pm.pm-bad{background:#fdf1ef!important}
 .dd-sama{display:flex!important;align-items:center;gap:8px;margin:2px 0 8px!important;font-weight:500!important;color:var(--ink-2,#334155);cursor:pointer}
 .dd-sama input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--navy,#172b42)}
 #pDomisili[hidden]{display:none}
+
+/* pesan lucu saat telat absen masuk (1 Des 2026) */
+.telat-pop{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;padding:18px;background:rgba(16,32,44,.5);animation:telatFade .2s ease}
+.telat-pop.keluar{opacity:0;transition:opacity .2s}
+.telat-kartu{width:min(380px,100%);padding:26px 22px 18px;border-radius:20px;background:#fff;text-align:center;box-shadow:0 26px 60px rgba(0,0,0,.3);animation:telatPop .35s cubic-bezier(.2,1.4,.4,1)}
+.telat-ikon{display:inline-grid;place-items:center;width:72px;height:72px;margin-bottom:12px;border-radius:50%;background:#fff4e0;font-size:38px;animation:telatGoyang 1.2s ease-in-out .3s 2}
+.telat-pop.berat .telat-ikon{background:#fdecea}
+.telat-pop.ringan .telat-ikon{background:#eaf3ff}
+.telat-pop.pulang .telat-ikon{background:#e8f6ee}
+.telat-pop.lembur .telat-ikon{background:#fff0e6}
+.telat-teks{margin:0 0 10px;color:var(--ink,#172b4d);font-size:18px;font-weight:700;line-height:1.4}
+.telat-info{margin:0 0 16px;padding:8px 10px;border-radius:10px;background:#f5f7fa;color:#5a6b7e;font-size:12.5px}
+.telat-info b{color:var(--ink,#172b4d)}
+.telat-aksi{display:flex;flex-direction:column;gap:6px}
+.telat-aksi .btn.primary{width:100%;justify-content:center}
+@keyframes telatFade{from{opacity:0}to{opacity:1}}
+@keyframes telatPop{from{transform:scale(.8) translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes telatGoyang{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(5deg)}}
+@media(prefers-reduced-motion:reduce){.telat-kartu,.telat-ikon,.telat-pop{animation:none}}

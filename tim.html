@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
-<link rel="stylesheet" href="tim-layout.css?v=30">
+<link rel="stylesheet" href="tim-layout.css?v=31">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -353,13 +353,65 @@
     box.innerHTML=rows.map(function(r){ return '<button type="button" class="stat t-'+(r[4]||'none')+'" data-sum="'+esc(r[0])+'"><span class="st-l">'+esc(r[2])+'</span><b class="st-n">'+r[1]+'</b><small>'+esc(r[3]||'')+'</small></button>'; }).join('');
     bindSums(box,{ hadir:function(){ setTab('hadir'); }, telat:function(){ setTab('hadir','telat'); }, denda:function(){ setTab('performa','denda'); }, sp:function(){ setTab('performa','sp'); }, kpi:function(){ setTab('performa'); }, kontrak:function(){ setTab('profil','kontrak'); } });
   }
-  var absenHariIni=false; function sudahMasukHariIni(){ return absenHariIni; }   // sudah absen hari ini → absen keluar tetap boleh
+  var absenHariIni=false, jadwalHariIni=null; function sudahMasukHariIni(){ return absenHariIni; }
+  // ---- pesan lucu saat telat absen masuk (owner 1 Des 2026): acak, tidak mengulang pesan yang baru muncul ----
+  var PESAN_TELAT={
+    ringan:['Waduuh, telat {m} nih! Hampir aja tepat waktu 😅','Eits, {m} lewat dari jadwal. Kopinya diminum di jalan ya? ☕','Dikit lagi on time! Besok berangkat 10 menit lebih awal, yuk 🏃',
+      'Telat tipis {m}. Masih bisa dimaafin… sama jam dinding 🕰️','Alarmnya kalah cepat ya hari ini? 😴⏰','Hampir! Cuma beda {m} dari jadwal. Semangat kejar ketinggalan! ✨',
+      'Macet ya? Atau kasurnya lagi nggak mau ditinggal? 🛏️','Jam masuk {j}, kamu datang {a}. Beda tipis, tapi tetap dicatat ya 🙈'],
+    sedang:['Waduuh, udah jam segini kamu baru masuk? 😭','{m} lho… adonan kue aja udah ngembang duluan 🍰','Oma Opa udah nunggu dari tadi nih 👵👴 Yuk langsung gas!',
+      'Jam dinding: 😐 Kamu: 🏃💨 Telat {m}!','Kamu datang, kami senang. Tapi lebih senang lagi kalau tepat waktu 🥲','Hmm… {m}. Ini telat atau lagi bikin entrance dramatis? 🎬',
+      'Matahari aja nggak pernah telat terbit lho ☀️ Besok bareng matahari, ya!','Absen masuk tercatat… beserta {m} keterlambatannya 📝😅','Rotinya udah keluar oven, kamu baru masuk pintu 🥐😭'],
+    berat:['WADUUUH! Telat {m}?! Kami kira kamu cuti 😭😭','Ini sih bukan telat lagi, ini mampir 😭 Semoga semua baik-baik aja ya!','{m} lewat dari jadwal… kue di etalase sampai nanyain kamu 🧁❓',
+      'Selamat datang! Kami hampir lapor tim SAR 🚁😅','Alarmnya perlu di-upgrade jadi sirene kayaknya 🚨😂','Jadwal masuk {j}, sekarang {a}. Jam dinding sampai geleng-geleng 🕰️😵'],
+    pulang:['Terima kasih untuk hari ini! Hati-hati di jalan ya 😊','Kerja bagus hari ini! Sampai rumah langsung istirahat ya 🏠✨','Makasih udah berjuang hari ini 💛 Hati-hati di jalan!',
+      'Shift selesai! Waktunya pulang dan rebahan sebentar 🛋️😌','Hari ini kamu keren! Pulang pelan-pelan aja, yang penting selamat 🛵','Terima kasih ya! Jangan lupa makan malam, oke? 🍲😊',
+      'Satu hari lagi berhasil dilewati 🎉 Sampai ketemu besok!','Oma Opa bilang: makasih banyak, hati-hati di jalan ya cu 👵👴💕','Absen pulang tercatat ✅ Sekarang saatnya me-time 😎'],
+    lembur:['Lembur nihh, tetap semangaatt! 💪🔥','Wah lembur {l}! Makasih udah ekstra hari ini, kamu hebat 🙌','Lembur {l} tercatat. Jangan lupa istirahat yang cukup ya 😴💛',
+      'Pahlawan lembur hari ini adalah… kamu! 🦸 Hati-hati di jalan ya','Kerja ekstra {l}, semangat ekstra juga! Pulang langsung istirahat ya 🏠✨','Lembur lagi? Kamu luar biasa, tapi jaga kesehatan juga ya 🥤💪',
+      'Bintang lembur hari ini ⭐ Makasih banyak, hati-hati pulangnya!','Udah malam nih, terima kasih untuk lemburnya {l} 🌙 Sampai rumah kabari keluarga ya 😊']
+  };
+  function teksMenit(n){ return n<60?n+' menit':Math.floor(n/60)+' jam'+(n%60?' '+(n%60)+' menit':''); }
+  function pilihPesanTelat(tingkat){ var daftar=PESAN_TELAT[tingkat], kunci='telatPesan_'+tingkat, pakai=[];
+    try{ pakai=JSON.parse(localStorage.getItem(kunci)||'[]'); }catch(e){}
+    var sisa=daftar.map(function(x,i){ return i; }).filter(function(i){ return pakai.indexOf(i)<0; }); if(!sisa.length){ pakai=pakai.slice(-1); sisa=daftar.map(function(x,i){ return i; }).filter(function(i){ return pakai.indexOf(i)<0; }); }
+    var i=sisa[Math.floor(Math.random()*sisa.length)]; pakai.push(i); try{ localStorage.setItem(kunci,JSON.stringify(pakai.slice(-(daftar.length-1)))); }catch(e){}
+    return daftar[i]; }
+  function tampilkanTelat(jamAbsen){
+    var j=jadwalHariIni; if(!j || j.libur || !j.jamMulai) return;
+    var menit=menitOf(String(jamAbsen||'').replace('.',':'))-menitOf(j.jamMulai); if(!(menit>0)) return;
+    var tingkat=menit<=10?'ringan':menit<=30?'sedang':'berat', teks=pilihPesanTelat(tingkat).replace(/\{m\}/g,teksMenit(menit)).replace(/\{j\}/g,j.jamMulai).replace(/\{a\}/g,String(jamAbsen).replace('.',':'));
+    var lama=document.querySelector('.telat-pop'); if(lama) lama.remove();
+    var el=document.createElement('div'); el.className='telat-pop '+tingkat; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true');
+    el.innerHTML='<div class="telat-kartu"><div class="telat-ikon" aria-hidden="true">'+(tingkat==='ringan'?'⏰':tingkat==='sedang'?'🏃':'😱')+'</div><p class="telat-teks">'+esc(teks)+'</p>'
+      +'<div class="telat-info">Jadwal masuk <b>'+esc(j.jamMulai)+'</b> · absen <b>'+esc(String(jamAbsen).replace('.',':'))+'</b> · telat <b>'+esc(teksMenit(menit))+'</b></div>'
+      +'<div class="telat-aksi"><button type="button" class="btn primary" data-ok>'+(tingkat==='berat'?'Maaf, besok lebih pagi 🙏':'Siap, besok lebih pagi! 💪')+'</button>'
+      +'<button type="button" class="btn quiet sm" data-izin>Ada kendala? Ajukan izin datang terlambat</button></div></div>';
+    document.body.appendChild(el);
+    function tutup(){ el.classList.add('keluar'); setTimeout(function(){ el.remove(); },200); }
+    el.querySelector('[data-ok]').onclick=tutup; el.querySelector('[data-izin]').onclick=function(){ tutup(); setTab('izin'); };
+    el.addEventListener('click',function(e){ if(e.target===el) tutup(); });
+    setTimeout(function(){ var b=el.querySelector('[data-ok]'); if(b) b.focus(); },50);
+  }
+  // absen pulang: ucapan terima kasih, atau pesan semangat bila lembur (durasi dari server)
+  function tampilkanPulang(jamAbsen, lembur){
+    var lb=lembur&&lembur.durasi>0, teks=pilihPesanTelat(lb?'lembur':'pulang').replace(/\{l\}/g,lb?teksMenit(Math.round(lembur.durasi)):'');
+    var lama=document.querySelector('.telat-pop'); if(lama) lama.remove();
+    var el=document.createElement('div'); el.className='telat-pop '+(lb?'lembur':'pulang'); el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true');
+    el.innerHTML='<div class="telat-kartu"><div class="telat-ikon" aria-hidden="true">'+(lb?'🔥':'👋')+'</div><p class="telat-teks">'+esc(teks)+'</p>'
+      +'<div class="telat-info">Absen pulang <b>'+esc(String(jamAbsen||'').replace('.',':'))+'</b>'+(lb?' · lembur <b>'+esc(teksMenit(Math.round(lembur.durasi)))+'</b>'+(lembur.diajukan?'':' (belum diajukan)'):'')+'</div>'
+      +'<div class="telat-aksi"><button type="button" class="btn primary" data-ok>'+(lb?'Siap, semangat! 💪':'Sama-sama, sampai besok! 😊')+'</button></div></div>';
+    document.body.appendChild(el);
+    function tutup(){ el.classList.add('keluar'); setTimeout(function(){ el.remove(); },200); }
+    el.querySelector('[data-ok]').onclick=tutup; el.addEventListener('click',function(e){ if(e.target===el) tutup(); });
+    setTimeout(function(){ var b=el.querySelector('[data-ok]'); if(b) b.focus(); },50);
+  }   // sudah absen hari ini → absen keluar tetap boleh
   async function refreshToday(){
     var today=ymd(new Date()), list=[], last=null;
     try{ var r=await Promise.all([O.listMyJadwal().catch(function(){return [];}), O.getLastAttendance().catch(function(){return null;})]); list=r[0]; last=r[1]; }catch(e){}
     absenHariIni=!!(last && last.ts && ymd(new Date(last.ts))===today);
     var s=document.getElementById('tSched'); if(!s) return;
-    var j=list.filter(function(x){return x.tanggal===today;})[0];
+    var j=list.filter(function(x){return x.tanggal===today;})[0]; jadwalHariIni=j||null;
     s.textContent=!j?'Tidak ada jadwal hari ini':(j.libur?labelKet(j.keterangan)+' hari ini':(j.jamMulai?'Shift '+j.jamMulai+' – '+j.jamSelesai:'Terjadwal hari ini'))+(j&&j.tugas?' · '+j.tugas:'');
     var st=document.getElementById('tStatus'), inNow=false;
     if(last && last.ts && ymd(new Date(last.ts))===today){
@@ -597,7 +649,7 @@
       var w=r.wajah||{}, ket=w.status==='cocok'?' · wajah cocok '+w.skor+'%':w.status==='tidak_cocok'?' · dikirim untuk dicek HRD':w.status==='belum_terdaftar'?' · wajah belum terdaftar':'';
       if(r.backup){ out.innerHTML='<div class="alert warn">Absen '+(type==='masuk'?'masuk':'keluar')+' <b>backup di '+esc(r.outlet)+'</b> tercatat pukul '+esc(r.jam)+' · '+r.jarak+' m dari titik.'+(type==='masuk'?' Terhitung masuk setelah di-ACC SPV / manajer — mereka sudah diberi tahu.':'')+'</div>'; toast('Absen backup tercatat.'); cache.bulan={}; refreshToday(); drawRingkas(); return; }
       out.innerHTML='<div class="alert '+(dicek?'warn':'ok')+'">Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat pukul '+esc(r.jam)+(r.bebas?(' · '+esc(r.outlet)):(r.jarak!=null?' · '+r.jarak+' m dari '+esc(r.outlet):''))+ket+'.</div>';
-      toast('Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat.'); cache.bulan={}; refreshToday(); drawRingkas();
+      toast('Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat.'); cache.bulan={}; if(type==='masuk') tampilkanTelat(r.jam); else tampilkanPulang(r.jam, r.lembur); refreshToday(); drawRingkas();
       if(r.lembur){ var lb=document.createElement('div');
         if(r.lembur.diajukan){ lb.className='alert info'; lb.style.marginTop='8px'; lb.innerHTML='Lembur '+fmtMenit(r.lembur.durasi)+' tercatat pada pengajuanmu'+(r.lembur.status==='approved'?' (sudah di-ACC).':' — menunggu ACC atasan.'); }
         else { lb.className='alert warn'; lb.style.cssText='margin-top:8px;align-items:center'; lb.innerHTML='<div style="flex:1">Kamu pulang <b>'+fmtMenit(r.lembur.durasi)+'</b> setelah jadwal. Lembur <b>tidak tercatat</b> tanpa pengajuan yang di-ACC.</div><button class="btn sm primary" id="lbAju">Ajukan lembur</button>';
