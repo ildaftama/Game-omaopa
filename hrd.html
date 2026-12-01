@@ -9,7 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=8">
-<link rel="stylesheet" href="hrd-layout.css?v=52">
+<link rel="stylesheet" href="hrd-layout.css?v=53">
+<link rel="stylesheet" href="slip-gaji.css?v=1">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -28,6 +29,7 @@
 <script type="module" src="core-omaopa.js?v=185"></script>
 <script type="module" src="core-hrd.js?v=68"></script>
 <script src="hris-loader.js?v=1"></script>
+<script src="slip-gaji.js?v=1"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=8"></script>
 <script src="hris-versi.js?v=1" defer></script>
@@ -2340,7 +2342,17 @@
     var pd=document.getElementById('pyDel'); if(pd) pd.onclick=async function(){ if(!(await confirmDialog({ title:'Hapus payroll '+periodeLabel(per)+'?', text:'Semua slip periode ini (semua grup, draft maupun final) dihapus permanen, termasuk yang sudah terlihat di halaman Tim karyawan.', ok:'Hapus', tone:'danger' }))) return;
       try{ var x=await O.hapusData('payroll',{ periode:per }); toast(x.dihapus+' slip dihapus.'); renderSlipPayroll(box); }catch(e){ toast(errMsg(e),true); } };
   }
+  // ---------- slip gaji visual (format yang dilihat karyawan di /tim) ----------
+  function statusKerjaHR(hr){ var j=String((hr||{}).kontrakJenis||''); return /tetap/i.test(j)?'Karyawan tetap':/kontrak/i.test(j)?'Karyawan kontrak':/training/i.test(j)?'Training':''; }
+  async function lihatSlipKaryawan(s){
+    var k=(state.all||[]).filter(function(x){ return x.id===(s.uid||s.karyawanUid); })[0]||{}, hr={}; try{ if(k.id) hr=(await O.getKaryawanHRById(k.id))||{}; }catch(e){}
+    var orang={ nama:s.nama||k.namaLengkap||'', nip:k.nomorPegawai||'', jabatan:k.posisi||s.posisi||s.subDivisi||'', divisi:[grupAtas(hr.divisi||k.divisi||s.divisi||'', k.strukturalLevel), hr.subDivisi||k.subDivisi||s.subDivisi].filter(Boolean).join(' · '), lokasi:s.outlet||k.outlet||'', status:statusKerjaHR(hr) };
+    var d=openDialog({ wide:true, title:'Slip gaji · '+(orang.nama||''), sub:'Tampilan yang dilihat karyawan di /tim › Slip gaji'+(s.status!=='final'?' · masih draft (karyawan belum melihatnya)':''), body:'<div class="sg-wrap">'+SlipGaji.html(s, orang)+'</div>',
+      foot:'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button><button class="btn primary" id="sgCetak">'+ico('file')+'Cetak / simpan PDF</button>' });
+    d.q('[data-cancel]').onclick=d.close; d.q('#sgCetak').onclick=function(){ SlipGaji.cetak(s, orang); };
+  }
   function bukaSlip(s, komponen, onChange){
+    setTimeout(function(){ var b=document.getElementById('slLihat'); if(b) b.onclick=function(){ lihatSlipKaryawan(s); }; },0);
     var kh=s.kehadiran||{}, R=s.rincian||[], P=R.filter(function(x){ return x.jenis==='pendapatan'; }), Q=R.filter(function(x){ return x.jenis==='potongan'; }), draft=s.status!=='final' && !s.ringkasan, grup=s.grup||'office', ubah=s.ubah||{};
     var sumber={ sheet:'dari sheet payroll', web:'dari absen web', manual:'diubah manual' }[kh.sumber]||'';
     var kh1=(grup==='outlet'?[['jamKerja','Jam kerja','jam']]:[['masuk','Masuk','hari']]).concat([['cuti','Cuti','hari'],['sakit','Sakit','hari'],['izin','Izin','hari'],['alpa','Alpa','hari'],['terlambat','Terlambat','kali']]).concat(grup==='pabrik'?[['shiftMalam','Shift malam','shift']]:[]).concat([['lemburJam','Lembur','jam']]);
@@ -2356,7 +2368,7 @@
           :'<div class="sl-kh" style="grid-template-columns:repeat('+kh1.length+',minmax(0,1fr))">'+kh1.map(function(x){ return '<div><b>'+dsp(x[0],kh[x[0]])+'</b><small>'+x[1]+' · '+x[2]+'</small></div>'; }).join('')+'</div>')
         +'<div class="sl-kol"><div><h4>Pendapatan</h4>'+(P.map(baris).join('')||'<p class="hint">Tidak ada.</p>')+'<div class="sl-sub"><span>Total pendapatan</span><b>'+rpAngka(s.totalKotor)+'</b></div></div>'
         +'<div><h4>Potongan</h4>'+(Q.map(baris).join('')||'<p class="hint">Tidak ada potongan.</p>')+'<div class="sl-sub"><span>Total potongan</span><b>'+rpAngka(s.totalPotongan)+'</b></div></div></div>'
-        +'<div class="sl-net"><span>Diterima karyawan</span><b>'+rpAngka(s.totalGaji)+'</b></div>'+(s.catatan?'<p class="hint">Catatan HRD: '+esc(s.catatan)+'</p>':'')
+        +'<div class="sl-net"><span>Diterima karyawan</span><b>'+rpAngka(s.totalGaji)+'</b></div>'+'<button type="button" class="btn sm" id="slLihat" style="margin:10px 0 0">'+ico('file')+'Lihat slip karyawan (format /tim)</button>'+(s.catatan?'<p class="hint">Catatan HRD: '+esc(s.catatan)+'</p>':'')
         +(draft?'<details class="sl-edit"><summary>Ubah kehadiran & komponen'+(nUb?' <span class="pill warn">'+nUb+' disesuaikan</span>':'')+'</summary><div class="sl-edit-b"><h5 class="sl-h5">Kehadiran</h5><div class="sl-kh-in">'+kh1.map(function(x){ return '<label><span>'+x[1]+'</span><input data-kh="'+x[0]+'" inputmode="decimal" value="'+String(x[0]==='lemburJam'||x[0]==='jamKerja'?Math.round((kh[x[0]]||0)*100)/100:(kh[x[0]]||0)).replace('.',',')+'"><em>'+x[2]+'</em></label>'; }).join('')
           +(grup!=='outlet'?'<label><span>Sakit penambah</span><input data-kh="sakitPenambah" inputmode="numeric" value="'+(kh.sakitPenambah||0)+'"><em>hari</em></label>':'')+'</div>'
           +(manualK.length?'<h5 class="sl-h5">Komponen manual bulan ini</h5><div class="sl-man">'+manualK.map(function(k){ var cur=(R.filter(function(x){ return x.id===k.id; })[0]||{}).nilai||0; return '<label><span>'+esc(k.nama)+(k.jenis==='potongan'?' <small>(potongan)</small>':'')+'</span>'+rpInputHtml('data-man="'+esc(k.id)+'"', cur)+'</label>'; }).join('')+'</div>':'')
@@ -2568,7 +2580,7 @@
       +(state.isMaster&&state.peranId!=='gm'?disc('akungm','users','Pisahkan akun Master & GM','Master masuk dengan nomor HP, GM masuk dengan ID sendiri'):'');
     if(!boleh('pengaturan')){ body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml+'</div><div></div></div>';
       body.querySelectorAll('details.disc').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open && !dt.dataset.loaded){ dt.dataset.loaded='1'; var fn=DISC_LOADERS[dt.getAttribute('data-disc')]; if(fn) fn(document.getElementById('d-'+dt.getAttribute('data-disc'))); } }); }); return; }
-    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading','Sub-divisi yang memakai grading, level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+disc('izinj','clock','Jenis izin','Sakit, pulang lebih awal, datang terlambat, darurat, lainnya: batas, dokumen, dan persetujuan')+disc('ddwajib','user','Data diri wajib','Kolom data diri yang harus diisi karyawan sebelum bisa absen, termasuk alamat domisili')+(bolehPayroll()?disc('payroll','wallet','Payroll','Komponen pendapatan & potongan, tarif, prorata, dan sumber sheet payroll'):'')+'</div>'
+    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading','Sub-divisi yang memakai grading, level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+disc('izinj','clock','Jenis izin','Sakit, pulang lebih awal, datang terlambat, darurat, lainnya: batas, dokumen, dan persetujuan')+disc('slipfmt','wallet','Format slip gaji','Tampilan slip yang dilihat karyawan di /tim: identitas, kehadiran, penerimaan, potongan, terbilang')+disc('ddwajib','user','Data diri wajib','Kolom data diri yang harus diisi karyawan sebelum bisa absen, termasuk alamat domisili')+(bolehPayroll()?disc('payroll','wallet','Payroll','Komponen pendapatan & potongan, tarif, prorata, dan sumber sheet payroll'):'')+'</div>'
       +'<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml
       +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('datadiri','file','Data diri dari sheet database','Isi tanggal lahir, NIK, HP, alamat, email yang masih kosong')
       +'<div class="label-caps group-title">Jadwal kerja</div>'+disc('jadwal','cal','Sumber jadwal','Sheet jadwal tiap tim dan jam kerja Office')
@@ -2698,6 +2710,19 @@
       var b=this; b.disabled=true; b.textContent='Memproses…';
       try{ var r=await O.pisahkanAkunGM(id,pw); box.innerHTML='<div class="alert ok" style="display:block">Selesai. GM sekarang masuk dengan ID <b>'+esc(r.loginId)+'</b> (di halaman HRD maupun /tim). '+r.dipindah+' catatan ikut dipindah. Akun nomor HP ini tetap Master.</div>'; toast('Akun Master & GM sudah dipisah.'); state.all=null; }
       catch(e){ msg.textContent=errMsg(e); b.disabled=false; b.textContent='Pisahkan akun'; } };
+  };
+  // ---------- Pengaturan › Format slip gaji (contoh, bukan data karyawan asli) ----------
+  DISC_LOADERS.slipfmt=function(box){
+    var contoh={ periode:'2026-11', dari:'2026-10-21', sampai:'2026-11-20', status:'final', kehadiran:{ masuk:22, cuti:1, terlambat:2, lemburJam:3.5 },
+      rincian:[{ nama:'Gaji pokok', jenis:'pendapatan', nilai:3200000 },{ nama:'Tunjangan jabatan', jenis:'pendapatan', nilai:400000 },{ nama:'Uang makan', jenis:'pendapatan', nilai:330000 },{ nama:'Uang transport', jenis:'pendapatan', nilai:220000 },{ nama:'Lembur', jenis:'pendapatan', nilai:95000 },{ nama:'BPJS Ketenagakerjaan (dibayar perusahaan)', jenis:'pendapatan', nilai:36720 },
+        { nama:'Denda keterlambatan', jenis:'potongan', nilai:40000 },{ nama:'BPJS Ketenagakerjaan', jenis:'potongan', nilai:36720 },{ nama:'JHT (dari gaji karyawan)', jenis:'potongan', nilai:64000 }] };
+    contoh.totalKotor=contoh.rincian.filter(function(r){ return r.jenis==='pendapatan'; }).reduce(function(a,r){ return a+r.nilai; },0);
+    contoh.totalPotongan=contoh.rincian.filter(function(r){ return r.jenis==='potongan'; }).reduce(function(a,r){ return a+r.nilai; },0);
+    contoh.totalGaji=contoh.totalKotor-contoh.totalPotongan;
+    var orang={ nama:'Contoh Karyawan', nip:'0000000000', jabatan:'Cashier', divisi:'Outlet & BD · Cashier Jogja', lokasi:'Jakal', status:'Karyawan kontrak' };
+    box.innerHTML='<p class="hint" style="margin:0 0 12px">Ini contoh tampilan slip yang dilihat karyawan di <b>/tim › Slip gaji</b> (angka di bawah hanya contoh). Komponen mengikuti payroll tiap orang; karyawan bisa mencetak atau menyimpannya sebagai PDF. Untuk melihat slip orang tertentu: <b>Payroll › Slip gaji › pilih nama › Lihat slip karyawan</b>.</p>'
+      +'<div class="sg-wrap">'+(window.SlipGaji?SlipGaji.html(contoh, orang):'')+'</div><div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn sm" id="sgContohCetak">'+ico('file')+'Coba cetak contoh</button></div>';
+    box.querySelector('#sgContohCetak').onclick=function(){ SlipGaji.cetak(contoh, orang); };
   };
   // ---------- Pengaturan › Data diri wajib (owner 1 Des 2026) ----------
   DISC_LOADERS.ddwajib=async function(box){

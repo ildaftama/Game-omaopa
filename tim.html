@@ -17,7 +17,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
-<link rel="stylesheet" href="tim-layout.css?v=35">
+<link rel="stylesheet" href="tim-layout.css?v=36">
+<link rel="stylesheet" href="slip-gaji.css?v=1">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -93,6 +94,7 @@
 <script type="module" src="core-omaopa.js?v=185"></script>
 <script type="module" src="core-hrd.js?v=68"></script>
 <script src="hris-loader.js?v=1"></script>
+<script src="slip-gaji.js?v=1"></script>
 <script src="hris-versi.js?v=1" defer></script>
 <script src="outlets-data.js"></script>
 <script>
@@ -1866,23 +1868,26 @@
   var izinMenunggu=0;
   function pasangBadgeIzin(){ var b=main.querySelector('[data-tab="izintim"]'); if(!b) return; var c=b.querySelector('.count'); if(!c){ c=document.createElement('span'); c.className='count'; b.appendChild(c); } c.textContent=izinMenunggu?String(izinMenunggu):''; }
   // ---------------------------------------------------------------- Slip gaji
+  // slip gaji visual (owner 1 Des 2026): pilih periode → slip lengkap + cetak / simpan PDF
+  function statusKerja(hr){ var j=String((hr||{}).kontrakJenis||''); return /tetap/i.test(j)?'Karyawan tetap':/kontrak/i.test(j)?'Karyawan kontrak':/training/i.test(j)?'Training':''; }
+  function orangSlipSaya(){ var p=profile||{}, hr=hrProfile||{};
+    return { nama:p.namaLengkap||'', nip:p.nomorPegawai||'', jabatan:p.posisi||hr.posisi||p.subDivisi||'', divisi:[hr.divisi||p.divisi, hr.subDivisi||p.subDivisi].filter(Boolean).filter(function(v,i,a){ return a.indexOf(v)===i; }).join(' · '), lokasi:p.outlet||'', status:statusKerja(hr) }; }
   async function renderGaji(body){
     body.innerHTML='<div id="slips"><div class="card">'+sk(3)+'</div></div>';
     var list=[]; try{ list=await O.listMyPayslips(); }catch(e){}
     var box=document.getElementById('slips'); if(!box) return;
     if(!list.length){ box.innerHTML='<div class="card">'+empty('wallet','Belum ada slip gaji','Slip muncul di sini setelah HRD memfinalisasi gaji bulanan.')+'</div>'; return; }
     list.sort(function(a,b){ return String(b.periode).localeCompare(String(a.periode)); });
-    box.innerHTML=list.map(function(p,i){
-      var rows=[['Gaji pokok',p.gajiPokok],['Lembur · '+fmtMenit(p.lemburMenit),p.lemburNominal]];
-      if(p.bonus) rows.push(['Bonus',p.bonus]);
-      (p.komponenTambahan||[]).forEach(function(k){ rows.push([k.nama,k.nominal]); });
-      if(p.potonganAbsen) rows.push(['Tidak hadir · '+(p.hariAlpha||0)+' hari',-p.potonganAbsen]);
-      (p.komponenPotongan||[]).forEach(function(k){ rows.push([k.nama,-(k.nominal||0)]); });
-      return '<details class="slip"'+(i===0?' open':'')+'><summary><span class="e-ico" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--ok-soft);color:var(--ok);flex-shrink:0">'+ico('wallet')+'</span><span><b style="display:block">'+esc(periodeLabel(p.periode))+(p.tambahan?' · '+esc(p.grupNama||'slip tambahan'):'')+'</b><span class="muted" style="font-size:12.5px">Hadir '+(p.hariHadir||0)+' dari '+(p.hariKerja||0)+' hari</span></span><span class="amt">'+fmtRp(p.totalGaji)+'<small>diterima</small></span></summary>'
-        +'<div class="s-body"><div class="info-list">'+rows.map(function(r){ return '<div class="info-row"><span>'+esc(r[0])+'</span><b class="num'+(r[1]<0?' neg':'')+'">'+fmtRp(r[1])+'</b></div>'; }).join('')+'</div>'
-        +'<div class="s-total"><span>Total diterima</span><span class="num">'+fmtRp(p.totalGaji)+'</span></div>'+(p.catatan?'<p class="hint" style="margin-top:10px">Catatan HRD: '+esc(p.catatan)+'</p>':'')+'</div></details>';
-    }).join('');
+    var pilih=0, orang=orangSlipSaya();
+    function gambar(){ var s=list[pilih];
+      box.innerHTML='<div class="sg-bar"><div class="sg-periode" role="tablist">'+list.map(function(p,i){ return '<button type="button" role="tab" class="'+(i===pilih?'on':'')+'" data-sp="'+i+'"><b>'+esc(periodeLabel(p.periode))+'</b><small>'+fmtRp(p.totalGaji!=null?p.totalGaji:p.bersih)+'</small></button>'; }).join('')+'</div>'
+        +'<button type="button" class="btn primary sm" id="sgCetak">'+ico('file')+'Cetak / simpan PDF</button></div>'
+        +(window.SlipGaji?SlipGaji.html(s, orang):'<div class="card">Slip belum bisa ditampilkan. Muat ulang halaman.</div>');
+      box.querySelectorAll('[data-sp]').forEach(function(b){ b.onclick=function(){ pilih=+b.getAttribute('data-sp'); gambar(); }; });
+      var c=document.getElementById('sgCetak'); if(c) c.onclick=function(){ SlipGaji.cetak(list[pilih], orang); }; }
+    gambar();
   }
+
 
   // ---------------------------------------------------------------- Profil
   function renderProfil(body, after){
