@@ -20,8 +20,8 @@ function dataLines(id,f){
   ...on(o,`Omzet sementara ${o?.text}, itu baru sampai tarikan terakhir.`,`Sampai tarikan terakhir sudah masuk ${o?.text}.`),
   ...on(o&&o.outlets>=28,'Semua 28 outlet kebaca. Lengkap, nggak ada yang bolos.'),
   ...on(o&&o.outlets<28,`Baru ${o?.outlets} dari 28 outlet yang kebaca, sisanya kutunggu.`),
-  ...on(f.h>=19&&f.h<22,'Angka final lagi kutarik, tunggu sampai jam 22 ya.'),
-  ...on(f.h>=9&&f.h<19,'Tiap jam aku tarik data. Rajin kan?'),
+  ...on(f.h>=21&&f.h<23,'Angka final lagi kutarik, tunggu sampai jam 22 ya.'),
+  ...on(f.h>=9&&f.h<21,'Tiap jam aku tarik data. Rajin kan?'),
  ];
  if(id==='pawang')return [
   ...on(f.weatherKnown&&f.weather==='hujan','Hari ini rawan hujan, biasanya pembeli jalan kaki berkurang.','Awan hari ini berat. Payungnya siap?'),
@@ -278,7 +278,7 @@ const SCENES=[
  S(['watch','pred'],f=>f.wasteTrend==='naik',()=>[['watch','Tren waste naik.'],['pred','Sudah cek karena stok atau karena pembeli turun?'],['watch','Itu yang sedang saya cari.'],['pred','Kalau dua-duanya, kita perlu lihat per produk.'],['watch','Baik, saya mulai dari yang terbesar.']]),
  S(['pred','f'],f=>f.weekendTomorrow,(f)=>[['f',`Besok ${f.tomorrow}, stok dinaikin nggak?`],['pred','Akhir pekan memang lebih tinggi, tapi tiap outlet beda.'],['f','Outlet kampus biasanya malah sepi ya.'],['pred','Nah, itu pengamatan bagus.'],['f','Akhirnya kamu mengakui aku.']]),
  S(['pred','f'],f=>f.tomorrow==='Senin',()=>[['f','Senin kok suka turun ya?'],['pred','Efek setelah akhir pekan.'],['f','Jadi kirimannya jangan ikut Minggu?'],['pred','Betul, pakai pola Senin.'],['f','Oke, catat.']]),
- S(['esb','watch'],f=>f.h>=19&&f.h<22,()=>[['watch','Angka final sudah masuk?'],['esb','Sebentar, outlet baru tutup.'],['watch','Saya tunggu.'],['esb','Tolong jangan berdiri di belakangku.'],['watch','Saya cuma memantau.']]),
+ S(['esb','watch'],f=>f.h>=20&&f.h<22,()=>[['watch','Angka final sudah masuk?'],['esb','Sebentar, outlet baru tutup.'],['watch','Saya tunggu.'],['esb','Tolong jangan berdiri di belakangku.'],['watch','Saya cuma memantau.']]),
  S(['watch','pred'],f=>f.areaW&&f.outletW,(f)=>[['watch',`Area ${f.areaW.name} waste-nya ${f.areaW.pct}% dari omzet, paling tinggi.`],['pred','Merata satu area, atau satu-dua outlet saja?'],['watch',`Paling besar di ${f.outletW.name}.`],['pred',`Berarti kurangi kiriman ${f.outletW.name} dulu, jangan potong satu area.`],['watch','Masuk akal. Saya pantau dua hari.']]),
  S(['pred','f'],f=>f.trend,(f)=>[['pred',f.trend.dir==='naik'?`Tren omzet seminggu ini naik ${f.trend.pct}%.`:f.trend.dir==='turun'?`Tren omzet seminggu ini turun ${f.trend.pct}%.`:'Omzet seminggu ini stabil.'],['f','Terus rencana besok gimana?'],['pred',f.trend.dir==='naik'?'Naikkan sedikit di outlet yang sering habis, bukan semua.':f.trend.dir==='turun'?'Tahan dulu. Jangan kirim seperti minggu lalu.':'Ikuti pola minggu lalu, sesuaikan cuaca.'],['f','Oke, kucatat.']]),
  S(['pred','f'],f=>f.notSell.length,(f)=>[['pred',`Saran saya, ${roti(f.notSell.map(x=>x.label))} dihentikan dulu.`],['f','Serius? Nanti outlet protes nggak?'],['pred',`${f.notSell[0].label} ${f.notSell[0].pct}% kirimannya jadi waste. Datanya jelas.`],['f','Oke, kubahas dulu sama owner.'],['pred','Bawa datanya, biar diskusinya cepat.']]),

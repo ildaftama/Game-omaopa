@@ -87,7 +87,9 @@ jobs:
           # Pemicu "sementara" yang datang jam >= 20 diperlakukan sebagai tarikan FINAL; tarikan
           # final jam 21-23 tetap jalan dan memperbarui outlet yang buka sampai 21.00.
           # Sejak owner 2026-11-13 (pemicu final ~19.05): jam >= 19 sudah dianggap final.
-          if [ "${{ github.event.inputs.intraday }}" = "1" ] && [ "$WIB_HOUR" -lt 19 ]; then
+          # Owner 2026-12-01: angka FINAL baru jam >= 21. Pemicu apa pun jam 19-20 (tanpa tanggal
+          # backfill) tetap tarikan sementara, jadi prediksi & estimasi sampai tutup jalan terus.
+          if { [ "${{ github.event.inputs.intraday }}" = "1" ] && [ "$WIB_HOUR" -lt 21 ]; } || { [ -z "${{ github.event.inputs.backfill_from }}" ] && [ "$WIB_HOUR" -ge 19 ] && [ "$WIB_HOUR" -lt 21 ]; }; then
             INTRADAY=1 node integration/pcs-sales.mjs || echo "::warning::Tarikan sementara hari ini belum lengkap."
             exit 0
           fi
@@ -102,7 +104,7 @@ jobs:
             # >= 21 (bukan 20): outlet tutup 21.00. Sejak 2026-11-12 jam 18-20 ditarik sebagai
             # data sementara (input intraday), jadi tarikan "final" tidak boleh sebelum tutup.
             # >= 20: outlet umumnya tutup 20.00 (owner 2026-11-13).
-            if [ "$WIB_HOUR" -ge 19 ]; then
+            if [ "$WIB_HOUR" -ge 21 ]; then
               FROM="$DAY"; TO="$DAY"
             else
               echo "::warning::Run ini jalan jam ${WIB_HOUR}:xx WIB, jauh dari jadwal 21.02 WIB (kemungkinan tertunda GitHub Actions sampai lewat tengah malam). Melewati tarikan hari berjalan supaya tidak salah menandai hari yang baru mulai sebagai 'selesai & kosong'. Hari ini akan tertarik lewat sinkronisasi tiap jam di siang hari atau sinkronisasi malam berikutnya."

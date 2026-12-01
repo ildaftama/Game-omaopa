@@ -15,12 +15,12 @@ window.ForecastDashboard=(()=>{
  const months=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
  const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
  // Batas data "real final" (owner 2026-11-13): biasanya hari ini dikecualikan (lihat komentar di
- // revenueTrend). Sejak tarikan final ~19.05 WIB, hari ini IKUT dihitung kalau jam sudah >= 19
+ // revenueTrend). Owner 2026-12-01: angka final mulai 21.00 WIB, hari ini IKUT dihitung kalau jam sudah >= 21
  // WIB DAN >= 90% outlet hari ini sudah lengkap & berisi penjualan -- supaya koreksi prediksi
  // besok terjadi malam itu juga. Dini hari (hari baru) tidak pernah lolos syarat jam ini.
  function actualCutoff(){
   const t=today(),h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',hour12:false}).format(new Date()));
-  if(h<19)return t;const s=window.PcsPanels?.data?.()?.sales;if(!s)return t;
+  if(h<21)return t;const s=window.PcsPanels?.data?.()?.sales;if(!s)return t;
   const ok=s.days.filter(r=>r.date===t&&r.complete&&Array.isArray(r.qty)&&r.qty.some(v=>v>0)).length;
   return ok>=Math.max(1,Math.ceil((s.outletIds?.length||28)*.9))?window.ForecastPlanner.shift(t,1):t;
  }
@@ -1444,7 +1444,7 @@ window.ForecastDashboard=(()=>{
    ${col('est',it.final?'Omzet akhir hari ini':'Estimasi sampai tutup','',E?.est,E?(it.final?'angka final ESB':`${pc(E.est,pred)} dari prediksi · ${pc(E.est,plan)} dari rencana`):'pola jam belum tersedia')}
    ${col('plan','Rencana tim','forecaster',plan,plan>0?`real ${pc(sum,plan)} · estimasi ${pc(E?.est,plan)}`:'rencana belum disimpan')}
    ${col('pred','Prediksi sistem','mesin',pred,pred>0?`real ${pc(sum,pred)} · estimasi ${pc(E?.est,pred)}`:'—')}
-  </div>${why.length?`<p class="fd-twhy">Kenapa estimasi ${E.est<pred?'lebih rendah':'berbeda'}: ${why.join(' · ')}.</p>`:''}<small>${rows.length}/${ids.length} outlet terbaca. ${it.final?'Angka final ESB · kartu ini tampil sampai 00.00.':'Outlet umumnya tutup 20.00 — diperbarui tiap jam, angka final masuk mulai 19.00 s.d. 22.00. Estimasi = real + sisa laku sampai tutup, dibatasi stok yang masih ada di tiap outlet.'}</small></div>`;
+  </div>${why.length?`<p class="fd-twhy">Kenapa estimasi ${E.est<pred?'lebih rendah':'berbeda'}: ${why.join(' · ')}.</p>`:''}<small>${rows.length}/${ids.length} outlet terbaca. ${it.final?'Angka final ESB · kartu ini tampil sampai 00.00.':'Outlet umumnya tutup 20.00 — diperbarui tiap jam, angka final ESB masuk mulai 21.00. Estimasi = real + sisa laku sampai tutup, dibatasi stok yang masih ada di tiap outlet.'}</small></div>`;
  }
  // Omzet sementara hari ini = net sales ESB kalau semua outlet tarikan membawa netSales (sejak
  // 2026-11-25); tarikan lama tanpa netSales: PCS x harga x rasio net/kotor terkini.
