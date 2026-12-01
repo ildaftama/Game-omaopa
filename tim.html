@@ -524,7 +524,12 @@
   var statusWajah=null;
   // absen wajib wajah DIVERIFIKASI HRD (owner 1 Des 2026): belum daftar / menunggu / ditolak → kamera absen tidak dibuka.
   // 'tidak_tersedia' (status tidak bisa dibaca) diteruskan ke server, yang memeriksa ulang.
-  async function wajahBelumSiap(){ await muatStatusWajah(); var s=(statusWajah||{}).status;
+  async function wajahBelumSiap(){
+    if((statusWajah||{}).status==='disetujui') return false;   // sudah terverifikasi: langsung lanjut (server memeriksa ulang)
+    var bs=[document.getElementById('absenMasuk'),document.getElementById('absenKeluar')], lama=bs.map(function(b){ return b?[b.textContent,b.disabled]:['',false]; });
+    bs.forEach(function(b){ if(b){ b.disabled=true; b.textContent='Memeriksa wajah…'; } });
+    try{ await muatStatusWajah(); } finally { bs.forEach(function(b,i){ if(b){ b.textContent=lama[i][0]; b.disabled=lama[i][1]; } }); }
+    var s=(statusWajah||{}).status;
     if(s==='disetujui' || s==='tidak_tersedia') return false;
     var tunggu=s==='menunggu';
     var d=openDialog({ title:tunggu?'Wajahmu sedang diperiksa HRD':s==='ditolak'?'Daftar ulang wajahmu dulu':'Daftarkan wajahmu dulu', sub:'Absen hanya bisa dipakai setelah wajahmu diverifikasi HRD.',
@@ -542,7 +547,7 @@
     if(s==='disetujui'||s==='tidak_tersedia'){ box.innerHTML=''; return; }
     var teks = s==='menunggu' ? '<b>Wajahmu sedang diperiksa HRD.</b> Absen bisa dipakai setelah HRD memverifikasinya.'
       : s==='ditolak' ? '<b>Pendaftaran wajah ditolak HRD.</b> '+esc(statusWajah.catatan||'Silakan daftar ulang.')
-      : '<b>Daftarkan wajahmu dulu.</b> Absen belum bisa dipakai sebelum wajahmu terdaftar.';
+      : '<b>Daftarkan wajahmu dulu.</b> Absen baru bisa dipakai setelah wajahmu terdaftar dan diverifikasi HRD.';
     box.innerHTML='<div class="alert '+(s==='ditolak'||s==='belum'?'bad':s==='menunggu'?'info':'warn')+'" style="margin:14px 0 0;align-items:center"><div style="flex:1">'+teks+'</div>'+(s==='menunggu'?'':'<button class="btn sm primary" id="wajahDaftar">Daftar wajah</button>')+'</div>';
     var b=document.getElementById('wajahDaftar'); if(b) b.onclick=daftarWajahFlow;
   }
