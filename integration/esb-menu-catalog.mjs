@@ -43,5 +43,5 @@ console.log('SUMMARY ' + JSON.stringify({ dates, branches: branches.length, call
 for (let i = 0; i < list.length; i += 40) console.log('MENUS ' + JSON.stringify(list.slice(i, i + 40)));
 const pl = [...pairs].sort((a, b) => b[1] - a[1]).slice(0, 400);
 for (let i = 0; i < pl.length; i += 60) console.log('PAIRS ' + JSON.stringify(pl.slice(i, i + 60)));
-fs.mkdirSync('out', { recursive: true });
-fs.writeFileSync('out/esb-menu-catalog.json', JSON.stringify({ generatedAt: new Date().toISOString(), dates, menus: list, pairs: pl }, null, 1));
+// Disimpan sebagai data publik POS CS (hanya nama menu, kategori, jumlah agregat, harga).
+fs.writeFileSync('forecast/cs-menu-catalog.json', JSON.stringify({ generatedAt: new Date().toISOString(), dates, menus: list, pairs: pl }));
