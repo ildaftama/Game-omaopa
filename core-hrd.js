@@ -330,7 +330,7 @@ async function listKaryawanHRSemua(){
   if(!(await isHRD())) return {};
   const snap=await getDocs(collection(db,'karyawanHR')), out={};
   snap.forEach(d=>{ const x=d.data()||{}; out[d.id]={ email:x.email||'', dob:x.dob||'', alamat:x.alamat||'', noKtp:x.noKtp||'', noHp:x.noHp||'',
-    kontakDaruratNama:x.kontakDaruratNama||'', kontakDaruratHp:x.kontakDaruratHp||'', bpjsTk:x.bpjsTk||'', privyId:x.privyId||'', jenisKelamin:x.jenisKelamin||'', tanggalMasuk:x.tanggalMasuk||'',
+    kontakDaruratNama:x.kontakDaruratNama||'', kontakDaruratHp:x.kontakDaruratHp||'', bpjsTk:x.bpjsTk||'', privyId:x.privyId||'', jenisKelamin:x.jenisKelamin||'', alamatDomisili:x.alamatDomisili||'', domisiliSamaKtp:x.domisiliSamaKtp===true, tanggalMasuk:x.tanggalMasuk||'',
     kontrakJenis:x.kontrakJenis||'', kontrakSelesai:x.kontrakSelesai||'', divisi:x.divisi||'', strukturalLevel:x.strukturalLevel||'' }; });
   return out;
 }
