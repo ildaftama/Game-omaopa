@@ -192,3 +192,5 @@
 .cs-ochips{display:flex;flex-wrap:wrap;gap:6px}
 .cs-ochips button{padding:7px 12px;border:1px solid #e2e7ef;border-radius:999px;background:#fff;color:#52647d;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .cs-ochips button.on{background:#172b4d;border-color:#172b4d;color:#fff}
+
+.cs-editing.view{background:#edf2f8;color:#244c78}

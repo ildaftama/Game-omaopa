@@ -115,6 +115,9 @@ const itemCount=o=>o.items.reduce((s,it)=>s+it.q,0);
 
 // ---------- Auth ----------
 const PLANNER=['master','factory','spv','forecaster'];
+// Owner 2026-12-01: hanya Admin CS (peran 'cs') dan Master yang boleh mengisi/mengubah/menghapus pesanan & mengatur produk POS.
+// Factory/SPV/Forecaster hanya melihat Daftar pesanan & Cocokkan sheet.
+const canEdit=()=>S.role==='cs'||S.role==='master';
 async function roleOf(u){
  try{const s=await getDoc(doc(db,'forecastUsers',u.uid));if(s.exists()){const d=s.data();if(d.status!=='active')return null;return {role:d.role,name:d.name||d.id||''};}}catch{}
  try{const s=await getDoc(doc(db,'staff',u.uid));if(s.exists()){const d=s.data();if(d.master||d.super)return {role:'master',name:'Master'};}}catch{}
@@ -132,7 +135,8 @@ onAuthStateChanged(auth,async u=>{
  if(!u){loginView();return;}
  loader(0);const r=await roleOf(u);
  if(!r||!(r.role==='cs'||PLANNER.includes(r.role))){loginView('Akun ini belum punya akses Pesanan CS. Minta Master mengatur peran CS.');try{await signOut(auth);}catch{}return;}
- S.user=u;S.role=r.role;S.name=r.name;$('cs-who').textContent=`${r.name||'Akun'} · ${r.role==='cs'?'CS':r.role==='master'?'Master':'Tim Forecast'}`;$('cs-signout').hidden=false;$('cs-apps').hidden=r.role==='cs';
+ S.user=u;S.role=r.role;S.name=r.name;$('cs-who').textContent=`${r.name||'Akun'} · ${r.role==='cs'?'Admin CS':r.role==='master'?'Master':'Tim Forecast · lihat saja'}`;$('cs-signout').hidden=false;$('cs-apps').hidden=r.role==='cs';
+ if(!canEdit())S.view='list';
  loader(1);await loadCatalog();loader(2);await listen();loader(3);await new Promise(res=>setTimeout(res,250));paint();loader(3,true);
 });
 $('cs-signout').addEventListener('click',()=>signOut(auth));
@@ -169,12 +173,12 @@ function paint(){
 }
 function paintTabs(){
  const el=$('cs-tabs');if(!el)return;const t=today(),up=S.orders.filter(o=>o.status!=='batal'&&o.date>=t).length,bad=compare().bad.length;
- const inc=S.orders.filter(o=>o.status!=='batal'&&o.date>=addD(t,-1)&&missing(o).length).length,chg=productChanges().length;
- el.innerHTML=[['kasir','Kasir'],['list',`Daftar pesanan${up?` <em>${up}</em>`:''}${inc?` <em class="bad" title="belum lengkap">${inc} belum lengkap</em>`:''}`],['cek',`Cocokkan sheet${bad?` <em class="bad">${bad}</em>`:''}`],['produk',`Atur produk${chg?` <em class="bad">${chg}</em>`:''}`]].map(([k,l])=>`<button type="button" data-view="${k}" class="${S.view===k?'on':''}" aria-pressed="${S.view===k}">${l}</button>`).join('')+(S.editId?`<span class="cs-editing">Sedang mengubah pesanan ${esc(S.order.customer||'')}</span>`:'');
+ const tabsAll=canEdit()?null:['list','cek'];const inc=S.orders.filter(o=>o.status!=='batal'&&o.date>=addD(t,-1)&&missing(o).length).length,chg=productChanges().length;
+ el.innerHTML=[['kasir','Kasir'],['list',`Daftar pesanan${up?` <em>${up}</em>`:''}${inc?` <em class="bad" title="belum lengkap">${inc} belum lengkap</em>`:''}`],['cek',`Cocokkan sheet${bad?` <em class="bad">${bad}</em>`:''}`],['produk',`Atur produk${chg?` <em class="bad">${chg}</em>`:''}`]].filter(([k])=>!tabsAll||tabsAll.includes(k)).map(([k,l])=>`<button type="button" data-view="${k}" class="${S.view===k?'on':''}" aria-pressed="${S.view===k}">${l}</button>`).join('')+(!canEdit()?'<span class="cs-editing view">Lihat saja · pesanan diisi oleh Admin CS</span>':'')+(S.editId?`<span class="cs-editing">Sedang mengubah pesanan ${esc(S.order.customer||'')}</span>`:'');
 }
 function paintBanner(){
  const el=$('cs-banner');if(!el)return;const bad=compare().bad,chg=productChanges();
- el.innerHTML=(chg.length&&S.view!=='produk'?`<div class="cs-alert info" role="status"><b>Ada ${nf(chg.length)} perubahan produk di Forecast</b><span>${chg.slice(0,3).map(c=>esc(c.text)).join(' — ')}${chg.length>3?' …':''}</span><button type="button" class="cs-link" data-view="produk">Atur produk POS →</button></div>`:'')+(bad.length&&S.view!=='cek'?`<div class="cs-alert" role="status"><b>${nf(bad.length)} selisih antara web dan sheet PESANAN</b><span>${bad.slice(0,3).map(r=>`${esc(dLabel(r.date))} · ${esc(outletName(r.outlet))} · ${esc(CORE[r.p])}: web ${nf(r.web)}, sheet ${nf(r.sheet)}`).join(' — ')}${bad.length>3?' …':''}</span><button type="button" class="cs-link" data-view="cek">Lihat semua →</button></div>`:'');
+ el.innerHTML=(chg.length&&canEdit()&&S.view!=='produk'?`<div class="cs-alert info" role="status"><b>Ada ${nf(chg.length)} perubahan produk di Forecast</b><span>${chg.slice(0,3).map(c=>esc(c.text)).join(' — ')}${chg.length>3?' …':''}</span><button type="button" class="cs-link" data-view="produk">Atur produk POS →</button></div>`:'')+(bad.length&&S.view!=='cek'?`<div class="cs-alert" role="status"><b>${nf(bad.length)} selisih antara web dan sheet PESANAN</b><span>${bad.slice(0,3).map(r=>`${esc(dLabel(r.date))} · ${esc(outletName(r.outlet))} · ${esc(CORE[r.p])}: web ${nf(r.web)}, sheet ${nf(r.sheet)}`).join(' — ')}${bad.length>3?' …':''}</span><button type="button" class="cs-link" data-view="cek">Lihat semua →</button></div>`:'');
 }
 function paintView(){
  paintBanner();const el=$('cs-view');if(!el)return;
@@ -214,7 +218,7 @@ function listView(){
   <div class="cs-orders">${shown.length?shown.map(o=>`<article class="cs-o ${o.status==='batal'?'off':''}"><div class="cs-o-h"><div><b>${esc(o.customer||'-')}</b>${o.phone?`<small>${esc(o.phone)}</small>`:''}</div><span class="cs-o-d">${esc(dLabel(o.date))}${o.time?` · ${esc(o.time)}`:''}</span></div>
    <p class="cs-o-where">${o.mode==='kirim'?'Diantar dari':'Ambil di'} <b>${esc(outletName(o.outlet))}</b>${o.recv?` · <span class="cs-recv">masuk ${esc(recvLabel(o.recv))}</span>`:''}${o.src==='sheet'?' · <span class="cs-src-tag">dari sheet</span>':''}</p>${missing(o).length?`<p class="cs-miss">Belum lengkap: <b>${missing(o).map(esc).join(', ')}</b> — klik Ubah untuk melengkapi</p>`:''}
    <ul class="cs-o-items">${(o.items||[]).map(orderLine).join('')}</ul>${o.note?`<p class="cs-o-note">${esc(o.note)}</p>`:''}
-   <div class="cs-o-f"><strong>${rp(o.total)}</strong><span class="pay ${esc(o.pay)}">${o.pay==='lunas'?'Lunas':o.pay==='dp'?`DP ${rp(o.dp)}`:'Belum bayar'}</span><button type="button" class="cs-link" data-oedit="${esc(o.id)}">Ubah</button><button type="button" class="cs-link danger" data-odel="${esc(o.id)}">Hapus</button></div>
+   <div class="cs-o-f"><strong>${rp(o.total)}</strong><span class="pay ${esc(o.pay)}">${o.pay==='lunas'?'Lunas':o.pay==='dp'?`DP ${rp(o.dp)}`:'Belum bayar'}</span>${canEdit()?`<button type="button" class="cs-link" data-oedit="${esc(o.id)}">Ubah</button><button type="button" class="cs-link danger" data-odel="${esc(o.id)}">Hapus</button>`:''}</div>
    <p class="cs-o-by">Dicatat <b>${esc(o.byName||'—')}</b>${o.at?` · ${esc(when(o.at))}`:''}${o.editedByName?` · diubah <b>${esc(o.editedByName)}</b>${o.editedAt?` · ${esc(when(o.editedAt))}`:''}`:''}</p></article>`).join(''):'<p class="cs-empty">Belum ada pesanan untuk pilihan ini.</p>'}</div></section>`;
 }
 function checkView(){
@@ -225,7 +229,7 @@ function checkView(){
  return `<section class="cs-panel"><div class="cs-cek-head"><div><h2>Cocokkan dengan sheet PESANAN</h2><p>Mulai 1 Desember 2026 pesanan diinput di web. Sheet PESANAN hanya dicocokkan per outlet, tanggal, dan kue. Sheet tersinkron otomatis tiap jam${sheetAt?` · terakhir ${esc(when(sheetAt))}`:''}.</p></div><div class="cs-kpis small"><div class="${C.bad.length?'bad':''}"><span>Selisih</span><b>${nf(C.bad.length)}</b></div><div><span>Cocok</span><b>${nf(C.rows.length-C.bad.length)}</b></div></div></div>
   ${S.sheetErr?`<p class="cs-warn">${esc(S.sheetErr)}</p>`:!C.sheetAll.length?'<p class="cs-warn">Belum ada data sheet sejak 1 Desember 2026 yang tersinkron. Sinkron berjalan otomatis tiap jam.</p>':''}
   ${C.rows.length?[...byDate].map(([d,rows])=>`<div class="cs-cek-day"><h3>${esc(dLabel(d))} <small>${esc(d)}</small></h3><table class="cs-cek"><thead><tr><th>Outlet</th><th>Kue</th><th>Web</th><th>Sheet</th><th>Status</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.ok?'':'bad'}"><td>${esc(outletName(r.outlet))}</td><td>${esc(CORE[r.p])}</td><td>${nf(r.web)}</td><td>${nf(r.sheet)}${r.unknown?' <small title="sebagian jumlah di sheet belum terbaca">?</small>':''}</td><td>${st(r)}</td></tr>`).join('')}</tbody></table></div>`).join(''):''}
-  ${sheetList.length?(()=>{const done=new Set(S.orders.map(x=>x.sheetKey).filter(Boolean)),todo=sheetList.filter(o=>!done.has(o.k));return `<div class="cs-sub-h"><h3 class="cs-sub">Isi sheet PESANAN (kemarin & seterusnya)</h3>${todo.length?`<button type="button" class="button fp-primary" data-simport-all>Input semua ke web (${nf(todo.length)})</button>`:'<span class="st ok">Semua sudah di web</span>'}</div><p class="cs-note2">Pesanan dari sheet masuk ke Daftar pesanan dengan tanda <b>Belum lengkap</b> bila nama, No. HP, outlet, atau jumlah kue belum ada. Lengkapi lewat tombol Ubah.</p><div class="cs-orders">${sheetList.map(o=>`<article class="cs-o sheet"><div class="cs-o-h"><div><b>${esc(outletName(o.outlet))}</b></div><span class="cs-o-d">${esc(dLabel(o.date))}</span></div><p class="cs-o-txt">${esc(o.text||'').replace(/\n/g,'<br>')}</p><div class="cs-o-f">${o.total?`<strong>${rp(o.total)}</strong>`:''}${o.status?`<span class="pay">${esc(o.status)}</span>`:''}${done.has(o.k)?'<span class="st ok">Sudah di web</span>':`<button type="button" class="button" data-simport="${esc(o.k)}">Input ke web</button>`}</div></article>`).join('')}</div>`;})():''}</section>`;
+  ${sheetList.length?(()=>{const done=new Set(S.orders.map(x=>x.sheetKey).filter(Boolean)),todo=sheetList.filter(o=>!done.has(o.k));return `<div class="cs-sub-h"><h3 class="cs-sub">Isi sheet PESANAN (kemarin & seterusnya)</h3>${todo.length&&canEdit()?`<button type="button" class="button fp-primary" data-simport-all>Input semua ke web (${nf(todo.length)})</button>`:'<span class="st ok">Semua sudah di web</span>'}</div><p class="cs-note2">Pesanan dari sheet masuk ke Daftar pesanan dengan tanda <b>Belum lengkap</b> bila nama, No. HP, outlet, atau jumlah kue belum ada. Lengkapi lewat tombol Ubah.</p><div class="cs-orders">${sheetList.map(o=>`<article class="cs-o sheet"><div class="cs-o-h"><div><b>${esc(outletName(o.outlet))}</b></div><span class="cs-o-d">${esc(dLabel(o.date))}</span></div><p class="cs-o-txt">${esc(o.text||'').replace(/\n/g,'<br>')}</p><div class="cs-o-f">${o.total?`<strong>${rp(o.total)}</strong>`:''}${o.status?`<span class="pay">${esc(o.status)}</span>`:''}${done.has(o.k)?'<span class="st ok">Sudah di web</span>':canEdit()?`<button type="button" class="button" data-simport="${esc(o.k)}">Input ke web</button>`:'<span class="st warn">Belum di web</span>'}</div></article>`).join('')}</div>`;})():''}</section>`;
 }
 
 // ---------- Impor pesanan sheet ke web ----------
@@ -310,8 +314,10 @@ async function save(){
 }
 
 // ---------- Event ----------
+const EDIT_SEL='[data-add],[data-box],[data-checkout],[data-save],[data-oedit],[data-odel],[data-simport],[data-simport-all],[data-seen],[data-cadd],[data-cdel]';
 document.addEventListener('click',async e=>{
- const v=e.target.closest('[data-view]');if(v){S.view=v.dataset.view;paintTabs();paintView();window.scrollTo({top:0});return;}
+ if(!canEdit()&&e.target.closest(EDIT_SEL)){e.stopImmediatePropagation();alert('Hanya Admin CS yang bisa mengisi atau mengubah pesanan.');return;}
+ const v=e.target.closest('[data-view]');if(v&&!canEdit()&&['kasir','produk'].includes(v.dataset.view))return;if(v){S.view=v.dataset.view;paintTabs();paintView();window.scrollTo({top:0});return;}
  const c=e.target.closest('[data-cat]');if(c){S.cat=c.dataset.cat;S.q='';paintView();return;}
  const a=e.target.closest('[data-add]');if(a){const m=menu().find(x=>x.id===a.dataset.add);if(!m)return;S.msg='';if(m.top)openTop(m);else{addLine(m);paintCart();paintGrid();}return;}
  const bx=e.target.closest('[data-box]');if(bx){const m=MENU.find(x=>x.id===bx.dataset.box);addLine(m,{q:9});addLine(MENU.find(x=>x.name==='Box Mini'));paintCart();paintGrid();return;}
@@ -354,7 +360,7 @@ document.addEventListener('input',e=>{
  if(S.topSheet&&e.target.matches('[data-sq]')){const v=parseInt(e.target.value,10);if(v>0){S.topSheet.q=v;const b=document.querySelector('[data-sok]'),t=topByName(S.topSheet.top);if(b)b.textContent=`${S.topSheet.lineIdx!=null?'Simpan':'Masukkan keranjang'} · ${rp((S.topSheet.m.price+(t?.price||0))*v)}`;}return;}
 });
 document.addEventListener('change',e=>{
- const ps=e.target.closest?.('[data-pshow]');if(ps){const n=ps.dataset.pshow,h=new Set((cfg().hidden||[]).map(String));if(ps.checked){for(const x of [...h])if(low(x)===low(n))h.delete(x);}else h.add(n);saveCfg({hidden:[...h]},ps.checked?`${n} tampil di POS.`:`${n} disembunyikan dari POS.`);return;}
+ const ps=e.target.closest?.('[data-pshow]');if(ps&&!canEdit()){ps.checked=!ps.checked;return;}if(ps){const n=ps.dataset.pshow,h=new Set((cfg().hidden||[]).map(String));if(ps.checked){for(const x of [...h])if(low(x)===low(n))h.delete(x);}else h.add(n);saveCfg({hidden:[...h]},ps.checked?`${n} tampil di POS.`:`${n} disembunyikan dari POS.`);return;}
  if(e.target.matches('[data-f="outlet"],[data-f="date"]')&&S.checkout)paintModal();
  if(e.target.matches('[data-qty]'))paintCart();
  if(e.target.matches('[data-lo]')){S.listOutlet=e.target.value;paintView();}

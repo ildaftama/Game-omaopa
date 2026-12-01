@@ -2,7 +2,7 @@
 // Peran Forecast. Akun lama (nomor HP + PIN) memakai flag di staff/{uid}. Akun baru (ID + password,
 // owner 2026-11-24) memakai forecastUsers/{uid} dan dipetakan ke flag yang sama lewat fromUser().
 (function(root){
- const ROLE_LABEL={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',cs:'CS'};
+ const ROLE_LABEL={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',cs:'Admin CS'};
  const api={
   allowed:r=>!!r&&(r.admin===true||r.super===true||r.master===true),
   manager:r=>!!r&&(r.super===true||r.master===true),
@@ -13,6 +13,8 @@
   viewer:r=>api.planner(r)||(!!r&&(r.analyst===true||r.esbadmin===true||r.guest===true)),
   // Owner 2026-12-01: CS hanya membuka tab Pesanan CS (POS). Master/Factory/SPV/Forecaster ikut bisa membuka & mengisi.
   csUser:r=>!!r&&(r.cs===true||api.planner(r)),
+  // Hanya Admin CS & Master yang mengisi pesanan; peran lain melihat saja.
+  csEditor:r=>!!r&&(r.cs===true||r.master===true),
   csOnly:r=>!!r&&r.cs===true,
   member:r=>api.viewer(r)||(!!r&&r.cs===true),
   guestOnly:()=>false,

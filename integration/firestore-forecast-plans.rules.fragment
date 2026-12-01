@@ -363,18 +363,18 @@ function csOrderValid(d) {
 }
 match /csOrders/{id} {
   allow read: if forecastPlanner() || forecastUserIn(['cs']);
-  allow create: if (forecastUserIn(['cs']) || forecastPlanner()) && csOrderValid(request.resource.data)
+  allow create: if (forecastUserIn(['cs']) || forecastMasterUser()) && csOrderValid(request.resource.data)
     && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
-  allow update: if (forecastUserIn(['cs']) || forecastPlanner()) && csOrderValid(request.resource.data)
+  allow update: if (forecastUserIn(['cs']) || forecastMasterUser()) && csOrderValid(request.resource.data)
     && request.resource.data.by == resource.data.by && request.resource.data.at == resource.data.at
     && request.resource.data.editedBy == request.auth.uid && request.resource.data.editedAt == request.time;
-  // Owner 2026-12-01: pesanan salah input boleh dihapus oleh CS / penyusun rencana.
-  allow delete: if forecastUserIn(['cs']) || forecastPlanner();
+  // Owner 2026-12-01: hanya Admin CS (peran cs) & Master yang mengisi, mengubah, menghapus.
+  allow delete: if forecastUserIn(['cs']) || forecastMasterUser();
 }
 // Pengaturan menu POS CS (tampil/sembunyi, produk tambahan, patokan produk Forecast yang sudah dilihat).
 match /csConfig/{id} {
   allow read: if forecastPlanner() || forecastUserIn(['cs']);
-  allow write: if (forecastPlanner() || forecastUserIn(['cs'])) && request.resource.data.keys().hasOnly(['hidden','custom','seen','updatedBy','updatedByName','updatedAt'])
+  allow write: if (forecastMasterUser() || forecastUserIn(['cs'])) && request.resource.data.keys().hasOnly(['hidden','custom','seen','updatedBy','updatedByName','updatedAt'])
     && request.resource.data.updatedBy == request.auth.uid;
 }
 // Rincian sheet PESANAN sejak Des 2026 (ditulis akun sinkronisasi GitHub Actions), dibaca halaman CS.
