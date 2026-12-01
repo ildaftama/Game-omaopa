@@ -477,3 +477,131 @@ details.gj-tanpa>summary:hover{background:#fff6e3}
 details.gj-tanpa[open] .gj-tanpa-buka{font-size:0}
 details.gj-tanpa[open] .gj-tanpa-buka::after{font-size:16px;transform:rotate(90deg)}
 .gj-tanpa-sub{margin:0;padding:8px 16px 2px;font-size:12px;color:#93580c}
+
+/* v25: Payroll v2 */
+.py-per{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--sub)}
+.py-per .ico{width:16px;height:16px}
+.py-per input{border:0;min-height:0;height:34px;padding:0;width:auto;background:none;font:600 13.5px var(--font);color:var(--ink)}
+.py-per input:focus{box-shadow:none}
+.py-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:2px 2px 12px}
+.py-head b{display:block;font-family:var(--font-head);font-size:17px;color:var(--ink)}
+.py-head span{display:block;font-size:12.5px;color:var(--sub);margin-top:2px}
+.py-st{display:flex;gap:6px}
+.py-kosong{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:36px 24px!important}
+.py-kosong .ico{width:34px;height:34px;color:var(--accent);padding:8px;border-radius:12px;background:var(--accent-soft);box-sizing:content-box}
+.py-kosong b{font-family:var(--font-head);font-size:16px;color:var(--ink)}
+.py-kosong p{max-width:560px;margin:0;font-size:13px;line-height:1.6;color:var(--ink-2)}
+.py-grid{margin-top:16px}
+.py-bars{display:flex;flex-direction:column;gap:9px;padding:2px 18px 18px}
+.py-bar{display:grid;grid-template-columns:minmax(0,160px) minmax(0,1fr) 92px 46px;align-items:center;gap:10px;font-size:12.5px}
+.py-bar span{color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.py-bar>div{height:8px;border-radius:6px;background:#eef2f7;overflow:hidden}
+.py-bar i{display:block;height:100%;border-radius:6px}
+.py-bar i.k{background:#2f6f8f}.py-bar i.p{background:#c0473a}
+.py-bar b{font-family:var(--font-head);font-size:13px;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.py-bar small{font-size:11px;color:var(--sub-2);text-align:right;font-variant-numeric:tabular-nums}
+.py-tabel{margin-top:16px}
+.py-tabel .card-head{align-items:center;flex-wrap:wrap;gap:12px}
+.py-cari{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--sub-2);min-width:220px}
+.py-cari .ico{width:15px;height:15px}
+.py-cari input{border:0;min-height:0;height:32px;padding:0;background:none;font-size:13px}
+.py-cari input:focus{box-shadow:none}
+.py-filt{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.py-t th{white-space:nowrap;font-size:11px}
+.py-t th small{font-weight:500;text-transform:none;letter-spacing:0}
+.py-t td{font-variant-numeric:tabular-nums;white-space:nowrap}
+.py-t tbody tr{cursor:pointer;transition:background .12s}
+.py-t tbody tr:hover td{background:#f6f9fd}
+.py-nm b{display:block;font-size:13.5px;color:var(--ink);font-weight:600}
+.py-nm small{display:block;font-size:11.5px;color:var(--sub);max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.py-hd{font-weight:600;color:var(--ink)}
+.py-warn{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:5px;border-radius:50%;background:#fff1d6;color:#8a5a00;font-style:normal;font-size:10px;font-weight:800;vertical-align:1px}
+.py-nol{color:#c3cbd6}
+.py-min{color:#a8352a}
+.py-net{font-family:var(--font-head);font-size:13.5px;color:var(--ink)}
+.py-bawah{display:flex;justify-content:flex-end;margin-top:10px}
+/* impor */
+.py-imp-p{margin:0 0 6px;font-size:13px;color:var(--ink-2)}
+.py-imp-l{margin:0 0 8px;padding-left:18px;font-size:13px;line-height:1.6;color:var(--ink-2)}
+.py-imp-ok{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.py-imp-ok>div{padding:12px;border-radius:12px;background:#eef9f3;text-align:center}
+.py-imp-ok b{display:block;font-family:var(--font-head);font-size:20px;color:#17734b}
+.py-imp-ok small{font-size:11.5px;color:var(--sub)}
+.py-imp-x{margin-top:10px;font-size:12.5px;color:#93580c}
+.py-imp-x summary{cursor:pointer;font-weight:600}
+.py-imp-x p{margin:6px 0 0;line-height:1.6;color:var(--ink-2)}
+/* slip */
+.sl-per{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+.sl-per b{font-family:var(--font-head);font-size:15px;color:var(--ink)}
+.sl-per span{font-size:12px;color:var(--sub)}
+.sl-kh{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line-2);border-radius:12px;overflow:hidden}
+.sl-kh>div{padding:9px 6px;text-align:center;background:#f8fafc}
+.sl-kh>div+div{border-left:1px solid var(--line-2)}
+.sl-kh b{display:block;font-family:var(--font-head);font-size:16px;color:var(--ink)}
+.sl-kh small{display:block;font-size:10.5px;color:var(--sub-2);white-space:nowrap}
+.sl-kol{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:16px}
+.sl-kol h4{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--sub-2)}
+.sl-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line-2)}
+.sl-row b{display:block;font-size:13px;font-weight:600;color:var(--ink)}
+.sl-row small{display:block;font-size:11px;color:var(--sub-2)}
+.sl-row em{font-style:normal;font-size:13px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sl-sub{display:flex;justify-content:space-between;padding:9px 0 0;font-size:12.5px;color:var(--sub)}
+.sl-sub b{font-variant-numeric:tabular-nums;color:var(--ink)}
+.sl-net{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding:14px 16px;border-radius:14px;background:linear-gradient(90deg,#1f6f8b,#2f8f9c);color:#fff}
+.sl-net span{font-size:13px;opacity:.9}
+.sl-net b{font-family:var(--font-head);font-size:22px;font-variant-numeric:tabular-nums}
+.sl-edit{margin-top:14px;border:1px solid var(--line);border-radius:12px}
+.sl-edit summary{padding:11px 14px;cursor:pointer;font-weight:600;font-size:13px;color:var(--accent);list-style:none}
+.sl-edit summary::-webkit-details-marker{display:none}
+.sl-edit-b{padding:0 14px 14px}
+.sl-kh-in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sl-kh-in label,.sl-man label{display:flex;flex-direction:column;gap:4px;margin:0;font-size:12px;font-weight:600;color:var(--ink-2)}
+.sl-kh-in label{position:relative}
+.sl-kh-in input{min-height:0;height:36px;padding:0 44px 0 10px;text-align:right;font-variant-numeric:tabular-nums}
+.sl-kh-in em{position:absolute;right:10px;bottom:10px;font-style:normal;font-size:11px;color:var(--sub-2)}
+.sl-man{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:12px}
+.rp-in{display:flex;align-items:center;height:38px;border:1px solid #d8dfe8;border-radius:var(--radius-sm);background:#fff;overflow:hidden}
+.rp-in em{font-style:normal;padding:0 8px 0 10px;font-size:12px;font-weight:600;color:var(--sub);background:#f6f8fb;height:100%;display:flex;align-items:center;border-right:1px solid var(--line-2)}
+.rp-in input{border:0;min-height:0;height:100%;border-radius:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.rp-in input:focus{box-shadow:none}
+.rp-in:focus-within{border-color:var(--accent-2);box-shadow:0 0 0 3px rgba(47,93,146,.14)}
+.pg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.pg-grid label{display:flex;flex-direction:column;gap:5px;margin:0;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.pg-grid label small{font-weight:500;color:var(--sub-2)}
+.pg-opsi{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line-2)}
+.pg-hk{display:flex;flex-direction:column;gap:5px;margin:0;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.pg-hk select{min-height:38px;width:auto}
+/* pengaturan komponen */
+.py-aturan .gj-kalimat{max-width:760px;line-height:2.4}
+.pk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.pk{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.pk.off{background:#f8f9fb}
+.pk.off .pk-h b{color:var(--sub)}
+.pk-h{display:flex;align-items:flex-start;gap:10px}
+.pk-h b{display:block;font-size:13.5px;color:var(--ink)}
+.pk-h small{display:block;font-size:11.5px;color:var(--sub)}
+.pk-dot{flex-shrink:0;width:8px;height:8px;margin-top:6px;border-radius:50%}
+.pk-dot.pendapatan{background:#2f6f8f}.pk-dot.potongan{background:#c0473a}
+.pk-f{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:9px;border-top:1px solid var(--line-2)}
+.pk-nilai{font-family:var(--font-head);font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
+.py-mati{margin-top:16px;border:1px solid var(--line);border-radius:14px;background:#fbfcfd}
+.py-mati>summary{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:12px 16px;cursor:pointer;list-style:none}
+.py-mati>summary::-webkit-details-marker{display:none}
+.py-mati>summary b{font-family:var(--font-head);font-size:14px;color:var(--ink-2)}
+.py-mati>summary span{font-size:12.5px;color:var(--sub)}
+.py-mati[open]>summary .gj-tanpa-buka{font-size:0}
+.py-mati[open]>summary .gj-tanpa-buka::after{font-size:16px;transform:rotate(90deg)}
+.py-mati .pk-grid{padding:0 16px 16px}
+.py-sumber{margin-top:16px}
+.py-sumber label{display:flex;flex-direction:column;gap:5px;margin:0;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.pk-cara{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:6px}
+@media (max-width:900px){ .sl-kh{grid-template-columns:repeat(4,minmax(0,1fr))} .sl-kh>div:nth-child(5){border-left:0} .sl-kh>div:nth-child(n+5){border-top:1px solid var(--line-2)} }
+@media (max-width:640px){
+  .sl-kol{grid-template-columns:1fr;gap:12px}
+  .sl-kh-in{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .py-bar{grid-template-columns:minmax(0,1fr) 84px;row-gap:4px}
+  .py-bar>div{grid-column:1/-1;order:3}
+  .py-bar small{display:none}
+  .py-cari{min-width:0;flex:1}
+  .py-imp-ok{grid-template-columns:1fr}
+}
