@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
-<link rel="stylesheet" href="tim-layout.css?v=26">
+<link rel="stylesheet" href="tim-layout.css?v=27">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -1671,7 +1671,7 @@
     function gambar(){ var D=saring(), el=document.getElementById('izaList'), m=document.getElementById('izaMassal');
       var bisaMassal=izaSt==='pending' && D.length>1;
       m.innerHTML=bisaMassal?'<div class="iza-massal"><span>'+D.length+' pengajuan menunggu'+(izaKel?' di '+esc(izaKel):'')+'</span><button class="btn sm success" id="izaOkSemua">'+ico('check')+'Setujui semua ('+D.length+')</button></div>':'';
-      el.innerHTML=D.length?D.map(kartu).join(''):empty('check', izaSt==='pending'?'Tidak ada izin yang menunggu':'Tidak ada izin', izaSt==='pending'?'Semua pengajuan izin timmu sudah diputuskan.':'Ubah filter atau kata kunci.');
+      el.innerHTML=D.length?D.map(kartu).join(''):empty('izin', izaSt==='pending'?'Tidak ada izin yang menunggu':'Tidak ada izin', izaSt==='pending'?'Semua pengajuan izin timmu sudah diputuskan.':'Ubah filter atau kata kunci.');
       muatThumb(el);
       el.querySelectorAll('[data-iza-ok],[data-iza-tolak]').forEach(function(b){ b.onclick=async function(){ if(busy) return; var setuju=b.hasAttribute('data-iza-ok'), id=b.getAttribute(setuju?'data-iza-ok':'data-iza-tolak'), cat='';
         if(!setuju){ cat=window.prompt('Alasan penolakan (dikirim ke karyawan):',''); if(cat===null) return; }

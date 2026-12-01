@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=43">
+<link rel="stylesheet" href="hrd-layout.css?v=44">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -1748,7 +1748,7 @@
     var st=state.izvSt||'belum';
     box.innerHTML='<div class="card" style="margin-bottom:16px"><div class="filters"><div class="f"><span>Status</span><div class="seg" id="izvSt">'+IZV_ST.map(function(s){ return '<button type="button" data-s="'+s[0]+'" class="'+(st===s[0]?'active':'')+'">'+s[1]+'<span class="n" data-n="'+s[0]+'"></span></button>'; }).join('')+'</div></div>'
       +'<div class="f"><span>Dari tanggal</span><input type="date" id="izvF" value="'+state.izvDari+'"></div><div class="f"><span>Sampai tanggal</span><input type="date" id="izvT" value="'+state.izvSampai+'"></div></div>'
-      +'<div class="alert info">Izin <b>hanya bisa disetujui atau ditolak atasan</b> (SPV, Manajer, GM, atau Captain / Koordinator) lewat omaopa.fun/tim, tab <b>Persetujuan izin</b>. HRD tidak menyetujui, tetapi <b>memvalidasi</b> izin yang sudah disetujui supaya tercatat untuk absensi dan payroll.</div></div>'
+      +'<div class="alert info" style="display:block">Izin <b>hanya bisa disetujui atau ditolak atasan</b> (SPV, Manajer, GM, atau Captain / Koordinator) lewat omaopa.fun/tim, tab <b>Persetujuan izin</b>. HRD tidak menyetujui, tetapi <b>memvalidasi</b> izin yang sudah disetujui supaya tercatat untuk absensi dan payroll.</div></div>'
       +'<div class="card flush"><div class="card-head izv-head"><div><h3>Pengajuan izin</h3><p id="izvInfo">Memuat…</p></div><div class="iz-head-r" id="izvAksi"></div></div><div class="list" id="izvList">'+skRows(5)+'</div></div>';
     box.querySelectorAll('#izvSt [data-s]').forEach(function(b){ b.onclick=function(){ state.izvSt=st=b.getAttribute('data-s'); box.querySelectorAll('#izvSt [data-s]').forEach(function(x){ x.classList.toggle('active',x===b); }); gambar(); }; });
     document.getElementById('izvF').onchange=function(){ if(this.value){ state.izvDari=this.value; renderIzinValidasi(box,act); } };
@@ -1889,7 +1889,7 @@
     act.querySelectorAll('[data-m]').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-m')===state.izinMode); b.onclick=function(){ state.izinMode=b.getAttribute('data-m'); renderHRDApp(); }; });
     body.innerHTML='<div class="card" style="margin-bottom:16px"><div class="filters"><div class="f"><span>Status</span><div class="seg" id="izSt"></div></div>'
       +'<div class="f"><span>Dari tanggal</span><input type="date" id="izF"></div><div class="f"><span>Sampai tanggal</span><input type="date" id="izT"></div></div>'
-      +'<div class="alert info">'+(state.izinMode==='cuti'?'Cuti':'Lembur')+' <b>hanya bisa disetujui atau ditolak atasan</b> (SPV, Manajer, GM, atau Captain / Koordinator) lewat omaopa.fun/tim, tab <b>Tim saya</b>. HRD tidak menyetujui, tetapi <b>memvalidasi</b> '+(state.izinMode==='cuti'?'cuti':'lembur')+' yang sudah disetujui supaya tercatat untuk payroll.</div></div>'
+      +'<div class="alert info" style="display:block">'+(state.izinMode==='cuti'?'Cuti':'Lembur')+' <b>hanya bisa disetujui atau ditolak atasan</b> (SPV, Manajer, GM, atau Captain / Koordinator) lewat omaopa.fun/tim, tab <b>Tim saya</b>. HRD tidak menyetujui, tetapi <b>memvalidasi</b> '+(state.izinMode==='cuti'?'cuti':'lembur')+' yang sudah disetujui supaya tercatat untuk payroll.</div></div>'
       +'<div class="card flush"><div class="list" id="izList">'+skRows(5)+'</div><div class="card-foot" id="izFoot" hidden></div></div>';
     var st=document.getElementById('izSt');
     st.innerHTML=IZIN_STATUS.map(function(s){ return '<button class="'+(state.izinStatus===s[0]?'active':'')+'" data-s="'+s[0]+'">'+s[1]+'</button>'; }).join('');
