@@ -198,15 +198,15 @@
     #nyRevealBk.show .ny-reveal-reward{opacity:1;transform:scale(1)}
     .ny-reveal-close{margin-top:16px;background:#FFE9C2;border:none;border-radius:11px;padding:9px 20px;font-family:Fredoka;font-weight:600;color:#7A5A12;cursor:pointer}
 
-    /* badge "Poin kamu" diselaraskan ke tema malam tahun baru selama musim aktif */
-    .hero.ny-themed{background:linear-gradient(150deg,#4A2F82,#2A1C55 60%,#1C1240)!important;
-      box-shadow:0 6px 0 #140D2B,0 16px 26px -16px rgba(42,28,85,.9)!important;color:#FFE9C2!important;}
+    /* badge "Poin kamu" diselaraskan ke tema tahun baru (coklat-emas, dari warna baju Oma/Opa) selama musim aktif */
+    .hero.ny-themed{background:linear-gradient(150deg,#6B4423,#4A2F1C 58%,#2E1D10)!important;
+      box-shadow:0 6px 0 #1C1109,0 16px 26px -16px rgba(46,29,16,.9)!important;color:#FFE9C2!important;}
     .hero.ny-themed .big{color:#FFD64A;}
-    .hero.ny-themed .hbar{background:rgba(255,255,255,.16)!important;}
+    .hero.ny-themed .hbar{background:rgba(255,255,255,.18)!important;}
     .hero.ny-themed .hbar i{background:#FFD64A!important;}
-    .hero.ny-themed .hhint{color:#E7DEFB!important;}
+    .hero.ny-themed .hhint{color:#F2DDB0!important;}
 
-    /* kembang api meledak-ledak (percikan radial dari satu titik) */
+    /* kembang api meledak-ledak (percikan radial dari satu titik), dipakai dalam scene maupun layar penuh */
     .ny-burstwrap{position:absolute;width:0;height:0;pointer-events:none}
     .ny-burstwrap i{position:absolute;left:0;top:0;width:3px;height:17px;border-radius:2px;
       transform-origin:50% 100%;opacity:0;animation:nyBurstGo 1.9s ease-out infinite}
@@ -216,6 +216,9 @@
       55%{opacity:.95;transform:rotate(var(--a)) translateY(-48px) scale(1)}
       100%{opacity:0;transform:rotate(var(--a)) translateY(-60px) scale(1)}
     }
+    /* kembang api layar penuh (overlay tetap mengikuti scroll, di atas semua konten tapi tidak menutup klik) */
+    #nyFullFw{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden}
+    #nyFullFw .ny-burstwrap i{width:3px;height:22px}
   </style>
   <div id="nyThemeWrap">
     <div class="ny-hero" id="nyHero">
@@ -240,6 +243,7 @@
       <button class="ny-reveal-close" id="nyRevealClose">Asik, makasih!</button>
     </div>
   </div>
+  <div id="nyFullFw"></div>
   <script>
   (function(){
     function nyActiveLocal(){
@@ -291,6 +295,24 @@
         bw.appendChild(sp);
       }
       hero.insertBefore(bw, document.getElementById('nyRibbons'));
+    });
+
+    // kembang api satu layar penuh (ikut mengambang di atas semua konten selama tema aktif)
+    var fullFw=document.getElementById('nyFullFw');
+    var fullSpots=[[8,14],[28,8],[50,20],[72,10],[90,16],[15,34],[62,30],[85,42],[35,46]];
+    fullSpots.forEach(function(p,fi){
+      var bw=document.createElement('div');
+      bw.className='ny-burstwrap';
+      bw.style.left=p[0]+'%'; bw.style.top=p[1]+'%';
+      for(var k=0;k<10;k++){
+        var sp=document.createElement('i');
+        sp.style.setProperty('--a',(k*36)+'deg');
+        sp.style.background='linear-gradient('+burstCols[(k+fi)%burstCols.length]+',transparent)';
+        sp.style.animationDuration=(1.6+Math.random()*0.8)+'s';
+        sp.style.animationDelay=(fi*0.5+Math.random()*0.6)+'s';
+        bw.appendChild(sp);
+      }
+      fullFw.appendChild(bw);
     });
 
     // pita-pita jatuh
