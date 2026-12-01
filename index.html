@@ -27,26 +27,26 @@
     padding:9px 12px;font-size:.82rem;color:#8A6520;margin:4px 0 18px;}
   h2.sec{font-family:'Fredoka';font-weight:600;color:var(--coklat);font-size:1.1rem;margin:0 2px 12px;display:flex;align-items:center;gap:10px;}
   h2.sec::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,#F0DDB8,transparent);border-radius:2px;}
-  .games{display:grid;grid-template-columns:repeat(2,1fr);gap:13px;}
-  .gcard{background:#fff;border:1.5px solid #EDD9B0;border-radius:18px;padding:16px 12px;
+  .games{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+  .gcard{background:#fff;border:1.5px solid #EDD9B0;border-radius:16px;padding:11px 9px;
     display:flex;flex-direction:column;align-items:center;text-align:center;text-decoration:none;
     color:inherit;transition:transform .12s;}
   .gcard:active{transform:scale(.97);}
-  .gicon{width:60px;height:60px;border-radius:18px;display:flex;align-items:center;justify-content:center;
-    font-size:32px;margin-bottom:10px;}
-  .gname{font-family:'Fredoka';font-weight:600;font-size:.98rem;color:#4A2F1C;}
-  .gdesc{font-size:.72rem;color:#A9854B;margin:2px 0 11px;}
-  .gbtn{width:100%;padding:8px 0;border-radius:11px;font-family:'Fredoka';font-weight:600;font-size:.86rem;}
+  .gicon{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+    font-size:24px;margin-bottom:7px;}
+  .gname{font-family:'Fredoka';font-weight:600;font-size:.86rem;color:#4A2F1C;}
+  .gdesc{font-size:.63rem;color:#A9854B;margin:2px 0 8px;}
+  .gbtn{width:100%;padding:6px 0;border-radius:10px;font-family:'Fredoka';font-weight:600;font-size:.76rem;}
   .gbtn.play{background:linear-gradient(150deg,var(--kuning-hi),var(--kuning));color:#5A3A05;box-shadow:0 3px 0 var(--kuning-d);}
   .soon .gicon{background:#EFEDE6;}
   .soon .gname{color:#7C7A72;}
   .gbtn.soon-b{background:#EFEDE6;color:#7C7A72;}
-  .gcard.soon{border-color:#E7E5DE;position:relative;overflow:hidden;min-height:150px;justify-content:center;}
+  .gcard.soon{border-color:#E7E5DE;position:relative;overflow:hidden;min-height:118px;justify-content:center;}
   .gcard.soon .blurwrap{filter:blur(3.5px);opacity:.5;pointer-events:none;display:flex;flex-direction:column;align-items:center;}
   .gcard.soon .soon-tag{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
   .gcard.soon .soon-tag span{background:rgba(97,57,37,.82);color:#fff;font-family:'Fredoka';font-weight:600;font-size:.8rem;padding:6px 13px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.18);}
-  .gcard.add{border:1.6px dashed #D8C9A6;justify-content:center;min-height:150px;color:#A9854B;}
-  .gcard.add .gicon{background:transparent;font-size:30px;color:#C2A86E;margin:0;}
+  .gcard.add{border:1.6px dashed #D8C9A6;justify-content:center;min-height:118px;color:#A9854B;}
+  .gcard.add .gicon{background:transparent;font-size:24px;color:#C2A86E;margin:0;}
   .reward{display:flex;align-items:center;gap:10px;background:var(--merah);border-radius:14px;box-shadow:0 4px 0 #C32F47;
     padding:12px 14px;margin-top:18px;text-decoration:none;}
   .reward .rt{flex:1;color:#fff;font-family:'Fredoka';font-weight:600;font-size:.92rem;}
@@ -58,7 +58,7 @@
   .nav div.on{color:var(--pop);}
   .nav .ic{font-size:20px;}
   .nav .ic svg{width:23px;height:23px;display:block;}
-  .gicon svg{width:34px;height:34px;display:block;}
+  .gicon svg{width:26px;height:26px;display:block;}
   .reward .ra svg{width:26px;height:26px;display:block;}
   .act{display:flex;align-items:center;gap:12px;background:linear-gradient(150deg,var(--kuning-hi),var(--kuning));color:var(--coklat);border-radius:16px;padding:13px 15px;margin-top:12px;text-decoration:none;box-shadow:0 4px 0 var(--kuning-d);transition:transform .12s;}
   .act:active{transform:scale(.985);}
@@ -81,7 +81,7 @@
   .mini.member .mi{background:#FCEFC2;color:#C98A1B;}
   .mini.cc{background:linear-gradient(150deg,var(--kuning-hi),var(--kuning));color:var(--coklat);box-shadow:0 4px 0 var(--kuning-d);}
   .mini.cc .mi{background:#fff;color:var(--pop);}
-  .gcard.add .gicon svg{width:30px;height:30px;}
+  .gcard.add .gicon svg{width:24px;height:24px;}
   /* === poin-first: hero poin + reward populer === */
   .hero{position:relative;margin:14px 0 0;border-radius:22px;padding:18px 18px 16px;overflow:hidden;cursor:pointer;background:linear-gradient(145deg,var(--kuning-hi),var(--kuning) 58%,#FFB200);box-shadow:0 6px 0 var(--kuning-d),0 16px 26px -16px rgba(229,161,0,.9);color:var(--coklat);}
   .hero:active{transform:translateY(2px);}
@@ -197,6 +197,25 @@
     .ny-reveal-reward{font-family:Fredoka;font-weight:700;color:#C98A1B;font-size:1.4rem;opacity:0;transform:scale(.6);transition:all .3s .55s}
     #nyRevealBk.show .ny-reveal-reward{opacity:1;transform:scale(1)}
     .ny-reveal-close{margin-top:16px;background:#FFE9C2;border:none;border-radius:11px;padding:9px 20px;font-family:Fredoka;font-weight:600;color:#7A5A12;cursor:pointer}
+
+    /* badge "Poin kamu" diselaraskan ke tema malam tahun baru selama musim aktif */
+    .hero.ny-themed{background:linear-gradient(150deg,#4A2F82,#2A1C55 60%,#1C1240)!important;
+      box-shadow:0 6px 0 #140D2B,0 16px 26px -16px rgba(42,28,85,.9)!important;color:#FFE9C2!important;}
+    .hero.ny-themed .big{color:#FFD64A;}
+    .hero.ny-themed .hbar{background:rgba(255,255,255,.16)!important;}
+    .hero.ny-themed .hbar i{background:#FFD64A!important;}
+    .hero.ny-themed .hhint{color:#E7DEFB!important;}
+
+    /* kembang api meledak-ledak (percikan radial dari satu titik) */
+    .ny-burstwrap{position:absolute;width:0;height:0;pointer-events:none}
+    .ny-burstwrap i{position:absolute;left:0;top:0;width:3px;height:17px;border-radius:2px;
+      transform-origin:50% 100%;opacity:0;animation:nyBurstGo 1.9s ease-out infinite}
+    @keyframes nyBurstGo{
+      0%{opacity:0;transform:rotate(var(--a)) translateY(0) scale(.25)}
+      8%{opacity:1}
+      55%{opacity:.95;transform:rotate(var(--a)) translateY(-48px) scale(1)}
+      100%{opacity:0;transform:rotate(var(--a)) translateY(-60px) scale(1)}
+    }
   </style>
   <div id="nyThemeWrap">
     <div class="ny-hero" id="nyHero">
@@ -232,6 +251,8 @@
     var wrap=document.getElementById('nyThemeWrap');
     if(!nyActiveLocal()){ return; } // di luar periode: section tidak pernah ditampilkan, layout balik normal
     wrap.classList.add('on');
+    var heroCardEl=document.getElementById('heroCard');
+    if(heroCardEl) heroCardEl.classList.add('ny-themed'); // otomatis lepas lagi kalau di luar periode (class ini tak pernah ditambahkan)
 
     // helper lokal (mandiri, tidak bergantung urutan script lain di halaman ini)
     function nyReady(fn){
@@ -253,6 +274,23 @@
       d.style.left=p[0]+'%'; d.style.top=p[1]+'%'; d.style.width=p[2]+'px'; d.style.height=p[2]+'px';
       d.style.animationDelay=(i*0.5)+'s';
       hero.insertBefore(d, document.getElementById('nyRibbons'));
+    });
+
+    // kembang api meledak-ledak (percikan garis radial dari beberapa titik, bergantian)
+    var burstSpots=[[14,13],[84,10],[48,20],[70,16]];
+    var burstCols=['#FFD64A','#fff','#FF6A3D','#8CD9C6','#F2A4B8'];
+    burstSpots.forEach(function(p,bi){
+      var bw=document.createElement('div');
+      bw.className='ny-burstwrap';
+      bw.style.left=p[0]+'%'; bw.style.top=p[1]+'%';
+      for(var k=0;k<10;k++){
+        var sp=document.createElement('i');
+        sp.style.setProperty('--a',(k*36)+'deg');
+        sp.style.background='linear-gradient('+burstCols[k%burstCols.length]+',transparent)';
+        sp.style.animationDelay=(bi*0.9+Math.random()*0.4)+'s';
+        bw.appendChild(sp);
+      }
+      hero.insertBefore(bw, document.getElementById('nyRibbons'));
     });
 
     // pita-pita jatuh
