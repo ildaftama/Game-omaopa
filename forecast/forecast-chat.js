@@ -31,7 +31,7 @@ window.ForecastChat=(()=>{
  }
  function ting(){
   try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const t0=audio.currentTime;
-   [[1318.5,0],[1760,.11]].forEach(([f,d])=>{const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.16,t0+d+.012);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.32);o.connect(g).connect(audio.destination);o.start(t0+d);o.stop(t0+d+.34);});
+   [[1318.5,0],[1760,.11]].forEach(([f,d])=>{const o=audio.createOscillator(),o2=audio.createOscillator(),g=audio.createGain(),g2=audio.createGain(),c=audio.__fnComp||(audio.__fnComp=(()=>{const k=audio.createDynamicsCompressor();k.threshold.value=-10;k.knee.value=6;k.ratio.value=4;k.attack.value=.002;k.release.value=.15;k.connect(audio.destination);return k;})());o.type='sine';o.frequency.value=f;o2.type='triangle';o2.frequency.value=f*2;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(0.65,t0+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+d+0.45);g2.gain.setValueAtTime(0,t0+d);g2.gain.linearRampToValueAtTime(0.163,t0+d+.01);g2.gain.exponentialRampToValueAtTime(.0001,t0+d+0.27);o.connect(g).connect(c);o2.connect(g2).connect(c);o.start(t0+d);o2.start(t0+d);o.stop(t0+d+0.48);o2.stop(t0+d+0.48);});
   }catch{}
  }
  // Browser hanya mengizinkan suara setelah ada interaksi; siapkan audio pada klik pertama.
