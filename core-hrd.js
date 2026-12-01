@@ -351,7 +351,7 @@ async function saveRadiusBawaan(m){ if(!(await isHRD())) throw {message:'Khusus 
   await setDoc(doc(db,'settings','absen'), { radiusBawaan:m, updatedAt:serverTimestamp() }, {merge:true}); }
 async function saveJadwalSumber(data){
   if(!(await isHRD())) throw {message:'Khusus HRD/Master.'};
-  const sumber=(data.sumber||[]).map(x=>({ id:String(x.id||Date.now().toString(36)), nama:String(x.nama||'').trim(), sheetId:String(x.sheetId||'').trim(), aktif:x.aktif!==false, durasiJam:Number(x.durasiJam)||8 })).filter(x=>x.nama&&x.sheetId);
+  const sumber=(data.sumber||[]).map(x=>({ id:String(x.id||Date.now().toString(36)), nama:String(x.nama||'').trim(), sheetId:String(x.sheetId||'').trim(), aktif:x.aktif!==false, durasiJam:Number(x.durasiJam)||8, hanya:String(x.hanya||'').slice(0,200) })).filter(x=>x.nama&&x.sheetId);
   await setDoc(doc(db,'settings','jadwalSumber'), { sumber, office:data.office||{}, alias:data.alias||{}, updatedAt:serverTimestamp() });
 }
 async function getJadwalSyncStatus(){

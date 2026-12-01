@@ -61,6 +61,9 @@ function jalankanJadwal_(force) {
     var mau = {};
     books.forEach(function (b) {
       var r = JadwalParse.parseBook(b.book, { dari: dari, sampai: sampai, legendaBawaan: legenda, durasiJam: b.s.durasiJam || 8 });
+      // "hanya nama" (mis. sheet CS bersama tim lain): ambil baris yang namanya disebut saja
+      var hanya = String(b.s.hanya || '').toLowerCase().split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      if (hanya.length) r.entri = r.entri.filter(function (e) { var n = String(e.nama || '').toLowerCase(); return hanya.some(function (h) { return n.indexOf(h) >= 0; }); });
       var orang = {}, cocokN = 0, tidak = [];
       r.entri.forEach(function (e) {
         if (!(e.nama in orang)) { var k = cari(e.nama, e.namaPendek); orang[e.nama] = k; if (k) cocokN++; else tidak.push({ nama: e.nama, info: e.outlet || e.tim || '' }); }

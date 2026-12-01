@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=70"></script>
+<script type="module" src="core-hrd.js?v=71"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-import.js?v=2"></script>
@@ -2646,13 +2646,14 @@
       var s=i==null?{ nama:'', sheetId:'', aktif:true }:cfg.sumber[i];
       var d=openDialog({ title:i==null?'Tambah sheet jadwal':'Ubah sheet jadwal', sub:'Akun Google pemilik Apps Script harus punya akses lihat ke sheet ini.',
         body:'<label style="margin-top:0">Nama</label><input id="sNama" value="'+esc(s.nama)+'" placeholder="mis. Outlet Jogja (Area 1)"><label>Link sheet</label><input id="sLink" value="'+(s.sheetId?'https://docs.google.com/spreadsheets/d/'+esc(s.sheetId)+'/edit':'')+'" placeholder="https://docs.google.com/spreadsheets/d/…">'
-          +'<div class="hint">Format yang dikenali: tabel nama × tanggal berisi jam masuk (07:30) atau OFF/CUTI/SAKIT/IJIN/ALPHA. Jam pulang diambil dari legenda jam kerja di sheet.</div>'
+          +'<label>Hanya nama <span class="muted" style="font-weight:500">(opsional, pisahkan koma)</span></label><input id="sHanya" value="'+esc(s.hanya||'')+'" placeholder="mis. Niken, Cantik">'
+          +'<div class="hint">Format yang dikenali: tabel nama × tanggal berisi jam masuk (07:30), OFF/CUTI/SAKIT/IJIN/ALPHA, atau kode huruf (P, S, F, …) yang diterangkan di legenda sheet, mis. "P : Pagi (08.00 - 17.00)". Isi <b>Hanya nama</b> bila sheet juga berisi tim lain.</div>'
           +'<label class="check-row"><input type="checkbox" id="sAktif"'+(s.aktif!==false?' checked':'')+'> Aktif disinkronkan</label><div class="alert bad" id="sMsg"></div>',
         foot:(i!=null?'<button class="btn quiet sm danger-text" id="sDel">Hapus sumber</button>':'')+'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="sOk">Simpan</button>' });
       d.q('[data-cancel]').onclick=d.close;
       d.q('#sOk').onclick=function(){ var nm=d.q('#sNama').value.trim(), id=sheetIdDari(d.q('#sLink').value);
         if(!nm){ d.q('#sMsg').textContent='Isi nama dulu.'; return; } if(!id){ d.q('#sMsg').textContent='Link sheet belum benar. Salin link dari bilah alamat Google Sheets.'; return; }
-        var nx={ id:s.id||Date.now().toString(36), nama:nm, sheetId:id, aktif:d.q('#sAktif').checked, durasiJam:s.durasiJam||8 };
+        var nx={ id:s.id||Date.now().toString(36), nama:nm, sheetId:id, aktif:d.q('#sAktif').checked, durasiJam:s.durasiJam||8, hanya:d.q('#sHanya').value.trim() };
         if(i==null) cfg.sumber.push(nx); else cfg.sumber[i]=nx; d.close(); simpan(); };
       var del=d.q('#sDel'); if(del) del.onclick=async function(){ if(!(await confirmDialog({title:'Hapus sumber '+s.nama+'?', text:'Jadwal yang berasal dari sheet ini akan dihapus dari web pada sinkron berikutnya. Sheet-nya sendiri tidak berubah.', ok:'Hapus', tone:'danger'}))) return; cfg.sumber.splice(i,1); d.close(); simpan('Sumber dihapus.'); };
     }

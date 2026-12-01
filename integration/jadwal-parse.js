@@ -42,11 +42,28 @@
       if(m){ var a=hhmm(m[1],m[2]), b=hhmm(m[3],m[4]); if(a&&b&&!map[a]) map[a]=b; } }); });
     return map;
   }
+  // legenda kode huruf di tab (mis. jadwal CS): "P | : Pagi (08.00 - 17.00)", "OFF | : Off", "C | : Cuti"
+  //   → { P:{jamMulai:'08:00', jamSelesai:'17:00', label:'Pagi'}, OFF:{kode:'OFF', libur:true}, C:{kode:'CUTI', libur:true} }
+  function legendaKode(rows){
+    var map={};
+    rows.forEach(function(r){ r=r||[]; for(var i=0;i<r.length-1;i++){
+      var k=txt(r[i]).toUpperCase(); if(!/^[A-Z]{1,4}$/.test(k)) continue;
+      var ket=''; for(var j=i+1;j<Math.min(r.length,i+3);j++){ if(txt(r[j])){ ket=txt(r[j]); break; } }
+      if(!/^:/.test(ket)) continue;
+      var lab=ket.replace(/^:\s*/,''), m=lab.match(/\((\d{1,2})[.:](\d{2})\s*[-–]\s*(\d{1,2})[.:](\d{2})\)/), nama=lab.replace(/\(.*$/,'').trim();
+      if(m){ var a=hhmm(m[1],m[2]), b=hhmm(m[3],m[4]); if(a&&b) map[k]={ jamMulai:a, jamSelesai:b, label:nama }; }
+      else if(/libur|off/i.test(nama)) map[k]={ kode:'OFF', libur:true };
+      else if(/cuti/i.test(nama)) map[k]={ kode:'CUTI', libur:true };
+      else if(/sakit/i.test(nama)) map[k]={ kode:'SAKIT', libur:true };
+      else if(/i[jz]in/i.test(nama)) map[k]={ kode:'IZIN', libur:true };
+    } });
+    return map;
+  }
   function cariKolom(labels, pola){ for(var i=0;i<labels.length;i++){ if(pola.test(labels[i])) return i; } return -1; }
 
   // satu tab → daftar entri {nama, namaPendek, tim, outlet, tanggal, jamMulai, jamSelesai, keterangan, libur, tugas}
   function parseTab(rows, opt){
-    opt=opt||{}; var durasi=opt.durasiJam||8, out=[], leg=Object.assign({}, opt.legendaBawaan||{}, legenda(rows)), dateRows=[];
+    opt=opt||{}; var durasi=opt.durasiJam||8, out=[], leg=Object.assign({}, opt.legendaBawaan||{}, legenda(rows)), kodeTab=legendaKode(rows), dateRows=[];
     rows.forEach(function(r,i){ var n=0; (r||[]).forEach(function(c){ if(isDateSerial(c)) n++; }); if(n>=7) dateRows.push(i); });
     dateRows.forEach(function(dr,bi){
       var drow=rows[dr], first=-1, dcols=[];
@@ -69,10 +86,10 @@
         if(!nama){ last=null; continue; }
         if(cNo>=0 && !(typeof r[cNo]==='number' || /^\d+(\.0+)?$/.test(txt(r[cNo])))){ last=null; continue; }
         var person={ byCol:{} }, ada=0;
-        dcols.forEach(function(j){ var s=sel(r[j]); if(!s) return; ada++;
+        dcols.forEach(function(j){ var kd=kodeTab[txt(r[j]).toUpperCase()], s=kd?(kd.jamMulai?{ jam:kd.jamMulai, selesai:kd.jamSelesai, label:kd.label }:{ kode:kd.kode, libur:kd.libur }):sel(r[j]); if(!s) return; ada++;
           var e={ nama:nama, namaPendek:cPendek>=0?txt(r[cPendek]):'', tim:cTim>=0?txt(r[cTim]):'', outlet:cOut>=0?txt(r[cOut]):'',
             tanggal:serialYmd(drow[j]), jamMulai:'', jamSelesai:'', keterangan:'', libur:false, tugas:'' };
-          if(s.jam){ e.jamMulai=s.jam; e.jamSelesai=leg[s.jam]||addJam(s.jam,durasi); }
+          if(s.jam){ e.jamMulai=s.jam; e.jamSelesai=s.selesai||leg[s.jam]||addJam(s.jam,durasi); if(s.label) e.tugas=s.label; }
           else { e.keterangan=s.kode; e.libur=s.libur; }
           person.byCol[j]=e; out.push(e); });
         last=ada?person:null;
@@ -128,5 +145,5 @@
 
   // legenda gabungan dari banyak buku (dipakai sebagai cadangan untuk sheet yang tidak punya legenda)
   function legendaBuku(book){ var m={}; Object.keys(book).forEach(function(n){ if(SKIP_TAB.test(n)) return; var l=legenda(book[n]); Object.keys(l).forEach(function(k){ if(!m[k]) m[k]=l[k]; }); }); return m; }
-  root.JadwalParse={ legendaBuku:legendaBuku,  parseTab:parseTab, parseBook:parseBook, buatPencocok:buatPencocok, sel:sel, serialYmd:serialYmd };
+  root.JadwalParse={ legendaKode:legendaKode, legendaBuku:legendaBuku,  parseTab:parseTab, parseBook:parseBook, buatPencocok:buatPencocok, sel:sel, serialYmd:serialYmd };
 })(typeof window!=='undefined'?window:globalThis);
