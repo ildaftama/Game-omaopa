@@ -356,7 +356,10 @@
     b.onclick=function(){ renderHRDApp(); }; a.insertBefore(b,a.firstChild); }
   // muat ulang isi tab yang sedang dibuka; kalau pengguna sedang di dialog/rincian, cukup beri tanda
   function segarkanTab(jenis){
-    var t=state.tab, relevan = t==='ringkasan' || (t==='izin' && /^(cuti|lembur)/.test(jenis)) || (t==='izinkar' && /^d:izin/.test(jenis)) || (t==='absensi' && /^d:(jadwal|izin|cuti)/.test(jenis)) || (t==='payroll' && jenis==='d:payroll') || (t==='karyawan' && jenis==='pendaftar') || (t==='absensi' && jenis==='absen' && state.absDate===ymdOf(new Date())) || (t==='kelengkapan' && jenis==='pendaftar') || (t==='pengaturan' && jenis==='d:peran');
+    // peran berubah (di perangkat ini atau lain): cukup muat ulang isi bagian Peran yang sedang terbuka, tanpa menutup bagian lain
+    if(jenis==='d:peran'){ _peranCache=null; var dp=document.querySelector('details.disc[data-disc=peran]'), bx=document.getElementById('d-peran');
+      if(state.tab==='pengaturan' && dp && dp.open && bx && !bx.querySelector('.drill-crumbs') && !busy && !adaDialogTerbuka()) DISC_LOADERS.peran(bx); return; }
+    var t=state.tab, relevan = t==='ringkasan' || (t==='izin' && /^(cuti|lembur)/.test(jenis)) || (t==='izinkar' && /^d:izin/.test(jenis)) || (t==='absensi' && /^d:(jadwal|izin|cuti)/.test(jenis)) || (t==='payroll' && jenis==='d:payroll') || (t==='karyawan' && jenis==='pendaftar') || (t==='absensi' && jenis==='absen' && state.absDate===ymdOf(new Date())) || (t==='kelengkapan' && jenis==='pendaftar');
     if(!relevan) return;
     // Ringkasan membaca banyak data: untuk absen masuk cukup diperbarui paling sering 2 menit sekali
     if(t==='ringkasan' && jenis==='absen'){ if(Date.now()-(state.ringkasanSegarAt||0)<120000) return; state.ringkasanSegarAt=Date.now(); }
@@ -2472,7 +2475,7 @@
   function tabTerlihat(t){ if(t.id==='pengaturan') return boleh('pengaturan')||boleh('aturPeran')||boleh('kelolaPeran'); if(t.id==='payroll') return bolehPayroll(); var k=IZIN_TAB[t.id]; return !k || boleh(k); }
   var _peranCache=null;
   async function muatPeranAkses(paksa){ if(!_peranCache||paksa){ _peranCache=await O.daftarPeranAkses(); } return _peranCache; }
-  function daftarUrutPeran(d){ return Object.keys(d.peran).map(function(id){ return Object.assign({ id:id }, d.peran[id]); }).sort(function(a,b){ return (a.urut||8)-(b.urut||8) || a.nama.localeCompare(b.nama); }); }
+  function daftarUrutPeran(d){ return Object.keys(d.peran).map(function(id){ return Object.assign({ id:id }, d.peran[id]); }).sort(function(a,b){ return (a.urut||8)-(b.urut||8) || (a.id==='master'?-1:b.id==='master'?1:0) || a.nama.localeCompare(b.nama); }); }
   function namaPeran(id){ var d=_peranCache&&_peranCache.peran; return (d&&d[id]&&d[id].nama)||({manajerHrd:'Manajer HRD',hrd:'HRD',hrdRekrutmen:'HRD Rekrutmen & Development',hrdPayroll:'HRD Payroll',gm:'General Manager',manajer:'Manajer',spv:'Supervisor',kepalaOutlet:'Captain / Koordinator',master:'Master'})[id]||id; }
 
   // hierarki peran (owner 1 Des 2026): urut kecil = lebih tinggi. Selain Master/GM, hanya peran DI BAWAH peran sendiri yang bisa dikelola.
