@@ -165,3 +165,4 @@
 .cs-mbox footer{font-size:inherit;color:inherit;background:none}
 .cs-grid{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}
 .cs-tile-main{min-height:96px}
+.cs-lines{overflow-x:hidden}.cs-line{grid-template-columns:minmax(0,1fr) auto minmax(64px,auto) 22px}
