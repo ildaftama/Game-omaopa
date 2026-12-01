@@ -198,3 +198,5 @@
 /* chat di halaman CS sama dengan web Forecast */
 .fc-form textarea{overflow:hidden}
 .cs-top .header-right{display:flex;align-items:center;gap:8px}
+
+.cs-tile-main small.esb{background:#eef2f5;color:#637187}

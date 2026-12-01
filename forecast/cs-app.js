@@ -38,7 +38,7 @@ const FACTORY='pabrik',outletName=id=>id===FACTORY?'Pabrik':!id?'Outlet belum je
 
 // ---------- Menu (nama persis ESB) ----------
 const CORE=['Ogura Cheese','Ogura Chocolate','Malmil Cheese','Malmil Chocolate','Mini Cheese','Mini Coklat','Mini Durian','Chiffon Keju','Chiffon Ekstra Keju','Chiffon Butter','Chiffon Lite Ekstra Keju','Chiffon Lite Keju'];
-const CATS=[['all','Semua'],['ogura','Ogura'],['malmil','Malmil'],['chiffon','Chiffon'],['mini','Mini Ogura'],['roti','Roti'],['lain','Sweet Layer & Biskuit'],['paket','Paket'],['minum','Minuman'],['aks','Lilin & Hadiah']];
+const CATS=[['all','Semua'],['ogura','Ogura'],['malmil','Malmil'],['chiffon','Chiffon'],['mini','Mini Ogura'],['roti','Roti'],['sweet','Sweet Layer'],['lain','Biskuit'],['paket','Paket'],['minum','Minuman'],['aks','Lilin & Hadiah'],['tambahan','Menu tambahan (ESB)']];
 const M=(cat,name,price,p=-1,top=null,label=null)=>({id:name,cat,name,price,p,top,label:label||name});
 const MENU=[
  M('ogura','Ogura Cheese',37000,0,'ogura'),M('ogura','Ogura Chocolate',37000,1,'ogura'),
@@ -46,7 +46,7 @@ const MENU=[
  M('chiffon','Chiffon Classic Keju',34000,7,null,'Chiffon Keju'),M('chiffon','Chiffon Classic Ekstra Keju',35000,8,null,'Chiffon Ekstra Keju'),M('chiffon','Chiffon Classic Buttermilk',34000,9,null,'Chiffon Butter'),M('chiffon','Chiffon Lite Ekstra Keju',19000,10),M('chiffon','Chiffon Lite Keju',17000,11),
  M('mini','Mini Satuan - Cheese',6300,4,null,'Mini Cheese'),M('mini','Mini Satuan - Coklat',6300,5,null,'Mini Coklat'),M('mini','Mini Satuan - Durian',6300,6,null,'Mini Durian'),M('mini','Box Mini',300),
  M('roti','Roti Sosis',6500),M('roti','Roti Abon',7000),M('roti','Roti Coklat',5500),M('roti','Roti Coklat Keju',6000),M('roti','Roti Pisang Coklat',6000),M('roti','Roti Vanilla',6000),
- M('lain','Sweet Layer Chocolate 150 ml',14000,-1,null,'Sweet Layer 150 ml'),M('lain','Sweet Layer Chocolate 300 ml',25000,-1,null,'Sweet Layer 300 ml'),M('lain','Oma Opa Biscuits Original',36000,-1,null,'Biscuits Original'),
+ M('tambahan','Sweet Layer Chocolate 150 ml',14000,-1,null,'Sweet Layer Chocolate 150 ml (ESB)'),M('tambahan','Sweet Layer Chocolate 300 ml',25000,-1,null,'Sweet Layer Chocolate 300 ml (ESB)'),M('lain','Oma Opa Biscuits Original',36000,-1,null,'Biscuits Original'),
  M('paket','Paket Oleh-Oleh Ogura Cheese',33500,0),M('paket','Paket Oleh-Oleh Ogura Choco',33500,1),M('paket','Paket Cemal-Cemil Malmil Cheese',11500,2),M('paket','Paket Cemal-Cemil Malmil Choco',11500,3),M('paket','Bundling Malmil Cheese',12000,2),M('paket','Bundling Malmil Choco',12000,3),M('paket','Box Oleh-Oleh',10000),
  M('minum','Air Mineral 600 ml',4000),M('minum','Cimory',7500),M('minum','Cimory Yogurt',4500),M('minum','Teh Pucuk',4000),M('minum','Golda Kopi',4000),
  M('aks','Lilin',2000),M('aks','Topper',2500),M('aks','Korek',1000),M('aks','Kartu Ucapan',3000),M('aks','Stiker Birthday',2000),M('aks','Stiker Graduation',2000),M('aks','Stiker Love',2000),M('aks','Stiker Tulisan',1000),M('aks','Stiker Karakter',1000),M('aks','Bunga Kecil',5000),M('aks','Bunga Sedang',8000),M('aks','Bunga Besar',10000),M('aks','Pita Peniti',2000),M('aks','Charge Pisah Topping',1000),
@@ -68,7 +68,17 @@ const topByName=n=>allTops().find(t=>t.name===n)||null;
 const CAT_OF_FC=['ogura','mini','chiffon','roti'];
 const low=s=>String(s||'').trim().toLowerCase();
 const cfg=()=>S.cfg||{};
-function menu(){const hid=new Set((cfg().hidden||[]).map(low)),out=MENU.filter(m=>!hid.has(low(m.name)));
+// Owner 2026-12-01: menu yang namanya beda antara Forecast & ESB (forecaster menambah produk tanpa tersambung ESB).
+// Tampilan POS mengikuti nama Forecast, harga tetap dari ESB lewat tautan nama di bawah; versi ESB-nya
+// dipindah ke "Menu tambahan (ESB)". Saat ini: kategori Sweet Layer.
+const FC_LINK={'choco':['Sweet Layer Chocolate 300 ml','Chocolate 300 ML'],'choco kecil':['Sweet Layer Chocolate 150 ml','Chocolate 150 ML'],'tiramisu':['Sweet Layer Tiramisu 300 ml','Tiramisu 300 ML']};
+function esbPrice(names){for(const n of names||[]){const m=MENU.find(x=>low(x.name)===low(n));if(m&&m.price>0&&S.catalogNames.has(low(n)))return {price:m.price,esb:n};const v=S.catalogPrice?.get(low(n));if(v)return {price:v,esb:n};}
+ const rows=S.fcProd?.priceList?.rows||[];for(const n of names||[]){const r=rows.find(x=>low(x.name)===low(n));if(r&&r.end>0)return {price:r.end,esb:n,fromList:true};}
+ for(const n of names||[]){const m=MENU.find(x=>low(x.name)===low(n));if(m)return {price:m.price,esb:n};}return null;}
+function fcSweet(){const P=S.fcProd;if(!P)return [];const cats=Array.isArray(P.categories)?P.categories:[],idx=cats.findIndex(c=>/sweet\s*layer/i.test(String(c||'')));if(idx<0)return [];
+ return (Array.isArray(P.extra)?P.extra:[]).filter(x=>Number(x?.cat)===idx&&String(x?.name||'').trim()).map(x=>{const name=String(x.name).trim(),link=FC_LINK[low(name)],pr=link?esbPrice(link):null,cust=(cfg().custom||[]).find(c=>low(c.name)===low(name));
+  return {id:'fc:'+name,cat:'sweet',name:pr?.esb||name,label:name,price:pr?.price||Number(cust?.price)||0,p:-1,top:null,fc:true,noPrice:!pr&&!cust};});}
+function menu(){const hid=new Set((cfg().hidden||[]).map(low)),out=[...MENU.filter(m=>!hid.has(low(m.name))),...fcSweet().filter(m=>!hid.has(low(m.label)))];
  for(const c of cfg().custom||[])if(c&&c.name&&!hid.has(low(c.name)))out.push({id:c.name,cat:CATS.some(x=>x[0]===c.cat)?c.cat:'lain',name:c.name,price:Math.max(0,Number(c.price)||0),p:-1,top:null,label:c.name,custom:true});
  return out;}
 const findMenu=n=>menu().find(m=>m.name===n)||MENU.find(m=>m.name===n)||(cfg().custom||[]).map(c=>({id:c.name,name:c.name,label:c.name,price:c.price,p:-1,top:null,cat:c.cat})).find(m=>m.name===n)||null;
@@ -79,7 +89,7 @@ function fcProducts(){const P=S.fcProd;if(!P)return null;
  return {core,extra};}
 // Nama disamakan dulu (choco/chocolate/coklat, LS/less sugar, spasi & tanda) supaya beda ejaan tidak dianggap produk baru.
 const norm=n=>low(n).replace(/(chocolate|cokelat|coklat)/g,'choco').replace(/ls/g,'less sugar').replace(/(classic|satuan)/g,'').replace(/[^a-z0-9]+/g,'');
-const inEsb=n=>{const k=norm(n);return MENU.some(m=>norm(m.name)===k||norm(m.label)===k)||[...S.catalogNames].some(c=>norm(c)===k);};
+const inEsb=n=>{if(FC_LINK[low(n)])return true;const k=norm(n);return MENU.some(m=>norm(m.name)===k||norm(m.label)===k)||[...S.catalogNames].some(c=>norm(c)===k);};
 function productChanges(){
  const F=fcProducts();if(!F)return [];const seen=cfg().seen;if(!seen)return [];const out=[];
  F.core.forEach((l,i)=>{const was=seen.core?.[i];if(was&&was!==l)out.push({kind:'rename',text:`Nama "${was}" diganti menjadi "${l}" di Forecast`});});
@@ -92,14 +102,14 @@ async function saveCfg(patch,msg){
  try{await setDoc(doc(db,'csConfig','pos'),next);S.cfgMsg=msg||'Tersimpan.';}catch(e){S.cfgMsg='Belum tersimpan. '+(/permission/i.test(e?.message||'')?'Aturan Firestore csConfig belum dipublikasikan.':'Periksa koneksi.');}
  paintView();
 }
-const FAM={ogura:'#b98a4e',malmil:'#d6a72b',chiffon:'#d9a48f',mini:'#8a6bb3',roti:'#c47d4a',lain:'#6b4a3a',paket:'#2f7d63',minum:'#3f7cc0',aks:'#c0587a'};
+const FAM={sweet:'#6b4a3a',tambahan:'#8592a0',ogura:'#b98a4e',malmil:'#d6a72b',chiffon:'#d9a48f',mini:'#8a6bb3',roti:'#c47d4a',lain:'#6b4a3a',paket:'#2f7d63',minum:'#3f7cc0',aks:'#c0587a'};
 
 async function loadCatalog(){
  try{const r=await fetch('cs-menu-catalog.json?v='+Math.floor(Date.now()/36e5),{cache:'no-store'});if(!r.ok)return;const c=await r.json(),by=new Map();
   // Harga dari baris dengan penjualan terbanyak (baris ALACARTE yang jarang bisa memuat harga gabungan).
   const best=new Map();for(const m of c.menus||[])if(m.price>0){const k=m.name.toLowerCase().replace(/\s+/g,' ').trim(),b=best.get(k);if(!b||m.qty>b.qty)best.set(k,m);}for(const [k,m] of best)by.set(k,m.price);
   const pick=n=>by.get(n.toLowerCase().replace(/\s+/g,' ').trim());for(const it of MENU){const v=pick(it.name);if(v)it.price=v;}for(const t of allTops()){const v=pick(t.name);if(v)t.price=v;}
-  S.catalogAt=c.generatedAt||null;S.catalogNames=new Set((c.menus||[]).map(m=>low(m.name)));
+  S.catalogAt=c.generatedAt||null;S.catalogNames=new Set((c.menus||[]).map(m=>low(m.name)));S.catalogPrice=by;
  }catch{}
 }
 
@@ -225,7 +235,7 @@ function paintView(){
 }
 function tile(m){
  const inCart=S.order.items.filter(it=>it.n===m.name).reduce((s,it)=>s+it.q,0),mini=m.cat==='mini'&&m.p>=0;
- return `<div class="cs-tile" style="--fam:${FAM[m.cat]}"><button type="button" class="cs-tile-main" data-add="${esc(m.id)}"><b>${esc(m.label)}</b><span>${rp(m.price)}</span>${m.top?'<small>pilih topping</small>':''}${inCart?`<em>${nf(inCart)}</em>`:''}</button>${mini?`<button type="button" class="cs-box" data-box="${esc(m.id)}">+ Box isi 9</button>`:''}</div>`;
+ return `<div class="cs-tile" style="--fam:${FAM[m.cat]}"><button type="button" class="cs-tile-main" data-add="${esc(m.id)}"><b>${esc(m.label)}</b><span>${m.noPrice?'harga belum ada':rp(m.price)}</span>${m.fc&&m.name!==m.label?`<small class="esb">ESB: ${esc(m.name)}</small>`:''}${m.top?'<small>pilih topping</small>':''}${inCart?`<em>${nf(inCart)}</em>`:''}</button>${mini?`<button type="button" class="cs-box" data-box="${esc(m.id)}">+ Box isi 9</button>`:''}</div>`;
 }
 function paintGrid(){
  const el=$('cs-grid');if(!el)return;const q=S.q.trim().toLowerCase();
@@ -290,7 +300,7 @@ function productView(){
   ${chg.length?`<div class="cs-alert info"><b>Perubahan produk di Forecast</b><span>${chg.map(c=>esc(c.text)).join('<br>')}</span><button type="button" class="button" data-seen>Tandai sudah dilihat</button></div>`:!cfg().seen&&F?`<div class="cs-alert info"><b>Mulai pantau perubahan produk</b><span>Simpan daftar produk Forecast sekarang sebagai patokan. Setelah itu web CS memberi tanda bila Forecast mengganti nama atau menambah produk.</span><button type="button" class="button" data-seen>Mulai pantau</button></div>`:''}
   ${fcNew.length?`<h3 class="cs-sub">Produk Forecast yang belum ada di ESB</h3><div class="cs-prodnew">${fcNew.map(x=>{const c=custom.find(y=>low(y.name)===low(x.name));return `<div class="cs-pn"><b>${esc(x.name)}</b>${c?`<span class="st ok">Ada di POS · ${rp(c.price)}</span><button type="button" class="cs-link danger" data-cdel="${esc(x.name)}">Keluarkan dari POS</button>`:`<input class="cs-in" data-cprice="${esc(x.name)}" inputmode="numeric" placeholder="Harga jual">${catSel(CAT_OF_FC[x.cat]||'lain',`data-ccat="${esc(x.name)}"`)}<button type="button" class="button fp-primary" data-cadd="${esc(x.name)}">Tambah ke POS</button>`}</div>`;}).join('')}</div>`:''}
   ${custom.filter(c=>!fcNew.some(x=>low(x.name)===low(c.name))).length?`<h3 class="cs-sub">Produk tambahan lain di POS</h3><div class="cs-prodnew">${custom.filter(c=>!fcNew.some(x=>low(x.name)===low(c.name))).map(c=>`<div class="cs-pn"><b>${esc(c.name)}</b><span class="st ok">${rp(c.price)}</span><button type="button" class="cs-link danger" data-cdel="${esc(c.name)}">Keluarkan dari POS</button></div>`).join('')}</div>`:''}
-  <h3 class="cs-sub">Menu ESB</h3><div class="cs-prodgrid">${CATS.slice(1).map(([k,l])=>`<div class="cs-pcat"><h4><i style="background:${FAM[k]}"></i>${esc(l)}</h4>${MENU.filter(m=>m.cat===k).map(m=>`<label class="cs-pchk"><input type="checkbox" data-pshow="${esc(m.name)}" ${hid.has(low(m.name))?'':'checked'}><span>${esc(m.label)}${m.p>=0&&F&&low(F.core[m.p])!==low(m.label)?` <small>Forecast: ${esc(F.core[m.p])}</small>`:''}</span><em>${rp(m.price)}</em></label>`).join('')}</div>`).join('')}</div></section>`;
+  <h3 class="cs-sub">Menu di POS</h3><div class="cs-prodgrid">${CATS.slice(1).map(([k,l])=>`<div class="cs-pcat"><h4><i style="background:${FAM[k]}"></i>${esc(l)}</h4>${[...MENU,...fcSweet()].filter(m=>m.cat===k).map(m=>`<label class="cs-pchk"><input type="checkbox" data-pshow="${esc(m.fc?m.label:m.name)}" ${hid.has(low(m.fc?m.label:m.name))?'':'checked'}><span>${esc(m.label)}${m.fc?` <small>Forecast · harga ESB ${esc(m.name)}</small>`:''}${m.p>=0&&F&&low(F.core[m.p])!==low(m.label)?` <small>Forecast: ${esc(F.core[m.p])}</small>`:''}</span><em>${rp(m.price)}</em></label>`).join('')}</div>`).join('')}</div></section>`;
 }
 
 // ---------- Jendela topping & checkout ----------
