@@ -225,3 +225,21 @@
 .tren-isi{padding:4px 18px 16px}
 .hrd-page .hris-dialog.wide{max-width:860px}
 @media (min-width:900px){ .gr-kol{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 24px;align-items:start} }
+
+/* v11: layar HP */
+@media (max-width:640px){
+  .js-filter select,.js-cari{flex:1 1 100%;max-width:none;width:100%}
+  .js-detail .card-head{flex-wrap:wrap;gap:10px}
+  .js-detail .card-head h3{font-size:15px}
+  .js-tbl th.js-nm,.js-tbl td.js-nm{min-width:112px;max-width:118px}
+  .js-tbl td.js-nm button{padding:5px 8px}
+  .js-tbl thead th{min-width:60px}
+  .js-cell{font-size:11px}
+  .sub-tabs{margin-top:0}
+  .sub-tab{padding:9px 11px 10px}
+  .tren-isi{padding:4px 12px 14px}
+  .tc-plot{margin-left:24px}
+  .gr-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sp-row,.lh-day{padding-left:14px;padding-right:14px}
+  .sp-act{justify-content:stretch}.sp-act .btn{flex:1}
+}

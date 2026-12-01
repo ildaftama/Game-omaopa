@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=10">
+<link rel="stylesheet" href="hrd-layout.css?v=11">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -108,6 +108,7 @@
     return '<'+tag+' class="kpi'+(o.tone?' '+o.tone:'')+'"'+(o.go?' type="button" data-go="'+esc(o.go)+'"':'')+'><span class="k-label">'+esc(o.label)+'</span><span class="k-value">'+o.value+'</span><span class="k-note">'+esc(o.note||'')+'</span>'+(o.go?'<span class="go">→</span>':'')+'</'+tag+'>'; }
   function toast(msg,bad){ var t=document.getElementById('toast'); t.textContent=msg; t.className='hris-toast'+(bad?' bad':''); t.hidden=false; clearTimeout(t._tm); t._tm=setTimeout(function(){ t.hidden=true; }, 3000); }
   // info panjang diringkas: satu kalimat, sisanya dibuka lewat "Selengkapnya"
+  function tengahkanTab(nav, el){ if(!nav||!el) return; requestAnimationFrame(function(){ if(nav.scrollWidth>nav.clientWidth+4) nav.scrollLeft=el.offsetLeft-(nav.clientWidth-el.offsetWidth)/2; }); }
   function infoRingkas(ringkas, rinci){ return '<details class="info-ringkas"><summary>'+ringkas+'<span>Selengkapnya</span></summary><div>'+rinci+'</div></details>'; }
   function errMsg(e,fb){ return (e&&e.message)||fb||'Terjadi kesalahan. Coba lagi.'; }
 
@@ -268,6 +269,7 @@
     main.innerHTML='<div class="page-head"><div><span class="eyebrow">Oma Opa Cakery · HRD</span><h1>'+esc(t.title)+'</h1><p>'+esc(t.desc)+'</p></div><div class="page-actions" id="pageActions"></div></div>'
       +'<nav class="hris-tabs" role="tablist">'+TAMPIL.map(function(x){ return '<button class="hris-tab'+(x.id===t.id?' active':'')+'" role="tab" aria-selected="'+(x.id===t.id)+'" data-tab="'+x.id+'">'+ico(TAB_ICO[x.id]||'file','ico tab-ico')+'<span class="tab-lbl">'+esc(x.label)+'</span><span class="count" id="cnt-'+x.id+'">'+(state.counts[x.id]||'')+'</span></button>'; }).join('')+'</nav>'
       +'<div id="tabBody"></div>';
+    tengahkanTab(main.querySelector('.hris-tabs'), main.querySelector('.hris-tab.active'));
     main.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick=function(){ goTab(b.getAttribute('data-tab')); }; });
     var body=document.getElementById('tabBody'), act=document.getElementById('pageActions');
     if(t.id==='ringkasan') renderRingkasan(body,act);
@@ -985,7 +987,7 @@
     var URUT=['Outlet & BD','Pabrik'], kunciOpsi=Object.keys(opsi).sort(function(a,b){ var ta=a.split(' › ')[0], tb=b.split(' › ')[0], ia=URUT.indexOf(ta), ib=URUT.indexOf(tb);
       return (ia<0?9:ia)-(ib<0?9:ib) || ta.localeCompare(tb) || (a.indexOf(' › ')<0?-1:b.indexOf(' › ')<0?1:0) || a.localeCompare(b); });
     if(state.jsKel && !opsi[state.jsKel]) state.jsKel='';
-    body.innerHTML='<div class="kpis" id="jsK"></div>'+(D.peralihan&&belumWeb?'<div class="alert info js-trans" style="display:block"><b>Absen web masih masa peralihan.</b> '+belumWeb+' dari '+aktif.length+' karyawan belum pernah absen di web. Hari sebelum seseorang mulai absen di web ditandai <i>belum pakai absen web</i>, tidak dihitung alpha.</div>':'')
+    body.innerHTML='<div class="kpis" id="jsK"></div>'+(D.peralihan&&belumWeb?infoRingkas('<b>Masa peralihan absen web:</b> '+belumWeb+' dari '+aktif.length+' karyawan belum pernah absen di web.', 'Hari sebelum seseorang mulai absen di web ditandai <i>belum pakai absen web</i> dan tidak dihitung alpha.'):'')
       +'<div class="card js-filter"><select id="jsKel" aria-label="Kelompok"><option value="">Semua divisi ('+aktif.length+')</option>'+kunciOpsi.map(function(v){ var sub=v.indexOf(' › ')>=0; return '<option value="'+esc(v)+'"'+(v===state.jsKel?' selected':'')+'>'+(sub?'   '+esc(v.split(' › ').slice(1).join(' › ')):esc(v))+' ('+opsi[v]+')</option>'; }).join('')+'</select>'
       +'<label class="js-cari">'+ico('search')+'<input id="jsQ" type="search" name="js-cari-nama" placeholder="Cari nama…" value="'+esc(state.jsCari||'')+'" autocomplete="off" readonly data-lpignore="true"></label>'
       +'<div class="js-legend"><span class="s-hadir">✓ hadir</span><span class="s-telat">⏰ telat</span><span class="s-alpha">✗ alpha</span><span class="s-cuti">cuti/izin/sakit</span><span class="s-libur">libur</span><span class="s-kec">dikecualikan</span></div></div>'
@@ -1071,6 +1073,7 @@
     var m=state.absMode||'harian';
     body.innerHTML='<nav class="sub-tabs" role="tablist" aria-label="Bagian absensi">'+ABS_SUB.map(function(x){ return '<button type="button" role="tab" aria-selected="'+(m===x[0])+'" class="sub-tab'+(m===x[0]?' active':'')+'" data-am="'+x[0]+'">'+ico(x[2])+'<span>'+x[1]+'</span></button>'; }).join('')+'</nav><div id="absBody"></div>';
     body.querySelectorAll('[data-am]').forEach(function(b){ b.onclick=function(){ var v=b.getAttribute('data-am'); if(state.absMode===v||(!state.absMode&&v==='harian')) return; state.absMode=v; renderAbsensi(body,act); }; });
+    tengahkanTab(body.querySelector('.sub-tabs'), body.querySelector('.sub-tab.active'));
     act.innerHTML=''; var b2=document.getElementById('absBody');
     if(m==='jadwal') return renderJadwalSemua(b2,act);
     if(m==='log') return renderLogHarian(b2,act);
