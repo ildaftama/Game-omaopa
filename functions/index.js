@@ -1585,19 +1585,29 @@ exports.absenWajah = onCall(async (req) => {
   const kw = kwS.data(), hr = hrS.exists ? hrS.data() : {};
   if (kw.approvalStatus !== 'approved' || kw.active === false) throw new HttpsError('permission-denied', 'Akun karyawan belum aktif.');
 
-  // 0. data diri wajib lengkap sebelum bisa absen (pemilik 30 Nov)
+  // absen hari ini milik sendiri: dibaca SEKALI lalu dipakai semua pemeriksaan di bawah (hemat baca)
+  const hariIniJkt = tanggalJkt(new Date());
+  const absenHariIni = (await db.collection('attendance').where('karyawanUid', '==', uid).get()).docs.map((x) => x.data())
+    .filter((v) => v.createdAt && tanggalJkt(v.createdAt.toDate()) === hariIniJkt && !(v.mode === 'backup' && v.backupStatus === 'ditolak'))
+    .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
+  const sudahMasuk = absenHariIni.some((v) => v.type === 'masuk');
+
+  // 0c. tidak boleh absen ganda (owner 1 Des 2026): masuk & pulang masing-masing sekali per hari — dicek sebelum foto diproses.
+  //     Absen yang sudah berhasil (termasuk pulang sebelum jadwal setelah diperingatkan) tetap terhitung.
+  { const sama = absenHariIni.filter((v) => v.type === type);
+    if (sama.length) { const j = jamJkt(sama[0].createdAt.toDate());
+      throw new HttpsError('already-exists', type === 'masuk' ? 'Kamu sudah absen masuk hari ini pukul ' + j + '. Absen masuk hanya bisa sekali sehari.' : 'Kamu sudah absen pulang hari ini pukul ' + j + '. Absen pulang hanya bisa sekali sehari.'); } }
+
+  // 0. data diri wajib lengkap sebelum bisa absen (pemilik 30 Nov); pulang tetap boleh bila hari ini sudah masuk
   let kurang = dataDiriKurang(hr, kw, await aturanDataDiriWajib());
-  if (kurang.length && type === 'keluar') { const hariIni = tanggalJkt(new Date()), as = await db.collection('attendance').where('karyawanUid', '==', uid).get();
-    if (as.docs.some((x) => x.get('type') === 'masuk' && x.get('createdAt') && tanggalJkt(x.get('createdAt').toDate()) === hariIni)) kurang = []; }
+  if (kurang.length && type === 'keluar' && sudahMasuk) kurang = [];
   if (kurang.length) throw new HttpsError('failed-precondition', 'Lengkapi data diri dulu di tab Profil (' + kurang.join(', ') + '), lalu absen lagi.');
 
   // 0b. wajah wajib sudah DIVERIFIKASI HRD (owner 1 Des 2026): belum daftar, menunggu, atau ditolak → tidak bisa absen.
   //     Absen keluar tetap boleh bila hari ini sudah absen masuk, supaya shift yang terlanjur dimulai bisa ditutup.
   const wjAwal = wjS.exists ? wjS.data() : null;
   if (!wjAwal || wjAwal.status !== 'disetujui') {
-    let bolehKeluar = false;
-    if (type === 'keluar') { const hariIni = tanggalJkt(new Date()), as = await db.collection('attendance').where('karyawanUid', '==', uid).get();
-      bolehKeluar = as.docs.some((x) => x.get('type') === 'masuk' && x.get('createdAt') && tanggalJkt(x.get('createdAt').toDate()) === hariIni); }
+    const bolehKeluar = type === 'keluar' && sudahMasuk;
     if (!bolehKeluar) throw new HttpsError('failed-precondition', !wjAwal ? 'Wajahmu belum terdaftar. Daftarkan wajah dulu di Beranda (tombol Daftar wajah); absen bisa dipakai setelah HRD memverifikasinya.'
       : wjAwal.status === 'ditolak' ? 'Pendaftaran wajahmu ditolak HRD. Daftar ulang wajah di Beranda, lalu tunggu verifikasi HRD.' : 'Wajahmu sedang diperiksa HRD. Absen bisa dipakai setelah HRD memverifikasinya.');
   }
@@ -1615,16 +1625,6 @@ exports.absenWajah = onCall(async (req) => {
     if (wajah.status === 'tidak_cocok' && !d.kirimUntukDicek) {
       return { ok: false, alasan: 'wajah_tidak_cocok', skor: wajah.skor };
     }
-  }
-
-  // 0c. tidak boleh absen ganda (owner 1 Des 2026): masuk & pulang masing-masing sekali per hari.
-  //     Absen yang sudah berhasil (termasuk pulang sebelum jadwal setelah diperingatkan) tetap terhitung.
-  {
-    const hariIni = tanggalJkt(new Date()), as = await db.collection('attendance').where('karyawanUid', '==', uid).get();
-    const sama = as.docs.map((x) => x.data()).filter((v) => v.type === type && v.createdAt && tanggalJkt(v.createdAt.toDate()) === hariIni && !(v.mode === 'backup' && v.backupStatus === 'ditolak'))
-      .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
-    if (sama.length) { const j = jamJkt(sama[0].createdAt.toDate());
-      throw new HttpsError('already-exists', type === 'masuk' ? 'Kamu sudah absen masuk hari ini pukul ' + j + '. Absen masuk hanya bisa sekali sehari.' : 'Kamu sudah absen pulang hari ini pukul ' + j + '. Absen pulang hanya bisa sekali sehari.'); }
   }
 
   // b. lokasi

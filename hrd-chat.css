@@ -111,7 +111,7 @@
 .hc-pdaftar>small{display:block;font-size:11px;font-weight:700;color:#8a6a2a;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
 .hc-prow2{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f3ead6}
 .hc-prow2 b{display:block;font-size:12.5px}.hc-prow2 span{font-size:11px;color:#8a7a5a}
-.hc-prow2 button{border:0;background:none;color:#b3402f;font:600 12px var(--font,inherit);cursor:pointer}
+.hc-prow2 button{border:0;background:none;color:#b3402f;font-family:var(--font,inherit);font-size:12px;font-weight:600;cursor:pointer}
 
 /* ---- tautan tab/bagian di pengumuman System ---- */
 .hc-taglbl{display:block;margin:8px 0 4px;font-size:12px;font-weight:600;color:var(--ink-2,#334)}
