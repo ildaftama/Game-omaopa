@@ -91,3 +91,8 @@
 .fpf-bk button{margin-left:auto}
 .fpf-det{margin-top:8px}.fpf-det summary{cursor:pointer;font-weight:600;color:#4b5b6a;font-size:13px}
 .fpb-acts{display:flex;gap:6px;justify-content:flex-end}
+
+.fa-name{min-width:140px;flex:1 1 150px;padding:7px 9px;border:1px solid #cfd8e0;border-radius:8px;font:inherit;font-size:13px;background:#fff;width:auto;display:inline-block}
+.fa-chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:8px 0 12px}
+.fa-chars label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#6d7d8d}
+.fa-chars input{padding:7px 9px;border:1px solid #cfd8e0;border-radius:8px;font:inherit;font-size:13px;color:#172b42;background:#fff}
