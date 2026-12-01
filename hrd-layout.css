@@ -360,3 +360,5 @@
   .gj-body{padding:4px 12px 14px}
   .gj-global{padding:12px}
 }
+.gj-kalimat .gj-num{display:inline-block;min-height:0;width:52px;height:32px;padding:0 6px}
+.gj-kalimat{flex:0 1 auto}
