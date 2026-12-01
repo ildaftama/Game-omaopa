@@ -470,3 +470,32 @@ td.jt-pm.pm-bad{background:#fdf1ef!important}
 .seg-pilih{display:flex;gap:6px}
 .seg-pilih button{flex:1;height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;font:600 13.5px var(--font);color:var(--ink-2);cursor:pointer}
 .seg-pilih button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+
+/* ---- Jadwal tim: rentang Minggu / 1 bulan / Periode 21–20 / Custom ---- */
+.jt-rentang{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line-2);background:#fbfcfe}
+.jt-seg{max-width:480px;flex:1 1 360px}
+.jt-seg button{height:36px;font-size:13px}
+.jt-custom{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.jt-custom label{display:flex;flex-direction:column;gap:3px;margin:0;font-size:11px;font-weight:600;color:var(--sub)}
+.jt-custom input{min-height:36px;height:36px;width:auto;font-size:13px;padding:0 10px}
+.jt-custom i{font-style:normal;color:var(--sub-2);padding-bottom:9px}
+.jt-custom small{flex-basis:100%;color:var(--bad);font-size:12px}
+.jt-custom small:empty{display:none}
+.jt-nav b small{display:block;font-family:var(--font);font-size:11px;font-weight:500;color:var(--sub-2);margin-top:1px}
+.jt-lebar th.jt-min span,.jt-lebar th.jt-min b{color:#b4473a}
+.jt-lebar th.jt-bln,.jt-lebar td.jt-bln{border-left:2px solid #cfd7e2}
+.jt-lebar th span{font-size:9.5px;letter-spacing:.2px}
+.jt-lebar th.jt-today b{width:24px;height:24px;line-height:24px;font-size:12px}
+.jt-lebar .jt-cell{min-width:38px}
+.jt-lebar .jt-cell .jt-cuti{font-size:9.5px}
+.jt-lebar .jt-dot{top:2px;right:2px;width:5px;height:5px}
+.jt-lebar .jt-abs{font-size:9px}
+.pm-lebar .pm-days{display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}
+.pm-lebar .pm-day{flex:0 0 64px}
+@media (max-width:640px){
+  .jt-rentang{padding:10px 12px}
+  .jt-seg{flex-basis:100%;max-width:none}
+  .jt-seg button{font-size:12px;padding:0 4px}
+  .jt-custom{width:100%}.jt-custom label{flex:1}.jt-custom input{width:100%}
+  .jt-custom .btn{width:100%}
+}
