@@ -1815,7 +1815,7 @@ exports.hitungPayroll = onCall({ timeoutSeconds: 300, memory: '1GiB' }, async (r
     }
   }
   // 3) draft lama yang tidak dihitung lagi dihapus
-  for (const id of Object.keys(lamaDoc)) { if (ditulis.has(id) || lamaDoc[id].status === 'final') continue; batch.delete(db.doc('payroll/' + id)); dibersihkan++; if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } }
+  for (const id of Object.keys(lamaDoc)) { if (ditulis.has(id) || lamaDoc[id].status === 'final' || lamaDoc[id].ringkasan) continue;   /* slip ringkasan manajemen (Salary Summary) tidak disentuh */ batch.delete(db.doc('payroll/' + id)); dibersihkan++; if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } }
   if (nb) await batch.commit();
   await db.doc('payrollRingkas/' + periode).set({ tanpaKehadiran: tanpaKh, dihitung: n, pada: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
   return { ok: true, periode, dari: R.dari, sampai: R.sampai, n, lewat, tanpaKehadiran: tanpaKh, dibersihkan, perGrup: T };
@@ -1824,23 +1824,25 @@ exports.hitungPayroll = onCall({ timeoutSeconds: 300, memory: '1GiB' }, async (r
 const AREA_NAMA = { 1: 'Jogja', 2: 'Solo', 3: 'Semarang' };
 function kelompokSlip(v, k, h) {
   const inf = v.info || {}, lvl = h.strukturalLevel || k.strukturalLevel || '', nm = String(k.namaLengkap || inf.nama || v.namaArsip || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  const manajemen = ['spv', 'manajer', 'gm'].includes(lvl) || !!SPV_AREA[nm] || /supervisor|manager|manajer/i.test(inf.level || '') || /management/i.test(inf.jabatan || '');
+  const manajemen = v.grup === 'manajemen' || ['spv', 'manajer', 'gm'].includes(lvl) || !!SPV_AREA[nm] || /supervisor|manager|manajer/i.test(inf.level || '') || /management/i.test(inf.jabatan || '');
   const grup = v.grup || 'office', tempat = grup === 'outlet' ? (inf.penempatan || k.outlet || '') : (k.outlet || '');
   const am = String(inf.jabatan || '').match(/cashier\s+([a-z]+)/i), area = am ? am[1].charAt(0).toUpperCase() + am[1].slice(1).toLowerCase() : (AREA_NAMA[areaOutlet(tempat)] || (SPV_AREA[nm] ? AREA_NAMA[SPV_AREA[nm]] : ''));
-  const divisi = h.subDivisi || k.subDivisi || h.divisi || k.divisi || inf.jabatan || '';
+  const divisi = h.subDivisi || k.subDivisi || h.divisi || k.divisi || (v.grup === 'manajemen' ? inf.divisi : '') || inf.jabatan || '';
   return { kelompok: manajemen ? 'manajemen' : grup, area: grup === 'outlet' || manajemen ? area : '', tempat: grup === 'outlet' ? tempat : '', divisiS: divisi };
 }
 exports.payrollDaftar = onCall(async (req) => {
   await pastikanPayroll(req); const d = req.data || {}, A = await aturanPayroll();
   const periode = /^\d{4}-\d{2}$/.test(d.periode || '') ? d.periode : tanggalJkt(new Date()).slice(0, 7);
-  const [snapP, snapK, snapH, rk] = await Promise.all([db.collection('payroll').where('periode', '==', periode).get(), db.collection('karyawan').get(), db.collection('karyawanHR').select('divisi', 'subDivisi', 'strukturalLevel').get(), db.doc('payrollRingkas/' + periode).get()]);
+  const [snapP, snapK, snapH, rk, ss] = await Promise.all([db.collection('payroll').where('periode', '==', periode).get(), db.collection('karyawan').get(), db.collection('karyawanHR').select('divisi', 'subDivisi', 'strukturalLevel').get(), db.doc('payrollRingkas/' + periode).get(), db.doc('salarySummary/' + periode).get()]);
   const kw = {}; snapK.forEach((x) => { kw[x.id] = x.data(); }); const hr = {}; snapH.forEach((x) => { hr[x.id] = x.data(); });
   const slip = snapP.docs.map((x) => { const v = x.data(), k = kw[v.karyawanUid] || {}, h = hr[v.karyawanUid] || {}, inf = v.info || {};
     return Object.assign({ id: x.id, nama: k.namaLengkap || v.namaArsip || inf.nama || '(tidak ditemukan)', outlet: k.outlet || (v.grup === 'outlet' ? inf.penempatan || '' : ''), divisi: h.divisi || k.divisi || '', subDivisi: h.subDivisi || k.subDivisi || inf.jabatan || '' },
       v, kelompokSlip(v, k, h), { createdAt: null, updatedAt: null, finalizedAt: null }); });
   slip.sort((a, b) => a.nama.localeCompare(b.nama));
   const grup = {}; GRUP_PAYROLL.forEach((g) => { grup[g] = { id: g, nama: A.grup[g].nama, pt: A.grup[g].pt, satuan: A.grup[g].satuan, komponen: A.grup[g].komponen }; });
-  return { periode, rentang: rentangPayroll(periode, A.periode.tanggalMulai), slip, grup, tanpaKehadiran: (rk.data() || {}).tanpaKehadiran || 0, sumber: A.sumber, folder: A.folder, periodeGaji: A.periodeGaji || '' };
+  grup.manajemen = { id: 'manajemen', nama: 'Manajemen', pt: 'Salary Summary', satuan: 'bulan', komponen: [] };
+  const sv = ss.exists ? ss.data() : null, pencocokan = sv ? { berkas: sv.berkas || '', oleh: sv.oleh || '', diimpor: sv.diimpor ? sv.diimpor.toMillis() : 0, ringkas: sv.ringkas || {}, cocok: sv.cocok || {} } : null;
+  return { periode, rentang: rentangPayroll(periode, A.periode.tanggalMulai), slip, grup, tanpaKehadiran: (rk.data() || {}).tanpaKehadiran || 0, sumber: A.sumber, folder: A.folder, periodeGaji: A.periodeGaji || '', pencocokan };
 });
 // rekap setahun untuk grafik sebaran & tren: satu baris ringkas per slip
 exports.payrollRekap = onCall({ memory: '512MiB' }, async (req) => {
@@ -2033,4 +2035,62 @@ exports.izinHRD = onCall(async (req) => {
   const peta = {}; sBulan.forEach((x) => { peta[x.id] = ringkasIzin(x.data(), x.id); }); sPending.forEach((x) => { peta[x.id] = ringkasIzin(x.data(), x.id); });
   const items = Object.keys(peta).map((k) => peta[k]).sort((a, b) => b.ts - a.ts);
   return { bulan, items, aturan: await aturanIzinList() };
+});
+
+// ================================================================ SALARY SUMMARY (ringkasan gaji bulanan semua karyawan, termasuk manajemen)
+// File .xlsx dibaca di browser HRD (kolom rekening dibuang di sana); server menyimpan angka per orang, membuat slip ringkasan
+// untuk manajemen yang tidak ada di file payroll, dan mencocokkan tiap orang dengan slip payroll web.
+const SS_ANGKA = ['awal', 'pengajuan', 'akhir', 'kasbon', 'susulan', 'bpjs', 'bpjsPerusahaan', 'minus', 'potongan', 'investasi', 'transfer'];
+function rapikanOrangSS(x) {
+  const t = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+  const o = { nama: t(x.nama, 80), sheet: t(x.sheet, 40), bagian: t(x.bagian, 60), divisi: t(x.divisi, 60), team: t(x.team, 60) };
+  SS_ANGKA.forEach((k) => { const v = Math.round(Number(x[k])); o[k] = isFinite(v) ? Math.max(-1e10, Math.min(1e10, v)) : 0; });
+  return o.nama && !/^(jumlah|total|nama)$/i.test(o.nama) ? o : null;
+}
+exports.imporSalarySummary = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
+  const uidHRD = await pastikanPayroll(req), d = req.data || {}, A = await aturanPayroll();
+  const periode = /^\d{4}-\d{2}$/.test(d.periode || '') ? d.periode : null; if (!periode) throw new HttpsError('invalid-argument', 'Periode file tidak dikenali.');
+  const orang = (Array.isArray(d.orang) ? d.orang : []).slice(0, 600).map(rapikanOrangSS).filter(Boolean);
+  if (!orang.length) throw new HttpsError('invalid-argument', 'Tidak ada data karyawan yang terbaca di file.');
+  const ringkas = {}; Object.keys(d.ringkas || {}).slice(0, 30).forEach((k) => { const v = Math.round(Number(d.ringkas[k])); if (isFinite(v)) ringkas[String(k).slice(0, 40)] = v; });
+  const [snapK, snapP] = await Promise.all([db.collection('karyawan').get(), db.collection('payroll').where('periode', '==', periode).get()]);
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, ''), byNama = {};
+  snapK.forEach((x) => { const v = x.data(); if (v.isDummy || v.approvalStatus === 'rejected') return; const k = norm(v.namaLengkap); if (k) (byNama[k] = byNama[k] || []).push(x.id); });
+  const slipWeb = {}, namaSlip = {};   // uid → slip payroll (bukan ringkasan) periode ini
+  snapP.forEach((x) => { const v = x.data(); if (v.ringkasan) return; (slipWeb[v.karyawanUid] = slipWeb[v.karyawanUid] || []).push(v); if (v.namaArsip) namaSlip[norm(v.namaArsip)] = v.karyawanUid; });
+  const cariUid = (nama) => { const k = norm(nama), l = byNama[k] || []; if (l.length === 1) return l[0]; if (namaSlip[k]) return namaSlip[k];
+    const awal = Object.keys(byNama).filter((n) => n.length >= 8 && (n.startsWith(k) || k.startsWith(n))); return awal.length === 1 && byNama[awal[0]].length === 1 ? byNama[awal[0]][0] : null; };
+  const R = rentangPayroll(periode, A.periode.tanggalMulai), now = admin.firestore.FieldValue.serverTimestamp(), batch = db.batch();
+  // 1) slip ringkasan untuk manajemen yang tidak dibayar lewat file payroll
+  const lamaMan = new Set(); snapP.forEach((x) => { if (x.get('ringkasan')) lamaMan.add(x.id); });
+  const dibuat = new Set(); let nMan = 0;
+  for (const o of orang.filter((x) => /^management$/i.test(x.sheet))) {
+    const uid = cariUid(o.nama), key = uid || ('arsip_' + norm(o.nama).slice(0, 40)); if (uid && slipWeb[uid]) continue;   // SPV dsb. sudah ada di file payroll
+    const id = key + '_' + periode + '_manajemen', gaji = o.akhir || o.pengajuan || o.awal; if (!gaji && !o.transfer) continue;
+    const rincian = [{ id: 'gaji_ringkasan', nama: 'Gaji', jenis: 'pendapatan', nilai: gaji, ket: 'Gaji akhir di Salary Summary' }];
+    [['bpjsPerusahaan', 'BPJS (perusahaan)'], ['bpjs', 'BPJS Karyawan'], ['potongan', 'Potongan'], ['minus', 'Minus pabrik / outlet']].forEach(([k, nm]) => { if (o[k]) rincian.push({ id: 'ss_' + k, nama: nm, jenis: 'potongan', nilai: o[k], ket: '' }); });
+    let pot = rincian.filter((r) => r.jenis === 'potongan').reduce((s, r) => s + r.nilai, 0);
+    if (o.transfer && Math.abs(gaji - pot - o.transfer) > 2) { const sel = gaji - pot - o.transfer; rincian.push({ id: 'ss_selisih', nama: sel > 0 ? 'Penyesuaian transfer' : 'Tambahan transfer', jenis: sel > 0 ? 'potongan' : 'pendapatan', nilai: Math.abs(sel), ket: 'disamakan dengan kolom Transfer' }); }
+    const kotor = rincian.filter((r) => r.jenis === 'pendapatan').reduce((s, r) => s + r.nilai, 0); pot = rincian.filter((r) => r.jenis === 'potongan').reduce((s, r) => s + r.nilai, 0);
+    const h = { rincian, kotor, potongan: pot, bersih: kotor - pot };
+    batch.set(db.doc('payroll/' + id), Object.assign({ karyawanUid: key, periode, grup: 'manajemen', grupNama: 'Manajemen', ringkasan: true, sumber: 'salarySummary', dari: R.dari, sampai: R.sampai, status: 'draft', versi: 2,
+      rincian, totalKotor: kotor, totalPotongan: pot, kehadiran: {}, hariKerja: 0, hariHadir: 0, hariAlpha: 0, lemburMenit: 0, catatan: '', ubah: {}, tambahan: false, arsip: !uid,
+      info: { nama: o.nama, jabatan: o.team, divisi: o.divisi, level: /low/i.test(o.team) ? 'Supervisor' : 'Manager' }, namaArsip: uid ? '' : o.nama, createdAt: now, updatedAt: now }, kompatSlip(h)));
+    dibuat.add(id); nMan++;
+  }
+  lamaMan.forEach((id) => { if (!dibuat.has(id)) { const v = snapP.docs.find((x) => x.id === id).data(); if (v.status !== 'final') batch.delete(db.doc('payroll/' + id)); } });
+  // 2) pencocokan per orang: kolom Gaji Awal Salary Summary vs gaji bersih slip payroll web
+  const perUid = {}, hanyaSummary = [], beda = []; let sama = 0, nCek = 0, totSS = 0, totWeb = 0;
+  orang.forEach((o) => { if (/^management$/i.test(o.sheet)) { const uid = cariUid(o.nama); if (!uid || !slipWeb[uid]) return; }   // manajemen tanpa slip payroll = slip ringkasan di atas
+    const uid = cariUid(o.nama); if (!uid || !slipWeb[uid]) { hanyaSummary.push({ nama: o.nama, sheet: o.sheet, bagian: o.bagian, awal: o.awal }); return; }
+    const p = perUid[uid] = perUid[uid] || { nama: o.nama, sheet: [], awal: 0, akhir: 0, transfer: 0 }; p.sheet.push(o.bagian || o.sheet); p.awal += o.awal; p.akhir += o.akhir; p.transfer += o.transfer; });
+  Object.keys(perUid).forEach((uid) => { const p = perUid[uid], web = slipWeb[uid].reduce((s, v) => s + (Number(v.totalGaji) || 0), 0); nCek++; totSS += p.awal; totWeb += web;
+    if (Math.abs(p.awal - web) <= 2) sama++; else beda.push({ nama: p.nama, sheet: p.sheet.join(' + '), summary: p.awal, akhir: p.akhir, transfer: p.transfer, web, selisih: p.awal - web, grup: slipWeb[uid].map((v) => v.grup).join(' + ') }); });
+  const kw = {}; snapK.forEach((x) => { kw[x.id] = x.data(); });
+  const hanyaWeb = Object.keys(slipWeb).filter((uid) => !perUid[uid]).map((uid) => ({ nama: (kw[uid] || {}).namaLengkap || slipWeb[uid][0].namaArsip || (slipWeb[uid][0].info || {}).nama || uid, grup: slipWeb[uid].map((v) => v.grup).join(' + '), web: slipWeb[uid].reduce((s, v) => s + (Number(v.totalGaji) || 0), 0) }));
+  beda.sort((a, b) => Math.abs(b.selisih) - Math.abs(a.selisih));
+  const cocok = { nCek, sama, beda, hanyaSummary, hanyaWeb, manajemenDibuat: nMan, totalSummary: totSS, totalWeb: totWeb };
+  batch.set(db.doc('salarySummary/' + periode), { periode, berkas: String(d.berkas || '').slice(0, 120), ringkas, orang, cocok, diimpor: now, oleh: await namaPengguna(uidHRD) });
+  await batch.commit(); await denyut('payroll');
+  return { ok: true, periode, manajemen: nMan, cocok: { nCek, sama, beda: beda.length, hanyaSummary: hanyaSummary.length, hanyaWeb: hanyaWeb.length } };
 });

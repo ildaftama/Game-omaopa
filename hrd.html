@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=39">
+<link rel="stylesheet" href="hrd-layout.css?v=40">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=57"></script>
+<script type="module" src="core-hrd.js?v=58"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=4"></script>
@@ -1884,7 +1884,73 @@
   // ---------------------------------------------------------------- Payroll (v3): 3 grup (Office, Outlet, Pabrik), komponen bisa diatur, migrasi dari sheet payroll
   var pyCache=[];
   var PY_GRUP=[['office','Office','file'],['outlet','Outlet','home'],['pabrik','Pabrik','flask']];
-  function pyNamaGrup(g){ return (PY_GRUP.filter(function(x){ return x[0]===g; })[0]||['','Office'])[1]; }
+  var PY_SLIP=PY_GRUP.concat([['manajemen','Manajemen','users']]);   // kartu slip: + manajemen dari Salary Summary
+  function pyNamaGrup(g){ return (PY_SLIP.filter(function(x){ return x[0]===g; })[0]||['','Office'])[1]; }
+  // ---------- Salary Summary: ringkasan gaji semua karyawan (termasuk manajemen) ----------
+  // File .xlsx dibaca di browser. Kolom No Rekening & Atas Nama tidak dibaca sama sekali; yang dikirim hanya nama, divisi, dan angka gaji.
+  var BULAN_SS={ januari:1, februari:2, maret:3, april:4, mei:5, juni:6, juli:7, agustus:8, september:9, oktober:10, november:11, desember:12 };
+  function periodeDariNamaSS(n){ var m=String(n).toLowerCase().match(/(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\D{0,3}(\d{4})/); return m?m[2]+'-'+String(BULAN_SS[m[1]]).padStart(2,'0'):''; }
+  function angkaSS(v){ if(typeof v==='number') return v; var t=String(v==null?'':v).replace(/[^\d,.-]/g,''); if(!t||t==='-') return 0;
+    if(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t=t.replace(/\./g,'').replace(',','.'); else t=t.replace(/,/g,''); var n=Number(t); return isFinite(n)?n:0; }
+  var KOLOM_SS={ 'nama':'nama', 'division':'divisi', 'team':'team', 'gaji awal':'awal', 'gaji pengajuan':'pengajuan', 'gaji akhir':'akhir', 'kasbon':'kasbon', 'susulan':'susulan', 'bpjs':'bpjs', 'bpjs karyawan':'bpjs', 'bpjs perusahaan':'bpjsPerusahaan',
+    'minus pabrik':'minus', 'minus outlet':'minus', 'minus pabrik/outlet':'minus', 'potongan':'potongan', 'investasi':'investasi', 'transfer':'transfer' };
+  function bacaSalarySummary(wb, XLSX){ var orang=[], ringkas={};
+    wb.SheetNames.forEach(function(sn){ var rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{ header:1, raw:true, defval:null, blankrows:true });
+      if(/^summary$/i.test(sn.trim())){ for(var i=0;i<rows.length-1;i++){ var r=rows[i]||[], ix=r.findIndex(function(c){ return /^gaji management$/i.test(String(c||'').trim()); });
+          if(ix>=0){ r.forEach(function(c,j){ var k=String(c||'').trim(); if(k && j>=ix && isNaN(Number(k))) ringkas[k]=angkaSS((rows[i+1]||[])[j]); }); break; } } return; }
+      if(/rekap|tambahan|^sheet\s*\d/i.test(sn)) return;
+      var peta=null, bagian='';
+      rows.forEach(function(r){ r=r||[]; var sel=r.map(function(c){ return String(c==null?'':c).replace(/\s+/g,' ').trim(); });
+        if(sel.some(function(c){ return /^nama$/i.test(c); }) && sel.some(function(c){ return /^gaji /i.test(c); })){ peta={}; sel.forEach(function(c,j){ var k=KOLOM_SS[c.toLowerCase()]; if(k && !(k in peta)) peta[k]=j; }); return; }
+        var isi=sel.filter(Boolean); if(isi.length===1 && /[a-z]/i.test(isi[0]) && !/^(jumlah|total)/i.test(isi[0])){ bagian=isi[0]; return; }   // judul bagian, mis. "CASHIER UMY"
+        if(!peta || peta.nama==null) return; var nm=sel[peta.nama]||''; if(!nm || !/[a-z]/i.test(nm) || /^(jumlah|total|nama)$/i.test(nm)) return;
+        var o={ nama:nm, sheet:sn.trim(), bagian:bagian, divisi:peta.divisi!=null?sel[peta.divisi]:'', team:peta.team!=null?sel[peta.team]:'' };
+        ['awal','pengajuan','akhir','kasbon','susulan','bpjs','bpjsPerusahaan','minus','potongan','investasi','transfer'].forEach(function(k){ o[k]=peta[k]!=null?Math.round(angkaSS(r[peta[k]])):0; });
+        if(o.awal||o.akhir||o.pengajuan||o.transfer) orang.push(o); }); });
+    return { orang:orang, ringkas:ringkas }; }
+  function bukaImporSalarySummary(onDone){
+    var d=openDialog({ title:'Unggah Salary Summary', sub:'File .xlsx ringkasan gaji bulanan · bisa beberapa bulan sekaligus', wide:true,
+      body:'<p class="py-imp-p">Dipakai untuk <b>menambahkan gaji manajemen</b> (manajer ke atas yang tidak ada di file payroll) dan <b>mencocokkan</b> gaji tiap orang dengan slip payroll web.</p>'
+        +'<ul class="py-imp-l"><li>Periode dibaca dari nama file, mis. <i>11. Salary Summary November 2026.xlsx</i> → November 2026.</li><li>Kolom <b>No Rekening</b> dan <b>Atas Nama</b> tidak dibaca dan tidak dikirim.</li><li>File tidak diubah. Mengunggah ulang bulan yang sama menggantikan hasil sebelumnya.</li></ul>'
+        +'<label class="ss-drop"><input type="file" id="ssFile" multiple accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">'+ico('down')+'<b>Pilih file Salary Summary</b><small>atau seret ke sini</small></label>'
+        +'<div id="ssList"></div><div id="ssHasil"></div>',
+      foot:'<button class="btn quiet" data-batal>Batal</button><button class="btn primary" data-ok disabled>Impor</button>' });
+    var siap=[]; d.q('[data-batal]').onclick=d.close;
+    d.q('#ssFile').onchange=async function(){ var fs=[].slice.call(this.files||[]), el=d.q('#ssList'); siap=[]; d.q('[data-ok]').disabled=true; if(!fs.length) return;
+      el.innerHTML='<p class="hint">Membaca '+fs.length+' file…</p>';
+      try{ var XLSX=await import(XLSX_URL); }catch(e){ el.innerHTML='<div class="alert bad" style="display:block">Pembaca Excel gagal dimuat. Periksa koneksi lalu coba lagi.</div>'; return; }
+      for(var i=0;i<fs.length;i++){ var f=fs[i], per=periodeDariNamaSS(f.name), it={ berkas:f.name, periode:per };
+        try{ var wb=XLSX.read(await f.arrayBuffer(),{ type:'array' }), h=bacaSalarySummary(wb, XLSX); it.orang=h.orang; it.ringkas=h.ringkas; it.nMan=h.orang.filter(function(o){ return /^management$/i.test(o.sheet); }).length; if(!per) it.error='Bulan tidak terbaca dari nama file.'; else if(!h.orang.length) it.error='Tidak ada data gaji yang terbaca.'; }
+        catch(e){ it.error='File tidak bisa dibaca.'; }
+        siap.push(it); }
+      siap.sort(function(a,b){ return String(a.periode).localeCompare(String(b.periode)); });
+      el.innerHTML='<div class="ss-files">'+siap.map(function(it){ return '<div class="ss-f'+(it.error?' err':'')+'"><b>'+esc(it.periode?periodeLabel(it.periode):'?')+'</b><span>'+esc(it.berkas)+'</span><em>'+(it.error?esc(it.error):it.orang.length+' orang · '+it.nMan+' di tab Management')+'</em></div>'; }).join('')+'</div>';
+      d.q('[data-ok]').disabled=!siap.some(function(x){ return !x.error; }); };
+    d.q('[data-ok]').onclick=async function(){ var b=this, ok=siap.filter(function(x){ return !x.error; }), h=d.q('#ssHasil'), hasil=[]; b.disabled=true; b.textContent='Mengimpor…';
+      var ld=HrisLoader.tunggu(h,{ judul:'Mengimpor '+ok.length+' Salary Summary', langkah:['Mengirim data gaji','Membuat slip manajemen','Mencocokkan dengan payroll web'], perkiraan:2500*ok.length }); ld.el.classList.remove('ld-solo');
+      try{ for(var i=0;i<ok.length;i++){ var r=await O.imporSalarySummary({ periode:ok[i].periode, berkas:ok[i].berkas, ringkas:ok[i].ringkas, orang:ok[i].orang }); hasil.push(r); }
+        await ld.selesai();
+        h.innerHTML='<div class="ss-hasil"><table class="hris-table py-t"><thead><tr><th>Periode</th><th class="r">Slip manajemen</th><th class="r">Dicek</th><th class="r">Sama persis</th><th class="r">Beda</th><th class="r">Hanya di Summary</th><th class="r">Hanya di web</th></tr></thead><tbody>'
+          +hasil.map(function(r){ var c=r.cocok; return '<tr><td>'+esc(periodeLabel(r.periode))+'</td><td class="r">'+r.manajemen+'</td><td class="r">'+c.nCek+'</td><td class="r"><b>'+c.sama+'</b></td><td class="r">'+(c.beda?'<span class="py-min">'+c.beda+'</span>':'0')+'</td><td class="r">'+c.hanyaSummary+'</td><td class="r">'+c.hanyaWeb+'</td></tr>'; }).join('')+'</tbody></table></div>'
+          +'<p class="hint">Rincian per orang ada di kartu <b>Pencocokan Salary Summary</b> di halaman Slip gaji tiap bulan.</p>';
+        b.textContent='Selesai'; b.disabled=false; b.onclick=function(){ d.close(); if(onDone) onDone(); }; d.q('[data-batal]').textContent='Tutup'; d.q('[data-batal]').onclick=function(){ d.close(); if(onDone) onDone(); }; }
+      catch(e){ ld.gagal(errMsg(e)); b.disabled=false; b.textContent='Coba lagi'; } };
+  }
+  // kartu pencocokan di Slip gaji: ringkas dulu, rincian dibuka bila perlu
+  function kartuPencocokan(pc, per){
+    if(!pc) return '<div class="card ss-card kosong"><div class="ss-card-h"><span class="ss-ic">'+ico('file')+'</span><div class="grow"><b>Salary Summary '+esc(periodeLabel(per))+' belum diunggah</b><small>Unggah file ringkasan gaji untuk menambahkan gaji manajemen dan mencocokkan gaji tiap orang.</small></div><button class="btn sm primary" data-ss-up>'+ico('down')+'Unggah Salary Summary</button></div></div>';
+    var c=pc.cocok||{}, beda=c.beda||[], hs=c.hanyaSummary||[], hw=c.hanyaWeb||[], pas=c.nCek&&c.sama===c.nCek&&!hs.length&&!hw.length;
+    var daftar=function(judul, rows, kol){ return rows.length?'<div class="ss-sub"><b>'+judul+' ('+rows.length+')</b><div class="hris-table-wrap"><table class="hris-table py-t ss-t"><thead><tr>'+kol.map(function(k){ return '<th'+(k[2]?' class="r"':'')+'>'+k[0]+'</th>'; }).join('')+'</tr></thead><tbody>'
+      +rows.map(function(x){ return '<tr>'+kol.map(function(k){ var v=x[k[1]]; return '<td'+(k[2]?' class="r"':'')+'>'+(k[2]?(k[1]==='selisih'?'<b class="'+(v>0?'ss-plus':'py-min')+'">'+(v>0?'+':'−')+rpAngka(Math.abs(v)).replace('-','')+'</b>':rpAngka(v)):esc(v||'–'))+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div></div>':''; };
+    return '<details class="card ss-card'+(pas?' pas':'')+'"'+(state.ssBuka?' open':'')+'><summary class="ss-card-h"><span class="ss-ic">'+ico(pas?'check':'alert')+'</span><div class="grow"><b>Pencocokan Salary Summary · '+(pas?'semua cocok':c.sama+' dari '+c.nCek+' orang sama persis')+'</b>'
+      +'<small>'+(c.manajemenDibuat?c.manajemenDibuat+' slip manajemen dari Salary Summary · ':'')+'Summary '+rpJt(c.totalSummary||0)+' vs web '+rpJt(c.totalWeb||0)+(beda.length?' · '+beda.length+' beda':'')+(hs.length?' · '+hs.length+' hanya di Summary':'')+(hw.length?' · '+hw.length+' hanya di web':'')+' · '+esc(pc.berkas||'')+'</small></div>'
+      +'<button class="btn sm quiet" data-ss-up>'+ico('down')+'Unggah ulang</button><em class="py-chev">›</em></summary><div class="ss-body">'
+      +'<p class="hint">Dibandingkan: kolom <b>Gaji Awal</b> di Salary Summary dengan <b>gaji bersih</b> slip payroll web (jumlah semua slip orang itu bulan ini). Manajemen yang tidak ada di file payroll dibuatkan slip ringkasan bergrup Manajemen.</p>'
+      +daftar('Beda nominal', beda, [['Nama','nama'],['Bagian di Summary','sheet'],['Grup web','grup'],['Summary','summary',1],['Web','web',1],['Selisih','selisih',1]])
+      +daftar('Hanya di Salary Summary', hs, [['Nama','nama'],['Bagian','bagian'],['Tab','sheet'],['Gaji awal','awal',1]])
+      +daftar('Hanya di payroll web', hw, [['Nama','nama'],['Grup','grup'],['Gaji bersih','web',1]])
+      +(pas?'<p class="hint" style="margin:0">Semua orang di Salary Summary punya slip web dengan nominal yang sama.</p>':'')+'</div></details>'; }
+
   var CARA_LBL={ karyawan:'Nilai per karyawan', karyawanPerJam:'Upah per jam per karyawan', perHari:'Per hari dibayar', perJamLembur:'Per jam lembur', perShiftMalam:'Per shift malam', perTerlambat:'Per keterlambatan', perAlpha:'Per hari alpa', manual:'Diisi manual tiap bulan', tetap:'Nilai sama untuk semua' };
   var CARA_KET={ karyawan:'Nilainya diisi per orang di "Data gaji karyawan".', karyawanPerJam:'Upah per jam diisi per orang, dikali jam kerja periode itu.', perHari:'Dikali hari dibayar = masuk + cuti + sakit penambah.', perJamLembur:'Dikali jam lembur yang disetujui.', perShiftMalam:'Dikali jumlah shift malam.', perTerlambat:'Dikali jumlah keterlambatan.', perAlpha:'Dikali hari alpa.', manual:'HRD mengisi angkanya di slip tiap bulan.', tetap:'Semua karyawan mendapat nilai yang sama.' };
   function rpAngka(n){ n=Math.round(Number(n)||0); return (n<0?'-':'')+'Rp'+Math.abs(n).toLocaleString('id-ID'); }
@@ -1967,10 +2033,12 @@
       try{ r=await O.payrollDaftar(per); }catch(e){ ld.gagal(errMsg(e)); return; }
       await ld.selesai(); if(state.pyPeriode!==per || !box.isConnected) return; }
     state.pySumber=r.sumber; state.pyFolder=r.folder;
+    function pasangSS(){ box.querySelectorAll('[data-ss-up]').forEach(function(b){ b.onclick=function(e){ e.preventDefault(); e.stopPropagation(); bukaImporSalarySummary(function(){ renderSlipPayroll(box); }); }; });
+      var sc=box.querySelector('details.ss-card'); if(sc) sc.addEventListener('toggle',function(){ state.ssBuka=sc.open; }); }
     pyCache=r.slip; var ALL=r.slip, fin=ALL.filter(function(x){ return x.status==='final'; }).length;
     var head='<div class="py-head"><div><b>Payroll '+esc(periodeLabel(per))+'</b><span>Kehadiran dihitung '+esc(rentangLbl(r.rentang))+'</span></div>'+(ALL.length?'<div class="py-st"><span class="pill ok">'+fin+' final</span><span class="pill neutral">'+(ALL.length-fin)+' draft</span></div>':'')+'</div>';
-    if(!ALL.length){ box.innerHTML=head+'<div class="card py-kosong">'+ico('wallet')+'<b>Belum ada slip untuk '+esc(periodeLabel(per))+'</b><p>Mulai dari <b>Impor dari sheet</b> untuk memindahkan data gaji & kehadiran dari file payroll Office, Outlet, dan Pabrik, lalu tekan <b>Hitung payroll</b>. Atau langsung hitung bila data gaji karyawan sudah diisi.</p></div>'; return; }
-    var G={}; PY_GRUP.forEach(function(g){ G[g[0]]={ n:0, kotor:0, pot:0, bersih:0 }; }); ALL.forEach(function(s){ var x=G[s.grup||'office']||G.office; x.n++; x.kotor+=s.totalKotor||0; x.pot+=s.totalPotongan||0; x.bersih+=s.totalGaji||0; });
+    if(!ALL.length){ box.innerHTML=head+kartuPencocokan(r.pencocokan, per)+'<div class="card py-kosong">'+ico('wallet')+'<b>Belum ada slip untuk '+esc(periodeLabel(per))+'</b><p>Mulai dari <b>Impor dari sheet</b> untuk memindahkan data gaji & kehadiran dari file payroll Office, Outlet, dan Pabrik, lalu tekan <b>Hitung payroll</b>. Atau langsung hitung bila data gaji karyawan sudah diisi.</p></div>'; pasangSS(); return; }
+    var G={}; PY_SLIP.forEach(function(g){ G[g[0]]={ n:0, kotor:0, pot:0, bersih:0 }; }); ALL.forEach(function(s){ var x=G[s.grup||'office']||G.office; x.n++; x.kotor+=s.totalKotor||0; x.pot+=s.totalPotongan||0; x.bersih+=s.totalGaji||0; });
     var gf=state.pyGrupF||'semua'; if(gf!=='semua' && !G[gf].n) gf='semua';
     var S=gf==='semua'?ALL:ALL.filter(function(s){ return (s.grup||'office')===gf; });
     var T={ kotor:0, pot:0, bersih:0 }, perK={}, perP={}; S.forEach(function(s){ T.kotor+=s.totalKotor||0; T.pot+=s.totalPotongan||0; T.bersih+=s.totalGaji||0;
@@ -1979,9 +2047,9 @@
       return k.length?'<div class="py-bars">'+k.map(function(n){ return '<div class="py-bar"><span>'+esc(n)+'</span><div><i class="'+kelas+'" style="width:'+Math.max(2,Math.round(m[n]/mx*100))+'%"></i></div><b>'+rpJt(m[n])+'</b><small>'+(Math.round(m[n]/tot*1000)/10).toLocaleString('id-ID')+'%</small></div>'; }).join('')+'</div>':'<p class="hint" style="padding:0 18px 18px">Tidak ada.</p>'; }
     var semua={ n:ALL.length, bersih:ALL.reduce(function(t,s){ return t+(s.totalGaji||0); },0) };
     var kartuG='<div class="py-gk">'+'<button type="button" class="py-g'+(gf==='semua'?' on':'')+'" data-gf="semua"><span class="py-g-h"><span class="py-g-ic all">'+ico('wallet')+'</span><span><b>Semua grup</b><small>'+semua.n+' karyawan</small></span></span><strong>'+rpJt(semua.bersih)+'</strong><small>total diterima</small></button>'
-      +PY_GRUP.map(function(g){ var x=G[g[0]], inf=(r.grup||{})[g[0]]||{}; return '<button type="button" class="py-g'+(gf===g[0]?' on':'')+(x.n?'':' kosong')+'" data-gf="'+g[0]+'"'+(x.n?'':' disabled')+'><span class="py-g-h"><span class="py-g-ic '+g[0]+'">'+ico(g[2])+'</span><span><b>'+g[1]+'</b><small>'+esc(inf.pt||'')+'</small></span></span><strong>'+(x.n?rpJt(x.bersih):'–')+'</strong><small>'+(x.n?x.n+' karyawan'+(inf.satuan==='jam'?' · gaji per jam':''):'belum ada slip')+'</small></button>'; }).join('')+'</div>';
+      +PY_SLIP.filter(function(g){ return g[0]!=='manajemen' || G.manajemen.n; }).map(function(g){ var x=G[g[0]], inf=(r.grup||{})[g[0]]||{}; return '<button type="button" class="py-g'+(gf===g[0]?' on':'')+(x.n?'':' kosong')+'" data-gf="'+g[0]+'"'+(x.n?'':' disabled')+'><span class="py-g-h"><span class="py-g-ic '+g[0]+'">'+ico(g[2])+'</span><span><b>'+g[1]+'</b><small>'+esc(inf.pt||'')+'</small></span></span><strong>'+(x.n?rpJt(x.bersih):'–')+'</strong><small>'+(x.n?x.n+' karyawan'+(inf.satuan==='jam'?' · gaji per jam':''):'belum ada slip')+'</small></button>'; }).join('')+'</div>';
     var nm=gf==='semua'?'semua grup':pyNamaGrup(gf);
-    box.innerHTML=head+kartuG+'<div class="kpis py-kpis">'+kpi({label:'Total dibayar', value:rpJt(T.bersih), note:S.length+' karyawan · '+nm, tone:'info'})+kpi({label:'Pendapatan kotor', value:rpJt(T.kotor), note:'sebelum potongan'})+kpi({label:'Potongan', value:rpJt(T.pot), note:'keterlambatan, BPJS, dll.'})+kpi({label:'Rata-rata diterima', value:rpJt(S.length?T.bersih/S.length:0), note:'per karyawan'})+'</div>'
+    box.innerHTML=head+kartuG+kartuPencocokan(r.pencocokan, per)+'<div class="kpis py-kpis">'+kpi({label:'Total dibayar', value:rpJt(T.bersih), note:S.length+' karyawan · '+nm, tone:'info'})+kpi({label:'Pendapatan kotor', value:rpJt(T.kotor), note:'sebelum potongan'})+kpi({label:'Potongan', value:rpJt(T.pot), note:'keterlambatan, BPJS, dll.'})+kpi({label:'Rata-rata diterima', value:rpJt(S.length?T.bersih/S.length:0), note:'per karyawan'})+'</div>'
       +'<div class="grid-2 py-grid"><div class="card"><div class="card-head"><div><h3>Komposisi pendapatan</h3><p>Total per komponen · '+esc(nm)+'</p></div></div>'+bars(perK,'k')+'</div>'
       +'<div class="card"><div class="card-head"><div><h3>Potongan</h3><p>Total per komponen · '+esc(nm)+'</p></div></div>'+bars(perP,'p')+'</div></div>'
       +(r.tanpaKehadiran?'<div class="py-info">'+ico('alert')+'<span><b>'+r.tanpaKehadiran+' karyawan belum dihitung</b> karena kehadirannya periode ini belum lengkap: tidak ada di file payroll dan belum memakai absen web (kasir outlet perlu jam kerja dari sheet). Mereka masuk otomatis begitu kehadirannya tersedia.</span></div>':'')
@@ -1993,17 +2061,18 @@
     function gambar(){ var q=(document.getElementById('pyQ').value||'').toLowerCase();
       document.getElementById('pyRows').innerHTML=S.filter(function(s){ return !q || s.nama.toLowerCase().indexOf(q)>=0; }).map(function(s){ var g=kelompokNilai(s), kh=s.kehadiran||{}, jam=(s.grup==='outlet');
         var sub=[gf==='semua'?pyNamaGrup(s.grup):'', s.subDivisi||s.divisi, s.outlet].filter(Boolean).join(' · ');
-        return '<tr data-sid="'+esc(s.id)+'"><td><div class="py-nm"><b>'+esc(s.nama)+(s.tambahan?' <i class="py-tb" title="Karyawan ini juga tercatat di file grup lain periode ini">slip '+esc(pyNamaGrup(s.grup))+'</i>':'')+(s.arsip?' <i class="py-tb arsip" title="Tidak ada di data karyawan web (mis. sudah keluar); data dari file payroll">arsip</i>':'')+'</b><small>'+esc(sub)+'</small></div></td><td class="r">'+(jam?'<span class="py-hd">'+jamLbl(kh.jamKerja)+'</span><small class="py-sat">jam</small>':'<span class="py-hd">'+(kh.masuk||0)+'</span><small class="py-sat">hari</small>')+(kh.sumber==='web'&&kh.belumDinilai?'<i class="py-warn" title="Sebagian hari belum tercatat di absen web">!</i>':'')+'</td>'
+        return '<tr data-sid="'+esc(s.id)+'"><td><div class="py-nm"><b>'+esc(s.nama)+(s.tambahan?' <i class="py-tb" title="Karyawan ini juga tercatat di file grup lain periode ini">slip '+esc(pyNamaGrup(s.grup))+'</i>':'')+(s.arsip?' <i class="py-tb arsip" title="Tidak ada di data karyawan web (mis. sudah keluar); data dari file payroll">arsip</i>':'')+'</b><small>'+esc(sub)+'</small></div></td><td class="r">'+(s.ringkasan?'<span class="py-nol" title="Slip ringkasan dari Salary Summary">–</span>':jam?'<span class="py-hd">'+jamLbl(kh.jamKerja)+'</span><small class="py-sat">jam</small>':'<span class="py-hd">'+(kh.masuk||0)+'</span><small class="py-sat">hari</small>')+(kh.sumber==='web'&&kh.belumDinilai?'<i class="py-warn" title="Sebagian hari belum tercatat di absen web">!</i>':'')+'</td>'
           +'<td class="r">'+rpAngka(g.pokok)+'</td><td class="r">'+(g.tunj?rpAngka(g.tunj):'<span class="py-nol">–</span>')+'</td><td class="r">'+(g.bonus?rpAngka(g.bonus):'<span class="py-nol">–</span>')+'</td><td class="r">'+(g.lembur?rpAngka(g.lembur):'<span class="py-nol">–</span>')+'</td>'
           +'<td class="r py-min">'+(g.pot?'−'+rpAngka(g.pot):'<span class="py-nol">–</span>')+'</td><td class="r"><b class="py-net">'+rpAngka(s.totalGaji)+'</b></td><td><span class="pill '+(s.status==='final'?'ok':'neutral')+'">'+(s.status==='final'?'Final':'Draft')+'</span></td></tr>'; }).join('')||'<tr><td colspan="9" class="py-nol" style="padding:24px;text-align:center">Tidak ada yang cocok.</td></tr>'; }
     var qi=document.getElementById('pyQ'); qi.addEventListener('focus',function(){ qi.removeAttribute('readonly'); }); qi.oninput=gambar; gambar();
     var rd=box.querySelector('.py-rinci'); if(rd) rd.addEventListener('toggle',function(){ state.pyRinciBuka=rd.open; });
     document.getElementById('pyRows').onclick=function(e){ var tr=e.target.closest('[data-sid]'); if(!tr) return; var s=S.filter(function(x){ return x.id===tr.getAttribute('data-sid'); })[0]; if(s) bukaSlip(s, ((r.grup||{})[s.grup||'office']||{}).komponen, function(){ renderSlipPayroll(box); }); };
+    pasangSS();
     var pd=document.getElementById('pyDel'); if(pd) pd.onclick=async function(){ if(!(await confirmDialog({ title:'Hapus payroll '+periodeLabel(per)+'?', text:'Semua slip periode ini (semua grup, draft maupun final) dihapus permanen, termasuk yang sudah terlihat di halaman Tim karyawan.', ok:'Hapus', tone:'danger' }))) return;
       try{ var x=await O.hapusData('payroll',{ periode:per }); toast(x.dihapus+' slip dihapus.'); renderSlipPayroll(box); }catch(e){ toast(errMsg(e),true); } };
   }
   function bukaSlip(s, komponen, onChange){
-    var kh=s.kehadiran||{}, R=s.rincian||[], P=R.filter(function(x){ return x.jenis==='pendapatan'; }), Q=R.filter(function(x){ return x.jenis==='potongan'; }), draft=s.status!=='final', grup=s.grup||'office', ubah=s.ubah||{};
+    var kh=s.kehadiran||{}, R=s.rincian||[], P=R.filter(function(x){ return x.jenis==='pendapatan'; }), Q=R.filter(function(x){ return x.jenis==='potongan'; }), draft=s.status!=='final' && !s.ringkasan, grup=s.grup||'office', ubah=s.ubah||{};
     var sumber={ sheet:'dari sheet payroll', web:'dari absen web', manual:'diubah manual' }[kh.sumber]||'';
     var kh1=(grup==='outlet'?[['jamKerja','Jam kerja','jam']]:[['masuk','Masuk','hari']]).concat([['cuti','Cuti','hari'],['sakit','Sakit','hari'],['izin','Izin','hari'],['alpa','Alpa','hari'],['terlambat','Terlambat','kali']]).concat(grup==='pabrik'?[['shiftMalam','Shift malam','shift']]:[]).concat([['lemburJam','Lembur','jam']]);
     var dsp=function(k,v){ return (k==='lemburJam'||k==='jamKerja')?jamLbl(v):(v||0); };
@@ -2014,7 +2083,8 @@
     var d=openDialog({ title:s.nama, sub:esc([pyNamaGrup(grup), s.subDivisi||s.divisi, s.outlet].filter(Boolean).join(' · '))+' · <span class="pill '+(draft?'neutral':'ok')+'">'+(draft?'Draft':'Final')+'</span>', wide:true, focus:false,
       body:(s.arsip?'<div class="py-info" style="margin:0 0 12px">'+ico('alert')+'<span><b>Slip arsip.</b> Nama ini tidak ada di data karyawan web (mis. sudah keluar); identitas dan angka diambil dari file payroll.</span></div>':'')+(s.tambahan?'<div class="py-info" style="margin:0 0 12px">'+ico('alert')+'<span><b>Slip tambahan '+esc(pyNamaGrup(grup))+'.</b> Karyawan ini juga tercatat di file grup lain pada periode ini (pindah grup); slip utamanya terpisah.</span></div>':'')
         +'<div class="sl-per"><b>Slip gaji '+esc(periodeLabel(s.periode))+'</b><span>Kehadiran '+esc(rentangLbl({ dari:s.dari, sampai:s.sampai }))+(sumber?' · '+sumber:'')+'</span></div>'
-        +'<div class="sl-kh" style="grid-template-columns:repeat('+kh1.length+',minmax(0,1fr))">'+kh1.map(function(x){ return '<div><b>'+dsp(x[0],kh[x[0]])+'</b><small>'+x[1]+' · '+x[2]+'</small></div>'; }).join('')+'</div>'
+        +(s.ringkasan?'<div class="py-info" style="margin:0">'+ico('file')+'<span><b>Slip ringkasan dari Salary Summary.</b> Gaji manajemen tidak ada di file payroll, jadi angkanya diambil dari tab Management (gaji akhir, BPJS, potongan, transfer) tanpa rincian kehadiran. Untuk mengubah, perbarui file lalu unggah ulang.</span></div>'
+          :'<div class="sl-kh" style="grid-template-columns:repeat('+kh1.length+',minmax(0,1fr))">'+kh1.map(function(x){ return '<div><b>'+dsp(x[0],kh[x[0]])+'</b><small>'+x[1]+' · '+x[2]+'</small></div>'; }).join('')+'</div>')
         +'<div class="sl-kol"><div><h4>Pendapatan</h4>'+(P.map(baris).join('')||'<p class="hint">Tidak ada.</p>')+'<div class="sl-sub"><span>Total pendapatan</span><b>'+rpAngka(s.totalKotor)+'</b></div></div>'
         +'<div><h4>Potongan</h4>'+(Q.map(baris).join('')||'<p class="hint">Tidak ada potongan.</p>')+'<div class="sl-sub"><span>Total potongan</span><b>'+rpAngka(s.totalPotongan)+'</b></div></div></div>'
         +'<div class="sl-net"><span>Diterima karyawan</span><b>'+rpAngka(s.totalGaji)+'</b></div>'+(s.catatan?'<p class="hint">Catatan HRD: '+esc(s.catatan)+'</p>':'')
