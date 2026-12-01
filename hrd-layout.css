@@ -957,3 +957,6 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .tema-mini{display:flex;gap:4px;align-items:center;padding:6px;border-radius:8px;background:var(--ts)}
 .tema-mini em{width:28px;height:10px;border-radius:4px;background:var(--tn)}.tema-mini u{flex:1;height:6px;border-radius:3px;background:var(--ta);opacity:.6}
 @media(max-width:900px){.sgf{grid-template-columns:1fr}.sgf-atur{position:static}}
+.sgf-atur .sgf-aksi .spacer{display:none}
+.sgf-atur .sgf-aksi #sgfSimpan{flex-basis:100%;justify-content:center;margin-top:2px}
+.sgf-atur .sgf-aksi #sgfCetak{margin-left:auto}
