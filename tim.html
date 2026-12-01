@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
-<link rel="stylesheet" href="tim-layout.css?v=32">
+<link rel="stylesheet" href="tim-layout.css?v=33">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -319,15 +319,17 @@
     body.innerHTML='<div class="beranda2"><div class="today b-hero"><div class="t-date">'+HARI[now.getDay()]+', '+now.getDate()+' '+BULAN[now.getMonth()]+'</div><div class="t-sched" id="tSched">Memeriksa jadwal…</div>'
       +'<span class="t-status" id="tStatus"><span class="dot"></span>Memeriksa absen…</span>'
       +'<div class="t-actions"><button class="btn light" id="absenMasuk">Absen masuk</button><button class="btn outline" id="absenKeluar">Absen keluar</button></div>'
-      +(bebasLokasi()?'<div class="t-foot"><span class="t-date" style="opacity:.9">Absen bebas lokasi · selfie & lokasi GPS tetap dicatat</span></div><input type="checkbox" id="wfaMode" hidden>':'<div class="t-foot"><label class="switch"><input type="checkbox" id="wfaMode"><span class="track"></span>Kerja dari luar lokasi (WFA)</label>'
+      +(bebasLokasi()?'<div class="t-foot"><span class="t-date" style="opacity:.9">Absen bebas lokasi · selfie & lokasi GPS tetap dicatat</span></div><input type="checkbox" id="wfaMode" hidden>':'<div class="t-foot"><input type="checkbox" id="wfaMode" hidden><button type="button" class="wfa-aju" id="wfaAju">'+ico('briefcase')+'<span>Kerja dari luar lokasi? <b>Ajukan WFA</b></span></button>'
         +(bisaBackup()?'<label class="switch"><input type="checkbox" id="backupMode"><span class="track"></span>Backup di outlet lain</label>':'')+'</div>')
       +(bisaBackup()&&!bebasLokasi()?'<div id="backupBox" hidden style="margin-top:10px"><select id="backupOutlet" class="backup-sel">'+outletBackup().map(function(n){ return '<option>'+esc(n)+'</option>'; }).join('')+'</select><div class="t-date" style="margin-top:6px;opacity:.9">Absen di outlet yang kamu backup. Terhitung masuk setelah di-ACC SPV / manajer.</div></div>':'')
-      +'<div class="t-date" id="wfaHint" hidden style="margin-top:8px">Absen masuk WFA: unggah tangkapan layar persetujuan atasan dari galeri. Absen keluar WFA tidak perlu foto.</div></div>'
+      +'<div class="t-date" id="wfaHint" hidden style="margin-top:8px"></div></div>'
       +'<input type="file" id="selfieInput" accept="image/*" capture="user" hidden><input type="file" id="wfaInput" accept="image/*" hidden>'
       +'<div class="b-week card"><div class="wk-head"><div><h3>Jadwal minggu ini</h3><p>Ketuk hari untuk melihat detailnya</p></div><button type="button" class="btn ghost sm" id="wkSemua">Lihat 3 minggu</button></div><div id="jadwal">'+sk(2)+'</div></div>'
       +'<div class="b-alerts"><div id="absenOut"></div><div id="ddBanner">'+(ddKurang().length?'<div class="alert bad" style="margin:14px 0 0;align-items:center"><div style="flex:1"><b>Lengkapi data diri dulu sebelum absen.</b> Kurang: '+esc(ddKurang().join(', '))+'.</div><button class="btn sm primary" id="ddIsi">Lengkapi</button></div>':'')+'</div><div id="pwBanner">'+(profile.wajibGantiPassword?'<div class="alert warn" style="margin:14px 0 0;align-items:center"><div style="flex:1"><b>Ganti password awalmu.</b> Password dari HRD sebaiknya segera diganti dengan password milikmu sendiri.</div><button class="btn sm primary" id="pwGanti">Ganti sekarang</button></div>':'')+'</div><div id="wajahBanner"></div></div>'
       +'<div class="b-stats"><div class="sec-title"><h3>Bulan ini</h3><span>'+BULAN[now.getMonth()]+' '+now.getFullYear()+'</span></div><div class="stat-grid" id="ringkas">'+sk(2)+'</div></div>'
       +(tl?'<a class="card b-team" href="'+esc(tl.href)+'" style="display:flex;align-items:center;gap:14px;color:inherit"><span class="e-ico" style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)">'+ico('users')+'</span><span class="grow"><b style="display:block">'+esc(tl.label)+'</b><span class="muted">'+esc(tl.desc)+'</span></span><span class="chev" style="color:var(--sub-2)">›</span></a>':'')+'</div>';
+    var wa=document.getElementById('wfaAju'); if(wa) wa.onclick=function(){ bukaIzinCepat('wfa'); };
+    muatWfaHariIni();
     document.getElementById('wfaMode').onchange=function(){ document.getElementById('wfaHint').hidden=!this.checked; var b=document.getElementById('backupMode'); if(this.checked&&b){ b.checked=false; document.getElementById('backupBox').hidden=true; } };
     var bmode=document.getElementById('backupMode'); if(bmode) bmode.onchange=function(){ document.getElementById('backupBox').hidden=!this.checked; if(this.checked){ var w=document.getElementById('wfaMode'); w.checked=false; document.getElementById('wfaHint').hidden=true; } };
     // absen biasa & bebas lokasi: kamera langsung + kedip, diperiksa server. WFA tetap memakai tangkapan layar izin atasan.
@@ -417,11 +419,20 @@
   }
   // absen pulang: ucapan terima kasih, atau pesan semangat bila lembur (durasi dari server)
   // pintasan izin dari kartu: buka form jenis izin kategori tertentu (mis. 'pulang') dengan jam terisi
+  // status WFA hari ini (izin kategori wfa) di kartu absen
+  async function muatWfaHariIni(){
+    var h=document.getElementById('wfaHint'), b=document.getElementById('wfaAju'); if(!h||!b) return;
+    var s; try{ s=await O.izinSaya(); }catch(e){ return; }
+    var hari=ymd(new Date()), x=((s&&s.list)||[]).filter(function(v){ return v.kategori==='wfa' && v.status!=='ditolak' && v.status!=='dibatalkan' && v.tanggalMulai<=hari && (v.tanggalSelesai||v.tanggalMulai)>=hari; })[0];
+    if(!x){ h.hidden=true; b.hidden=false; return; }
+    b.hidden=true; h.hidden=false;
+    h.innerHTML=x.status==='approved'?'<span class="wfa-ok">✓ WFA hari ini disetujui '+esc(x.diputuskanOlehNama||'atasan')+'</span> · absen dari mana saja, kamera wajah tetap dipakai':'<span class="wfa-tunggu">⏳ WFA hari ini menunggu persetujuan atasan</span> · sampai disetujui, absen masih harus di lokasi';
+  }
   async function bukaIzinCepat(kat, jamIsi){
     var a; try{ a=await O.izinAturan(); }catch(e){ setTab('izin'); return; }
     var J=(a.list||[]).filter(function(x){ return x.aktif!==false; }), j=J.filter(function(x){ return x.kategori===kat; })[0];
     if(!j){ setTab('izin'); return; }
-    bukaFormIzin(j, (a.dipakai||{})[j.id]||0, function(){ if(activeTab==='izin') segarkanDiam(); });
+    bukaFormIzin(j, (a.dipakai||{})[j.id]||0, function(){ if(activeTab==='izin') segarkanDiam(); muatWfaHariIni(); });
     if(jamIsi) setTimeout(function(){ var el=document.getElementById('izJam'); if(el && !el.value) el.value=String(jamIsi).replace('.',':'); },80);
   }
   function tampilkanPulang(jamAbsen, lembur){
@@ -679,12 +690,14 @@
         document.getElementById('abKirim').onclick=async function(){ this.disabled=true; step('Mengirim…'); try{ data.kirimUntukDicek=true; var r2=await O.absenWajah(data); hasilOk(r2,true); }catch(e){ out.innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; } };
         return;
       }
-      if(!r.ok && r.alasan==='di_luar_radius'){ out.innerHTML='<div class="alert bad">Kamu sekitar <b>'+esc(r.jarak>=1000?(r.jarak/1000).toFixed(1)+' km':r.jarak+' m')+'</b> dari '+esc(r.outlet)+' (maksimal '+esc(r.maks)+' m). Pastikan kamu sudah di lokasi, lalu coba lagi.</div>'; return; }
+      if(!r.ok && r.alasan==='di_luar_radius'){ out.innerHTML='<div class="alert bad" style="display:block">Kamu sekitar <b>'+esc(r.jarak>=1000?(r.jarak/1000).toFixed(1)+' km':r.jarak+' m')+'</b> dari '+esc(r.outlet)+' (maksimal '+esc(r.maks)+' m). Pastikan kamu sudah di lokasi, lalu coba lagi.<div style="margin-top:8px">Kerja dari luar lokasi hari ini? <button type="button" class="btn sm" id="abWfa">Ajukan WFA ke atasan</button></div></div>';
+        var aw=document.getElementById('abWfa'); if(aw) aw.onclick=function(){ bukaIzinCepat('wfa'); }; return; }
       hasilOk(r,false);
     }catch(e){ out.innerHTML='<div class="alert bad">'+esc(errMsg(e,'Absen gagal, coba lagi.'))+'</div>';
       if(/data diri/i.test(errMsg(e,''))){ try{ await O.muatAturanDataDiri(true); }catch(x){} setTimeout(tawarDataDiri,400); } }
     finally{ bm.disabled=false; bk.disabled=false; busy=false; }
     function hasilOk(r,dicek){
+      if(r.wfa) r.outlet=(r.outlet||'')+' (WFA)';
       var w=r.wajah||{}, ket=w.status==='cocok'?' · wajah cocok '+w.skor+'%':w.status==='tidak_cocok'?' · dikirim untuk dicek HRD':w.status==='belum_terdaftar'?' · wajah belum terdaftar':'';
       if(r.backup){ out.innerHTML='<div class="alert warn">Absen '+(type==='masuk'?'masuk':'keluar')+' <b>backup di '+esc(r.outlet)+'</b> tercatat pukul '+esc(r.jam)+' · '+r.jarak+' m dari titik.'+(type==='masuk'?' Terhitung masuk setelah di-ACC SPV / manajer — mereka sudah diberi tahu.':'')+'</div>'; toast('Absen backup tercatat.'); cache.bulan={}; refreshToday(); drawRingkas(); return; }
       out.innerHTML='<div class="alert '+(dicek?'warn':'ok')+'">Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat pukul '+esc(r.jam)+(r.bebas?(' · '+esc(r.outlet)):(r.jarak!=null?' · '+r.jarak+' m dari '+esc(r.outlet):''))+ket+'.</div>';
@@ -1699,7 +1712,7 @@
   }
   function bukaFormIzin(j, dipakai, selesai){
     var jam=j.satuan==='jam', hariIni=ymd(new Date()), satuHari=!jam && j.maksHari===1;
-    var chips={ darurat:['Keluarga sakit','Kecelakaan','Bencana','Urusan mendadak'], sakit:['Demam','Sakit perut','Periksa ke dokter'], pulang:['Keperluan keluarga','Kurang enak badan','Urusan penting'], datang:['Ban bocor / kendaraan','Antar keluarga','Urusan pagi'] }[j.kategori]||[];
+    var chips={ wfa:['Dinas luar','Meeting di luar','Kunjungan outlet / supplier','Kerja dari rumah'], darurat:['Keluarga sakit','Kecelakaan','Bencana','Urusan mendadak'], sakit:['Demam','Sakit perut','Periksa ke dokter'], pulang:['Keperluan keluarga','Kurang enak badan','Urusan penting'], datang:['Ban bocor / kendaraan','Antar keluarga','Urusan pagi'] }[j.kategori]||[];
     var d=openDialog({ title:j.nama, sub:'Dikirim ke atasanmu'+(j.persetujuan==='otomatis'?' · langsung disetujui':' untuk disetujui'),
       body:'<div class="cu-aturan"><div class="cu-chips">'+izRingkasAturan(j,dipakai).map(function(t){ return '<span>'+esc(t)+'</span>'; }).join('')+'</div>'+(j.syarat?'<p>'+esc(j.syarat)+'</p>':'')+'</div>'
         +(jam?'<div class="field-row"><div><label>Tanggal</label><input type="date" id="izA" value="'+hariIni+'"></div><div><label>'+(j.kategori==='pulang'?'Jam pulang':j.kategori==='datang'?'Perkiraan jam datang':'Jam mulai')+'</label><input type="time" id="izJam"></div></div>'+(j.kategori==='lainnya'?'<label>Jam selesai <span class="muted" style="font-weight:500">(opsional)</span></label><input type="time" id="izJam2">':'')

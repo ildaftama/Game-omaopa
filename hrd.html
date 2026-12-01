@@ -1456,6 +1456,8 @@
   }
 
   async function openKaryawanEdit(k){
+    // selalu pakai data terbaru (tab lain bisa memegang salinan lama → editan tampak "kembali seperti semula")
+    if(state.all){ var segar=state.all.filter(function(x){ return x.id===k.id; })[0]; if(segar && segar!==k){ Object.assign(k, segar); } }
     var hr={}, grades=[];
     try{ var r=await Promise.all([O.getKaryawanHRById(k.id), O.listGrade()]); hr=r[0]||{}; grades=r[1]||[]; }catch(e){}
     var s=statusOf(k), pending=s==='pending';
@@ -1480,7 +1482,7 @@
         +'<div class="alert bad" id="eMsg"></div>',
       foot: pending
         ? '<button class="btn danger" id="eRej">Tolak pendaftaran</button><span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn success" id="eSave">Simpan & setujui</button>'
-        : (boleh('hapusKaryawan')?'<button class="btn quiet sm danger-text" id="eHapus">'+ico('trash')+'Hapus permanen</button>':'')+(boleh('ubahKaryawan')?'<button class="btn quiet sm" id="eToggle">'+(k.active===false?'Aktifkan lagi':'Nonaktifkan')+'</button>':'')+(boleh('aturPeran')?'<button class="btn quiet sm" id="ePeran">Peran: '+esc(namaPeran(k.peran||'karyawan'))+'</button>':'')+(boleh('buatAkun')?'<button class="btn sm '+(punyaAkun(k)?'quiet':'primary')+'" id="eAkun">'+(punyaAkun(k)?'Atur akun':'Buat akun')+'</button>':'')+'<button class="btn quiet sm" id="ePrivy">Kirim notif kontrak Privy</button>'+(String(k.id).indexOf('imp_')===0||!boleh('verifikasiWajah')?'':'<button class="btn quiet sm" id="eWajahReset">Reset data wajah</button>')+'<span class="spacer"></span><button class="btn" data-cancel>Batal</button>'+(boleh('ubahKaryawan')?'<button class="btn primary" id="eSave">Simpan perubahan</button>':'') });
+        : (boleh('hapusKaryawan')?'<button class="btn quiet sm danger-text" id="eHapus">'+ico('trash')+'Hapus permanen</button>':'')+(boleh('ubahKaryawan')?'<button class="btn quiet sm" id="eToggle">'+(k.active===false?'Aktifkan lagi':'Nonaktifkan')+'</button>':'')+(boleh('aturPeran')?'<button class="btn quiet sm" id="ePeran">Peran: '+esc(namaPeran(k.peran||'karyawan'))+'</button>':'')+(boleh('buatAkun')?'<button class="btn sm '+(punyaAkun(k)?'quiet':'primary')+'" id="eAkun">'+(punyaAkun(k)?'Atur akun':'Buat akun')+'</button>':'')+'<button class="btn quiet sm" id="ePrivyKirim">Kirim notif kontrak Privy</button>'+(String(k.id).indexOf('imp_')===0||!boleh('verifikasiWajah')?'':'<button class="btn quiet sm" id="eWajahReset">Reset data wajah</button>')+'<span class="spacer"></span><button class="btn" data-cancel>Batal</button>'+(boleh('ubahKaryawan')?'<button class="btn primary" id="eSave">Simpan perubahan</button>':'') });
     d.q('#eOut').value=k.outlet||''; d.q('#eKj').value=hr.kontrakJenis||'';
     d.q('#eAbsen').value=k.absenMode||'';
     function absenHint(){ var bebas=O.absenBebasLokasi?O.absenBebasLokasi({absenMode:d.q('#eAbsen').value, outlet:d.q('#eOut').value, strukturalLevel:k.strukturalLevel}, {strukturalLevel:hr.strukturalLevel||k.strukturalLevel}):false;
@@ -1515,7 +1517,7 @@
           if(!locked.eOut) prof.outlet=d.q('#eOut').value; }
         prof.absenMode=d.q('#eAbsen').value;
         if(k.perluCek){ prof.perluCek=null; prof.perluCekSelesai={ alasan:k.perluCek.alasan||'', pada:new Date().toISOString() }; }
-        if(Object.keys(prof).length) await O.updateKaryawanProfile(k.id,prof);
+        if(Object.keys(prof).length){ await O.updateKaryawanProfile(k.id,prof); Object.keys(prof).forEach(function(f){ if(f!=='perluCekSelesai') k[f]=prof[f]; }); }
         if(k.perluCek){ k.perluCek=null; }
         if(Object.keys(hrUp).length) await O.updateKaryawanHR(k.id, hrUp);
         if(pending) await O.approveKaryawan(k.id);
@@ -1536,7 +1538,7 @@
         try{ await O.hapusWajah(k.id); toast('Data wajah direset.'); }catch(e){ toast(errMsg(e),true); } };
       var ea=d.q('#eAkun'); if(ea) ea.onclick=function(){ openAkun(k, function(){ d.close(); }); };
       var ep=d.q('#ePeran'); if(ep) ep.onclick=function(){ openPeranKaryawan(k, function(){ d.close(); }); };
-      d.q('#ePrivy').onclick=async function(){
+      d.q('#ePrivyKirim').onclick=async function(){
         if(!(await confirmDialog({title:'Kirim notifikasi kontrak?', text:'Karyawan akan menerima pesan bahwa kontrak kerjanya sudah tersedia di Privy untuk ditandatangani.', ok:'Kirim'}))) return;
         try{ await O.sendKaryawanNotif(k.id,'Kontrak Siap di Privy','Kontrak kerja kamu udah tersedia di Privy, silakan cek & tanda-tangan ya.'); await O.sendEventEmail(k.id,'kontrak_privy',{nama:k.namaLengkap}); toast('Notifikasi terkirim.'); }catch(e){ msg.textContent=errMsg(e); } };
     }
@@ -1766,7 +1768,7 @@
 
   // ---------------------------------------------------------------- Izin (sakit, pulang lebih awal, datang terlambat, darurat, lainnya)
   // Diputuskan atasan di /tim (seperti cuti); HRD memantau, memvalidasi, dan mengatur jenis izin di Pengaturan.
-  var KAT_IZIN={ sakit:'Sakit', pulang:'Pulang lebih awal', datang:'Datang terlambat', darurat:'Darurat', lainnya:'Lainnya' };
+  var KAT_IZIN={ sakit:'Sakit', pulang:'Pulang lebih awal', datang:'Datang terlambat', darurat:'Darurat', lainnya:'Lainnya', wfa:'WFA (kerja dari luar lokasi)' };
   var IZ_PILL={ pending:'<span class="pill warn">Menunggu atasan</span>', approved:'<span class="pill ok">Disetujui</span>', ditolak:'<span class="pill bad">Ditolak</span>', dibatalkan:'<span class="pill neutral">Dibatalkan</span>' };
   function izWaktu(x){ var tg=fmtRange(x.tanggalMulai,x.tanggalSelesai||x.tanggalMulai);
     if(x.satuan==='jam') return tg+' · '+(x.kategori==='pulang'?'pulang ':x.kategori==='datang'?'datang ':'')+'jam '+esc(x.jam)+(x.jamSelesai?'–'+esc(x.jamSelesai):'');
@@ -2854,7 +2856,7 @@
   }
 
   // ---------- Pengaturan › Jenis cuti: aturan lengkap per jenis ----------
-  var KAT_CUTI={ tahunan:'Cuti tahunan', sakit:'Sakit', izin:'Izin', khusus:'Cuti khusus / alasan penting', melahirkan:'Melahirkan / keguguran', haid:'Haid', lainnya:'Lainnya' };
+  var KAT_CUTI={ tahunan:'Cuti tahunan', sakit:'Sakit', izin:'Izin', khusus:'Cuti khusus / alasan penting', melahirkan:'Melahirkan / keguguran', haid:'Haid', lainnya:'Lainnya', wfa:'WFA (kerja dari luar lokasi)' };
   function ringkasJenisCuti(j){ var c=[];
     c.push(j.maks?('Maks. '+j.maks+' '+j.satuan+(j.per==='tahun'?' per tahun':j.per==='peristiwa'?' per peristiwa':' per pengajuan')):'Tanpa batas hari');
     if(j.minMasaKerjaBulan) c.push('Masa kerja ≥ '+j.minMasaKerjaBulan+' bln'); if(j.minPengajuanHari) c.push('Ajukan H-'+j.minPengajuanHari);

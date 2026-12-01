@@ -568,3 +568,11 @@ td.jt-pm.pm-bad{background:#fdf1ef!important}
 @media(prefers-reduced-motion:reduce){.telat-kartu,.telat-ikon,.telat-pop{animation:none}}
 .telat-pop.awal .telat-ikon{background:#f1ecff}
 .telat-saran{margin:-6px 0 14px;color:#6b7a8c;font-size:12.5px;line-height:1.45}
+
+/* WFA lewat pengajuan (1 Des 2026) */
+.wfa-aju{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-family:inherit;font-size:13px;cursor:pointer}
+.wfa-aju:hover{background:rgba(255,255,255,.18)}
+.wfa-aju .ico{width:15px;height:15px}
+.wfa-aju[hidden]{display:none}
+.wfa-ok{font-weight:700;color:#bff0d3}
+.wfa-tunggu{font-weight:700;color:#ffe3a3}
