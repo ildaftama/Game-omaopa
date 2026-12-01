@@ -8,7 +8,7 @@
 <title>HRD — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
-<link rel="stylesheet" href="hrd-chat.css?v=4">
+<link rel="stylesheet" href="hrd-chat.css?v=5">
 <link rel="stylesheet" href="hrd-layout.css?v=47">
 </head>
 <body class="hrd-page">
@@ -26,10 +26,10 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=62"></script>
+<script type="module" src="core-hrd.js?v=63"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="hris-import.js?v=2"></script>
-<script src="hrd-chat.js?v=6"></script>
+<script src="hrd-chat.js?v=7"></script>
 <script>
 (function(){
   var O=null, main=document.getElementById('mainArea'), busy=false;
@@ -98,7 +98,7 @@
     wallet:'<path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>',
     inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
     alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
-    lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
+    undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
   };
   function ico(n,cls){ return '<svg class="'+(cls||'ico')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[n]||'')+'</svg>'; }
   function skRows(n){ var h=''; for(var i=0;i<(n||4);i++) h+='<div class="sk-row"><span class="sk c"></span><div class="grow"><span class="sk" style="width:'+(38+((i*17)%35))+'%"></span><span class="sk" style="width:'+(22+((i*13)%30))+'%;height:10px;margin-top:8px"></span></div></div>'; return h; }
@@ -239,8 +239,9 @@
     var key=u.uid+'|'+mode; if(key===bootKey) return; bootKey=key; state.uid=u.uid;
     document.getElementById('logoutBtn').onclick=async function(){ if(await confirmDialog({title:'Keluar dari HRD?', text:'Kamu perlu memasukkan nomor HP dan PIN lagi untuk masuk.', ok:'Keluar'})){ try{ await O.signOut(); }catch(e){} } };
     state.isMaster=!!isMst; state.izin=null; state.peranNama='';
-    if(mode==='hrd' && isMst){ try{ var pm=await O.peranSaya(); if(pm&&pm.peran){ state.peranId=pm.peran; state.peranNama=pm.nama; } }catch(e){} }
-    if(mode==='hrd' && !isMst){ var ps=await O.peranSaya(); if(ps&&ps.izin){ state.izin=ps.izin; state.peranNama=ps.nama; state.peranId=ps.peran; } else state.izin={ aksesHrd:true, lihatKaryawan:true, ubahKaryawan:true, buatAkun:true, verifikasiWajah:true, lihatAbsensi:true, setujuiCuti:true, catatDisiplin:true, kelolaPayroll:true, pengaturan:true }; }
+    if(mode==='hrd' && isMst){ try{ var pm=await O.peranSaya(); if(pm&&pm.peran){ state.peranId=pm.peran; state.peranNama=pm.nama; state.peranUrut=0; } }catch(e){} }
+    if(mode==='hrd' && !isMst){ var ps=await O.peranSaya(); if(ps&&ps.izin){ state.izin=ps.izin; state.peranNama=ps.nama; state.peranId=ps.peran; state.peranUrut=ps.urut==null?6:ps.urut; } else state.izin={ aksesHrd:true, lihatKaryawan:true, ubahKaryawan:true, buatAkun:true, verifikasiWajah:true, lihatAbsensi:true, setujuiCuti:true, catatDisiplin:true, kelolaPayroll:true, pengaturan:true }; }
+    if(mode==='hrd' && O.muatAturanDataDiri){ try{ await O.muatAturanDataDiri(); }catch(e){} }
     if(mode==='hrd'){ showTopbar(true); document.getElementById('roleBadge').textContent=isMst?(state.peranId==='gm'?'GM':'MASTER'):String(state.peranNama||'HRD').toUpperCase(); var h=(location.hash||'').slice(1); if(TABS.some(function(t){return t.id===h;})) state.tab=h; renderHRDApp();
       if(window.HrdChat) HrdChat.start({ O:O, toast:toast, tabs:TABS.filter(function(t){ return tabTerlihat(t); }), tautan:daftarTautan(), goTab:function(id){ bukaTautan(id); } }); return; }
     if(mode==='ko'){ showTopbar(true); document.getElementById('roleBadge').textContent='KEPALA OUTLET'; renderOutletApp(scope); return; }
@@ -355,7 +356,7 @@
     b.onclick=function(){ renderHRDApp(); }; a.insertBefore(b,a.firstChild); }
   // muat ulang isi tab yang sedang dibuka; kalau pengguna sedang di dialog/rincian, cukup beri tanda
   function segarkanTab(jenis){
-    var t=state.tab, relevan = t==='ringkasan' || (t==='izin' && /^(cuti|lembur)/.test(jenis)) || (t==='izinkar' && /^d:izin/.test(jenis)) || (t==='absensi' && /^d:(jadwal|izin|cuti)/.test(jenis)) || (t==='payroll' && jenis==='d:payroll') || (t==='karyawan' && jenis==='pendaftar') || (t==='absensi' && jenis==='absen' && state.absDate===ymdOf(new Date())) || (t==='kelengkapan' && jenis==='pendaftar');
+    var t=state.tab, relevan = t==='ringkasan' || (t==='izin' && /^(cuti|lembur)/.test(jenis)) || (t==='izinkar' && /^d:izin/.test(jenis)) || (t==='absensi' && /^d:(jadwal|izin|cuti)/.test(jenis)) || (t==='payroll' && jenis==='d:payroll') || (t==='karyawan' && jenis==='pendaftar') || (t==='absensi' && jenis==='absen' && state.absDate===ymdOf(new Date())) || (t==='kelengkapan' && jenis==='pendaftar') || (t==='pengaturan' && jenis==='d:peran');
     if(!relevan) return;
     // Ringkasan membaca banyak data: untuk absen masuk cukup diperbarui paling sering 2 menit sekali
     if(t==='ringkasan' && jenis==='absen'){ if(Date.now()-(state.ringkasanSegarAt||0)<120000) return; state.ringkasanSegarAt=Date.now(); }
@@ -1462,7 +1463,7 @@
         +(function(){ var kr=O.dataDiriKurang?O.dataDiriKurang(hr,k):[], hp=hr.noHp||k.phone||'';
             function r(l,v){ return '<div class="info-row"><span>'+l+'</span><b>'+(v?esc(v):'<span class="muted" style="font-weight:500">belum diisi</span>')+'</b></div>'; }
             return '<div class="form-section"><span class="label-caps">Data diri (diisi karyawan)</span> '+(kr.length?'<span class="pill warn">belum lengkap</span>':'<span class="pill ok">lengkap</span>')
-              +'<div class="info-list" style="margin-top:8px">'+r('Jenis kelamin',hr.jenisKelamin==='P'?'Perempuan':hr.jenisKelamin==='L'?'Laki-laki':'')+r('Tanggal lahir',hr.dob?fmtTgl(hr.dob):'')+r('Nomor HP',hp)+r('Email',hr.email||k.email)+r('NIK',hr.noKtp)+r('Alamat',hr.alamat)+r('Kontak darurat',[hr.kontakDaruratNama,hr.kontakDaruratHp].filter(Boolean).join(' · '))+'</div>'
+              +'<div class="info-list" style="margin-top:8px">'+r('Jenis kelamin',hr.jenisKelamin==='P'?'Perempuan':hr.jenisKelamin==='L'?'Laki-laki':'')+r('Tanggal lahir',hr.dob?fmtTgl(hr.dob):'')+r('Nomor HP',hp)+r('Email',hr.email||k.email)+r('NIK',hr.noKtp)+r('Alamat KTP',hr.alamat)+r('Alamat domisili',hr.domisiliSamaKtp?(hr.alamat?'Sama dengan KTP':''):hr.alamatDomisili)+r('Kontak darurat',[hr.kontakDaruratNama,hr.kontakDaruratHp].filter(Boolean).join(' · '))+'</div>'
               +(kr.length?'<div class="hint">Kurang: '+esc(kr.join(', '))+'. Karyawan belum bisa absen sebelum datanya lengkap.</div>':'')+'</div>'; })()
         +'<div class="form-section"><span class="label-caps">Posisi & lokasi</span>'+orgFieldsHtml('e')+'<label>Lokasi absen</label><select id="eOut">'+buildOutletOpts()+'</select>'
         +'<label>Cara absen</label><select id="eAbsen"><option value="">Otomatis menurut jabatan</option><option value="lokasi">Wajib di lokasi absen (sesuai radius lokasi)</option><option value="bebas">Bebas lokasi (seperti WFA, tanpa bukti izin)</option></select><div class="hint" id="eAbsenHint"></div></div>'
@@ -2389,11 +2390,11 @@
   DISC_LOADERS.izinj=discIzinj;   // didefinisikan di bagian Izin (lebih awal)   // dipasang di bagian Payroll (didefinisikan lebih awal)
   function renderPengaturan(body,act){
     act.innerHTML='';
-    var aksesHtml=(boleh('aturPeran')?'<div class="label-caps group-title">Akses</div>'+disc('peran','users','Peran & otoritas','Siapa HRD, manajer, dan lainnya, serta apa yang boleh mereka lakukan'):'')
+    var aksesHtml=(boleh('aturPeran')||boleh('kelolaPeran')?'<div class="label-caps group-title">Akses</div>'+disc('peran','users','Peran & otoritas','Siapa HRD, manajer, dan lainnya, serta apa yang boleh mereka lakukan'):'')
       +(state.isMaster&&state.peranId!=='gm'?disc('akungm','users','Pisahkan akun Master & GM','Master masuk dengan nomor HP, GM masuk dengan ID sendiri'):'');
     if(!boleh('pengaturan')){ body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml+'</div><div></div></div>';
       body.querySelectorAll('details.disc').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open && !dt.dataset.loaded){ dt.dataset.loaded='1'; var fn=DISC_LOADERS[dt.getAttribute('data-disc')]; if(fn) fn(document.getElementById('d-'+dt.getAttribute('data-disc'))); } }); }); return; }
-    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading','Sub-divisi yang memakai grading, level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+disc('izinj','clock','Jenis izin','Sakit, pulang lebih awal, datang terlambat, darurat, lainnya: batas, dokumen, dan persetujuan')+(bolehPayroll()?disc('payroll','wallet','Payroll','Komponen pendapatan & potongan, tarif, prorata, dan sumber sheet payroll'):'')+'</div>'
+    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading','Sub-divisi yang memakai grading, level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+disc('izinj','clock','Jenis izin','Sakit, pulang lebih awal, datang terlambat, darurat, lainnya: batas, dokumen, dan persetujuan')+disc('ddwajib','user','Data diri wajib','Kolom data diri yang harus diisi karyawan sebelum bisa absen, termasuk alamat domisili')+(bolehPayroll()?disc('payroll','wallet','Payroll','Komponen pendapatan & potongan, tarif, prorata, dan sumber sheet payroll'):'')+'</div>'
       +'<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml
       +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('datadiri','file','Data diri dari sheet database','Isi tanggal lahir, NIK, HP, alamat, email yang masih kosong')
       +'<div class="label-caps group-title">Jadwal kerja</div>'+disc('jadwal','cal','Sumber jadwal','Sheet jadwal tiap tim dan jam kerja Office')
@@ -2468,18 +2469,25 @@
   function boleh(k){ return puncak() || !!(state.izin && state.izin[k]); }
   // Payroll dikunci sementara: Master, GM, Manajer HRD, atau peran khusus "Payroll" (sama dengan pemeriksaan di server)
   function bolehPayroll(){ return puncak() || state.peranId==='manajerHrd' || state.peranId==='hrdPayroll' || (/payroll/i.test((state.peranId||'')+' '+(state.peranNama||'')) && boleh('kelolaPayroll')); }
-  function tabTerlihat(t){ if(t.id==='pengaturan') return boleh('pengaturan')||boleh('aturPeran'); if(t.id==='payroll') return bolehPayroll(); var k=IZIN_TAB[t.id]; return !k || boleh(k); }
+  function tabTerlihat(t){ if(t.id==='pengaturan') return boleh('pengaturan')||boleh('aturPeran')||boleh('kelolaPeran'); if(t.id==='payroll') return bolehPayroll(); var k=IZIN_TAB[t.id]; return !k || boleh(k); }
   var _peranCache=null;
   async function muatPeranAkses(paksa){ if(!_peranCache||paksa){ _peranCache=await O.daftarPeranAkses(); } return _peranCache; }
   function daftarUrutPeran(d){ return Object.keys(d.peran).map(function(id){ return Object.assign({ id:id }, d.peran[id]); }).sort(function(a,b){ return (a.urut||8)-(b.urut||8) || a.nama.localeCompare(b.nama); }); }
   function namaPeran(id){ var d=_peranCache&&_peranCache.peran; return (d&&d[id]&&d[id].nama)||({manajerHrd:'Manajer HRD',hrd:'HRD',hrdRekrutmen:'HRD Rekrutmen & Development',hrdPayroll:'HRD Payroll',gm:'General Manager',manajer:'Manajer',spv:'Supervisor',kepalaOutlet:'Captain / Koordinator',master:'Master'})[id]||id; }
 
+  // hierarki peran (owner 1 Des 2026): urut kecil = lebih tinggi. Selain Master/GM, hanya peran DI BAWAH peran sendiri yang bisa dikelola.
+  function urutSaya(){ return puncak()?0:(state.peranUrut==null?6:state.peranUrut); }
+  function urutDari(r){ return r?(Number(r.urut)||6):9; }
+  function bisaKelolaPeran(r){ if(!r || r.id==='master' || r.id==='gm') return false; if(puncak()) return true; return boleh('kelolaPeran') && r.id!==state.peranId && urutDari(r)>urutSaya(); }
+  function bisaBeriPeran(r){ if(puncak()) return r.id!=='master'||state.isMaster; return r.id==='karyawan' || urutDari(r)>urutSaya(); }
   // dialog ganti peran satu karyawan
   async function openPeranKaryawan(k, sesudah){
     var d=openDialog({ title:'Peran · '+(k.namaLengkap||''), sub:'Peran menentukan otoritas di HRIS dan jabatan untuk alur persetujuan.', body:skRows(2), foot:'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="prOk" disabled>Simpan peran</button>' });
     d.q('[data-cancel]').onclick=d.close;
     var data; try{ data=await muatPeranAkses(); }catch(e){ d.q('.dialog-body').innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
-    var list=daftarUrutPeran(data).filter(function(r){ return r.id!=='master' || puncak(); }), kini=k.peran||'karyawan';
+    var list=daftarUrutPeran(data).filter(function(r){ return (r.id!=='master' || puncak()) && (bisaBeriPeran(r) || r.id===(k.peran||'karyawan')); }), kini=k.peran||'karyawan';
+    var rKini=data.peran[kini]; if(!puncak() && kini!=='karyawan' && rKini && urutDari(rKini)<=urutSaya()){
+      d.q('.dialog-body').innerHTML='<div class="alert info" style="display:block;margin:0">'+esc(k.namaLengkap||'Karyawan ini')+' berperan <b>'+esc(rKini.nama)+'</b>, setara atau di atas peranmu ('+esc(state.peranNama||'')+'). Perannya hanya bisa diubah Master atau peran di atasnya.</div>'; d.q('#prOk').hidden=true; d.q('[data-cancel]').textContent='Tutup'; return; }
     function ringkas(r){ var on=data.izin.filter(function(z){ return r.izin[z.id]; }).map(function(z){ return z.label; }); return on.length?on.join(' · '):'Tanpa otoritas khusus — hanya halaman Tim'; }
     var semuaK=(await loadAll())||[], divisiSet={}; semuaK.forEach(function(x){ var dv=x.divisi||x.claimDivisi; if(dv && x.active!==false && x.approvalStatus==='approved') divisiSet[dv]=1; }); ((k.cakupan||{}).divisi||[]).forEach(function(dv){ divisiSet[dv]=1; });   // divisi tanpa karyawan aktif tidak ditawarkan (kecuali sudah dipilih)
     var cak=k.cakupan||{}, cakDiv=cak.divisi||[], cakOut=cak.outlet||[], lokasi=lokasiAbsenHris();
@@ -2517,6 +2525,27 @@
       try{ var r=await O.pisahkanAkunGM(id,pw); box.innerHTML='<div class="alert ok" style="display:block">Selesai. GM sekarang masuk dengan ID <b>'+esc(r.loginId)+'</b> (di halaman HRD maupun /tim). '+r.dipindah+' catatan ikut dipindah. Akun nomor HP ini tetap Master.</div>'; toast('Akun Master & GM sudah dipisah.'); state.all=null; }
       catch(e){ msg.textContent=errMsg(e); b.disabled=false; b.textContent='Pisahkan akun'; } };
   };
+  // ---------- Pengaturan › Data diri wajib (owner 1 Des 2026) ----------
+  DISC_LOADERS.ddwajib=async function(box){
+    box.innerHTML=skRows(2); var r;
+    try{ r=await O.muatAturanDataDiri(true); }catch(e){ box.innerHTML='<div class="alert bad" style="display:block">'+esc(errMsg(e))+'</div>'; return; }
+    var KET={ dob:'Untuk usia, BPJS, dan ucapan ulang tahun', jenisKelamin:'Perempuan / laki-laki', noHp:'Nomor yang aktif dipakai karyawan', email:'Format email harus benar', noKtp:'16 digit sesuai KTP',
+      alamat:'Alamat persis seperti di KTP', alamatDomisili:'Tempat tinggal sekarang; karyawan bisa centang "sama dengan KTP"', kontakDarurat:'Nama dan nomor HP keluarga / kerabat (bukan nomor sendiri)' };
+    var kolom=(r.kolom&&r.kolom.length)?r.kolom:Object.keys(KET).map(function(k){ return { id:k, label:k }; });
+    var semua=[], hrAll={}; try{ var rr=await Promise.all([loadAll(), O.listKaryawanHRSemua().catch(function(){ return {}; })]); semua=rr[0]||[]; hrAll=rr[1]||{}; }catch(e){}
+    var aktif=semua.filter(function(k){ return statusOf(k)==='aktif' && !k.isDummy; });
+    box.innerHTML='<p class="hint" style="margin:0 0 10px">Karyawan <b>tidak bisa absen</b> sebelum semua kolom yang dicentang terisi. Perubahan langsung berlaku di /tim tanpa perlu muat ulang.</p>'
+      +'<div class="izin-list">'+kolom.map(function(c){ return '<label class="izin-row"><input type="checkbox" data-ddw="'+esc(c.id)+'"'+(r.wajib[c.id]?' checked':'')+'><span>'+esc(c.label)+'<small class="muted" style="display:block;font-weight:500">'+esc(KET[c.id]||'')+'</small></span></label>'; }).join('')+'</div>'
+      +'<div class="hint" id="ddwDampak" style="margin-top:10px"></div>'
+      +'<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn primary sm" id="ddwSimpan">Simpan</button></div>';
+    function pilihan(){ var w={}; box.querySelectorAll('[data-ddw]').forEach(function(c){ w[c.getAttribute('data-ddw')]=c.checked; }); return w; }
+    function dampak(){ var w=pilihan(), n=aktif.filter(function(k){ return O.dataDiriKurang(hrAll[k.id]||{},k,w).length; }).length;
+      box.querySelector('#ddwDampak').innerHTML=Object.keys(hrAll).length?'Dengan pilihan ini, <b>'+n+' dari '+aktif.length+'</b> karyawan aktif datanya belum lengkap (belum bisa absen).':''; }
+    box.querySelectorAll('[data-ddw]').forEach(function(c){ c.onchange=dampak; }); dampak();
+    box.querySelector('#ddwSimpan').onclick=async function(){ if(busy) return; busy=true; this.disabled=true; this.textContent='Menyimpan…';
+      try{ await O.simpanAturanDataDiri(pilihan()); toast('Data diri wajib disimpan. Berlaku langsung di /tim.'); }catch(e){ toast(errMsg(e),true); }
+      busy=false; this.disabled=false; this.textContent='Simpan'; };
+  };
   DISC_LOADERS.datadiri=function(box){
     box.innerHTML='<p class="hint" style="margin:0 0 10px">Mengambil data dari sheet <b>ID KARYAWAN › Database</b> lalu mengisi data diri karyawan yang <b>masih kosong</b> (dicocokkan lewat nomor pegawai, atau nama bila unik). Isian karyawan sendiri tidak ditimpa. Kontak darurat tetap diisi karyawan bila di sheet kosong.</p><button class="btn primary sm" id="ddJalan">Isi sekarang</button><div id="ddHasil" style="margin-top:10px"></div>';
     box.querySelector('#ddJalan').onclick=async function(){ if(busy) return; busy=true; this.disabled=true; this.textContent='Memproses…';
@@ -2528,37 +2557,69 @@
     box.innerHTML=skRows(3);
     var data, all;
     try{ var r=await Promise.all([muatPeranAkses(true), loadAll()]); data=r[0]; all=r[1]||[]; }catch(e){ box.innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
-    var aktif=all.filter(function(k){ return statusOf(k)==='aktif'; }), list=daftarUrutPeran(data);
+    if(data.saya){ state.peranUrut=data.saya.urut; }
+    var aktif=all.filter(function(k){ return statusOf(k)==='aktif'; }), list=daftarUrutPeran(data), kelola=puncak()||boleh('kelolaPeran');
     function anggota(id){ return aktif.filter(function(k){ return (k.peran||'karyawan')===id; }); }
+    function simpanUlang(){ _peranCache=null; DISC_LOADERS.peran(box); }
+    var NAMA_AKSI={ tambah:'menambah', ubah:'mengubah', hapus:'menghapus', pulihkan:'memulihkan' };
     mountDrill(box,{ title:'Semua peran',
-      html:function(){ return '<p class="drill-lead">Karyawan tanpa peran otomatis menjadi <b>Karyawan</b>. '+(puncak()?'Ketuk peran untuk melihat anggota dan mengatur otoritasnya.':'Hanya Master yang bisa mengubah otoritas peran.')+'</p><div class="sum-list">'
-        +list.map(function(r){ var n=r.id==='master'?'–':anggota(r.id).length, on=data.izin.filter(function(z){ return r.izin[z.id]; }).length; return sumRow(r.id,n,r.nama,r.id==='master'?'semua otoritas · diatur dari akun staff':r.id==='gm'?'semua otoritas · setara Master':on+' dari '+data.izin.length+' otoritas'+(r.kustom?' · peran tambahan':''),r.id==='karyawan'?'':'info'); }).join('')+'</div>'
-        +(puncak()?'<button class="btn sm" id="prTambah" style="margin-top:12px">'+ico('plus')+'Tambah peran</button>':''); },
+      html:function(){ return '<p class="drill-lead">Urutan dari yang tertinggi. Karyawan tanpa peran otomatis menjadi <b>Karyawan</b>. '
+          +(puncak()?'Ketuk peran untuk melihat anggota dan mengatur otoritasnya.':kelola?'Kamu bisa menambah, mengubah, dan menghapus peran <b>di bawah</b> peranmu ('+esc(state.peranNama||'')+'). Peran yang setara atau di atasnya hanya bisa dilihat.':'Hanya Master yang bisa mengubah otoritas peran.')+'</p><div class="sum-list">'
+        +list.map(function(r){ var n=r.id==='master'?'–':anggota(r.id).length, on=data.izin.filter(function(z){ return r.izin[z.id]; }).length, kunci=kelola && !bisaKelolaPeran(r) && r.id!=='master' && r.id!=='gm';
+          return sumRow(r.id,n,r.nama,(r.id==='master'?'semua otoritas · diatur dari akun staff':r.id==='gm'?'semua otoritas · setara Master':on+' dari '+data.izin.length+' otoritas'+(r.kustom?' · peran tambahan':''))+(r.id==='karyawan'||r.id==='master'||r.id==='gm'?'':' · urutan '+urutDari(r))+(kunci?' · terkunci untukmu':''),r.id==='karyawan'?'':'info'); }).join('')+'</div>'
+        +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'+(kelola?'<button class="btn sm" id="prTambah">'+ico('plus')+'Tambah peran</button>':'')+'<button class="btn sm quiet" id="prRiwayat">'+ico('clock')+'Riwayat perubahan</button></div>'; },
       bind:function(el,push){ el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var r=list.filter(function(x){ return x.id===b.getAttribute('data-sum'); })[0]; if(r) push(peranView(r)); }; });
-        var t=el.querySelector('#prTambah'); if(t) t.onclick=function(){ push(peranView({ id:'', nama:'', tingkat:'staff', izin:{}, kustom:true, baru:true })); }; } });
+        var t=el.querySelector('#prTambah'); if(t) t.onclick=function(){ push(peranView({ id:'', nama:'', tingkat:'staff', urut:Math.max(6,urutSaya()+1), izin:{}, kustom:true, baru:true })); };
+        el.querySelector('#prRiwayat').onclick=function(){ push(riwayatView()); }; } });
+    function riwayatView(){
+      var isi=null, galat='';
+      return { title:'Riwayat perubahan',
+        html:function(){ if(galat) return '<div class="alert bad" style="display:block">'+esc(galat)+'</div>'; if(!isi) return skRows(3);
+          if(!isi.riwayat.length) return '<p class="muted">Belum ada perubahan peran yang tercatat.</p>';
+          return '<p class="drill-lead">'+(isi.puncak?'Penghapusan peran oleh siapa pun bisa kamu pulihkan beserta anggotanya.':'Penghapusan peran hanya bisa dipulihkan oleh Master.')+'</p><div class="list">'+isi.riwayat.map(function(x){
+            var w=x.waktu?new Date(x.waktu):null, tgl=w?w.toLocaleDateString('id-ID',{ day:'numeric', month:'short' })+' '+w.toLocaleTimeString('id-ID',{ hour:'2-digit', minute:'2-digit' }):'';
+            var pill=x.aksi==='hapus'?(x.dipulihkan?'<span class="pill ok">Dipulihkan</span>':'<span class="pill bad">Dihapus</span>'):x.aksi==='tambah'?'<span class="pill info">Ditambah</span>':x.aksi==='pulihkan'?'<span class="pill ok">Pemulihan</span>':'<span class="pill neutral">Diubah</span>';
+            return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(x.namaPeran||x.peranId)+' '+pill+'</div><div class="sub">'+esc(x.olehNama||'')+(x.olehPeran?' ('+esc(x.olehPeran)+')':'')+' '+(NAMA_AKSI[x.aksi]||x.aksi)+' peran · '+esc(tgl)
+              +(x.aksi==='hapus'&&x.anggota?' · '+x.anggota+' karyawan nonaktif dilepas':'')+(x.dipulihkan&&x.dipulihkanNama?' · dipulihkan '+esc(x.dipulihkanNama):'')+'</div></div>'
+              +(x.bisaPulihkan?'<button class="btn sm" data-pulih="'+esc(x.id)+'">'+ico('undo')+'Pulihkan</button>':'')+'</div>'; }).join('')+'</div>'; },
+        bind:function(el){
+          if(!isi && !galat){ O.riwayatPeran().then(function(r){ isi=r; }).catch(function(e){ galat=errMsg(e); }).then(function(){ var v=riwayatView._aktif; if(v && box.contains(el)) { el.innerHTML=v.html(); v.bind(el); } }); }
+          riwayatView._aktif=this;
+          el.querySelectorAll('[data-pulih]').forEach(function(b){ b.onclick=async function(){ var x=isi.riwayat.filter(function(y){ return y.id===b.getAttribute('data-pulih'); })[0]; if(!x) return;
+            if(!(await confirmDialog({ title:'Pulihkan peran '+(x.namaPeran||'')+'?', text:'Peran beserta otoritasnya kembali seperti sebelum dihapus oleh '+(x.olehNama||'')+'.'+(x.anggota?' '+x.anggota+' karyawan yang dilepas mendapat peran ini lagi (bila belum diberi peran lain).':''), ok:'Pulihkan' }))) return;
+            if(busy) return; busy=true; b.disabled=true;
+            try{ var r=await O.pulihkanPeran(x.id); toast('Peran '+r.nama+' dipulihkan'+(r.kembali?' · '+r.kembali+' karyawan kembali memegangnya':'')+'.'); busy=false; simpanUlang(); }catch(e){ toast(errMsg(e),true); busy=false; b.disabled=false; } }; });
+        } };
+    }
     function peranView(r){
-      var bisaUbah=puncak() && r.id!=='master' && r.id!=='gm';
+      var bisaUbah=r.baru?kelola:bisaKelolaPeran(r), saya=urutSaya(), hapusBoleh=bisaUbah && !r.baru && ['master','gm','karyawan'].indexOf(r.id)<0;
+      var alasan=r.id==='master'||r.id==='gm'?'':!kelola?'':r.id===state.peranId?'Ini peranmu sendiri, jadi tidak bisa kamu ubah. Minta Master bila perlu.':!bisaUbah?'Peran ini setara atau di atas peranmu ('+(state.peranNama||'')+'), jadi hanya bisa dilihat.':'';
+      var pilihanUrut=[]; for(var u=Math.max(2,saya+1); u<=8; u++) pilihanUrut.push(u);
       return { title:r.baru?'Peran baru':r.nama,
         html:function(){ var org=r.baru?[]:anggota(r.id);
-          return (bisaUbah?'<div class="field-row"><div><label style="margin-top:0">Nama peran</label><input id="prNama" value="'+esc(r.nama)+'"'+(r.id==='karyawan'?' disabled':'')+' placeholder="mis. Admin Outlet"></div><div><label style="margin-top:0">Jabatan untuk alur kerja</label><select id="prTingkat">'
-              +[['staff','Staff'],['spv','Supervisor'],['manajer','Manajer'],['gm','General Manager'],['kepalaOutlet','Captain / Koordinator']].map(function(x){ return '<option value="'+x[0]+'"'+(r.tingkat===x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select></div></div>'
+          return (alasan?'<div class="alert info" style="display:block;margin:0 0 12px">'+ico('lock')+' '+esc(alasan)+'</div>':'')
+            +(bisaUbah?'<div class="field-row"><div><label style="margin-top:0">Nama peran</label><input id="prNama" value="'+esc(r.nama)+'"'+(r.id==='karyawan'?' disabled':'')+' placeholder="mis. Admin Outlet"></div><div><label style="margin-top:0">Jabatan untuk alur kerja</label><select id="prTingkat">'
+              +[['staff','Staff'],['spv','Supervisor'],['manajer','Manajer'],['gm','General Manager'],['kepalaOutlet','Captain / Koordinator']].filter(function(x){ return puncak()||x[0]!=='gm'||r.tingkat==='gm'; }).map(function(x){ return '<option value="'+x[0]+'"'+(r.tingkat===x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select></div></div>'
+              +(r.id==='karyawan'?'':'<label>Urutan hierarki</label><select id="prUrut">'+pilihanUrut.map(function(u){ var sama=list.filter(function(x){ return x.id!==r.id && x.id!=='master' && x.id!=='gm' && urutDari(x)===u; }).map(function(x){ return x.nama; });
+                  return '<option value="'+u+'"'+(urutDari(r)===u?' selected':'')+'>'+u+(sama.length?' · setara '+esc(sama.slice(0,3).join(', '))+(sama.length>3?', …':''):'')+'</option>'; }).join('')+'</select>'
+                +'<div class="hint">Angka kecil = lebih tinggi. Peran hanya bisa mengelola peran dengan angka lebih besar darinya (Master & GM di puncak).</div>')
               +'<div class="hint">Jabatan dipakai untuk persetujuan cuti tim dan absen bebas lokasi (Manajer, GM, dan SPV tanpa lokasi tetap).</div>':'')
-            +(r.id==='gm'?'<div class="alert info" style="margin-top:0"><div>General Manager setara Master: semua otoritas selalu aktif.</div></div>':'')+'<div class="label-caps" style="margin:14px 0 8px">Otoritas</div><div class="izin-list">'+data.izin.map(function(z){ var on=r.id==='master'||!!r.izin[z.id];
-              return '<label class="izin-row"><input type="checkbox" data-izin="'+esc(z.id)+'"'+(on?' checked':'')+(bisaUbah?'':' disabled')+'><span>'+esc(z.label)+'</span></label>'; }).join('')+'</div>'
-            +(bisaUbah?'<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn primary sm" id="prSimpan">Simpan otoritas</button>'+(r.kustom&&!r.baru?'<button class="btn quiet sm danger-text" id="prHapus">Hapus peran ini</button>':'')+'</div>':'')
+            +(r.id==='gm'?'<div class="alert info" style="margin-top:0"><div>General Manager setara Master: semua otoritas selalu aktif.</div></div>':'')+'<div class="label-caps" style="margin:14px 0 8px">Otoritas</div><div class="izin-list">'+data.izin.map(function(z){ var on=r.id==='master'||!!r.izin[z.id], milik=puncak()||boleh(z.id);
+              return '<label class="izin-row"'+(bisaUbah&&!milik?' title="Kamu sendiri tidak punya otoritas ini, jadi tidak bisa memberikannya"':'')+'><input type="checkbox" data-izin="'+esc(z.id)+'"'+(on?' checked':'')+(bisaUbah&&milik?'':' disabled')+'><span>'+esc(z.label)+(bisaUbah&&!milik?' <small class="muted">· hanya Master</small>':'')+'</span></label>'; }).join('')+'</div>'
+            +(bisaUbah?'<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn primary sm" id="prSimpan">'+(r.baru?'Tambah peran':'Simpan otoritas')+'</button>'+(hapusBoleh?'<button class="btn quiet sm danger-text" id="prHapus">Hapus peran ini</button>':'')+'</div>':'')
             +(r.baru?'':'<div class="label-caps" style="margin:18px 0 8px">Anggota ('+org.length+')</div>'+(org.length?'<div class="list">'+org.slice(0,80).map(function(k){ return '<div class="hris-row clickable" data-k="'+esc(k.id)+'">'+avatar(k.namaLengkap)+'<div class="grow"><div class="nm">'+esc(k.namaLengkap)+'</div><div class="sub">'+esc(orgLabelOf(k))+' · '+esc(k.outlet||'-')+'</div></div><span class="chev">›</span></div>'; }).join('')+'</div>'+(org.length>80?'<p class="hint">dan '+(org.length-80)+' lainnya — lihat di tab Karyawan.</p>':''):'<p class="muted">Belum ada anggota. Atur peran dari data karyawan (tombol "Peran").</p>')); },
         bind:function(el){
           el.querySelectorAll('[data-k]').forEach(function(rw){ rw.onclick=function(){ var k=all.filter(function(x){ return x.id===rw.getAttribute('data-k'); })[0]; if(k) openKaryawanEdit(k); }; });
           var sv=el.querySelector('#prSimpan'); if(sv) sv.onclick=async function(){ if(busy) return;
-            var id=r.id; if(r.baru){ var nm=(el.querySelector('#prNama').value||'').trim(); if(!nm){ toast('Isi nama peran dulu.',true); return; } id=nm.toLowerCase().replace(/[^a-z0-9]+(.)?/g,function(m,c){ return c?c.toUpperCase():''; }).replace(/^[^a-z]+/,'').slice(0,28)||('peran'+Date.now().toString(36)); if(data.peran[id]) id=id+Date.now().toString(36).slice(-3); }
-            var simpan={}; Object.keys(data.peran).forEach(function(pid){ if(pid==='master') return; var x=data.peran[pid]; simpan[pid]={ nama:x.nama, tingkat:x.tingkat, izin:x.izin }; });
+            var nm=el.querySelector('#prNama')?(el.querySelector('#prNama').value||'').trim():r.nama; if(r.baru && !nm){ toast('Isi nama peran dulu.',true); return; }
             var izin={}; el.querySelectorAll('[data-izin]').forEach(function(c){ izin[c.getAttribute('data-izin')]=c.checked; });
-            simpan[id]={ nama:el.querySelector('#prNama')?el.querySelector('#prNama').value.trim()||r.nama:r.nama, tingkat:el.querySelector('#prTingkat')?el.querySelector('#prTingkat').value:r.tingkat, izin:izin };
-            busy=true; this.disabled=true; try{ await O.simpanPeranAkses(simpan); toast('Otoritas peran disimpan.'); busy=false; DISC_LOADERS.peran(box); }catch(e){ toast(errMsg(e),true); busy=false; this.disabled=false; } };
+            var x={ id:r.id, baru:!!r.baru, nama:nm||r.nama, tingkat:el.querySelector('#prTingkat')?el.querySelector('#prTingkat').value:r.tingkat, urut:el.querySelector('#prUrut')?Number(el.querySelector('#prUrut').value):urutDari(r), izin:izin };
+            busy=true; this.disabled=true; this.textContent='Menyimpan…';
+            try{ var h=await O.ubahPeran(x); toast(r.baru?'Peran '+h.nama+' ditambahkan.':'Peran '+h.nama+' disimpan.'); busy=false; simpanUlang(); }catch(e){ toast(errMsg(e),true); busy=false; this.disabled=false; this.textContent=r.baru?'Tambah peran':'Simpan otoritas'; } };
           var hp=el.querySelector('#prHapus'); if(hp) hp.onclick=async function(){ if(anggota(r.id).length){ toast('Pindahkan dulu '+anggota(r.id).length+' anggotanya ke peran lain.',true); return; }
-            if(!(await confirmDialog({ title:'Hapus peran '+r.nama+'?', text:'Peran ini tidak bisa dipilih lagi.', ok:'Hapus', tone:'danger' }))) return;
-            var simpan={}; Object.keys(data.peran).forEach(function(pid){ if(pid==='master') return; var x=data.peran[pid]; simpan[pid]={ nama:x.nama, tingkat:x.tingkat, izin:x.izin }; }); simpan[r.id].dihapus=true;
-            try{ await O.simpanPeranAkses(simpan); toast('Peran dihapus.'); DISC_LOADERS.peran(box); }catch(e){ toast(errMsg(e),true); } };
+            if(!(await confirmDialog({ title:'Hapus peran '+r.nama+'?', text:'Peran ini tidak bisa dipilih lagi. Penghapusan tercatat di Riwayat perubahan'+(puncak()?' dan bisa kamu pulihkan.':' dan bisa dipulihkan oleh Master.'), ok:'Hapus', tone:'danger' }))) return;
+            if(busy) return; busy=true;
+            try{ await O.hapusPeran(r.id); toast('Peran '+r.nama+' dihapus.'); busy=false; simpanUlang(); }catch(e){ toast(errMsg(e),true); busy=false; } };
         } };
     }
   };

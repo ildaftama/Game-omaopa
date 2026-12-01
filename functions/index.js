@@ -52,8 +52,8 @@ async function peranPengguna(req) {
   if (kw.exists && kw.data().peran === 'gm' && daftar.gm) id = 'gm';          // GM punya akun sendiri (setara Master), dibedakan dari akun Master nomor HP
   else if (x.master === true || email.split('@')[0] === MASTER_PHONE) id = 'master';
   else if (kw.exists && kw.data().peran && daftar[kw.data().peran]) id = kw.data().peran;
-  else if (x.hrd === true) id = 'hrd';
-  return { uid, peran: id, nama: daftar[id].nama, izin: daftar[id].izin, daftar };
+  else if (x.hrd === true && daftar.hrd) id = 'hrd';
+  return { uid, peran: id, nama: daftar[id].nama, izin: daftar[id].izin, urut: (id === 'master' || id === 'gm') ? 0 : (Number(daftar[id].urut) || 6), daftar };
 }
 async function pastikanIzin(req, izin) {
   const p = await peranPengguna(req);
@@ -243,18 +243,57 @@ exports.aturAktifKaryawan = onCall(async (req) => {
   return { ok: true, n: uids.length };
 });
 
-// data diri yang wajib diisi karyawan (sama dengan dataDiriKurang di core-hrd.js)
+// data diri yang wajib diisi karyawan (sama dengan dataDiriKurang di core-hrd.js).
+// Owner 1 Des 2026: HRD bisa memilih kolom yang wajib (settings/dataDiriWajib); alamat domisili boleh berbeda dari KTP.
 const hpNorm = (s) => { let v = String(s || '').replace(/\D/g, ''); if (v.startsWith('62')) v = '0' + v.slice(2); return v; };
-function dataDiriKurang(hr, kw) {
-  const h = hr || {}, out = [];
-  if (!h.dob) out.push('tanggal lahir');
-  if (!String(h.alamat || '').trim()) out.push('alamat');
-  const hp = hpNorm(h.noHp || (kw && kw.phone)); if (hp.length < 9) out.push('nomor HP');
-  if (String(h.noKtp || '').replace(/\D/g, '').length !== 16) out.push('NIK 16 digit');
-  if (!String(h.kontakDaruratNama || '').trim()) out.push('nama kontak darurat');
-  const kd = hpNorm(h.kontakDaruratHp); if (kd.length < 9) out.push('HP kontak darurat'); else if (kd === hp) out.push('HP kontak darurat (tidak boleh sama dengan HP sendiri)');
+const DATA_DIRI_KOLOM = [['dob', 'Tanggal lahir'], ['jenisKelamin', 'Jenis kelamin'], ['noHp', 'Nomor HP'], ['email', 'Email'], ['noKtp', 'NIK (16 digit)'],
+  ['alamat', 'Alamat sesuai KTP'], ['alamatDomisili', 'Alamat domisili / tempat tinggal'], ['kontakDarurat', 'Kontak darurat (nama + nomor HP)']];
+const DATA_DIRI_BAWAAN = { dob: true, jenisKelamin: false, noHp: true, email: false, noKtp: true, alamat: true, alamatDomisili: false, kontakDarurat: true };
+function rapikanWajib(w) { const out = {}; DATA_DIRI_KOLOM.forEach(([k]) => { out[k] = w && k in w ? !!w[k] : DATA_DIRI_BAWAAN[k]; }); return out; }
+async function aturanDataDiriWajib() { const s = await db.doc('settings/dataDiriWajib').get(); return rapikanWajib(s.exists ? s.data().wajib : null); }
+function dataDiriKurang(hr, kw, wajib) {
+  const h = hr || {}, out = [], w = rapikanWajib(wajib);
+  if (w.dob && !h.dob) out.push('tanggal lahir');
+  if (w.jenisKelamin && !['P', 'L'].includes(h.jenisKelamin)) out.push('jenis kelamin');
+  const hp = hpNorm(h.noHp || (kw && kw.phone)); if (w.noHp && hp.length < 9) out.push('nomor HP');
+  if (w.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(h.email || (kw && kw.email) || '').trim())) out.push('email');
+  if (w.noKtp && String(h.noKtp || '').replace(/\D/g, '').length !== 16) out.push('NIK 16 digit');
+  if (w.alamat && !String(h.alamat || '').trim()) out.push('alamat KTP');
+  if (w.alamatDomisili && !(h.domisiliSamaKtp ? String(h.alamat || '').trim() : String(h.alamatDomisili || '').trim())) out.push('alamat domisili');
+  if (w.kontakDarurat) {
+    if (!String(h.kontakDaruratNama || '').trim()) out.push('nama kontak darurat');
+    const kd = hpNorm(h.kontakDaruratHp); if (kd.length < 9) out.push('HP kontak darurat'); else if (kd === hp) out.push('HP kontak darurat (tidak boleh sama dengan HP sendiri)');
+  }
   return out;
 }
+exports.aturanDataDiri = onCall(async (req) => { butuhLogin(req); return { kolom: DATA_DIRI_KOLOM.map(([id, label]) => ({ id, label })), wajib: await aturanDataDiriWajib() }; });
+exports.simpanAturanDataDiri = onCall(async (req) => {
+  const uid = await pastikanIzin(req, 'pengaturan'), wajib = rapikanWajib((req.data || {}).wajib || {});
+  await db.doc('settings/dataDiriWajib').set({ wajib, diubahOleh: uid, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  denyut('dataDiri'); return { ok: true, wajib };
+});
+// karyawan menyimpan data dirinya sendiri (lewat server supaya kolom baru seperti alamat domisili tidak bergantung aturan Firestore)
+exports.simpanDataDiriSaya = onCall(async (req) => {
+  const uid = butuhLogin(req), p = (req.data || {}).patch || {}, clean = {};
+  const kw = await db.doc('karyawan/' + uid).get(); if (!kw.exists) throw new HttpsError('permission-denied', 'Akun karyawan tidak ditemukan.');
+  const teks = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+  if ('dob' in p) { const v = teks(p.dob, 10); if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new HttpsError('invalid-argument', 'Tanggal lahir tidak valid.'); clean.dob = v; }
+  if ('jenisKelamin' in p) { if (!['', 'P', 'L'].includes(p.jenisKelamin)) throw new HttpsError('invalid-argument', 'Jenis kelamin tidak valid.'); clean.jenisKelamin = p.jenisKelamin; }
+  if ('email' in p) { const v = teks(p.email, 120); if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new HttpsError('invalid-argument', 'Format email belum benar.'); clean.email = v; }
+  if ('noHp' in p) clean.noHp = teks(p.noHp, 20);
+  if ('noKtp' in p) clean.noKtp = teks(p.noKtp, 20).replace(/\D/g, '');
+  if ('alamat' in p) clean.alamat = teks(p.alamat, 400);
+  if ('alamatDomisili' in p) clean.alamatDomisili = teks(p.alamatDomisili, 400);
+  if ('domisiliSamaKtp' in p) clean.domisiliSamaKtp = !!p.domisiliSamaKtp;
+  if ('kontakDaruratNama' in p) clean.kontakDaruratNama = teks(p.kontakDaruratNama, 80);
+  if ('kontakDaruratHp' in p) clean.kontakDaruratHp = teks(p.kontakDaruratHp, 20);
+  if ('customFields' in p && p.customFields && typeof p.customFields === 'object' && JSON.stringify(p.customFields).length < 8000) clean.customFields = p.customFields;
+  if (clean.kontakDaruratHp && hpNorm(clean.kontakDaruratHp) === hpNorm(clean.noHp || (kw.get('phone') || ''))) throw new HttpsError('invalid-argument', 'Nomor HP kontak darurat tidak boleh sama dengan nomor HP-mu sendiri.');
+  clean.updatedAt = admin.firestore.FieldValue.serverTimestamp();
+  await db.doc('karyawanHR/' + uid).set(clean, { merge: true });
+  if ('email' in clean) await db.doc('karyawan/' + uid).set({ email: clean.email }, { merge: true });
+  return { ok: true };
+});
 
 // Isi data diri karyawan dari sheet database HR (sheet "ID KARYAWAN" › tab Database, dibagikan lewat tautan).
 // Hanya mengisi kolom yang masih kosong di karyawanHR, tidak menimpa isian karyawan. Data tidak dikembalikan ke pemanggil, hanya jumlahnya.
@@ -401,12 +440,123 @@ exports.passwordSudahDiganti = onCall(async (req) => {
 // ---------------------------------------------------------------- peran & otoritas
 exports.peranSaya = onCall(async (req) => {
   const p = await peranPengguna(req);
-  return { peran: p.peran, nama: p.nama, izin: p.izin };
+  return { peran: p.peran, nama: p.nama, izin: p.izin, urut: p.urut };
 });
 exports.daftarPeranAkses = onCall(async (req) => {
   await pastikanHRD(req);
-  const daftar = await bacaPeranAkses();
-  return { peran: daftar, izin: P.IZIN.map(([id, label]) => ({ id, label })) };
+  const p = await peranPengguna(req);
+  return { peran: p.daftar, izin: P.IZIN.map(([id, label]) => ({ id, label })), saya: { peran: p.peran, urut: p.urut, puncak: puncakPeran(p.peran), izin: p.izin } };
+});
+
+// ---- kelola peran satu per satu (owner 1 Des 2026)
+// Master/GM bebas. Pemegang otoritas 'kelolaPeran' (bawaan: Manajer HRD) hanya boleh menambah/mengubah/menghapus peran DI BAWAH
+// perannya (urut lebih besar), tidak bisa mengubah perannya sendiri, dan tidak bisa memberi otoritas yang ia sendiri tidak punya.
+// Setiap perubahan dicatat di peranRiwayat; penghapusan bisa dipulihkan oleh Master/GM.
+const puncakPeran = (id) => id === 'master' || id === 'gm';
+const urutPeran = (daftar, id) => (daftar[id] ? (Number(daftar[id].urut) || 6) : 9);
+async function pastikanKelolaPeran(req) {
+  const p = await peranPengguna(req);
+  if (!puncakPeran(p.peran) && !p.izin.kelolaPeran) throw new HttpsError('permission-denied', 'Peranmu (' + p.nama + ') tidak punya otoritas mengelola peran.');
+  return p;
+}
+function cekBolehKelola(p, id) {
+  if (puncakPeran(id)) throw new HttpsError('permission-denied', 'Peran Master dan GM tidak bisa diubah.');
+  if (puncakPeran(p.peran)) return;
+  if (id === p.peran) throw new HttpsError('permission-denied', 'Peranmu sendiri (' + p.nama + ') tidak bisa kamu ubah atau hapus. Minta Master.');
+  if (urutPeran(p.daftar, id) <= p.urut) throw new HttpsError('permission-denied', 'Peran ' + p.daftar[id].nama + ' setara atau di atas peranmu (' + p.nama + '), jadi tidak bisa kamu ubah atau hapus.');
+}
+async function namaPengguna(uid) {
+  const [kw, st] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('staff/' + uid).get()]);
+  return (kw.exists && kw.get('namaLengkap')) || (st.exists && st.get('name')) || 'Pengguna';
+}
+const salinPeran = (r) => ({ nama: r.nama, tingkat: r.tingkat, urut: Number(r.urut) || 6, izin: Object.assign({}, r.izin), kustom: !!r.kustom });
+async function catatRiwayatPeran(p, x) {
+  await db.collection('peranRiwayat').add(Object.assign({ oleh: p.uid, olehNama: await namaPengguna(p.uid), olehPeran: p.nama, dipulihkan: false,
+    createdAt: admin.firestore.FieldValue.serverTimestamp() }, x));
+}
+// akses halaman HRD (aturan Firestore memakai dokumen staff) mengikuti otoritas peran
+async function sinkronStaffPeran(id) {
+  if (puncakPeran(id)) return;
+  const daftar = await bacaPeranAkses(), r = daftar[id], snap = await db.collection('karyawan').where('peran', '==', id).get(); if (snap.empty || !r) return;
+  const batch = db.batch(); snap.forEach((d) => batch.set(db.doc('staff/' + d.id), { hrd: !!r.izin.aksesHrd, peran: id }, { merge: true })); await batch.commit();
+}
+exports.ubahPeran = onCall(async (req) => {
+  const p = await pastikanKelolaPeran(req), d = req.data || {}, baru = !!d.baru;
+  let id = String(d.id || ''); const nama = String(d.nama || '').trim().slice(0, 40);
+  const simpanS = await db.doc('settings/peranAkses').get(), simpanan = simpanS.exists ? (simpanS.data().peran || {}) : {};
+  if (baru) {
+    if (!nama) throw new HttpsError('invalid-argument', 'Isi nama peran dulu.');
+    if (Object.values(p.daftar).some((r) => String(r.nama).toLowerCase() === nama.toLowerCase())) throw new HttpsError('already-exists', 'Peran "' + nama + '" sudah ada.');
+    const dasar = nama.toLowerCase().replace(/[^a-z0-9]+(.)?/g, (m, c) => (c ? c.toUpperCase() : '')).replace(/^[^a-z]+/, '').slice(0, 24) || 'peran';
+    id = dasar; let n = 2; while (p.daftar[id] || simpanan[id] || P.BAWAAN[id]) id = dasar + (n++);
+  } else {
+    if (!p.daftar[id]) throw new HttpsError('not-found', 'Peran tidak ditemukan.');
+    cekBolehKelola(p, id);
+  }
+  const lama = baru ? null : p.daftar[id];
+  let urut = Math.round(Number(d.urut)); if (!isFinite(urut)) urut = lama ? (Number(lama.urut) || 6) : 6;
+  urut = id === 'karyawan' ? 9 : Math.max(2, Math.min(8, urut));
+  if (!puncakPeran(p.peran) && urut <= p.urut) throw new HttpsError('permission-denied', 'Peran hanya bisa ditempatkan di bawah peranmu (urutan ' + (p.urut + 1) + ' atau lebih).');
+  const tingkat = ['staff', 'spv', 'manajer', 'gm', 'kepalaOutlet'].includes(d.tingkat) ? d.tingkat : (lama ? lama.tingkat : 'staff');
+  if (!puncakPeran(p.peran) && tingkat === 'gm') throw new HttpsError('permission-denied', 'Hanya Master yang bisa memberi jabatan General Manager.');
+  const izin = {};
+  P.IZIN.forEach(([k]) => { let v = !!(d.izin && d.izin[k]); if (!puncakPeran(p.peran) && !p.izin[k]) v = lama ? !!lama.izin[k] : false; izin[k] = v; });   // tidak bisa memberi otoritas yang tidak dimiliki
+  const entri = { nama: (lama && lama.terkunciNama) ? lama.nama : (nama || (lama && lama.nama) || id), tingkat, urut, izin, dihapus: false };
+  await db.doc('settings/peranAkses').set({ peran: { [id]: entri }, diubahOleh: p.uid, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  await catatRiwayatPeran(p, { aksi: baru ? 'tambah' : 'ubah', peranId: id, namaPeran: entri.nama, sebelum: lama ? salinPeran(lama) : null, sesudah: entri });
+  if (!baru) await sinkronStaffPeran(id);
+  denyut('peran');
+  return { ok: true, id, nama: entri.nama };
+});
+exports.hapusPeran = onCall(async (req) => {
+  const p = await pastikanKelolaPeran(req), id = String((req.data || {}).id || ''), r = p.daftar[id];
+  if (!r) throw new HttpsError('not-found', 'Peran tidak ditemukan.');
+  if (P.TIDAK_BISA_DIHAPUS.includes(id)) throw new HttpsError('failed-precondition', 'Peran ' + r.nama + ' bawaan sistem dan tidak bisa dihapus.');
+  cekBolehKelola(p, id);
+  const snap = await db.collection('karyawan').where('peran', '==', id).get();
+  const aktif = snap.docs.filter((x) => x.get('approvalStatus') === 'approved' && x.get('active') !== false);
+  if (aktif.length) throw new HttpsError('failed-precondition', 'Masih ada ' + aktif.length + ' karyawan aktif berperan ' + r.nama + '. Pindahkan dulu ke peran lain.');
+  if (id === 'hrd') {   // akun HRD lama (hanya tanda staff.hrd, tanpa peran) memakai peran HRD
+    const st = await db.collection('staff').where('hrd', '==', true).get(); let lama = 0;
+    for (const s of st.docs) { if (s.get('master') === true) continue; const kw = await db.doc('karyawan/' + s.id).get(); const pr = kw.exists ? (kw.get('peran') || '') : ''; if (!pr || !p.daftar[pr]) lama++; }
+    if (lama) throw new HttpsError('failed-precondition', 'Masih ada ' + lama + ' akun HRD lama yang memakai peran HRD. Atur peran mereka dulu.');
+  }
+  const lepas = snap.docs.map((x) => x.id), batch = db.batch();   // karyawan nonaktif/menunggu yang masih memegang peran ini dilepas (dicatat untuk pemulihan)
+  lepas.forEach((u) => { batch.set(db.doc('karyawan/' + u), { peran: '' }, { merge: true }); batch.set(db.doc('staff/' + u), { hrd: false, peran: '' }, { merge: true }); });
+  batch.set(db.doc('settings/peranAkses'), { peran: { [id]: Object.assign(salinPeran(r), { dihapus: true }) }, diubahOleh: p.uid, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  await batch.commit();
+  await catatRiwayatPeran(p, { aksi: 'hapus', peranId: id, namaPeran: r.nama, sebelum: salinPeran(r), sesudah: null, anggotaDilepas: lepas });
+  denyut('peran');
+  return { ok: true, dilepas: lepas.length };
+});
+exports.riwayatPeran = onCall(async (req) => {
+  const p = await peranPengguna(req);
+  if (!puncakPeran(p.peran) && !p.izin.kelolaPeran && !p.izin.aturPeran) throw new HttpsError('permission-denied', 'Peranmu tidak bisa melihat riwayat peran.');
+  const s = await db.collection('peranRiwayat').orderBy('createdAt', 'desc').limit(60).get();
+  return { puncak: puncakPeran(p.peran), riwayat: s.docs.map((x) => { const v = x.data(); return { id: x.id, aksi: v.aksi, peranId: v.peranId, namaPeran: v.namaPeran, olehNama: v.olehNama, olehPeran: v.olehPeran,
+    waktu: v.createdAt ? v.createdAt.toMillis() : 0, dipulihkan: !!v.dipulihkan, dipulihkanNama: v.dipulihkanNama || '', anggota: (v.anggotaDilepas || []).length,
+    bisaPulihkan: puncakPeran(p.peran) && v.aksi === 'hapus' && !v.dipulihkan }; }) };
+});
+exports.pulihkanPeran = onCall(async (req) => {
+  const p = await peranPengguna(req);
+  if (!puncakPeran(p.peran)) throw new HttpsError('permission-denied', 'Hanya Master yang bisa memulihkan penghapusan peran.');
+  const rid = String((req.data || {}).id || ''); if (!rid) throw new HttpsError('invalid-argument', 'Riwayat kosong.');
+  const rs = await db.doc('peranRiwayat/' + rid).get(); if (!rs.exists) throw new HttpsError('not-found', 'Riwayat tidak ditemukan.');
+  const x = rs.data(); if (x.aksi !== 'hapus') throw new HttpsError('failed-precondition', 'Hanya penghapusan yang bisa dipulihkan.');
+  if (x.dipulihkan) throw new HttpsError('failed-precondition', 'Penghapusan ini sudah dipulihkan.');
+  if (p.daftar[x.peranId]) throw new HttpsError('failed-precondition', 'Peran ' + x.namaPeran + ' sudah ada lagi.');
+  const s = x.sebelum || {}, now = admin.firestore.FieldValue.serverTimestamp(), batch = db.batch(), nama = await namaPengguna(p.uid);
+  batch.set(db.doc('settings/peranAkses'), { peran: { [x.peranId]: { nama: s.nama || x.namaPeran, tingkat: s.tingkat || 'staff', urut: Number(s.urut) || 6, izin: s.izin || {}, dihapus: false } }, diubahOleh: p.uid, updatedAt: now }, { merge: true });
+  let kembali = 0;
+  for (const u of (x.anggotaDilepas || [])) {   // kembalikan peran karyawan yang dilepas, selama belum diberi peran lain
+    const kw = await db.doc('karyawan/' + u).get(); if (!kw.exists || kw.get('peran')) continue;
+    batch.set(db.doc('karyawan/' + u), { peran: x.peranId }, { merge: true }); batch.set(db.doc('staff/' + u), { hrd: !!(s.izin && s.izin.aksesHrd), peran: x.peranId }, { merge: true }); kembali++;
+  }
+  batch.set(rs.ref, { dipulihkan: true, dipulihkanOleh: p.uid, dipulihkanNama: nama, dipulihkanPada: now }, { merge: true });
+  await batch.commit();
+  await catatRiwayatPeran(p, { aksi: 'pulihkan', peranId: x.peranId, namaPeran: s.nama || x.namaPeran, sebelum: null, sesudah: s, riwayatAsal: rid });
+  denyut('peran');
+  return { ok: true, nama: s.nama || x.namaPeran, kembali };
 });
 exports.simpanPeranAkses = onCall(async (req) => {
   const p = await peranPengguna(req);
@@ -436,6 +586,10 @@ exports.aturPeran = onCall(async (req) => {
   const role = p.daftar[peran]; if (!role) throw new HttpsError('invalid-argument', 'Peran tidak dikenal.');
   const [kw, st] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('staff/' + uid).get()]);
   if (!kw.exists) throw new HttpsError('not-found', 'Data karyawan tidak ditemukan.');
+  if (!puncakPeran(p.peran)) {   // hierarki (owner 1 Des 2026): hanya memberi/mengubah peran di bawah peran sendiri
+    if (peran !== 'karyawan' && urutPeran(p.daftar, peran) <= p.urut) throw new HttpsError('permission-denied', 'Kamu hanya bisa memberi peran di bawah peranmu (' + p.nama + ').');
+    const kini = kw.data().peran || ''; if (kini && p.daftar[kini] && urutPeran(p.daftar, kini) <= p.urut) throw new HttpsError('permission-denied', (kw.data().namaLengkap || 'Karyawan ini') + ' berperan ' + p.daftar[kini].nama + ' (setara atau di atas peranmu), jadi perannya tidak bisa kamu ubah.');
+  }
   const targetMaster = st.exists && st.data().master === true;
   const puncak = (x) => x === 'master' || x === 'gm';
   if ((puncak(peran) || targetMaster || puncak(kw.data().peran)) && !puncak(p.peran)) throw new HttpsError('permission-denied', 'Hanya Master atau GM yang bisa mengangkat atau menurunkan Master/GM.');
@@ -1290,8 +1444,10 @@ exports.hapusJadwalWeb = onCall(async (req) => {
 
 // HRD: atur cakupan tim seorang atasan (divisi & outlet yang dipimpin)
 exports.aturCakupan = onCall(async (req) => {
-  await pastikanIzin(req, 'aturPeran');
+  const p = await peranPengguna(req); if (!p.izin.aturPeran) throw new HttpsError('permission-denied', 'Peranmu (' + p.nama + ') tidak punya otoritas mengatur tim.');
   const d = req.data || {}, uid = String(d.uid || ''); if (!uid) throw new HttpsError('invalid-argument', 'Karyawan kosong.');
+  if (!puncakPeran(p.peran)) { const kw = await db.doc('karyawan/' + uid).get(), kini = kw.exists ? (kw.get('peran') || '') : '';
+    if (kini && p.daftar[kini] && urutPeran(p.daftar, kini) <= p.urut) throw new HttpsError('permission-denied', 'Peran karyawan ini setara atau di atas peranmu.'); }
   const bersih = (a) => (Array.isArray(a) ? a : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 60);
   await db.doc('karyawan/' + uid).set({ cakupan: { divisi: bersih(d.divisi), outlet: bersih(d.outlet) } }, { merge: true });
   return { ok: true };
@@ -1324,7 +1480,7 @@ exports.chatAmbil = onCall(async (req) => {
   let q = db.collection('hrdChat').orderBy('at', 'desc').limit(80);
   if (sejak) q = db.collection('hrdChat').where('at', '>', admin.firestore.Timestamp.fromMillis(sejak)).orderBy('at', 'desc').limit(80);
   const [snap, ps] = await Promise.all([q.get(), PRES().get()]);
-  const pesan = snap.docs.map((x) => { const v = x.data(); return { id: x.id, by: v.by, name: v.name, peran: v.peran || '', text: v.text, title: v.title || '', system: !!v.system, notif: !!v.notif, tab: v.tab || '', edited: v.editedAt ? v.editedAt.toMillis() : 0, at: v.at ? v.at.toMillis() : 0 }; }).reverse();
+  const pesan = snap.docs.map((x) => { const v = x.data(); return { id: x.id, by: v.by, name: v.name, peran: v.peran || '', text: v.text, title: v.title || '', system: !!v.system, notif: !!v.notif, keTim: !!v.keTim, tab: v.tab || '', edited: v.editedAt ? v.editedAt.toMillis() : 0, at: v.at ? v.at.toMillis() : 0 }; }).reverse();
   const semua = (ps.exists ? ps.data().u : null) || {}, aku = semua[p.uid] || {};
   // perbarui status online & tanda baca milik pemanggil (paling sering tiap 20 detik, atau saat menandai dibaca)
   const bacaSampai = Number(d.dibacaSampai) || 0, upd = {};
@@ -1344,6 +1500,13 @@ exports.chatEdit = onCall(async (req) => {
   const p = await pengirimChat(req), d = req.data || {}, teks = String(d.teks || '').trim().slice(0, 2000);
   if (!teks) throw new HttpsError('invalid-argument', 'Pesan kosong.');
   const s = await db.doc('hrdChat/' + String(d.id || '')).get(); if (!s.exists) throw new HttpsError('not-found', 'Pesan sudah dihapus.');
+  if (s.get('system')) {   // pesan System: Master/GM bisa mengedit judul, isi, dan tautan kapan pun (owner 1 Des 2026)
+    if (p.peran !== 'master' && p.peran !== 'gm') throw new HttpsError('permission-denied', 'Hanya Master/GM yang bisa mengedit pesan System.');
+    const judul = String(d.judul || '').trim().slice(0, 120), tab = /^[a-z]{3,20}(:[a-z]{2,20})?$/.test(d.tab || '') ? d.tab : '';
+    await s.ref.update({ text: teks, title: judul, tab, editedAt: admin.firestore.Timestamp.now(), dieditOleh: p.namaTampil });
+    if (s.get('keTim')) { const pt = await db.doc('pengumumanTim/' + s.id).get(); if (pt.exists) await pt.ref.update({ judul: judul || 'Pengumuman', teks }); }
+    await PRES().set({ rev: admin.firestore.FieldValue.increment(1) }, { merge: true }); return { ok: true };
+  }
   if (s.get('by') !== p.uid || Date.now() - s.get('at').toMillis() > 600000) throw new HttpsError('permission-denied', 'Pesan hanya bisa diedit pengirimnya dalam 10 menit.');
   await s.ref.update({ text: teks, editedAt: admin.firestore.Timestamp.now() });
   await PRES().set({ rev: admin.firestore.FieldValue.increment(1) }, { merge: true }); return { ok: true };
@@ -1415,7 +1578,7 @@ exports.absenWajah = onCall(async (req) => {
   if (kw.approvalStatus !== 'approved' || kw.active === false) throw new HttpsError('permission-denied', 'Akun karyawan belum aktif.');
 
   // 0. data diri wajib lengkap sebelum bisa absen (pemilik 30 Nov)
-  const kurang = dataDiriKurang(hr, kw);
+  const kurang = dataDiriKurang(hr, kw, await aturanDataDiriWajib());
   if (kurang.length) throw new HttpsError('failed-precondition', 'Lengkapi data diri dulu di tab Profil (' + kurang.join(', ') + '), lalu absen lagi.');
 
   // 0b. wajah wajib sudah DIVERIFIKASI HRD (owner 1 Des 2026): belum daftar, menunggu, atau ditolak → tidak bisa absen.
@@ -1895,7 +2058,7 @@ exports.payrollInputSimpan = onCall(async (req) => {
 
 // ================================================================ DENYUT (pembaruan otomatis tanpa refresh)
 // Tiap perubahan penting menaikkan settings/denyut.<topik>; /tim & /hrd mendengarkan dokumen ini dan memuat ulang tab yang relevan.
-const TOPIK_DENYUT = ['izin', 'izinAturan', 'cuti', 'cutiAturan', 'lembur', 'jadwal', 'absen', 'payroll', 'karyawan'];
+const TOPIK_DENYUT = ['izin', 'izinAturan', 'cuti', 'cutiAturan', 'lembur', 'jadwal', 'absen', 'payroll', 'karyawan', 'peran', 'dataDiri'];
 function denyut(...topik) {
   const d = { pada: admin.firestore.FieldValue.serverTimestamp() }, t = Date.now(); topik.filter((x) => TOPIK_DENYUT.includes(x)).forEach((x) => { d[x] = t; });
   return db.doc('settings/denyut').set(d, { merge: true }).catch((e) => console.error('denyut', e.message));

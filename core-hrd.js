@@ -317,6 +317,10 @@ async function putuskanWajah(uid, setuju, catatan){ return panggil('putuskanWaja
 async function peranSaya(){ try{ return await panggil('peranSaya'); }catch(e){ return null; } }
 async function daftarPeranAkses(){ return panggil('daftarPeranAkses'); }
 async function simpanPeranAkses(peran){ return panggil('simpanPeranAkses', { peran }); }
+async function ubahPeran(x){ return panggil('ubahPeran', x); }
+async function hapusPeran(id){ return panggil('hapusPeran', { id }); }
+async function riwayatPeran(){ return panggil('riwayatPeran', {}); }
+async function pulihkanPeran(id){ return panggil('pulihkanPeran', { id }); }
 async function aturPeran(uid, peran){ return panggil('aturPeran', { uid, peran }); }
 async function statusWajahSemua(){ try{ return (await panggil('statusWajahSemua')).status||{}; }catch(e){ return null; } }
 // semua data HR sekaligus (satu kali baca koleksi) untuk tab Kelengkapan data
@@ -590,22 +594,32 @@ async function saveJabatanList(list){
 
 // data diri wajib (sama dengan functions/index.js)
 function hpNorm(s){ let v=String(s||'').replace(/\D/g,''); if(v.startsWith('62')) v='0'+v.slice(2); return v; }
-function dataDiriKurang(hr, kw){ const h=hr||{}, out=[];
-  if(!h.dob) out.push('tanggal lahir'); if(!String(h.alamat||'').trim()) out.push('alamat');
-  const hp=hpNorm(h.noHp||(kw&&kw.phone)); if(hp.length<9) out.push('nomor HP');
-  if(String(h.noKtp||'').replace(/\D/g,'').length!==16) out.push('NIK 16 digit');
-  if(!String(h.kontakDaruratNama||'').trim()) out.push('nama kontak darurat');
-  const kd=hpNorm(h.kontakDaruratHp); if(kd.length<9) out.push('HP kontak darurat'); else if(kd===hp) out.push('HP kontak darurat (tidak boleh sama dengan HP sendiri)');
+// kolom data diri yang wajib: diatur HRD di Pengaturan (settings/dataDiriWajib), sama dengan server
+const DATA_DIRI_BAWAAN={ dob:true, jenisKelamin:false, noHp:true, email:false, noKtp:true, alamat:true, alamatDomisili:false, kontakDarurat:true };
+let _ddWajib=null, _ddKolom=null;
+async function muatAturanDataDiri(paksa){ if(_ddWajib&&!paksa) return { wajib:_ddWajib, kolom:_ddKolom };
+  try{ const r=await panggil('aturanDataDiri'); _ddWajib=r.wajib; _ddKolom=r.kolom; }catch(e){ if(!_ddWajib) _ddWajib=Object.assign({},DATA_DIRI_BAWAAN); }
+  return { wajib:_ddWajib, kolom:_ddKolom||[] }; }
+function dataDiriWajib(){ return Object.assign({},DATA_DIRI_BAWAAN,_ddWajib||{}); }
+async function simpanAturanDataDiri(wajib){ const r=await panggil('simpanAturanDataDiri',{ wajib }); _ddWajib=r.wajib; return r; }
+function dataDiriKurang(hr, kw, wajib){ const h=hr||{}, out=[], w=Object.assign({},DATA_DIRI_BAWAAN,wajib||_ddWajib||{});
+  if(w.dob && !h.dob) out.push('tanggal lahir');
+  if(w.jenisKelamin && ['P','L'].indexOf(h.jenisKelamin)<0) out.push('jenis kelamin');
+  const hp=hpNorm(h.noHp||(kw&&kw.phone)); if(w.noHp && hp.length<9) out.push('nomor HP');
+  if(w.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(h.email||(kw&&kw.email)||'').trim())) out.push('email');
+  if(w.noKtp && String(h.noKtp||'').replace(/\D/g,'').length!==16) out.push('NIK 16 digit');
+  if(w.alamat && !String(h.alamat||'').trim()) out.push('alamat KTP');
+  if(w.alamatDomisili && !(h.domisiliSamaKtp?String(h.alamat||'').trim():String(h.alamatDomisili||'').trim())) out.push('alamat domisili');
+  if(w.kontakDarurat){ if(!String(h.kontakDaruratNama||'').trim()) out.push('nama kontak darurat');
+    const kd=hpNorm(h.kontakDaruratHp); if(kd.length<9) out.push('HP kontak darurat'); else if(kd===hp) out.push('HP kontak darurat (tidak boleh sama dengan HP sendiri)'); }
   return out; }
 async function updateKaryawanOwnProfile(patch){
   if(!auth.currentUser) throw {message:'Belum login.'};
   if(patch && ('kontakDaruratHp' in patch) && hpNorm(patch.kontakDaruratHp) && hpNorm(patch.kontakDaruratHp)===hpNorm(patch.noHp)) throw {message:'Nomor HP kontak darurat tidak boleh sama dengan nomor HP-mu sendiri.'};
-  const allowed=['dob','alamat','noKtp','kontakDaruratNama','kontakDaruratHp','email','noHp','jenisKelamin','customFields'];
+  const allowed=['dob','alamat','alamatDomisili','domisiliSamaKtp','noKtp','kontakDaruratNama','kontakDaruratHp','email','noHp','jenisKelamin','customFields'];
   if(patch && patch.jenisKelamin!=null && ['','P','L'].indexOf(patch.jenisKelamin)<0) throw {message:'Jenis kelamin tidak valid.'};
   const clean={}; Object.keys(patch||{}).forEach(k=>{ if(allowed.indexOf(k)>=0) clean[k]=patch[k]; });
-  clean.updatedAt=serverTimestamp();
-  await setDoc(doc(db,'karyawanHR',auth.currentUser.uid), clean, {merge:true});
-  if('email' in clean){ try{ await setDoc(doc(db,'karyawan',auth.currentUser.uid), { email:clean.email }, {merge:true}); }catch(e){} }
+  await panggil('simpanDataDiriSaya', { patch:clean });   // lewat server (owner 1 Des 2026: + alamat domisili)
 }
 
 async function listJenisCuti(){
@@ -1512,7 +1526,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
-  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, jadwalSemuaHRD, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, ajukanLembur, hapusJadwalWeb, pengumumanTim, kirimPengumumanTim, hapusPengumumanTim, performaTim, pengecualianDaftar, pengecualianSimpan, pengecualianBatal, saranSP, abaikanSaranSP, aturanDisiplin, simpanAturanDisiplin, gradingSemua, trenKehadiran, aturanGradingAmbil, simpanAturanGrading, aturanCuti, cekCuti, simpanAturanCuti, payrollAturanAmbil, simpanPayrollAturan, gajiKaryawanDaftar, simpanGajiKaryawan, imporPayrollSheet, hitungPayroll, payrollDaftar, payrollRekap, imporSalarySummary, izinAturan, simpanAturanIzin, cekIzin, ajukanIzin, izinSaya, batalkanIzin, izinHRD, validasiIzinHRD, izinTim, putuskanIzinBanyak, pantauDenyut, payrollInputSimpan, simpanGrading, nilaiGrading, hapusNilaiGrading, jadwalTim, simpanJadwalTim, isiDataDiriDariSheet, hapusAkunKaryawan, dataDiriKurang, getRadiusBawaan, saveRadiusBawaan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
+  getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, jadwalSemuaHRD, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, ubahPeran, hapusPeran, riwayatPeran, pulihkanPeran, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, ajukanLembur, hapusJadwalWeb, pengumumanTim, kirimPengumumanTim, hapusPengumumanTim, performaTim, pengecualianDaftar, pengecualianSimpan, pengecualianBatal, saranSP, abaikanSaranSP, aturanDisiplin, simpanAturanDisiplin, gradingSemua, trenKehadiran, aturanGradingAmbil, simpanAturanGrading, aturanCuti, cekCuti, simpanAturanCuti, payrollAturanAmbil, simpanPayrollAturan, gajiKaryawanDaftar, simpanGajiKaryawan, imporPayrollSheet, hitungPayroll, payrollDaftar, payrollRekap, imporSalarySummary, izinAturan, simpanAturanIzin, cekIzin, ajukanIzin, izinSaya, batalkanIzin, izinHRD, validasiIzinHRD, izinTim, putuskanIzinBanyak, pantauDenyut, payrollInputSimpan, simpanGrading, nilaiGrading, hapusNilaiGrading, jadwalTim, simpanJadwalTim, isiDataDiriDariSheet, hapusAkunKaryawan, dataDiriKurang, muatAturanDataDiri, dataDiriWajib, simpanAturanDataDiri, getRadiusBawaan, saveRadiusBawaan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,

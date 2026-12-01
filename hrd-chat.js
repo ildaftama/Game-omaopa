@@ -6,7 +6,7 @@
   'use strict';
   var UNSEND=120e3, EDIT=600e3, ONLINE=100e3, AKTIF=30*864e5;
   var C=null, msgs=[], orang=[], saya='', bolehSys=false, rev=-1, open=false, bellOpen=false, el=null, bell=null, timer=null, tick=null,
-      unread=0, pertama=true, editing=null, busy=false, rcptOpen=null, peopleOpen=false, bacaKirim=0, notifKirim=0, sysForm=false, gagal=0, audio=null;
+      unread=0, pertama=true, editing=null, busy=false, rcptOpen=null, peopleOpen=false, bacaKirim=0, notifKirim=0, gagal=0, audio=null, drafSys=null;
 
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function rich(t){ return esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>'); }
@@ -51,17 +51,20 @@
     toastT=setTimeout(function(){ t.remove(); },15000); }
   // ringkas: "● N online" + nama yang online; klik → daftar lengkap (online sekarang & terakhir aktif)
   function daftarOrang(){
-    var list=orang.slice().sort(function(a,b){ return online(b)-online(a)||b.at-a.at; }), on=list.filter(online), off=list.filter(function(p){ return !online(p); });
-    var ringkas='<button type="button" class="hc-onbtn" data-people aria-expanded="'+peopleOpen+'"><i></i><b>'+on.length+' online</b><span>'+esc(on.slice(0,3).map(function(p){ return p.uid===saya?'Anda':String(p.name).split(' ')[0]; }).join(', ')+(on.length>3?' +'+(on.length-3):''))+'</span><em>'+(peopleOpen?'Tutup ▴':'Lihat daftar ▾')+'</em></button>';
+    var list=orang.slice().sort(function(a,b){ return online(b)-online(a)||b.at-a.at; }), on=list.filter(online), off=list.filter(function(p){ return !online(p); }),
+        lain=on.filter(function(p){ return p.uid!==saya; });
+    var ringkas='<button type="button" class="hc-onbtn'+(lain.length?'':' sepi')+'" data-people aria-expanded="'+peopleOpen+'" title="Lihat siapa yang online"><i></i><b>'+(lain.length?lain.length+' online':'Belum ada yang online')+'</b><span>'+esc(lain.slice(0,2).map(function(p){ return String(p.name).split(' ')[0]; }).join(', ')+(lain.length>2?' +'+(lain.length-2):''))+'</span><em>'+(peopleOpen?'▴':'▾')+'</em></button>';
     if(!peopleOpen) return '<div class="hc-people">'+ringkas+'</div>';
     function baris(p){ return '<div class="hc-prow '+(online(p)?'on':'')+'"><i></i><div><b>'+esc(p.name)+(p.uid===saya?' (Anda)':'')+'</b><small>'+esc(p.peran||'')+'</small></div><span>'+(online(p)?'Online':'aktif '+lalu(p.at))+'</span></div>'; }
     return '<div class="hc-people open">'+ringkas+'<div class="hc-plist"><div class="hc-psec">Sedang online · '+on.length+'</div>'+(on.length?on.map(baris).join(''):'<p class="hc-pnone">Belum ada yang online.</p>')
       +(off.length?'<div class="hc-psec">Terakhir aktif · '+off.length+'</div>'+off.map(baris).join(''):'')+'</div></div>';
   }
-  function sysHtml(m){
-    var lab=m.tab&&tabLabel(m.tab);
-    return '<div class="hc-sys"><div class="hc-sys-head"><b>System</b><span>'+(m.notif?'Pengumuman · lonceng':'Pengumuman')+'</span><time>'+hhmm(m.at)+'</time>'+(puncak()?'<button type="button" data-del="'+esc(m.id)+'">Hapus</button>':'')+'</div>'
-      +(m.title?'<strong>'+esc(m.title)+'</strong>':'')+'<p>'+rich(m.text)+'</p>'+(lab?'<button type="button" class="hc-go" data-go="'+esc(m.tab)+'">Buka '+esc(lab)+' →</button>':'')+(puncak()||m.by===saya?tandaBaca(m):'')+'</div>';
+  function sysHtml(m, pratinjau){
+    var lab=m.tab&&tabLabel(m.tab), baca=!pratinjau&&(puncak()||m.by===saya)?tandaBaca(m):'';
+    return '<div class="hc-sys"><div class="hc-sys-head"><span class="hc-syspill">System</span><span>'+(m.notif?'Pengumuman · 🔔':'Pengumuman')+'</span><time>'+(pratinjau?'sekarang':hhmm(m.at))+(m.edited?' · diedit':'')+'</time>'
+      +(!pratinjau&&puncak()?'<span class="hc-sys-acts"><button type="button" class="hc-edit" data-sysedit="'+esc(m.id)+'">Edit</button><button type="button" data-del="'+esc(m.id)+'">Hapus</button></span>':'')+'</div>'
+      +(m.title?'<strong>'+esc(m.title)+'</strong>':'')+'<p>'+(m.text?rich(m.text):'<i class="hc-ph">Isi pesan…</i>')+'</p>'
+      +(lab||baca?'<div class="hc-sys-foot">'+(lab?'<button type="button" class="hc-go" data-go="'+esc(m.tab)+'"'+(pratinjau?' tabindex="-1"':'')+'>Buka '+esc(lab)+' →</button>':'')+baca+'</div>':'')+'</div>';
   }
   function isiList(){
     if(!msgs.length) return '<p class="hc-empty">Belum ada pesan. Sapa tim HRD di sini.</p>';
@@ -75,13 +78,73 @@
       out+='<div class="hc-msg '+(mine?'mine':'')+'"><div class="hc-meta"><b>'+esc(mine?'Anda':m.name)+'</b>'+(!mine&&m.peran?'<span>'+esc(m.peran)+'</span>':'')+'<time>'+hhmm(m.at)+'</time>'+(m.edited?'<em>(diedit)</em>':'')+aksi+'</div>'+isi+(mine||puncak()?tandaBaca(m):'')+'</div>'; });
     return out;
   }
-  function formSys(){
-    return '<form class="hc-sysform"><b>Pesan sebagai System</b><input name="judul" maxlength="120" placeholder="Judul (opsional), mis. Update fitur cuti">'
-      +'<textarea name="teks" rows="3" maxlength="2000" placeholder="Isi pengumuman…" required></textarea>'
-      +'<label class="hc-taglbl">Tautan ke tab / bagian <small>pembaca tinggal klik untuk langsung ke sana</small></label><select name="tab" class="hc-tagsel">'+opsiTautan()+'</select><div class="hc-tagprev" hidden></div>'
-      +'<div class="hc-sysrow">'
-      +'<label><input type="checkbox" name="notif" checked> Kirim juga ke lonceng notifikasi</label><label><input type="checkbox" name="keTim"> Tampilkan juga di 📣 /tim</label></div>'
-      +'<div class="hc-sysrow"><button type="button" data-sysbatal>Batal</button><button type="submit" class="pri">Kirim pengumuman</button></div></form>';
+  // ---- jendela sendiri untuk menulis / mengedit pesan System dan pengumuman tim (meniru web forecast) ----
+  function jendela(isi, opsi){
+    var lama=document.querySelector('.hc-modal'); if(lama) lama.remove();
+    var back=document.activeElement, m=document.createElement('div'); m.className='hc-modal';
+    m.innerHTML='<form class="hc-card" role="dialog" aria-modal="true" aria-labelledby="hcMTitle" novalidate>'+isi+'</form>';
+    document.body.appendChild(m);
+    var f=m.querySelector('form'), dariLuar=false;
+    function tutup(paksa){ if(!paksa && opsi && opsi.sebelumTutup && opsi.sebelumTutup(f)===false) return; m.remove(); if(back&&back.focus) back.focus(); }
+    m.addEventListener('mousedown',function(e){ dariLuar=e.target===m; });
+    m.addEventListener('click',function(e){ if((e.target===m && dariLuar) || e.target.closest('[data-mtutup]')) tutup(); });
+    m.addEventListener('keydown',function(e){ if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); tutup(); } });
+    return { m:m, f:f, tutup:tutup };
+  }
+  function kepala(judul, sub){ return '<header class="hc-mhead"><div><h3 id="hcMTitle">'+judul+'</h3><p>'+sub+'</p></div><button type="button" class="hc-mx" data-mtutup aria-label="Tutup">✕</button></header>'; }
+  function bukaSys(mEdit){
+    if(!puncak()) return;
+    var ubah=!!mEdit, x=ubah?{ judul:mEdit.title||'', teks:mEdit.text||'', tab:mEdit.tab||'', notif:!!mEdit.notif, keTim:!!mEdit.keTim }:(drafSys||{ judul:'', teks:'', tab:'', notif:true, keTim:false }), adaDraf=!ubah&&!!drafSys;
+    function ambilForm(f){ return { judul:f.judul.value, teks:f.teks.value, tab:f.tab.value, notif:f.notif?f.notif.checked:x.notif, keTim:f.keTim?f.keTim.checked:x.keTim }; }
+    var j=jendela(kepala(ubah?'Edit pesan System':'Kirim pesan System','Dikirim atas nama <b>System</b>, bukan nama Anda.'+(adaDraf?' <span class="hc-draf">Draf terakhir dipulihkan</span>':''))
+      +'<div class="hc-mbody"><div class="hc-mform">'
+      +'<label class="hc-f"><span>Judul <small>opsional, tampil tebal</small></span><input name="judul" maxlength="120" placeholder="mis. Update fitur cuti" value="'+esc(x.judul)+'"></label>'
+      +'<label class="hc-f"><span>Pesan</span><textarea name="teks" rows="7" maxlength="2000" placeholder="Tulis isi pengumuman. Alamat web (https://…) otomatis bisa diklik.">'+esc(x.teks)+'</textarea><small class="hc-count">0/2000</small></label>'
+      +'<label class="hc-f"><span>Tautan ke tab / bagian <small>pembaca tinggal klik untuk langsung ke sana</small></span><select name="tab">'+opsiTautan()+'</select></label>'
+      +(ubah?'<p class="hc-mnote">Pengiriman ke lonceng'+(x.keTim?' dan 📣 /tim':'')+' tidak diulang. Judul & isi yang baru langsung tampil di chat'+(x.keTim?' dan di 📣 /tim':'')+'.</p>'
+        :'<fieldset class="hc-fs"><legend>Kirim ke</legend><label class="hc-cek"><input type="checkbox" checked disabled><span>Chat HRD <small>selalu, tampil sebagai pesan System</small></span></label>'
+          +'<label class="hc-cek"><input type="checkbox" name="notif"'+(x.notif?' checked':'')+'><span>Lonceng 🔔 <small>pemberitahuan di kanan atas + notifikasi singkat</small></span></label>'
+          +'<label class="hc-cek"><input type="checkbox" name="keTim"'+(x.keTim?' checked':'')+'><span>📣 Pengumuman /tim <small>tampil juga untuk semua karyawan</small></span></label></fieldset>')
+      +'</div><div class="hc-mprev"><span class="hc-mlbl">Pratinjau</span><div class="hc-mprev-box"></div></div></div>'
+      +'<p class="hc-merr" role="status"></p><footer class="hc-mfoot">'+(adaDraf?'<button type="button" class="hc-mbtn quiet" data-hapusdraf>Kosongkan</button>':'')+'<span class="hc-mspacer"></span><button type="button" class="hc-mbtn" data-mtutup>Batal</button><button type="submit" class="hc-mbtn pri">'+(ubah?'Simpan perubahan':'Kirim pengumuman')+'</button></footer>',
+      { sebelumTutup:function(f){ var v=ambilForm(f);
+          if(ubah){ if((v.judul!==x.judul||v.teks!==x.teks||v.tab!==x.tab) && !window.confirm('Buang perubahan pada pesan System ini?')) return false; }
+          else drafSys=(v.judul.trim()||v.teks.trim())?v:null; } });   // pesan baru yang belum terkirim disimpan sebagai draf
+    var f=j.f, box=j.m.querySelector('.hc-mprev-box'), msg=j.m.querySelector('.hc-merr'); f.tab.value=x.tab;
+    function prev(){ var v=ambilForm(f); f.querySelector('.hc-count').textContent=f.teks.value.length+'/2000'; box.innerHTML=sysHtml({ title:v.judul.trim(), text:v.teks.trim(), tab:v.tab, notif:v.notif, edited:ubah },true); }
+    f.addEventListener('input',prev); f.addEventListener('change',prev); prev();
+    var hd=j.m.querySelector('[data-hapusdraf]'); if(hd) hd.onclick=function(){ f.judul.value=''; f.teks.value=''; f.tab.value=''; drafSys=null; prev(); hd.remove(); var dr=j.m.querySelector('.hc-draf'); if(dr) dr.remove(); f.judul.focus(); };
+    f.onsubmit=async function(e){ e.preventDefault(); var v=ambilForm(f), b=f.querySelector('[type=submit]');
+      if(!v.teks.trim()){ msg.textContent='Pesan belum diisi.'; f.teks.focus(); return; } if(b.disabled) return;
+      b.disabled=true; b.textContent=ubah?'Menyimpan…':'Mengirim…'; msg.textContent='';
+      try{ if(ubah) await C.O.chatEdit({ id:mEdit.id, teks:v.teks, judul:v.judul, tab:v.tab }); else await C.O.chatKirim({ system:true, judul:v.judul, teks:v.teks, tab:v.tab, notif:v.notif, keTim:v.keTim });
+        if(!ubah) drafSys=null; j.tutup(true); await ambil(); tandaiBaca(); if(C.toast) C.toast(ubah?'Pesan System diperbarui.':'Pengumuman System terkirim.'); }
+      catch(x2){ b.disabled=false; b.textContent=ubah?'Simpan perubahan':'Kirim pengumuman'; msg.textContent=(x2&&x2.message)||'Belum terkirim. Coba lagi.'; } };
+    setTimeout(function(){ (ubah||x.judul?f.teks:f.judul).focus(); },0);
+  }
+  // pengumuman untuk semua karyawan (/tim): HRD ke atas; "sebagai System" hanya GM & Master
+  function bukaPeng(){
+    var j=jendela(kepala('📣 Pengumuman untuk semua karyawan','Tampil di tombol 📣 Pengumuman di halaman /tim.')
+      +'<div class="hc-mbody satu"><div class="hc-mform">'
+      +'<label class="hc-f"><span>Judul</span><input name="judul" maxlength="120" placeholder="mis. Libur nasional 25 Desember"></label>'
+      +'<label class="hc-f"><span>Isi pengumuman</span><textarea name="teks" rows="6" maxlength="2000" placeholder="Tulis isi pengumuman…"></textarea><small class="hc-count">0/2000</small></label>'
+      +(puncak()?'<label class="hc-cek"><input type="checkbox" name="sys"><span>Kirim sebagai System <small>bukan atas nama Anda</small></span></label>':'<p class="hc-mnote">Dikirim atas nama Anda.</p>')
+      +'<div class="hc-pdaftar"><span class="hc-mlbl">Sudah terkirim</span><div class="hc-plist2"><small>Memuat…</small></div></div></div></div>'
+      +'<p class="hc-merr" role="status"></p><footer class="hc-mfoot"><span class="hc-mspacer"></span><button type="button" class="hc-mbtn" data-mtutup>Tutup</button><button type="submit" class="hc-mbtn pri">Kirim</button></footer>',
+      { sebelumTutup:function(f){ if((f.judul.value.trim()||f.teks.value.trim()) && !window.confirm('Pengumuman belum dikirim. Tutup dan buang tulisannya?')) return false; } });
+    var f=j.f, msg=j.m.querySelector('.hc-merr');
+    f.addEventListener('input',function(){ f.querySelector('.hc-count').textContent=f.teks.value.length+'/2000'; });
+    async function daftar(){ var box=f.querySelector('.hc-plist2'), l=[]; try{ l=await C.O.pengumumanTim(); }catch(e){}
+      box.innerHTML=l.length?l.slice(0,8).map(function(x){ return '<div class="hc-prow2"><div><b>'+esc(x.judul)+'</b><span>'+(x.system?'System':esc(x.oleh||'HRD'))+' · '+new Date(x.at).toLocaleDateString('id-ID',{ day:'numeric', month:'short' })+'</span></div>'+(!x.system||puncak()?'<button type="button" data-phapus="'+esc(x.id)+'">Hapus</button>':'')+'</div>'; }).join(''):'<small>Belum ada pengumuman.</small>';
+      box.querySelectorAll('[data-phapus]').forEach(function(b){ b.onclick=async function(){ if(!window.confirm('Hapus pengumuman ini dari /tim?')) return; b.disabled=true; try{ await C.O.hapusPengumumanTim(b.getAttribute('data-phapus')); daftar(); }catch(e){ b.disabled=false; msg.textContent=(e&&e.message)||'Gagal menghapus.'; } }; }); }
+    daftar();
+    f.onsubmit=async function(e){ e.preventDefault(); var b=f.querySelector('[type=submit]'); if(b.disabled) return;
+      if(!f.teks.value.trim()){ msg.textContent='Isi pengumuman masih kosong.'; f.teks.focus(); return; }
+      b.disabled=true; b.textContent='Mengirim…'; msg.textContent='';
+      try{ await C.O.kirimPengumumanTim({ judul:f.judul.value, teks:f.teks.value, system:!!(f.sys&&f.sys.checked) }); f.judul.value=''; f.teks.value=''; f.querySelector('.hc-count').textContent='0/2000'; if(C.toast) C.toast('Pengumuman terkirim ke semua karyawan.'); daftar(); }
+      catch(x){ msg.textContent=(x&&x.message)||'Pengumuman belum terkirim.'; }
+      b.disabled=false; b.textContent='Kirim'; };
+    setTimeout(function(){ f.judul.focus(); },0);
   }
   function gambar(jagaScroll){
     if(!el||!open) return;
@@ -149,19 +212,21 @@
     // tombol & panel chat
     el=document.createElement('div'); el.className='hc';
     el.innerHTML='<button type="button" class="hc-btn" aria-label="Chat HRD" aria-expanded="false"><span aria-hidden="true">💬</span><b class="hc-badge" hidden>0</b><em class="hc-online" hidden></em></button>'
-      +'<section class="hc-panel" role="dialog" aria-label="Chat HRD" hidden><header><div><h2>Chat HRD</h2><span>Bisa dibaca semua akun halaman HRD</span></div><div class="hc-head-acts"><button type="button" class="hc-sysbtn hc-pengbtn" title="Pengumuman untuk semua karyawan di /tim">📣 Pengumuman tim</button><button type="button" class="hc-sysbtn" hidden title="Kirim pesan atas nama System di chat HRD">Pesan System</button><button type="button" class="hc-close" aria-label="Tutup chat">✕</button></div></header>'
-      +'<div class="hc-people-wrap"></div><div class="hc-sys-wrap"></div><div class="hc-list" aria-live="polite"></div>'
-      +'<form class="hc-form"><textarea rows="1" maxlength="2000" placeholder="Tulis pesan… (Enter kirim, Shift+Enter baris baru)" aria-label="Pesan"></textarea><button type="submit">Kirim</button></form><p class="hc-err" role="status"></p></section>';
+      +'<section class="hc-panel" role="dialog" aria-label="Chat HRD" hidden><header><div class="hc-title"><h2>Chat HRD</h2><span>Semua akun halaman HRD bisa membaca</span></div><button type="button" class="hc-close" aria-label="Tutup chat">✕</button></header>'
+      +'<div class="hc-bar"><div class="hc-people-wrap"></div><div class="hc-bar-acts"><button type="button" class="hc-act hc-pengbtn" title="Pengumuman untuk semua karyawan di /tim">📣 Pengumuman</button><button type="button" class="hc-act sys hc-sysbtn" hidden title="Kirim pesan atas nama System di chat HRD">Pesan System</button></div></div>'
+      +'<div class="hc-list" aria-live="polite"></div>'
+      +'<form class="hc-form"><textarea rows="1" maxlength="2000" placeholder="Tulis pesan…" title="Enter untuk kirim · Shift+Enter untuk baris baru" aria-label="Pesan (Enter kirim, Shift+Enter baris baru)"></textarea><button type="submit">Kirim</button></form><p class="hc-err" role="status"></p></section>';
     document.body.appendChild(el);
-    var btn=el.querySelector('.hc-btn'), panel=el.querySelector('.hc-panel'), ta=el.querySelector('.hc-form textarea'), err=el.querySelector('.hc-err'), listEl=el.querySelector('.hc-list'), sysWrap=el.querySelector('.hc-sys-wrap');
+    var btn=el.querySelector('.hc-btn'), panel=el.querySelector('.hc-panel'), ta=el.querySelector('.hc-form textarea'), err=el.querySelector('.hc-err'), listEl=el.querySelector('.hc-list');
     function setOpen(v){ open=v; panel.hidden=!v; btn.setAttribute('aria-expanded',String(v)); clearInterval(tick);
-      if(v){ el.querySelector('.hc-sysbtn:not(.hc-pengbtn)').hidden=!puncak(); gambar(); tandaiBaca(); ambil();
+      if(v){ el.querySelector('.hc-sysbtn').hidden=!puncak(); gambar(); tandaiBaca(); ambil();
         tick=setInterval(function(){ if(editing||msgs.some(function(m){ return m.by===saya&&Date.now()-m.at<EDIT+1500; })) gambar(true); else if(!peopleOpen) el.querySelector('.hc-people-wrap').innerHTML=daftarOrang(); },1000);
         setTimeout(function(){ ta.focus(); },0); }
       jadwal(); }
     btn.onclick=function(){ setOpen(!open); };
     el.querySelector('.hc-close').onclick=function(){ setOpen(false); btn.focus(); };
-    document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&open&&!editing&&panel.contains(document.activeElement)){ setOpen(false); } });
+    document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&open&&!editing&&panel.contains(document.activeElement)){ if(peopleOpen){ peopleOpen=false; el.querySelector('.hc-people-wrap').innerHTML=daftarOrang(); return; } setOpen(false); } });
+    document.addEventListener('click',function(e){ if(peopleOpen && el && !e.target.closest('.hc-people')){ peopleOpen=false; el.querySelector('.hc-people-wrap').innerHTML=daftarOrang(); } });
     document.addEventListener('visibilitychange',function(){ if(!document.hidden){ ambil(); if(open) tandaiBaca(); } jadwal(); });
     // kirim pesan
     async function kirim(){ var t=ta.value.trim(); if(!t||busy) return; busy=true; err.textContent='';
@@ -169,32 +234,10 @@
       busy=false; ta.focus(); }
     el.querySelector('.hc-form').onsubmit=function(e){ e.preventDefault(); kirim(); };
     ta.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); kirim(); } });
-    ta.addEventListener('input',function(){ ta.style.height='auto'; ta.style.height=Math.min(120,ta.scrollHeight+2)+'px'; });
-    // pesan System (Master/GM)
-    el.querySelector('.hc-sysbtn:not(.hc-pengbtn)').onclick=function(){ sysForm=!sysForm; pengForm=false; sysWrap.innerHTML=sysForm?formSys():''; if(!sysForm) return;
-      var f=sysWrap.querySelector('form'); f.querySelector('[data-sysbatal]').onclick=function(){ sysForm=false; sysWrap.innerHTML=''; };
-      var tp=f.querySelector('.hc-tagprev'); f.tab.onchange=function(){ var lab=f.tab.value&&tabLabel(f.tab.value); tp.hidden=!lab; tp.innerHTML=lab?'Pembaca akan melihat tombol <span class="hc-go">Buka '+esc(lab)+' →</span> di chat, lonceng, dan pemberitahuan.':''; };
-      f.onsubmit=async function(e){ e.preventDefault(); var b=f.querySelector('.pri'); if(b.disabled) return; b.disabled=true; b.textContent='Mengirim…';
-        try{ await C.O.chatKirim({ system:true, judul:f.judul.value, teks:f.teks.value, tab:f.tab.value, notif:f.notif.checked, keTim:f.keTim.checked }); sysForm=false; sysWrap.innerHTML=''; await ambil(); tandaiBaca(); if(C.toast) C.toast('Pengumuman System terkirim.'); }
-        catch(x){ b.disabled=false; b.textContent='Kirim pengumuman'; err.textContent=(x&&x.message)||'Pengumuman belum terkirim.'; } };
-      f.teks.focus(); };
-    // pengumuman untuk semua karyawan (/tim): HRD ke atas; "sebagai System" hanya GM & Master
-    var pengForm=false;
-    el.querySelector('.hc-pengbtn').onclick=async function(){ pengForm=!pengForm; sysForm=false; if(!pengForm){ sysWrap.innerHTML=''; return; }
-      sysWrap.innerHTML='<form class="hc-sysform"><b>Pengumuman untuk semua karyawan (/tim)</b><input name="judul" maxlength="120" placeholder="Judul, mis. Libur nasional 25 Desember">'
-        +'<textarea name="teks" rows="3" maxlength="2000" placeholder="Isi pengumuman…" required></textarea>'
-        +'<div class="hc-sysrow">'+(puncak()?'<label><input type="checkbox" name="sys"> Kirim sebagai System</label>':'<span>Dikirim atas namamu</span>')+'<button type="button" data-pbatal>Batal</button><button type="submit" class="pri">Kirim</button></div>'
-        +'<div class="hc-pdaftar"><small>Memuat pengumuman terkirim…</small></div></form>';
-      var f=sysWrap.querySelector('form'); f.querySelector('[data-pbatal]').onclick=function(){ pengForm=false; sysWrap.innerHTML=''; };
-      async function daftar(){ var box=f.querySelector('.hc-pdaftar'); var l=[]; try{ l=await C.O.pengumumanTim(); }catch(e){}
-        box.innerHTML=l.length?'<small>Terkirim</small>'+l.slice(0,6).map(function(x){ return '<div class="hc-prow2"><div><b>'+esc(x.judul)+'</b><span>'+(x.system?'System':esc(x.oleh||'HRD'))+' · '+new Date(x.at).toLocaleDateString('id-ID',{ day:'numeric', month:'short' })+'</span></div>'+(!x.system||puncak()?'<button type="button" data-phapus="'+esc(x.id)+'">Hapus</button>':'')+'</div>'; }).join(''):'<small>Belum ada pengumuman.</small>';
-        box.querySelectorAll('[data-phapus]').forEach(function(b){ b.onclick=async function(){ if(!window.confirm('Hapus pengumuman ini dari /tim?')) return; b.disabled=true; try{ await C.O.hapusPengumumanTim(b.getAttribute('data-phapus')); daftar(); }catch(e){ b.disabled=false; err.textContent=(e&&e.message)||'Gagal menghapus.'; } }; }); }
-      daftar();
-      f.onsubmit=async function(e){ e.preventDefault(); var b=f.querySelector('.pri'); if(b.disabled) return; b.disabled=true; b.textContent='Mengirim…';
-        try{ await C.O.kirimPengumumanTim({ judul:f.judul.value, teks:f.teks.value, system:!!(f.sys&&f.sys.checked) }); f.judul.value=''; f.teks.value=''; if(C.toast) C.toast('Pengumuman terkirim ke semua karyawan.'); daftar(); }
-        catch(x){ err.textContent=(x&&x.message)||'Pengumuman belum terkirim.'; }
-        b.disabled=false; b.textContent='Kirim'; };
-      f.teks.focus(); };
+    ta.addEventListener('input',function(){ ta.style.height='auto'; var h=ta.scrollHeight+2; ta.style.height=Math.min(120,h)+'px'; ta.style.overflowY=h>120?'auto':'hidden'; });
+    // pesan System (Master/GM) & pengumuman tim: dibuka di jendela sendiri
+    el.querySelector('.hc-sysbtn').onclick=function(){ bukaSys(); };
+    el.querySelector('.hc-pengbtn').onclick=function(){ bukaPeng(); };
     // aksi di daftar pesan
     function mulaiEdit(id){ editing=id; busy=false; err.textContent=''; gambar(true); var t=listEl.querySelector('[data-edit-text]'); if(t){ t.focus(); t.setSelectionRange(t.value.length,t.value.length); } }
     function selesaiEdit(){ editing=null; busy=false; gambar(true); ta.focus(); }
@@ -207,6 +250,7 @@
       if(t.hasAttribute('data-people')){ peopleOpen=!peopleOpen; el.querySelector('.hc-people-wrap').innerHTML=daftarOrang(); return; }
       if(t.hasAttribute('data-rcpt')){ var id=t.getAttribute('data-rcpt'); rcptOpen=rcptOpen===id?null:id; gambar(true); return; }
       if(t.hasAttribute('data-go')){ var tuju=t.getAttribute('data-go'); if(window.innerWidth<1100) setOpen(false); C.goTab(tuju); return; }   // layar sempit: tutup chat supaya bagian yang dituju terlihat
+      if(t.hasAttribute('data-sysedit')){ var ms=msgs.find(function(x){ return x.id===t.getAttribute('data-sysedit'); }); if(ms) bukaSys(ms); return; }
       if(t.hasAttribute('data-edit')){ mulaiEdit(t.getAttribute('data-edit')); return; }
       if(t.hasAttribute('data-save')){ simpanEdit(); return; }
       if(t.hasAttribute('data-cancel')){ selesaiEdit(); return; }
@@ -220,7 +264,7 @@
   window.HrdChat={
     start:function(cfg){ if(C) return; C=cfg; pasang(); ambil().then(jadwal); },
     stop:function(){ clearTimeout(timer); clearInterval(tick); if(C&&C.O) C.O.chatAmbil({ online:false }).catch(function(){});
-      if(el) el.remove(); if(bell) bell.remove(); el=bell=C=null; msgs=[]; orang=[]; open=bellOpen=false; pertama=true; unread=0; bacaKirim=notifKirim=0; }
+      if(el) el.remove(); if(bell) bell.remove(); var md=document.querySelector('.hc-modal'); if(md) md.remove(); el=bell=C=null; msgs=[]; orang=[]; open=bellOpen=false; pertama=true; unread=0; bacaKirim=notifKirim=0; }
   };
   // tandai offline saat halaman ditutup (sebisanya)
   window.addEventListener('pagehide',function(){ if(C&&C.O) try{ C.O.chatAmbil({ online:false }); }catch(e){} });
