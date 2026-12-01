@@ -917,6 +917,6 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .hi-total{padding:0 18px 10px;color:var(--sub,#637187);font-size:13px}
 .hi-total b{color:var(--ink,#172b4d);font-size:20px;margin-right:2px}
 #hariIni .bars{padding:0 18px 16px}
-#hariIni .bar-row{grid-template-columns:minmax(120px,1.1fr) 2fr auto minmax(0,auto)}
+#hariIni .bar-row{grid-template-columns:minmax(120px,1.1fr) 2fr 28px 92px}
 .hi-sub{color:var(--sub,#637187);font-size:11.5px;white-space:nowrap}
 @media(max-width:640px){#hariIni .bar-row{grid-template-columns:minmax(90px,1fr) 1.2fr 30px}#hariIni .hi-sub{display:none}}
