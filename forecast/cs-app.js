@@ -5,7 +5,7 @@
 // dicocokkan (csSheet/{YYYY-MM}, dikirim sinkron per jam) dan selisihnya diberi tanda.
 import {initializeApp,getApps,getApp} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js';
-import {getFirestore,doc,getDoc,setDoc,collection,query,where,onSnapshot,addDoc,updateDoc,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
+import {getFirestore,doc,getDoc,getDocs,setDoc,collection,query,where,orderBy,limit,onSnapshot,addDoc,updateDoc,deleteDoc,serverTimestamp,Timestamp} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
 
 const app=getApps().length?getApp():initializeApp({apiKey:'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg',authDomain:'oma-opa-game.firebaseapp.com',projectId:'oma-opa-game',appId:'1:737187594894:web:07e8fdd4dbb2e5fa903fdf'});
 const auth=getAuth(app),db=getFirestore(app),DOMAIN='forecast.omaopa.fun',SHEET_FROM='2026-12-01';
@@ -137,9 +137,33 @@ onAuthStateChanged(auth,async u=>{
  if(!r||!(r.role==='cs'||PLANNER.includes(r.role))){loginView('Akun ini belum punya akses Pesanan CS. Minta Master mengatur peran CS.');try{await signOut(auth);}catch{}return;}
  S.user=u;S.role=r.role;S.name=r.name;$('cs-who').textContent=`${r.name||'Akun'} · ${r.role==='cs'?'Admin CS':r.role==='master'?'Master':'Tim Forecast · lihat saja'}`;$('cs-signout').hidden=false;$('cs-apps').hidden=r.role==='cs';
  if(!canEdit())S.view='list';
+ chatSetup(r);
  loader(1);await loadCatalog();loader(2);await listen();loader(3);await new Promise(res=>setTimeout(res,250));paint();loader(3,true);
 });
-$('cs-signout').addEventListener('click',()=>signOut(auth));
+$('cs-signout').addEventListener('click',async()=>{try{if(auth.currentUser)await setDoc(doc(db,'forecastPresence',auth.currentUser.uid),{online:false,at:serverTimestamp()},{merge:true});}catch{}signOut(auth);});
+
+// ---------- Chat tim (owner 2026-12-01): chat yang sama dengan web Forecast ----------
+// forecast-chat.js memakai window.ForecastAuth & window.ForecastChatAPI; di halaman CS keduanya disiapkan di sini.
+const DAY=864e5,chatCol=collection(db,'forecastChat');
+let beatT=null;
+function chatSetup(r){
+ window.ForecastAuth={uid:auth.currentUser.uid,role:{fu:r.role,name:r.name,char:'',cs:r.role==='cs',master:r.role==='master'},source:'cs'};
+ const myName=()=>String(r.name||'Admin CS').slice(0,60),presRef=()=>doc(db,'forecastPresence',auth.currentUser.uid);
+ const beat=(extra)=>auth.currentUser?setDoc(presRef(),{name:myName(),role:String(r.role||'').slice(0,20),char:'',at:serverTimestamp(),online:true,...(extra||{})},{merge:true}).catch(()=>{}):Promise.resolve();
+ window.ForecastChatAPI={
+  uid:()=>auth.currentUser?.uid||null,
+  isMaster:()=>r.role==='master',
+  listen(cb){return onSnapshot(query(chatCol,where('at','>=',Timestamp.fromMillis(Date.now()-30*DAY)),orderBy('at','desc'),limit(300)),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})})).reverse()),()=>cb(null));},
+  send(text){const t=String(text).trim().slice(0,1000);if(!t||!auth.currentUser)return Promise.resolve();return setDoc(doc(chatCol),{uid:auth.currentUser.uid,name:myName(),text:t,at:serverTimestamp(),expireAt:Timestamp.fromMillis(Date.now()+30*DAY)});},
+  remove(id){return deleteDoc(doc(db,'forecastChat',id));},
+  edit(id,text){const t=String(text).trim().slice(0,1000);if(!t)return Promise.reject(Error('kosong'));return updateDoc(doc(db,'forecastChat',id),{text:t,editedAt:serverTimestamp()});},
+  async cleanup(){const s=await getDocs(query(chatCol,where('expireAt','<',Timestamp.now()),limit(100)));await Promise.all(s.docs.map(d=>deleteDoc(d.ref).catch(()=>{})));},
+  listenPresence(cb){return onSnapshot(collection(db,'forecastPresence'),s=>cb(s.docs.map(d=>({uid:d.id,...d.data({serverTimestamps:'estimate'})}))),()=>cb(null));},
+ };
+ window.ForecastMarkSeen=(field,t)=>{if(!['chatRead','noticeRead'].includes(field)||!(t>0))return;return beat({[field]:Timestamp.fromMillis(Math.floor(t))});};
+ clearInterval(beatT);beat();beatT=setInterval(()=>beat(),60e3);
+ window.addEventListener('pagehide',()=>{try{setDoc(presRef(),{online:false,at:serverTimestamp()},{merge:true});}catch{}});
+}
 
 function listen(){
  return new Promise(resolve=>{let n=0;const ready=()=>{if(++n===2)resolve();};let first1=true,first2=true;setTimeout(resolve,6000);

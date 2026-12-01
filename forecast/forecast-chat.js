@@ -6,7 +6,7 @@
 window.ForecastChat=(()=>{
  'use strict';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const ROLE={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',super:'Admin Utama',admin:'Admin'};
+ const ROLE={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',cs:'Admin CS',super:'Admin Utama',admin:'Admin'};
  const UNSEND=120e3,EDIT=600e3,mmss=v=>{const t=Math.max(0,Math.ceil(v/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');},ONLINE=150e3,ms=t=>t?.toMillis?.()??(typeof t==='number'?t:0);
  let notes=[],notesFirst=true,msgs=[],pres=[],open=false,stopM=null,stopP=null,first=true,unread=0,el=null,tick=null,cleaned=false,audio=null,editing=null,busy=false;
  const A=()=>window.ForecastChatAPI,me=()=>A()?.uid?.();

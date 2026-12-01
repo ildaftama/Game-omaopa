@@ -34,7 +34,8 @@ function forecastViewer() {
 }
 // Chat, status online, daftar nama, dan Kantor (tamu kini juga melihat data lewat forecastViewer).
 function forecastCommunity() {
-  return forecastViewer() || forecastUserIn(['guest']);
+  // Owner 2026-12-01: Admin CS ikut chat tim & status online dari halaman CS.
+  return forecastViewer() || forecastUserIn(['guest','cs']);
 }
 function forecastPlannerRole(s) {
   return s.get('super',false) == true || s.get('master',false) == true || s.get('admin',false) == true || s.get('forecaster',false) == true;
