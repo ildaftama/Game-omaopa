@@ -2,6 +2,7 @@
 // Semua pengecekan penting (wajah cocok, jarak ke lokasi absen) dilakukan DI SINI, bukan di HP karyawan.
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { setGlobalOptions } = require('firebase-functions/v2');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const admin = require('firebase-admin');
 let _W = null;
 const W = () => _W || (_W = require('./wajah'));   // mesin wajah (berat) hanya dimuat oleh fungsi wajah/absen
@@ -1638,7 +1639,8 @@ exports.absenWajah = onCall(async (req) => {
 
   // c. simpan foto & catatan absen
   const now = new Date(), tgl = tanggalJkt(now);
-  const photoPath = await simpanFoto('absensi/' + uid + '/' + tgl + '_' + type + '_' + now.getTime() + '.jpg', buf);
+  const retensi = await aturanRetensi();   // owner 1 Des 2026: "langsung dihapus" → foto absen tidak disimpan
+  const photoPath = retensi.fotoAbsenBulan === 0 ? '' : await simpanFoto('absensi/' + uid + '/' + tgl + '_' + type + '_' + now.getTime() + '.jpg', buf);
   await db.collection('attendance').add({
     karyawanUid: uid, outlet, type, mode: backup ? 'backup' : bebas ? 'bebas' : 'normal',
     ...(backup ? { outletAsal: backup.asal, backupStatus: type === 'masuk' ? 'menunggu' : 'ikut_masuk' } : {}),
@@ -2325,4 +2327,109 @@ exports.finalisasiPayroll = onCall({ timeoutSeconds: 120 }, async (req) => {
   }
   if (nb) await batch.commit(); await denyut('payroll');
   return { ok: true, n };
+});
+
+// ================================================================ menu Data: database wajah & absen + lama penyimpanan (owner 1 Des 2026)
+// Data absen (jam, lokasi, skor wajah) disimpan permanen. Foto selfie absen dan foto/sidik wajah karyawan nonaktif dihapus otomatis
+// sesuai pengaturan (bulan). 0 = langsung dihapus (hanya Master, GM, Manajer HRD). -1 = simpan selamanya.
+const RETENSI_BAWAAN = { fotoAbsenBulan: 6, wajahNonaktifBulan: 3 };
+const RETENSI_PILIHAN = [-1, 0, 1, 3, 6, 12, 24];
+async function aturanRetensi() {
+  const s = await db.doc('settings/retensiData').get(), v = s.exists ? s.data() : {};
+  const ambil = (k) => (RETENSI_PILIHAN.includes(Number(v[k])) && v[k] !== null && v[k] !== '' ? Number(v[k]) : RETENSI_BAWAAN[k]);
+  return { fotoAbsenBulan: ambil('fotoAbsenBulan'), wajahNonaktifBulan: ambil('wajahNonaktifBulan'), terakhir: v.terakhir || null };
+}
+const bulanLalu = (n) => { const d = new Date(); d.setMonth(d.getMonth() - n); return d; };
+async function hapusBerkas(p) { if (!p) return false; try { await bucket().file(p).delete(); return true; } catch (e) { return false; } }
+async function jalankanRetensi(oleh) {
+  const a = await aturanRetensi(), now = admin.firestore.Timestamp.now(), hasil = { fotoAbsen: 0, wajah: 0, mulaiHitung: 0 };
+  // 1. foto selfie absen yang lebih lama dari batas
+  if (a.fotoAbsenBulan >= 0) {
+    const batas = a.fotoAbsenBulan === 0 ? new Date(Date.now() + 60000) : bulanLalu(a.fotoAbsenBulan);
+    let kursor = null;
+    for (let putaran = 0; putaran < 80; putaran++) {
+      let q = db.collection('attendance').where('createdAt', '<', batas).orderBy('createdAt').limit(500); if (kursor) q = q.startAfter(kursor);
+      const snap = await q.get(); if (snap.empty) break; kursor = snap.docs[snap.docs.length - 1];
+      const ada = snap.docs.filter((d) => d.get('photoPath'));
+      if (ada.length) { await Promise.all(ada.map((d) => hapusBerkas(d.get('photoPath'))));
+        const b = db.batch(); ada.forEach((d) => b.set(d.ref, { photoPath: '', fotoDihapus: true, fotoDihapusPada: now }, { merge: true })); await b.commit(); hasil.fotoAbsen += ada.length; }
+      if (snap.size < 500) break;
+    }
+  }
+  // 2. foto & sidik wajah karyawan nonaktif (dihitung sejak tanggal keluar, atau sejak pertama kali terlihat nonaktif)
+  if (a.wajahNonaktifBulan >= 0) {
+    const wj = await db.collection('karyawanWajah').get(), batas = a.wajahNonaktifBulan === 0 ? Date.now() + 60000 : bulanLalu(a.wajahNonaktifBulan).getTime();
+    for (const w of wj.docs) {
+      if (w.get('status') === 'dihapus') continue;
+      const [kw, hr] = await Promise.all([db.doc('karyawan/' + w.id).get(), db.doc('karyawanHR/' + w.id).get()]);
+      const nonaktif = !kw.exists || kw.get('active') === false; if (!nonaktif) { if (w.get('nonaktifSejak')) await w.ref.update({ nonaktifSejak: admin.firestore.FieldValue.delete() }); continue; }
+      const tk = hr.exists && /^\d{4}-\d{2}-\d{2}$/.test(hr.get('tanggalKeluar') || '') ? new Date(hr.get('tanggalKeluar') + 'T00:00:00+07:00').getTime() : 0;
+      let sejak = tk || (w.get('nonaktifSejak') ? w.get('nonaktifSejak').toMillis() : 0);
+      if (!sejak) { await w.ref.update({ nonaktifSejak: now }); sejak = Date.now(); hasil.mulaiHitung++; }
+      if (sejak >= batas) continue;
+      await Promise.all((w.get('fotoPaths') || []).map(hapusBerkas));
+      await w.ref.update({ status: 'dihapus', statusSebelum: w.get('status') || '', fotoPaths: [], sidik: admin.firestore.FieldValue.delete(), contoh: admin.firestore.FieldValue.delete(), dihapusPada: now, dihapusKarena: 'retensi' });
+      hasil.wajah++;
+    }
+  }
+  await db.doc('settings/retensiData').set({ terakhir: Object.assign({ pada: now, oleh: oleh || 'otomatis' }, hasil) }, { merge: true });
+  return hasil;
+}
+exports.retensiHarian = onSchedule({ schedule: '15 2 * * *', timeZone: 'Asia/Jakarta', timeoutSeconds: 540 }, async () => { await jalankanRetensi('otomatis'); });
+const BOLEH_LANGSUNG_HAPUS = ['master', 'gm', 'manajerHrd'];
+exports.retensiAmbil = onCall(async (req) => {
+  const p = await peranPengguna(req); if (!p.izin.lihatAbsensi && !p.izin.verifikasiWajah && !p.izin.hapusAbsensi) throw new HttpsError('permission-denied', 'Peranmu tidak bisa membuka menu Data.');
+  const a = await aturanRetensi(), t = a.terakhir;
+  return { fotoAbsenBulan: a.fotoAbsenBulan, wajahNonaktifBulan: a.wajahNonaktifBulan, bolehUbah: !!p.izin.hapusAbsensi, bolehLangsung: BOLEH_LANGSUNG_HAPUS.includes(p.peran),
+    terakhir: t ? { pada: t.pada ? t.pada.toMillis() : 0, oleh: t.oleh || '', fotoAbsen: t.fotoAbsen || 0, wajah: t.wajah || 0 } : null };
+});
+exports.simpanRetensi = onCall(async (req) => {
+  const p = await peranPengguna(req); if (!p.izin.hapusAbsensi) throw new HttpsError('permission-denied', 'Peranmu (' + p.nama + ') tidak bisa mengubah lama penyimpanan data.');
+  const d = req.data || {}, lama = await aturanRetensi(), baru = {};
+  for (const k of ['fotoAbsenBulan', 'wajahNonaktifBulan']) {
+    const v = Number(d[k]); if (!RETENSI_PILIHAN.includes(v)) throw new HttpsError('invalid-argument', 'Pilihan lama penyimpanan tidak valid.');
+    if (v === 0 && lama[k] !== 0 && !BOLEH_LANGSUNG_HAPUS.includes(p.peran)) throw new HttpsError('permission-denied', '"Langsung dihapus" hanya bisa dipilih Master atau Manajer HRD.');
+    baru[k] = v;
+  }
+  await db.doc('settings/retensiData').set(Object.assign(baru, { diubahOleh: p.uid, diubahNama: await namaPengguna(p.uid), updatedAt: admin.firestore.FieldValue.serverTimestamp() }), { merge: true });
+  const hasil = await jalankanRetensi(p.nama);   // langsung bersihkan sesuai aturan baru
+  return { ok: true, hasil };
+});
+exports.retensiJalankan = onCall(async (req) => {
+  const p = await peranPengguna(req); if (!p.izin.hapusAbsensi) throw new HttpsError('permission-denied', 'Peranmu tidak bisa menjalankan pembersihan data.');
+  return { ok: true, hasil: await jalankanRetensi(p.nama) };
+});
+// ringkasan isi database
+exports.dataRingkasan = onCall(async (req) => {
+  const p = await peranPengguna(req); if (!p.izin.lihatAbsensi && !p.izin.verifikasiWajah) throw new HttpsError('permission-denied', 'Peranmu tidak bisa membuka menu Data.');
+  const hitung = async (q) => { try { return (await q.count().get()).data().count; } catch (e) { return null; } };
+  const [absen, wj] = await Promise.all([hitung(db.collection('attendance')), db.collection('karyawanWajah').select('status').get()]);
+  const st = {}; wj.forEach((d) => { const s = d.get('status') || 'menunggu'; st[s] = (st[s] || 0) + 1; });
+  const tertua = await db.collection('attendance').orderBy('createdAt').limit(1).get();
+  return { absen, wajah: st, absenSejak: tertua.empty || !tertua.docs[0].get('createdAt') ? 0 : tertua.docs[0].get('createdAt').toMillis() };
+});
+// database verifikasi wajah: semua karyawan yang pernah mendaftar wajah
+exports.dataWajah = onCall(async (req) => {
+  const p = await peranPengguna(req); if (!p.izin.verifikasiWajah && !p.izin.lihatKaryawan) throw new HttpsError('permission-denied', 'Peranmu tidak bisa melihat data wajah.');
+  const [wj, ks] = await Promise.all([db.collection('karyawanWajah').select('status', 'namaLengkap', 'outlet', 'konsistensi', 'dibuatPada', 'diputuskanOleh', 'diputuskanPada', 'catatanHRD', 'fotoPaths', 'dihapusPada', 'statusSebelum').get(),
+    db.collection('karyawan').select('namaLengkap', 'outlet', 'active').get()]);
+  const nama = {}, aktif = {}; ks.forEach((d) => { nama[d.id] = d.get('namaLengkap') || ''; aktif[d.id] = d.get('active') !== false; });
+  const ms = (t) => (t && t.toMillis ? t.toMillis() : 0);
+  return { bolehFoto: !!p.izin.verifikasiWajah, items: wj.docs.map((d) => { const v = d.data(); return { uid: d.id, nama: nama[d.id] || v.namaLengkap || '(tanpa nama)', outlet: v.outlet || '', aktif: aktif[d.id] !== false,
+    status: v.status || 'menunggu', statusSebelum: v.statusSebelum || '', konsistensi: v.konsistensi || 0, dibuat: ms(v.dibuatPada), diputuskan: ms(v.diputuskanPada), oleh: nama[v.diputuskanOleh] || (v.diputuskanOleh ? 'HRD' : ''),
+    catatan: v.catatanHRD || '', fotoPaths: p.izin.verifikasiWajah ? (v.fotoPaths || []) : [], dihapus: ms(v.dihapusPada) }; }) };
+});
+// database absen: semua catatan absen dalam rentang (maks. 62 hari)
+exports.dataAbsen = onCall(async (req) => {
+  const p = await peranPengguna(req); if (!p.izin.lihatAbsensi) throw new HttpsError('permission-denied', 'Peranmu tidak bisa melihat data absen.');
+  const d = req.data || {}; if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dari || '') || !/^\d{4}-\d{2}-\d{2}$/.test(d.sampai || '') || d.dari > d.sampai) throw new HttpsError('invalid-argument', 'Isi rentang tanggal yang benar.');
+  const mulai = new Date(d.dari + 'T00:00:00+07:00'), akhir = new Date(d.sampai + 'T23:59:59.999+07:00');
+  if (akhir - mulai > 62 * 864e5) throw new HttpsError('invalid-argument', 'Rentang maksimal 2 bulan.');
+  const [snap, ks] = await Promise.all([db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<=', akhir).orderBy('createdAt', 'desc').limit(5000).get(),
+    db.collection('karyawan').select('namaLengkap').get()]);
+  const nama = {}; ks.forEach((x) => { nama[x.id] = x.get('namaLengkap') || ''; });
+  return { items: snap.docs.filter((x) => !d.uid || x.get('karyawanUid') === d.uid).map((x) => { const v = x.data(), w = v.wajah || {};
+    return { id: x.id, uid: v.karyawanUid, nama: nama[v.karyawanUid] || '(tanpa nama)', type: v.type, mode: v.mode || '', outlet: v.outlet || '', jarak: v.jarak == null ? null : v.jarak,
+      wajah: w.status || (v.faceCheckFailed ? 'gagal' : ''), skor: typeof w.skor === 'number' ? Math.round(w.skor * 100) / 100 : null, kedip: !!v.kedip, photoPath: v.photoPath || '', fotoDihapus: !!v.fotoDihapus,
+      ts: v.createdAt ? v.createdAt.toMillis() : 0 }; }) };
 });
