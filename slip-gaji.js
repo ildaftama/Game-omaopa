@@ -52,7 +52,7 @@
     var w=window.open('', '_blank'); if(!w){ alert('Izinkan pop-up untuk mencetak slip.'); return; }
     var dasar=location.origin+'/';
     w.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Slip gaji '+esc(periodeLabel(s.periode))+' · '+esc(o&&o.nama||'')+'</title><base href="'+dasar+'">'
-      +'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="slip-gaji.css?v=1"></head>'
+      +'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="slip-gaji.css?v=3"></head>'
       +'<body class="sg-cetak">'+html(s,o)+'<div class="sg-cetak-aksi"><button onclick="window.print()">Cetak / simpan PDF</button></div><script>window.onload=function(){ setTimeout(function(){ window.print(); },500); };<\/script></body></html>');
     w.document.close();
   }

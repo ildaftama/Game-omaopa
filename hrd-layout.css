@@ -923,4 +923,4 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 
 /* slip gaji di dialog & pengaturan */
 .sg-wrap{background:#eef2f6;border-radius:14px;padding:14px}
-@media(max-width:640px){.sg-wrap{padding:6px;margin:0 -6px}}
+@media(max-width:640px){.sg-wrap{padding:4px;background:transparent}}
