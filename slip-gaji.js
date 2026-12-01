@@ -31,7 +31,10 @@
     var net=s.totalGaji!=null?s.totalGaji:(s.bersih!=null?s.bersih:tP-tQ), kh=s.kehadiran||{};
     var hadir=[['masuk','Masuk','hari'],['jamKerja','Jam kerja','jam'],['cuti','Cuti','hari'],['sakit','Sakit','hari'],['izin','Izin','hari'],['alpa','Alpa','hari'],['terlambat','Terlambat','kali'],['lemburJam','Lembur','jam'],['shiftMalam','Shift malam','shift']]
       .filter(function(x){ return Number(kh[x[0]]); }).map(function(x){ var v=Number(kh[x[0]]); return '<span><b>'+(x[2]==='jam'?String(Math.round(v*10)/10).replace('.',','):v)+'</b>'+x[1]+(x[2]==='jam'?' (jam)':'')+'</span>'; });
-    var id=[['Nama',o.nama],['NIP',o.nip],['Jabatan',o.jabatan],['Departemen',o.divisi],['Lokasi kerja',o.lokasi],['Status',o.status],['Pembayaran',o.bank?(o.bank+(o.rekening?' · '+o.rekening:'')):'Transfer bank']].filter(function(x){ return x[1]; });
+    // identitas: nama menonjol + subjudul jabatan/departemen, detail lain sebagai kotak kecil
+    var meta=[['NIP',o.nip],['Status',o.status],['Lokasi kerja',o.lokasi],['Pembayaran',o.bank?(o.bank+(o.rekening?' · '+o.rekening:'')):'Transfer bank']].filter(function(x){ return x[1]; });
+    var inisial=String(o.nama||'?').trim().split(/\s+/).slice(0,2).map(function(w){ return w.charAt(0).toUpperCase(); }).join('');
+    var subjudul=[o.jabatan,o.divisi].filter(Boolean).join(' · ');
     var baris=function(x,i){ return '<tr><td class="sg-no">'+(i+1)+'</td><td>'+esc(x.nama)+'</td><td class="sg-rp">'+rp(x.nilai)+'</td></tr>'; };
     var tabel=function(judul, l, total, cls){ return '<div class="sg-kol '+cls+'"><div class="sg-kol-h">'+judul+'</div><table><tbody>'+(l.length?l.map(baris).join(''):'<tr><td class="sg-kosong" colspan="3">Tidak ada</td></tr>')+'</tbody></table><div class="sg-tot"><span>Total '+judul.toLowerCase()+'</span><b>'+rp(total)+'</b></div></div>'; };
     var dibuat=new Date();
@@ -39,7 +42,8 @@
       +'<header class="sg-head"><img class="sg-logo" src="'+PERUSAHAAN.logo+'" alt="Oma Opa"><div class="sg-co"><b>'+PERUSAHAAN.nama+'</b><span>'+PERUSAHAAN.merek+'</span><small>'+PERUSAHAAN.alamat+'</small></div>'
         +'<div class="sg-judul"><small>Slip gaji</small><b>'+esc(periodeLabel(s.periode))+'</b>'+(s.dari&&s.sampai?'<span>Kehadiran '+esc(tgl(s.dari))+' – '+esc(tgl(s.sampai))+'</span>':'')+'</div></header>'
       +(s.status&&s.status!=='final'?'<div class="sg-pita">Draft · belum difinalisasi HRD</div>':'')
-      +'<section class="sg-id">'+id.map(function(x){ return '<div><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>'; }).join('')+'</section>'
+      +'<section class="sg-id"><div class="sg-org"><span class="sg-av" aria-hidden="true">'+esc(inisial)+'</span><div><small>Diberikan kepada</small><b>'+esc(o.nama||'')+'</b>'+(subjudul?'<span>'+esc(subjudul)+'</span>':'')+'</div></div>'
+        +'<div class="sg-meta">'+meta.map(function(x){ return '<div><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>'; }).join('')+'</div></section>'
       +(hadir.length?'<section class="sg-hadir"><small>Kehadiran</small><div>'+hadir.join('')+'</div></section>':'')
       +'<section class="sg-kols">'+tabel('Penerimaan',P,tP,'sg-plus')+tabel('Potongan',Q,tQ,'sg-min')+'</section>'
       +'<section class="sg-net"><div><small>Gaji diterima</small><b>'+rp(net)+'</b></div><p><i>Terbilang:</i> '+esc(kapital(terbilang(net))||'nol')+' rupiah</p></section>'
@@ -52,7 +56,7 @@
     var w=window.open('', '_blank'); if(!w){ alert('Izinkan pop-up untuk mencetak slip.'); return; }
     var dasar=location.origin+'/';
     w.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Slip gaji '+esc(periodeLabel(s.periode))+' · '+esc(o&&o.nama||'')+'</title><base href="'+dasar+'">'
-      +'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="slip-gaji.css?v=4"></head>'
+      +'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="slip-gaji.css?v=5"></head>'
       +'<body class="sg-cetak">'+html(s,o)+'<div class="sg-cetak-aksi"><button onclick="window.print()">Cetak / simpan PDF</button></div><script>window.onload=function(){ setTimeout(function(){ window.print(); },500); };<\/script></body></html>');
     w.document.close();
   }
