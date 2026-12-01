@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=21">
+<link rel="stylesheet" href="hrd-layout.css?v=23">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -700,12 +700,13 @@
   async function grMuat(paksa){ if(!state.grData||paksa){ state.grData=await O.gradingSemua(); } return state.grData; }
   async function renderGrading(body,act){
     act.innerHTML='<button class="btn quiet" id="grAtur">'+ico('gear')+'Aturan per divisi</button><button class="btn" id="grExp">'+ico('down')+'Unduh daftar</button>';
-    document.getElementById('grAtur').onclick=function(){ goTab('pengaturan'); setTimeout(function(){ var dt=document.querySelector('details[data-disc="grade"]'); if(dt){ dt.open=true; dt.scrollIntoView({ behavior:'smooth', block:'start' }); } },300); };
+    var keAtur=function(){ goTab('pengaturan'); setTimeout(function(){ var dt=document.querySelector('details[data-disc="grade"]'); if(dt){ dt.open=true; dt.scrollIntoView({ behavior:'smooth', block:'start' }); } },300); }; document.getElementById('grAtur').onclick=keAtur;
     var ld=state.grData?null:HrisLoader.tunggu(body,{ judul:'Menyiapkan grading karyawan', langkah:['Mengambil data karyawan','Menghitung kehadiran 90 hari','Menilai aturan grading'], perkiraan:4500 });
     var r; try{ r=await grMuat(); }catch(e){ if(ld) ld.gagal(errMsg(e)); else body.innerHTML=empty('x','Grading belum bisa dimuat',errMsg(e)); return; }
     if(state.tab!=='grading') return; if(ld) await ld.selesai(); if(state.tab!=='grading') return;
-    var L=r.daftar, per={1:[],2:[],3:[],4:[]}, belum=[]; L.forEach(function(x){ var g=x.grading; if(g&&g.level) per[g.level].push(x); else belum.push(x); });
-    body.innerHTML='<div class="kpis gr-kpis">'+[1,2,3,4].map(function(l){ return kpi({label:GR_LV[l], value:per[l].length, note:l===1?'masa adaptasi':l===2?'mandiri dasar':l===3?'stabil':'leader tanpa jabatan'}); }).join('')+kpi({label:'Belum diisi', value:belum.length, note:'dari '+L.length+' karyawan (tanpa manajer & GM)', tone:belum.length?'warn':'ok'})+'</div>'
+    var tanpaJ=r.daftar.filter(function(x){ return !x.jalur; }), L=r.daftar.filter(function(x){ return x.jalur; }), per={1:[],2:[],3:[],4:[]}, belum=[]; L.forEach(function(x){ var g=x.grading; if(g&&g.level) per[g.level].push(x); else belum.push(x); });
+    body.innerHTML='<div class="kpis gr-kpis">'+[1,2,3,4].map(function(l){ return kpi({label:GR_LV[l], value:per[l].length, note:l===1?'masa adaptasi':l===2?'mandiri dasar':l===3?'stabil':'leader tanpa jabatan'}); }).join('')+kpi({label:'Belum diisi', value:belum.length, note:'dari '+L.length+' karyawan yang punya grading', tone:belum.length?'warn':'ok'})+'</div>'
+      +(tanpaJ.length?'<div class="gr-tanpa">'+ico('alert')+'<span><b>'+tanpaJ.length+' karyawan</b> berada di sub-divisi yang belum punya aturan grading, jadi belum dinilai.</span><button class="btn sm" type="button" id="grKeAtur">Atur grading per divisi</button></div>':'')
       +'<div class="grid-2"><div class="card drill-card"><div class="card-head"><div><h3>Perlu tindakan</h3><p>Saran dari aturan grading. Ketuk untuk melihat orangnya.</p></div></div><div id="grAksi"></div></div>'
       +'<div class="card drill-card"><div class="card-head"><div><h3>Sebaran level</h3><p>Ketuk level untuk melihat per jalur divisi, lalu orangnya.</p></div></div><div id="grSebar"></div></div></div>';
     // ---- daftar orang (dipakai beberapa tampilan)
@@ -720,6 +721,7 @@
             cek.forEach(function(c){ c.onchange=hitung; }); semua.onchange=function(){ cek.forEach(function(c){ c.checked=semua.checked; }); hitung(); };
             btn.onclick=function(){ var uids=[].filter.call(cek,function(c){ return c.checked; }).map(function(c){ return c.getAttribute('data-cek'); }); bukaAturLevel(uids, null, function(){ renderGrading(body,act); }); }; } } };
     }
+    var gk=document.getElementById('grKeAtur'); if(gk) gk.onclick=keAtur;
     // ---- perlu tindakan
     var grup={}; L.forEach(function(x){ var k=grGrupOf(x); (grup[k]=grup[k]||[]).push(x); if(x.evaluasi.kpiBagus && x.evaluasi.kode!=='naik') (grup.kpi=grup.kpi||[]).push(x); });
     mountDrill(document.getElementById('grAksi'), { title:'Perlu tindakan', html:function(){ var rows=GR_GRUP.filter(function(g){ return grup[g[0]]&&grup[g[0]].length; });
@@ -794,7 +796,7 @@
       catch(e){ d.q('#gnErr').textContent=errMsg(e); b.disabled=false; b.textContent='Simpan penilaian'; } };
   }
   // dari dialog data karyawan
-  async function bukaGradingUid(uid){ try{ var r=await grMuat(); var x=r.daftar.filter(function(y){ return y.uid===uid; })[0]; if(!x){ toast('Karyawan ini tidak memakai grading (manajer / GM / nonaktif).'); return; } bukaGrading(x); }catch(e){ toast(errMsg(e),true); } }
+  async function bukaGradingUid(uid){ try{ var r=await grMuat(); var x=r.daftar.filter(function(y){ return y.uid===uid; })[0]; if(!x){ toast('Karyawan ini tidak memakai grading (manajer / GM / nonaktif).'); return; } if(!x.jalur){ toast((x.subDivisi||'Sub-divisi ini')+' belum punya grading. Atur di Pengaturan › Grading.'); return; } bukaGrading(x); }catch(e){ toast(errMsg(e),true); } }
   // ---------------------------------------------------------------- Log harian (hari dikecualikan) & Saran SP
   var KEC_JENIS={ semua:'Semua karyawan', outlet:'Satu outlet / lokasi', divisi:'Satu divisi', orang:'Satu karyawan' };
   function kecLabel(x){ return x.jenis==='semua'?'Semua karyawan':x.jenis==='orang'?(x.namaOrang||'Satu karyawan'):(x.jenis==='outlet'?'Outlet ':'Divisi ')+x.nilai; }
@@ -1892,7 +1894,7 @@
       +(state.isMaster&&state.peranId!=='gm'?disc('akungm','users','Pisahkan akun Master & GM','Master masuk dengan nomor HP, GM masuk dengan ID sendiri'):'');
     if(!boleh('pengaturan')){ body.innerHTML='<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml+'</div><div></div></div>';
       body.querySelectorAll('details.disc').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open && !dt.dataset.loaded){ dt.dataset.loaded='1'; var fn=DISC_LOADERS[dt.getAttribute('data-disc')]; if(fn) fn(document.getElementById('d-'+dt.getAttribute('data-disc'))); } }); }); return; }
-    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading per jalur divisi','Kasir, Baker, Produksi, Logistik, Office: level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+'</div>'
+    body.innerHTML='<div class="label-caps group-title" style="margin-top:0">Aturan kepegawaian</div><div class="aturan-lebar">'+disc('grade','tag','Grading','Sub-divisi yang memakai grading, level, syarat naik, fokus, output, dan gaji acuan')+disc('jc','leaf','Jenis cuti','Syarat, maksimal hari, dokumen wajib, dan dibayar / tidak per jenis')+'</div>'
       +'<div class="grid-2" style="grid-template-columns:1fr 1fr"><div>'+aksesHtml
       +'<div class="label-caps group-title">Organisasi</div>'+disc('org','org','Struktur organisasi','Divisi dan sub-divisi yang dipilih saat mendaftar')+disc('datadiri','file','Data diri dari sheet database','Isi tanggal lahir, NIK, HP, alamat, email yang masih kosong')
       +'<div class="label-caps group-title">Jadwal kerja</div>'+disc('jadwal','cal','Sumber jadwal','Sheet jadwal tiap tim dan jam kerja Office')
@@ -2093,21 +2095,29 @@
       J.level[1].durasi+' bulan · nilai ≥ '+a.juniorLulus+' + rekomendasi SPV · tanpa pelanggaran fatal. Nilai '+a.juniorRemediMin+'–'+(a.juniorLulus-1)+': Remedi maks. '+a.remediMaks+' bulan.',
       J.level[2].durasi+' bulan · Hijau (nilai ≥ '+a.hijau+') '+a.staffHijauBeruntun+' bulan berturut-turut · lolos Gate System · rekomendasi SPV & Manager. Monitoring lanjutan maks. '+a.monitoringMaks+' bulan.',
       'Evaluasi tiap '+J.level[3].durasi+' bulan · tetap Hijau (≥ '+a.hijau+') · lolos Gate System. Merah → turun ke '+n[2]+'.']; }
+  // judul otomatis dari cakupan (sama dengan server): "Driver Logistics Grading"
+  function judulJalurKlien(cak){ var per={}, urut=[]; (cak||[]).forEach(function(c){ if(!per[c.divisi]){ per[c.divisi]=[]; urut.push(c.divisi); } per[c.divisi].push(c.sub); });
+    var b=urut.map(function(d){ var subs=per[d], k1=subs.map(function(x){ return String(x).split(' ')[0]; }); var inti=subs.length>1&&k1.every(function(k){ return k===k1[0]; })?k1[0]:subs.join(' & '); return inti+' '+d; });
+    return b.length?b.join(' · ')+' Grading':'Pilih divisi & sub-divisi'; }
+  var LEVEL_BARU=[['Trainee',3],['Junior',3],['Staff',5],['Senior',3]];
   DISC_LOADERS.grade=async function(box){
     var r; try{ r=await O.aturanGradingAmbil(); }catch(e){ box.innerHTML='<p class="hint">'+esc(errMsg(e))+'</p>'; return; }
-    var A=JSON.parse(JSON.stringify(r.aturan)), B=r.bawaan, jumlah=r.jumlah||{}, ubah=false;
-    var all=await loadAll(), divs={}; all.forEach(function(k){ if(statusOf(k)==='aktif'){ var d=k.divisi||k.claimDivisi; if(d) divs[d]=1; } });
-    function cakupan(J){ return J.divisi.length?J.divisi.map(function(d){ return NAMA_DIVISI[d]||d; }).join(', ')+(J.kata?' · sub-divisi/posisi mengandung "'+J.kata.replace(/\|/g,'" atau "')+'"':''):'Semua divisi lain yang tidak masuk jalur di atas'; }
+    var A=JSON.parse(JSON.stringify(r.aturan)), B=r.bawaan, jumlah=r.jumlah||{}, tanpa=r.tanpaJalur||[], ORG=r.org||{ divisi:[], subDivisi:{} }, ubah=false;
+    A.jalur.forEach(function(J){ J.nama=judulJalurKlien(J.cakupan); });
     function rpPendek(n){ n=Number(n)||0; return n>=1e6?'Rp'+(Math.round(n/1e5)/10).toString().replace('.',',')+' jt':'Rp'+Math.round(n/1e3)+' rb'; }
     function rentangGaji(J){ var v=[]; J.level.forEach(function(l){ if(l.gaji) v.push(l.gaji); if(J.perArea&&l.gajiSmg) v.push(l.gajiSmg); }); if(!v.length) return ''; var a=Math.min.apply(null,v), b=Math.max.apply(null,v); return a===b?rpPendek(a):rpPendek(a).replace(' jt','')+'–'+rpPendek(b).replace('Rp',''); }
+    function jalurBaru(cak){ return { id:'jalur-'+Date.now().toString(36), cakupan:cak||[], perArea:false, fatal:'', angka:JSON.parse(JSON.stringify(B.jalur[0].angka)),
+      level:LEVEL_BARU.map(function(x){ return { nama:x[0], durasi:x[1], fokus:'', keterangan:'', output:'', gaji:0, gajiSmg:0 }; }) }; }
+    // sub-divisi yang sudah dipakai jalur lain (satu sub-divisi hanya di satu jalur)
+    function dipakaiLain(kecuali){ var m={}; A.jalur.forEach(function(J){ if(J===kecuali) return; J.cakupan.forEach(function(c){ m[c.divisi+'|'+c.sub]=J.nama; }); }); return m; }
     var terbuka={}; if(A.jalur[0]) terbuka[A.jalur[0].id]=1;
     function gambar(){
       var syarAll=A.jalur.map(syaratJalurKlien);
-      box.innerHTML='<p class="gj-intro">Setiap karyawan (kecuali manajer & GM) mengikuti <b>jalur pertama yang cocok</b> dengan divisinya. Isi Kasir Outlet & Baker diambil dari sheet GRADING SSU; jalur lain memakai angka yang sama, gaji acuannya belum diisi.</p>'
-        +'<div class="gj-global"><div class="gj-global-l"><b>Berlaku untuk semua jalur</b><span>'+ico('alert')+'Gate System: naik level tertahan bila ada SP aktif atau alpha.</span></div>'
+      box.innerHTML='<p class="gj-intro">HRD menentukan sub-divisi mana yang memakai grading. Pilih <b>divisi → sub-divisi</b> dari struktur organisasi; judul grading terbentuk otomatis, mis. <i>Driver Logistics Grading</i>. Satu sub-divisi hanya boleh di satu grading. Isi bawaan Cashier & Baker dari sheet GRADING SSU.</p>'
+        +'<div class="gj-global"><div class="gj-global-l"><b>Berlaku untuk semua grading</b><span>'+ico('alert')+'Gate System: naik level tertahan bila ada SP aktif atau alpha.</span></div>'
         +'<div class="gj-kalimat">Sarankan penilaian bila skor KPI ≥ <input class="gj-num" data-g="kpiBagus" inputmode="numeric" maxlength="3" value="'+A.kpiBagus+'" aria-label="Skor KPI minimal"> selama <input class="gj-num" data-g="kpiBulan" inputmode="numeric" maxlength="2" value="'+A.kpiBulan+'" aria-label="Jumlah bulan"> bulan berturut-turut</div></div>'
-        +'<div class="gj-list">'+A.jalur.map(function(J,i){ var syar=syarAll[i], rg=rentangGaji(J);
-          var tags=(J.divisi.length?J.divisi.map(function(d){ return '<span>'+esc(NAMA_DIVISI[d]||d)+'</span>'; }).join(''):'<span>Semua divisi lain</span>')+(J.kata?'<span class="kw">kata kunci: '+esc(J.kata.split('|').join(', '))+'</span>':'');
+        +'<div class="gj-list">'+(A.jalur.length?A.jalur.map(function(J,i){ var syar=syarAll[i], rg=rentangGaji(J);
+          var tags=J.cakupan.map(function(c){ return '<span>'+esc(NAMA_DIVISI[c.divisi]||c.divisi)+' › <b>'+esc(c.sub)+'</b></span>'; }).join('');
           return '<details class="gj-card" data-jid="'+esc(J.id)+'"'+(terbuka[J.id]?' open':'')+'><summary class="gj-sum"><span class="gj-no">'+(i+1)+'</span><div class="gj-title"><b>'+esc(J.nama)+'</b><div class="gj-tags">'+tags+'</div></div>'
             +'<div class="gj-meta"><div><b>'+(jumlah[J.id]||0)+'</b><small>karyawan</small></div><div><b'+(rg?'':' class="muted"')+'>'+(rg||'Belum diisi')+'</b><small>gaji acuan</small></div></div><span class="gj-chev" aria-hidden="true">›</span></summary>'
             +'<div class="gj-body"><ol class="gj-ladder">'+J.level.map(function(l,k){
@@ -2115,48 +2125,70 @@
               return '<li class="gj-step l'+(k+1)+'"><div class="gj-step-h"><span class="gj-badge">'+(k+1)+'</span><b>'+esc(l.nama)+'</b><span class="gj-dur">'+(k===3?'evaluasi tiap ':'')+l.durasi+' bulan</span></div>'+gaji
                 +'<dl>'+(l.fokus?'<dt>Fokus</dt><dd>'+esc(l.fokus)+'</dd>':'')+'<dt>'+(k===3?'Bertahan bila':'Syarat naik')+'</dt><dd>'+esc(l.keterangan||syar[k])+'</dd>'+(l.output?'<dt>Output</dt><dd>'+esc(l.output)+'</dd>':'')+'</dl></li>'; }).join('')+'</ol>'
             +'<div class="gj-foot">'+(J.fatal?'<div class="gj-fatal">'+ico('alert')+'<div><b>Pelanggaran fatal</b><span>'+esc(J.fatal)+'</span></div></div>':'<span></span>')
-            +'<div class="gj-actions"><div class="gj-urut" role="group" aria-label="Urutan pencocokan"><button class="btn quiet sm icon" type="button" data-naik="'+i+'" title="Pindah ke atas"'+(i?'':' disabled')+'>↑</button><button class="btn quiet sm icon" type="button" data-turun="'+i+'" title="Pindah ke bawah"'+(i<A.jalur.length-1?'':' disabled')+'>↓</button></div><button class="btn sm" type="button" data-ubah="'+i+'">Ubah jalur</button></div></div></div></details>'; }).join('')+'</div>'
-        +'<div class="gj-bawah"><div class="hint" data-msg>'+(ubah?'Ada perubahan yang belum disimpan.':!A.tersimpan?'Aturan bawaan sudah berlaku. Simpan untuk menguncinya.':'Tersimpan.')+'</div><div class="ag-act" style="margin:0"><button class="btn quiet" type="button" data-tambah>'+ico('plus')+'Tambah jalur</button><button class="btn quiet" type="button" data-bawaan>Kembalikan ke bawaan sheet</button><button class="btn primary" type="button" data-simpan'+(ubah||!A.tersimpan?'':' disabled')+'>Simpan aturan grading</button></div></div>';
+            +'<div class="gj-actions"><button class="btn sm" type="button" data-ubah="'+i+'">Ubah grading</button></div></div></div></details>'; }).join(''):'<div class="gj-kosong">Belum ada grading. Buat dari sub-divisi di bawah.</div>')+'</div>'
+        +(tanpa.length?(function(){ var per={}, urut=[]; tanpa.forEach(function(x,k){ if(!per[x.divisi]){ per[x.divisi]=[]; urut.push(x.divisi); } per[x.divisi].push({ x:x, k:k }); });
+          urut.sort(function(p,q){ var a=(ORG.divisi||[]).indexOf(p), b=(ORG.divisi||[]).indexOf(q); return (a<0?99:a)-(b<0?99:b); });
+          return '<div class="gj-tanpa"><div class="gj-tanpa-h"><b>Belum ada grading</b><span>'+tanpa.reduce(function(s2,x){ return s2+x.n; },0)+' karyawan di '+tanpa.length+' sub-divisi belum dinilai. Klik sub-divisi untuk membuat gradingnya.</span></div>'
+            +urut.map(function(dv){ var it=per[dv], tot=it.reduce(function(s2,y){ return s2+y.x.n; },0);
+              return '<div class="gj-tanpa-div"><div class="gj-tanpa-dv"><b>'+esc(NAMA_DIVISI[dv]||dv)+'</b><small>'+tot+' orang</small></div><div class="gj-tanpa-chips">'
+                +it.map(function(y){ return y.x.sub?'<button type="button" class="gj-tchip" data-buat="'+y.k+'" title="Buat grading untuk '+esc(dv+' › '+y.x.sub)+'"><span>'+esc(y.x.sub)+'</span><em>'+y.x.n+'</em><i aria-hidden="true">+</i></button>':'<span class="gj-tchip off"><span>Tanpa sub-divisi</span><em>'+y.x.n+'</em></span>'; }).join('')+'</div></div>'; }).join('')+'</div>'; })():'')
+        +'<div class="gj-bawah"><div class="hint" data-msg>'+(ubah?'Ada perubahan yang belum disimpan.':!A.tersimpan?'Aturan bawaan sudah berlaku. Simpan untuk menguncinya.':'Tersimpan.')+'</div><div class="ag-act" style="margin:0"><button class="btn quiet" type="button" data-tambah>'+ico('plus')+'Buat grading baru</button><button class="btn quiet" type="button" data-bawaan>Kembalikan ke bawaan sheet</button><button class="btn primary" type="button" data-simpan'+(ubah||!A.tersimpan?'':' disabled')+'>Simpan aturan grading</button></div></div>';
       box.querySelectorAll('details.gj-card').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open) terbuka[dt.getAttribute('data-jid')]=1; else delete terbuka[dt.getAttribute('data-jid')]; }); });
       box.querySelectorAll('[data-g]').forEach(function(x){ x.oninput=function(){ A[x.getAttribute('data-g')]=+String(x.value).replace(/\D/g,'')||0; ubah=true; box.querySelector('[data-simpan]').disabled=false; }; });
-      box.querySelectorAll('[data-naik]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-naik'); var t=A.jalur[i-1]; A.jalur[i-1]=A.jalur[i]; A.jalur[i]=t; ubah=true; gambar(); }; });
-      box.querySelectorAll('[data-turun]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-turun'); var t=A.jalur[i+1]; A.jalur[i+1]=A.jalur[i]; A.jalur[i]=t; ubah=true; gambar(); }; });
-      box.querySelectorAll('[data-ubah]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-ubah'); formJalur(A.jalur[i], Object.keys(divs).sort(), function(x){ if(x===null) A.jalur.splice(i,1); else A.jalur[i]=x; ubah=true; gambar(); }); }; });
-      box.querySelector('[data-tambah]').onclick=function(){ var dasar=JSON.parse(JSON.stringify(B.jalur[B.jalur.length-1])); dasar.id='jalur-'+Date.now().toString(36); dasar.nama=''; dasar.divisi=[]; dasar.level.forEach(function(l){ l.gaji=0; l.gajiSmg=0; });
-        formJalur(dasar, Object.keys(divs).sort(), function(x){ if(x){ A.jalur.splice(Math.max(0,A.jalur.length-1),0,x); ubah=true; gambar(); } }, true); };
-      box.querySelector('[data-bawaan]').onclick=function(){ A=JSON.parse(JSON.stringify(B)); A.tersimpan=false; ubah=true; gambar(); };
+      box.querySelectorAll('[data-ubah]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-ubah'); formJalur(A.jalur[i], ORG, dipakaiLain(A.jalur[i]), function(x){ if(x===null) A.jalur.splice(i,1); else { A.jalur[i]=x; terbuka[x.id]=1; } ubah=true; gambar(); }); }; });
+      function buka(cak){ var J=jalurBaru(cak); formJalur(J, ORG, dipakaiLain(null), function(x){ if(x){ A.jalur.push(x); terbuka[x.id]=1; ubah=true; gambar(); } }, true); }
+      box.querySelector('[data-tambah]').onclick=function(){ buka([]); };
+      box.querySelectorAll('[data-buat]').forEach(function(b){ b.onclick=function(){ var x=tanpa[+b.getAttribute('data-buat')]; buka([{ divisi:x.divisi, sub:x.sub }]); }; });
+      box.querySelector('[data-bawaan]').onclick=function(){ A=JSON.parse(JSON.stringify(B)); A.jalur.forEach(function(J){ J.nama=judulJalurKlien(J.cakupan); }); A.tersimpan=false; ubah=true; gambar(); };
       box.querySelector('[data-simpan]').onclick=async function(){ var b=this; b.disabled=true; b.textContent='Menyimpan…';
         try{ var x=await O.simpanAturanGrading({ kpiBagus:A.kpiBagus, kpiBulan:A.kpiBulan, jalur:A.jalur }); A=JSON.parse(JSON.stringify(x.aturan)); ubah=false; state.grData=null;
-          try{ var r2=await O.aturanGradingAmbil(); jumlah=r2.jumlah||{}; }catch(e2){} gambar(); toast('Aturan grading tersimpan.'); }
+          try{ var r2=await O.aturanGradingAmbil(); jumlah=r2.jumlah||{}; tanpa=r2.tanpaJalur||[]; }catch(e2){} gambar(); toast('Aturan grading tersimpan.'); }
         catch(e){ box.querySelector('[data-msg]').textContent=errMsg(e); b.disabled=false; b.textContent='Simpan aturan grading'; } };
     }
     gambar();
   };
-  function formJalur(J, daftarDivisi, done, baru){
-    J=JSON.parse(JSON.stringify(J)); var semuaDiv=daftarDivisi.slice(); J.divisi.forEach(function(d){ if(semuaDiv.indexOf(d)<0) semuaDiv.push(d); });
+  // editor satu grading: pilih divisi → sub-divisi (dari struktur organisasi), judul otomatis, isi 4 level, angka syarat, pelanggaran fatal
+  function formJalur(J, ORG, dipakai, done, baru){
+    J=JSON.parse(JSON.stringify(J)); var pilih={}; J.cakupan.forEach(function(c){ pilih[c.divisi+'|'+c.sub]=1; });
+    var divisiList=(ORG.divisi||[]).filter(function(dv){ return (ORG.subDivisi[dv]||[]).length; });
+    var aktifDiv=(J.cakupan[0]&&J.cakupan[0].divisi)||divisiList[0]||'';
     var a=J.angka, angka=function(k,label,akhiran){ return '<label class="ag-f"><span>'+label+'</span><span class="ag-in"><input data-a="'+k+'" inputmode="numeric" value="'+a[k]+'">'+(akhiran?'<em>'+akhiran+'</em>':'')+'</span></label>'; };
-    var d=openDialog({ title:baru?'Tambah jalur grading':'Ubah jalur: '+J.nama, wide:true,
-      body:'<div class="field-row"><div><label style="margin-top:0">Nama jalur</label><input id="gjNama" maxlength="60" value="'+esc(J.nama)+'" placeholder="mis. Packing"></div><div><label style="margin-top:0">Kata kunci sub-divisi / posisi <span class="muted" style="font-weight:500">(opsional)</span></label><input id="gjKata" maxlength="120" value="'+esc(J.kata)+'" placeholder="mis. baker atau cashier|kasir"></div></div>'
-        +'<label>Divisi yang dicakup <span class="muted" style="font-weight:500">(kosong = semua divisi yang tidak masuk jalur lain)</span></label><div class="gj-div">'+semuaDiv.map(function(dv){ return '<label class="check-row" style="margin:0"><input type="checkbox" value="'+esc(dv)+'"'+(J.divisi.indexOf(dv)>=0?' checked':'')+'> '+esc(NAMA_DIVISI[dv]||dv)+'</label>'; }).join('')+'</div>'
+    var d=openDialog({ title:baru?'Buat grading':'Ubah grading', sub:'<span id="gjJudul" class="gj-judul"></span>', wide:true,
+      body:'<div class="gj-pilih"><div class="gj-pilih-h"><b>1. Pilih divisi</b><span>lalu centang sub-divisi yang memakai grading ini</span></div>'
+        +'<div class="gj-divtabs" role="tablist">'+divisiList.map(function(dv){ return '<button type="button" role="tab" data-dv="'+esc(dv)+'"><span>'+esc(NAMA_DIVISI[dv]||dv)+'</span><em data-cnt="'+esc(dv)+'"></em></button>'; }).join('')+'</div>'
+        +'<div class="gj-subs" id="gjSubs"></div><div class="gj-terpilih" id="gjTerpilih"></div></div>'
+        +'<div class="gj-pilih-h" style="margin-top:18px"><b>2. Isi tiap level</b><span>nama, durasi, gaji acuan, fokus, syarat, output</span></div>'
         +'<label class="check-row"><input type="checkbox" id="gjArea"'+(J.perArea?' checked':'')+'> Gaji acuan berbeda untuk Semarang (outlet Area 3)</label>'
         +'<div class="gj-lv">'+J.level.map(function(l,k){ return '<div class="gj-lvbox"><b>Level '+(k+1)+'</b><div class="field-row"><div><label>Nama</label><input data-l="'+k+'|nama" maxlength="30" value="'+esc(l.nama)+'"></div><div><label>Durasi (bulan)</label><input data-l="'+k+'|durasi" inputmode="numeric" value="'+l.durasi+'"></div></div>'
           +'<div class="field-row"><div><label>Gaji acuan <span class="gj-js">'+(J.perArea?'Jogja-Solo':'')+'</span></label><input data-l="'+k+'|gaji" inputmode="numeric" value="'+(l.gaji||'')+'" placeholder="0 = belum ada"></div><div class="gj-smg"'+(J.perArea?'':' hidden')+'><label>Gaji acuan Semarang</label><input data-l="'+k+'|gajiSmg" inputmode="numeric" value="'+(l.gajiSmg||'')+'"></div></div>'
           +'<label>Fokus utama</label><input data-l="'+k+'|fokus" maxlength="300" value="'+esc(l.fokus)+'">'
           +'<label>Keterangan syarat naik <span class="muted" style="font-weight:500">(kosong = pakai syarat sistem)</span></label><textarea data-l="'+k+'|keterangan" rows="2" maxlength="500">'+esc(l.keterangan)+'</textarea>'
           +'<label>Output / hasil yang diharapkan</label><input data-l="'+k+'|output" maxlength="300" value="'+esc(l.output)+'"></div>'; }).join('')+'</div>'
-        +'<div class="ag-grup"><b>Angka yang dipakai sistem untuk saran naik / turun level</b>'+angka('traineeLulus','Level 1 lulus bila skor ≥','/18')+angka('traineeExtendedMin','Extended bila skor ≥','/18')+angka('extendedMaks','Extended paling lama','bulan')
+        +'<div class="gj-pilih-h" style="margin-top:18px"><b>3. Angka syarat naik / turun</b><span>dipakai sistem untuk saran di tab Grading</span></div>'
+        +'<div class="ag-grup" style="margin-top:8px">'+angka('traineeLulus','Level 1 lulus bila skor ≥','/18')+angka('traineeExtendedMin','Extended bila skor ≥','/18')+angka('extendedMaks','Extended paling lama','bulan')
           +angka('juniorLulus','Level 2 lulus bila nilai ≥','')+angka('juniorRemediMin','Remedi bila nilai ≥','')+angka('remediMaks','Remedi paling lama','bulan')
           +angka('hijau','Hijau bila nilai ≥','')+angka('staffHijauBeruntun','Hijau berturut-turut untuk naik dari level 3','bulan')+angka('monitoringMaks','Monitoring lanjutan paling lama','bulan')+'</div>'
         +'<label>Pelanggaran fatal & sanksinya</label><textarea id="gjFatal" rows="2" maxlength="400">'+esc(J.fatal)+'</textarea><div class="hint" id="gjErr" style="color:var(--bad)"></div>',
-      foot:(baru?'':'<button class="btn quiet danger-text" data-hapus>Hapus jalur</button>')+'<button class="btn quiet" data-batal>Batal</button><button class="btn primary" data-ok>Pakai</button>', focus:false });
+      foot:(baru?'':'<button class="btn quiet danger-text" data-hapus>Hapus grading</button>')+'<button class="btn quiet" data-batal>Batal</button><button class="btn primary" data-ok>Pakai</button>', focus:false });
+    function daftarPilih(){ var od=ORG.divisi||[], arr=Object.keys(pilih).map(function(k){ var p=k.indexOf('|'); return { divisi:k.slice(0,p), sub:k.slice(p+1) }; });
+      return arr.sort(function(x,y){ var a=od.indexOf(x.divisi), b=od.indexOf(y.divisi); if(a!==b) return a-b; var sb=ORG.subDivisi[x.divisi]||[]; return sb.indexOf(x.sub)-sb.indexOf(y.sub); }); }
+    function gambarPilih(){
+      d.qa('[data-dv]').forEach(function(b){ var dv=b.getAttribute('data-dv'), n=(ORG.subDivisi[dv]||[]).filter(function(sub){ return pilih[dv+'|'+sub]; }).length; b.classList.toggle('on', dv===aktifDiv); b.classList.toggle('ada', n>0); b.querySelector('em').textContent=n?n:''; });
+      d.q('#gjSubs').innerHTML=(ORG.subDivisi[aktifDiv]||[]).map(function(sub){ var k=aktifDiv+'|'+sub, lain=dipakai[k];
+        return '<label class="gj-sub'+(pilih[k]?' on':'')+(lain?' kunci':'')+'"><input type="checkbox" data-sub="'+esc(sub)+'"'+(pilih[k]?' checked':'')+(lain?' disabled':'')+'><span><b>'+esc(sub)+'</b>'+(lain?'<small>sudah di '+esc(lain)+'</small>':'')+'</span></label>'; }).join('')||'<p class="hint">Divisi ini belum punya sub-divisi di struktur organisasi.</p>';
+      var arr=daftarPilih(); d.q('#gjJudul').textContent=judulJalurKlien(arr);
+      d.q('#gjTerpilih').innerHTML=arr.length?'<span class="muted">Dipilih:</span>'+arr.map(function(c){ return '<span class="gj-chip">'+esc(NAMA_DIVISI[c.divisi]||c.divisi)+' › <b>'+esc(c.sub)+'</b><button type="button" data-lepas="'+esc(c.divisi+'|'+c.sub)+'" aria-label="Lepas">×</button></span>'; }).join(''):'<span class="muted">Belum ada sub-divisi dipilih.</span>';
+      d.qa('[data-sub]').forEach(function(c){ c.onchange=function(){ var k=aktifDiv+'|'+c.getAttribute('data-sub'); if(c.checked) pilih[k]=1; else delete pilih[k]; gambarPilih(); }; });
+      d.qa('[data-lepas]').forEach(function(b){ b.onclick=function(){ delete pilih[b.getAttribute('data-lepas')]; gambarPilih(); }; });
+    }
+    d.qa('[data-dv]').forEach(function(b){ b.onclick=function(){ aktifDiv=b.getAttribute('data-dv'); gambarPilih(); }; });
+    gambarPilih();
     d.q('#gjArea').onchange=function(){ var on=this.checked; d.qa('.gj-smg').forEach(function(x){ x.hidden=!on; }); d.qa('.gj-js').forEach(function(x){ x.textContent=on?'Jogja-Solo':''; }); };
     d.q('[data-batal]').onclick=d.close;
-    var hp=d.q('[data-hapus]'); if(hp) hp.onclick=async function(){ if(!(await confirmDialog({ title:'Hapus jalur '+J.nama+'?', text:'Karyawan di jalur ini akan masuk ke jalur lain yang cocok setelah disimpan. Level & penilaian mereka tidak terhapus.', ok:'Hapus', tone:'danger' }))) return; d.close(); done(null); };
-    d.q('[data-ok]').onclick=function(){ var n=function(v){ v=String(v).replace(/\D/g,''); return v===''?0:+v; }, nama=d.q('#gjNama').value.trim();
-      if(!nama){ d.q('#gjErr').textContent='Isi nama jalur.'; return; }
-      var kata=d.q('#gjKata').value.trim(); if(kata){ try{ new RegExp(kata,'i'); }catch(e){ d.q('#gjErr').textContent='Kata kunci tidak valid. Pisahkan beberapa kata dengan tanda |'; return; } }
-      J.nama=nama; J.kata=kata; J.perArea=d.q('#gjArea').checked; J.fatal=d.q('#gjFatal').value.trim();
-      J.divisi=[].slice.call(d.qa('.gj-div input:checked')).map(function(c){ return c.value; });
+    var hp=d.q('[data-hapus]'); if(hp) hp.onclick=async function(){ if(!(await confirmDialog({ title:'Hapus '+J.nama+'?', text:'Karyawan di sub-divisi ini tidak lagi punya grading setelah disimpan. Level & penilaian mereka tetap tersimpan.', ok:'Hapus', tone:'danger' }))) return; d.close(); done(null); };
+    d.q('[data-ok]').onclick=function(){ var n=function(v){ v=String(v).replace(/\D/g,''); return v===''?0:+v; }, cak=daftarPilih();
+      if(!cak.length){ d.q('#gjErr').textContent='Pilih minimal satu sub-divisi.'; d.q('.gj-pilih').scrollIntoView({ behavior:'smooth', block:'start' }); return; }
+      J.cakupan=cak; J.nama=judulJalurKlien(cak); J.perArea=d.q('#gjArea').checked; J.fatal=d.q('#gjFatal').value.trim();
       d.qa('[data-l]').forEach(function(x){ var p=x.getAttribute('data-l').split('|'), l=J.level[+p[0]]; l[p[1]]=(p[1]==='durasi'||p[1]==='gaji'||p[1]==='gajiSmg')?n(x.value):x.value.trim(); });
       d.qa('[data-a]').forEach(function(x){ J.angka[x.getAttribute('data-a')]=n(x.value); });
       d.close(); done(J); };
