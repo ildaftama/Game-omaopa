@@ -1409,10 +1409,10 @@ window.ForecastDashboard=(()=>{
   // Sekarang sisa omzet = per outlet x produk: min(perkiraan laku sisa hari, stok yang masih ada) x harga
   // (stok berjalan tab Stok & Transfer), lalu diskalakan ke Net Sales (rasio net real / nilai terjual stok).
   try{const C=window.ForecastStock?.compute?.(),ids=new Set(rows.map(r=>r.id));
-   if(C?.ok){let rem=0,want=0,soldG=0,dd=0,d0=0,out=0;
+   if(C?.ok){let rem=0,want=0,soldG=0,dd=0,d0=0,out=0;const outO=new Set();
     for(const o of C.outlets){if(!ids.has(o.id))continue;for(const x of o.items){const pr=x.price||0;soldG+=(x.sold||0)*pr;if(x.rest==null)continue;
-     const can=Math.min(x.rest,Math.max(0,x.left));rem+=can*pr;want+=x.rest*pr;if(x.left<=0)out++;if(x.d0>0){dd+=x.demand*pr;d0+=x.d0*pr;}}}
-    if(soldG>0){const k=Math.max(.7,Math.min(1.3,sum/soldG));return {est:sum+rem*k,share:null,pace:d0>0?dd/d0:null,rem:rem*k,want:want*k,out,stock:true};}}}catch{}
+     const can=Math.min(x.rest,Math.max(0,x.left));rem+=can*pr;want+=x.rest*pr;if(x.left<=0){out++;outO.add(o.id);}if(x.d0>0){dd+=x.demand*pr;d0+=x.d0*pr;}}}
+    if(soldG>0){const k=Math.max(.7,Math.min(1.3,sum/soldG));return {est:sum+rem*k,share:null,pace:d0>0?dd/d0:null,rem:rem*k,want:want*k,out,outO:outO.size,stock:true};}}}catch{}
   const P=window.ForecastHourProfile,ty=[0,6].includes(new Date(it.date+'T12:00:00Z').getUTCDay())?1:0;
   const hp=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(it.asOf)).split(':').map(Number),h=hp[0]%24+hp[1]/60;
   const OPEN=8,CLOSE=20,cum=(p,x)=>{if(x<=OPEN)return 0;if(x>=CLOSE)return 1;let a=0;const i=Math.floor(x-OPEN);for(let k=0;k<i;k++)a+=p[k];return Math.min(1,a+p[i]*(x-OPEN-i));};
@@ -1437,7 +1437,7 @@ window.ForecastDashboard=(()=>{
   const plan=trend.rows.find(x=>x.date===it.date)?.plan,E=closeEstimate(it,rows,sum,pred,trend);
   const rp=v=>v>0?'Rp'+Math.round(v).toLocaleString('id-ID'):'—',pc=(a,t)=>t>0&&a>0?Math.round(a/t*100).toLocaleString('id-ID')+'%':'—';
   const why=[];
-  if(E?.stock&&E.want-E.rem>=Math.max(300000,E.want*.15))why.push(`sisa stok hanya cukup untuk <b>${moneyBig(E.rem)}</b> dari perkiraan permintaan ${moneyBig(E.want)} sampai tutup${E.out?` (${E.out} outlet×produk sudah habis)`:''}`);
+  if(E?.stock&&E.want-E.rem>=Math.max(300000,E.want*.15))why.push(`sisa stok hanya cukup untuk <b>${moneyBig(E.rem)}</b> dari perkiraan permintaan ${moneyBig(E.want)} sampai tutup${E.out?` (${E.outO} dari ${ids.length} outlet sudah kehabisan sebagian varian; total ${E.out} varian habis)`:''}`);
   if(E&&!E.final&&E.pace!=null&&(E.stock||E.share>=.15)){const d=Math.round((E.pace-1)*100);if(Math.abs(d)>=5)why.push(`laju jual s.d. ${esc(jam)} ${d<0?'<b>'+Math.abs(d)+'% lebih lambat</b>':'<b>'+d+'% lebih cepat</b>'} dari pola biasanya`);}
   if(E&&!E.final&&E.pace!=null&&E.pace<.95){const wr=lastWeatherRows.filter(r=>ids.includes(r.id)&&r.today!=null);if(wr.length){const avg=wr.reduce((a,r)=>a+r.today,0)/wr.length;if(avg>=RAIN_RISK)why.push(`peluang hujan hari ini tinggi (rata-rata ${Math.round(avg)}%)`);}}
   const col=(cls,lab,tag,v,sub)=>`<div class="fd-tcol ${cls}"><span class="fd-tlab">${lab}${tag?`<i>${tag}</i>`:''}</span><strong>${rp(v)}</strong><em>${sub}</em></div>`;
