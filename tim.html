@@ -1601,7 +1601,7 @@
       try{ var r=await O.cekIzin(Object.assign({ adaDokumen:dok.length>0 }, v)); if(t!==tok||!d.q('#izCek')) return; cekHasil=r;
         el.innerHTML=(r.blokir||[]).map(function(x){ return '<div class="alert bad" style="display:block;margin-top:8px">'+esc(x)+'</div>'; }).join('')+(r.peringatan||[]).map(function(x){ return '<div class="alert warn" style="display:block;margin-top:8px">'+esc(x)+'</div>'; }).join(''); }catch(e){ el.innerHTML=''; } }
     ['#izA','#izB','#izJam','#izJam2'].forEach(function(id){ var e=d.q(id); if(e) e.onchange=function(){ if(id==='#izA'&&d.q('#izB')&&(!d.q('#izB').value||d.q('#izB').value<e.value)) d.q('#izB').value=e.value; periksa(); }; });
-    d.qa('[data-ch]').forEach(function(b){ b.onclick=function(){ var t=d.q('#izAlasan'); t.value=b.getAttribute('data-ch')+(t.value&&t.value.indexOf(b.getAttribute('data-ch'))<0?'. '+t.value:''); t.focus(); }; });
+    d.el.querySelectorAll('[data-ch]').forEach(function(b){ b.onclick=function(){ var t=d.q('#izAlasan'); t.value=b.getAttribute('data-ch')+(t.value&&t.value.indexOf(b.getAttribute('data-ch'))<0?'. '+t.value:''); t.focus(); }; });
     function gambarDok(){ d.q('#izDokPrev').innerHTML=dok.map(function(x,i){ return '<span><img src="'+x.url+'" alt="Dokumen"><button type="button" data-hd="'+i+'" aria-label="Hapus">✕</button></span>'; }).join('');
       d.q('#izDokPrev').querySelectorAll('[data-hd]').forEach(function(b){ b.onclick=function(){ dok.splice(+b.getAttribute('data-hd'),1); gambarDok(); periksa(); }; }); }
     d.q('#izDokBtn').onclick=function(){ d.q('#izDok').click(); };

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=38">
+<link rel="stylesheet" href="hrd-layout.css?v=39">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -1771,7 +1771,7 @@
     gambar();
   }
   // ---------- Pengaturan › Jenis izin ----------
-  DISC_LOADERS.izinj=async function(box){
+  var discIzinj=async function(box){
     var r; try{ r=await O.izinAturan(true); }catch(e){ box.innerHTML='<p class="hint">'+esc(errMsg(e))+'</p>'; return; }
     var list=r.list.slice(), bawaan=r.bawaan||[], ubah=false, tersimpan=!!r.tersimpan;
     function gambar(){
@@ -2221,7 +2221,8 @@
   // ---------------------------------------------------------------- Pengaturan
   function disc(id,icon,title,desc){ return '<details class="disc" data-disc="'+id+'"><summary><span class="d-ico">'+ico(icon)+'</span><span><b>'+esc(title)+'</b><small>'+esc(desc)+'</small></span><span class="chev">›</span></summary><div class="d-body" id="d-'+id+'">'+skRows(2)+'</div></details>'; }
   var DISC_LOADERS={};
-  DISC_LOADERS.payroll=discPayroll;   // dipasang di bagian Payroll (didefinisikan lebih awal)
+  DISC_LOADERS.payroll=discPayroll;
+  DISC_LOADERS.izinj=discIzinj;   // didefinisikan di bagian Izin (lebih awal)   // dipasang di bagian Payroll (didefinisikan lebih awal)
   function renderPengaturan(body,act){
     act.innerHTML='';
     var aksesHtml=(boleh('aturPeran')?'<div class="label-caps group-title">Akses</div>'+disc('peran','users','Peran & otoritas','Siapa HRD, manajer, dan lainnya, serta apa yang boleh mereka lakukan'):'')
