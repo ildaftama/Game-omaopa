@@ -102,9 +102,10 @@ exports.daftarWajah = onCall(async (req) => {
 // ---------------------------------------------------------------- 2. status wajah milik sendiri
 exports.statusWajahSaya = onCall(async (req) => {
   const uid = butuhLogin(req);
-  const s = await db.doc('karyawanWajah/' + uid).get();
-  if (!s.exists) return { status: 'belum' };
-  const x = s.data(); return { status: x.status || 'menunggu', catatan: x.catatanHRD || '' };
+  const [s, kw, hr, wajib] = await Promise.all([db.doc('karyawanWajah/' + uid).get(), db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get(), aturanDataDiriWajib()]);
+  const kurang = kw.exists ? dataDiriKurang(hr.exists ? hr.data() : {}, kw.data(), wajib) : [];   // diperiksa /tim sebelum kamera dibuka
+  if (!s.exists) return { status: 'belum', kurang };
+  const x = s.data(); return { status: x.status || 'menunggu', catatan: x.catatanHRD || '', kurang };
 });
 
 // ---------------------------------------------------------------- 3. HRD: daftar wajah menunggu & keputusan
@@ -1579,7 +1580,9 @@ exports.absenWajah = onCall(async (req) => {
   if (kw.approvalStatus !== 'approved' || kw.active === false) throw new HttpsError('permission-denied', 'Akun karyawan belum aktif.');
 
   // 0. data diri wajib lengkap sebelum bisa absen (pemilik 30 Nov)
-  const kurang = dataDiriKurang(hr, kw, await aturanDataDiriWajib());
+  let kurang = dataDiriKurang(hr, kw, await aturanDataDiriWajib());
+  if (kurang.length && type === 'keluar') { const hariIni = tanggalJkt(new Date()), as = await db.collection('attendance').where('karyawanUid', '==', uid).get();
+    if (as.docs.some((x) => x.get('type') === 'masuk' && x.get('createdAt') && tanggalJkt(x.get('createdAt').toDate()) === hariIni)) kurang = []; }
   if (kurang.length) throw new HttpsError('failed-precondition', 'Lengkapi data diri dulu di tab Profil (' + kurang.join(', ') + '), lalu absen lagi.');
 
   // 0b. wajah wajib sudah DIVERIFIKASI HRD (owner 1 Des 2026): belum daftar, menunggu, atau ditolak → tidak bisa absen.
