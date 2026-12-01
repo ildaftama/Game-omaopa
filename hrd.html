@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=4">
-<link rel="stylesheet" href="hrd-layout.css?v=45">
+<link rel="stylesheet" href="hrd-layout.css?v=46">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -1995,7 +1995,7 @@
       var peta=null, bagian='';
       rows.forEach(function(r){ r=r||[]; var sel=r.map(function(c){ return String(c==null?'':c).replace(/\s+/g,' ').trim(); });
         if(sel.some(function(c){ return /^nama$/i.test(c); }) && sel.some(function(c){ return /^gaji /i.test(c); })){ peta={}; sel.forEach(function(c,j){ var k=KOLOM_SS[c.toLowerCase()]; if(k && !(k in peta)) peta[k]=j; }); return; }
-        var isi=sel.filter(Boolean); if(isi.length===1 && /[a-z]/i.test(isi[0]) && !/^(jumlah|total)/i.test(isi[0])){ bagian=isi[0]; return; }   // judul bagian, mis. "CASHIER UMY"
+        var isi=sel.filter(Boolean); if(isi.length && isi.length<=3 && !isi.some(function(c){ return /^-?[\d.,]+$/.test(c); }) && /[a-z]/i.test(isi[0]) && !/^(jumlah|total|no)$/i.test(isi[0]) && !/^(jumlah|total)/i.test(isi[0])){ bagian=isi[0]; return; }   // judul bagian, mis. "CASHIER UMY" atau "MANAGEMENT (OUTLET)"
         if(!peta || peta.nama==null) return; var nm=sel[peta.nama]||''; if(!nm || !/[a-z]/i.test(nm) || /^(jumlah|total|nama)$/i.test(nm)) return;
         var o={ nama:nm, sheet:sn.trim(), bagian:bagian, divisi:peta.divisi!=null?sel[peta.divisi]:'', team:peta.team!=null?sel[peta.team]:'' };
         ['awal','pengajuan','akhir','kasbon','susulan','bpjs','bpjsPerusahaan','minus','potongan','investasi','transfer'].forEach(function(k){ o[k]=peta[k]!=null?Math.round(angkaSS(r[peta[k]])):0; });

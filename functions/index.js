@@ -2073,19 +2073,27 @@ exports.imporSalarySummary = onCall({ timeoutSeconds: 120, memory: '512MiB' }, a
   // 1) slip ringkasan untuk manajemen yang tidak dibayar lewat file payroll
   const lamaMan = new Set(); snapP.forEach((x) => { if (x.get('ringkasan')) lamaMan.add(x.id); });
   const dibuat = new Set(); let nMan = 0;
-  for (const o of orang.filter((x) => /^management$/i.test(x.sheet))) {
-    const uid = cariUid(o.nama), key = uid || ('arsip_' + norm(o.nama).slice(0, 40)); if (uid && slipWeb[uid]) continue;   // SPV dsb. sudah ada di file payroll
-    const id = key + '_' + periode + '_manajemen', gaji = o.akhir || o.pengajuan || o.awal; if (!gaji && !o.transfer) continue;
-    const rincian = [{ id: 'gaji_ringkasan', nama: 'Gaji', jenis: 'pendapatan', nilai: gaji, ket: 'Gaji akhir di Salary Summary' }];
-    [['bpjsPerusahaan', 'BPJS (perusahaan)'], ['bpjs', 'BPJS Karyawan'], ['potongan', 'Potongan'], ['minus', 'Minus pabrik / outlet']].forEach(([k, nm]) => { if (o[k]) rincian.push({ id: 'ss_' + k, nama: nm, jenis: 'potongan', nilai: o[k], ket: '' }); });
-    let pot = rincian.filter((r) => r.jenis === 'potongan').reduce((s, r) => s + r.nilai, 0);
-    if (o.transfer && Math.abs(gaji - pot - o.transfer) > 2) { const sel = gaji - pot - o.transfer; rincian.push({ id: 'ss_selisih', nama: sel > 0 ? 'Penyesuaian transfer' : 'Tambahan transfer', jenis: sel > 0 ? 'potongan' : 'pendapatan', nilai: Math.abs(sel), ket: 'disamakan dengan kolom Transfer' }); }
-    const kotor = rincian.filter((r) => r.jenis === 'pendapatan').reduce((s, r) => s + r.nilai, 0); pot = rincian.filter((r) => r.jenis === 'potongan').reduce((s, r) => s + r.nilai, 0);
+  // gaji manajemen dijumlahkan dari semua tabel di tab Management (mis. MANAGEMENT (OUTLET) + MANAGEMENT (FACTORY));
+  // jumlahnya sama dengan kolom "Total Gaji Pengajuan" di tabel SUMMARY TRANSFER
+  const grupMan = {}, urutMan = [];
+  orang.filter((x) => /^management$/i.test(x.sheet)).forEach((o) => { const uid = cariUid(o.nama), key = uid || ('arsip_' + norm(o.nama).slice(0, 40));
+    if (!grupMan[key]) { grupMan[key] = { uid, key, rows: [] }; urutMan.push(key); } grupMan[key].rows.push(o); });
+  const labelBagian = (b, i) => { const m = String(b || '').match(/\(([^)]+)\)/); const t = m ? m[1] : String(b || '').replace(/^management\s*/i, ''); return t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : 'Bagian ' + (i + 1); };
+  for (const key of urutMan) {
+    const g = grupMan[key], uid = g.uid, o = g.rows[0]; if (uid && slipWeb[uid]) continue;   // SPV dsb. sudah ada di file payroll
+    const id = key + '_' + periode + '_manajemen', jml = (k) => g.rows.reduce((s, r) => s + (r[k] || 0), 0), transfer = jml('transfer');
+    const rincian = g.rows.map((r, ix) => ({ id: 'gaji_ringkasan' + (ix ? '_' + ix : ''), nama: g.rows.length > 1 ? 'Gaji · ' + labelBagian(r.bagian, ix) : 'Gaji', jenis: 'pendapatan', nilai: r.akhir || r.pengajuan || r.awal,
+      ket: 'Gaji akhir di Salary Summary' + (r.bagian ? ' · ' + r.bagian : '') })).filter((r) => r.nilai);
+    if (!rincian.length && !transfer) continue;
+    [['bpjsPerusahaan', 'BPJS (perusahaan)'], ['bpjs', 'BPJS Karyawan'], ['potongan', 'Potongan'], ['minus', 'Minus pabrik / outlet']].forEach(([k, nm]) => { const v = jml(k); if (v) rincian.push({ id: 'ss_' + k, nama: nm, jenis: 'potongan', nilai: v, ket: '' }); });
+    let kotor = rincian.filter((r) => r.jenis === 'pendapatan').reduce((s, r) => s + r.nilai, 0), pot = rincian.filter((r) => r.jenis === 'potongan').reduce((s, r) => s + r.nilai, 0);
+    if (transfer && Math.abs(kotor - pot - transfer) > 2) { const sel = kotor - pot - transfer; rincian.push({ id: 'ss_selisih', nama: sel > 0 ? 'Penyesuaian transfer' : 'Tambahan transfer', jenis: sel > 0 ? 'potongan' : 'pendapatan', nilai: Math.abs(sel), ket: 'disamakan dengan kolom Transfer' }); }
+    kotor = rincian.filter((r) => r.jenis === 'pendapatan').reduce((s, r) => s + r.nilai, 0); pot = rincian.filter((r) => r.jenis === 'potongan').reduce((s, r) => s + r.nilai, 0);
     const h = { rincian, kotor, potongan: pot, bersih: kotor - pot };
     batch.set(db.doc('payroll/' + id), Object.assign({ karyawanUid: key, periode, grup: 'manajemen', grupNama: 'Manajemen', ringkasan: true, sumber: 'salarySummary', dari: R.dari, sampai: R.sampai, status: 'draft', versi: 2,
-      rincian, totalKotor: kotor, totalPotongan: pot, kehadiran: {}, hariKerja: 0, hariHadir: 0, hariAlpha: 0, lemburMenit: 0, catatan: '', ubah: {}, tambahan: false, arsip: !uid,
+      rincian, totalKotor: kotor, totalPotongan: pot, kehadiran: {}, hariKerja: 0, hariHadir: 0, hariAlpha: 0, lemburMenit: 0, catatan: '', ubah: {}, tambahan: false, arsip: !uid, bagianSS: g.rows.map((r) => r.bagian || ''),
       info: { nama: o.nama, jabatan: o.team, divisi: o.divisi, level: /low/i.test(o.team) ? 'Supervisor' : 'Manager' }, namaArsip: uid ? '' : o.nama, createdAt: now, updatedAt: now }, kompatSlip(h)));
-    dibuat.add(id); nMan = dibuat.size;   // orang yang tercantum dua kali di tab Management dihitung sekali
+    dibuat.add(id); nMan = dibuat.size;
   }
   lamaMan.forEach((id) => { if (!dibuat.has(id)) { const v = snapP.docs.find((x) => x.id === id).data(); if (v.status !== 'final') batch.delete(db.doc('payroll/' + id)); } });
   // 2) pencocokan per orang: kolom Gaji Awal Salary Summary vs gaji bersih slip payroll web
