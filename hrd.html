@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=21">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=7">
+<link rel="stylesheet" href="hrd-layout.css?v=8">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=184"></script>
-<script type="module" src="core-hrd.js?v=48"></script>
+<script type="module" src="core-hrd.js?v=49"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=4"></script>
 <script>
@@ -250,6 +250,7 @@
     {id:'ringkasan', label:'Ringkasan', title:'Ringkasan', desc:'Kondisi tim hari ini dan hal-hal yang perlu kamu tindak lanjuti.'},
     {id:'karyawan', label:'Karyawan', title:'Karyawan', desc:'Cari karyawan, tinjau pendaftar baru, serta atur posisi dan kontrak.'},
     {id:'kelengkapan', label:'Kelengkapan', title:'Kelengkapan data', desc:'Siapa yang sudah dan belum melengkapi akun, wajah, dan data diri.'},
+    {id:'grading', label:'Grading', title:'Grading karyawan', desc:'Level Trainee → Junior → Staff → Senior per karyawan (kecuali manajer & GM), penilaian, dan saran naik / turun level.'},
     {id:'absensi', label:'Absensi', title:'Absensi', desc:'Siapa yang hadir, terlambat, dan tidak hadir. Pilih tanggal untuk melihat hari lain.'},
     {id:'izin', label:'Cuti & Lembur', title:'Cuti & Lembur', desc:'Pengajuan diputuskan atasan masing-masing. HRD memantau dan memvalidasi yang sudah disetujui.'},
     {id:'payroll', label:'Payroll', title:'Payroll', desc:'Hitung gaji dari kehadiran dan lembur, periksa per karyawan, lalu finalisasi tiap bulan.'},
@@ -260,7 +261,7 @@
   function renderHRDApp(){
     main.classList.remove('gate-mode'); main.classList.add('hrd-app');
     var TAMPIL=TABS.filter(tabTerlihat), t=TAMPIL.filter(function(x){return x.id===state.tab;})[0]||TAMPIL[0];
-    var TAB_ICO={ ringkasan:'home', karyawan:'users', kelengkapan:'check', absensi:'clock', izin:'cal', payroll:'wallet', pengaturan:'gear' };
+    var TAB_ICO={ ringkasan:'home', karyawan:'users', kelengkapan:'check', grading:'tag', absensi:'clock', izin:'cal', payroll:'wallet', pengaturan:'gear' };
     main.innerHTML='<div class="page-head"><div><span class="eyebrow">Oma Opa Cakery · HRD</span><h1>'+esc(t.title)+'</h1><p>'+esc(t.desc)+'</p></div><div class="page-actions" id="pageActions"></div></div>'
       +'<nav class="hris-tabs" role="tablist">'+TAMPIL.map(function(x){ return '<button class="hris-tab'+(x.id===t.id?' active':'')+'" role="tab" aria-selected="'+(x.id===t.id)+'" data-tab="'+x.id+'">'+ico(TAB_ICO[x.id]||'file','ico tab-ico')+'<span class="tab-lbl">'+esc(x.label)+'</span><span class="count" id="cnt-'+x.id+'">'+(state.counts[x.id]||'')+'</span></button>'; }).join('')+'</nav>'
       +'<div id="tabBody"></div>';
@@ -269,6 +270,7 @@
     if(t.id==='ringkasan') renderRingkasan(body,act);
     else if(t.id==='karyawan') renderKaryawan(body,act);
     else if(t.id==='kelengkapan') renderKelengkapan(body,act);
+    else if(t.id==='grading') renderGrading(body,act);
     else if(t.id==='absensi') renderAbsensi(body,act);
     else if(t.id==='izin') renderIzin(body,act);
     else if(t.id==='payroll') renderPayroll(body,act);
@@ -662,6 +664,118 @@
   }
 
   // ---------------------------------------------------------------- Absensi
+  // ---------------------------------------------------------------- Grading karyawan
+  // Trainee → Junior → Staff → Senior (semua divisi, kecuali manajer & GM). Level awal diisi HRD; penilaian per periode.
+  var GR_LV={ 1:'Trainee', 2:'Junior', 3:'Staff', 4:'Senior' };
+  var GR_STATUS={ 1:{ normal:'Trainee', extended:'Extended' }, 2:{ normal:'Junior', remedi:'Remedi' }, 3:{ normal:'Staff', monitoring:'Monitoring lanjutan' }, 4:{ normal:'Senior', kandidat:'Kandidat SPV / Kapten' } };
+  var GR_SYARAT={
+    1:'3 bulan · skor ≥ 13/18 poin + rekomendasi SPV · tanpa pelanggaran fatal. Skor 10–12: Extended maks. 2 bulan.',
+    2:'3 bulan · nilai ≥ 80 + rekomendasi SPV · tanpa pelanggaran fatal. Nilai 70–79: Remedi 2–3 bulan. (Baker: juga ujian praktik ≥ 85.)',
+    3:'5 bulan · Hijau (nilai ≥ 85) 5 bulan berturut-turut · lolos Gate System · rekomendasi SPV & Manager. Monitoring lanjutan maks. 18 bulan.',
+    4:'Evaluasi tiap 3 bulan · tetap Hijau (≥ 85) · lolos Gate System. Merah → turun ke Staff.'
+  };
+  var GR_GRUP=[
+    ['naik','Siap naik level','ok'], ['kpi','KPI ≥ 85 tiga bulan berturut-turut','info'], ['nilai','Waktunya dinilai','warn'], ['rekom','Menunggu rekomendasi SPV','warn'],
+    ['gate','Tertahan Gate System (SP aktif / alpha)','warn'], ['extended','Extended / Remedi','warn'], ['turun','Turun level / tidak lolos','bad'], ['monitoring','Batas monitoring Staff','warn'], ['belum','Level belum diisi','']
+  ];
+  function grGrupOf(x){ var k=x.evaluasi.kode; if(k==='remedi') return 'extended'; if(k==='gagal') return 'turun'; return k; }
+  function grPill(x){ var g=x.grading; if(!g||!g.level) return '<span class="pill neutral">Belum diisi</span>'; var st=g.status&&g.status!=='normal'?' · '+(GR_STATUS[g.level][g.status]||g.status):''; return '<span class="gr-pill l'+g.level+'">'+GR_LV[g.level]+esc(st)+'</span>'; }
+  async function grMuat(paksa){ if(!state.grData||paksa){ state.grData=await O.gradingSemua(); } return state.grData; }
+  async function renderGrading(body,act){
+    act.innerHTML='<button class="btn" id="grExp">'+ico('down')+'Unduh daftar</button>';
+    body.innerHTML='<div class="kpis">'+skKpis(4)+'</div><div class="grid-2"><div class="card">'+skRows(5)+'</div><div class="card">'+skRows(5)+'</div></div>';
+    var r; try{ r=await grMuat(); }catch(e){ body.innerHTML=empty('x','Grading belum bisa dimuat',errMsg(e)); return; }
+    if(state.tab!=='grading') return;
+    var L=r.daftar, per={1:[],2:[],3:[],4:[]}, belum=[]; L.forEach(function(x){ var g=x.grading; if(g&&g.level) per[g.level].push(x); else belum.push(x); });
+    body.innerHTML='<div class="kpis gr-kpis">'+[1,2,3,4].map(function(l){ return kpi({label:GR_LV[l], value:per[l].length, note:l===1?'masa adaptasi':l===2?'mandiri dasar':l===3?'stabil':'leader tanpa jabatan'}); }).join('')+kpi({label:'Belum diisi', value:belum.length, note:'dari '+L.length+' karyawan (tanpa manajer & GM)', tone:belum.length?'warn':'ok'})+'</div>'
+      +'<div class="grid-2"><div class="card drill-card"><div class="card-head"><div><h3>Perlu tindakan</h3><p>Saran dari aturan grading. Ketuk untuk melihat orangnya.</p></div></div><div id="grAksi"></div></div>'
+      +'<div class="card drill-card"><div class="card-head"><div><h3>Sebaran level</h3><p>Ketuk level untuk melihat per kelompok, lalu orangnya.</p></div></div><div id="grSebar"></div></div></div>';
+    // ---- daftar orang (dipakai beberapa tampilan)
+    function orangView(title, list, lead, pilih){
+      list=list.slice().sort(function(a,b){ return String(a.nama).localeCompare(String(b.nama)); });
+      return { title:title, html:function(){ return (lead?'<p class="drill-lead">'+lead+'</p>':'')
+          +(pilih?'<div class="gr-bulk"><label><input type="checkbox" data-semua> Pilih semua ('+list.length+')</label><button class="btn primary sm" data-isi disabled>Isi level terpilih</button></div>':'')
+          +'<div class="list">'+list.map(function(x){ return '<div class="hris-row clickable" data-u="'+esc(x.uid)+'" tabindex="0">'+(pilih?'<input type="checkbox" class="gr-cek" data-cek="'+esc(x.uid)+'" aria-label="Pilih '+esc(x.nama)+'">':'')+avatar(x.nama)+'<div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+esc([x.posisi||x.subDivisi, x.outlet||NAMA_DIVISI[x.divisi]||x.divisi].filter(Boolean).join(' · '))+'</div>'+(x.grading&&x.grading.level?'<div class="gr-ev t-'+(x.evaluasi.tone||'n')+'">'+esc(x.evaluasi.teks)+'</div>':'')+'</div>'+grPill(x)+'<span class="chev">›</span></div>'; }).join('')+'</div>'; },
+        bind:function(el){ el.querySelectorAll('[data-u]').forEach(function(rw){ rw.onclick=function(e){ if(e.target.closest('.gr-cek')) return; var x=L.filter(function(y){ return y.uid===rw.getAttribute('data-u'); })[0]; if(x) bukaGrading(x, function(){ renderGrading(body,act); }); }; });
+          if(pilih){ var cek=el.querySelectorAll('[data-cek]'), btn=el.querySelector('[data-isi]'), semua=el.querySelector('[data-semua]');
+            function hitung(){ var n=[].filter.call(cek,function(c){ return c.checked; }).length; btn.disabled=!n; btn.textContent=n?'Isi level ('+n+' orang)':'Isi level terpilih'; }
+            cek.forEach(function(c){ c.onchange=hitung; }); semua.onchange=function(){ cek.forEach(function(c){ c.checked=semua.checked; }); hitung(); };
+            btn.onclick=function(){ var uids=[].filter.call(cek,function(c){ return c.checked; }).map(function(c){ return c.getAttribute('data-cek'); }); bukaAturLevel(uids, null, function(){ renderGrading(body,act); }); }; } } };
+    }
+    // ---- perlu tindakan
+    var grup={}; L.forEach(function(x){ var k=grGrupOf(x); (grup[k]=grup[k]||[]).push(x); if(x.evaluasi.kpiBagus && x.evaluasi.kode!=='naik') (grup.kpi=grup.kpi||[]).push(x); });
+    mountDrill(document.getElementById('grAksi'), { title:'Perlu tindakan', html:function(){ var rows=GR_GRUP.filter(function(g){ return grup[g[0]]&&grup[g[0]].length; });
+        return rows.length?'<div class="sum-list">'+rows.map(function(g){ return sumRow(g[0], grup[g[0]].length, g[1], g[0]==='belum'?'isi level awal, bisa banyak sekaligus':g[0]==='kpi'?'sarankan penilaian grading':'', g[2]); }).join('')+'</div>':empty('check','Tidak ada yang perlu ditindak','Semua level & penilaian sudah sesuai aturan.'); },
+      bind:function(el,push){ el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var id=b.getAttribute('data-sum'), g=GR_GRUP.filter(function(x){ return x[0]===id; })[0];
+        push(orangView(g[1], grup[id], id==='belum'?'Centang beberapa orang lalu isi level awalnya sekaligus, atau ketuk nama untuk satu per satu.':id==='kpi'?'KPI ≥ 85 tiga bulan berturut-turut. Pertimbangkan penilaian grading untuk naik level.':'', id==='belum')); }; }); } });
+    // ---- sebaran level → kelompok → orang
+    mountDrill(document.getElementById('grSebar'), { title:'Semua level', html:function(){ var max=Math.max.apply(null,[1,belum.length].concat([1,2,3,4].map(function(l){ return per[l].length; })));
+        return '<div class="bars">'+[1,2,3,4].map(function(l){ return '<button type="button" class="bar-row clickable" data-l="'+l+'"><span>'+GR_LV[l]+'</span><div class="bar-track"><i style="width:'+Math.max(3,Math.round(per[l].length/max*100))+'%"></i></div><b>'+per[l].length+'</b></button>'; }).join('')
+          +'<button type="button" class="bar-row clickable" data-l="0"><span>Belum diisi</span><div class="bar-track"><i style="width:'+Math.max(3,Math.round(belum.length/max*100))+'%;background:#c9d1db"></i></div><b>'+belum.length+'</b></button></div>'; },
+      bind:function(el,push){ el.querySelectorAll('[data-l]').forEach(function(b){ b.onclick=function(){ var l=+b.getAttribute('data-l'), list=l?per[l]:belum, nm=l?GR_LV[l]:'Belum diisi';
+        var kel={}; list.forEach(function(x){ var k=x.divisi==='Outlet Operations'||x.divisi==='Business Development'?'Outlet & BD':(x.divisi==='Production'||x.divisi==='Logistics'||x.divisi==='Operasional Pabrik')?'Pabrik':(NAMA_DIVISI[x.divisi]||x.divisi||'Tanpa divisi'); (kel[k]=kel[k]||[]).push(x); });
+        var ks=Object.keys(kel).sort(function(a,b){ return kel[b].length-kel[a].length; });
+        if(ks.length<2){ push(orangView(nm, list, '', !l)); return; }
+        push({ title:nm, html:function(){ return '<p class="drill-lead"><b>'+list.length+' karyawan</b> · '+nm+'</p><div class="sum-list">'+ks.map(function(k){ return sumRow(k, kel[k].length, k, '', ''); }).join('')+'</div>'; },
+          bind:function(el2,push2){ el2.querySelectorAll('[data-sum]').forEach(function(b2){ b2.onclick=function(){ var k=b2.getAttribute('data-sum'); push2(orangView(nm+' · '+k, kel[k], '', !l)); }; }); } }); }; }); } });
+    document.getElementById('grExp').onclick=function(){
+      var lines=[['Nama','Divisi','Sub divisi','Outlet','Level','Status','Mulai level','Saran','Nilai terakhir','Periode','KPI terakhir'].map(csvCell).join(',')];
+      L.forEach(function(x){ var g=x.grading||{}, p=(g.penilaian||[])[0]||{}, k=(x.kpi||[])[0]||{};
+        lines.push([x.nama,x.divisi,x.subDivisi,x.outlet,g.level?GR_LV[g.level]:'',g.level?(GR_STATUS[g.level][g.status]||g.status||''):'',g.mulai||'',x.evaluasi.teks,p.nilai!=null?p.nilai:'',p.periode||'',k.skor!=null?k.skor:''].map(csvCell).join(',')); });
+      downloadCSV(lines,'grading-karyawan.csv'); };
+  }
+  function grStatusOpsi(level, pilih){ return Object.keys(GR_STATUS[level]).map(function(s){ return '<option value="'+s+'"'+(s===pilih?' selected':'')+'>'+GR_STATUS[level][s]+'</option>'; }).join(''); }
+  // atur level satu / banyak orang
+  function bukaAturLevel(uids, x, onDone){
+    var g=(x&&x.grading)||{}, lv=g.level||1;
+    var d=openDialog({ title:uids.length>1?'Isi level '+uids.length+' karyawan':'Atur level '+(x?x.nama:''), sub:'Level grading: Trainee → Junior → Staff → Senior.',
+      body:'<div class="field-row"><div><label>Level</label><select id="glLv">'+[1,2,3,4].map(function(l){ return '<option value="'+l+'"'+(l===lv?' selected':'')+'>'+l+' · '+GR_LV[l]+'</option>'; }).join('')+'</select></div><div><label>Status</label><select id="glSt">'+grStatusOpsi(lv,g.status||'normal')+'</select></div></div>'
+        +'<label>Mulai di level ini sejak</label><input type="date" id="glMulai" value="'+esc(g.mulai||ymdHari(0))+'"><div class="hint" id="glSyarat"></div>'
+        +'<label>Catatan</label><textarea id="glCat" rows="2" maxlength="300" placeholder="mis. Naik dari Junior setelah evaluasi November">'+esc(g.catatan||'')+'</textarea><div class="hint" id="glErr" style="color:var(--bad)"></div>',
+      foot:'<button class="btn quiet" data-batal>Batal</button><button class="btn primary" id="glOk">Simpan level</button>' });
+    function syarat(){ var l=+d.q('#glLv').value; d.q('#glSyarat').textContent='Syarat naik dari '+GR_LV[l]+': '+GR_SYARAT[l]; }
+    d.q('#glLv').onchange=function(){ d.q('#glSt').innerHTML=grStatusOpsi(+this.value,'normal'); syarat(); }; syarat();
+    d.q('[data-batal]').onclick=d.close;
+    d.q('#glOk').onclick=async function(){ var b=this; b.disabled=true; b.textContent='Menyimpan…';
+      try{ var r=await O.simpanGrading({ uid:uids.length===1?uids[0]:'', uids:uids.length>1?uids:null, level:+d.q('#glLv').value, status:d.q('#glSt').value, mulai:d.q('#glMulai').value, catatan:d.q('#glCat').value.trim() });
+        state.grData=null; d.close(); toast(uids.length>1?r.n+' karyawan diisi levelnya'+(r.lewati?' ('+r.lewati+' dilewati)':'')+'.':'Level tersimpan.'); if(onDone) onDone(); }
+      catch(e){ d.q('#glErr').textContent=errMsg(e); b.disabled=false; b.textContent='Simpan level'; } };
+  }
+  // rincian grading satu karyawan: level, saran, penilaian, KPI, riwayat
+  function bukaGrading(x, onChange){
+    var g=x.grading||{}, ev=x.evaluasi, lv=g.level||0;
+    var pn=(g.penilaian||[]), kp=x.kpi||[], fmtBln=function(p){ var a=String(p||'').split('-'); return (JS_BLN[+a[1]-1]||'')+' '+a[0]; };
+    var html='<div class="gr-head">'+grPill(x)+(lv?'<span>sejak '+esc(fmtTgl(g.mulai))+' · '+String(ev.lama).replace('.',',')+' bulan</span>':'')+'</div>'
+      +(lv?'<div class="gr-saran t-'+(ev.tone||'n')+'"><b>'+esc(ev.teks)+'</b>'+(ev.gate?'<small>Gate System: '+esc(ev.gateAlasan.join(', '))+'</small>':'<small>Lolos Gate System (tanpa SP aktif & alpha)</small>')+(ev.kpiBagus?'<small>★ KPI ≥ 85 tiga bulan berturut-turut — pertimbangkan penilaian naik level</small>':'')+'</div>'
+        +'<p class="hint" style="margin:8px 0 0">Syarat naik dari '+GR_LV[lv]+': '+esc(GR_SYARAT[lv])+'</p>':'<div class="gr-saran"><b>Level belum diisi</b><small>Isi level awal karyawan ini dulu.</small></div>')
+      +(x.gajiAcuan?'<p class="hint">Gaji acuan '+GR_LV[lv]+': <b>'+fmtRp(x.gajiAcuan)+'</b>'+(x.gajiAcuanBerikut?' · '+GR_LV[lv+1]+': '+fmtRp(x.gajiAcuanBerikut):'')+'</p>':'')
+      +'<div class="gr-btns"><button class="btn sm" data-atur>'+(lv?'Ubah level / status':'Isi level')+'</button>'+(lv?'<button class="btn primary sm" data-nilai>Tambah penilaian</button>':'')+'</div>'
+      +'<div class="form-section"><span class="label-caps">Penilaian grading</span>'+(pn.length?pn.map(function(p){ var hijau=p.nilai>=85;
+          return '<div class="info-row"><span><b>'+esc(fmtBln(p.periode))+'</b> · '+GR_LV[p.level]+' · '+(p.level===1&&p.poin!=null?p.poin+'/18 poin':'nilai '+p.nilai)+' <span class="gr-warna '+(hijau?'h':'m')+'">'+(hijau?'Hijau':'Merah')+'</span>'+(p.rekomendasi?' <span class="pill ok">rekomendasi SPV</span>':'')+'<br><small class="muted">'+esc(p.olehNama||'')+(p.catatan?' · '+esc(p.catatan):'')+'</small></span><button class="btn quiet sm danger-text" data-hapus="'+esc(p.periode)+'|'+p.level+'">Hapus</button></div>'; }).join(''):'<p class="hint">Belum ada penilaian.</p>')+'</div>'
+      +'<div class="form-section"><span class="label-caps">KPI 6 bulan terakhir</span>'+(kp.length?'<div class="gr-kpi">'+kp.slice().reverse().map(function(k){ return '<div><i class="'+(k.skor>=85?'ok':k.skor>=70?'mid':'bad')+'" style="height:'+Math.max(8,Math.min(100,k.skor))+'%"></i><b>'+k.skor+'</b><small>'+esc(fmtBln(k.periode).split(' ')[0])+'</small></div>'; }).join('')+'</div>':'<p class="hint">Belum ada skor KPI.</p>')+'</div>'
+      +((g.riwayat||[]).length?'<div class="form-section"><span class="label-caps">Riwayat level</span>'+g.riwayat.slice().reverse().map(function(h){ return '<div class="info-row"><span><b>'+GR_LV[h.level]+(h.status&&h.status!=='normal'?' · '+esc(GR_STATUS[h.level][h.status]||h.status):'')+'</b> sejak '+esc(fmtTgl(h.mulai))+(h.dari?' <small class="muted">(dari '+GR_LV[h.dari.level]+')</small>':'')+'<br><small class="muted">'+esc(h.olehNama||'')+(h.catatan?' · '+esc(h.catatan):'')+'</small></span></div>'; }).join('')+'</div>':'');
+    var d=openDialog({ title:x.nama, sub:esc([x.posisi||x.subDivisi, x.outlet||x.divisi].filter(Boolean).join(' · ')), body:html, wide:true, focus:false });
+    function selesai(){ d.close(); state.grData=null; grMuat(true).then(function(r){ var baru=r.daftar.filter(function(y){ return y.uid===x.uid; })[0]; if(baru) bukaGrading(baru,onChange); if(onChange) onChange(); }).catch(function(){}); }
+    d.q('[data-atur]').onclick=function(){ bukaAturLevel([x.uid], x, selesai); };
+    var bn=d.q('[data-nilai]'); if(bn) bn.onclick=function(){ bukaNilai(x, selesai); };
+    d.qa('[data-hapus]').forEach(function(b){ b.onclick=async function(){ var pr=b.getAttribute('data-hapus').split('|'); if(!(await confirmDialog({ title:'Hapus penilaian?', text:'Penilaian '+fmtBln(pr[0])+' akan dihapus.', ok:'Hapus' }))) return;
+      try{ await O.hapusNilaiGrading(x.uid, pr[0], +pr[1]); toast('Penilaian dihapus.'); selesai(); }catch(e){ toast(errMsg(e),true); } }; });
+  }
+  function bukaNilai(x, onDone){
+    var lv=x.grading.level, now=ymdHari(0).slice(0,7);
+    var d=openDialog({ title:'Penilaian grading · '+x.nama, sub:'Level '+GR_LV[lv]+'. Hijau bila nilai ≥ 85.',
+      body:'<div class="field-row"><div><label>Periode</label><input type="month" id="gnPer" value="'+now+'"></div><div>'+(lv===1?'<label>Skor Trainee (0–18 poin)</label><input id="gnPoin" inputmode="numeric" maxlength="2" placeholder="mis. 14">':'<label>Nilai (0–100)</label><input id="gnNilai" inputmode="numeric" maxlength="3" placeholder="mis. 86">')+'</div></div>'
+        +'<label class="check-row" style="margin-top:12px"><input type="checkbox" id="gnRek"> Direkomendasikan SPV'+(lv===3?' & Manager':'')+'</label>'
+        +'<label>Catatan</label><textarea id="gnCat" rows="3" maxlength="400" placeholder="Area yang sudah / belum memenuhi standar"></textarea><p class="hint">'+esc(GR_SYARAT[lv])+'</p><div class="hint" id="gnErr" style="color:var(--bad)"></div>',
+      foot:'<button class="btn quiet" data-batal>Batal</button><button class="btn primary" id="gnOk">Simpan penilaian</button>' });
+    d.q('[data-batal]').onclick=d.close;
+    d.q('#gnOk').onclick=async function(){ var b=this; b.disabled=true; b.textContent='Menyimpan…';
+      try{ await O.nilaiGrading({ uid:x.uid, periode:d.q('#gnPer').value, poin:lv===1?d.q('#gnPoin').value.trim():null, nilai:lv===1?null:d.q('#gnNilai').value.trim(), rekomendasi:d.q('#gnRek').checked, catatan:d.q('#gnCat').value.trim() });
+        d.close(); toast('Penilaian tersimpan.'); if(onDone) onDone(); }
+      catch(e){ d.q('#gnErr').textContent=errMsg(e); b.disabled=false; b.textContent='Simpan penilaian'; } };
+  }
+  // dari dialog data karyawan
+  async function bukaGradingUid(uid){ try{ var r=await grMuat(); var x=r.daftar.filter(function(y){ return y.uid===uid; })[0]; if(!x){ toast('Karyawan ini tidak memakai grading (manajer / GM / nonaktif).'); return; } bukaGrading(x); }catch(e){ toast(errMsg(e),true); } }
   // ---------------------------------------------------------------- Log harian (hari dikecualikan) & Saran SP
   var KEC_JENIS={ semua:'Semua karyawan', outlet:'Satu outlet / lokasi', divisi:'Satu divisi', orang:'Satu karyawan' };
   function kecLabel(x){ return x.jenis==='semua'?'Semua karyawan':x.jenis==='orang'?(x.namaOrang||'Satu karyawan'):(x.jenis==='outlet'?'Outlet ':'Divisi ')+x.nilai; }
@@ -1352,8 +1466,10 @@
     var kp=(hr.kpi||[]).slice().sort(function(a,b){ return String(b.periode).localeCompare(String(a.periode)); })[0];
     box.innerHTML=sumRow('sp',aktif.length?'SP'+(aktif[0].ke||''):'0','Surat peringatan',aktif.length?'aktif sampai '+fmtTgl(aktif[0].berlakuSampai):(sp.length?sp.length+' SP lama':'belum pernah'),aktif.length?'bad':'')
       +sumRow('denda',dn.length,'Denda tahun ini',dn.length?fmtRp(tot):'tidak ada',dn.length?'warn':'')
-      +sumRow('kpi',kp?kp.skor:'–','Skor KPI',kp?'terakhir '+periodeLbl(kp.periode):'belum dinilai',kp?(kp.skor>=85?'ok':kp.skor>=70?'info':'warn'):'');
-    box.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var j=b.getAttribute('data-sum'); openCatatan(k, j, hr, function(list){ hr[j]=list; drawCatatanSum(box,k,hr); }); }; });
+      +sumRow('kpi',kp?kp.skor:'–','Skor KPI',kp?'terakhir '+periodeLbl(kp.periode):'belum dinilai',kp?(kp.skor>=85?'ok':kp.skor>=70?'info':'warn'):'')
+      +(function(){ var lvl=hr.strukturalLevel||k.strukturalLevel||''; if(lvl==='manajer'||lvl==='gm'||k.peran==='gm') return ''; var g=hr.grading||{};
+        return sumRow('grading', g.level?String(g.level):'–', 'Grading'+(g.level?': '+GR_LV[g.level]+(g.status&&g.status!=='normal'?' ('+(GR_STATUS[g.level][g.status]||g.status)+')':''):''), g.level?'sejak '+fmtTgl(g.mulai):'level belum diisi', g.level?'info':'warn'); })();
+    box.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var j=b.getAttribute('data-sum'); if(j==='grading'){ bukaGradingUid(k.id); return; } openCatatan(k, j, hr, function(list){ hr[j]=list; drawCatatanSum(box,k,hr); }); }; });
   }
   function openCatatan(k, jenis, hr, onChange){
     var c=CATATAN[jenis], list=(hr[jenis]||[]).slice();
@@ -1793,7 +1909,7 @@
   // ---------- Peran & otoritas ----------
   // state.izin = otoritas pengguna yang sedang masuk (dari server). Tombol & tab disembunyikan bila tidak berwenang;
   // tindakan penting tetap diperiksa ulang di server.
-  var IZIN_TAB={ karyawan:'lihatKaryawan', kelengkapan:'lihatKaryawan', absensi:'lihatAbsensi', izin:'setujuiCuti', payroll:'kelolaPayroll' };
+  var IZIN_TAB={ karyawan:'lihatKaryawan', kelengkapan:'lihatKaryawan', grading:'lihatKaryawan', absensi:'lihatAbsensi', izin:'setujuiCuti', payroll:'kelolaPayroll' };
   function puncak(){ return state.isMaster || state.peranId==='gm'; }
   function boleh(k){ return puncak() || !!(state.izin && state.izin[k]); }
   function tabTerlihat(t){ if(t.id==='pengaturan') return boleh('pengaturan')||boleh('aturPeran'); var k=IZIN_TAB[t.id]; return !k || boleh(k); }

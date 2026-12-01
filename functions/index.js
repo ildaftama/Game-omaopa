@@ -856,6 +856,138 @@ exports.abaikanSaranSP = onCall(async (req) => {
   await db.doc('saranSPAbaikan/' + String(d.uid)).set({ sampai: tanggalJkt(new Date()), alasan: String(d.alasan || '').slice(0, 200), oleh: uid, olehNama: await namaPengguna(uid), pada: admin.firestore.FieldValue.serverTimestamp() });
   return { ok: true };
 });
+// ---------------------------------------------------------------- Grading karyawan (sheet GRADING SSU)
+// 4 level untuk semua divisi: Trainee → Junior → Staff → Senior (manajer & GM tidak memakai grading).
+// Level awal diisi HRD. Penilaian grading = form terpisah per periode; Hijau bila nilai ≥ 85.
+// Gate System: gagal bila ada SP aktif atau alpha selama periode level (dibatasi 90 hari terakhir).
+const GRADE = {
+  1: { nama: 'Trainee', durasi: 3, status: { normal: 'Trainee', extended: 'Trainee (Extended)' } },
+  2: { nama: 'Junior', durasi: 3, status: { normal: 'Junior', remedi: 'Junior (Remedi)' } },
+  3: { nama: 'Staff', durasi: 5, status: { normal: 'Staff', monitoring: 'Staff (Monitoring lanjutan)' } },
+  4: { nama: 'Senior', durasi: 3, status: { normal: 'Senior', kandidat: 'Senior (Kandidat SPV / Kapten)' } },
+};
+// gaji acuan per level (sheet: Sheet10 kasir, tab Baker); divisi lain belum ada acuan
+const GAJI_ACUAN = { kasir: { js: [1300000, 1500000, 1600000, 2200000], smg: [1600000, 1800000, 1900000, 2500000] }, baker: [1800000, 2000000, 2200000, 2500000] };
+function ikutGrading(o) { const l = o.strukturalLevel || 'staff'; return l !== 'manajer' && l !== 'gm' && o.peran !== 'gm'; }
+function gajiAcuan(o, level) {
+  if (!level) return 0; const t = (o.subDivisi || '') + ' ' + (o.posisi || '');
+  if (/cashier|kasir/i.test(t) || (o.divisi === 'Outlet Operations' && !/admin|cs|management/i.test(t))) return GAJI_ACUAN.kasir[areaOutlet(o.outlet) === 3 ? 'smg' : 'js'][level - 1];
+  if (/baker/i.test(t)) return GAJI_ACUAN.baker[level - 1];
+  return 0;
+}
+function selisihBulan(a, b) { return (new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / (30.44 * 864e5); }
+function periodeGeser(p, n) { const [y, m] = p.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); }
+function evaluasiGrading(g, kpi, spAktif, alphaList, hariIni) {
+  const hasil = { kode: 'belum', teks: 'Level belum diisi HRD', tone: '', gate: false, gateAlasan: [], kpiBagus: false, lama: 0 };
+  // KPI bagus 3 bulan berturut-turut (periode bulanan beruntun, ≥ 85)
+  const kp = (kpi || []).filter((x) => x.periode).sort((a, b) => String(b.periode).localeCompare(String(a.periode)));
+  if (kp.length >= 3 && kp.slice(0, 3).every((x) => Number(x.skor) >= 85) && periodeGeser(kp[0].periode, -1) === kp[1].periode && periodeGeser(kp[1].periode, -1) === kp[2].periode) hasil.kpiBagus = true;
+  if (!g || !g.level) return hasil;
+  const L = GRADE[g.level], mulai = g.mulai || hariIni, lama = selisihBulan(mulai, hariIni); hasil.lama = Math.max(0, Math.round(lama * 10) / 10);
+  const batasGate = [mulai, tanggalJkt(new Date(Date.now() - 90 * 864e5))].sort().pop(), alpha = (alphaList || []).filter((t) => t >= batasGate);
+  if (spAktif) hasil.gateAlasan.push('SP' + spAktif.ke + ' aktif'); if (alpha.length) hasil.gateAlasan.push('alpha ' + alpha.length + '×');
+  hasil.gate = hasil.gateAlasan.length > 0;
+  const pn = (g.penilaian || []).filter((x) => Number(x.level) === Number(g.level)).sort((a, b) => String(b.periode).localeCompare(String(a.periode)));
+  const akhir = pn[0] || null, sisa = Math.max(0, Math.ceil((L.durasi - lama) * 30.44));
+  const set = (kode, teks, tone) => { hasil.kode = kode; hasil.teks = teks; hasil.tone = tone; return hasil; };
+  if (g.level === 1 || g.level === 2) {
+    const batasExt = g.level === 1 ? 2 : 3, lebih = g.status === 'extended' || g.status === 'remedi';
+    if (lebih && lama >= L.durasi + batasExt && !(akhir && lulus(akhir))) return set('gagal', (g.level === 1 ? 'Masa extended' : 'Masa remedi') + ' habis — tidak memenuhi standar (kontrak tidak dilanjutkan)', 'bad');
+    if (!akhir) return lama >= L.durasi ? set('nilai', 'Waktunya dinilai: sudah ' + Math.floor(lama) + ' bulan di ' + L.nama, 'warn') : set('jalan', L.nama + ' berjalan, evaluasi dalam ' + sisa + ' hari', '');
+    const skor = nilaiDari(akhir);
+    if (lulus(akhir)) {
+      if (hasil.gate) return set('gate', 'Nilai memenuhi syarat, tapi tertahan Gate System (' + hasil.gateAlasan.join(', ') + ')', 'warn');
+      if (!akhir.rekomendasi) return set('rekom', 'Nilai memenuhi syarat, menunggu rekomendasi SPV', 'warn');
+      if (lama < L.durasi) return set('jalan', 'Memenuhi syarat, tunggu masa ' + L.durasi + ' bulan (sisa ' + sisa + ' hari)', 'ok');
+      return set('naik', 'Siap naik ke ' + GRADE[g.level + 1].nama, 'ok');
+    }
+    if (g.level === 1) { const poin = akhir.poin != null ? Number(akhir.poin) : Math.round(skor * 18 / 100); return poin >= 10 && !lebih ? set('extended', 'Skor ' + poin + '/18: perpanjang Trainee (Extended) maks. 2 bulan', 'warn') : set('gagal', 'Skor ' + poin + '/18 di bawah standar Trainee', 'bad'); }
+    return skor >= 70 && !lebih ? set('remedi', 'Nilai ' + skor + ': Remedi 2–3 bulan', 'warn') : set('gagal', 'Nilai ' + skor + ' di bawah standar Junior', 'bad');
+  }
+  if (g.level === 3) {
+    // Hijau 5 bulan berturut-turut, nilai terakhir ≥ 85, tidak kena gate, direkomendasikan
+    let beruntun = 0; for (let i = 0; i < pn.length; i++) { if (i && periodeGeser(pn[i - 1].periode, -1) !== pn[i].periode) break; if (nilaiDari(pn[i]) >= 85) beruntun++; else break; }
+    hasil.hijauBeruntun = beruntun;
+    if (lama >= L.durasi + 18 && beruntun < 5) return set('monitoring', 'Batas monitoring lanjutan 18 bulan tercapai — tetap Staff', 'warn');
+    if (beruntun >= 5) {
+      if (hasil.gate) return set('gate', 'Hijau 5 bulan, tapi tertahan Gate System (' + hasil.gateAlasan.join(', ') + ')', 'warn');
+      if (!akhir.rekomendasi) return set('rekom', 'Hijau 5 bulan berturut-turut, menunggu rekomendasi SPV & Manager', 'warn');
+      return set('naik', 'Siap Assessment Senior (Hijau 5 bulan berturut-turut)', 'ok');
+    }
+    if (!akhir && lama >= 1) return set('nilai', 'Belum ada penilaian bulanan Staff', 'warn');
+    return set('jalan', 'Hijau berturut-turut ' + beruntun + '/5 bulan', beruntun ? 'ok' : '');
+  }
+  // Senior: evaluasi tiap 3 bulan; Merah → turun ke Staff
+  const tiga = pn.filter((x) => x.periode >= periodeGeser(hariIni.slice(0, 7), -2));
+  if (tiga.length && nilaiDari(tiga[0]) < 85) return set('turun', 'Nilai ' + nilaiDari(tiga[0]) + ' (Merah) — turun ke Staff', 'bad');
+  if (!tiga.length && lama >= 3) return set('nilai', 'Evaluasi 3 bulanan Senior jatuh tempo', 'warn');
+  if (hasil.gate) return set('gate', 'Senior dengan ' + hasil.gateAlasan.join(', ') + ' — perlu ditinjau', 'warn');
+  return set('aman', 'Senior Hijau' + (g.status === 'kandidat' ? ' · kandidat SPV / Kapten' : ''), 'ok');
+  function nilaiDari(x) { return x.nilai != null && x.nilai !== '' ? Number(x.nilai) : Math.round(Number(x.poin || 0) * 100 / 18); }
+  function lulus(x) { return g.level === 1 ? (x.poin != null && x.poin !== '' ? Number(x.poin) >= 13 : nilaiDari(x) >= 70) : nilaiDari(x) >= 80; }
+}
+exports.gradingSemua = onCall(async (req) => {
+  await pastikanIzin(req, 'lihatKaryawan');
+  const hariIni = tanggalJkt(new Date());
+  const [snapK, snapH] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').get()]);
+  const hrMap = {}; snapH.forEach((x) => { hrMap[x.id] = x.data(); });
+  const anggota = [];
+  snapK.forEach((x) => { const v = x.data(), h = hrMap[x.id] || {}; if (v.active === false || v.isDummy) return;
+    const o = { uid: x.id, nama: v.namaLengkap || '', outlet: v.outlet || '', divisi: h.divisi || v.divisi || '', subDivisi: h.subDivisi || v.subDivisi || '', posisi: v.posisi || '', strukturalLevel: h.strukturalLevel || v.strukturalLevel || 'staff', peran: v.peran || '' };
+    if (ikutGrading(o)) anggota.push(o); });
+  const { per } = await hitungDisiplin(anggota, tanggalJkt(new Date(Date.now() - 89 * 864e5)), hariIni);
+  const daftar = anggota.map((a) => { const h = hrMap[a.uid] || {}, g = h.grading || null, o = per[a.uid] || {};
+    const sp = (o.sp || [])[0] || null, ev = evaluasiGrading(g, h.kpi, sp, (o.tidakList || []).map((t) => t.tgl), hariIni);
+    return Object.assign({}, a, { grading: g ? { level: g.level || 0, status: g.status || 'normal', mulai: g.mulai || '', catatan: g.catatan || '', diubahOleh: g.diubahOlehNama || '', riwayat: (g.riwayat || []).slice(-12), penilaian: (g.penilaian || []).slice().sort((p, q) => String(q.periode).localeCompare(String(p.periode))).slice(0, 24) } : null,
+      kpi: (h.kpi || []).map((x) => ({ periode: x.periode, skor: Number(x.skor) || 0 })).sort((p, q) => String(q.periode).localeCompare(String(p.periode))).slice(0, 6),
+      spAktif: sp, alpha90: (o.tidakList || []).length, evaluasi: ev, gajiAcuan: g && g.level ? gajiAcuan(a, g.level) : 0, gajiAcuanBerikut: g && g.level && g.level < 4 ? gajiAcuan(a, g.level + 1) : 0 }); });
+  return { hariIni, level: GRADE, daftar };
+});
+// satu karyawan (uid) atau banyak sekaligus (uids, untuk mengisi level awal)
+exports.simpanGrading = onCall(async (req) => {
+  const uid = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {};
+  const level = Math.round(Number(d.level)); if (!GRADE[level]) throw new HttpsError('invalid-argument', 'Level tidak dikenal.');
+  const status = String(d.status || 'normal'); if (!GRADE[level].status[status]) throw new HttpsError('invalid-argument', 'Status tidak cocok untuk level ' + GRADE[level].nama + '.');
+  const mulai = YMD.test(d.mulai || '') ? d.mulai : tanggalJkt(new Date()), oleh = await namaPengguna(uid), catatan = String(d.catatan || '').slice(0, 300);
+  const targets = Array.isArray(d.uids) ? d.uids.slice(0, 250).map(String) : [String(d.uid || '')];
+  let n = 0, lewati = 0;
+  for (const target of targets) { const r = await simpanGradingSatu(target, level, status, mulai, catatan, uid, oleh, targets.length === 1); if (r) n++; else lewati++; }
+  return { ok: true, n, lewati };
+});
+async function simpanGradingSatu(target, level, status, mulai, catatan, uid, oleh, ketat) {
+  const [kw, hr] = await Promise.all([db.doc('karyawan/' + target).get(), db.doc('karyawanHR/' + target).get()]);
+  if (!kw.exists) { if (ketat) throw new HttpsError('not-found', 'Karyawan tidak ditemukan.'); return false; }
+  const h = hr.exists ? hr.data() : {}, o = { strukturalLevel: h.strukturalLevel || kw.get('strukturalLevel') || 'staff', peran: kw.get('peran') || '' };
+  if (!ikutGrading(o)) { if (ketat) throw new HttpsError('failed-precondition', 'Manajer & GM tidak memakai grading.'); return false; }
+  const lama = h.grading || {};
+  const riwayat = (lama.riwayat || []).concat([{ level, status, mulai, catatan, oleh: uid, olehNama: oleh, pada: new Date().toISOString(), dari: lama.level ? { level: lama.level, status: lama.status || 'normal' } : null }]).slice(-40);
+  await db.doc('karyawanHR/' + target).set({ grading: Object.assign({}, lama, { level, status, mulai, catatan, diubahOleh: uid, diubahOlehNama: oleh, diubahPada: new Date().toISOString(), riwayat, penilaian: lama.penilaian || [] }) }, { merge: true });
+  if (lama.level && lama.level !== level) await db.collection('karyawanNotif').add({ karyawanUid: target, isRead: false, createdAt: admin.firestore.FieldValue.serverTimestamp(), title: 'Level kamu: ' + GRADE[level].nama, body: 'Level grading kamu diperbarui dari ' + GRADE[lama.level].nama + ' menjadi ' + GRADE[level].nama + '.' + (catatan ? ' Catatan: ' + catatan : '') });
+  return true;
+}
+exports.nilaiGrading = onCall(async (req) => {
+  const p = await peranPengguna(req), d = req.data || {}, target = String(d.uid || '');
+  if (!p.izin.ubahKaryawan) { const { anggota } = await timDari(p.uid); if (!anggota.some((a) => a.uid === target)) throw new HttpsError('permission-denied', 'Hanya HRD atau atasan karyawan ini yang bisa menilai.'); }
+  if (!/^\d{4}-\d{2}$/.test(d.periode || '')) throw new HttpsError('invalid-argument', 'Periode tidak valid.');
+  const hr = await db.doc('karyawanHR/' + target).get(), g = hr.exists ? (hr.get('grading') || null) : null;
+  if (!g || !g.level) throw new HttpsError('failed-precondition', 'Isi level karyawan ini dulu.');
+  const poin = d.poin === '' || d.poin == null ? null : Math.round(Number(d.poin)), nilai = d.nilai === '' || d.nilai == null ? null : Math.round(Number(d.nilai));
+  if (poin != null && (!isFinite(poin) || poin < 0 || poin > 18)) throw new HttpsError('invalid-argument', 'Poin Trainee 0–18.');
+  if (nilai != null && (!isFinite(nilai) || nilai < 0 || nilai > 100)) throw new HttpsError('invalid-argument', 'Nilai 0–100.');
+  if (poin == null && nilai == null) throw new HttpsError('invalid-argument', 'Isi nilai penilaiannya.');
+  const oleh = await namaPengguna(p.uid);
+  const it = { periode: d.periode, level: g.level, nilai: nilai != null ? nilai : Math.round(poin * 100 / 18), poin, rekomendasi: !!d.rekomendasi, catatan: String(d.catatan || '').slice(0, 400), oleh: p.uid, olehNama: oleh, pada: new Date().toISOString() };
+  const list = (g.penilaian || []).filter((x) => !(x.periode === it.periode && Number(x.level) === Number(g.level))).concat([it]).slice(-60);
+  await db.doc('karyawanHR/' + target).set({ grading: Object.assign({}, g, { penilaian: list }) }, { merge: true });
+  return { ok: true };
+});
+exports.hapusNilaiGrading = onCall(async (req) => {
+  await pastikanIzin(req, 'ubahKaryawan'); const d = req.data || {}, target = String(d.uid || '');
+  const hr = await db.doc('karyawanHR/' + target).get(), g = hr.exists ? (hr.get('grading') || null) : null; if (!g) return { ok: true };
+  await db.doc('karyawanHR/' + target).set({ grading: Object.assign({}, g, { penilaian: (g.penilaian || []).filter((x) => !(x.periode === d.periode && Number(x.level) === Number(d.level))) }) }, { merge: true });
+  return { ok: true };
+});
+
 exports.simpanJadwalTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {}, items = Array.isArray(d.items) ? d.items.slice(0, 200) : [];
   if (!items.length) throw new HttpsError('invalid-argument', 'Tidak ada jadwal yang disimpan.');
