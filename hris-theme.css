@@ -595,3 +595,45 @@ details.info-ringkas summary::-webkit-details-marker{display:none}
 details.info-ringkas summary span{margin-left:6px;color:var(--accent);font-weight:600;white-space:nowrap}
 details.info-ringkas[open] summary span{display:none}
 details.info-ringkas>div{margin-top:6px}
+
+/* ================================================================ tampilan baru (1 Des 2026)
+   Header berwarna tema, latar lembut, menu & kartu lebih halus. Semua memakai variabel tema (Pengaturan › Tema warna web). */
+body{background:radial-gradient(1100px 420px at 0% -8%,var(--accent-soft),transparent 70%),radial-gradient(900px 380px at 100% 0%,color-mix(in srgb,var(--accent-soft) 70%,transparent),transparent 70%),var(--bg);background-attachment:fixed}
+/* header */
+.hris-topbar{height:68px;background:linear-gradient(115deg,var(--navy) 0%,var(--accent) 100%);border-bottom:0;color:#fff;box-shadow:0 10px 30px -18px rgba(0,0,0,.55)}
+.hris-topbar::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(420px 120px at 82% -40%,rgba(255,255,255,.18),transparent 70%),radial-gradient(300px 90px at 8% 140%,rgba(255,255,255,.08),transparent 70%)}
+.hris-topbar>*{position:relative;z-index:1}
+.hris-topbar .hris-brand{color:#fff;gap:12px}
+.hris-topbar .hris-brand-logo{width:42px;height:42px;border-radius:13px;background:#fff8ef;box-shadow:0 0 0 2px rgba(255,255,255,.55),0 6px 14px -6px rgba(0,0,0,.45)}
+.hris-topbar .hris-brand>span{font-size:17px;letter-spacing:-.3px}
+.hris-topbar .hris-brand small{color:rgba(255,255,255,.72);font-size:9.5px;letter-spacing:1.8px;margin-top:5px}
+.hris-topbar .hris-header-right{gap:8px}
+.hris-topbar .btn.quiet,.hris-topbar .btn.icon{color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:12px}
+.hris-topbar .btn.quiet:hover,.hris-topbar .btn.icon:hover{background:rgba(255,255,255,.22)}
+.hris-topbar .btn.icon{width:40px;min-height:40px}
+.hris-topbar .hris-badge{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.25);padding:5px 12px;letter-spacing:.8px}
+.hris-topbar #logoutBtn{background:#fff;color:var(--navy);border-color:#fff;font-weight:700;border-radius:11px;min-height:36px;padding:6px 14px}
+.hris-topbar #logoutBtn:hover{background:rgba(255,255,255,.88)}
+/* judul halaman */
+.page-head .eyebrow{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:999px;background:var(--paper);border:1px solid var(--line);color:var(--accent);box-shadow:var(--shadow-1)}
+.page-head .eyebrow::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.page-head h1{font-size:30px;letter-spacing:-.7px;color:var(--navy)}
+/* menu */
+.hris-tabs{border-color:color-mix(in srgb,var(--line) 70%,transparent);box-shadow:0 1px 2px rgba(23,43,77,.04),0 14px 30px -20px rgba(23,43,77,.35)}
+.hris-tab:hover{background:var(--accent-soft);color:var(--navy)}
+.hris-tab.active{background:linear-gradient(115deg,var(--navy),var(--accent));box-shadow:0 8px 18px -8px color-mix(in srgb,var(--navy) 70%,transparent)}
+/* kartu */
+.card,.kpi,details.disc{border-radius:16px;border-color:color-mix(in srgb,var(--line) 75%,transparent);box-shadow:0 1px 2px rgba(23,43,77,.03),0 10px 26px -20px rgba(23,43,77,.3)}
+.btn.primary{background:linear-gradient(115deg,var(--navy),var(--accent));border-color:transparent}
+.btn.primary:hover{filter:brightness(1.08)}
+@media(max-width:640px){
+  .hris-topbar{height:60px;padding:0 14px}
+  .hris-topbar .hris-brand-logo{width:36px;height:36px;border-radius:11px}
+  .hris-topbar .hris-brand>span{font-size:15.5px}
+  .hris-topbar .hris-brand small{font-size:8.5px;letter-spacing:1.4px}
+  .hris-topbar .btn.icon{width:36px;min-height:36px}
+  .hris-topbar #logoutBtn{padding:5px 11px;min-height:34px}
+  .page-head h1{font-size:25px}
+}
+.hris-topbar .hc-bell-btn{min-height:40px;width:40px;padding:0;font-size:16px}
+@media(max-width:640px){.hris-topbar .hc-bell-btn{min-height:36px;width:36px}}
