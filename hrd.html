@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=29">
+<link rel="stylesheet" href="hrd-layout.css?v=30">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -1841,8 +1841,8 @@
       catch(e){ ld.gagal(errMsg(e)); b.disabled=false; b.textContent='Coba lagi'; } };
   }
   function kelompokNilai(s){ var R=s.rincian||[], v=function(f){ return R.filter(f).reduce(function(t,x){ return t+x.nilai; },0); };
-    return { pokok:v(function(x){ return x.id==='gaji_pokok'; }), tunj:v(function(x){ return x.id==='uang_makan'||x.id==='uang_transport'||x.id==='shift_malam'; }), lembur:v(function(x){ return x.id==='uang_lembur'; }),
-      bonus:v(function(x){ return x.jenis==='pendapatan' && ['gaji_pokok','uang_makan','uang_transport','shift_malam','uang_lembur'].indexOf(x.id)<0; }), pot:v(function(x){ return x.jenis==='potongan'; }) }; }
+    return { pokok:v(function(x){ return x.id==='gaji_pokok'; }), tunj:v(function(x){ return ['uang_makan','uang_transport','shift_malam','bpjs_tunjangan'].indexOf(x.id)>=0; }), lembur:v(function(x){ return x.id==='uang_lembur'; }),
+      bonus:v(function(x){ return x.jenis==='pendapatan' && ['gaji_pokok','uang_makan','uang_transport','shift_malam','bpjs_tunjangan','uang_lembur'].indexOf(x.id)<0; }), pot:v(function(x){ return x.jenis==='potongan'; }) }; }
   async function renderSlipPayroll(box, cache){
     var per=state.pyPeriode, r=cache;
     if(!r){ var ld=HrisLoader.tunggu(box,{ judul:'Memuat payroll '+periodeLabel(per), langkah:['Mengambil slip','Menyusun ringkasan'], perkiraan:2500 });
@@ -1885,10 +1885,10 @@
   function bukaSlip(s, komponen, onChange){
     var kh=s.kehadiran||{}, R=s.rincian||[], P=R.filter(function(x){ return x.jenis==='pendapatan'; }), Q=R.filter(function(x){ return x.jenis==='potongan'; }), draft=s.status!=='final', grup=s.grup||'office', ubah=s.ubah||{};
     var sumber={ sheet:'dari sheet payroll', web:'dari absen web', manual:'diubah manual' }[kh.sumber]||'';
-    var kh1=(grup==='outlet'?[['jamKerja','Jam kerja','jam'],['masuk','Masuk','hari']]:[['masuk','Masuk','hari']]).concat([['cuti','Cuti','hari'],['sakit','Sakit','hari'],['izin','Izin','hari'],['alpa','Alpa','hari'],['terlambat','Terlambat','kali']]).concat(grup==='pabrik'?[['shiftMalam','Shift malam','shift']]:[]).concat([['lemburJam','Lembur','jam']]);
+    var kh1=(grup==='outlet'?[['jamKerja','Jam kerja','jam']]:[['masuk','Masuk','hari']]).concat([['cuti','Cuti','hari'],['sakit','Sakit','hari'],['izin','Izin','hari'],['alpa','Alpa','hari'],['terlambat','Terlambat','kali']]).concat(grup==='pabrik'?[['shiftMalam','Shift malam','shift']]:[]).concat([['lemburJam','Lembur','jam']]);
     var dsp=function(k,v){ return (k==='lemburJam'||k==='jamKerja')?jamLbl(v):(v||0); };
     function baris(x){ var ub=String(x.ket||'').indexOf('diubah manual')===0, ket=ub?String(x.ket).replace(/^diubah manual\s*/,'').replace(/^\(rumus: (.*)\)$/,'rumus: $1'):x.ket;
-      return '<div class="sl-row"><span><b>'+esc(x.nama)+(ub?' <i class="sl-ub">dikoreksi</i>':'')+'</b>'+(ket?'<small>'+esc(String(ket).replace(/×\s(\d+(\.\d+)?)/,function(m,a){ return '× '+Number(a).toLocaleString('id-ID'); }))+'</small>':'')+'</span><em>'+rpAngka(x.nilai)+'</em></div>'; }
+      return '<div class="sl-row"><span><b>'+esc(x.nama)+(ub?' <i class="sl-ub">dikoreksi</i>':'')+'</b>'+(ket?'<small>'+esc(String(ket).replace(/(\d+)\.(\d{1,2}) (jam|shift|hari|kali)/g,'$1,$2 $3'))+'</small>':'')+'</span><em>'+rpAngka(x.nilai)+'</em></div>'; }
     var aktifK=(komponen||[]).filter(function(k){ return k.aktif; }), manualK=aktifK.filter(function(k){ return k.cara==='manual'; }), rumusK=aktifK.filter(function(k){ return k.cara!=='manual'; });
     var nUb=Object.keys(ubah).length;
     var d=openDialog({ title:s.nama, sub:esc([pyNamaGrup(grup), s.subDivisi||s.divisi, s.outlet].filter(Boolean).join(' · '))+' · <span class="pill '+(draft?'neutral':'ok')+'">'+(draft?'Draft':'Final')+'</span>', wide:true, focus:false,
@@ -1923,10 +1923,10 @@
       var ada=L.filter(function(x){ return Number(x.gaji.gaji_pokok); }), totPokok=ada.reduce(function(t,x){ return t+Number(x.gaji.gaji_pokok); },0);
       box.innerHTML='<div class="pg-top">'+grupSeg(gr, hitung)+'<span class="pg-pt">'+esc(((r.grup||[]).filter(function(g){ return g.id===gr; })[0]||{}).pt||'')+'</span></div>'
         +'<div class="kpis py-kpis">'+kpi({label:'Sudah ada gaji pokok', value:ada.length, note:'dari '+L.length+' karyawan '+pyNamaGrup(gr), tone:'info'})+kpi({label:'Belum diisi', value:L.length-ada.length, note:'tidak ikut dihitung payroll', tone:L.length-ada.length?'warn':'ok'})
-        +(jam?kpi({label:'Rata-rata upah per jam', value:ada.length?rpJam(totPokok/ada.length):'–', note:'gaji = upah × jam kerja'}):kpi({label:'Total gaji pokok', value:rpJt(totPokok), note:'per bulan, sebelum prorata'}))+kpi({label:'Part time', value:L.filter(function(x){ return x.gaji.partTime; }).length, note:jam?'potongan telat part time':'tarif harian part time'})+'</div>'
+        +(jam?kpi({label:'Rata-rata upah per jam', value:ada.length?rpAngka(totPokok/ada.length):'–', note:'gaji = upah × jam kerja'}):kpi({label:'Total gaji pokok', value:rpJt(totPokok), note:'per bulan, sebelum prorata'}))+kpi({label:'Part time', value:L.filter(function(x){ return x.gaji.partTime; }).length, note:jam?'potongan telat part time':'tarif harian part time'})+'</div>'
         +'<div class="card flush py-tabel"><div class="card-head"><div><h3>Data gaji · '+esc(pyNamaGrup(gr))+'</h3><p>Nilai komponen "per karyawan"'+(jam?'; gaji pokok berupa upah per jam':'')+'. Klik baris untuk mengubah atau memindah grup.</p></div>'
         +'<div class="py-filt"><div class="seg">'+[['semua','Semua'],['ada','Sudah ada'],['belum','Belum diisi']].map(function(x){ return '<button type="button" data-pf="'+x[0]+'" class="'+(filt===x[0]?'active':'')+'">'+x[1]+'</button>'; }).join('')+'</div><div class="py-cari">'+ico('search')+'<input id="pgQ" type="search" placeholder="Cari nama" autocomplete="off" readonly></div></div></div>'
-        +'<div class="hris-table-wrap"><table class="hris-table py-t"><thead><tr><th>Karyawan</th>'+K.map(function(k){ return '<th class="r">'+esc(k.nama)+(k.cara==='karyawanPerJam'?' <small>(per jam)</small>':'')+'</th>'; }).join('')+(jam?'':'<th class="r">Hari kerja</th>')+'<th></th></tr></thead><tbody id="pgRows"></tbody></table></div></div>';
+        +'<div class="hris-table-wrap"><table class="hris-table py-t"><thead><tr><th>Karyawan</th>'+K.map(function(k){ return '<th class="r">'+esc(k.nama)+(k.cara==='karyawanPerJam'?' <small>(per jam)</small>':k.jenis==='potongan'?' <small>(potongan)</small>':'')+'</th>'; }).join('')+(jam?'':'<th class="r">Hari kerja</th>')+'<th></th></tr></thead><tbody id="pgRows"></tbody></table></div></div>';
       function gambar(){ var q=(document.getElementById('pgQ').value||'').toLowerCase();
         document.getElementById('pgRows').innerHTML=L.filter(function(x){ var g=Number(x.gaji.gaji_pokok); return (filt==='semua'||(filt==='ada'?g:!g)) && (!q||x.nama.toLowerCase().indexOf(q)>=0); }).map(function(x){
           return '<tr data-uid="'+esc(x.uid)+'"><td><div class="py-nm"><b>'+esc(x.nama)+'</b><small>'+esc([x.subDivisi||x.divisi, x.outlet].filter(Boolean).join(' · '))+'</small></div></td>'
