@@ -410,3 +410,4 @@
   .gj-step{padding:12px 12px 10px}
   .gj-kalimat{line-height:2.4}
 }
+@media (max-width:640px){ .jc2-fakta b{white-space:normal;font-size:13.5px;line-height:1.25} .jc2-fakta>div{padding:8px 9px} }
