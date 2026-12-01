@@ -293,14 +293,35 @@
       rb.appendChild(r);
     }
 
-    // ikon hadiah (promo berlangsung)
+    // ikon hadiah (poster promo yang sedang berlangsung, diambil dari Banner yang admin set)
+    var nyPosterBk=null;
+    function nyMountPoster(){
+      if(nyPosterBk) return;
+      nyPosterBk=document.createElement('div'); nyPosterBk.className='oo-bk';
+      document.body.appendChild(nyPosterBk);
+      nyPosterBk.addEventListener('click', function(e){ if(e.target===nyPosterBk) nyPosterBk.classList.remove('show'); });
+    }
+    function nyShowPoster(items){
+      nyMountPoster();
+      var body = !items.length
+        ? '<div class="oo-mini" style="text-align:center;padding:10px 4px">Belum ada promo yang jalan sekarang. Tetap kumpulin poin dari game di bawah ya!</div>'
+        : items.map(function(b){
+            var img='<img src="'+b.image.replace(/"/g,'&quot;')+'" alt="Poster promo" style="width:100%;border-radius:14px;display:block;margin-bottom:10px">';
+            return b.link ? '<a href="'+b.link.replace(/"/g,'&quot;')+'" target="_blank" rel="noopener">'+img+'</a>' : img;
+          }).join('');
+      nyPosterBk.innerHTML='<div class="oo-card" style="position:relative;max-width:360px">'
+        +'<button class="oo-x" id="nyPosterX">×</button>'
+        +'<div class="oo-h">Promo lagi berlangsung</div>'
+        +body
+        +'</div>';
+      nyPosterBk.querySelector('#nyPosterX').onclick=function(){ nyPosterBk.classList.remove('show'); };
+      nyPosterBk.classList.add('show');
+    }
     document.getElementById('nyPromoBtn').addEventListener('click', function(e){
       e.stopPropagation();
       nyReady(function(){
-        window.OmaOpa.getPromo().then(function(p){
-          if(p && p.active){ alert('Promo Tahun Baru lagi jalan! Bonus '+(p.bonus||0)+' poin ekstra per transaksi, s/d '+(p.end||'-')+'.'); }
-          else { alert('Belum ada promo khusus yang jalan sekarang. Tetap kumpulin poin dari game di bawah ya!'); }
-        }).catch(function(){ alert('Promo lagi disiapkan, coba lagi sebentar ya.'); });
+        window.OmaOpa.listBannersPublic().then(function(items){ nyShowPoster(items||[]); })
+          .catch(function(){ nyShowPoster([]); });
       });
     });
   })();
