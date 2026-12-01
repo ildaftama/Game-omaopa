@@ -683,3 +683,5 @@ details.gj-tanpa[open] .gj-tanpa-buka::after{font-size:16px;transform:rotate(90d
   .sl-kh{grid-template-columns:repeat(4,minmax(0,1fr))!important}.sl-kh>div{border-top:1px solid var(--line-2)}
   .py-src{grid-template-columns:1fr}
 }
+
+.py-tb{font-style:normal;margin-left:6px;padding:1px 7px;border-radius:6px;background:#eef0f6;color:#3d4a66;font-size:10.5px;font-weight:600;vertical-align:1px;white-space:nowrap}

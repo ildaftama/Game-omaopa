@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=28">
+<link rel="stylesheet" href="hrd-layout.css?v=29">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -1835,6 +1835,7 @@
       try{ var r=await O.imporPayrollSheet(per, src); await ld.selesai(); state.pySumber=null;
         h.innerHTML='<div class="py-imp-ok">'+PY_GRUP.map(function(g){ var x=(r.grup||{})[g[0]]; return '<div class="'+(x?'':'off')+'"><span>'+ico(g[2])+g[1]+'</span><b>'+(x?x.karyawan:'–')+'</b><small>'+(x?'karyawan diimpor':'tidak diimpor')+'</small>'+(x&&x.file?'<em title="'+esc(x.file)+'">'+esc(x.file)+'</em>':'')+'</div>'; }).join('')+'</div>'
           +PY_GRUP.filter(function(g){ var x=(r.grup||{})[g[0]]; return x&&x.nTidakCocok; }).map(function(g){ var x=r.grup[g[0]]; return '<details class="py-imp-x"><summary>'+g[1]+': '+x.nTidakCocok+' nama di sheet tidak ditemukan di data karyawan</summary><p>'+x.tidakCocok.map(esc).join(', ')+'</p></details>'; }).join('')
+          +(r.tambahan?'<p class="hint">'+r.tambahan+' karyawan tercatat di dua file (pindah grup di periode ini); mereka mendapat slip tambahan untuk grup kedua.</p>':'')
           +'<p class="hint">Lanjutkan dengan <b>Hitung payroll</b> agar slip '+esc(periodeLabel(per))+' dibuat dari data ini.</p>';
         b.textContent='Selesai'; d.q('[data-batal]').textContent='Tutup'; d.q('[data-batal]').onclick=function(){ d.close(); if(onDone) onDone(); }; b.onclick=function(){ d.close(); if(onDone) onDone(); }; b.disabled=false; }
       catch(e){ ld.gagal(errMsg(e)); b.disabled=false; b.textContent='Coba lagi'; } };
@@ -1873,7 +1874,7 @@
     function gambar(){ var q=(document.getElementById('pyQ').value||'').toLowerCase();
       document.getElementById('pyRows').innerHTML=S.filter(function(s){ return !q || s.nama.toLowerCase().indexOf(q)>=0; }).map(function(s){ var g=kelompokNilai(s), kh=s.kehadiran||{}, jam=(s.grup==='outlet');
         var sub=[gf==='semua'?pyNamaGrup(s.grup):'', s.subDivisi||s.divisi, s.outlet].filter(Boolean).join(' · ');
-        return '<tr data-sid="'+esc(s.id)+'"><td><div class="py-nm"><b>'+esc(s.nama)+'</b><small>'+esc(sub)+'</small></div></td><td class="r">'+(jam?'<span class="py-hd">'+jamLbl(kh.jamKerja)+'</span><small class="py-sat">jam</small>':'<span class="py-hd">'+(kh.masuk||0)+'</span><small class="py-sat">hari</small>')+(kh.sumber==='web'&&kh.belumDinilai?'<i class="py-warn" title="Sebagian hari belum tercatat di absen web">!</i>':'')+'</td>'
+        return '<tr data-sid="'+esc(s.id)+'"><td><div class="py-nm"><b>'+esc(s.nama)+(s.tambahan?' <i class="py-tb" title="Karyawan ini juga tercatat di file grup lain periode ini">slip '+esc(pyNamaGrup(s.grup))+'</i>':'')+'</b><small>'+esc(sub)+'</small></div></td><td class="r">'+(jam?'<span class="py-hd">'+jamLbl(kh.jamKerja)+'</span><small class="py-sat">jam</small>':'<span class="py-hd">'+(kh.masuk||0)+'</span><small class="py-sat">hari</small>')+(kh.sumber==='web'&&kh.belumDinilai?'<i class="py-warn" title="Sebagian hari belum tercatat di absen web">!</i>':'')+'</td>'
           +'<td class="r">'+rpAngka(g.pokok)+'</td><td class="r">'+(g.tunj?rpAngka(g.tunj):'<span class="py-nol">–</span>')+'</td><td class="r">'+(g.bonus?rpAngka(g.bonus):'<span class="py-nol">–</span>')+'</td><td class="r">'+(g.lembur?rpAngka(g.lembur):'<span class="py-nol">–</span>')+'</td>'
           +'<td class="r py-min">'+(g.pot?'−'+rpAngka(g.pot):'<span class="py-nol">–</span>')+'</td><td class="r"><b class="py-net">'+rpAngka(s.totalGaji)+'</b></td><td><span class="pill '+(s.status==='final'?'ok':'neutral')+'">'+(s.status==='final'?'Final':'Draft')+'</span></td></tr>'; }).join('')||'<tr><td colspan="9" class="py-nol" style="padding:24px;text-align:center">Tidak ada yang cocok.</td></tr>'; }
     var qi=document.getElementById('pyQ'); qi.addEventListener('focus',function(){ qi.removeAttribute('readonly'); }); qi.oninput=gambar; gambar();
@@ -1891,7 +1892,8 @@
     var aktifK=(komponen||[]).filter(function(k){ return k.aktif; }), manualK=aktifK.filter(function(k){ return k.cara==='manual'; }), rumusK=aktifK.filter(function(k){ return k.cara!=='manual'; });
     var nUb=Object.keys(ubah).length;
     var d=openDialog({ title:s.nama, sub:esc([pyNamaGrup(grup), s.subDivisi||s.divisi, s.outlet].filter(Boolean).join(' · '))+' · <span class="pill '+(draft?'neutral':'ok')+'">'+(draft?'Draft':'Final')+'</span>', wide:true, focus:false,
-      body:'<div class="sl-per"><b>Slip gaji '+esc(periodeLabel(s.periode))+'</b><span>Kehadiran '+esc(rentangLbl({ dari:s.dari, sampai:s.sampai }))+(sumber?' · '+sumber:'')+'</span></div>'
+      body:(s.tambahan?'<div class="py-info" style="margin:0 0 12px">'+ico('alert')+'<span><b>Slip tambahan '+esc(pyNamaGrup(grup))+'.</b> Karyawan ini juga tercatat di file grup lain pada periode ini (pindah grup); slip utamanya terpisah.</span></div>':'')
+        +'<div class="sl-per"><b>Slip gaji '+esc(periodeLabel(s.periode))+'</b><span>Kehadiran '+esc(rentangLbl({ dari:s.dari, sampai:s.sampai }))+(sumber?' · '+sumber:'')+'</span></div>'
         +'<div class="sl-kh" style="grid-template-columns:repeat('+kh1.length+',minmax(0,1fr))">'+kh1.map(function(x){ return '<div><b>'+dsp(x[0],kh[x[0]])+'</b><small>'+x[1]+' · '+x[2]+'</small></div>'; }).join('')+'</div>'
         +'<div class="sl-kol"><div><h4>Pendapatan</h4>'+(P.map(baris).join('')||'<p class="hint">Tidak ada.</p>')+'<div class="sl-sub"><span>Total pendapatan</span><b>'+rpAngka(s.totalKotor)+'</b></div></div>'
         +'<div><h4>Potongan</h4>'+(Q.map(baris).join('')||'<p class="hint">Tidak ada potongan.</p>')+'<div class="sl-sub"><span>Total potongan</span><b>'+rpAngka(s.totalPotongan)+'</b></div></div></div>'
@@ -1907,7 +1909,7 @@
       var khn={}; d.qa('[data-kh]').forEach(function(x){ khn[x.getAttribute('data-kh')]=Number(String(x.value).replace(',','.'))||0; });
       var man={}; d.qa('[data-man]').forEach(function(x){ man[x.getAttribute('data-man')]=bacaRp(x); });
       var ub={}; d.qa('[data-ub]').forEach(function(x){ ub[x.getAttribute('data-ub')]=String(x.value).trim()===''?'':bacaRp(x); });
-      try{ await O.payrollInputSimpan({ uid:s.karyawanUid, periode:s.periode, kehadiran:khn, manual:man, ubah:ub, catatan:d.q('#slCat').value.trim() }); toast('Slip dihitung ulang.'); d.close(); if(onChange) onChange(); }
+      try{ await O.payrollInputSimpan({ uid:s.karyawanUid, periode:s.periode, tambahan:!!s.tambahan, grup:grup, kehadiran:khn, manual:man, ubah:ub, catatan:d.q('#slCat').value.trim() }); toast('Slip dihitung ulang.'); d.close(); if(onChange) onChange(); }
       catch(e){ d.q('#slErr').textContent=errMsg(e); b.disabled=false; b.textContent='Simpan & hitung ulang'; } };
   }
   async function renderGajiKaryawan(box){
