@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
-<link rel="stylesheet" href="tim-layout.css?v=28">
+<link rel="stylesheet" href="tim-layout.css?v=29">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -331,7 +331,7 @@
     // absen biasa & bebas lokasi: kamera langsung + kedip, diperiksa server. WFA tetap memakai tangkapan layar izin atasan.
     var ddb=document.getElementById('ddIsi'); if(ddb) ddb.onclick=function(){ tawarDataDiri(); };
     document.getElementById('absenMasuk').onclick=async function(){ if(ddKurang().length){ toast('Lengkapi data diri dulu di tab Profil.',true); if(ddb) ddb.click(); return; } if(await wajahBelumSiap()) return; pendingType='masuk'; if(document.getElementById('wfaMode').checked) document.getElementById('wfaInput').click(); else absenServer('masuk'); };
-    document.getElementById('absenKeluar').onclick=function(){ if(ddKurang().length){ toast('Lengkapi data diri dulu di tab Profil.',true); if(ddb) ddb.click(); return; } pendingType='keluar'; if(document.getElementById('wfaMode').checked) doAbsen('keluar',null,true); else absenServer('keluar'); };
+    document.getElementById('absenKeluar').onclick=async function(){ if(ddKurang().length){ toast('Lengkapi data diri dulu di tab Profil.',true); if(ddb) ddb.click(); return; } if(!sudahMasukHariIni() && await wajahBelumSiap()) return; pendingType='keluar'; if(document.getElementById('wfaMode').checked) doAbsen('keluar',null,true); else absenServer('keluar'); };
     document.getElementById('selfieInput').onchange=function(e){ var f=e.target.files&&e.target.files[0]; e.target.value=''; if(f&&pendingType) doAbsen(pendingType,f,false); };
     document.getElementById('wfaInput').onchange=function(e){ var f=e.target.files&&e.target.files[0]; e.target.value=''; if(f&&pendingType) doAbsen(pendingType,f,true); };
     document.getElementById('wkSemua').onclick=function(){ bukaJadwalPanjang(); };
@@ -352,9 +352,11 @@
     box.innerHTML=rows.map(function(r){ return '<button type="button" class="stat t-'+(r[4]||'none')+'" data-sum="'+esc(r[0])+'"><span class="st-l">'+esc(r[2])+'</span><b class="st-n">'+r[1]+'</b><small>'+esc(r[3]||'')+'</small></button>'; }).join('');
     bindSums(box,{ hadir:function(){ setTab('hadir'); }, telat:function(){ setTab('hadir','telat'); }, denda:function(){ setTab('performa','denda'); }, sp:function(){ setTab('performa','sp'); }, kpi:function(){ setTab('performa'); }, kontrak:function(){ setTab('profil','kontrak'); } });
   }
+  var absenHariIni=false; function sudahMasukHariIni(){ return absenHariIni; }   // sudah absen hari ini → absen keluar tetap boleh
   async function refreshToday(){
     var today=ymd(new Date()), list=[], last=null;
     try{ var r=await Promise.all([O.listMyJadwal().catch(function(){return [];}), O.getLastAttendance().catch(function(){return null;})]); list=r[0]; last=r[1]; }catch(e){}
+    absenHariIni=!!(last && last.ts && ymd(new Date(last.ts))===today);
     var s=document.getElementById('tSched'); if(!s) return;
     var j=list.filter(function(x){return x.tanggal===today;})[0];
     s.textContent=!j?'Tidak ada jadwal hari ini':(j.libur?labelKet(j.keterangan)+' hari ini':(j.jamMulai?'Shift '+j.jamMulai+' – '+j.jamSelesai:'Terjadwal hari ini'))+(j&&j.tugas?' · '+j.tugas:'');
@@ -520,20 +522,25 @@
 
   // ---------------------------------------------------------------- status & pendaftaran wajah
   var statusWajah=null;
-  // absen wajib wajah terdaftar (owner 1 Des 2026): belum daftar / ditolak → tidak bisa absen masuk. Menunggu HRD tetap boleh.
-  async function wajahBelumSiap(){ if(!statusWajah) await muatStatusWajah(); var s=(statusWajah||{}).status;
-    if(s!=='belum' && s!=='ditolak') return false;
-    var d=openDialog({ title:s==='ditolak'?'Daftar ulang wajahmu dulu':'Daftarkan wajahmu dulu', sub:'Absen hanya bisa dipakai setelah wajahmu terdaftar.',
-      body:'<div class="wj-wajib">'+ico('user')+'<div><b>'+(s==='ditolak'?'Pendaftaran wajahmu ditolak HRD.':'Wajahmu belum terdaftar.')+'</b><p>'+(s==='ditolak'&&statusWajah.catatan?'Catatan HRD: '+esc(statusWajah.catatan)+'<br>':'')+'Absen dicocokkan dengan wajahmu supaya tidak bisa diwakilkan. Daftar sekali saja: 3 foto dari kamera depan, sekitar 1 menit. Setelah terkirim, kamu langsung bisa absen sambil menunggu pemeriksaan HRD.</p></div></div>',
-      foot:'<span class="spacer"></span><button class="btn" data-no>Nanti</button><button class="btn primary" id="wjSekarang">Daftar wajah sekarang</button>' });
-    d.q('[data-no]').onclick=d.close; d.q('#wjSekarang').onclick=function(){ d.close(); daftarWajahFlow(); };
+  // absen wajib wajah DIVERIFIKASI HRD (owner 1 Des 2026): belum daftar / menunggu / ditolak → kamera absen tidak dibuka.
+  // 'tidak_tersedia' (status tidak bisa dibaca) diteruskan ke server, yang memeriksa ulang.
+  async function wajahBelumSiap(){ await muatStatusWajah(); var s=(statusWajah||{}).status;
+    if(s==='disetujui' || s==='tidak_tersedia') return false;
+    var tunggu=s==='menunggu';
+    var d=openDialog({ title:tunggu?'Wajahmu sedang diperiksa HRD':s==='ditolak'?'Daftar ulang wajahmu dulu':'Daftarkan wajahmu dulu', sub:'Absen hanya bisa dipakai setelah wajahmu diverifikasi HRD.',
+      body:'<div class="wj-wajib'+(tunggu?' tunggu':'')+'">'+ico(tunggu?'clock':'user')+'<div><b>'+(tunggu?'Menunggu verifikasi HRD.':s==='ditolak'?'Pendaftaran wajahmu ditolak HRD.':'Wajahmu belum terdaftar.')+'</b><p>'
+        +(s==='ditolak'&&statusWajah.catatan?'Catatan HRD: '+esc(statusWajah.catatan)+'<br>':'')
+        +(tunggu?'Foto wajahmu sudah terkirim. Kamera absen terbuka setelah HRD memverifikasinya. Kabari HRD atau atasanmu bila perlu dipercepat.'
+          :'Absen dicocokkan dengan wajahmu supaya tidak bisa diwakilkan. Daftar sekali saja: 3 foto dari kamera depan, sekitar 1 menit. Setelah HRD memverifikasi, kamu bisa absen.')+'</p></div></div>',
+      foot:'<span class="spacer"></span>'+(tunggu?'<button class="btn primary" data-no>Mengerti</button>':'<button class="btn" data-no>Nanti</button><button class="btn primary" id="wjSekarang">Daftar wajah sekarang</button>') });
+    d.q('[data-no]').onclick=d.close; var ws=d.q('#wjSekarang'); if(ws) ws.onclick=function(){ d.close(); daftarWajahFlow(); };
     return true; }
   async function muatStatusWajah(){ try{ statusWajah=await O.statusWajahSaya(); }catch(e){ statusWajah={ status:'tidak_tersedia' }; } gambarBannerWajah(); return statusWajah; }
   function gambarBannerWajah(){
     var box=document.getElementById('wajahBanner'); if(!box||!statusWajah) return;
     var s=statusWajah.status;
     if(s==='disetujui'||s==='tidak_tersedia'){ box.innerHTML=''; return; }
-    var teks = s==='menunggu' ? '<b>Wajahmu sedang diperiksa HRD.</b> Sementara itu absen tetap bisa dipakai.'
+    var teks = s==='menunggu' ? '<b>Wajahmu sedang diperiksa HRD.</b> Absen bisa dipakai setelah HRD memverifikasinya.'
       : s==='ditolak' ? '<b>Pendaftaran wajah ditolak HRD.</b> '+esc(statusWajah.catatan||'Silakan daftar ulang.')
       : '<b>Daftarkan wajahmu dulu.</b> Absen belum bisa dipakai sebelum wajahmu terdaftar.';
     box.innerHTML='<div class="alert '+(s==='ditolak'||s==='belum'?'bad':s==='menunggu'?'info':'warn')+'" style="margin:14px 0 0;align-items:center"><div style="flex:1">'+teks+'</div>'+(s==='menunggu'?'':'<button class="btn sm primary" id="wajahDaftar">Daftar wajah</button>')+'</div>';
@@ -552,7 +559,7 @@
     var h=await bukaKamera({ judul:'Daftar wajah', sub:'3 foto, tanpa masker', jumlah:3, kedip:false, petunjuk:['Lihat lurus ke kamera.','Miringkan wajah sedikit ke kiri.','Miringkan wajah sedikit ke kanan.'] });
     if(!h) return;
     toast('Memeriksa foto wajah…');
-    try{ await O.daftarWajah(h.fotos.map(dataUrlKeBase64), true); toast('Wajah terkirim. Menunggu pemeriksaan HRD.'); await muatStatusWajah(); }
+    try{ await O.daftarWajah(h.fotos.map(dataUrlKeBase64), true); toast('Wajah terkirim. Absen bisa dipakai setelah HRD memverifikasinya.'); await muatStatusWajah(); }
     catch(e){ toast(errMsg(e,'Pendaftaran wajah gagal.'),true); }
   }
 

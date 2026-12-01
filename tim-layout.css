@@ -541,3 +541,4 @@ td.jt-pm.pm-bad{background:#fdf1ef!important}
 .wj-wajib>svg,.wj-wajib .ico{flex-shrink:0;width:34px;height:34px;padding:7px;border-radius:10px;background:#fff;color:#c0392b}
 .wj-wajib b{display:block;font-size:14px;color:#7a2018}
 .wj-wajib p{margin:4px 0 0;font-size:13px;line-height:1.5;color:#5b2a24}
+.wj-wajib.tunggu{background:#fffaf0;border-color:#f1d79c}.wj-wajib.tunggu>svg,.wj-wajib.tunggu .ico{color:#c98a1b}.wj-wajib.tunggu b{color:#7a4a08}.wj-wajib.tunggu p{color:#5b4a2a}
