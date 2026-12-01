@@ -202,7 +202,7 @@
     var kanan=document.querySelector('#hrdTopbar .hris-header-right');
     if(kanan && !document.getElementById('hcBell')){
       bell=document.createElement('div'); bell.className='hc-bell'; bell.id='hcBell';
-      bell.innerHTML='<button type="button" class="btn quiet sm hc-bell-btn" aria-label="Pemberitahuan">🔔<b class="hc-bell-badge" hidden>0</b></button><div class="hc-bell-pop" hidden><div class="hc-bell-head"><b>Pemberitahuan</b><span>Pengumuman dari Master</span></div><div class="hc-bell-list"></div></div>';
+      bell.innerHTML='<button type="button" class="btn quiet sm hc-bell-btn" aria-label="Pemberitahuan"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v3.6l-1.6 2.7A1 1 0 0 0 5.3 17h13.4a1 1 0 0 0 .9-1.5L18 12.6V9a6 6 0 0 0-6-6Zm-2.4 15.5a2.5 2.5 0 0 0 4.8 0Z" fill="currentColor"/></svg><b class="hc-bell-badge" hidden>0</b></button><div class="hc-bell-pop" hidden><div class="hc-bell-head"><b>Pemberitahuan</b><span>Pengumuman dari Master</span></div><div class="hc-bell-list"></div></div>';
       kanan.insertBefore(bell, document.getElementById('roleBadge'));
       var pop=bell.querySelector('.hc-bell-pop');
       bell.querySelector('.hc-bell-btn').onclick=function(e){ e.stopPropagation(); bellOpen=pop.hidden; pop.hidden=!bellOpen; if(bellOpen) tandaiNotif(); };

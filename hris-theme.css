@@ -599,24 +599,18 @@ details.info-ringkas>div{margin-top:6px}
 /* ================================================================ tampilan baru (1 Des 2026)
    Header berwarna tema, latar lembut, menu & kartu lebih halus. Semua memakai variabel tema (Pengaturan › Tema warna web). */
 body{background:radial-gradient(1100px 420px at 0% -8%,var(--accent-soft),transparent 70%),radial-gradient(900px 380px at 100% 0%,color-mix(in srgb,var(--accent-soft) 70%,transparent),transparent 70%),var(--bg);background-attachment:fixed}
-/* header */
-.hris-topbar{height:68px;background:linear-gradient(115deg,var(--navy) 0%,var(--accent) 100%);border-bottom:0;color:#fff;box-shadow:0 10px 30px -18px rgba(0,0,0,.55)}
-.hris-topbar::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(420px 120px at 82% -40%,rgba(255,255,255,.18),transparent 70%),radial-gradient(300px 90px at 8% 140%,rgba(255,255,255,.08),transparent 70%)}
-.hris-topbar>*{position:relative;z-index:1}
-.hris-topbar .hris-brand{color:#fff;gap:12px}
-.hris-topbar .hris-brand-logo{width:42px;height:42px;border-radius:13px;background:#fff8ef;box-shadow:0 0 0 2px rgba(255,255,255,.55),0 6px 14px -6px rgba(0,0,0,.45)}
-.hris-topbar .hris-brand>span{font-size:17px;letter-spacing:-.3px}
-.hris-topbar .hris-brand small{color:rgba(255,255,255,.72);font-size:9.5px;letter-spacing:1.8px;margin-top:5px}
-.hris-topbar .hris-header-right{gap:8px}
-.hris-topbar .btn.quiet,.hris-topbar .btn.icon{color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:12px}
-.hris-topbar .btn.quiet:hover,.hris-topbar .btn.icon:hover{background:rgba(255,255,255,.22)}
-.hris-topbar .btn.icon{width:40px;min-height:40px}
-.hris-topbar .hris-badge{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.25);padding:5px 12px;letter-spacing:.8px}
-.hris-topbar #logoutBtn{background:#fff;color:var(--navy);border-color:#fff;font-weight:700;border-radius:11px;min-height:36px;padding:6px 14px}
-.hris-topbar #logoutBtn:hover{background:rgba(255,255,255,.88)}
+/* header: gaya web forecast (putih, rapi), warna merek ikut tema */
+.hris-topbar{height:60px;background:#fff;border-bottom:1px solid #e2e7ef;box-shadow:none;color:var(--ink)}
+.hris-topbar .hris-brand{gap:13px;font-family:var(--font);font-size:21px;font-weight:700;letter-spacing:-1px;color:var(--accent)}
+.hris-topbar .hris-brand-logo{width:44px;height:44px;border-radius:10px;object-fit:cover;background:#fff;box-shadow:none}
+.hris-topbar .hris-brand small{font-size:8px;letter-spacing:2px;font-weight:500;color:var(--accent);margin-top:5px}
+.hris-topbar .hris-header-right{gap:14px}
+.hris-topbar .btn.icon,.hris-topbar .hc-bell-btn{width:40px;min-height:40px;height:40px;padding:0;border:1px solid #dfe5ea;border-radius:50%;background:#fff;color:var(--navy);box-shadow:none}
+.hris-topbar .btn.icon:hover,.hris-topbar .hc-bell-btn:hover{background:var(--accent-soft)}
+.hris-topbar .hris-badge{background:var(--accent-soft);color:var(--accent);border:0;padding:4px 10px;letter-spacing:.5px}
+.hris-topbar #logoutBtn{font-size:12.5px;font-weight:500;color:var(--navy);padding:9px 13px;min-height:36px;border:1px solid transparent;border-radius:10px;background:transparent;box-shadow:none}
+.hris-topbar #logoutBtn:hover{background:#f4f6f9;border-color:#e2e7ef}
 /* judul halaman */
-.page-head .eyebrow{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:999px;background:var(--paper);border:1px solid var(--line);color:var(--accent);box-shadow:var(--shadow-1)}
-.page-head .eyebrow::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .page-head h1{font-size:30px;letter-spacing:-.7px;color:var(--navy)}
 /* menu */
 .hris-tabs{border-color:color-mix(in srgb,var(--line) 70%,transparent);box-shadow:0 1px 2px rgba(23,43,77,.04),0 14px 30px -20px rgba(23,43,77,.35)}
@@ -627,13 +621,11 @@ body{background:radial-gradient(1100px 420px at 0% -8%,var(--accent-soft),transp
 .btn.primary{background:linear-gradient(115deg,var(--navy),var(--accent));border-color:transparent}
 .btn.primary:hover{filter:brightness(1.08)}
 @media(max-width:640px){
-  .hris-topbar{height:60px;padding:0 14px}
-  .hris-topbar .hris-brand-logo{width:36px;height:36px;border-radius:11px}
-  .hris-topbar .hris-brand>span{font-size:15.5px}
-  .hris-topbar .hris-brand small{font-size:8.5px;letter-spacing:1.4px}
-  .hris-topbar .btn.icon{width:36px;min-height:36px}
-  .hris-topbar #logoutBtn{padding:5px 11px;min-height:34px}
+  .hris-topbar{height:58px;padding:0 14px}
+  .hris-topbar .hris-brand{font-size:18px}
+  .hris-topbar .hris-brand-logo{width:38px;height:38px}
+  .hris-topbar .hris-header-right{gap:8px}
+  .hris-topbar .btn.icon,.hris-topbar .hc-bell-btn{width:36px;height:36px;min-height:36px}
+  .hris-topbar #logoutBtn{padding:7px 10px}
   .page-head h1{font-size:25px}
 }
-.hris-topbar .hc-bell-btn{min-height:40px;width:40px;padding:0;font-size:16px}
-@media(max-width:640px){.hris-topbar .hc-bell-btn{min-height:36px;width:36px}}

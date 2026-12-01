@@ -4,7 +4,7 @@
    teks sedikit lebih besar, kartu & daftar lebih rapi. Hanya untuk hrd.html.
    ============================================================ */
 .hrd-page{background:linear-gradient(180deg,#eef2f7 0,#f4f6f9 260px) no-repeat,#f4f6f9}
-.hrd-page .hris-topbar{padding:0 max(20px,calc((100% - 1680px)/2 + 32px));height:62px;box-shadow:0 1px 0 var(--line)}
+.hrd-page .hris-topbar{padding:0 max(20px,calc((100% - 1680px)/2 + 32px));height:60px}
 .hrd-page .hris-main{max-width:1680px;padding:26px 32px 80px}
 .hrd-page .hris-main.gate-mode{max-width:none;padding:0}
 
