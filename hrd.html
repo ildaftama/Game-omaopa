@@ -1895,7 +1895,7 @@
         try{ await O.simpanGajiKaryawan(x.uid, g); Object.assign(x.gaji, g); d.close(); toast('Gaji '+x.nama+' tersimpan.'); gambar(); }catch(e){ d.q('#pgErr').textContent=errMsg(e); b.disabled=false; } }; };
   }
   // ---------- Pengaturan › Payroll: komponen, aturan periode & prorata, sumber sheet ----------
-  DISC_LOADERS.payroll=async function(box){
+  var discPayroll=async function(box){
     var r; try{ r=await O.payrollAturanAmbil(); }catch(e){ box.innerHTML='<p class="hint">'+esc(errMsg(e))+'</p>'; return; }
     var A=JSON.parse(JSON.stringify(r.aturan)), B=r.bawaan, ubah=false, nonBuka=false;
     function gambar(){
@@ -1946,6 +1946,7 @@
   // ---------------------------------------------------------------- Pengaturan
   function disc(id,icon,title,desc){ return '<details class="disc" data-disc="'+id+'"><summary><span class="d-ico">'+ico(icon)+'</span><span><b>'+esc(title)+'</b><small>'+esc(desc)+'</small></span><span class="chev">›</span></summary><div class="d-body" id="d-'+id+'">'+skRows(2)+'</div></details>'; }
   var DISC_LOADERS={};
+  DISC_LOADERS.payroll=discPayroll;   // dipasang di bagian Payroll (didefinisikan lebih awal)
   function renderPengaturan(body,act){
     act.innerHTML='';
     var aksesHtml=(boleh('aturPeran')?'<div class="label-caps group-title">Akses</div>'+disc('peran','users','Peran & otoritas','Siapa HRD, manajer, dan lainnya, serta apa yang boleh mereka lakukan'):'')
