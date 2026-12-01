@@ -400,3 +400,13 @@
 .sw input:checked+span::after{transform:translateX(16px)}
 .sw input:focus-visible+span{box-shadow:0 0 0 3px var(--accent-soft)}
 @media (max-width:640px){ .jc2-grid{grid-template-columns:1fr} }
+@media (max-width:640px){
+  .gj-sum{align-items:flex-start;padding:14px 40px 12px 14px}
+  .gj-no{margin-top:1px}
+  .gj-chev{top:16px;right:14px}
+  .gj-meta{padding-left:44px;gap:18px}
+  .gj-body{padding:2px 8px 12px}
+  .gj-ladder{gap:10px;margin-top:10px}
+  .gj-step{padding:12px 12px 10px}
+  .gj-kalimat{line-height:2.4}
+}
