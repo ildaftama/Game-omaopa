@@ -1391,14 +1391,17 @@ window.ForecastDashboard=(()=>{
  function intradayNow(){const sales=window.PcsPanels.data().sales,d=today();if(sales?.days?.some(r=>r.date===d))return null;
   const xs=[sales?.intraday,window.ForecastLiveIntraday].filter(x=>x?.date===d&&Array.isArray(x.rows));return xs.sort((a,b)=>String(b.asOf).localeCompare(String(a.asOf)))[0]||null;}
  function intradayCard(trend,outletId){return `<div data-fd-today="${esc(outletId)}" style="display:contents">${intradayInner(trend,outletId)}</div>`;}
- window.addEventListener('forecast-intraday',()=>{if(!lastTrend)return;document.querySelectorAll('[data-fd-today]').forEach(el=>{el.innerHTML=intradayInner(lastTrend,el.dataset.fdToday);});});
+ window.addEventListener('forecast-intraday',()=>{if(!lastTrend)return;document.querySelectorAll('[data-fd-today]').forEach(el=>{const t=revenueTrend(el.dataset.fdToday)||lastTrend;el.innerHTML=intradayInner(t,el.dataset.fdToday);});});
  function intradayInner(trend,outletId){
   const it=intradayNow();if(!it)return '';
   const ids=outletIds(outletId,window.PcsPanels.data().sales),rows=it.rows.filter(r=>ids.includes(r.id));if(!rows.length)return '';
   const sum=liveNet(rows,trend);
   const pred=trend.rows.find(x=>x.date===it.date)?.forecastTotal,jam=new Date(it.asOf).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'});
-  const pct=pred>0?sum/pred*100:null;
-  return `<div class="fd-today"><div><span>Omzet real hari ini · sementara s.d. ${esc(jam)} WIB</span><strong>Rp${Math.round(sum).toLocaleString('id-ID')}</strong></div><div><span>Prediksi hari ini</span><strong>${pred?'Rp'+Math.round(pred).toLocaleString('id-ID'):'—'}</strong></div><div><span>Tercapai</span><strong>${pct==null?'—':pct.toLocaleString('id-ID',{maximumFractionDigits:0})+'%'}</strong></div><small>${rows.length}/${ids.length} outlet terbaca. Outlet umumnya tutup 20.00 — diperbarui tiap jam, angka final masuk mulai 19.00 s.d. 22.00.</small></div>`;
+  // Owner 2026-12-01: rencana tim ikut tampil -> real vs rencana tim vs prediksi sistem sekaligus.
+  const plan=trend.rows.find(x=>x.date===it.date)?.plan;
+  const rp=v=>v>0?'Rp'+Math.round(v).toLocaleString('id-ID'):'—',pc=t=>t>0?Math.round(sum/t*100).toLocaleString('id-ID')+'%':null;
+  const col=(lab,v,t,cls)=>`<div class="${cls||''}"><span>${lab}</span><strong>${rp(v)}</strong>${t!==undefined?`<em>${pc(v)?`tercapai <b>${pc(v)}</b>`:'belum ada'}</em>`:''}</div>`;
+  return `<div class="fd-today"><div class="fd-today-real"><span>Omzet real hari ini · sementara s.d. ${esc(jam)} WIB</span><strong>Rp${Math.round(sum).toLocaleString('id-ID')}</strong></div>${col('Rencana tim',plan,1,'fd-today-plan')}${col('Prediksi sistem',pred,1,'fd-today-pred')}<small>${rows.length}/${ids.length} outlet terbaca. Outlet umumnya tutup 20.00 — diperbarui tiap jam, angka final masuk mulai 19.00 s.d. 22.00.</small></div>`;
  }
  // Omzet sementara hari ini = net sales ESB kalau semua outlet tarikan membawa netSales (sejak
  // 2026-11-25); tarikan lama tanpa netSales: PCS x harga x rasio net/kotor terkini.

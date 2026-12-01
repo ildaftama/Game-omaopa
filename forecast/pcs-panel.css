@@ -1284,3 +1284,11 @@ input,select,textarea{transition:border-color .2s,box-shadow .2s}
 .fd-scope-bar select{width:auto;min-width:180px;max-width:240px;height:32px;padding:0 28px 0 10px;border:1px solid #d6e0e7;border-radius:999px;background-color:#fff;font-size:13px;color:#193e55;font-weight:600;margin-left:auto}
 #fd-trend-card.fd-busy{opacity:.55;transition:opacity .1s}
 @media (max-width:700px){.fd-scope-bar select{margin-left:0;flex:1 1 100%;max-width:none}}
+
+/* Kartu omzet hari ini: real vs rencana tim vs prediksi (2026-12-01) */
+.fd-today em{font-style:normal;font-size:11.5px;color:#5f6f7e}
+.fd-today em b{color:#1c2b38;font-weight:700}
+.fd-today .fd-today-plan strong{color:#2e8b57}
+.fd-today .fd-today-pred strong{color:#c0392b}
+.fd-today .fd-today-plan,.fd-today .fd-today-pred{padding-left:18px;border-left:1px solid #dfe7ef}
+@media (max-width:600px){.fd-today .fd-today-real{flex-basis:100%}.fd-today .fd-today-plan{padding-left:0;border-left:0}}
