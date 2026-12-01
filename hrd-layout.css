@@ -907,3 +907,16 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .dt-cari{width:100%;margin:0 0 12px}
 .dt-hari .dt-ft+.dt-ft{margin-left:-6px}
 @media(max-width:640px){.dt-hari .pill{display:none}}
+
+/* Kelengkapan: kirim pengingat data diri */
+.kl-ingat{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line,#e3e8ef);border-radius:12px;background:#f8fafc}
+.kl-ingat small{flex:1;min-width:200px;color:var(--sub,#637187);font-size:12px}
+
+/* Ringkasan: papan Hari ini */
+#hariIniCard .card-head{align-items:flex-start}
+.hi-total{padding:0 18px 10px;color:var(--sub,#637187);font-size:13px}
+.hi-total b{color:var(--ink,#172b4d);font-size:20px;margin-right:2px}
+#hariIni .bars{padding:0 18px 16px}
+#hariIni .bar-row{grid-template-columns:minmax(120px,1.1fr) 2fr auto minmax(0,auto)}
+.hi-sub{color:var(--sub,#637187);font-size:11.5px;white-space:nowrap}
+@media(max-width:640px){#hariIni .bar-row{grid-template-columns:minmax(90px,1fr) 1.2fr 30px}#hariIni .hi-sub{display:none}}

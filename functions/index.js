@@ -274,6 +274,26 @@ function dataDiriKurang(hr, kw, wajib) {
   }
   return out;
 }
+exports.kirimPengingatDataDiri = onCall(async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan');
+  const uids = [...new Set(((req.data || {}).uids || []).map(String).filter((x) => /^[\w-]{3,80}$/.test(x)))].slice(0, 400);
+  if (!uids.length) throw new HttpsError('invalid-argument', 'Pilih karyawan.');
+  const wajib = await aturanDataDiriWajib(), now = admin.firestore.Timestamp.now(), batasUlang = Date.now() - 12 * 3600e3;
+  const [ks, hs] = await Promise.all([db.getAll(...uids.map((u) => db.doc('karyawan/' + u))), db.getAll(...uids.map((u) => db.doc('karyawanHR/' + u)))]);
+  let dikirim = 0, lengkap = 0, baruSaja = 0, nonaktif = 0; let batch = db.batch(), n = 0;
+  for (let i = 0; i < uids.length; i++) {
+    const k = ks[i], h = hs[i]; if (!k.exists || k.get('active') === false || k.get('approvalStatus') !== 'approved') { nonaktif++; continue; }
+    const hr = h.exists ? h.data() : {}, kurang = dataDiriKurang(hr, k.data(), wajib); if (!kurang.length) { lengkap++; continue; }
+    if (hr.pengingatDDPada && hr.pengingatDDPada.toMillis() > batasUlang) { baruSaja++; continue; }
+    batch.set(db.collection('karyawanNotif').doc(), { karyawanUid: uids[i], isRead: false, createdAt: now, link: 'profil', title: 'Lengkapi data diri',
+      body: 'Supaya bisa absen, lengkapi dulu: ' + kurang.join(', ') + '. Buka tab Profil › Data diri (sekitar 1 menit).' });
+    batch.set(db.doc('karyawanHR/' + uids[i]), { pengingatDDPada: now }, { merge: true }); dikirim++; n += 2;
+    if (n >= 400) { await batch.commit(); batch = db.batch(); n = 0; }
+  }
+  if (n) await batch.commit();
+  console.log('pengingat data diri', oleh, dikirim);
+  return { dikirim, lengkap, baruSaja, nonaktif };
+});
 exports.aturanDataDiri = onCall(async (req) => { butuhLogin(req); return { kolom: DATA_DIRI_KOLOM.map(([id, label]) => ({ id, label })), wajib: await aturanDataDiriWajib() }; });
 exports.simpanAturanDataDiri = onCall(async (req) => {
   const uid = await pastikanIzin(req, 'pengaturan'), wajib = rapikanWajib((req.data || {}).wajib || {});
@@ -912,6 +932,7 @@ async function hitungDisiplin(anggota, dari, sampai) {
     db.collection('izin').where('tanggalMulai', '>=', dari).where('tanggalMulai', '<=', sampai).get(),
   ]);
   const izinDatang = {}; izs.forEach((x) => { const v = x.data(); if (v.status === 'approved' && v.kategori === 'datang' && ids.has(v.karyawanUid)) izinDatang[v.karyawanUid + '_' + v.tanggalMulai] = v.jam || '23:59'; });
+  const izinPulang = {}; izs.forEach((x) => { const v = x.data(); if (v.status === 'approved' && v.kategori === 'pulang' && ids.has(v.karyawanUid)) izinPulang[v.karyawanUid + '_' + v.tanggalMulai] = v.jam || '00:00'; });
   const hrRefs = anggota.map((a) => db.doc('karyawanHR/' + a.uid)), hrDocs = hrRefs.length ? await db.getAll(...hrRefs) : [];
   const hrMap = {}; hrDocs.forEach((x) => { if (x.exists) hrMap[x.id] = x.data(); });
   const masuk = {}, mulaiPakai = {};
@@ -919,9 +940,14 @@ async function hitungDisiplin(anggota, dari, sampai) {
   as.docs.map((x) => x.data()).filter((v) => ids.has(v.karyawanUid) && v.createdAt && v.createdAt.toDate() >= mulai && v.type === 'masuk' && !(v.mode === 'backup' && v.backupStatus === 'ditolak'))
     .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis())
     .forEach((v) => { const t = v.createdAt.toDate(), k = v.karyawanUid + '_' + tanggalJkt(t); if (!masuk[k]) masuk[k] = { jam: jamJkt(t), backup: v.mode === 'backup' ? (v.backupStatus || 'menunggu') : '' }; });
+  // absen pulang pertama per hari (owner 1 Des 2026: pulang sebelum jadwal selesai ikut tercatat)
+  const keluar = {};
+  as.docs.map((x) => x.data()).filter((v) => ids.has(v.karyawanUid) && v.createdAt && v.createdAt.toDate() >= mulai && v.type === 'keluar')
+    .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis())
+    .forEach((v) => { const t = v.createdAt.toDate(), k = v.karyawanUid + '_' + tanggalJkt(t); if (!keluar[k]) keluar[k] = jamJkt(t); });
   const per = {};
   anggota.forEach((a) => { per[a.uid] = { uid: a.uid, terjadwal: 0, hadir: 0, telat: 0, telatMenit: 0, tidak: 0, libur: 0, cutiHari: 0, tanpaJadwal: 0, lemburMenit: 0, lemburN: 0,
-    telatList: [], tidakList: [], cutiList: [], kecList: [], hadirList: [], sp: [], spSemua: [], denda: [], dendaTotal: 0, kpi: null, kpiRiwayat: [], mulaiAbsen: mulaiPakai[a.uid] || '', belumDihitung: 0, dikecualikan: 0 }; });
+    telatList: [], tidakList: [], cutiList: [], kecList: [], hadirList: [], pulangAwal: 0, pulangAwalMenit: 0, pulangAwalList: [], izinPulang: 0, sp: [], spSemua: [], denda: [], dendaTotal: 0, kpi: null, kpiRiwayat: [], mulaiAbsen: mulaiPakai[a.uid] || '', belumDihitung: 0, dikecualikan: 0 }; });
   const adaJadwal = new Set(), harian = {};
   const hr1 = (t) => (harian[t] = harian[t] || { tgl: t, hadir: 0, telat: 0, alpha: 0, cuti: 0, libur: 0, kec: 0, belumWeb: 0 });
   js.forEach((x) => { const v = x.data(), o = per[v.karyawanUid]; if (!o) return; const tgl = v.tanggal; adaJadwal.add(v.karyawanUid + '_' + tgl);
@@ -934,6 +960,10 @@ async function hitungDisiplin(anggota, dari, sampai) {
     if (a) { o.terjadwal++; o.hadir++; o.hadirList.push(tgl); let tlt = false;
       if (mm != null && a.backup !== 'menunggu') { let tl = menitDari(a.jam) - mm; if (tl < -720) tl += 1440; if (tl > 0 && izinDatang[v.karyawanUid + '_' + tgl] && menitDari(a.jam) <= (menitDari(izinDatang[v.karyawanUid + '_' + tgl]) || 0) + 5) { o.izinDatang = (o.izinDatang || 0) + 1; tl = 0; }
         if (tl > 0) { tlt = true; o.telat++; o.telatMenit += tl; o.telatList.push({ tgl, jam: a.jam, mulai: v.jamMulai, m: tl }); } }
+      // pulang sebelum jadwal selesai (shift lewat tengah malam dilewati); izin pulang lebih awal yang disetujui tidak dihitung
+      const ms = menitDari(v.jamSelesai), kl = keluar[v.karyawanUid + '_' + tgl];
+      if (kl && mm != null && ms != null && ms > mm) { const awal = ms - menitDari(kl);
+        if (awal > 0) { if (izinPulang[v.karyawanUid + '_' + tgl] != null) o.izinPulang++; else { o.pulangAwal++; o.pulangAwalMenit += awal; o.pulangAwalList.push({ tgl, jam: kl, selesai: v.jamSelesai, m: awal }); } } }
       if (tlt) hr1(tgl).telat++; else hr1(tgl).hadir++;
       return; }
     if (tgl < hariIni || (mm != null && nowMin > mm + 15)) { o.terjadwal++; o.tidak++; o.tidakList.push({ tgl, mulai: v.jamMulai || '' }); hr1(tgl).alpha++; } });
@@ -952,7 +982,7 @@ async function hitungDisiplin(anggota, dari, sampai) {
     o.kpi = kp[0] ? { periode: kp[0].periode, skor: Number(kp[0].skor) || 0 } : null;
     o.kpiRiwayat = kp.slice(0, 6).map((x) => ({ periode: x.periode, skor: Number(x.skor) || 0 }));
     o.hr = h;
-    ['telatList', 'tidakList', 'cutiList', 'kecList'].forEach((k) => o[k].sort((p, q) => p.tgl.localeCompare(q.tgl))); });
+    ['telatList', 'tidakList', 'cutiList', 'kecList', 'pulangAwalList'].forEach((k) => o[k].sort((p, q) => p.tgl.localeCompare(q.tgl))); });
   return { per, hariIni, pengecualian: kec, harian: Object.keys(harian).sort().map((t) => harian[t]) };
 }
 exports.performaTim = onCall(async (req) => {
@@ -1587,7 +1617,9 @@ exports.absenWajah = onCall(async (req) => {
 
   // absen hari ini milik sendiri: dibaca SEKALI lalu dipakai semua pemeriksaan di bawah (hemat baca)
   const hariIniJkt = tanggalJkt(new Date());
-  const absenHariIni = (await db.collection('attendance').where('karyawanUid', '==', uid).get()).docs.map((x) => x.data())
+  let snapSaya; try { snapSaya = await db.collection('attendance').where('karyawanUid', '==', uid).where('createdAt', '>=', new Date(hariIniJkt + 'T00:00:00+07:00')).get(); }   // indeks karyawanUid+createdAt
+  catch (e) { snapSaya = await db.collection('attendance').where('karyawanUid', '==', uid).get(); }   // cadangan bila indeks belum siap
+  const absenHariIni = snapSaya.docs.map((x) => x.data())
     .filter((v) => v.createdAt && tanggalJkt(v.createdAt.toDate()) === hariIniJkt && !(v.mode === 'backup' && v.backupStatus === 'ditolak'))
     .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
   const sudahMasuk = absenHariIni.some((v) => v.type === 'masuk');

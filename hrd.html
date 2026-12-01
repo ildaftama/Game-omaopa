@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=8">
-<link rel="stylesheet" href="hrd-layout.css?v=50">
+<link rel="stylesheet" href="hrd-layout.css?v=51">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -26,7 +26,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=67"></script>
+<script type="module" src="core-hrd.js?v=68"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=8"></script>
@@ -394,6 +394,17 @@
   function izinHitungUlang(){ clearTimeout(izinHitungTimer); izinHitungTimer=setTimeout(async function(){ if(!boleh('setujuiCuti')) return; try{ var r=await O.izinHRD({}); var n=r.items.filter(function(x){ return x.status==='pending' || (x.status==='approved'&&!x.validatedByHRD); }).length; setCount('izinkar', n); }catch(e){} },400); }
 
   // ---------------------------------------------------------------- Ringkasan
+  // papan "Hari ini": per kelompok Sebaran — sudah masuk / WFA / sudah pulang (dari absen hari ini yang sudah dimuat)
+  function gambarHariIni(aktif, per){
+    var box=document.getElementById('hariIni'); if(!box) return; var tb=document.getElementById('hiAbs'); if(tb) tb.onclick=function(){ state.absMode='harian'; state.absDate=ymdOf(new Date()); goTab('absensi'); };
+    var akar=(pohonSebaran(aktif).anak||[]).filter(function(n){ return n.items.length; });
+    var T={ n:aktif.length, m:0, w:0, p:0 }; aktif.forEach(function(k){ var x=per[k.id]; if(x&&x.masuk){ T.m++; if(x.wfa) T.w++; if(x.keluar) T.p++; } });
+    box.innerHTML='<div class="hi-total"><b>'+T.m+'</b> dari '+T.n+' karyawan aktif sudah absen masuk'+(T.w?' · '+T.w+' WFA':'')+(T.p?' · '+T.p+' sudah pulang':'')+'</div><div class="bars">'
+      +akar.map(function(n,ix){ var m=0,w=0,p=0; n.items.forEach(function(k){ var x=per[k.id]; if(x&&x.masuk){ m++; if(x.wfa) w++; if(x.keluar) p++; } });
+        var pct=Math.round(m/Math.max(1,n.items.length)*100);
+        return '<button type="button" class="bar-row clickable" data-hi="'+ix+'"><span>'+esc(n.judul)+' <small style="color:var(--sub-2);font-weight:500">'+n.items.length+'</small></span><div class="bar-track"><i style="width:'+Math.max(m?3:0,pct)+'%"></i></div><b>'+m+'</b><small class="hi-sub">'+[w?w+' WFA':'',p?p+' pulang':''].filter(Boolean).join(' · ')+'</small></button>'; }).join('')+'</div>';
+    box.querySelectorAll('[data-hi]').forEach(function(b){ b.onclick=function(){ state.absMode='harian'; state.absDate=ymdOf(new Date()); goTab('absensi'); }; });
+  }
   async function renderRingkasan(body,act){
     act.innerHTML='<button class="btn primary" id="addBtn">'+ico('plus')+'Tambah karyawan</button>';
     document.getElementById('addBtn').onclick=openKaryawanCreate;
@@ -402,6 +413,7 @@
       +'<div class="card drill-card" id="tindakanCard"><div class="card-head"><div><h3>Perlu tindakan</h3><p>Ketuk salah satu untuk melihat rinciannya.</p></div></div><div id="tindakan">'+skRows(3)+'</div></div>'
       +'<div class="card drill-card" id="sebaranCard"><div class="card-head"><div><h3>Sebaran karyawan aktif</h3><p>Outlet, pabrik, dan divisi kantor. Ketuk untuk melihat tim di dalamnya.</p></div></div><div id="sebaran">'+skRows(4)+'</div></div>'
       +'</div>'
+      +'<div class="card drill-card" id="hariIniCard"><div class="card-head"><div><h3>Hari ini</h3><p>Siapa yang sudah masuk, WFA, dan sudah pulang, per kelompok. Ketuk untuk melihat rinciannya di Absensi.</p></div><button class="btn quiet sm" id="hiAbs">Buka Absensi '+ico('clock')+'</button></div><div id="hariIni">'+skRows(3)+'</div></div>'
       +'<div class="card tren-card"><div class="card-head"><div><h3>Kehadiran 14 hari terakhir</h3><p>Seluruh karyawan aktif. Arahkan ke batang untuk rinciannya, ketuk untuk membuka jadwal hari itu.</p></div></div><div id="trenKh"><div style="padding:4px 18px 18px">'+skRows(2)+'</div></div></div>';
     O.trenKehadiran(14).then(function(t){ var el=document.getElementById('trenKh'); if(!el) return; var w=document.createElement('div'); w.className='tren-isi'; el.innerHTML=''; el.appendChild(w);
       var bw=t.harian.reduce(function(s2,h){ return s2+(h.belumWeb||0); },0), nilai=t.harian.reduce(function(s2,h){ return s2+h.hadir+h.telat+h.alpha; },0);
@@ -419,6 +431,7 @@
     ]);
     if(!document.getElementById('kpis')) return;
     var all=res[0], cutiP=res[2], lemburP=res[3], cutiA=res[4], hadir=res[5].hadir;
+    gambarHariIni(all.filter(function(k){ return statusOf(k)==='aktif' && !k.isDummy; }), res[5].per||{});
     var byId={}; all.forEach(function(k){ byId[k.id]=k; });
     var aktif=all.filter(function(k){return statusOf(k)==='aktif';}), pending=all.filter(function(k){return statusOf(k)==='pending';});
     // kontrak: hanya karyawan aktif dengan kontrak (bukan Tetap) yang sudah lewat / berakhir ≤45 hari
@@ -695,18 +708,26 @@
       +kpi({label:'Wajah belum terverifikasi', value:wajahBelum==null?'–':wajahBelum, note:wajahBelum==null?'server wajah belum bisa dihubungi':(wajahTunggu?wajahTunggu+' menunggu persetujuan HRD':'belum daftar atau ditolak'), tone:wajahBelum?'warn':'ok'});
 
     function chipKurang(o){ return o.kurang.slice(0,4).map(function(id){ var x=SYARAT.filter(function(s){ return s.id===id; })[0]; return '<span class="pill neutral">'+esc(x?x.label:id)+'</span>'; }).join('')+(o.kurang.length>4?'<span class="pill neutral">+'+(o.kurang.length-4)+'</span>':''); }
-    function orangView(title, list, catatan){
+    // pengingat data diri: notifikasi ke /tim masing-masing (HRD yang menekan; server melewati yang sudah lengkap / baru diingatkan)
+    function tombolIngat(list){ return boleh('ubahKaryawan')?'<div class="kl-ingat"><button type="button" class="btn sm" data-ingat>'+ico('mail')+'Kirim pengingat ke '+list.length+' orang</button><small>Notifikasi masuk ke lonceng /tim berisi kolom yang masih kurang. Satu orang paling banyak sekali tiap 12 jam.</small></div>':''; }
+    function pasangIngat(el, list){ var b=el.querySelector('[data-ingat]'); if(!b) return;
+      b.onclick=async function(){ if(!(await confirmDialog({ title:'Kirim pengingat ke '+list.length+' karyawan?', text:'Mereka menerima notifikasi di /tim untuk melengkapi data diri yang masih kurang. Yang sudah lengkap atau baru diingatkan dalam 12 jam terakhir dilewati.', ok:'Kirim pengingat' }))) return;
+        if(busy) return; busy=true; b.disabled=true; b.textContent='Mengirim…';
+        try{ var r=await O.kirimPengingatDataDiri(list.map(function(o){ return o.k.id; })); toast(r.dikirim+' pengingat terkirim'+(r.baruSaja?' · '+r.baruSaja+' baru diingatkan':'')+(r.lengkap?' · '+r.lengkap+' ternyata sudah lengkap':'')+'.'); b.textContent='Terkirim ✓'; }
+        catch(e){ toast(errMsg(e),true); b.disabled=false; b.innerHTML=ico('mail')+'Kirim pengingat ke '+list.length+' orang'; }
+        busy=false; }; }
+    function orangView(title, list, catatan, ingat){
       list=list.slice().sort(function(a,b){ return a.pct-b.pct || String(a.k.namaLengkap).localeCompare(String(b.k.namaLengkap)); });
       return { title:title,
-        html:function(){ return (catatan?'<p class="drill-lead">'+catatan+'</p>':'')+'<div class="list">'+list.map(function(o){
+        html:function(){ return (catatan?'<p class="drill-lead">'+catatan+'</p>':'')+(ingat?tombolIngat(list):'')+'<div class="list">'+list.map(function(o){
           return '<div class="hris-row clickable" data-k="'+esc(o.k.id)+'" tabindex="0">'+avatar(o.k.namaLengkap)+'<div class="grow"><div class="nm">'+esc(o.k.namaLengkap)+'</div><div class="sub">'+esc(o.k.outlet||'Lokasi belum diatur')+' · '+o.pct+'% lengkap</div><div class="kl-chips">'+chipKurang(o)+'</div></div><div class="meta"><span class="chev">›</span></div></div>'; }).join('')+'</div>'; },
-        bind:function(el){ el.querySelectorAll('[data-k]').forEach(function(rw){ function open(){ var o=list.filter(function(x){ return x.k.id===rw.getAttribute('data-k'); })[0]; if(o) openKaryawanEdit(o.k); } rw.onclick=open; rw.onkeydown=function(e){ if(e.key==='Enter') open(); }; }); } };
+        bind:function(el){ if(ingat) pasangIngat(el, list); el.querySelectorAll('[data-k]').forEach(function(rw){ function open(){ var o=list.filter(function(x){ return x.k.id===rw.getAttribute('data-k'); })[0]; if(o) openKaryawanEdit(o.k); } rw.onclick=open; rw.onkeydown=function(e){ if(e.key==='Enter') open(); }; }); } };
     }
-    function divisiView(title, list, catatan){
+    function divisiView(title, list, catatan, ingat){
       var g=groupCount(list,function(o){ return o.divisi; });
       return { title:title,
-        html:function(){ return '<p class="drill-lead"><b>'+list.length+' karyawan</b> di '+g.length+' kelompok'+(catatan?' · '+catatan:'')+'</p><div class="sum-list">'+g.map(function(x){ return sumRow(x.key,x.items.length,x.key,'',''); }).join('')+'</div>'; },
-        bind:function(el,push){ el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var x=g.filter(function(y){ return y.key===b.getAttribute('data-sum'); })[0]; if(x) push(orangView(x.key,x.items)); }; }); } };
+        html:function(){ return '<p class="drill-lead"><b>'+list.length+' karyawan</b> di '+g.length+' kelompok'+(catatan?' · '+catatan:'')+'</p>'+(ingat?tombolIngat(list):'')+'<div class="sum-list">'+g.map(function(x){ return sumRow(x.key,x.items.length,x.key,'',''); }).join('')+'</div>'; },
+        bind:function(el,push){ if(ingat) pasangIngat(el, list); el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var x=g.filter(function(y){ return y.key===b.getAttribute('data-sum'); })[0]; if(x) push(orangView(x.key,x.items,'',ingat)); }; }); } };
     }
     // per jenis data: dikelompokkan Akun & absen / Data diri / Kepegawaian
     var kelompok={}; syaratAktif.forEach(function(x){ (kelompok[x.kelompok]=kelompok[x.kelompok]||[]).push(x); });
@@ -717,7 +738,8 @@
           return sumRow(x.id,belum.length,x.label+(belum.length?' belum':''),note,belum.length?(belum.length>orang.length/2?'bad':'warn'):'ok'); }).join('')+'</div>'; }).join(''); },
       bind:function(el,push){ el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var x=SYARAT.filter(function(s){ return s.id===b.getAttribute('data-sum'); })[0]; if(!x) return;
         var belum=orang.filter(function(o){ return o.kurang.indexOf(x.id)>=0; }); if(!belum.length){ toast(x.label+': semua karyawan sudah lengkap.'); return; }
-        push(divisiView(x.label+' belum', belum, x.id==='wajah'?'termasuk yang menunggu persetujuan':(x.kelompok==='Data diri'?'diisi karyawan sendiri di halaman Tim › Profil':''))); }; }); } });
+        var ingat=(x.kelompok==='Data diri' && x.id!=='foto') || x.id==='siap';
+        push(divisiView(x.label+' belum', belum, x.id==='wajah'?'termasuk yang menunggu persetujuan':(x.kelompok==='Data diri'||x.id==='siap'?'diisi karyawan sendiri di halaman Tim › Profil':''), ingat)); }; }); } });
     // per kelompok: pohon Sebaran (Outlet & BD › Manajemen/Admin/CS/BD/Area › outlet; Pabrik › Manajemen/Produksi/Logistik; divisi lain)
     var oById={}; orang.forEach(function(o){ oById[o.k.id]=o; });
     function rataDari(items){ var l=items.map(function(k){ return oById[k.id]; }).filter(Boolean); return l.length?Math.round(l.reduce(function(s2,o){ return s2+o.pct; },0)/l.length):0; }
@@ -1191,9 +1213,11 @@
     var now=new Date(), nowMin=now.getHours()*60+now.getMinutes();
     var list=Object.keys(orang).map(function(u){ var p=orang[u];
       if(p.masuk && p.jadwal && p.jadwal.jamMulai){ var tel=menitOf(jamOf(p.masuk.ts))-menitOf(p.jadwal.jamMulai); p.telat=tel>0?tel:0; }
+      // pulang sebelum jadwal selesai (shift lewat tengah malam dilewati)
+      if(p.keluar && p.jadwal && p.jadwal.jamMulai && p.jadwal.jamSelesai && menitOf(p.jadwal.jamSelesai)>menitOf(p.jadwal.jamMulai)){ var aw=menitOf(p.jadwal.jamSelesai)-menitOf(jamOf(p.keluar.ts)); p.pulangAwal=aw>0?aw:0; }
       p.outlet=(p.masuk&&p.masuk.outlet)||(p.jadwal&&p.jadwal.outlet)||(p.k&&p.k.outlet)||'';
       return p; });
-    var hadir=list.filter(function(p){return p.masuk;}), telat=hadir.filter(function(p){return p.telat>0;});
+    var hadir=list.filter(function(p){return p.masuk;}), telat=hadir.filter(function(p){return p.telat>0;}), pulangAwal=list.filter(function(p){ return p.pulangAwal>0; });
     var tidak=list.filter(function(p){ if(p.masuk||!p.jadwal) return false; if(tanggal<today || p.jadwal.keterangan==='ALPHA') return true; var m=menitOf(p.jadwal.jamMulai); return m!=null && nowMin>m; });
     var belumMulai=list.filter(function(p){ return !p.masuk && p.jadwal && tanggal===today && tidak.indexOf(p)<0; });
     var dicek=list.filter(function(p){ return p.cek||p.jauh||p.wajahTidakCocok||p.backup==='menunggu'; }), wfa=hadir.filter(function(p){return p.wfa;});
@@ -1209,6 +1233,7 @@
     function rowOrang(p){
       var tags=[];
       if(p.telat>0) tags.push('<span class="pill warn">telat '+p.telat+' mnt</span>');
+      if(p.pulangAwal>0) tags.push('<span class="pill warn">pulang '+(p.pulangAwal>=60?Math.floor(p.pulangAwal/60)+' j '+(p.pulangAwal%60?p.pulangAwal%60+' mnt ':''):p.pulangAwal+' mnt ')+'lebih awal</span>');
       if(p.wfa) tags.push('<span class="pill info">WFA</span>');
       if(p.bebas) tags.push('<span class="pill info">bebas lokasi</span>');
       if(p.cek) tags.push('<span class="pill bad">cek wajah gagal</span>');
@@ -1237,6 +1262,7 @@
     var groupsMain=[
       {id:'hadir', n:hadir.length, title:'Hadir', note:(hadir.length-telat.length)+' tepat waktu · '+telat.length+' terlambat'+(wfa.length?' · '+wfa.length+' WFA':''), tone:'ok', items:hadir},
       {id:'telat', n:telat.length, title:'Terlambat', note:'masuk setelah jam mulai jadwal', tone:'warn', items:telat},
+      {id:'awal', n:pulangAwal.length, title:'Pulang lebih awal', note:'absen pulang sebelum jadwal selesai (cek izin pulang di tab Izin)', tone:'warn', items:pulangAwal},
       {id:'tidak', n:tidak.length, title:'Tidak hadir', note:'terjadwal tapi tidak absen masuk', tone:'bad', items:tidak},
       {id:'belum', n:belumMulai.length, title:'Belum mulai', note:'jadwalnya belum tiba', tone:'', items:belumMulai},
       {id:'izin', n:izinJadwal.length, title:'Cuti, sakit, izin', note:'tercatat di sheet jadwal', tone:'info', items:izinJadwal.map(function(j){ var p=person(j.karyawanUid); p.ketJadwal=j.keterangan; return p; })},
@@ -2549,7 +2575,7 @@
       +'<div class="label-caps group-title">Komunikasi</div>'+disc('email','mail','Template email','Email otomatis untuk cuti, grade, dan kontrak')
       +'</div><div>'
       +'<div class="label-caps group-title">Lokasi absen</div>'+disc('lokasi','pin','Semua lokasi absen','Outlet, kantor, dan pabrik beserta titik koordinatnya')
-      +'<div class="label-caps group-title">Kerja dari mana saja (WFA)</div>'+disc('wfatpl','file','Template laporan WFA','File .xlsx yang diunduh karyawan')+disc('wfalap','inbox','Laporan WFA masuk','Laporan yang sudah dikirim karyawan')
+      +'<div class="label-caps group-title">Arsip WFA lama</div><p class="hint" style="margin:-4px 0 10px">WFA sekarang diajukan lewat Izin dan di-ACC atasan di /tim, tanpa foto bukti maupun laporan. Bagian ini hanya untuk laporan WFA lama.</p>'+disc('wfalap','inbox','Laporan WFA lama','Laporan kerja yang dulu dikirim karyawan (alur WFA lama)')+disc('wfatpl','file','Template laporan WFA (lama)','Tidak dipakai lagi oleh alur WFA baru')
       +'<div class="label-caps group-title">Pengujian</div>'+disc('dummy','flask','Data contoh','Buat atau hapus karyawan dummy untuk uji coba')
       +'</div></div>';
     body.querySelectorAll('details.disc').forEach(function(dt){ dt.addEventListener('toggle',function(){ if(dt.open && !dt.dataset.loaded){ dt.dataset.loaded='1'; var fn=DISC_LOADERS[dt.getAttribute('data-disc')]; if(fn) fn(document.getElementById('d-'+dt.getAttribute('data-disc'))); } }); });

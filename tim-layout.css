@@ -579,3 +579,11 @@ td.jt-pm.pm-bad{background:#fdf1ef!important}
 
 /* tombol absen yang sudah dipakai hari ini (1 Des 2026) */
 .t-actions .btn.sudah{opacity:.75}
+
+/* kartu pasang aplikasi (1 Des 2026) */
+.pasang-card{display:flex;gap:14px;align-items:flex-start;padding:16px}
+.pasang-ikon img{width:52px;height:52px;border-radius:14px;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.pasang-card b{font-size:14.5px}
+.pasang-card p{margin:4px 0 10px;color:var(--sub,#637187);font-size:13px;line-height:1.5}
+.pasang-aksi{display:flex;gap:8px;flex-wrap:wrap}
+.pasang-aksi [hidden]{display:none}

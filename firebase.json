@@ -4,7 +4,15 @@
       "source": "functions",
       "codebase": "hris",
       "runtime": "nodejs24",
-      "ignore": ["node_modules", ".git", "*.local", "test-*.js"]
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.local",
+        "test-*.js"
+      ]
     }
-  ]
+  ],
+  "firestore": {
+    "indexes": "firestore.indexes.json"
+  }
 }

@@ -1,0 +1,17 @@
+{
+  "name": "Oma Opa · Tim",
+  "short_name": "Oma Opa Tim",
+  "description": "Absen, jadwal, izin, cuti, dan slip gaji karyawan Oma Opa Cakery.",
+  "start_url": "/tim?app=1",
+  "scope": "/tim",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fff8ef",
+  "theme_color": "#172b42",
+  "lang": "id",
+  "icons": [
+    { "src": "/tim-ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/tim-ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/tim-ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
