@@ -96,3 +96,9 @@
 
 @media (max-width:980px){.cs-pos{grid-template-columns:1fr}.cs-cart{position:static;max-height:none}}
 @media (max-width:560px){.cs-main{padding:12px}.cs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cs-top .brand span{display:none}.cs-who{display:none}}
+
+.cs-body .button{display:inline-flex;align-items:center;justify-content:center;padding:9px 16px;border:1px solid #cfd8e0;border-radius:9px;background:#fff;color:#172b4d;font:inherit;font-weight:700;cursor:pointer}
+.cs-body .button.quiet{border-color:transparent;background:transparent;font-weight:600}
+.cs-body .button.fp-primary{background:#172b4d;border-color:#172b4d;color:#fff}
+.cs-body .button.fp-primary:hover{background:#244c78}
+.cs-body .button:disabled{opacity:.45;cursor:not-allowed}

@@ -52,8 +52,9 @@ const FAM={ogura:'#b98a4e',malmil:'#d6a72b',chiffon:'#e0b9a6',mini:'#8a6bb3',rot
 // Harga dari katalog ESB (median), menimpa harga bawaan bila tersedia.
 async function loadCatalog(){
  try{const r=await fetch('cs-menu-catalog.json?v='+Date.now().toString().slice(0,-5),{cache:'no-store'});if(!r.ok)return;const c=await r.json(),by=new Map();
-  for(const m of c.menus||[])if(m.price>0){const k=m.name.toLowerCase().replace(/\s+/g,' ').trim();if(!by.has(k)||m.type==='ALACARTE')by.set(k,m.price);}
-  const pick=n=>by.get(n.toLowerCase());for(const it of MENU){const v=pick(it.name);if(v)it.price=v;}for(const t of allTops()){const v=pick(t.name);if(v)t.price=v;}
+  // Harga dari baris dengan penjualan terbanyak (baris ALACARTE yang jarang bisa memuat harga gabungan).
+  const best=new Map();for(const m of c.menus||[])if(m.price>0){const k=m.name.toLowerCase().replace(/\s+/g,' ').trim(),b=best.get(k);if(!b||m.qty>b.qty)best.set(k,m);}for(const [k,m] of best)by.set(k,m.price);
+  const pick=n=>by.get(n.toLowerCase().replace(/\s+/g,' ').trim());for(const it of MENU){const v=pick(it.name);if(v)it.price=v;}for(const t of allTops()){const v=pick(t.name);if(v)t.price=v;}
   S.catalogAt=c.generatedAt||null;
  }catch{}
 }
