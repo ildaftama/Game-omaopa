@@ -85,6 +85,7 @@
 <script type="module" src="core-omaopa.js?v=185"></script>
 <script type="module" src="core-hrd.js?v=64"></script>
 <script src="hris-loader.js?v=1"></script>
+<script src="hris-versi.js?v=1" defer></script>
 <script src="outlets-data.js"></script>
 <script>
 (function(){
@@ -643,7 +644,8 @@
       }
       if(!r.ok && r.alasan==='di_luar_radius'){ out.innerHTML='<div class="alert bad">Kamu sekitar <b>'+esc(r.jarak>=1000?(r.jarak/1000).toFixed(1)+' km':r.jarak+' m')+'</b> dari '+esc(r.outlet)+' (maksimal '+esc(r.maks)+' m). Pastikan kamu sudah di lokasi, lalu coba lagi.</div>'; return; }
       hasilOk(r,false);
-    }catch(e){ out.innerHTML='<div class="alert bad">'+esc(errMsg(e,'Absen gagal, coba lagi.'))+'</div>'; }
+    }catch(e){ out.innerHTML='<div class="alert bad">'+esc(errMsg(e,'Absen gagal, coba lagi.'))+'</div>';
+      if(/data diri/i.test(errMsg(e,''))){ try{ await O.muatAturanDataDiri(true); }catch(x){} setTimeout(tawarDataDiri,400); } }
     finally{ bm.disabled=false; bk.disabled=false; busy=false; }
     function hasilOk(r,dicek){
       var w=r.wajah||{}, ket=w.status==='cocok'?' · wajah cocok '+w.skor+'%':w.status==='tidak_cocok'?' · dikirim untuk dicek HRD':w.status==='belum_terdaftar'?' · wajah belum terdaftar':'';
