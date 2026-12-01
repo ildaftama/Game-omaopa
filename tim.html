@@ -9,7 +9,7 @@
 <title>Tim — Oma Opa Cakery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
-<link rel="stylesheet" href="tim-layout.css?v=23">
+<link rel="stylesheet" href="tim-layout.css?v=24">
 <style>
   .bell{position:relative}
   .bell .dotn{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
@@ -1196,7 +1196,7 @@
       var grup={}; list.forEach(function(a){ (grup[grupOf(a)]=grup[grupOf(a)]||[]).push(a); });
       var kunci=Object.keys(grup).sort();
       if(!list.length){ document.getElementById('jtGrid').innerHTML=empty('users','Tidak ada yang cocok','Ubah filter atau kata kunci.'); return; }
-      var head='<tr><th class="jt-nm">Anggota</th>'+hari.map(function(d,ix){ var y=ymdLokal(d), awalBln=lebar&&(ix===0||d.getDate()===1); return '<th class="'+[y===hariIni?'jt-today':'', d.getDay()===0?'jt-min':'', awalBln&&ix>0?'jt-bln':''].filter(Boolean).join(' ')+'"><span>'+(awalBln?BLN[d.getMonth()]:HARI[d.getDay()].slice(0,lebar?2:3))+'</span><b>'+d.getDate()+'</b></th>'; }).join('')+'</tr>';
+      var head='<tr><th class="jt-nm">Anggota</th>'+hari.map(function(d,ix){ var y=ymdLokal(d), awalBln=lebar&&(ix===0||d.getDate()===1); return '<th class="'+[y===hariIni?'jt-today':'', d.getDay()===0?'jt-min':'', awalBln&&ix>0?'jt-bln':''].filter(Boolean).join(' ')+'"><span>'+(awalBln?BLN[d.getMonth()]:(lebar?['Mg','Sn','Sl','Rb','Km','Jm','Sb'][d.getDay()]:HARI[d.getDay()].slice(0,3)))+'</span><b>'+d.getDate()+'</b></th>'; }).join('')+'</tr>';
       var kelasPada=function(a,y){ var j=peta[a.uid+'_'+y]; return shiftKelas(j); };
       var ys=hari.map(ymdLokal), nw=new Date(), ctx={ hariIni:ymdLokal(nw), nowMin:nw.getHours()*60+nw.getMinutes() };
       var baris=[];
