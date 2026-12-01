@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=7">
-<link rel="stylesheet" href="hrd-layout.css?v=48">
+<link rel="stylesheet" href="hrd-layout.css?v=49">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -2133,7 +2133,7 @@
     gambar();
     function detailWajah(x){
       var d=openDialog({ wide:true, title:'Wajah · '+x.nama, sub:(WJ_PILL[x.status]||'')+' &nbsp;'+esc(x.outlet||''),
-        body:'<div class="info-list">'+[['Daftar',tglJam(x.dibuat)],['Konsistensi 3 foto',x.konsistensi?Math.round(x.konsistensi*100)+'%':'–'],['Diputuskan',x.diputuskan?tglJam(x.diputuskan)+(x.oleh?' · '+x.oleh:''):'–'],['Catatan HRD',x.catatan||'–']].concat(x.dihapus?[['Dihapus',tglJam(x.dihapus)+' (lama penyimpanan)']]:[]).map(function(rw){ return '<div class="info-row"><span>'+esc(rw[0])+'</span><b>'+esc(rw[1])+'</b></div>'; }).join('')+'</div>'
+        body:'<div class="info-list">'+[['Daftar',tglJam(x.dibuat)],['Konsistensi 3 foto',x.konsistensi?Math.round(x.konsistensi>1?x.konsistensi:x.konsistensi*100)+'%':'–'],['Diputuskan',x.diputuskan?tglJam(x.diputuskan)+(x.oleh?' · '+x.oleh:''):'–'],['Catatan HRD',x.catatan||'–']].concat(x.dihapus?[['Dihapus',tglJam(x.dihapus)+' (lama penyimpanan)']]:[]).map(function(rw){ return '<div class="info-row"><span>'+esc(rw[0])+'</span><b>'+esc(rw[1])+'</b></div>'; }).join('')+'</div>'
           +(x.fotoPaths.length?'<div class="label-caps" style="margin:14px 0 8px">Foto pendaftaran</div><div class="thumb-row dt-thumbs">'+x.fotoPaths.map(function(p,i){ return '<button type="button" class="thumb" data-bukti="'+esc(p)+'" data-nama="'+esc(x.nama+' · foto '+(i+1))+'"><span class="thumb-img" data-thumb="'+esc(p)+'"></span><small>Foto '+(i+1)+'</small></button>'; }).join('')+'</div>'
             :'<p class="muted" style="margin-top:12px">'+(x.status==='dihapus'?'Foto sudah dihapus sesuai lama penyimpanan.':r.bolehFoto?'Tidak ada foto.':'Foto hanya bisa dilihat peran yang memverifikasi wajah.')+'</p>'),
         foot:'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>' });

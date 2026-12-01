@@ -903,3 +903,4 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
   .dt-tools input[type=search]{min-width:0;flex-basis:100%}.dt-tgl{flex:1}.dt-tgl input{width:100%}
   .dt-row .pill.ok,.dt-row .pill.warn{display:none}
 }
+.dt-stats .card{margin:0}
