@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=21">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=5">
+<link rel="stylesheet" href="hrd-layout.css?v=6">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -701,17 +701,19 @@
     return { s:'belum', t:'jadwal '+j.jamMulai+'–'+j.jamSelesai };
   }
   // jalur kelompok tiap karyawan dari pohon Sebaran: [kelompok, bagian, (outlet untuk area)]
+  var jsUrutan={};
   function jsJalur(root){
-    var peta={};
+    var peta={}, n=0; jsUrutan={};
+    function catat(p){ var g=p.join(' › '); if(!(g in jsUrutan)) jsUrutan[g]=n++; return p; }
     (root.anak||[]).forEach(function(T){
       var anak=(T.anak||[]).filter(function(c){ return c.items.length; });
-      if(!anak.length || (anak.length===1 && anak[0].items.length===T.items.length && !anak[0].anak)){ T.items.forEach(function(k){ peta[k.id]=[T.judul]; }); return; }
+      if(!anak.length || (anak.length===1 && anak[0].items.length===T.items.length && !anak[0].anak)){ T.items.forEach(function(k){ peta[k.id]=catat([T.judul]); }); return; }
       anak.forEach(function(C){
         var cucu=(C.anak||[]).filter(function(g){ return g.items.length; });
-        if(T.judul==='Outlet & BD' && /^Area/.test(C.judul) && cucu.length) cucu.forEach(function(G){ G.items.forEach(function(k){ peta[k.id]=[T.judul,C.judul,G.judul]; }); });
-        else C.items.forEach(function(k){ if(!peta[k.id]) peta[k.id]=[T.judul,C.judul]; });
+        if(T.judul==='Outlet & BD' && /^Area/.test(C.judul) && cucu.length) cucu.forEach(function(G){ G.items.forEach(function(k){ peta[k.id]=catat([T.judul,C.judul,G.judul]); }); });
+        else C.items.forEach(function(k){ if(!peta[k.id]) peta[k.id]=catat([T.judul,C.judul]); });
       });
-      T.items.forEach(function(k){ if(!peta[k.id]) peta[k.id]=[T.judul]; });
+      T.items.forEach(function(k){ if(!peta[k.id]) peta[k.id]=catat([T.judul]); });
     });
     return peta;
   }
@@ -802,7 +804,7 @@
       // ---- grid 7 hari ----
       document.getElementById('jsGridSub').textContent=L.length+' karyawan'+(state.jsKel?' · '+state.jsKel:'')+' · klik tanggal untuk melihat rinciannya';
       var per={}; L.forEach(function(k){ var p=jalur[k.id]||['Lainnya'], g=p.join(' › '); (per[g]=per[g]||[]).push(k); });
-      var urutG=Object.keys(per).sort(function(a,b){ var ta=a.split(' › ')[0], tb=b.split(' › ')[0], ia=URUT.indexOf(ta), ib=URUT.indexOf(tb); return (ia<0?9:ia)-(ib<0?9:ib) || a.localeCompare(b); });
+      var urutG=Object.keys(per).sort(function(a,b){ var ia=a in jsUrutan?jsUrutan[a]:999, ib=b in jsUrutan?jsUrutan[b]:999; return ia-ib || a.localeCompare(b); });   // urutan sama dengan Sebaran
       var MARK={ hadir:'✓', telat:'⏰', alpha:'✗' };
       var head='<tr><th class="js-nm">Nama</th>'+hari.map(function(d,ix){ var y2=ys[ix]; return '<th class="'+(y2===hariIni?'today ':'')+(y2===state.jsHari?'on':'')+'" data-y="'+y2+'">'+JS_HARI[d.getDay()].slice(0,3)+'<b>'+d.getDate()+'</b></th>'; }).join('')+'</tr>';
       var rows=[];

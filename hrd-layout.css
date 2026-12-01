@@ -150,3 +150,5 @@
   .js-filter select,.js-cari{max-width:none;flex:1}
   .js-tbl th.js-nm,.js-tbl td.js-nm{min-width:140px;max-width:150px}
 }
+.js-sec summary::after{order:1}
+.js-sec summary small{order:2;margin-top:-4px}
