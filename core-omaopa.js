@@ -842,29 +842,46 @@ async function omzetByMonth(monthsBack, outletNames){
   }
   return { rows:results, error:lastError };
 }
+let _staffUserDocsCache=null; // {t, p} — daftar akun user milik staff, biar gak scan ulang koleksi staff tiap ganti filter outlet
+async function _staffUserDocs(){
+  const now=Date.now();
+  if(_staffUserDocsCache && now-_staffUserDocsCache.t<60000) return _staffUserDocsCache.p;
+  const p=(async()=>{
+    try{
+      const staffSnap=await getDocs(collection(db,'staff'));
+      const uSnaps=await Promise.all(staffSnap.docs.map(d=>getDoc(doc(db,'users',d.id)).catch(()=>null)));
+      return uSnaps.filter(s=>s && s.exists()).map(s=>s.data());
+    }catch(e){ return []; }
+  })();
+  _staffUserDocsCache={ t:now, p:p };
+  return p;
+}
 async function memberOutletSummary(outletNames){
   const cutoff=new Date(Date.now()-30*86400000);
   const names=(outletNames||[]).slice(0,30);
   try{
     let total=0, active=0;
     if(!names.length){
-      total=(await getCountFromServer(collection(db,'users'))).data().count;
-      active=(await getCountFromServer(query(collection(db,'users'), where('lastTxnAt','>=',cutoff)))).data().count;
+      const r=await Promise.all([
+        getCountFromServer(collection(db,'users')),
+        getCountFromServer(query(collection(db,'users'), where('lastTxnAt','>=',cutoff)))
+      ]);
+      total=r[0].data().count; active=r[1].data().count;
     } else {
-      total=(await getCountFromServer(query(collection(db,'users'), where('homeOutlet','in',names)))).data().count;
-      active=(await getCountFromServer(query(collection(db,'users'), where('homeOutlet','in',names), where('lastTxnAt','>=',cutoff)))).data().count;
+      const r=await Promise.all([
+        getCountFromServer(query(collection(db,'users'), where('homeOutlet','in',names))),
+        getCountFromServer(query(collection(db,'users'), where('homeOutlet','in',names), where('lastTxnAt','>=',cutoff)))
+      ]);
+      total=r[0].data().count; active=r[1].data().count;
     }
     // kecualiin staff yang kebetulan juga punya akun member, biar konsisten sama hitungan di Ringkasan
     try{
-      const staffSnap=await getDocs(collection(db,'staff'));
-      for(const d of staffSnap.docs){
-        const uSnap=await getDoc(doc(db,'users',d.id));
-        if(!uSnap.exists()) continue;
-        const ud=uSnap.data();
-        if(names.length && names.indexOf(ud.homeOutlet)<0) continue;
+      const staffUsers=await _staffUserDocs();
+      staffUsers.forEach(function(ud){
+        if(names.length && names.indexOf(ud.homeOutlet)<0) return;
         total=Math.max(0,total-1);
         if(ud.lastTxnAt && ud.lastTxnAt.toMillis && ud.lastTxnAt.toMillis()>=cutoff.getTime()) active=Math.max(0,active-1);
-      }
+      });
     }catch(e){}
     return { total:total, active:active, ok:true };
   }catch(e){ return { total:0, active:0, ok:false, error:(e&&e.message)||String(e) }; }
@@ -1909,7 +1926,7 @@ async function listStaff(){
   if(!(await isAdmin())) return [];
   try{ const snap=await getDocs(collection(db,'staff')); const base=[];
     snap.forEach(d=>{ const x=d.data()||{}; base.push({ uid:d.id, outlet:x.outlet||x.name||'', admin:x.admin===true, super:x.super===true, master:x.master===true, hrd:x.hrd===true }); });
-    for(const s of base){ try{ const u=await getDoc(doc(db,'users',s.uid)); if(u.exists()){ const d=u.data(); s.name=d.name||''; s.phone=d.phone||''; } }catch(e){} }
+    await Promise.all(base.map(s=>getDoc(doc(db,'users',s.uid)).then(u=>{ if(u.exists()){ const d=u.data(); s.name=d.name||''; s.phone=d.phone||''; } }).catch(()=>{})));
     base.sort((a,b)=>(a.outlet||'').localeCompare(b.outlet||'')); return base;
   }catch(e){ return []; }
 }
