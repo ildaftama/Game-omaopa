@@ -758,13 +758,16 @@
     if(state.jsKel && !opsi[state.jsKel]) state.jsKel='';
     body.innerHTML=(D.peralihan&&belumWeb?'<div class="alert info js-trans" style="display:block"><b>Absen web masih masa peralihan.</b> '+belumWeb+' dari '+aktif.length+' karyawan belum pernah absen di web. Hari sebelum seseorang mulai absen di web ditandai <i>belum pakai absen web</i>, tidak dihitung alpha.</div>':'')
       +'<div class="card js-filter"><select id="jsKel" aria-label="Kelompok"><option value="">Semua divisi ('+aktif.length+')</option>'+kunciOpsi.map(function(v){ var sub=v.indexOf(' › ')>=0; return '<option value="'+esc(v)+'"'+(v===state.jsKel?' selected':'')+'>'+(sub?'   '+esc(v.split(' › ').slice(1).join(' › ')):esc(v))+' ('+opsi[v]+')</option>'; }).join('')+'</select>'
-      +'<label class="js-cari">'+ico('search')+'<input id="jsQ" type="search" placeholder="Cari nama…" value="'+esc(state.jsCari||'')+'" autocomplete="off"></label>'
+      +'<label class="js-cari">'+ico('search')+'<input id="jsQ" type="search" name="js-cari-nama" placeholder="Cari nama…" value="'+esc(state.jsCari||'')+'" autocomplete="off" readonly data-lpignore="true"></label>'
       +'<div class="js-legend"><span class="s-hadir">✓ hadir</span><span class="s-telat">⏰ telat</span><span class="s-alpha">✗ alpha</span><span class="s-cuti">cuti/izin/sakit</span><span class="s-libur">libur</span></div></div>'
       +'<div class="js-days" id="jsDays"></div><div class="card js-detail" id="jsDetail"></div>'
       +'<div class="card js-grid-card"><div class="card-head"><div><h3>Jadwal 7 hari</h3><p id="jsGridSub"></p></div></div><div class="js-scroll" id="jsGrid"></div></div>';
     var tunda=null;
     document.getElementById('jsKel').onchange=function(){ state.jsKel=this.value; gambar(); };
-    document.getElementById('jsQ').oninput=function(){ var v=this.value; clearTimeout(tunda); tunda=setTimeout(function(){ state.jsCari=v; gambar(); },180); };
+    // isian otomatis browser (mis. nama akun) diabaikan: hanya ketikan pengguna yang dipakai
+    var jsQ=document.getElementById('jsQ'), diketik=false; jsQ.addEventListener('keydown',function(){ diketik=true; }); jsQ.addEventListener('focus',function(){ jsQ.removeAttribute('readonly'); });
+    setTimeout(function(){ if(!diketik && jsQ.value!==(state.jsCari||'')) jsQ.value=state.jsCari||''; },600);
+    jsQ.oninput=function(){ if(!diketik && !jsQ.matches(':focus')){ jsQ.value=state.jsCari||''; return; } var v=this.value; clearTimeout(tunda); tunda=setTimeout(function(){ state.jsCari=v; gambar(); },180); };
 
     function terpilih(){ var v=state.jsKel, q=String(state.jsCari||'').trim().toLowerCase();
       return aktif.filter(function(k){ var p=(jalur[k.id]||['Lainnya']).join(' › ')+' › '; if(v && p.indexOf(v+' › ')!==0) return false; if(q && String(k.namaLengkap||'').toLowerCase().indexOf(q)<0) return false; return true; }); }
