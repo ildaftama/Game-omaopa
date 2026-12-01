@@ -1393,7 +1393,10 @@ window.ForecastDashboard=(()=>{
  function intradayNow(){const sales=window.PcsPanels.data().sales,d=today();
   const xs=[sales?.intraday,window.ForecastLiveIntraday].filter(x=>x?.date===d&&Array.isArray(x.rows)).sort((a,b)=>String(b.asOf).localeCompare(String(a.asOf)));
   const fin=(sales?.days||[]).filter(r=>r.date===d);
-  if(fin.length&&fin.length>=(xs[0]?.rows.length||0))return {date:d,asOf:xs[0]?.asOf||new Date().toISOString(),rows:fin,final:true};
+  // Owner 2026-12-01: angka final baru mulai 21.00 WIB. Baris harian yang tertulis lebih awal (tarikan lama 19.05)
+  // tidak dianggap final -- sebelum 21.00 kartu tetap memakai tarikan sementara terbaru.
+  const hNow=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',hour12:false}).format(new Date()))%24;
+  if(fin.length&&(hNow>=21||!xs[0])&&fin.length>=(xs[0]?.rows.length||0))return {date:d,asOf:xs[0]?.asOf||new Date().toISOString(),rows:fin,final:hNow>=21};
   return xs[0]||null;}
  // Estimasi omzet sampai tutup (owner 2026-12-01): bagian omzet sehari yang biasanya sudah terjual s.d. jam
  // tarikan, dari pola jual per jam tiap outlet (ForecastHourProfile, sama dengan tab Stok & Transfer; rata-rata
