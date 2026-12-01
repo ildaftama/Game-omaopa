@@ -1388,8 +1388,32 @@ window.ForecastDashboard=(()=>{
  // tutup (pcs-sales.json `intraday`). Hanya pantauan -- belum dipakai mesin prediksi, karena
  // laporan ESB per hari (bukan per jam) dan pola "jam X = Y% omzet sehari" baru dipelajari dari
  // catatan tarikan (intradayLog). Omzet = PCS x harga, cara yang sama dengan omzet real dashboard.
- function intradayNow(){const sales=window.PcsPanels.data().sales,d=today();if(sales?.days?.some(r=>r.date===d))return null;
-  const xs=[sales?.intraday,window.ForecastLiveIntraday].filter(x=>x?.date===d&&Array.isArray(x.rows));return xs.sort((a,b)=>String(b.asOf).localeCompare(String(a.asOf)))[0]||null;}
+ // Owner 2026-12-01: kartu hari ini tetap tampil sampai 00.00. Begitu angka final ESB masuk (baris harian
+ // lengkap), kartu memakai angka final itu, bukan hilang.
+ function intradayNow(){const sales=window.PcsPanels.data().sales,d=today();
+  const xs=[sales?.intraday,window.ForecastLiveIntraday].filter(x=>x?.date===d&&Array.isArray(x.rows)).sort((a,b)=>String(b.asOf).localeCompare(String(a.asOf)));
+  const fin=(sales?.days||[]).filter(r=>r.date===d);
+  if(fin.length&&fin.length>=(xs[0]?.rows.length||0))return {date:d,asOf:xs[0]?.asOf||new Date().toISOString(),rows:fin,final:true};
+  return xs[0]||null;}
+ // Estimasi omzet sampai tutup (owner 2026-12-01): bagian omzet sehari yang biasanya sudah terjual s.d. jam
+ // tarikan, dari pola jual per jam tiap outlet (ForecastHourProfile, sama dengan tab Stok & Transfer; rata-rata
+ // produk utama, hari kerja/akhir pekan), dibobot omzet normal outlet. Estimasi = real + sisa prediksi x laju hari
+ // ini (real dibanding yang biasanya sudah laku). Pagi hari laju diredam ke arah prediksi karena datanya masih sedikit.
+ function closeEstimate(it,rows,sum,pred,trend){
+  if(it.final)return {est:sum,share:1,pace:null,final:true};
+  const P=window.ForecastHourProfile,ty=[0,6].includes(new Date(it.date+'T12:00:00Z').getUTCDay())?1:0;
+  const hp=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(it.asOf)).split(':').map(Number),h=hp[0]%24+hp[1]/60;
+  const OPEN=8,CLOSE=20,cum=(p,x)=>{if(x<=OPEN)return 0;if(x>=CLOSE)return 1;let a=0;const i=Math.floor(x-OPEN);for(let k=0;k<i;k++)a+=p[k];return Math.min(1,a+p[i]*(x-OPEN-i));};
+  const ds=dailyOutletProductSeries();let W=0,WS=0;
+  for(const r of rows){const pr=P?.outlets?.[r.id];const curves=[0,1,2,3,4,5,7,8,9,11,12].map(l=>pr?.[l]?.[ty]).filter(p=>Array.isArray(p)&&p.length===CLOSE-OPEN);
+   const curve=curves.length?curves[0].map((_,k)=>curves.reduce((a,p)=>a+p[k],0)/curves.length):null;
+   const ser=ds?.byOutlet?.get(r.id)||[],last=ser.slice(-28),w=last.length?last.reduce((a,x)=>a+(x.gross||0),0)/last.length:1;
+   const sh=curve?cum(curve,h):Math.min(1,Math.max(0,(h-OPEN)/(CLOSE-OPEN)));W+=w;WS+=w*sh;}
+  const share=W>0?WS/W:0;if(!(pred>0)||share<=0)return null;
+  if(share>=.999)return {est:sum,share:1,pace:null};
+  const base=pred*(trend.netRatio||1),pace=sum/(base*share),k=Math.min(1,share/.4),used=Math.max(.5,Math.min(1.5,1+(pace-1)*k));
+  return {est:sum+base*(1-share)*used,share,pace};
+ }
  function intradayCard(trend,outletId){return `<div data-fd-today="${esc(outletId)}" style="display:contents">${intradayInner(trend,outletId)}</div>`;}
  window.addEventListener('forecast-intraday',()=>{if(!lastTrend)return;document.querySelectorAll('[data-fd-today]').forEach(el=>{const t=revenueTrend(el.dataset.fdToday)||lastTrend;el.innerHTML=intradayInner(t,el.dataset.fdToday);});});
  function intradayInner(trend,outletId){
@@ -1397,11 +1421,20 @@ window.ForecastDashboard=(()=>{
   const ids=outletIds(outletId,window.PcsPanels.data().sales),rows=it.rows.filter(r=>ids.includes(r.id));if(!rows.length)return '';
   const sum=liveNet(rows,trend);
   const pred=trend.rows.find(x=>x.date===it.date)?.forecastTotal,jam=new Date(it.asOf).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'});
-  // Owner 2026-12-01: rencana tim ikut tampil -> real vs rencana tim vs prediksi sistem sekaligus.
-  const plan=trend.rows.find(x=>x.date===it.date)?.plan;
-  const rp=v=>v>0?'Rp'+Math.round(v).toLocaleString('id-ID'):'—',pc=t=>t>0?Math.round(sum/t*100).toLocaleString('id-ID')+'%':null;
-  const col=(lab,v,t,cls)=>`<div class="${cls||''}"><span>${lab}</span><strong>${rp(v)}</strong>${t!==undefined?`<em>${pc(v)?`tercapai <b>${pc(v)}</b>`:'belum ada'}</em>`:''}</div>`;
-  return `<div class="fd-today"><div class="fd-today-real"><span>Omzet real hari ini · sementara s.d. ${esc(jam)} WIB</span><strong>Rp${Math.round(sum).toLocaleString('id-ID')}</strong></div>${col('Rencana tim',plan,1,'fd-today-plan')}${col('Prediksi sistem',pred,1,'fd-today-pred')}<small>${rows.length}/${ids.length} outlet terbaca. Outlet umumnya tutup 20.00 — diperbarui tiap jam, angka final masuk mulai 19.00 s.d. 22.00.</small></div>`;
+  // Owner 2026-12-01: real vs estimasi sampai tutup vs rencana tim vs prediksi sistem, kolom sejajar.
+  const plan=trend.rows.find(x=>x.date===it.date)?.plan,E=closeEstimate(it,rows,sum,pred,trend);
+  const rp=v=>v>0?'Rp'+Math.round(v).toLocaleString('id-ID'):'—',pc=(a,t)=>t>0&&a>0?Math.round(a/t*100).toLocaleString('id-ID')+'%':'—';
+  const why=[];
+  if(E&&!E.final&&E.pace!=null&&E.share>=.15){const d=Math.round((E.pace-1)*100);if(Math.abs(d)>=5)why.push(`laju jual s.d. ${esc(jam)} ${d<0?'<b>'+Math.abs(d)+'% lebih lambat</b>':'<b>'+d+'% lebih cepat</b>'} dari pola biasanya`);}
+  if(E&&!E.final&&E.pace!=null&&E.pace<.95){const wr=lastWeatherRows.filter(r=>ids.includes(r.id)&&r.today!=null);if(wr.length){const avg=wr.reduce((a,r)=>a+r.today,0)/wr.length;if(avg>=RAIN_RISK)why.push(`peluang hujan hari ini tinggi (rata-rata ${Math.round(avg)}%)`);}}
+  const col=(cls,lab,tag,v,sub)=>`<div class="fd-tcol ${cls}"><span class="fd-tlab">${lab}${tag?`<i>${tag}</i>`:''}</span><strong>${rp(v)}</strong><em>${sub}</em></div>`;
+  const realLab=it.final?'Omzet real hari ini · <b>final</b>':`Omzet real · sementara s.d. ${esc(jam)} WIB`;
+  return `<div class="fd-today"><div class="fd-tgrid">
+   ${col('real',realLab,'',sum,`tercapai ${pc(sum,pred)} dari prediksi`)}
+   ${col('est',it.final?'Omzet akhir hari ini':'Estimasi sampai tutup','',E?.est,E?(it.final?'angka final ESB':`${pc(E.est,pred)} dari prediksi · ${pc(E.est,plan)} dari rencana`):'pola jam belum tersedia')}
+   ${col('plan','Rencana tim','forecaster',plan,plan>0?`real ${pc(sum,plan)} · estimasi ${pc(E?.est,plan)}`:'rencana belum disimpan')}
+   ${col('pred','Prediksi sistem','mesin',pred,pred>0?`real ${pc(sum,pred)} · estimasi ${pc(E?.est,pred)}`:'—')}
+  </div>${why.length?`<p class="fd-twhy">Kenapa estimasi ${E.est<pred*(trend.netRatio||1)?'lebih rendah':'berbeda'}: ${why.join(' · ')}.</p>`:''}<small>${rows.length}/${ids.length} outlet terbaca. ${it.final?'Angka final ESB · kartu ini tampil sampai 00.00.':'Outlet umumnya tutup 20.00 — diperbarui tiap jam, angka final masuk mulai 19.00 s.d. 22.00. Estimasi memakai pola jual per jam tiap outlet.'}</small></div>`;
  }
  // Omzet sementara hari ini = net sales ESB kalau semua outlet tarikan membawa netSales (sejak
  // 2026-11-25); tarikan lama tanpa netSales: PCS x harga x rasio net/kotor terkini.
