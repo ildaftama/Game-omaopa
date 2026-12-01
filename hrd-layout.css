@@ -70,3 +70,83 @@
 .radius-box{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#f8fafc}
 .radius-box b{display:block;font-size:13.5px}.radius-box small{display:block;color:var(--sub);font-size:12px;max-width:460px}
 .radius-in{display:flex;align-items:center;gap:8px}.radius-in input{width:110px}.radius-in span{color:var(--sub);font-size:13px}
+
+/* v5: Absensi › Jadwal seluruh divisi */
+.abs-seg{margin-right:6px}
+.js-trans{margin:0 0 14px!important;font-size:13px;line-height:1.5}
+.js-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px!important;margin-bottom:14px}
+.js-filter select{height:38px;padding:0 30px 0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:600 13px var(--font);color:var(--ink);max-width:300px}
+.js-cari{display:flex;align-items:center;gap:6px;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--sub-2);flex:1;min-width:180px;max-width:280px}
+.js-cari input{border:0;outline:0;background:none;font:13px var(--font);color:var(--ink);width:100%;padding:0}
+.js-cari .ico{width:16px;height:16px}
+.js-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-left:auto;font-size:11.5px;color:var(--sub)}
+.js-legend span{display:inline-flex;align-items:center;gap:5px}
+.js-legend span::before{content:"";width:9px;height:9px;border-radius:3px;background:#eef1f5;border:1px solid #d8dee7}
+.js-legend .s-hadir::before{background:#e3f5ec;border-color:#a9dcc3}.js-legend .s-telat::before{background:#fdf1d8;border-color:#efcf8a}
+.js-legend .s-alpha::before{background:#fde8e5;border-color:#f1b4a9}.js-legend .s-cuti::before{background:#e3ecf8;border-color:#b5c9e6}
+/* kartu per hari */
+.js-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.js-day{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:11px 12px 10px;border:1px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;font-family:var(--font);text-align:left;min-width:0;transition:border-color .15s,box-shadow .15s}
+.js-day:hover{border-color:#c4d0e0}
+.js-day.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft),0 10px 22px -16px rgba(23,43,77,.5)}
+.js-day .jd-h{font-size:11.5px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--sub-2)}
+.js-day .jd-h b{font-size:13px;color:var(--ink)}
+.js-day.today .jd-h{color:var(--accent)}
+.js-day .jd-n{font-family:var(--font-head);font-size:22px;font-weight:700;color:var(--ink);line-height:1.15}
+.js-day .jd-n small{font-family:var(--font);font-size:11px;font-weight:500;color:var(--sub);margin-left:4px}
+.js-day .jd-m{display:flex;flex-wrap:wrap;gap:3px}
+.js-day .jd-m i{font-style:normal;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:#f1f4f8;color:var(--sub);white-space:nowrap}
+.js-day .jd-m i.m-warn{background:#fdf1d8;color:#93580c}.js-day .jd-m i.m-bad{background:#fde8e5;color:#a8352a}.js-day .jd-m i.m-info{background:#e3ecf8;color:#2f5d92}
+/* rincian tanggal */
+.js-detail{margin-bottom:14px}
+.js-detail h3 .pill{vertical-align:2px;margin-left:6px}
+.js-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 18px 12px}
+.js-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;font-size:12.5px;text-decoration:none;background:#f1f4f8;color:var(--ink-2)}
+.js-chip b{font-family:var(--font-head)}
+.js-chip.c-bad{background:#fde8e5;color:#a8352a}.js-chip.c-warn{background:#fdf1d8;color:#93580c}.js-chip.c-info{background:#e3ecf8;color:#2f5d92}.js-chip.c-ok{background:#e3f5ec;color:#17734b}
+.js-sec{border-top:1px solid var(--line-2);scroll-margin-top:80px}
+.js-sec summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 18px;cursor:pointer;list-style:none;font-size:13.5px}
+.js-sec summary::-webkit-details-marker{display:none}
+.js-sec summary::after{content:"›";margin-left:auto;color:var(--sub-2);font-size:17px;transition:transform .15s}
+.js-sec[open] summary::after{transform:rotate(90deg)}
+.js-sec summary em{font-style:normal;font-size:12px;color:var(--sub);font-weight:600}
+.js-sec summary small{flex-basis:100%;padding-left:18px;font-size:11.5px;color:var(--sub-2)}
+.js-dot{width:10px;height:10px;border-radius:50%;background:#c9d1db}
+.js-dot.c-bad{background:var(--bad)}.js-dot.c-warn{background:#e8a317}.js-dot.c-info{background:#3a6fb0}.js-dot.c-ok{background:var(--ok)}
+.js-sec .list{padding:0 10px 10px}
+.js-ket{font-size:12px;color:var(--sub);text-align:right;max-width:46%}
+.js-ket.c-bad{color:#a8352a;font-weight:600}.js-ket.c-warn{color:#93580c;font-weight:600}.js-ket.c-info{color:#2f5d92;font-weight:600}
+/* grid 7 hari */
+.js-scroll{overflow:auto;max-height:72vh;border-top:1px solid var(--line-2);contain:content}
+.js-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+.js-tbl thead th{position:sticky;top:0;z-index:2;background:#f7f9fc;padding:8px 4px;border-bottom:1px solid var(--line);font-size:10.5px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--sub-2);cursor:pointer;min-width:74px}
+.js-tbl thead th b{display:block;font-size:14px;color:var(--ink);letter-spacing:0}
+.js-tbl thead th.today{color:var(--accent)}
+.js-tbl thead th.on{background:var(--accent-soft)}
+.js-tbl th.js-nm,.js-tbl td.js-nm{position:sticky;left:0;z-index:1;background:#fff;text-align:left;min-width:190px;max-width:220px;border-right:1px solid var(--line-2)}
+.js-tbl thead th.js-nm{z-index:3;background:#f7f9fc;cursor:default;padding-left:14px}
+.js-tbl td{padding:3px;border-bottom:1px solid var(--line-2);text-align:center;vertical-align:middle}
+.js-tbl td.on{background:#f6f9fe}
+.js-tbl td.js-nm button{display:block;width:100%;border:0;background:none;text-align:left;padding:5px 10px;cursor:pointer;font:inherit;color:inherit}
+.js-tbl td.js-nm b{display:block;font-size:12.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.js-tbl td.js-nm small{display:block;font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.js-tbl td.js-nm button:hover b{color:var(--accent)}
+.js-grp td{position:sticky;left:0;background:#eef2f7!important;text-align:left!important;padding:7px 14px!important;font-size:12px;font-weight:700;color:var(--ink-2)}
+.js-grp small{font-weight:500;color:var(--sub-2);margin-left:6px}
+.js-cell{position:relative;display:block;padding:5px 2px;border-radius:8px;line-height:1.25;font-size:11.5px;color:var(--ink-2);background:#f6f8fb;border:1px solid transparent}
+.js-cell i{position:absolute;top:-5px;right:-3px;font-style:normal;font-size:9.5px;font-weight:700;padding:0 4px;border-radius:999px;background:#fff;border:1px solid var(--line);line-height:14px}
+.js-cell.s-hadir{background:#e3f5ec;border-color:#bfe5d1;color:#17734b}
+.js-cell.s-telat{background:#fdf1d8;border-color:#f1d79c;color:#7a4a08}.js-cell.s-telat i{color:#93580c;border-color:#efcf8a}
+.js-cell.s-alpha{background:#fde8e5;border-color:#f3c2b9;color:#a8352a}.js-cell.s-alpha i{color:#a8352a;border-color:#f1b4a9}
+.js-cell.s-cuti,.js-cell.s-izin,.js-cell.s-sakit{background:#e3ecf8;border-color:#c5d6ee;color:#2f5d92}
+.js-cell.s-libur{background:transparent;color:var(--sub-2)}
+.js-cell.s-kosong{background:transparent;color:#c3cbd6}
+.js-cell.s-webBelum{background:#f6f8fb;color:var(--sub);border-style:dashed;border-color:#dde3eb}
+.js-cell.s-belum{background:#fff;border-color:var(--line);color:var(--ink-2)}
+.js-cell.s-lebih{background:#ece6f7;color:#6d4fa3}
+@media (max-width:900px){
+  .js-days{grid-template-columns:repeat(7,minmax(108px,1fr));overflow-x:auto;padding-bottom:4px}
+  .js-legend{margin-left:0;width:100%}
+  .js-filter select,.js-cari{max-width:none;flex:1}
+  .js-tbl th.js-nm,.js-tbl td.js-nm{min-width:140px;max-width:150px}
+}
