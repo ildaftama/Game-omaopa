@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=3">
-<link rel="stylesheet" href="hrd-layout.css?v=32">
+<link rel="stylesheet" href="hrd-layout.css?v=33">
 </head>
 <body class="hrd-page">
 <div class="hris-shell">
@@ -2086,14 +2086,16 @@
     var baris;
     if(tingkat==='orang'){ var mx=Math.max.apply(null,D.map(function(o){ return o.b; }).concat([1]));
       baris=D.slice().sort(function(a,b){ return b.b-a.b; }).map(function(o){ return '<div class="sb-br orang"><span class="sb-bn"><b>'+esc(o.nama)+'</b><small>'+esc(outlet?(o.tempat||''):(o.div||''))+'</small></span><span class="sb-bt"><i style="width:'+(o.b/mx*100)+'%;background:'+warna+'"></i></span><span class="sb-bv"><b>'+rpAngka(o.b)+'</b></span></div>'; }).join('');
-    } else { var G={}; D.forEach(function(o){ var key=o[tingkat]||''; var g=G[key]=G[key]||{ n:0, s:0, v:[] }; g.n++; g.s+=o.b; g.v.push(o.b); });
-      var ks=Object.keys(G).sort(function(a,b){ return G[b].s-G[a].s; }), mx2=Math.max.apply(null, ks.map(function(x){ return G[x].s; }).concat([1]));
-      baris=ks.map(function(x){ var g=G[x]; return '<button type="button" class="sb-br" data-buka="'+esc(x)+'"><span class="sb-bn"><b>'+esc(x||kosong[tingkat])+'</b><small>'+g.n+' orang · rata-rata '+rpJt(g.s/g.n)+' · median '+rpJt(sbMedian(g.v))+'</small></span><span class="sb-bt"><i style="width:'+(g.s/mx2*100)+'%;background:'+warna+'"></i></span><span class="sb-bv"><b>'+rpJt(g.s)+'</b><small>'+Math.round(g.s/D.reduce(function(t,o){ return t+o.b; },0)*100)+'%</small></span><span class="sb-go">›</span></button>'; }).join(''); }
+    } else { var G={}, rata=state.sbUkur==='rata', totD=D.reduce(function(t,o){ return t+o.b; },0); D.forEach(function(o){ var key=o[tingkat]||''; var g=G[key]=G[key]||{ n:0, s:0, v:[] }; g.n++; g.s+=o.b; g.v.push(o.b); });
+      var nilai=function(g){ return rata?g.s/g.n:g.s; }, ks=Object.keys(G).sort(function(a,b){ return nilai(G[b])-nilai(G[a]); }), mx2=Math.max.apply(null, ks.map(function(x){ return nilai(G[x]); }).concat([1]));
+      baris=ks.map(function(x){ var g=G[x]; return '<button type="button" class="sb-br" data-buka="'+esc(x)+'"><span class="sb-bn"><b>'+esc(x||kosong[tingkat])+'</b><small>'+g.n+' orang · '+(rata?'total '+rpJt(g.s):'rata-rata '+rpJt(g.s/g.n))+' · median '+rpJt(sbMedian(g.v))+'</small></span><span class="sb-bt"><i style="width:'+(nilai(g)/mx2*100)+'%;background:'+warna+'"></i></span><span class="sb-bv"><b>'+rpJt(nilai(g))+'</b><small>'+(rata?'rata-rata':Math.round(g.s/totD*100)+'% dari total')+'</small></span><span class="sb-go">›</span></button>'; }).join(''); }
+    var ukur=tingkat==='orang'?'':'<div class="seg sb-ukur" role="group" aria-label="Ukuran batang">'+[['total','Total'],['rata','Rata-rata']].map(function(u){ return '<button type="button" data-uk="'+u[0]+'" class="'+((state.sbUkur||'total')===u[0]?'active':'')+'">'+u[1]+'</button>'; }).join('')+'</div>';
     var jejak=[sbNama(k)].concat(outlet?[f.area,f.tempat]:[('div' in f)?(f.div||kosong.div):'']).filter(Boolean);
     var judul={ area:'Per area', tempat:'Per outlet', div:'Per divisi', orang:'Per orang' }[tingkat];
-    el.innerHTML='<div class="card sb-card"><div class="card-head"><div><h3>Rincian '+esc(sbNama(k))+' · '+judul.toLowerCase()+'</h3><p class="sb-jejak">'+jejak.map(esc).join(' › ')+' · '+D.length+' orang · '+rpJt(D.reduce(function(t,o){ return t+o.b; },0))+'</p></div>'+kontrol+'</div>'
+    el.innerHTML='<div class="card sb-card"><div class="card-head"><div><h3>Rincian '+esc(sbNama(k))+' · '+judul.toLowerCase()+'</h3><p class="sb-jejak">'+jejak.map(esc).join(' › ')+' · '+D.length+' orang · '+rpJt(D.reduce(function(t,o){ return t+o.b; },0))+'</p></div>'+kontrol.replace('<div class="sb-ctl">','<div class="sb-ctl">'+ukur)+'</div>'
       +'<div class="sb-bars">'+(baris||'<p class="hint" style="padding:0 18px 18px">Tidak ada data.</p>')+'</div></div>';
     el.querySelectorAll('[data-fa]').forEach(function(b){ b.onclick=function(){ f.area=b.getAttribute('data-fa'); f.tempat=''; sbRinci(el,A,k); }; });
+    el.querySelectorAll('[data-uk]').forEach(function(b){ b.onclick=function(){ state.sbUkur=b.getAttribute('data-uk'); sbRinci(el,A,k); }; });
     var st=el.querySelector('#sbTempat'); if(st) st.onchange=function(){ f.tempat=st.value; if(st.value){ var o=A.filter(function(x){ return x.tempat===st.value; })[0]; if(o) f.area=o.area; } sbRinci(el,A,k); };
     var sd=el.querySelector('#sbDiv'); if(sd) sd.onchange=function(){ if(sd.selectedIndex===0) delete f.div; else f.div=sd.value; sbRinci(el,A,k); };
     el.querySelectorAll('[data-buka]').forEach(function(b){ b.onclick=function(){ var v=b.getAttribute('data-buka'); if(tingkat==='area') f.area=v; else if(tingkat==='tempat') f.tempat=v; else f.div=v; sbRinci(el,A,k); }; });
