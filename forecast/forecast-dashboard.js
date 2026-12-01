@@ -1401,6 +1401,15 @@ window.ForecastDashboard=(()=>{
  // ini (real dibanding yang biasanya sudah laku). Pagi hari laju diredam ke arah prediksi karena datanya masih sedikit.
  function closeEstimate(it,rows,sum,pred,trend){
   if(it.final)return {est:sum,share:1,pace:null,final:true};
+  // Koreksi owner 2026-12-01 malam ("jam 19 baru 37 jt, masa estimasi 44 jt"): pola per jam saja menganggap
+  // ±14% omzet masih datang di jam terakhir -- pola itu pola PERMINTAAN, padahal sore banyak kue sudah habis.
+  // Sekarang sisa omzet = per outlet x produk: min(perkiraan laku sisa hari, stok yang masih ada) x harga
+  // (stok berjalan tab Stok & Transfer), lalu diskalakan ke Net Sales (rasio net real / nilai terjual stok).
+  try{const C=window.ForecastStock?.compute?.(),ids=new Set(rows.map(r=>r.id));
+   if(C?.ok){let rem=0,want=0,soldG=0,dd=0,d0=0,out=0;
+    for(const o of C.outlets){if(!ids.has(o.id))continue;for(const x of o.items){const pr=x.price||0;soldG+=(x.sold||0)*pr;if(x.rest==null)continue;
+     const can=Math.min(x.rest,Math.max(0,x.left));rem+=can*pr;want+=x.rest*pr;if(x.left<=0)out++;if(x.d0>0){dd+=x.demand*pr;d0+=x.d0*pr;}}}
+    if(soldG>0){const k=Math.max(.7,Math.min(1.3,sum/soldG));return {est:sum+rem*k,share:null,pace:d0>0?dd/d0:null,rem:rem*k,want:want*k,out,stock:true};}}}catch{}
   const P=window.ForecastHourProfile,ty=[0,6].includes(new Date(it.date+'T12:00:00Z').getUTCDay())?1:0;
   const hp=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(it.asOf)).split(':').map(Number),h=hp[0]%24+hp[1]/60;
   const OPEN=8,CLOSE=20,cum=(p,x)=>{if(x<=OPEN)return 0;if(x>=CLOSE)return 1;let a=0;const i=Math.floor(x-OPEN);for(let k=0;k<i;k++)a+=p[k];return Math.min(1,a+p[i]*(x-OPEN-i));};
@@ -1415,7 +1424,7 @@ window.ForecastDashboard=(()=>{
   return {est:sum+base*(1-share)*used,share,pace};
  }
  function intradayCard(trend,outletId){return `<div data-fd-today="${esc(outletId)}" style="display:contents">${intradayInner(trend,outletId)}</div>`;}
- window.addEventListener('forecast-intraday',()=>{if(!lastTrend)return;document.querySelectorAll('[data-fd-today]').forEach(el=>{const t=revenueTrend(el.dataset.fdToday)||lastTrend;el.innerHTML=intradayInner(t,el.dataset.fdToday);});});
+ for(const ev of ['forecast-intraday','forecast-stock-live'])window.addEventListener(ev,()=>{if(!lastTrend)return;document.querySelectorAll('[data-fd-today]').forEach(el=>{const t=revenueTrend(el.dataset.fdToday)||lastTrend;el.innerHTML=intradayInner(t,el.dataset.fdToday);});});
  function intradayInner(trend,outletId){
   const it=intradayNow();if(!it)return '';
   const ids=outletIds(outletId,window.PcsPanels.data().sales),rows=it.rows.filter(r=>ids.includes(r.id));if(!rows.length)return '';
@@ -1425,7 +1434,8 @@ window.ForecastDashboard=(()=>{
   const plan=trend.rows.find(x=>x.date===it.date)?.plan,E=closeEstimate(it,rows,sum,pred,trend);
   const rp=v=>v>0?'Rp'+Math.round(v).toLocaleString('id-ID'):'—',pc=(a,t)=>t>0&&a>0?Math.round(a/t*100).toLocaleString('id-ID')+'%':'—';
   const why=[];
-  if(E&&!E.final&&E.pace!=null&&E.share>=.15){const d=Math.round((E.pace-1)*100);if(Math.abs(d)>=5)why.push(`laju jual s.d. ${esc(jam)} ${d<0?'<b>'+Math.abs(d)+'% lebih lambat</b>':'<b>'+d+'% lebih cepat</b>'} dari pola biasanya`);}
+  if(E?.stock&&E.want-E.rem>=Math.max(300000,E.want*.15))why.push(`sisa stok hanya cukup untuk <b>${moneyBig(E.rem)}</b> dari perkiraan permintaan ${moneyBig(E.want)} sampai tutup${E.out?` (${E.out} outlet×produk sudah habis)`:''}`);
+  if(E&&!E.final&&E.pace!=null&&(E.stock||E.share>=.15)){const d=Math.round((E.pace-1)*100);if(Math.abs(d)>=5)why.push(`laju jual s.d. ${esc(jam)} ${d<0?'<b>'+Math.abs(d)+'% lebih lambat</b>':'<b>'+d+'% lebih cepat</b>'} dari pola biasanya`);}
   if(E&&!E.final&&E.pace!=null&&E.pace<.95){const wr=lastWeatherRows.filter(r=>ids.includes(r.id)&&r.today!=null);if(wr.length){const avg=wr.reduce((a,r)=>a+r.today,0)/wr.length;if(avg>=RAIN_RISK)why.push(`peluang hujan hari ini tinggi (rata-rata ${Math.round(avg)}%)`);}}
   const col=(cls,lab,tag,v,sub)=>`<div class="fd-tcol ${cls}"><span class="fd-tlab">${lab}${tag?`<i>${tag}</i>`:''}</span><strong>${rp(v)}</strong><em>${sub}</em></div>`;
   const realLab=it.final?'Omzet real hari ini · <b>final</b>':`Omzet real · sementara s.d. ${esc(jam)} WIB`;
@@ -1434,7 +1444,7 @@ window.ForecastDashboard=(()=>{
    ${col('est',it.final?'Omzet akhir hari ini':'Estimasi sampai tutup','',E?.est,E?(it.final?'angka final ESB':`${pc(E.est,pred)} dari prediksi · ${pc(E.est,plan)} dari rencana`):'pola jam belum tersedia')}
    ${col('plan','Rencana tim','forecaster',plan,plan>0?`real ${pc(sum,plan)} · estimasi ${pc(E?.est,plan)}`:'rencana belum disimpan')}
    ${col('pred','Prediksi sistem','mesin',pred,pred>0?`real ${pc(sum,pred)} · estimasi ${pc(E?.est,pred)}`:'—')}
-  </div>${why.length?`<p class="fd-twhy">Kenapa estimasi ${E.est<pred?'lebih rendah':'berbeda'}: ${why.join(' · ')}.</p>`:''}<small>${rows.length}/${ids.length} outlet terbaca. ${it.final?'Angka final ESB · kartu ini tampil sampai 00.00.':'Outlet umumnya tutup 20.00 — diperbarui tiap jam, angka final masuk mulai 19.00 s.d. 22.00. Estimasi memakai pola jual per jam tiap outlet.'}</small></div>`;
+  </div>${why.length?`<p class="fd-twhy">Kenapa estimasi ${E.est<pred?'lebih rendah':'berbeda'}: ${why.join(' · ')}.</p>`:''}<small>${rows.length}/${ids.length} outlet terbaca. ${it.final?'Angka final ESB · kartu ini tampil sampai 00.00.':'Outlet umumnya tutup 20.00 — diperbarui tiap jam, angka final masuk mulai 19.00 s.d. 22.00. Estimasi = real + sisa laku sampai tutup, dibatasi stok yang masih ada di tiap outlet.'}</small></div>`;
  }
  // Omzet sementara hari ini = net sales ESB kalau semua outlet tarikan membawa netSales (sejak
  // 2026-11-25); tarikan lama tanpa netSales: PCS x harga x rasio net/kotor terkini.
