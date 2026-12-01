@@ -102,7 +102,7 @@ function paint(){
    <div class="cs-menu-head"><div class="cs-cats" role="tablist">${CATS.map(([k,l])=>`<button type="button" role="tab" data-cat="${k}" aria-selected="${S.cat===k}" class="${S.cat===k?'on':''}"><i style="background:${FAM[k]}"></i>${esc(l)}</button>`).join('')}</div>
     <input id="cs-q" class="cs-search" type="search" placeholder="Cari menu…" value="${esc(S.q)}" aria-label="Cari menu"></div>
    <div id="cs-grid" class="cs-grid"></div>
-   <p class="cs-src">Menu & harga dari ESB${S.catalogAt?` (diperbarui ${new Date(S.catalogAt).toLocaleDateString('id-ID',{day:'numeric',month:'short'})})`:''}. Harga bisa diubah per baris pesanan bila outlet memakai harga berbeda.</p>
+   <p class="cs-src">Menu & harga dari ESB${S.catalogAt?` (diperbarui ${new Date(S.catalogAt).toLocaleDateString('id-ID',{day:'numeric',month:'short'})})`:''}. Klik kue bertopping di daftar pesanan untuk mengubah toppingnya.</p>
   </section>
   <aside class="cs-cart" id="cs-cart" aria-label="Pesanan"></aside>
  </div>
