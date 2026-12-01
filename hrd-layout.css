@@ -610,3 +610,76 @@ details.gj-tanpa[open] .gj-tanpa-buka::after{font-size:16px;transform:rotate(90d
 
 .py-info{display:flex;align-items:flex-start;gap:10px;margin-top:16px;padding:11px 14px;border-radius:14px;background:#fffbf2;border:1px solid #f1d79c;font-size:13px;line-height:1.55;color:#7a4a08}
 .py-info .ico{flex-shrink:0;width:16px;height:16px;margin-top:2px;color:#c98a1b}
+
+/* ---- Payroll 3 grup (Office · Outlet · Pabrik) ---- */
+.py-gk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.py-g{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;text-align:left;cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,box-shadow .15s,background .15s}
+.py-g:hover:not(:disabled){border-color:#c9d6e6;box-shadow:var(--shadow-1)}
+.py-g.on{border-color:var(--accent-2);background:linear-gradient(180deg,#f5f9fd,#fff);box-shadow:0 0 0 3px rgba(47,93,146,.12)}
+.py-g.kosong{opacity:.55;cursor:default}
+.py-g-h{display:flex;align-items:center;gap:9px;min-width:0;width:100%;margin-bottom:8px}
+.py-g-h>span:last-child{min-width:0}
+.py-g-h b{display:block;font-size:13.5px;color:var(--ink)}
+.py-g-h small{display:block;font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.py-g-ic{flex-shrink:0;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#eef3f9;color:#2f5d92}
+.py-g-ic .ico{width:16px;height:16px}
+.py-g-ic.office{background:#eef3fb;color:#2f5d92}.py-g-ic.outlet{background:#fdf3e7;color:#b0621a}.py-g-ic.pabrik{background:#eaf6f1;color:#1f7a57}.py-g-ic.all{background:#eef0f6;color:#3d4a66}
+.py-g strong{font-family:var(--font-head);font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.2}
+.py-g>small{font-size:11.5px;color:var(--sub)}
+.py-sat{margin-left:3px;font-size:10.5px;color:var(--sub-2)}
+.py-gseg .ico{width:14px;height:14px}
+.pg-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.pg-pt{font-size:12px;color:var(--sub)}
+.pg-grup{margin-bottom:14px}
+/* impor */
+.py-imp-g{display:flex;flex-direction:column;gap:8px;margin:10px 0 12px}
+.py-imp-r{display:grid;grid-template-columns:34px minmax(150px,200px) minmax(0,1fr);align-items:center;gap:10px;margin:0;padding:9px 10px;border:1px solid var(--line-2);border-radius:12px;background:#fbfcfe}
+.py-imp-ic{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#eef3f9;color:#2f5d92}
+.py-imp-ic .ico{width:16px;height:16px}
+.py-imp-n b{display:block;font-size:13px;color:var(--ink)}
+.py-imp-n small{display:block;font-size:11px;font-weight:500;color:var(--sub)}
+.py-imp-r input{min-height:0;height:36px;font-size:12.5px}
+.py-imp-ok>div{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}
+.py-imp-ok>div.off{background:#f4f6f9}.py-imp-ok>div.off b{color:var(--sub-2)}
+.py-imp-ok span{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--ink-2)}
+.py-imp-ok span .ico{width:13px;height:13px}
+.py-imp-ok em{max-width:100%;font-style:normal;font-size:10.5px;color:var(--sub-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* slip */
+.sl-ub{font-style:normal;margin-left:4px;padding:1px 6px;border-radius:6px;background:#fff4e0;color:#93580c;font-size:10.5px;font-weight:600;vertical-align:1px}
+.sl-h5{margin:12px 0 6px;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--sub-2)}
+.sl-edit-b>.sl-h5:first-child{margin-top:2px}
+.sl-kor{margin:14px 0 4px;border-top:1px solid var(--line-2);padding-top:10px}
+.sl-kor>summary{cursor:pointer;list-style:none;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.sl-kor>summary::-webkit-details-marker{display:none}
+.sl-kor>summary small{margin-left:6px;font-weight:500;color:var(--sub-2)}
+.sl-kor label.on .rp-in{border-color:#e7b65c;background:#fffaf0}
+.sl-kh small{white-space:normal}
+/* pengaturan */
+.py-at-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.py-at-b{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.py-at-b>span:last-child{min-width:0}
+.py-at-b b{display:block;font-size:13.5px;color:var(--ink)}
+.py-at-b small{display:block;font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.py-at-b.on{border-color:var(--accent-2);background:#f5f9fd;box-shadow:0 0 0 3px rgba(47,93,146,.12)}
+.py-aturan .gj-kalimat{line-height:2.5}
+.py-aturan .gj-kalimat .muted{font-size:12px}
+.pk-f{align-items:flex-end}
+.pk-nilai{min-width:0;font-family:var(--font);font-size:12.5px;line-height:1.35}
+.pk-nilai b{font-family:var(--font-head);font-size:14px;color:var(--ink)}
+.pk-nilai .pk-u{font-size:12px;color:var(--sub)}
+.pk-nilai small{display:block;font-size:11px;color:var(--sub);margin-top:1px}
+.pk-nilai .pk-isi{font-size:12px;color:var(--sub)}
+.pk-f .btn{flex-shrink:0}
+.py-sumber-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.py-sumber-h b{font-size:13.5px;color:var(--ink)}
+.py-sumber-h a{font-size:12.5px;font-weight:600}
+.py-src{display:grid!important;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:10px!important;margin:0 0 8px!important}
+.py-src input{min-height:0;height:36px;font-size:12.5px}
+@media (max-width:900px){.py-gk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){
+  .py-at-g{grid-template-columns:1fr}
+  .py-imp-r{grid-template-columns:32px minmax(0,1fr)}.py-imp-r input{grid-column:1/-1}
+  .py-g strong{font-size:17px}
+  .sl-kh{grid-template-columns:repeat(4,minmax(0,1fr))!important}.sl-kh>div{border-top:1px solid var(--line-2)}
+  .py-src{grid-template-columns:1fr}
+}
