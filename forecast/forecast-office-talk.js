@@ -87,11 +87,14 @@ function dataLines(id,f){
   ...on(f.areaW,`Area ${f.areaW?.name} waste-nya paling tinggi. Saya minta laporannya.`),
  ];
  if(id==='guest')return [
-  ...on(f.laris[0],`Katanya ${f.laris[0]} lagi laris ya? Pantas sering habis.`),
-  ...on(f.weatherKnown&&f.weather==='hujan','Di luar lagi hujan, untung sudah di dalam.'),
-  ...on(f.weatherKnown&&f.weather==='cerah','Cuaca cerah, enak buat jalan-jalan.'),
-  ...on(f.h>=11&&f.h<14,'Jam makan siang, kantinnya di mana ya?'),
-  'Kantornya lucu juga ya.','Santai banget suasananya di sini.','Saya cuma mampir sebentar kok.','Timnya kelihatan solid.',
+  // Owner 2026-12-01: gaya slengean.
+  ...on(f.laris[0],`Wih, ${f.laris[0]} lagi laku keras ya? Pantesan ludes mulu, bro.`),
+  ...on(f.weatherKnown&&f.weather==='hujan','Buset, di luar ujan deres. Untung udah ngadem di sini.'),
+  ...on(f.weatherKnown&&f.weather==='cerah','Cerah nih, enaknya nongkrong sambil ngemil.'),
+  ...on(f.h>=11&&f.h<14,'Gaes, udah jam makan siang. Kantinnya di mana sih?'),
+  ...on(f.h<10,'Pagi, gaes! Udah pada ngopi belom?'),
+  ...on(f.h>=18,'Udah sore nih, gaes. Jangan lembur mulu ya.'),
+  'Yoo wassap, gaes!','Santuy aja, gue cuma numpang lewat.','Kantornya kece, vibes-nya dapet banget.','Tim lo solid parah, salut gue.','Bro, password wifi-nya apa? Canda, canda.','Mampir bentar doang kok, sumpah.','Halo halo, absen dulu dong.',
  ];
  // Tamu per bagian (owner 2026-11-27): obrolan ringan, kadang soal kerjaan bagiannya.
  if(id==='area')return [
@@ -158,7 +161,8 @@ const TIPS={
  pawang:['Cek cuaca sebelum finalin kiriman, jangan feeling doang.','Hujan sore beda dampaknya sama hujan pagi.','Bawa payung, aku nggak tanggung jawab kalau basah.','Peluang hujan itu peluang, bukan janji.','Jangan salahkan awan kalau omzet turun. Cek dulu datanya.','Minum air putih, badan juga butuh hujan lokal.'],
  pred:['Jangan lihat satu hari saja, lihat polanya.','Bandingkan dengan hari yang sama minggu lalu.','Rata-rata bisa menipu, median lebih jujur.','Satu outlier jangan langsung jadi kesimpulan.','Kalau ragu, cek 4 minggu terakhir dulu.','Prediksi itu alat bantu. Keputusan tetap di kamu.','Tanggal merah dan gajian bisa mengubah pola, dicek ya.'],
  watch:['Waste kecil tiap hari kalau dikumpulin jadi besar.','Cek outlet yang sisanya berulang, bukan yang sekali saja.','Kirim lebih bukan solusi kalau outletnya memang sepi.','Jangan cuma kejar waste rendah, lost juga kerugian.','Produk tidak laku jangan ditambah karena kasihan.','Stok akhir nol belum tentu bagus, cek jam habisnya.'],
- guest:['Jangan lupa istirahat ya, kerja terus nanti capek.','Minum air putih juga, jangan kopi terus.'],
+ guest:['Bro, istirahat dulu lah, jangan ngoyo.','Minum air putih, jangan ngopi mulu, ntar deg-degan.','Santai aja, kerja keras boleh, tipes jangan.'],
+ tamu:['Jangan lupa istirahat ya, kerja terus nanti capek.','Minum air putih juga, jangan kopi terus.'],
  area:['Kalau stok mau habis, kabari lebih awal ya, biar sempat transfer.','Cek outlet yang sepi juga, bukan cuma yang ramai.'],
  gmk:['Kalau mau naikin stok buat promo, bilang dulu ke saya ya.','Kue yang rapi di etalase itu promosi gratis.'],
  ghr:['Istirahat itu hak, jangan dilewatin.','Kalau capek, bilang. Jangan dipendam.'],
@@ -195,7 +199,8 @@ const FUN={
  pawang:['Awan ini sudah kuanggap peliharaan.','Aku bisa ramal cuaca, tapi nggak bisa ramal jodoh.','Tadi aku geser awan dikit, jangan bilang-bilang.','Kalau aku bersin, Semarang gerimis.','Hari ini mood-ku berawan sebagian.'],
  pred:['Peluang saya ngopi lagi: 94 persen.','Secara statistik, kamu butuh istirahat.','Rambut ungu ini tidak memengaruhi akurasi.','Saya tidak menebak. Saya menghitung, lalu berharap.','Korelasi saya dengan kopi sangat kuat.'],
  watch:['Saya melihat semuanya. Termasuk snack kedua kamu.','Remah di meja itu juga waste.','Saya tidak galak, standar saya saja tinggi.','Donat itu dihabiskan ya. Nol waste.','Jangan tatap saya begitu, tatap datanya.'],
- guest:['Kacamata ini bukan gaya, silau aja.','Saya tamu, tapi berasa kayak di rumah.'],
+ guest:['Kacamata item ini bukan gaya, emang silau aja. Oke, dikit gaya.','Status gue tamu, tapi rasa penghuni tetap.','Mau difoto? Pose andalan nih.','Gue ke sini cuma mau nyicip kue, ketahuan ya?'],
+ tamu:['Kacamata ini bukan gaya, silau aja.','Saya tamu, tapi berasa kayak di rumah.'],
  area:['Kilometer motor saya lebih banyak dari langkah kaki.','Saya hafal semua lampu merah di area saya.'],
  gmk:['Caption sudah, fotonya belum. Klasik.','Kalau kuenya cantik, feed-nya aman.'],
  ghr:['Saya hafal ulang tahun semua orang, kecuali punya saya sendiri.','Kalau ada yang bilang nggak capek, itu bohong.'],
@@ -234,7 +239,7 @@ function reply(id,f,ctx,memo){
  if(ctx.state&&r()<.55)return take(STATE[ctx.state],'state');
  const data=dataLines(role,f),warn=data.filter(t=>/hati-hati|waste|lost|tidak laku|kurang laku|keberatan|habis|cek/i.test(t)),plain=data.filter(t=>!warn.includes(t));
  const task=ctx.task&&!/Kembali|Bersiap|diarahkan/i.test(ctx.task)?[`Lagi ${low(ctx.task)} nih.`,`Bentar ya, aku lagi ${low(ctx.task)}.`,`Progres: masih ${low(ctx.task)}.`]:[];
- const bag=[[plain,'data',.34],[warn,'warn',role==='watch'?.42:.22],[TIPS[role]||TIPS.guest,'tip',.14],[CARE,'care',.1],[timeLines(f),'time',.12],[FUN[role]||FUN.guest,'fun',.12],[task,'state',.06]].filter(x=>x[0]&&x[0].length);
+ const bag=[[plain,'data',.34],[warn,'warn',role==='watch'?.42:.22],[TIPS[role]||TIPS.tamu,'tip',.14],[CARE,'care',.1],[timeLines(f),'time',.12],[FUN[role]||FUN.tamu,'fun',.12],[task,'state',.06]].filter(x=>x[0]&&x[0].length);
  let w=bag.reduce((s,x)=>s+x[2],0)*r();for(const x of bag){w-=x[2];if(w<=0){const res=take(x[0],x[1]);if((x[1]==='tip'||x[1]==='care')&&f.who&&r()<.3)res.text=call(f)+res.text[0].toLowerCase()+res.text.slice(1);return res;}}
  return take(CARE,'care');
 }
@@ -283,8 +288,8 @@ const SCENES=[
  S(['spv','f'],()=>true,(f,P)=>[['spv','Rincian kirim besok kapan siap?'],['f',f.plan===28?'Sudah, tinggal dicetak.':'Sebentar lagi, masih saya cek.'],['spv',P('Oke, driver saya kabari.','Siap, saya tunggu.')]]),
  S(['mgr','spv'],()=>true,(f,P)=>[['mgr','Pengiriman pagi tadi lancar?'],['spv',P('Lancar, semua tepat waktu.','Ada satu yang telat sedikit, sudah saya catat.')],['mgr','Bagus. Pertahankan.']]),
  S(['mgr','pred'],f=>f.trend,(f)=>[['mgr','Tren omzet minggu ini?'],['pred',f.trend.dir==='naik'?`Naik ${f.trend.pct}%.`:f.trend.dir==='turun'?`Turun ${f.trend.pct}%.`:'Stabil.'],['mgr','Saran kamu?'],['pred',f.trend.dir==='turun'?'Tahan kiriman dulu.':'Jaga stok outlet yang sering habis.'],['mgr','Oke, jalankan.']]),
- S(['guest','f'],()=>true,(f,P)=>[['guest',P('Halo, lagi sibuk ya?','Permisi, numpang duduk ya.')],['f',P('Iya nih, lagi susun rencana besok.','Silakan, santai aja.')],['guest','Semangat ya, kuenya selalu enak.'],['f','Makasih!']]),
- S(['guest','esb'],()=>true,(f,P)=>[['esb','Ada yang bisa dibantu?'],['guest','Cuma lihat-lihat kok.'],['esb',P('Silakan, jangan sentuh kabelnya ya.','Oke, kopi ada di pantry.')],['guest','Siap, aman.']]),
+ S(['guest','f'],()=>true,(f,P)=>[['guest',P('Yoo wassap! Sibuk amat, bro?','Misi gaes, numpang ngadem ya.')],['f',P('Iya nih, lagi susun rencana besok.','Silakan, santai aja.')],['guest','Gaskeun! Kuenya tetep juara pokoknya.'],['f','Hehe, makasih!']]),
+ S(['guest','esb'],()=>true,(f,P)=>[['esb','Ada yang bisa dibantu?'],['guest','Santuy, cuma cuci mata doang.'],['esb',P('Silakan, jangan sentuh kabelnya ya.','Oke, kopi ada di pantry.')],['guest',P('Siap bos, aman terkendali.','Wih, mantul. Gas ke pantry.')]]),
  // ===== Tamu (owner 2026-11-27): ringan, natural, kadang soal kerjaan =====
  S(['G','H'],()=>true,(f,P,R)=>[['G','Eh, kamu dari tim mana?'],['H',`Aku dari ${R.dept('H')}. Kamu?`],['G',`${R.dept('G')}. Sering ke sini juga?`],['H',P('Lumayan, kalau ada urusan.','Baru-baru ini aja, betah ternyata.')],['G','Sama, kopinya bikin betah.']]),
  S(['G','H'],()=>true,(f,P)=>[['G','Kopinya enak ya di sini.'],['H',P('Iya, tapi jangan bilang Pemantau Produk.','Enak, apalagi gratis.')],['G','Kenapa?'],['H','Nanti ampasnya dicatat jadi waste.'],['G','Hahaha, serius banget kantor ini.']]),
