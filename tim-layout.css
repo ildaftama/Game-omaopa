@@ -596,3 +596,5 @@ td.jt-pm.pm-bad{background:#fdf1ef!important}
 .sg-periode button small{font-size:11.5px;color:var(--sub,#637187)}
 .sg-periode button.on{background:var(--navy,#172b42);border-color:var(--navy,#172b42);color:#fff}
 .sg-periode button.on small{color:#c8d4e3}
+/* header tidak menempel lagi → menu samping menempel merapat ke atas */
+body.tim-lebar #mainArea>.hris-tabs{top:16px}

@@ -960,3 +960,7 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .sgf-atur .sgf-aksi .spacer{display:none}
 .sgf-atur .sgf-aksi #sgfSimpan{flex-basis:100%;justify-content:center;margin-top:2px}
 .sgf-atur .sgf-aksi #sgfCetak{margin-left:auto}
+/* header tidak menempel lagi → menu samping & panel menempel merapat ke atas */
+@media(min-width:1100px){ .hrd-app>.hris-tabs{top:16px} }
+.sgf-atur{top:16px}
+.js-sec{scroll-margin-top:16px}

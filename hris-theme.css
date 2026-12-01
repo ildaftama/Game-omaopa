@@ -629,3 +629,6 @@ body{background:radial-gradient(1100px 420px at 0% -8%,var(--accent-soft),transp
   .hris-topbar #logoutBtn{padding:7px 10px}
   .page-head h1{font-size:25px}
 }
+/* header ikut tergulir (owner 1 Des 2026): tidak menempel di atas, jadi tidak menutupi tulisan saat halaman digulir.
+   Sengaja tanpa efek blur — efek kaca membuat layar patah-patah di laptop/HP biasa. */
+.hris-topbar{position:relative;top:auto}
