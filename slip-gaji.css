@@ -55,7 +55,7 @@
   .sg-net{margin:12px 14px 0}.sg-net b{font-size:24px}.sg-net p{text-align:left}
   .sg-cat{margin:12px 14px 0}.sg-foot{padding:12px 14px 16px}
   .sg-kol table{table-layout:fixed;font-size:12.5px}
-  .sg-kol td{padding:6px 8px;overflow-wrap:anywhere}
+  .sg-kol td{padding:6px 8px;overflow-wrap:break-word;hyphens:auto}
   .sg-no{width:22px}
   .sg-rp{width:96px;padding-left:4px!important}
   .sg-id>div{padding:9px 11px}
