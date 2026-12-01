@@ -2420,33 +2420,34 @@ exports.retensiJalankan = onCall(async (req) => {
 exports.dataRingkasan = onCall(async (req) => {
   const p = await peranPengguna(req); if (!p.izin.lihatAbsensi && !p.izin.verifikasiWajah) throw new HttpsError('permission-denied', 'Peranmu tidak bisa membuka menu Data.');
   const hitung = async (q) => { try { return (await q.count().get()).data().count; } catch (e) { return null; } };
-  const [absen, wj] = await Promise.all([hitung(db.collection('attendance')), db.collection('karyawanWajah').select('status').get()]);
-  const st = {}; wj.forEach((d) => { const s = d.get('status') || 'menunggu'; st[s] = (st[s] || 0) + 1; });
+  const STAT = ['disetujui', 'menunggu', 'ditolak', 'dihapus'];   // hitungan agregat: beberapa baca saja, bukan semua dokumen
+  const [absen, ...nw] = await Promise.all([hitung(db.collection('attendance'))].concat(STAT.map((x) => hitung(db.collection('karyawanWajah').where('status', '==', x)))));
+  const st = {}; STAT.forEach((x, i) => { if (nw[i]) st[x] = nw[i]; });
   const tertua = await db.collection('attendance').orderBy('createdAt').limit(1).get();
   return { absen, wajah: st, absenSejak: tertua.empty || !tertua.docs[0].get('createdAt') ? 0 : tertua.docs[0].get('createdAt').toMillis() };
 });
 // database verifikasi wajah: semua karyawan yang pernah mendaftar wajah
 exports.dataWajah = onCall(async (req) => {
+  // hemat baca (owner 1 Des 2026): hanya dokumen wajah milik karyawan di folder divisi yang dibuka
   const p = await peranPengguna(req); if (!p.izin.verifikasiWajah && !p.izin.lihatKaryawan) throw new HttpsError('permission-denied', 'Peranmu tidak bisa melihat data wajah.');
-  const [wj, ks] = await Promise.all([db.collection('karyawanWajah').select('status', 'namaLengkap', 'outlet', 'konsistensi', 'dibuatPada', 'diputuskanOleh', 'diputuskanPada', 'catatanHRD', 'fotoPaths', 'dihapusPada', 'statusSebelum').get(),
-    db.collection('karyawan').select('namaLengkap', 'outlet', 'active').get()]);
-  const nama = {}, aktif = {}; ks.forEach((d) => { nama[d.id] = d.get('namaLengkap') || ''; aktif[d.id] = d.get('active') !== false; });
-  const ms = (t) => (t && t.toMillis ? t.toMillis() : 0);
-  return { bolehFoto: !!p.izin.verifikasiWajah, items: wj.docs.map((d) => { const v = d.data(); return { uid: d.id, nama: nama[d.id] || v.namaLengkap || '(tanpa nama)', outlet: v.outlet || '', aktif: aktif[d.id] !== false,
-    status: v.status || 'menunggu', statusSebelum: v.statusSebelum || '', konsistensi: v.konsistensi || 0, dibuat: ms(v.dibuatPada), diputuskan: ms(v.diputuskanPada), oleh: nama[v.diputuskanOleh] || (v.diputuskanOleh ? 'HRD' : ''),
-    catatan: v.catatanHRD || '', fotoPaths: p.izin.verifikasiWajah ? (v.fotoPaths || []) : [], dihapus: ms(v.dihapusPada) }; }) };
+  const uids = [...new Set(((req.data || {}).uids || []).map(String).filter((x) => /^[\w-]{3,80}$/.test(x)))].slice(0, 400);
+  if (!uids.length) return { bolehFoto: !!p.izin.verifikasiWajah, items: [] };
+  const docs = await db.getAll(...uids.map((u) => db.doc('karyawanWajah/' + u)));
+  const ms = (t) => (t && t.toMillis ? t.toMillis() : 0), pemutus = {};
+  docs.forEach((d) => { if (d.exists && d.get('diputuskanOleh')) pemutus[d.get('diputuskanOleh')] = ''; });
+  const pu = Object.keys(pemutus); if (pu.length) (await db.getAll(...pu.map((u) => db.doc('karyawan/' + u)))).forEach((d) => { pemutus[d.id] = d.exists ? (d.get('namaLengkap') || '') : ''; });
+  return { bolehFoto: !!p.izin.verifikasiWajah, items: docs.filter((d) => d.exists).map((d) => { const v = d.data();
+    return { uid: d.id, status: v.status || 'menunggu', konsistensi: v.konsistensi || 0, dibuat: ms(v.dibuatPada), diputuskan: ms(v.diputuskanPada), oleh: pemutus[v.diputuskanOleh] || (v.diputuskanOleh ? 'HRD' : ''),
+      catatan: v.catatanHRD || '', fotoPaths: p.izin.verifikasiWajah ? (v.fotoPaths || []) : [], dihapus: ms(v.dihapusPada) }; }) };
 });
-// database absen: semua catatan absen dalam rentang (maks. 62 hari)
+// database absen: SATU hari (owner 1 Des 2026: per divisi per hari, hemat baca). Nama karyawan diambil dari data yang sudah ada di halaman HRD.
 exports.dataAbsen = onCall(async (req) => {
   const p = await peranPengguna(req); if (!p.izin.lihatAbsensi) throw new HttpsError('permission-denied', 'Peranmu tidak bisa melihat data absen.');
-  const d = req.data || {}; if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dari || '') || !/^\d{4}-\d{2}-\d{2}$/.test(d.sampai || '') || d.dari > d.sampai) throw new HttpsError('invalid-argument', 'Isi rentang tanggal yang benar.');
-  const mulai = new Date(d.dari + 'T00:00:00+07:00'), akhir = new Date(d.sampai + 'T23:59:59.999+07:00');
-  if (akhir - mulai > 62 * 864e5) throw new HttpsError('invalid-argument', 'Rentang maksimal 2 bulan.');
-  const [snap, ks] = await Promise.all([db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<=', akhir).orderBy('createdAt', 'desc').limit(5000).get(),
-    db.collection('karyawan').select('namaLengkap').get()]);
-  const nama = {}; ks.forEach((x) => { nama[x.id] = x.get('namaLengkap') || ''; });
-  return { items: snap.docs.filter((x) => !d.uid || x.get('karyawanUid') === d.uid).map((x) => { const v = x.data(), w = v.wajah || {};
-    return { id: x.id, uid: v.karyawanUid, nama: nama[v.karyawanUid] || '(tanpa nama)', type: v.type, mode: v.mode || '', outlet: v.outlet || '', jarak: v.jarak == null ? null : v.jarak,
-      wajah: w.status || (v.faceCheckFailed ? 'gagal' : ''), skor: typeof w.skor === 'number' ? Math.round(w.skor * 100) / 100 : null, kedip: !!v.kedip, photoPath: v.photoPath || '', fotoDihapus: !!v.fotoDihapus,
-      ts: v.createdAt ? v.createdAt.toMillis() : 0 }; }) };
+  const d = req.data || {}; if (!/^\d{4}-\d{2}-\d{2}$/.test(d.tanggal || '')) throw new HttpsError('invalid-argument', 'Pilih tanggal.');
+  const mulai = new Date(d.tanggal + 'T00:00:00+07:00'), akhir = new Date(d.tanggal + 'T23:59:59.999+07:00');
+  const snap = await db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<=', akhir).get();
+  return { tanggal: d.tanggal, items: snap.docs.map((x) => { const v = x.data(), w = v.wajah || {};
+    return { id: x.id, uid: v.karyawanUid, type: v.type, mode: v.mode || '', outlet: v.outlet || '', jarak: v.jarak == null ? null : v.jarak,
+      wajah: w.status || (v.faceCheckFailed ? 'gagal' : ''), skor: typeof w.skor === 'number' ? Math.round(w.skor * 100) / 100 : null, photoPath: v.photoPath || '', fotoDihapus: !!v.fotoDihapus,
+      ts: v.createdAt ? v.createdAt.toMillis() : 0 }; }).sort((a, b) => a.ts - b.ts) };
 });

@@ -904,3 +904,6 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
   .dt-row .pill.ok,.dt-row .pill.warn{display:none}
 }
 .dt-stats .card{margin:0}
+.dt-cari{width:100%;margin:0 0 12px}
+.dt-hari .dt-ft+.dt-ft{margin-left:-6px}
+@media(max-width:640px){.dt-hari .pill{display:none}}
