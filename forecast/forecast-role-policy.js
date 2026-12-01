@@ -21,7 +21,10 @@
   accountAdmin:r=>!!r&&r.master===true,
   // Boleh mengubah rencana setelah hari H (tercatat di log) dan melihat log perubahan.
   lateEditor:r=>!!r&&(r.master===true||r.factory===true||r.spv===true),
-  logViewer:r=>!!r&&(r.master===true||r.factory===true),
+  logViewer:r=>!!r&&(r.master===true||r.factory===true||r.audit===true),
+  // Owner 2026-12-01: akun Tamu umum (karakter kacamata hitam, tanpa karakter bagian) = pelihat penuh: semua tab
+  // termasuk Performa Forecaster, Data pendukung dan Log perubahan, tanpa bisa mengubah apa pun.
+  auditView:r=>!!r&&(r.master===true||r.factory===true||r.spv===true||r.audit===true),
   fromUser:d=>{
    if(!d||d.status!=='active')return null;
    const base={name:String(d.name||d.id||'').slice(0,60),fu:d.role,loginId:String(d.id||''),char:d.char||''};
@@ -31,7 +34,7 @@
    if(d.role==='forecaster')return {...base,forecaster:true,noSettings:true};
    if(d.role==='analyst')return {...base,analyst:true,noSettings:true};
    if(d.role==='esbadmin')return {...base,esbadmin:true,noSettings:true};
-   if(d.role==='guest')return {...base,guest:true,noSettings:true};
+   if(d.role==='guest')return {...base,guest:true,noSettings:true,...(!d.char||d.char==='guest'?{audit:true}:{})};
    return null;
   },
   ROLE_LABEL,

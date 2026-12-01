@@ -371,7 +371,9 @@ match /forecastPresence/{uid} {
 }
 // Log perubahan rencana setelah hari H & pengaturan. Dibaca Master & Factory Manager, 90 hari.
 match /forecastChangeLog/{id} {
-  allow read: if forecastMasterUser() || forecastUserIn(['factory']);
+  // Owner 2026-12-01: Tamu umum (char kosong) = pelihat penuh, ikut membaca log.
+  allow read: if forecastMasterUser() || forecastUserIn(['factory'])
+    || (forecastUserIn(['guest']) && get(/databases/$(database)/documents/forecastUsers/$(request.auth.uid)).data.get('char','') in ['','guest']);
   allow create: if request.auth != null
     && request.resource.data.keys().hasOnly(['type','key','date','outlet','revision','summary','changes','by','byName','role','at','expireAt'])
     && request.resource.data.by == request.auth.uid
