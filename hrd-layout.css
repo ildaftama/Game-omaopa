@@ -362,3 +362,6 @@
 }
 .gj-kalimat .gj-num{display:inline-block;min-height:0;width:52px;height:32px;padding:0 6px}
 .gj-kalimat{flex:0 1 auto}
+.gj-step+.gj-step::after{display:none}
+/* ruang bawah agar tombol chat melayang tidak menutupi tombol terakhir */
+.hrd-page #mainArea{padding-bottom:96px}
