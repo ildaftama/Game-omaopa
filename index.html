@@ -164,7 +164,7 @@
   <style>
     #nyThemeWrap{display:none;margin:13px 0 4px}
     #nyThemeWrap.on{display:block}
-    .ny-hero{position:relative;border-radius:22px;overflow:hidden;aspect-ratio:1100/1190;box-shadow:0 4px 0 rgba(80,55,30,.18);background:#1A1030;cursor:pointer}
+    .ny-hero{position:relative;border-radius:22px;overflow:hidden;aspect-ratio:1100/1190;box-shadow:0 4px 0 rgba(80,55,30,.18);background:#1A1030}
     .ny-hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}
     .ny-hero-fade{position:absolute;left:0;right:0;bottom:0;height:12%;background:linear-gradient(180deg,rgba(255,246,230,0) 0%,#FFF6E6 96%)}
     .ny-spark{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.95),rgba(255,214,74,.4) 45%,transparent 72%);animation:nySparkPulse 2.6s ease-in-out infinite}
@@ -173,30 +173,10 @@
     .ny-rb{position:absolute;top:-24px;border-radius:2px;animation:nyRibbonFall linear infinite}
     @keyframes nyRibbonFall{0%{transform:translateY(-24px) translateX(0) rotate(0deg)}50%{transform:translateY(240px) translateX(14px) rotate(180deg)}100%{transform:translateY(520px) translateX(-6px) rotate(360deg)}}
     .ny-topbtn{position:absolute;top:3%;z-index:3;width:11%;aspect-ratio:1;border-radius:50%;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer}
-    .ny-musicbtn{left:3.5%;background:rgba(0,0,0,.3);color:#fff}
-    .ny-musicbtn svg{width:46%;height:46%}
-    .ny-musicbtn .ny-mbar{position:absolute;inset:30%;border-top:1.6px solid #fff;transform:rotate(45deg);border-radius:2px;display:none}
-    .ny-musicbtn.off .ny-mbar{display:block}
     .ny-promobtn{right:3.5%;background:#E2425A;box-shadow:0 3px 0 #B22E44}
     .ny-promobtn svg{width:50%;height:50%}
     .ny-ping{position:absolute;right:2.8%;top:2.3%;width:3%;aspect-ratio:1;background:#FFC21A;border-radius:50%;border:2px solid #fff;z-index:4;animation:nyPing 1.4s ease-in-out infinite}
     @keyframes nyPing{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
-    .ny-spot{position:absolute;cursor:pointer}
-    .ny-spot.locked{cursor:not-allowed}
-    .ny-spot.locked::after{content:"🔒";position:absolute;right:-4px;top:-4px;font-size:11px;background:#2A1C55;border-radius:50%;width:17px;height:17px;display:flex;align-items:center;justify-content:center}
-    .ny-spot.opened{pointer-events:none}
-    .ny-spot.opened::after{content:"✓";position:absolute;right:-3px;top:-3px;font-size:11px;font-weight:900;color:#fff;background:#2E9E5B;border-radius:50%;width:17px;height:17px;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
-    #nyRevealBk{position:fixed;inset:0;background:rgba(40,25,10,.55);display:none;align-items:center;justify-content:center;z-index:99999;padding:20px}
-    #nyRevealBk.show{display:flex}
-    .ny-reveal-card{background:#fff;border-radius:24px;padding:26px 22px 22px;max-width:300px;width:100%;text-align:center;transform:translate(var(--fx,0),var(--fy,0)) scale(.15);opacity:0;transition:transform .45s cubic-bezier(.2,.9,.3,1.3),opacity .25s}
-    #nyRevealBk.show .ny-reveal-card{transform:translate(0,0) scale(1);opacity:1}
-    .ny-reveal-box{font-size:52px;display:inline-block;transition:transform .35s ease-out .2s}
-    #nyRevealBk.show .ny-reveal-box{animation:nyBoxOpen .5s ease-out .35s}
-    @keyframes nyBoxOpen{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.35) rotate(-10deg)}60%{transform:scale(.9) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
-    .ny-reveal-title{font-family:Fredoka;font-weight:600;color:#5A3017;margin:10px 0 2px;font-size:1rem}
-    .ny-reveal-reward{font-family:Fredoka;font-weight:700;color:#C98A1B;font-size:1.4rem;opacity:0;transform:scale(.6);transition:all .3s .55s}
-    #nyRevealBk.show .ny-reveal-reward{opacity:1;transform:scale(1)}
-    .ny-reveal-close{margin-top:16px;background:#FFE9C2;border:none;border-radius:11px;padding:9px 20px;font-family:Fredoka;font-weight:600;color:#7A5A12;cursor:pointer}
 
     /* badge "Poin kamu" diselaraskan ke tema tahun baru: kuning-emas brand, bukan coklat */
     .hero.ny-themed{background:linear-gradient(150deg,#FFD64A,#FFC21A 55%,#FFB200)!important;
@@ -225,22 +205,8 @@
       <img class="ny-hero-bg" src="tema-tahun-baru/hero-tahun-baru.webp" alt="Oma dan Opa merayakan Tahun Baru">
       <div class="ny-ribbons" id="nyRibbons"></div>
       <div class="ny-hero-fade"></div>
-      <button class="ny-topbtn ny-musicbtn" id="nyMusicBtn" aria-label="Musik tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span class="ny-mbar"></span></button>
       <button class="ny-topbtn ny-promobtn" id="nyPromoBtn" aria-label="Lihat promo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="11" rx="1"/><path d="M12 9v11M3 9h18M7 9a2.5 2.5 0 0 1 0-5c2 0 4 2 5 5m5-0a2.5 2.5 0 0 0 0-5c-2 0-4 2-5 5"/></svg></button>
       <div class="ny-ping"></div>
-      <div class="ny-spot" data-spot="spotE" style="left:10%;top:80%;width:18%;aspect-ratio:1"></div>
-      <div class="ny-spot" data-spot="spotB" style="left:34%;top:73%;width:22%;aspect-ratio:1"></div>
-      <div class="ny-spot" data-spot="spotC" style="left:62%;top:76%;width:18%;aspect-ratio:1"></div>
-      <div class="ny-spot" data-spot="spotD" style="left:82%;top:73%;width:16%;aspect-ratio:1"></div>
-      <div class="ny-spot" data-spot="spotA" style="left:0%;top:85%;width:14%;aspect-ratio:1"></div>
-    </div>
-  </div>
-  <div id="nyRevealBk">
-    <div class="ny-reveal-card" id="nyRevealCard">
-      <span class="ny-reveal-box">🎁</span>
-      <div class="ny-reveal-title">Hadiah Tahun Baru kamu</div>
-      <div class="ny-reveal-reward" id="nyRevealReward"></div>
-      <button class="ny-reveal-close" id="nyRevealClose">Asik, makasih!</button>
     </div>
   </div>
   <div id="nyFullFw"></div>
@@ -266,8 +232,6 @@
       window.addEventListener('omaopa:ready', go, {once:true});
       var n=0; var iv=setInterval(function(){ n++; if(done||n>30){ clearInterval(iv); return; } go(); }, 200);
     }
-    function nyLoggedIn(){ return !!(window.OmaOpa && window.OmaOpa.getUser && window.OmaOpa.getUser()); }
-    function nyOpenLogin(){ nyReady(function(){ window.OmaOpa.openLogin(); }); }
 
     // percikan kembang api (overlay kedap-kedip di atas gambar)
     var sparkSpots=[[16,11,34],[83,9,30],[50,23,26],[90,33,22]];
@@ -329,80 +293,14 @@
       rb.appendChild(r);
     }
 
-    // musik tema (placeholder chime via Web Audio — file musik asli & pengaturannya menyusul)
-    var musicOn=false, actx=null;
-    function playChime(){
-      try{
-        if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)();
-        [523.25,659.25,783.99,1046.5].forEach(function(freq,i){
-          var t=actx.currentTime+i*0.14;
-          var o=actx.createOscillator(), g=actx.createGain();
-          o.type='triangle'; o.frequency.value=freq;
-          g.gain.setValueAtTime(0.0001,t);
-          g.gain.exponentialRampToValueAtTime(0.18,t+0.02);
-          g.gain.exponentialRampToValueAtTime(0.0001,t+0.5);
-          o.connect(g); g.connect(actx.destination);
-          o.start(t); o.stop(t+0.55);
-        });
-      }catch(e){}
-    }
-    document.getElementById('nyMusicBtn').addEventListener('click', function(e){
-      e.stopPropagation();
-      musicOn=!musicOn; this.classList.toggle('off', !musicOn); if(musicOn) playChime();
-    });
-
     // ikon hadiah (promo berlangsung)
     document.getElementById('nyPromoBtn').addEventListener('click', function(e){
       e.stopPropagation();
       nyReady(function(){
         window.OmaOpa.getPromo().then(function(p){
           if(p && p.active){ alert('Promo Tahun Baru lagi jalan! Bonus '+(p.bonus||0)+' poin ekstra per transaksi, s/d '+(p.end||'-')+'.'); }
-          else { alert('Belum ada promo khusus yang jalan sekarang. Tetap kumpulin poin dari hadiah & game di bawah ya!'); }
+          else { alert('Belum ada promo khusus yang jalan sekarang. Tetap kumpulin poin dari game di bawah ya!'); }
         }).catch(function(){ alert('Promo lagi disiapkan, coba lagi sebentar ya.'); });
-      });
-    });
-
-    // ===== buka hadiah =====
-    function paintSpots(){
-      nyReady(function(){
-        window.OmaOpa.getNewYearGiftState().then(function(st){
-          document.querySelectorAll('.ny-spot').forEach(function(s){
-            var id=s.getAttribute('data-spot');
-            s.classList.toggle('opened', !!(st.opened&&st.opened[id]));
-            s.classList.toggle('locked', !st.eligible && !(st.opened&&st.opened[id]));
-          });
-        }).catch(function(){});
-      });
-    }
-    paintSpots();
-    window.addEventListener('omaopa:change', paintSpots);
-
-    var revealBk=document.getElementById('nyRevealBk'), revealCard=document.getElementById('nyRevealCard'), revealReward=document.getElementById('nyRevealReward');
-    function openReveal(fromEl, rewardLabel){
-      var r=fromEl.getBoundingClientRect();
-      var cx=window.innerWidth/2, cy=window.innerHeight/2;
-      revealCard.style.setProperty('--fx', (r.left+r.width/2-cx)+'px');
-      revealCard.style.setProperty('--fy', (r.top+r.height/2-cy)+'px');
-      revealReward.textContent=rewardLabel;
-      revealBk.classList.remove('show'); void revealBk.offsetWidth;
-      revealBk.classList.add('show');
-    }
-    document.getElementById('nyRevealClose').addEventListener('click', function(){ revealBk.classList.remove('show'); });
-    revealBk.addEventListener('click', function(e){ if(e.target===revealBk) revealBk.classList.remove('show'); });
-
-    document.querySelectorAll('.ny-spot').forEach(function(s){
-      s.addEventListener('click', function(e){
-        e.stopPropagation();
-        if(s.classList.contains('opened')) return;
-        if(!nyLoggedIn()){ nyOpenLogin(); return; }
-        var id=s.getAttribute('data-spot');
-        nyReady(function(){
-          window.OmaOpa.claimNewYearGift(id).then(function(res){
-            if(res && res.already){ s.classList.add('opened'); return; }
-            s.classList.add('opened');
-            openReveal(s, res.reward);
-          }).catch(function(err){ alert((err&&err.message)||'Belum bisa dibuka sekarang.'); });
-        });
       });
     });
   })();
