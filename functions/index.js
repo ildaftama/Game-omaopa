@@ -1838,6 +1838,17 @@ async function pastikanPayroll(req) {
   if (!PAYROLL_PERAN.includes(p.peran) && !khusus) throw new HttpsError('permission-denied', 'Payroll sementara hanya untuk Master, GM, dan Manajer HRD.');
   return p.uid;
 }
+// slip gaji satu karyawan untuk tab Karyawan (owner 1 Des 2026) — hanya peran payroll (aturan sama dengan tab Payroll)
+exports.slipKaryawan = onCall(async (req) => {
+  await pastikanPayroll(req);
+  const uid = String((req.data || {}).uid || ''); if (!/^[\w-]{3,80}$/.test(uid)) throw new HttpsError('invalid-argument', 'Karyawan tidak valid.');
+  const s = await db.collection('payroll').where('karyawanUid', '==', uid).get();
+  const items = s.docs.map((d) => { const v = d.data(); return { id: d.id, periode: v.periode || '', status: v.status || 'draft', grup: v.grup || '', ringkasan: !!v.ringkasan,
+    rincian: v.rincian || [], totalKotor: v.totalKotor, totalPotongan: v.totalPotongan, totalGaji: v.totalGaji != null ? v.totalGaji : v.bersih, kehadiran: v.kehadiran || {}, dari: v.dari || '', sampai: v.sampai || '', catatan: v.catatan || '',
+    gajiPokok: v.gajiPokok || 0, lemburNominal: v.lemburNominal || 0, bonus: v.bonus || 0, potonganAbsen: v.potonganAbsen || 0, komponenTambahan: v.komponenTambahan || [], komponenPotongan: v.komponenPotongan || [] }; })
+    .filter((x) => x.periode).sort((a, b) => String(b.periode).localeCompare(String(a.periode)));
+  return { items };
+});
 exports.payrollAturanAmbil = onCall(async (req) => { await pastikanPayroll(req); return { aturan: await aturanPayroll(), bawaan: PAYROLL_BAWAAN, cara: CARA_PAYROLL }; });
 exports.simpanPayrollAturan = onCall(async (req) => {
   await pastikanPayroll(req); const d = req.data || {}, B = PAYROLL_BAWAAN;

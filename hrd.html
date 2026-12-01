@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=22">
 <link rel="stylesheet" href="hrd-chat.css?v=8">
-<link rel="stylesheet" href="hrd-layout.css?v=54">
+<link rel="stylesheet" href="hrd-layout.css?v=55">
 <link rel="stylesheet" href="slip-gaji.css?v=6">
 </head>
 <body class="hrd-page">
@@ -27,7 +27,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=68"></script>
+<script type="module" src="core-hrd.js?v=69"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=2"></script>
 <script src="hris-import.js?v=2"></script>
@@ -1512,10 +1512,12 @@
         +'<div class="field-row"><div><label>Kontrak berjalan mulai</label><input type="date" id="eKm" value="'+esc(hr.kontrakMulai||'')+'"></div><div><label>Berakhir</label><input type="date" id="eKs" value="'+esc(hr.kontrakSelesai||'')+'"></div></div><div class="hint" id="eDur"></div>'
         +((hr.riwayatKontrak||[]).length>1?'<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Riwayat kontrak ('+hr.riwayatKontrak.length+' kali)</summary><div class="info-list" style="margin-top:6px">'+hr.riwayatKontrak.map(function(c){ return '<div class="info-row"><span>Kontrak ke-'+c.ke+'</span><b>'+fmtRange(c.mulai,c.selesai)+'</b></div>'; }).join('')+'</div></details>':'')+'</div>'
         +(pending||!boleh('catatDisiplin')?'':'<div class="form-section"><span class="label-caps">Disiplin & performa</span><p class="hint" style="margin:6px 0 10px">Terlihat oleh karyawan di halaman Tim. Ketuk untuk melihat atau menambah.</p><div class="sum-list" id="eCat"></div></div>')
+        +(!pending && bolehPayroll()?'<div class="form-section"><span class="label-caps">Slip gaji</span><div class="e-slip"><p class="hint" style="margin:0">Slip tiap bulan dalam format yang dilihat karyawan. Hanya terlihat oleh peran payroll.</p><button type="button" class="btn sm" id="eSlip">'+ico('wallet')+'Lihat slip gaji</button></div></div>':'')
         +'<div class="alert bad" id="eMsg"></div>',
       foot: pending
         ? '<button class="btn danger" id="eRej">Tolak pendaftaran</button><span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn success" id="eSave">Simpan & setujui</button>'
         : (boleh('hapusKaryawan')?'<button class="btn quiet sm danger-text" id="eHapus">'+ico('trash')+'Hapus permanen</button>':'')+(boleh('ubahKaryawan')?'<button class="btn quiet sm" id="eToggle">'+(k.active===false?'Aktifkan lagi':'Nonaktifkan')+'</button>':'')+(boleh('aturPeran')?'<button class="btn quiet sm" id="ePeran">Peran: '+esc(namaPeran(k.peran||'karyawan'))+'</button>':'')+(boleh('buatAkun')?'<button class="btn sm '+(punyaAkun(k)?'quiet':'primary')+'" id="eAkun">'+(punyaAkun(k)?'Atur akun':'Buat akun')+'</button>':'')+'<button class="btn quiet sm" id="ePrivyKirim">Kirim notif kontrak Privy</button>'+(String(k.id).indexOf('imp_')===0||!boleh('verifikasiWajah')?'':'<button class="btn quiet sm" id="eWajahReset">Reset data wajah</button>')+'<span class="spacer"></span><button class="btn" data-cancel>Batal</button>'+(boleh('ubahKaryawan')?'<button class="btn primary" id="eSave">Simpan perubahan</button>':'') });
+    var es=d.q('#eSlip'); if(es) es.onclick=function(){ slipKaryawanDialog(k, hr); };
     d.q('#eOut').value=k.outlet||''; d.q('#eKj').value=hr.kontrakJenis||'';
     d.q('#eAbsen').value=k.absenMode||'';
     function absenHint(){ var bebas=O.absenBebasLokasi?O.absenBebasLokasi({absenMode:d.q('#eAbsen').value, outlet:d.q('#eOut').value, strukturalLevel:k.strukturalLevel}, {strukturalLevel:hr.strukturalLevel||k.strukturalLevel}):false;
@@ -2344,6 +2346,22 @@
   }
   // ---------- slip gaji visual (format yang dilihat karyawan di /tim) ----------
   function statusKerjaHR(hr){ var j=String((hr||{}).kontrakJenis||''); return /tetap/i.test(j)?'Karyawan tetap':/kontrak/i.test(j)?'Karyawan kontrak':/training/i.test(j)?'Training':''; }
+  // semua slip satu karyawan (tab Karyawan › detail) — khusus peran payroll
+  async function slipKaryawanDialog(k, hr){
+    if(!bolehPayroll()){ toast('Slip gaji hanya bisa dilihat peran payroll.',true); return; }
+    var orang={ nama:k.namaLengkap||'', nip:k.nomorPegawai||'', jabatan:k.posisi||(hr&&hr.posisi)||'', divisi:[grupAtas((hr&&hr.divisi)||k.divisi||'', k.strukturalLevel), (hr&&hr.subDivisi)||k.subDivisi].filter(Boolean).join(' · '), lokasi:k.outlet||'', status:statusKerjaHR(hr) };
+    var d=openDialog({ wide:true, title:'Slip gaji · '+orang.nama, sub:'Format yang dilihat karyawan di /tim › Slip gaji', body:'<div id="skIsi">'+skRows(3)+'</div>',
+      foot:'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button><button class="btn primary" id="skCetak" hidden>'+ico('file')+'Cetak / simpan PDF</button>' });
+    d.q('[data-cancel]').onclick=d.close;
+    var r; try{ r=await O.slipKaryawan(k.id); }catch(e){ d.q('#skIsi').innerHTML='<div class="alert bad" style="display:block">'+esc(errMsg(e))+'</div>'; return; }
+    var L=r.items||[], pilih=0, box=d.q('#skIsi');
+    if(!L.length){ box.innerHTML='<p class="muted">Belum ada slip gaji untuk karyawan ini.</p>'; return; }
+    function gambar(){ var s=L[pilih];
+      box.innerHTML='<div class="sg-periode sk-per" role="tablist">'+L.map(function(x,i){ return '<button type="button" class="'+(i===pilih?'on':'')+'" data-sk="'+i+'"><b>'+esc(periodeLabel(x.periode))+'</b><small>'+(x.status==='final'?'Final':'Draft')+' · '+rpAngka(x.totalGaji)+'</small></button>'; }).join('')+'</div>'
+        +'<div class="sg-wrap">'+SlipGaji.html(s, orang)+'</div>';
+      box.querySelectorAll('[data-sk]').forEach(function(b){ b.onclick=function(){ pilih=+b.getAttribute('data-sk'); gambar(); }; }); }
+    gambar(); var c=d.q('#skCetak'); c.hidden=false; c.onclick=function(){ SlipGaji.cetak(L[pilih], orang); };
+  }
   async function lihatSlipKaryawan(s){
     var k=(state.all||[]).filter(function(x){ return x.id===(s.uid||s.karyawanUid); })[0]||{}, hr={}; try{ if(k.id) hr=(await O.getKaryawanHRById(k.id))||{}; }catch(e){}
     var orang={ nama:s.nama||k.namaLengkap||'', nip:k.nomorPegawai||'', jabatan:k.posisi||s.posisi||s.subDivisi||'', divisi:[grupAtas(hr.divisi||k.divisi||s.divisi||'', k.strukturalLevel), hr.subDivisi||k.subDivisi||s.subDivisi].filter(Boolean).join(' · '), lokasi:s.outlet||k.outlet||'', status:statusKerjaHR(hr) };
