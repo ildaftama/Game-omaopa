@@ -63,6 +63,12 @@ jobs:
         run: node integration/pack-forecast-reference.mjs prime
       - name: Tarik pesanan terbaru dari sheet
         run: python integration/pcs_orders.py
+      - name: Kirim rincian sheet PESANAN (sejak Des 2026) ke halaman CS untuk dicocokkan
+        env:
+          FIREBASE_SYNC_EMAIL: ${{ secrets.FIREBASE_SYNC_EMAIL }}
+          FIREBASE_SYNC_PASSWORD: ${{ secrets.FIREBASE_SYNC_PASSWORD }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+        run: node integration/cs-sheet-sync.mjs || echo "::warning::Sinkron rincian sheet ke halaman CS belum berhasil."
       - name: Tarik ulang penjualan ESB 7 hari terakhir yang sudah selesai (bukan hari ini)
         env:
           ESB_USERNAME: ${{ secrets.ESB_USERNAME }}

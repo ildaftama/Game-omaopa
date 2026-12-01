@@ -1,7 +1,7 @@
 // Pesanan CS -> Forecast (owner 2026-12-01). Pesanan yang dicatat CS di POS (cs.html, koleksi csOrders)
 // ditambahkan ke rekap pesanan (pcs-orders) untuk 12 produk inti: per outlet & tanggal ambil, atau ke
 // pesanan pabrik bila outlet = 'pabrik'. Pesanan berstatus 'batal' tidak dihitung. Rekap sheet PESANAN
-// tetap dipakai; pesanan CS DITAMBAHKAN di atasnya (jangan dicatat dua kali di sheet dan di POS).
+// tetap dipakai; mulai 1 Des 2026 per kue diambil yang terbesar (web vs sheet), sebelumnya dijumlah.
 window.ForecastCsOrders=(()=>{
  const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
  const addD=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
@@ -14,7 +14,10 @@ window.ForecastCsOrders=(()=>{
  const timer=setInterval(()=>{start();if(stop)clearInterval(timer);},2000);
  // Jumlah per tanggal|outlet -> qty[12] untuk produk inti.
  function sums(){const m=new Map();for(const o of list)for(const it of o.items){const p=Number(it.p);if(!(p>=0&&p<12))continue;const k=o.date+'|'+o.outlet,a=m.get(k)||Array(12).fill(0);a[p]+=Math.max(0,Math.round(Number(it.q)||0));m.set(k,a);}return m;}
- const add=(e,a)=>{const qty=(e.qty||Array(12).fill(0)).map((v,p)=>(Number.isInteger(v)?v:(e.knownQty?.[p]||0))+a[p]);return {...e,qty,knownQty:e.knownQty?e.knownQty.map((v,p)=>(v||0)+a[p]):undefined,cs:a};};
+ // Owner 2026-12-01: mulai 1 Des 2026 web = alat input, sheet hanya pencocok. Supaya tidak dobel, per kue dipakai
+ // angka TERBESAR antara web dan sheet (selisihnya ditandai di halaman CS › Cocokkan sheet). Sebelumnya dijumlah.
+ const WEB_FROM='2026-12-01';
+ const add=(e,a)=>{const mx=e.date>=WEB_FROM,f=(v,p)=>mx?Math.max(v,a[p]):v+a[p];const qty=(e.qty||Array(12).fill(0)).map((v,p)=>f(Number.isInteger(v)?v:(e.knownQty?.[p]||0),p));return {...e,qty,knownQty:e.knownQty?e.knownQty.map((v,p)=>f(v||0,p)):undefined,cs:a};};
  function merge(orders){
   if(!orders||!list.length)return orders;if(memo&&memo.src===orders&&memo.v===version)return memo.out;
   const S=sums(),days=(orders.days||[]).slice(),fac=(orders.factoryDays||[]).slice(),cov=new Set(orders.coveredDates||[]);

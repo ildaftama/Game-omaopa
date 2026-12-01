@@ -126,8 +126,17 @@ def quantities(r):
         result.extend(written if written is not None else[None]*5 if c else[0]*5)
     return result
 
+# Owner 2026-12-01: mulai Desember 2026 web (POS CS) menjadi alat input; sheet PESANAN dipakai untuk
+# mencocokkan dan ditampilkan di web. Rincian per pesanan sejak tanggal ini dikumpulkan TERPISAH
+# (tidak masuk pcs-orders.json yang bisa terbit publik) dan dikirim ke Firestore privat oleh cs-sheet-sync.mjs.
+SHEET_FROM='2026-12-01'
+SHEET_ORDERS=[]
+def sheet_item(r,date,channel,oid,q,text,status):
+    if date<SHEET_FROM:return
+    tot=integer(val(r,11))
+    SHEET_ORDERS.append({'k':fingerprint(r)[:16],'date':date,'outlet':'pabrik' if channel=='factory' else (oid or ''),'channel':channel,'qty':q,'text':text.strip()[:400],'total':tot,'status':status.strip()[:60]})
 def aggregate(rows,reviews=None):
-    reviews=reviews or {};groups=[];current=None
+    reviews=reviews or {};groups=[];current=None;SHEET_ORDERS.clear()
     for r in rows:
         header=date_header(r)
         if header:groups.append(header);current=header
@@ -155,16 +164,20 @@ def aggregate(rows,reviews=None):
                 fq=quantities(r)
                 if re.search(r'\b(refund|batal|cancel)\b',status,re.I)and not review.get('refundReconciled'):fq=[None]*12
                 if any(v is None for v in fq):f['unresolved']+=1
+                sheet_item(r,date,channel,oid,fq,text,status)
                 for p,v in enumerate(fq):
                     if v is None:f['qty'][p]=None
                     elif f['qty'][p]is not None:f['qty'][p]+=v
                     if v is not None:f['knownQty'][p]+=v
             if channel in ['factory','external']:excluded+=1;continue
-            if channel!='outlet':blocked.add(date);unresolved+=1;continue
+            if channel!='outlet':
+                if channel!='external':sheet_item(r,date,channel,oid,quantities(r),text,status)
+                blocked.add(date);unresolved+=1;continue
             key=(date,oid);d=days.setdefault(key,{'date':date,'id':oid,'qty':[0]*12,'knownQty':[0]*12,'frequency':[0]*12,'orders':0,'unresolved':0});d['orders']+=1
             q=quantities(r)
             if re.search(r'\b(refund|batal|cancel)\b',status,re.I)and not review.get('refundReconciled'):q=[None]*12
             if any(v is None for v in q):d['unresolved']+=1
+            sheet_item(r,date,channel,oid,q,text,status)
             for p,v in enumerate(q):
                 if v is None:d['qty'][p]=None
                 elif d['qty'][p]is not None:d['qty'][p]+=v
@@ -190,6 +203,8 @@ def main():
     result=aggregate(rows,reviews)
     if len(result['coveredDates'])<30:raise ValueError('Tanggal pesanan belum lengkap; data lama dipertahankan.')
     Path('forecast/pcs-orders.json').write_text(json.dumps(result,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
+    Path('.pcs-temp').mkdir(exist_ok=True)
+    Path('.pcs-temp/sheet-orders.json').write_text(json.dumps(SHEET_ORDERS,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
     print('Rekap pesanan selesai. Hanya jumlah kue per outlet dan tanggal yang disimpan.')
 if __name__=='__main__':
     try:main()
