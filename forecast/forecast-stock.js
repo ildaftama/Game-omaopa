@@ -110,7 +110,14 @@ window.ForecastStock=(()=>{
     if(it.left<=0&&sell>0){hAt=start??(last?.h||now);if(start!=null&&first)it.before=first;}
     else if(start!=null){const inn=ev.find(e=>e.d>0&&e.h>prev-1e-9);gaps.push([start,Math.max(start,inn?inn.h:now)]);}
     const gapSh=gaps.reduce((s,[g0,g1])=>s+cum(p,g1)-cum(p,g0),0);it.gaps=gaps;
-    const cAt=Math.max(0,(hAt!=null?cum(p,hAt):cum(p,now))-gapSh),a=PRIOR_W*D0,Dd=(Math.min(S,Math.max(sell,0))+a)/(cAt+a/D0),gapLost=Dd*gapSh;
+    // Borongan (owner 2026-12-02): pembelian besar non-pesanan bukan traffic alami. Per selang tarikan (15 mnt),
+    // kenaikan terjual yang jauh di atas laju normal (>= 8 pcs dan > 5x perkiraan + 4) dianggap borongan;
+    // kelebihannya (di atas 2x perkiraan) dikeluarkan dari laju permintaan, setelah dikurangi pesanan tercatat
+    // (pesanan yang diambil juga tampak sebagai lonjakan dan sudah dikeluarkan lewat `ord`). Stok tetap berkurang.
+    let bulk=0;{let pv=null,ph=OPEN;for(const sn of snaps){const v=sn.s[id]?.[lab];if(v==null)continue;if(pv!=null){const inc=v-pv,exp=D0*Math.max(0,cum(p,sn.h)-cum(p,ph));if(inc>=8&&inc>5*exp+4)bulk+=inc-Math.ceil(2*exp);}pv=v;ph=sn.h;}
+     bulk=Math.max(0,Math.min(S,bulk-ord));}it.bulk=bulk;
+    const Sorg=S-bulk;
+    const cAt=Math.max(0,(hAt!=null?cum(p,hAt):cum(p,now))-gapSh),a=PRIOR_W*D0,Dd=(Math.min(Sorg,Math.max(sell-bulk,0))+a)/(cAt+a/D0),gapLost=Dd*gapSh;
     it.demand=Dd;it.d0=D0;it.rate=Dd*(p[Math.min(p.length-1,Math.max(0,Math.floor(now-OPEN)))]||0);it.price=priceOf(prices,id,lab);
     const rest=Dd*(1-cum(p,now));it.rest=rest;
     if(it.left<=0){it.st='habis';it.at=hAt;it.lostNow=gapLost+Math.max(0,Dd*(cum(p,now)-cum(p,hAt)));it.lostDay=gapLost+Math.max(0,Dd*(1-cum(p,hAt)));it.over=it.left<0?-it.left:0;}
