@@ -83,18 +83,21 @@
 
   @media (min-width:900px){
     .wrap{ max-width:1400px; }
-    #app{ display:flex; align-items:flex-start; gap:18px; }
-    .tabs{ flex-direction:column; flex:0 0 190px; width:190px; overflow-x:visible; flex-wrap:nowrap;
-      position:sticky; top:16px; margin:0; padding:6px; border-radius:16px; box-shadow:none; align-self:flex-start; }
+    #app{ display:grid; grid-template-columns:190px minmax(0,1fr); align-items:start; gap:18px; }
+    .tabs{ flex-direction:column; width:100%; overflow-x:visible; flex-wrap:nowrap;
+      position:sticky; top:16px; margin:0; padding:6px; border-radius:16px; box-shadow:none; }
     .tabs button{ width:100%; text-align:left; }
-    #tab{ flex:1; min-width:0; column-width:340px; column-gap:14px; }
+    #tab{ min-width:0; column-width:340px; column-gap:14px; }
     #tab > .card{ break-inside:avoid; display:inline-block; width:100%; margin-bottom:14px; }
     #tab > .wide, #tab > #mdetail{ column-span:all; display:block; margin-bottom:14px; }
     #tab .split2{ display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
+    #tab .flow{ display:flex; flex-wrap:wrap; align-items:flex-start; gap:14px; }
+    #tab .flow > .card{ flex:1 1 340px; margin:0; display:block; width:auto; }
     .kpis{ grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); }
     #oList{ column-width:320px; column-gap:16px; }
     #oList .row{ break-inside:avoid; margin-bottom:6px; }
     #oList .area-h{ break-after:avoid; break-inside:avoid; }
+    #oList .area-grp{ break-inside:avoid; margin-bottom:6px; }
   }
 </style>
 </head>
@@ -150,6 +153,7 @@
   var MEMBERS=null, TXN=null; // cache
   var memStack=[null], memPage=0; // paginasi member (cursor)
   var curOf='baru', curOrders=[], OUTLETS_CACHE=[];
+  var oOpenAreas={};
   var PAL=['#244c78','#3a7cc4','#5aa9a3','#7c6bb0','#5b7fa6','#c45a7c','#8a93c2','#9fb8d1','#4a5a72'];
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
   function csvCell(s){ s=String(s==null?'':s); return '"'+s.replace(/"/g,'""')+'"'; }
@@ -319,7 +323,7 @@
   async function renderPromo(){
     var _g=++RG;
     if(!canEdit){ if(_g===RG) tabEl.innerHTML='<div class="card"><div class="res warn">👁️ Khusus Admin Utama.</div></div>'; return; }
-    if(_g===RG) tabEl.innerHTML='<div class="card"><div class="nm">📣 Banner carousel (maks 3)</div><div class="muted" style="font-size:.76rem;margin:4px 0 2px">Banner promo di beranda. (Desain banner-nya kamu buat sendiri, tinggal upload.)</div><div id="bnWrap" class="muted" style="margin-top:6px">Memuat…</div></div>'
+    if(_g===RG) tabEl.innerHTML='<div class="card wide"><div class="nm">📣 Banner carousel (maks 3)</div><div class="muted" style="font-size:.76rem;margin:4px 0 2px">Banner promo di beranda. (Desain banner-nya kamu buat sendiri, tinggal upload.)</div><div id="bnWrap" class="muted" style="margin-top:6px">Memuat…</div></div>'
       +'<div class="card" id="promoBonusCard"><div class="nm">🎁 Bonus poin pendaftaran</div><div id="pbWrap" class="muted" style="margin-top:6px">Memuat…</div></div>';
     loadBanner(); loadPromoBonus();
   }
@@ -1078,7 +1082,8 @@
   async function renderMenuTab(){
     var _g=++RG;
     if(!canEdit){ if(_g===RG) tabEl.innerHTML='<div class="card"><div class="res warn">👁️ Khusus Admin Utama.</div></div>'; return; }
-    if(_g===RG) tabEl.innerHTML='<div class="card"><div class="nm">🔄 Migrasi Menu dari File Lama</div><div class="muted" style="font-size:.76rem;margin:5px 0 9px">Sekali jalan: pindahin semua data menu dari menu-data.js (file lama) ke sini. Aman dijalankan berkali-kali — ID dipertahankan, data yang sama gak bakal dobel.</div><button class="btn sec" id="mnMigrateBtn">Jalankan Migrasi</button><div id="mnMigrateMsg"></div></div>'
+    if(_g===RG) tabEl.innerHTML='<div class="wide flow">'
+      +'<div class="card"><div class="nm">🔄 Migrasi Menu dari File Lama</div><div class="muted" style="font-size:.76rem;margin:5px 0 9px">Sekali jalan: pindahin semua data menu dari menu-data.js (file lama) ke sini. Aman dijalankan berkali-kali — ID dipertahankan, data yang sama gak bakal dobel.</div><button class="btn sec" id="mnMigrateBtn">Jalankan Migrasi</button><div id="mnMigrateMsg"></div></div>'
       +'<div class="card"><div class="nm">➕ Tambah Menu Baru</div>'
       +'<label>Kategori</label><input id="mnCat" placeholder="misal: Ogura Cheese">'
       +'<label>Nama</label><input id="mnName" placeholder="misal: Polos">'
@@ -1086,6 +1091,7 @@
       +'<label>Deskripsi (opsional)</label><input id="mnDesc">'
       +'<label>Foto (opsional)</label><input type="file" id="mnImage" accept="image/*"><div id="mnImagePreview" style="margin-top:8px"></div>'
       +'<button class="btn" id="mnAddBtn" style="margin-top:8px">＋ Tambah Menu</button><div id="mnAddMsg"></div></div>'
+      +'</div>'
       +'<div class="card wide"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">🍰 Daftar Menu</div><button class="btn sm sec" id="mnReload">↻</button></div><div id="mnList" class="muted">Memuat…</div></div>';
     document.getElementById('mnMigrateBtn').onclick=async function(){
       if(busy) return;
@@ -1194,17 +1200,19 @@
     var w=document.getElementById('bnWrap'); if(!w) return; w.classList.remove('muted');
     var map={}; try{ (await O.listBanners()).forEach(function(x){ map[x.id]=x; }); }catch(e){}
     var ANIM_MAX=700*1024;
-    w.innerHTML='<div class="muted" style="font-size:.76rem;margin-bottom:10px">Sampai <b>3 banner</b> (jadi carousel di beranda). Rasio disarankan <b>3:1</b> (mis. 1080\u00d7360), JPG/PNG. Untuk animasi pakai <b>GIF/WebP</b> \u2014 maks ~700KB/banner (WebP paling ringan).</div>';
+    w.innerHTML='<div class="muted" style="font-size:.76rem;margin-bottom:10px">Sampai <b>3 banner</b> (jadi carousel di beranda). Rasio disarankan <b>3:1</b> (mis. 1080\u00d7360), JPG/PNG. Untuk animasi pakai <b>GIF/WebP</b> \u2014 maks ~700KB/banner (WebP paling ringan).</div>'
+      +'<div style="display:flex;flex-wrap:wrap;gap:12px" id="bnRow"></div>';
+    var bnRow=document.getElementById('bnRow');
     [1,2,3].forEach(function(n){
       var id='b'+n; var b=map[id]||{}; var pending=null;
-      var box=document.createElement('div'); box.style.cssText='border:1.5px solid #e2e7ef;border-radius:13px;padding:11px;margin-bottom:10px';
+      var box=document.createElement('div'); box.style.cssText='flex:1 1 260px;min-width:220px;border:1.5px solid #e2e7ef;border-radius:13px;padding:11px';
       box.innerHTML='<div style="font-weight:800;color:var(--coklat);margin-bottom:6px">Banner '+n+'</div>'
         +'<div id="bp'+n+'" style="margin-bottom:8px"></div>'
         +'<input type="file" id="bf'+n+'" accept="image/*">'
         +'<label style="margin-top:8px">Link saat diklik (opsional)</label><input id="bl'+n+'" value="'+esc(b.link||'')+'" placeholder="https://... (WA / IG / promo)">'
         +'<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" id="ba'+n+'" style="width:auto" '+((b.active!==false&&b.image)?'checked':'')+'> Tampilkan di beranda</label>'
         +'<div style="display:flex;gap:8px;margin-top:6px"><button class="btn" id="bs'+n+'">Simpan</button><button class="btn sec" id="bd'+n+'">Kosongkan</button></div><div id="bm'+n+'"></div>';
-      w.appendChild(box);
+      bnRow.appendChild(box);
       function prev(src){ var pp=document.getElementById('bp'+n); if(!pp) return; pp.innerHTML = src ? '<img src="'+src+'" style="width:100%;border-radius:10px;border:2px solid #e2e7ef;display:block">' : '<div class="muted" style="font-size:.76rem">Belum ada gambar.</div>'; }
       prev(b.image||'');
       document.getElementById('bf'+n).onchange=function(){
@@ -2067,12 +2075,23 @@
           +'<button class="btn sm sec" data-tog="'+esc(o.id)+'" data-act="'+(o.active?'1':'0')+'">'+(o.active?'Off':'On')+'</button>'
           +'<button class="btn sm red" data-del="'+esc(o.id)+'" data-nm="'+esc(label)+'">Hapus</button>') : '')+'</div>';
     }
-    var html=''; areas.forEach(function(a){ html+='<div class="area-h">'+esc(a)+'</div>'; regular.filter(function(o){return o.area===a;}).forEach(function(o){ html+=rowHtml(o); }); });
+    var html=''; areas.forEach(function(a){
+      var list=regular.filter(function(o){return o.area===a;}); var open=!!oOpenAreas[a];
+      html+='<div class="area-grp">'
+        +'<div class="area-h" data-area-h="'+esc(a)+'" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center">'
+        +'<span>'+esc(a)+'</span><span>'+list.length+' outlet '+(open?'▾':'▸')+'</span></div>'
+        +'<div data-area-body="'+esc(a)+'" style="display:'+(open?'block':'none')+'">'+list.map(rowHtml).join('')+'</div></div>';
+    });
     box.innerHTML=html;
+    box.querySelectorAll('[data-area-h]').forEach(function(h){ h.onclick=function(){
+      var a=h.getAttribute('data-area-h'); oOpenAreas[a]=!oOpenAreas[a];
+      var body=box.querySelector('[data-area-body="'+a.replace(/"/g,'\\"')+'"]'); if(body) body.style.display=oOpenAreas[a]?'block':'none';
+      var arrow=h.querySelector('span:last-child'); if(arrow) arrow.textContent=arrow.textContent.replace(/[▾▸]$/, oOpenAreas[a]?'▾':'▸');
+    }; });
     if(!canEdit) return;
-    box.querySelectorAll('[data-edit]').forEach(function(b){ b.onclick=function(){ var o=outletById[b.getAttribute('data-edit')]; if(o) openOutletEdit(o); }; });
-    box.querySelectorAll('[data-tog]').forEach(function(b){ b.onclick=async function(){ if(busy)return; busy=true; b.disabled=true; try{ await O.updateOutlet(b.getAttribute('data-tog'),{active:b.getAttribute('data-act')!=='1'}); loadOutlets(); }catch(e){ alert((e&&e.message)||'Gagal'); } busy=false; }; });
-    box.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=async function(){ if(busy)return; if(!confirm('Hapus outlet "'+b.getAttribute('data-nm')+'"?')) return; busy=true; b.disabled=true; try{ await O.deleteOutlet(b.getAttribute('data-del')); loadOutlets(); }catch(e){ alert((e&&e.message)||'Gagal'); } busy=false; }; });
+    box.querySelectorAll('[data-edit]').forEach(function(b){ b.onclick=function(e){ e.stopPropagation(); var o=outletById[b.getAttribute('data-edit')]; if(o) openOutletEdit(o); }; });
+    box.querySelectorAll('[data-tog]').forEach(function(b){ b.onclick=async function(e){ e.stopPropagation(); if(busy)return; busy=true; b.disabled=true; try{ await O.updateOutlet(b.getAttribute('data-tog'),{active:b.getAttribute('data-act')!=='1'}); loadOutlets(); }catch(e){ alert((e&&e.message)||'Gagal'); } busy=false; }; });
+    box.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=async function(e){ e.stopPropagation(); if(busy)return; if(!confirm('Hapus outlet "'+b.getAttribute('data-nm')+'"?')) return; busy=true; b.disabled=true; try{ await O.deleteOutlet(b.getAttribute('data-del')); loadOutlets(); }catch(e){ alert((e&&e.message)||'Gagal'); } busy=false; }; });
   }
   function openOutletEdit(o){
     var bk=document.createElement('div');
