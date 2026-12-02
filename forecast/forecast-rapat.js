@@ -48,7 +48,7 @@ window.ForecastRapat=(()=>{
  const sumM=(D,ms,f)=>ms.reduce((s,m)=>s+(D.M.has(m)?f(D.M.get(m)):0),0);
 
  // ---------- grafik ----------
- const niceMax=v=>{if(!(v>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p;};
+ const niceMax=v=>{if(!(v>0))return 1;const q=v/4,p=Math.pow(10,Math.floor(Math.log10(q))),f=q/p;return 4*([1,1.5,2,2.5,3,4,5,6,8,10].find(x=>f<=x+1e-9)||10)*p;};
  function bars({labels,series,fmt=rp,H=300,foot}){
   const W=900,L=64,R=10,T=16,B=foot?52:30,iw=W-L-R,ih=H-T-B,n=labels.length,gw=iw/n,k=series.length,bw=Math.min(28,gw*.78/k);
   const max=niceMax(Math.max(...series.flatMap(s=>s.vals.filter(v=>v!=null))));
@@ -95,12 +95,13 @@ window.ForecastRapat=(()=>{
   const lfl=gr(l26,l25),last=D.lastM,lastG=gr(D.M.get(last)?.g,D.M.get('2025'+last.slice(4))?.g);
   const o25=new Set(D.ytd25.flatMap(m=>[...(D.M.get(m)?.outs||[])])).size,o26=new Set(D.m26.flatMap(m=>[...(D.M.get(m)?.outs||[])])).size;
   let real='';if(D.TX){const a25=D.ytd25.reduce((s,m)=>s+(D.TX.TM.get(m)?.a||0),0),a26=D.m26.reduce((s,m)=>s+(D.TX.TM.get(m)?.a||0),0);if(a25>0&&a26>0)real=kpi('Omzet nyata ESB (pembayaran)',rp(a26),`${chip(gr(a26,a25))} vs ${rp(a25)} tahun lalu`);}
+  let dec='';if(D.TX){const c=ms=>ms.reduce((s,m)=>s+(D.TX.TM.get(m)?.c||0),0),a=ms=>ms.reduce((s,m)=>s+(D.TX.TM.get(m)?.a||0),0),c25=c(D.ytd25),c26=c(D.m26);if(c25&&c26){const gc=gr(c26,c25),gb=gr(a(D.m26)/c26,a(D.ytd25)/c25);dec=`Jumlah transaksi ${sgn(gc)}, belanja per transaksi ${sgn(gb)} — ${Math.abs(gc)>Math.abs(gb)?'perubahan omzet terutama datang dari <b>jumlah pembeli</b>':'perubahan omzet terutama datang dari <b>nilai belanja</b>'}. `;}}
   const hi=foot.map((v,i)=>[v,i]).filter(x=>x[0]!=null).sort((a,b)=>b[0]-a[0]);
   const title=g==null?'Tren penjualan 2025 vs 2026':`Jan–${MS[D.nLast-1]} 2026 ${g>=0?'naik':'turun'} <u>${sgn(g)}</u> dibanding periode yang sama 2025`;
   return slide(2,'Tren penjualan',title,
    `<div class="rp-grid2"><div class="rp-card">${bars({labels:MS,series:[{name:'2025',color:GRAY,vals:v25},{name:'2026',color:NAVY,vals:v26}],foot})}</div>
    <div class="rp-side">${kpi(`Nilai penjualan Jan–${MS[D.nLast-1]} 2026`,rp(y26),`${chip(g)} vs ${rp(y25)} (2025)`)}${kpi('Outlet yang sama (like-for-like)',sgn(lfl),'hanya outlet yang buka ≥20 hari di bulan yang sama kedua tahun','')}${kpi(`${ML[D.nLast-1]} 2026 vs ${ML[D.nLast-1]} 2025`,sgn(lastG),'')}${real}${kpi('Jumlah outlet aktif',`${o25} → ${o26}`,'2025 → 2026')}</div></div>`,
-   `${g!=null&&lfl!=null&&Math.abs(g-lfl)>3?`Pertumbuhan total (${sgn(g)}) ${g>lfl?'lebih banyak didorong outlet baru':'tertahan outlet yang tutup/pindah'}; outlet lama sendiri ${sgn(lfl)}. `:''}Bulan terkuat vs tahun lalu: <b>${hi.slice(0,2).map(x=>MS[x[1]]).join(', ')}</b>; terlemah: <b>${hi.slice(-2).map(x=>MS[x[1]]).join(', ')}</b> — pola ini dipakai menyusun target bulanan, bukan rata-rata setahun.`,
+   `${dec}${g!=null&&lfl!=null&&Math.abs(g-lfl)>3?`Pertumbuhan total (${sgn(g)}) ${g>lfl?'lebih banyak didorong outlet baru':'tertahan outlet yang tutup/pindah'}; outlet lama sendiri ${sgn(lfl)}. `:''}Bulan terkuat vs tahun lalu: <b>${hi.slice(0,2).map(x=>MS[x[1]]).join(', ')}</b>; terlemah: <b>${hi.slice(-2).map(x=>MS[x[1]]).join(', ')}</b> — pola ini dipakai menyusun target bulanan, bukan rata-rata setahun.`,
    'Nilai penjualan = pcs terjual (POS ESB) × harga rata-rata realisasi per outlet (harga tetap, jadi perubahan murni volume). Angka bawah grafik = pertumbuhan per bulan.');
  }
  function sDec(D){
@@ -114,9 +115,8 @@ window.ForecastRapat=(()=>{
   const fam=FAM.map(([n,ps])=>{const a=ps.reduce((s,p)=>s+(D.M.get('2025-12')?.gp[p]||0),0)/31,b=ps.reduce((s,p)=>s+(D.M.get('2025-11')?.gp[p]||0),0)/30;return {n,u:b>0?gr(a,b):null,a};}).filter(x=>x.a>0&&x.u!=null).sort((a,b)=>b.u-a.u);
   const marks=days.map((d,i)=>({i,d})).filter(x=>[0,6].includes(dow(x.d))).map(x=>({i:x.i}));
   return slide(3,'Desember tahun lalu',`Desember 2025: rata-rata harian <u>${sgn(up?(up-1)*100:null)}</u> dibanding November`,
-   `<div class="rp-grid2"><div class="rp-card">${lines({labels:days.map(d=>+d.slice(8)+''),series:[{name:'Nilai penjualan harian Des 2025',color:NAVY,vals}],every:2,marks})}<div class="rp-cap">Arsir = Sabtu & Minggu</div>
-    <div class="rp-mini"><b>Indeks per hari (100 = rata-rata Desember)</b>${hbars(order.map((w,i)=>({l:DOW[w],v:wkv[i],c:wkv[i]>=100?NAVY:GRAY})),{fmt:v=>nf(v),max:Math.max(...wkv.filter(Boolean))})}</div></div>
-   <div class="rp-side">${kpi('5 hari tertinggi',top.map(d=>`${+d.slice(8)} Des (${DOW[dow(d)].slice(0,3)})`).join(' · '),'')}${kpi('Produk paling naik Des vs Nov',fam.slice(0,3).map(x=>`${esc(x.n)} ${sgn(x.u,0)}`).join('<br>'),'')}${kpi('Perkiraan Desember 2026',rp(proj),`rata-rata harian Nov 2026 × pola kenaikan Des 2025 × 31 hari`,'hl')}</div></div>`,
+   `<div class="rp-grid2"><div class="rp-card">${lines({labels:days.map(d=>+d.slice(8)+''),series:[{name:'Nilai penjualan harian Des 2025',color:NAVY,vals}],every:2,marks})}<div class="rp-cap">Arsir = Sabtu & Minggu</div></div>
+   <div class="rp-side"><div class="rp-kpi"><span>Indeks per hari (100 = rata-rata Desember)</span>${hbars(order.map((w,i)=>({l:DOW[w],v:wkv[i],c:wkv[i]>=100?NAVY:GRAY})),{fmt:v=>nf(v),max:Math.max(...wkv.filter(Boolean))})}</div>${kpi('5 hari tertinggi',top.map(d=>`${+d.slice(8)} Des (${DOW[dow(d)].slice(0,3)})`).join(' · '),'')}${kpi('Produk paling naik Des vs Nov',fam.slice(0,3).map(x=>`${esc(x.n)} ${sgn(x.u,0)}`).join('<br>'),'')}${kpi('Perkiraan Desember 2026',rp(proj),`rata-rata harian Nov 2026 × pola kenaikan Des 2025 × 31 hari`,'hl')}</div></div>`,
    `Siapkan Desember dengan pola tahun lalu: naikkan rencana di tanggal puncak (${top.slice(0,3).map(d=>+d.slice(8)).join(', ')}) dan akhir pekan, prioritaskan ${fam.slice(0,2).map(x=>esc(x.n)).join(' & ')} yang paling naik. Pantau tiap minggu: kalau realisasi di bawah perkiraan, rencana dikoreksi.`,
    'Libur sekolah & Natal–Tahun Baru membuat pola Desember berbeda dari bulan biasa; perkiraan 2026 memakai rasio Des/Nov 2025, bukan angka mutlak 2025.');
  }
@@ -139,12 +139,12 @@ window.ForecastRapat=(()=>{
   const tot=rows.reduce((s,r)=>s+r.v26,0);rows.forEach(r=>{r.sh=r.v26/tot*100;r.g=r.q25>0?gr(r.q26,r.q25):null;});rows.sort((a,b)=>b.v26-a.v26);
   const sku=D.labels.map((l,p)=>({l,p,q:y(D.m26,[p],'q'),v:y(D.m26,[p],'gp'),q25:y(D.ytd25,[p],'q')})).filter(r=>r.q>0).sort((a,b)=>b.v-a.v);
   const col=[NAVY,TEAL,'#5b7088',AMBER,'#8aa1b6','#c7b08a'];
-  const fast=sku.filter(r=>r.q25>100).map(r=>({...r,g:gr(r.q,r.q25)})).sort((a,b)=>b.g-a.g);
+  const fast=sku.filter(r=>r.q25>=2000).map(r=>({...r,g:gr(r.q,r.q25)})).sort((a,b)=>b.g-a.g);
   return slide(5,'Performa produk',`${esc(rows[0].n)} = <u>${pct(rows[0].sh,0)}</u> nilai penjualan; ${esc(rows[1].n)} ${pct(rows[1].sh,0)}`,
    `<div class="rp-grid2"><div class="rp-card"><div class="rp-stack">${rows.map((r,i)=>`<i style="width:${r.sh}%;background:${col[i]}" title="${esc(r.n)}"></i>`).join('')}</div>
     <table class="rp-tbl"><thead><tr><th>Keluarga produk</th><th>Nilai Jan–${MS[D.nLast-1]} 2026</th><th>Porsi</th><th>Pcs</th><th>Pcs vs 2025</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td><i class="rp-dot" style="background:${col[i]}"></i>${esc(r.n)}</td><td>${rp(r.v26)}</td><td>${pct(r.sh,1)}</td><td>${nf(r.q26)}</td><td>${r.g==null?'<span class="rp-chip">baru</span>':chip(r.g)}</td></tr>`).join('')}</tbody></table></div>
    <div class="rp-side">${kpi('5 varian terlaris (nilai)',sku.slice(0,5).map(r=>esc(r.l)).join('<br>'),'')}${kpi('Varian tumbuh tercepat (pcs)',fast.slice(0,3).map(r=>`${esc(r.l)} ${sgn(r.g,0)}`).join('<br>'),'')}${kpi('Varian melemah (pcs)',fast.slice(-3).reverse().map(r=>`${esc(r.l)} ${sgn(r.g,0)}`).join('<br>'),'','warn')}</div></div>`,
-   `Kapasitas produksi & bahan baku diprioritaskan ke keluarga dengan porsi terbesar dan yang tumbuh. Varian yang terus melemah dievaluasi (resep, harga, display) atau dikurangi frekuensi produksinya.`,
+   `${(()=>{const d=rows.filter(r=>r.g!=null&&r.sh>=5).sort((a,b)=>a.g-b.g)[0];return d&&d.g<-5?`<b>${esc(d.n)}</b> (porsi ${pct(d.sh,0)}) turun ${sgn(d.g,0)} pcs — ini penyumbang terbesar penurunan; cari penyebabnya (harga, rasa, kompetitor, stok habis) sebelum menambah varian baru. `:'';})()}Kapasitas produksi & bahan baku diprioritaskan ke keluarga dengan porsi terbesar dan yang tumbuh. Varian yang terus melemah dievaluasi (resep, harga, display) atau dikurangi frekuensi produksinya.`,
    'Pcs dari POS ESB (termasuk pesanan). Nilai = pcs × harga rata-rata realisasi.');
  }
  function sTx(D){
@@ -158,7 +158,7 @@ window.ForecastRapat=(()=>{
   const wk=Array(7).fill(0).map(()=>[0,0]);for(const [d,x] of D.TX.TD)if(d>=D.m26[0]){const w=dow(d);wk[w][0]+=x.c;wk[w][1]++;}const order=[1,2,3,4,5,6,0];
   const gc=gr(c26,c25),gb=gr(b26,b25);
   return slide(6,'Transaksi & basket size',`Transaksi ${gc>=0?'naik':'turun'} <u>${sgn(gc)}</u>, belanja per transaksi ${gb>=0?'naik':'turun'} <u>${sgn(gb)}</u>`,
-   `<div class="rp-grid2"><div class="rp-card">${bars({labels:MS,series:[{name:'Transaksi 2025',color:GRAY,vals:cv25},{name:'Transaksi 2026',color:NAVY,vals:cv26}],fmt:v=>nf(v),H:220,foot:cv26.map((v,i)=>v!=null&&cv25[i]?gr(v,cv25[i]):null)})}
+   `<div class="rp-grid2"><div class="rp-card rp-two">${bars({labels:MS,series:[{name:'Transaksi 2025',color:GRAY,vals:cv25},{name:'Transaksi 2026',color:NAVY,vals:cv26}],fmt:v=>nf(v),H:220,foot:cv26.map((v,i)=>v!=null&&cv25[i]?gr(v,cv25[i]):null)})}
     ${lines({labels:MS,series:[{name:'Basket 2025',color:GRAY,vals:bv25},{name:'Basket 2026',color:TEAL,vals:bv26}],H:190})}</div>
    <div class="rp-side">${kpi(`Transaksi Jan–${MS[D.nLast-1]} 2026`,nf(c26),`${chip(gc)} vs ${nf(c25)}`)}${kpi('Rata-rata belanja per transaksi',rp(b26),`${chip(gb)} vs ${rp(b25)}`)}${kpi('Basket tertinggi (3 bln)',byB.slice(0,3).map(r=>`${esc(oname(r.id))} ${rp(r.b)}`).join('<br>'),'')}${kpi('Basket terendah (3 bln)',byB.slice(-3).reverse().map(r=>`${esc(oname(r.id))} ${rp(r.b)}`).join('<br>'),'','warn')}${kpi('Hari paling ramai (rata-rata transaksi)',order.map(w=>[w,wk[w][1]?wk[w][0]/wk[w][1]:0]).sort((x,y)=>y[1]-x[1]).slice(0,2).map(([w])=>DOW[w]).join(' & '),'')}</div></div>`,
    `Omzet = jumlah transaksi × belanja per transaksi. ${gc!=null&&gb!=null?(gc>gb?'Pertumbuhan datang dari pembeli yang lebih banyak; peluang berikutnya menaikkan belanja per transaksi (paket, bundling, upsell minuman/roti).':'Belanja per transaksi naik lebih cepat dari jumlah pembeli; fokus berikutnya menambah pembeli (promo jam sepi, lokasi, member).'):''} Outlet dengan basket rendah jadi target program paket.`,
@@ -173,7 +173,7 @@ window.ForecastRapat=(()=>{
   return slide(7,'Waste & lost sales',`2026: waste <u>${pct(om>0?wR/om*100:null)}</u> dari omzet, tapi pembeli yang kehabisan ≈ <u>${pct(sold+lP>0?lP/(sold+lP)*100:null)}</u> permintaan`,
    `<div class="rp-grid2"><div class="rp-card">${lines({labels:lab,series:[{name:'Lost sales (% permintaan)',color:RED,vals:rows.map(r=>r.lost)},{name:'Waste (% omzet)',color:TEAL,vals:rows.map(r=>r.waste)}],fmt:v=>nf(v,0)+'%',every:2})}</div>
    <div class="rp-side">${kpi('Nilai waste 2026 (HPP)',rp(wR),`2025: ${pct(w25)} dari omzet`)}${kpi('Nilai lost sales 2026 (harga jual)',rp(lR),`2025: ${pct(l25)} dari permintaan`,'warn')}${kpi('Perbandingan','1 : '+nf(wR>0?lR/wR:null,1),'setiap Rp1 waste ↔ Rp lost sales')}</div></div>`,
-   `Kerugian terbesar bukan waste, tapi <b>penjualan yang hilang karena stok habis</b>. Target bukan "waste serendah-rendahnya", melainkan keseimbangan: tambah stok di outlet & jam yang sering habis, pakai transfer antar-outlet sebelum menambah produksi.`,
+   `Kerugian terbesar bukan waste, tapi <b>penjualan yang hilang karena stok habis</b>${l25!=null&&lP?` — naik dari ${pct(l25)} (2025) ke ${pct(lP/(sold+lP)*100)} (2026)`:''}. Target bukan "waste serendah-rendahnya", melainkan keseimbangan: tambah stok di outlet & jam yang sering habis, pakai transfer antar-outlet sebelum menambah produksi.`,
    'Lost sales = perkiraan pembeli yang datang saat produk sudah habis (pola jual per jam ESB + jam habis). Waste dinilai dengan HPP. Rumus sama dengan tab Waste & Lost.');
  }
  function sProfit(D,W){
@@ -187,7 +187,7 @@ window.ForecastRapat=(()=>{
   const tot=rows.reduce((s,r)=>s+r.margin,0),totL=rows.reduce((s,r)=>s+r.lostM,0);
   return slide(8,'Profitabilitas',`Margin kotor outlet 2026 ≈ <u>${rp(tot)}</u>; margin yang hilang karena kehabisan ≈ <u>${rp(totL)}</u>`,
    `<div class="rp-card rp-scroll"><table class="rp-tbl"><thead><tr><th>Produk</th><th>Harga rata-rata</th><th>HPP</th><th>Untung / pcs</th><th>Margin 2026 (setelah waste)</th><th>Waste (HPP)</th><th>Margin hilang (lost)</th><th>Arah</th></tr></thead><tbody>${rows.map(r=>{const [v,c]=verdict(r);return `<tr><td>${esc(r.l)}</td><td>${rp(r.price)}</td><td>${rp(r.h)}</td><td><b>${rp(r.m)}</b> <small>(${pct(r.cr,0)})</small></td><td>${rp(r.margin)}</td><td>${rp(r.w)}</td><td>${rp(r.lostM)}</td><td><span class="rp-chip ${c}">${v}</span></td></tr>`;}).join('')}</tbody></table></div>
-   <div class="rp-note">Aturan sederhana: kalau <b>untung per pcs lebih besar dari HPP</b> (mis. Ogura), kehabisan lebih mahal daripada sisa — stok boleh sedikit lebih longgar. Kalau untung per pcs kecil dibanding HPP (mis. Chiffon), sisa lebih mahal — stok dibuat lebih ketat.</div>`,
+   ${(()=>{const hiM=[...rows].sort((a,b)=>b.cr-a.cr)[0],loM=[...rows].sort((a,b)=>a.cr-b.cr)[0];return hiM&&loM&&hiM!==loM?`<div class="rp-note">Cara membaca: 1 pcs <b>${esc(hiM.l)}</b> yang tersisa rugi ${rp(hiM.h)}, tapi 1 pembeli yang kehabisan rugi untung ${rp(hiM.m)} — kehabisan ${nf(hiM.m/hiM.h,1)}× lebih mahal, jadi stoknya boleh lebih longgar. Sebaliknya 1 pcs <b>${esc(loM.l)}</b> yang tersisa (${rp(loM.h)}) setara untung dari ${nf(loM.h/loM.m,1)} pcs yang terjual — tambahannya harus lebih hati-hati.</div>`:'';})()}`,
    `Target waste dibedakan per produk sesuai marginnya, bukan satu angka untuk semua. Produk berlabel "Tambah stok" kehilangan margin lebih besar dari biaya waste-nya.`,
    'Margin kotor outlet = penjualan − HPP (harga pabrik ke outlet) − waste. Belum termasuk sewa, gaji, dan biaya operasional. Roti tidak ditampilkan (HPP belum diisi).');
  }
@@ -197,14 +197,14 @@ window.ForecastRapat=(()=>{
   return slide(9,'Akurasi rencana',`Rekomendasi sistem <u>${pct(S.sys)}</u> akurat; rencana akhir tim <u>${pct(S.acc)}</u>`,
    `<div class="rp-grid2"><div class="rp-card"><div class="rp-vs"><div><span>Sistem</span><b>${pct(S.sys)}</b><small>bias ${sgn(S.sysBias)}</small></div><div><span>Rencana final tim</span><b>${pct(S.acc)}</b><small>bias ${sgn(S.bias)}</small></div></div>
     ${hbars(S.people.map(p=>({l:p.name,v:p.acc,c:TEAL,x:`<small>· ${p.days} hari · bias ${sgn(p.bias)}</small>`})),{fmt:v=>pct(v),max:100})}</div>
-   <div class="rp-side">${kpi('Periode',`${esc(fmtD(S.from))} – ${esc(fmtD(S.to))}`,'')}${kpi('Arti bias',S.bias>3?'Rencana cenderung kebanyakan':S.bias<-3?'Rencana cenderung kekurangan':'Rencana seimbang',S.bias>3?'kelebihan rencana jadi waste atau stok yang dipindah':'')}</div></div>`,
+   <div class="rp-side">${kpi('Dasar penilaian',`${nf(S.days)} hari rencana tercatat`,`${esc(fmtD(S.from))} – ${esc(fmtD(S.to))} · akun forecaster aktif sejak 24 Nov`)}${kpi('Arti bias',S.bias>3?'Rencana cenderung kebanyakan':S.bias<-3?'Rencana cenderung kekurangan':'Rencana seimbang',S.bias>3?'kelebihan rencana jadi waste atau stok yang dipindah':'')}</div></div>`,
    `Rekomendasi sistem dipakai sebagai titik awal; tim mengubah hanya dengan alasan tercatat (pesanan, event, cuaca). Akurasi tiap forecaster dipantau bulanan di tab Performa forecaster.`,
    'Akurasi = 100% − total selisih (omzet rencana vs realisasi per hari) ÷ omzet realisasi. Rencana dinilai dari versi terakhir yang disimpan sebelum 00.00 hari H.');
  }
  function sNext(D,W){
   const items=[
    ['Desember','Rencana harian mengikuti pola Desember 2025 (tanggal puncak & akhir pekan), dievaluasi tiap minggu.'],
-   ['Stok vs margin','Target waste berbeda per produk; produk margin tinggi boleh lebih longgar, Chiffon lebih ketat.'],
+   ['Stok vs margin','Target waste berbeda per produk sesuai untung per pcs; produk yang margin hilangnya jauh di atas waste ditambah stoknya.'],
    ['Lost sales','Outlet yang sering habis sebelum jam 18.00 diberi tambahan stok atau transfer siang dari outlet terdekat.'],
    ['Outlet','Outlet yang turun 3 bulan berturut-turut dikunjungi & dievaluasi sebelum stoknya dipotong.'],
    ['Basket','Uji paket/bundling di outlet dengan belanja per transaksi terendah, ukur 4 minggu.'],
@@ -254,28 +254,28 @@ html.rp-open,html.rp-open body{overflow:hidden}
 .rp-tools{display:flex;align-items:center;gap:10px}.rp-count{font-size:13px;opacity:.8;font-variant-numeric:tabular-nums}
 .rp-tools button{height:32px;padding:0 12px;border:1px solid rgba(255,255,255,.3);border-radius:8px;background:transparent;color:#fff;font:600 13px inherit;font-family:inherit;cursor:pointer}
 .rp-tools button:hover{background:rgba(255,255,255,.12)}
-.rp-stage{flex:1;overflow:auto;padding:26px 34px 10px}
+.rp-stage{flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;padding:20px 34px 10px}.rp>*{min-width:0;max-width:100vw}.rp-slide,.rp-grid2>*,.rp-side{min-width:0}.rp-card{min-width:0;max-width:100%;overflow-x:auto}.rp-slide h1{overflow-wrap:anywhere}
 .rp-slide{display:none;max-width:1280px;margin:0 auto;animation:rpIn .25s ease}.rp-slide.on{display:block}
 @keyframes rpIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .rp-kick{font-size:12px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:${TEAL};margin-bottom:6px}
-.rp-slide h1{margin:0 0 18px;font-size:clamp(22px,2.6vw,34px);line-height:1.2;font-weight:800;color:${NAVY};letter-spacing:-.3px}
+.rp-slide h1{margin:0 0 14px;font-size:clamp(22px,2.6vw,34px);line-height:1.2;font-weight:800;color:${NAVY};letter-spacing:-.3px}
 .rp-slide h1 u{text-decoration:none;background:linear-gradient(transparent 62%,rgba(31,138,132,.22) 0)}
 .rp-lead{font-size:clamp(16px,1.6vw,21px);line-height:1.55;color:#3c4d5c;max-width:860px}
 .rp-cover{text-align:left;padding-top:6vh}.rp-cover h1{font-size:clamp(34px,5vw,60px)}.rp-logo{width:84px;height:84px;border-radius:50%;background:#fff;box-shadow:0 6px 24px rgba(23,43,66,.12);margin-bottom:22px;object-fit:contain}
 .rp-meta{margin-top:26px;font-size:14px;color:#6b7b8a}
 .rp-grid2{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(250px,1fr);gap:18px;align-items:start}
 .rp-card{background:#fff;border:1px solid #e1e7ed;border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px rgba(23,43,66,.04)}
-.rp-scroll{max-height:62vh;overflow:auto}
-.rp-side{display:grid;gap:12px}
-.rp-kpi{background:#fff;border:1px solid #e1e7ed;border-left:4px solid ${NAVY};border-radius:12px;padding:12px 14px}
+.rp-scroll{max-height:56vh;overflow:auto}
+.rp-side{display:grid;gap:10px}.rp-kpi .rp-hb{gap:2px}.rp-kpi .rp-hb-r{grid-template-columns:62px 1fr 30px;font-size:12px;padding:0}
+.rp-kpi{background:#fff;border:1px solid #e1e7ed;border-left:4px solid ${NAVY};border-radius:12px;padding:10px 14px}
 .rp-kpi.warn{border-left-color:${RED}}.rp-kpi.hl{border-left-color:${TEAL};background:#f1f8f7}
-.rp-kpi span{display:block;font-size:12px;color:#6b7b8a;font-weight:600}.rp-kpi b{display:block;font-size:20px;line-height:1.35;margin-top:3px;color:${NAVY}}.rp-kpi small{display:block;font-size:12px;color:#6b7b8a;margin-top:4px}
+.rp-kpi span{display:block;font-size:12px;color:#6b7b8a;font-weight:600}.rp-kpi b{display:block;font-size:18px;line-height:1.35;margin-top:3px;color:${NAVY}}.rp-kpi small{display:block;font-size:12px;color:#6b7b8a;margin-top:4px}
 .rp-chip{display:inline-block;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:700;background:#eef1f4;color:#5b6b79;white-space:nowrap}.rp-chip.up{background:#e3f3ef;color:#17766f}.rp-chip.down{background:#fbe9e5;color:#a8412f}
 .rp-take{margin-top:18px;display:flex;gap:14px;align-items:flex-start;background:${NAVY};color:#fff;border-radius:14px;padding:14px 18px;font-size:15px;line-height:1.55}
 .rp-take>b{flex:none;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;background:${TEAL};padding:4px 9px;border-radius:6px;margin-top:2px}
 .rp-src{margin-top:10px;font-size:12px;color:#7d8b98;line-height:1.5}
 .rp-note{margin-top:14px;font-size:14px;color:#3c4d5c;line-height:1.55;background:#fff;border:1px dashed #cdd6df;border-radius:12px;padding:12px 14px}
-.rp-svg{width:100%;height:auto;display:block}.rp-grid{stroke:#e8edf1}.rp-ax{font-size:12px;fill:#7d8b98}.rp-ax.up{fill:#17766f;font-weight:700}.rp-ax.down{fill:#a8412f;font-weight:700}
+.rp-svg{width:100%;height:auto;max-height:46vh;display:block}.rp-two .rp-svg{max-height:27vh}.rp-grid{stroke:#e8edf1}.rp-ax{font-size:12px;fill:#7d8b98}.rp-ax.up{fill:#17766f;font-weight:700}.rp-ax.down{fill:#a8412f;font-weight:700}
 .rp-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#5b6b79;margin-top:4px}.rp-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .rp-cap{font-size:12px;color:#7d8b98;margin-top:2px}
 .rp-mini{margin-top:12px;border-top:1px solid #eef1f4;padding-top:10px}.rp-mini>b{font-size:13px;color:#3c4d5c}
