@@ -1461,7 +1461,7 @@ window.ForecastDashboard=(()=>{
   const plan=trend.rows.find(x=>x.date===it.date)?.plan,E=closeEstimate(it,rows,sum,pred,trend);
   const rp=v=>v>0?'Rp'+Math.round(v).toLocaleString('id-ID'):'—',pc=(a,t)=>t>0&&a>0?Math.round(a/t*100).toLocaleString('id-ID')+'%':'—';
   const why=[];
-  if(E?.stock&&(E.bulkP>0||E.ordV>0))why.push(`pesanan ${moneyBig(E.ordV)}${E.bulkP>0?` dan borongan ±${E.bulkP} pcs (${moneyBig(E.bulkV)}, ${E.bulkO} outlet)`:''} sudah masuk omzet real tapi <b>tidak dihitung sebagai traffic alami</b> untuk sisa hari`);
+  if(E?.stock&&(E.bulkP>0||E.ordV>0))why.push(`${E.ordV>0?`pesanan hari ini ${moneyBig(E.ordV)}`:''}${E.ordV>0&&E.bulkP>0?' dan ':''}${E.bulkP>0?`borongan terdeteksi ±${E.bulkP} pcs (${moneyBig(E.bulkV)}, ${E.bulkO} outlet)`:''} <b>tidak dihitung sebagai traffic alami</b> saat menghitung laju jual sisa hari`);
   if(E?.stock&&E.want-E.rem>=Math.max(300000,E.want*.15))why.push(`sisa stok hanya cukup untuk <b>${moneyBig(E.rem)}</b> dari perkiraan permintaan ${moneyBig(E.want)} sampai tutup${E.out?` (${E.outO} dari ${ids.length} outlet sudah kehabisan sebagian varian; total ${E.out} varian habis)`:''}`);
   if(E&&!E.final&&E.pace!=null&&(E.stock||E.share>=.15)){const d=Math.round((E.pace-1)*100);if(Math.abs(d)>=5)why.push(`laju jual s.d. ${esc(jam)} ${d<0?'<b>'+Math.abs(d)+'% lebih lambat</b>':'<b>'+d+'% lebih cepat</b>'} dari pola biasanya`);}
   if(E&&!E.final&&E.pace!=null&&E.pace<.95){const wr=lastWeatherRows.filter(r=>ids.includes(r.id)&&r.today!=null);if(wr.length){const avg=wr.reduce((a,r)=>a+r.today,0)/wr.length;if(avg>=RAIN_RISK)why.push(`peluang hujan hari ini tinggi (rata-rata ${Math.round(avg)}%)`);}}
