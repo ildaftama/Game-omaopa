@@ -47,6 +47,22 @@ async function wfaDisetujui(uid) {
   const x = s.docs.find((d) => { const v = d.data(); return v.kategori === 'wfa' && v.status === 'approved' && (v.tanggalMulai || '') <= hariIni && (v.tanggalSelesai || v.tanggalMulai || '') >= hariIni; });
   return x ? { id: x.id } : null;
 }
+// ringkasan lokasi dari titik GPS (owner 2 Des 2026: atasan melihat rangkuman alamat, BUKAN koordinat).
+// Nama daerah dari OpenStreetMap (Nominatim, ≤1 permintaan/detik — hanya dipakai saat absen WFA, jadi jarang).
+async function ringkasLokasi(lat, lng) {
+  if (typeof lat !== 'number' || typeof lng !== 'number') return '';
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 4500);
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&accept-language=id&lat=' + lat.toFixed(5) + '&lon=' + lng.toFixed(5),
+      { headers: { 'User-Agent': 'HRIS-absen/1.0' }, signal: ac.signal });
+    if (!r.ok) return '';
+    const a = ((await r.json()) || {}).address || {}, out = [];
+    [a.road, a.village || a.suburb || a.neighbourhood || a.hamlet, a.town || a.municipality || a.city_district || (a.village ? a.suburb : ''), a.city || a.county || a.regency]
+      .forEach((x) => { x = String(x || '').trim(); if (x && !out.includes(x)) out.push(x); });
+    return out.join(', ').slice(0, 160);
+  } catch (e) { return ''; } finally { clearTimeout(t); }
+}
+function teksJarak(m) { return m == null ? '' : m >= 1000 ? (Math.round(m / 100) / 10).toString().replace('.', ',') + ' km' : Math.round(m) + ' m'; }
 // ---- peran & otoritas (lihat peran.js) ----
 const P = require('./peran');
 async function bacaPeranAkses() { const s = await db.doc('settings/peranAkses').get(); return P.daftarPeran(s.exists ? (s.data().peran || {}) : {}); }
@@ -896,7 +912,8 @@ exports.jadwalTim = onCall(async (req) => {
     const mulai = new Date(d.dari + 'T00:00:00+07:00'), akhir = new Date(new Date(d.sampai + 'T00:00:00+07:00').getTime() + 30 * 3600e3);
     const as = await db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<', akhir).get();
     as.forEach((x) => { const v = x.data(); if (!ids.has(v.karyawanUid) || !v.createdAt) return; const t = v.createdAt.toDate();
-      absen.push({ uid: v.karyawanUid, tgl: tanggalJkt(t), jam: jamJkt(t), ts: t.getTime(), type: v.type, mode: v.mode || 'normal', outlet: v.outlet || '', backup: v.mode === 'backup' ? (v.backupStatus || '') : '', wajah: v.wajah ? v.wajah.status : '' }); });
+      absen.push({ uid: v.karyawanUid, tgl: tanggalJkt(t), jam: jamJkt(t), ts: t.getTime(), type: v.type, mode: v.mode || 'normal', outlet: v.outlet || '', backup: v.mode === 'backup' ? (v.backupStatus || '') : '', wajah: v.wajah ? v.wajah.status : '',
+        ...(v.mode === 'wfa' ? { lokasi: v.lokasiRingkas ? { teks: v.lokasiRingkas.teks || '', dekat: v.lokasiRingkas.dekat || '', jarak: v.lokasiRingkas.jarakM == null ? null : v.lokasiRingkas.jarakM, akurasi: v.lokasiRingkas.akurasi == null ? null : v.lokasiRingkas.akurasi } : null, photoPath: v.fotoDihapus ? '' : (v.photoPath || '') } : {}) }); });
   }
   return { atasan: true, lingkup, anggota, jadwal, absen };
 });
@@ -1666,6 +1683,7 @@ exports.absenWajah = onCall(async (req) => {
   let outlet = kw.outlet || '', jarakM = null, radiusMaks = null, backup = null;
   const divK = hr.divisi || kw.divisi || '';
   const wfa = !bebas && !d.backupOutlet ? await wfaDisetujui(uid) : null;   // WFA hari ini sudah di-ACC atasan
+  let lokasiRingkas = null;   // WFA: rangkuman alamat dari GPS HP untuk atasan
   if (d.backupOutlet) {
     // backup: kasir/tim outlet bertugas di outlet lain → dicek terhadap titik outlet tujuan, dihitung masuk setelah di-ACC atasan
     const jabK = [hr.subDivisi, kw.subDivisi, hr.posisi, kw.posisi].join(' ');
@@ -1683,18 +1701,23 @@ exports.absenWajah = onCall(async (req) => {
     if (lat == null) throw new HttpsError('failed-precondition', 'Lokasi GPS belum terbaca. Nyalakan GPS dan izinkan akses lokasi.');
     jarakM = haversine(lat, lng, o.lat, o.lng); radiusMaks = await radiusUntuk(o);
     if (jarakM > radiusMaks) return { ok: false, alasan: 'di_luar_radius', jarak: Math.round(jarakM), outlet: kw.outlet, maks: radiusMaks };
+  } else if (wfa && lat == null) {
+    throw new HttpsError('failed-precondition', 'Lokasi HP belum terbaca. Absen WFA wajib menyalakan GPS dan mengizinkan akses lokasi, supaya atasan tahu lokasimu.');
   } else if (lat != null) {
     let best = null; outs.filter((x) => x.hrisAbsen !== false).forEach((x) => { const j = haversine(lat, lng, x.lat, x.lng); if (j != null && (!best || j < best.j)) best = { n: String(x.name).replace(/^Oma Opa Cakery\s*/i, ''), j }; });
     if (best) { jarakM = best.j; if (best.j <= RADIUS_DEKAT_BEBAS) outlet = best.n; }
     if (!outlet) outlet = 'Luar outlet';
+    if (wfa) { const teks = await ringkasLokasi(lat, lng);
+      lokasiRingkas = { teks, dekat: best ? best.n : '', jarakM: best ? Math.round(best.j) : null, akurasi: typeof d.akurasi === 'number' ? Math.round(d.akurasi) : null }; }
   } else if (!outlet) outlet = 'Luar outlet';
 
   // c. simpan foto & catatan absen
   const now = new Date(), tgl = tanggalJkt(now);
   const retensi = await aturanRetensi();   // owner 1 Des 2026: "langsung dihapus" → foto absen tidak disimpan
-  const photoPath = retensi.fotoAbsenBulan === 0 ? '' : await simpanFoto('absensi/' + uid + '/' + tgl + '_' + type + '_' + now.getTime() + '.jpg', buf);
+  // WFA: selfie WAJIB tersimpan (bukti untuk atasan) — bila HRD memilih "langsung dihapus", foto ikut terhapus di pembersihan berikutnya
+  const photoPath = retensi.fotoAbsenBulan === 0 && !wfa ? '' : await simpanFoto('absensi/' + uid + '/' + tgl + '_' + type + '_' + now.getTime() + '.jpg', buf);
   await db.collection('attendance').add({
-    karyawanUid: uid, outlet, type, mode: backup ? 'backup' : wfa ? 'wfa' : bebas ? 'bebas' : 'normal', ...(wfa ? { wfaIzin: wfa.id } : {}),
+    karyawanUid: uid, outlet, type, mode: backup ? 'backup' : wfa ? 'wfa' : bebas ? 'bebas' : 'normal', ...(wfa ? { wfaIzin: wfa.id } : {}), ...(lokasiRingkas ? { lokasiRingkas } : {}),
     ...(backup ? { outletAsal: backup.asal, backupStatus: type === 'masuk' ? 'menunggu' : 'ikut_masuk' } : {}),
     lokasi: { lat, lng, akurasi: typeof d.akurasi === 'number' ? d.akurasi : null },
     jarak: jarakM == null ? null : Math.round(jarakM), radiusMaks, photoPath, faceCheckFailed: false,
@@ -1721,7 +1744,12 @@ exports.absenWajah = onCall(async (req) => {
   if (backup && type === 'masuk') {
     try { await kirimKeAtasan(uid, 'Absen backup perlu ACC', (kw.namaLengkap || 'Karyawan') + ' absen masuk BACKUP di ' + outlet + ' (outlet asal ' + (backup.asal || '-') + ') pukul ' + jamJkt(now) + ', ' + Math.round(jarakM) + ' m dari titik. Buka tab Tim saya untuk ACC — belum terhitung masuk sebelum di-ACC.'); } catch (e) { /* notif gagal tidak menggagalkan absen */ }
   }
-  return { ok: true, jam: jamJkt(now), outlet, jarak: jarakM == null ? null : Math.round(jarakM), bebas: bebas || !!wfa, wfa: !!wfa, wajah, backup: !!backup, lembur: lemburInfo };
+  if (wfa && lokasiRingkas) {
+    const tempat = (lokasiRingkas.teks || 'lokasi di luar outlet') + (lokasiRingkas.dekat ? ' (±' + teksJarak(lokasiRingkas.jarakM) + ' dari ' + lokasiRingkas.dekat + ')' : '');
+    try { await kirimKeAtasan(uid, 'Absen WFA', (kw.namaLengkap || 'Karyawan') + ' absen ' + (type === 'masuk' ? 'masuk' : 'pulang') + ' WFA pukul ' + jamJkt(now) + ' di ' + tempat + '. Lihat di Tim saya › Monitoring absen.'); } catch (e) { /* notif gagal tidak menggagalkan absen */ }
+  }
+  return { ok: true, jam: jamJkt(now), outlet, jarak: jarakM == null ? null : Math.round(jarakM), bebas: bebas || !!wfa, wfa: !!wfa, wajah, backup: !!backup, lembur: lemburInfo,
+    lokasi: lokasiRingkas ? { teks: lokasiRingkas.teks, dekat: lokasiRingkas.dekat, jarak: lokasiRingkas.jarakM } : null };
 });
 
 // ================================================================ PAYROLL (migrasi dari sheet "REPORT PAYROLL URANUS")
@@ -2514,6 +2542,7 @@ exports.dataAbsen = onCall(async (req) => {
   const snap = await db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<=', akhir).get();
   return { tanggal: d.tanggal, items: snap.docs.map((x) => { const v = x.data(), w = v.wajah || {};
     return { id: x.id, uid: v.karyawanUid, type: v.type, mode: v.mode || '', outlet: v.outlet || '', jarak: v.jarak == null ? null : v.jarak,
+      lokasiRingkas: v.lokasiRingkas ? (v.lokasiRingkas.teks || '') + (v.lokasiRingkas.dekat ? ' · ±' + teksJarak(v.lokasiRingkas.jarakM) + ' dari ' + v.lokasiRingkas.dekat : '') : '',
       wajah: w.status || (v.faceCheckFailed ? 'gagal' : ''), skor: typeof w.skor === 'number' ? Math.round(w.skor * 100) / 100 : null, photoPath: v.photoPath || '', fotoDihapus: !!v.fotoDihapus,
       ts: v.createdAt ? v.createdAt.toMillis() : 0 }; }).sort((a, b) => a.ts - b.ts) };
 });
