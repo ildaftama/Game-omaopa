@@ -21,7 +21,7 @@ const patterns=()=>periodData().patterns.filter(g=>g.id===selected);
 const button=(label,to)=>`<button class="text-button" data-go="${to}">${label} →</button>`;
 const empty=text=>`<div class="workspace-empty">${esc(text)}</div>`;
 function accuracySummary(outletId){
- const cloud=window.ForecastPlanCloud;if(!cloud||cloud.state!=='ready')return null;
+ const cloud=window.ForecastPlanCloud;if(!cloud||!['ready','readonly'].includes(cloud.state))return null;
  const panels=window.PcsPanels.data();if(!panels.sales||!panels.orders)return null;
  const to=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'}),from=window.ForecastPlanner.shift(to,-56);
  cloud.watch?.(from,to);

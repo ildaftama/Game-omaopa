@@ -753,7 +753,7 @@ window.ForecastDashboard=(()=>{
   // bisa dibandingkan: real vs prediksi saya vs rencana tim. Baseline dipakai (bukan revisi
   // terakhir) karena itu forecast asli sebelum tahu hasil penjualan.
   const planAt=(()=>{
-   if(!cloud||cloud.state!=='ready')return ()=>null;
+   if(!cloud||!['ready','readonly'].includes(cloud.state))return ()=>null;
    // Rentang gabungan: cukup ke belakang untuk akurasi 56 hari (operationalSummary) dan ke
    // depan sampai akhir bulan berikutnya untuk grafik rencana tim.
    cloud.watch?.(planner.shift(today(),-56),planner.shift(today(),62));
@@ -877,7 +877,7 @@ window.ForecastDashboard=(()=>{
  // jadi tidak menambah beban Firestore di luar yang memang perlu.
  function wasteByOutlet(outletId){
   const cloud=window.ForecastPlanCloud,planner=window.ForecastPlanner;
-  if(!cloud||cloud.state!=='ready')return null;
+  if(!cloud||!['ready','readonly'].includes(cloud.state))return null;
   const t=today(),from=planner.shift(t,-7);
   cloud.watch?.(from,t);
   const panels=window.PcsPanels.data();
@@ -1121,7 +1121,7 @@ window.ForecastDashboard=(()=>{
  // operationalSummary() di bawah, cuma tidak di-cache (popup per-klik, bukan tiap render).
  function outletAccuracy(id){
   const cloud=window.ForecastPlanCloud,planner=window.ForecastPlanner,panels=window.PcsPanels.data();
-  if(!cloud||cloud.state!=='ready'||!panels.sales||!panels.orders)return null;
+  if(!cloud||!['ready','readonly'].includes(cloud.state)||!panels.sales||!panels.orders)return null;
   const from=planner.shift(today(),-56);
   const valid=(cloud.records||[]).filter(r=>r.outlet===id&&r.date>=from&&r.date<=today()).map(r=>planner.compare(r,panels.sales,panels.orders)).filter(c=>c.eligible&&c.complete);
   const actual=valid.reduce((s,c)=>s+c.actual,0);
@@ -1355,7 +1355,7 @@ window.ForecastDashboard=(()=>{
   // baseline yang diisi malam sebelumnya (tidak bisa diubah setelah tahu hasil); "Pengiriman real" =
   // jumlah yang benar2 dikirim setelah penyesuaian produksi (gagal/kelebihan produksi).
   const cloud=window.ForecastPlanCloud,panels=window.PcsPanels.data(),planner=window.ForecastPlanner;
-  if(cloud?.state==='ready'&&panels.sales&&panels.orders){
+  if(['ready','readonly'].includes(cloud?.state)&&panels.sales&&panels.orders){
    const plan={F:0,A:0,E:0,n:0},ship={F:0,A:0,E:0,n:0};est={w:0,sv:0,pcs:0,n:0,pool:new Map()};
    for(const r of cloud.records||[]){
     if(!r.date.startsWith(trend.ym)||r.date>trend.lastActual||(outletId!=='__all__'&&r.outlet!==outletId))continue;

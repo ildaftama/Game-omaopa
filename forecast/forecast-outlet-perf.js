@@ -52,7 +52,7 @@ window.ForecastOutletPerf=(()=>{
  let ym=today().slice(0,7),outlet='__all__';const open=new Set();
  function monthRange(m){const [y,mo]=m.split('-').map(Number);const last=new Date(Date.UTC(y,mo,0)).getUTCDate();return [m+'-01',m+'-'+String(last).padStart(2,'0')];}
  function collect(){
-  const cloud=window.ForecastPlanCloud,d=window.PcsPanels.data();if(!cloud||cloud.state!=='ready'||!d.sales||!d.orders)return null;
+  const cloud=window.ForecastPlanCloud,d=window.PcsPanels.data();if(!cloud||!['ready','readonly'].includes(cloud.state)||!d.sales||!d.orders)return null;
   const [from,to]=monthRange(ym);cloud.watch?.(from,to);
   const out=[];for(const r of cloud.records||[]){if(r.outlet==='pabrik'||r.date<from||r.date>to)continue;if(outlet!=='__all__'&&r.outlet!==outlet)continue;const c=model().compare(r,d.sales,d.orders);const ls=lines(r,c);out.push({r,ls});}
   return out;
