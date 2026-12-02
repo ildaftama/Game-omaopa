@@ -852,11 +852,46 @@ async function _staffUserDocs(){
     try{
       const staffSnap=await getDocs(collection(db,'staff'));
       const uSnaps=await Promise.all(staffSnap.docs.map(d=>getDoc(doc(db,'users',d.id)).catch(()=>null)));
-      return uSnaps.filter(s=>s && s.exists()).map(s=>s.data());
+      return uSnaps.filter(s=>s && s.exists()).map(s=>Object.assign({ __uid:s.id }, s.data()));
     }catch(e){ return []; }
   })();
   _staffUserDocsCache={ t:now, p:p };
   return p;
+}
+// Pendaftaran member per outlet (akun staff tidak dihitung).
+// Dengan rentang [fromMs, toMs): baris ringan { o: outlet terdekat, t: waktu daftar ms } dari dokumen yang daftar di rentang itu.
+// Tanpa rentang (semua waktu): hitungan server per outlet + per bulan, tanpa mengunduh dokumen.
+async function memberSignups(fromMs, toMs, outletNames){
+  if(!(await isAdmin())) throw {message:'Khusus admin.'};
+  const col=collection(db,'users');
+  const staff=await _staffUserDocs();
+  const msOf=v=>(v&&v.toMillis)?v.toMillis():((v&&v.seconds)?v.seconds*1000:0);
+  if(fromMs!=null && toMs!=null){
+    const skip={}; staff.forEach(d=>{ if(d.__uid) skip[d.__uid]=1; });
+    const snap=await getDocs(query(col, where('createdAt','>=',new Date(fromMs)), where('createdAt','<',new Date(toMs))));
+    const rows=[];
+    snap.forEach(d=>{ if(skip[d.id]) return; const x=d.data(); rows.push({ o:x.homeOutlet||'', t:msOf(x.createdAt) }); });
+    return { mode:'range', rows:rows };
+  }
+  const names=[...new Set((outletNames||[]).filter(Boolean))];
+  const cnt=q=>getCountFromServer(q).then(s=>s.data().count);
+  const first=await getDocs(query(col, orderBy('createdAt'), limit(1)));
+  const startMs=first.docs.length?msOf(first.docs[0].data().createdAt):Date.now();
+  const now=new Date(), months=[];
+  for(let d=new Date(new Date(startMs).getFullYear(), new Date(startMs).getMonth(), 1); d<=now; d=new Date(d.getFullYear(), d.getMonth()+1, 1)) months.push(d);
+  const [total, perOutlet, perMonth]=await Promise.all([
+    cnt(col),
+    Promise.all(names.map(n=>cnt(query(col, where('homeOutlet','==',n))))),
+    Promise.all(months.map(m=>cnt(query(col, where('createdAt','>=',m), where('createdAt','<',new Date(m.getFullYear(), m.getMonth()+1, 1))))))
+  ]);
+  const byOutlet={}; names.forEach((n,i)=>{ byOutlet[n]=perOutlet[i]; });
+  const byMonth=months.map((m,i)=>({ y:m.getFullYear(), m:m.getMonth()+1, count:perMonth[i] }));
+  staff.forEach(d=>{
+    if(d.homeOutlet && byOutlet[d.homeOutlet]>0) byOutlet[d.homeOutlet]--;
+    const t=msOf(d.createdAt); if(!t) return; const dt=new Date(t);
+    const b=byMonth.find(r=>r.y===dt.getFullYear() && r.m===dt.getMonth()+1); if(b && b.count>0) b.count--;
+  });
+  return { mode:'all', total:Math.max(0,total-staff.length), byOutlet:byOutlet, byMonth:byMonth };
 }
 async function memberOutletSummary(outletNames){
   const cutoff=new Date(Date.now()-30*86400000);
@@ -2429,7 +2464,7 @@ window.OmaOpa = {
   redeem, listVouchers, listRewardsPublic,
   isStaff, findVoucher, markVoucherUsed,
   getMemberByUid, awardPoints, getStaffOutlet,
-  getStaffInfo, listTransactions, listUsedVouchers, voucherStats,repeatRateByOutlet, avgTransactionStats, memberOutletSummary, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
+  getStaffInfo, listTransactions, listUsedVouchers, voucherStats,repeatRateByOutlet, avgTransactionStats, memberOutletSummary, memberSignups, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
   isAdmin, isSuper, isMaster, isHRD, getMemberByPhone, listMembers, listMembersPage, listMembersWhere, memberStats, getMemberScore,
   adminAdjustPoints, adminSetPoints, adminSetScore, adminResetPoints, adminClearTransactions, deleteTransaction,
   listOutlets, listPublicOutlets, addOutlet, updateOutlet, deleteOutlet, seedOutlets, parseMapsLatLng, buildMapsLink,
