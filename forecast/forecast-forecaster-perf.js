@@ -22,7 +22,7 @@ window.ForecastForecasterPerf=(()=>{
  const isMaster=()=>!!window.ForecastRolePolicy?.accountAdmin?.(window.ForecastAuth?.role);
  async function savePerfExclude(list){const cur=window.DATA_SOURCES||{},pr=cur.preferences||{},cfg={...cur,updatedAt:new Date().toISOString(),preferences:{...pr,products:{...(pr.products||{}),perfExclude:list}}};await window.ForecastSourceCloud.save(cfg,['Performa forecaster: periode yang dikecualikan diubah']);window.DATA_SOURCES=cfg;window.dispatchEvent(new Event('forecast-settings-changed'));}
  let exForm=false,exMsg='';
- let period=30,who='__all__',view='outlet',sortBy='worst',open=null,opOpen=null,unit='rp',mu='rp',busy=0,timer=null,users=null,stopUsers=null;const authors=new Map(),queued=new Set(),memo=new Map();
+ let period=30,who='__all__',view='outlet',sortBy='worst',open=null,opOpen=null,unit='rp',mu='rp',rng=null,busy=0,timer=null,users=null,stopUsers=null;const authors=new Map(),queued=new Set(),memo=new Map();
  const rerender=()=>{if(timer)return;timer=setTimeout(()=>{timer=null;window.dispatchEvent(new Event('forecast-perf-render'));},800);};
  function watchUsers(){if(stopUsers||!window.ForecastAccountsAPI?.listen)return;stopUsers=window.ForecastAccountsAPI.listen(l=>{if(l){users=new Map(l.map(u=>[u.uid,u]));rerender();}});}
  // Owner 2026-12-02 ("loadingnya lama"): penyusun versi awal (revisi 1) tidak pernah berubah, jadi disimpan di
@@ -56,11 +56,20 @@ window.ForecastForecasterPerf=(()=>{
   for(const day of Object.values(items))for(const o of Object.values(day))for(const [l,[p,n]] of Object.entries(o)){const x=t[l]||(t[l]=[0,0]);x[0]+=p||0;x[1]+=n||0;}
   return l=>{const x=t[l];return x&&x[0]>0?x[1]/x[0]:(REF_PRICE[l]||0)*.5;};
  }
+ // Owner 2026-12-02: rentang bisa 7/30/60 hari terakhir, satu bulan tertentu, atau tanggal custom.
+ const lastDay=ym=>{const [y,m]=ym.split('-').map(Number);return new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);};
+ function rangeOf(t,P){const y=P.shift(t,-1);
+  if(rng?.month){const f=rng.month+'-01',e=lastDay(rng.month);return {from:f,to:e<y?e:y};}
+  if(rng?.from&&rng?.to)return {from:rng.from,to:rng.to>y?y:rng.to};
+  return {from:P.shift(t,-period),to:y};}
+ const MONTHS=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+ function monthOpts(){const t=today(),out=[];let y=+t.slice(0,4),m=+t.slice(5,7);for(let i=0;i<12;i++){const k=`${y}-${String(m).padStart(2,'0')}`;if(k<'2026-10')break;out.push(k);m--;if(!m){m=12;y--;}}return out;}
  function collect(){
   const cloud=window.ForecastPlanCloud,P=window.ForecastPlanner,d=window.PcsPanels?.data?.();
   if(!cloud||!['ready','readonly'].includes(cloud.state)||!d?.sales||!d?.orders||!P)return null;
   watchUsers();if(!users)return null;
-  const bk=backup(),t=today(),from=bk?bk.from:P.shift(t,-period),to=bk?bk.to:P.shift(t,-1),recs=(cloud.allRecords||cloud.records||[]).filter(r=>!r.deleted&&r.outlet!=='pabrik'&&r.date>=from&&r.date<=to&&(bk||!inEx(r.date)));
+  {const R0=rangeOf(today(),P);cloud.watch?.(R0.from,R0.to);}
+  const bk=backup(),t=today(),R=rangeOf(t,P),from=bk?bk.from:R.from,to=bk?bk.to:R.to,recs=(cloud.allRecords||cloud.records||[]).filter(r=>!r.deleted&&r.outlet!=='pabrik'&&r.date>=from&&r.date<=to&&(bk||!inEx(r.date)));
   const dayAuthors=new Map();
   const stock=window.STOCK_DAILY,labels=stock?.labels||[],recap=window.DAILY_RECAP_SUMMARY?.wasteItems||window.WASTE_LOST_ITEMS||{},lost=window.ForecastLostDaily,prices=window.FORECAST_REALIZED_PRICES?.outlets||{},hpp=hppMap(),area=areaOf();
   const price=(id,l)=>(PRICE_NAME[l]?prices[id]?.[PRICE_NAME[l]]?.price:0)||REF_PRICE[l]||0;
@@ -175,12 +184,14 @@ window.ForecastForecasterPerf=(()=>{
   <div class="fpf-scroll"><table class="fpf-table"><thead><tr><th>${view==='outlet'?'Outlet':view==='prod'?'Produk':'Area'}</th><th>${isProd?'Hari':'Outlet-hari'}</th><th>Rencana → real<small>${mu==='pcs'?'pcs reguler':'omzet reguler (Rupiah)'}</small></th><th>Akurasi ${uLab}<small>total per hari</small></th><th>Waste<small>sisa kue (HPP)</small></th><th>Lost sales murni<small>tanpa transfer</small></th></tr></thead><tbody>${list.map(row).join('')||'<tr><td colspan="6">Belum ada data.</td></tr>'}</tbody></table></div></section>`;
  }
  function render(){
-  const c=collect(),per=[[7,'7 hari'],[30,'30 hari'],[60,'60 hari']].map(([k,l])=>`<button type="button" data-fpf-period="${k}" class="${period===k?'on':''}" aria-pressed="${period===k}">${l}</button>`).join('');
+  const c=collect(),per=[[7,'7 hari'],[30,'30 hari'],[60,'60 hari']].map(([k,l])=>`<button type="button" data-fpf-period="${k}" class="${!rng&&period===k?'on':''}" aria-pressed="${!rng&&period===k}">${l}</button>`).join('');
+  const Rv=rangeOf(today(),window.ForecastPlanner),mSel=`<select class="fpf-msel${rng?.month?' on':''}" data-fpf-month aria-label="Pilih bulan"><option value="">Pilih bulan…</option>${monthOpts().map(k=>`<option value="${k}" ${rng?.month===k?'selected':''}>${MONTHS[+k.slice(5,7)-1]} ${k.slice(0,4)}</option>`).join('')}</select>`;
+  const cust=`<span class="fpf-cust${rng?.from?' on':''}"><input type="date" data-fpf-from value="${esc(Rv.from)}" max="${esc(Rv.to)}" aria-label="Dari tanggal"><span>–</span><input type="date" data-fpf-to value="${esc(Rv.to)}" min="${esc(Rv.from)}" aria-label="Sampai tanggal"></span>`;
   if(!c)return '<div id="fpf-root"><article class="workspace-card"><p class="fs-use">Memuat rencana tim, akun, dan penjualan…</p></article></div>';
   const d=s=>new Date(s+'T12:00:00Z').toLocaleDateString('id-ID',{day:'numeric',month:'short'});
     const body=c.rows.length?c.rows.map(g=>line(`<button type="button" class="fpf-name${open===g.uid?' on':''}" data-fpf-open="${esc(g.uid)}">${esc(personName(g.uid))}</button><small>${esc(window.ForecastRolePolicy?.ROLE_LABEL?.[users.get(g.uid)?.role]||'')}</small>`,g.sum,'','',g.uid)).join('')+(c.rows.length>1?line('Seluruh forecaster',c.team,'fpf-team','','__team__'):''):`<tr><td colspan="6">${c.pending?'Memuat penyusun rencana…':'Belum ada rencana dari akun terdaftar yang bisa dinilai pada periode ini.'}</td></tr>`;
   const skip=c.skipped.master+c.skipped.legacy?` Tidak dinilai: ${[c.skipped.legacy?`${nf(c.skipped.legacy)} rencana akun lama tanpa nama`:'',c.skipped.master?`${nf(c.skipped.master)} rencana Master`:''].filter(Boolean).join(' dan ')}.`:'';
-  return `<div id="fpf-root"><article class="workspace-card"><div class="fpf-head"><div><h3 class="fs-h3">Performa forecaster</h3><p class="fs-use">${d(c.from)} – ${d(c.to)}. Hanya akun terdaftar (bukan Master). Rencana dikreditkan ke penyusun versi awalnya.${skip}${c.pending?` Memuat ${nf(c.pending)} penyusun…`:''}</p></div><div class="fpf-periods" role="group" aria-label="Periode">${per}</div></div>
+  return `<div id="fpf-root"><article class="workspace-card"><div class="fpf-head"><div><h3 class="fs-h3">Performa forecaster</h3><p class="fs-use">${d(c.from)} – ${d(c.to)}. Hanya akun terdaftar (bukan Master). Rencana dikreditkan ke penyusun versi awalnya.${skip}${c.pending?` Memuat ${nf(c.pending)} penyusun…`:''}</p></div><div class="fpf-range"><div class="fpf-periods" role="group" aria-label="Periode">${per}</div>${mSel}${cust}</div></div>
   ${exView()}
   <div class="fpf-scroll"><table class="fpf-table">${head('Forecaster')}<tbody>${body}</tbody></table></div>
   ${c.rows.length&&!open?'<p class="fpf-hint">Klik persentase akurasi atau nama forecaster untuk melihat detail per outlet, produk, dan area.</p>':''}${detail(c)}
@@ -198,8 +209,11 @@ window.ForecastForecasterPerf=(()=>{
   try{await savePerfExclude([...excl(),{from,to,note,by:window.ForecastWhoAmI?.()?.name||'Master',at:new Date().toISOString()}]);exForm=false;exMsg='';}catch(err){exMsg='Belum tersimpan: '+(err?.message||'coba lagi');}
   window.dispatchEvent(new Event('forecast-perf-render'));});
  document.addEventListener('click',e=>{const t=e.target.closest?.('#fpf-root [data-fpf-period],#fpf-root [data-fpf-open],#fpf-root [data-fpf-view],#fpf-root [data-fpf-sort],#fpf-root [data-fpf-close],#fpf-root [data-fpf-op],#fpf-root [data-fpf-unit]');if(!t)return;let jump=false;if(t.dataset.fpfUnit){unit=t.dataset.fpfUnit;window.dispatchEvent(new Event('forecast-perf-render'));return;}if(t.dataset.fpfOp){opOpen=opOpen===t.dataset.fpfOp?null:t.dataset.fpfOp;window.dispatchEvent(new Event('forecast-perf-render'));return;}
-  if(t.dataset.fpfPeriod)period=+t.dataset.fpfPeriod;else if(t.dataset.fpfOpen){open=open===t.dataset.fpfOpen?null:t.dataset.fpfOpen;jump=!!open;}else if(t.dataset.fpfSort)sortBy=t.dataset.fpfSort;else if(t.hasAttribute('data-fpf-close'))open=null;else view=t.dataset.fpfView;
+  if(t.dataset.fpfPeriod){period=+t.dataset.fpfPeriod;rng=null;}else if(t.dataset.fpfOpen){open=open===t.dataset.fpfOpen?null:t.dataset.fpfOpen;jump=!!open;}else if(t.dataset.fpfSort)sortBy=t.dataset.fpfSort;else if(t.hasAttribute('data-fpf-close'))open=null;else view=t.dataset.fpfView;
   window.dispatchEvent(new Event('forecast-perf-render'));if(jump)setTimeout(()=>document.getElementById('fpf-detail')?.scrollIntoView({behavior:'smooth',block:'start'}),60);});
+ document.addEventListener('change',e=>{const el=e.target;if(!el.closest?.('#fpf-root'))return;
+  if(el.matches('[data-fpf-month]')){rng=el.value?{month:el.value}:null;window.dispatchEvent(new Event('forecast-perf-render'));return;}
+  if(el.matches('[data-fpf-from],[data-fpf-to]')){const root=el.closest('#fpf-root'),f=root.querySelector('[data-fpf-from]')?.value,t=root.querySelector('[data-fpf-to]')?.value;if(f&&t&&f<=t){rng={from:f,to:t};window.dispatchEvent(new Event('forecast-perf-render'));}}});
  for(const ev of ['forecast-plans-changed','forecast-lost-daily','forecast-data-refreshed','forecast-transfer','forecast-settings-changed'])window.addEventListener(ev,()=>{if(document.getElementById('fpf-root'))rerender();});
  // Penyusun dimuat di belakang layar sesudah halaman siap (hanya peran yang bisa membuka tab ini).
  let pre=0;const prefetch=()=>{if(pre>12||!window.ForecastRolePolicy?.auditView?.(window.ForecastAuth?.role))return;pre++;let c=null;try{c=collect();}catch{}if(!c)setTimeout(prefetch,5000);};
