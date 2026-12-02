@@ -680,7 +680,7 @@ exports.hapusAbsensi = onCall(async (req) => {
 });
 
 // hapus pengajuan cuti, lembur, slip payroll, atau laporan WFA (beserta foto/berkasnya), mis. data masa uji coba
-const KOLEKSI_HAPUS = { cuti: 'cuti', lembur: 'lembur', payroll: 'payroll', wfa: 'wfaLaporan' };
+const KOLEKSI_HAPUS = { cuti: 'cuti', lembur: 'lembur', payroll: 'payroll', wfa: 'wfaLaporan', izin: 'izin' };   // izin: mis. data uji coba WFA (owner 2 Des 2026), absen WFA yang terkait ikut terhapus
 exports.hapusData = onCall(async (req) => {
   const oleh = await pastikanIzin(req, 'hapusAbsensi');
   const d = req.data || {}, kol = KOLEKSI_HAPUS[d.jenis];
@@ -695,10 +695,13 @@ exports.hapusData = onCall(async (req) => {
     if (!ids.length || ids.length > 50) throw new HttpsError('invalid-argument', 'Pilih 1–50 data.');
     docs = (await Promise.all(ids.map((id) => db.doc(kol + '/' + id).get()))).filter((x) => x.exists);
   }
+  if (d.jenis === 'izin' && docs.length) {   // absen WFA yang menempel pada izin ini ikut dihapus
+    for (const x of docs.slice()) { const as = await db.collection('attendance').where('wfaIzin', '==', x.id).get(); as.forEach((a) => docs.push(a)); } }
   const berkas = [];
   docs.forEach((x) => { const v = x.data(); [v.buktiPath, v.photoPath, v.filePath].concat(v.dokumenPaths || []).forEach((p) => { if (p && typeof p === 'string' && !/^https?:/.test(p)) berkas.push(p); }); });
   for (let i = 0; i < docs.length; i += 400) { const b = db.batch(); docs.slice(i, i + 400).forEach((x) => b.delete(x.ref)); await b.commit(); }
   await Promise.all(berkas.map(async (p) => { try { await bucket().file(p).delete(); } catch (e) {} }));
+  if (d.jenis === 'izin') await denyut('izin', 'absen');
   await db.collection('logHapusAbsensi').add({ oleh, jenis: d.jenis, jumlah: docs.length, ids: docs.map((x) => x.id).slice(0, 50), periode: d.periode || '', pada: admin.firestore.FieldValue.serverTimestamp() });
   return { dihapus: docs.length, berkas: berkas.length };
 });
