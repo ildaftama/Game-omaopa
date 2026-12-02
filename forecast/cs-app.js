@@ -278,11 +278,14 @@ function checkView(){
  const st=r=>r.ok?'<span class="st ok">Sama</span>':r.onlySheet?'<span class="st warn">Belum diinput di web</span>':r.onlyWeb?'<span class="st info">Belum ada di sheet</span>':`<span class="st bad">Selisih ${r.web>r.sheet?'+':''}${nf(r.web-r.sheet)}</span>`;
  const sheetList=C.sheetAll.filter(o=>o.date>=addD(today(),-1)).sort((a,b)=>(a.date+a.outlet).localeCompare(b.date+b.outlet));
  const done=new Set(S.orders.map(x=>x.sheetKey).filter(Boolean)),todo=sheetList.filter(o=>!done.has(o.k));
- const dates=[...new Set([...byDate.keys(),...sheetList.map(o=>o.date)])].sort().reverse();
+ const dates=[...new Set([...byDate.keys(),...sheetList.map(o=>o.date)])].sort();
  if(S.cekDate&&!dates.includes(S.cekDate))S.cekDate='';
  const f=S.cekF||'bad',sel=S.cekDate;
  const top=`<div class="cs-cek-top">${todo.length?(canEdit()?`<button type="button" class="button fp-primary cs-big" data-simport-all>Input semua pesanan sheet ke web (${nf(todo.length)})</button><span>Pesanan sheet kemarin &amp; seterusnya yang belum ada di web. Setelah masuk, lengkapi yang bertanda <b>Belum lengkap</b> di Daftar pesanan.</span>`:`<span class="st warn">${nf(todo.length)} pesanan sheet belum diinput ke web</span>`):(sheetList.length?'<span class="st ok">Semua pesanan sheet sudah ada di web</span>':'')}</div>`;
- const chips=dates.map(d=>{const rs=byDate.get(d)||[],b=rs.filter(r=>!r.ok).length,t=sheetList.filter(o=>o.date===d&&!done.has(o.k)).length;return `<button type="button" class="cs-dchip ${sel===d?'on':''} ${b?'bad':''}" data-cek-date="${esc(d)}"><b>${esc(dLabel(d))}</b><small>${b?nf(b)+' selisih':'cocok'}${t?' · '+nf(t)+' belum di web':''}</small></button>`;}).join('');
+ // Tanggal bermasalah (selisih / belum di web) + kemarin s.d. lusa jadi tombol; tanggal lain lewat pilihan "Tanggal lain".
+ const near=new Set([-1,0,1,2].map(n=>addD(today(),n))),issue=d=>(byDate.get(d)||[]).some(r=>!r.ok)||sheetList.some(o=>o.date===d&&!done.has(o.k));
+ const chipDates=dates.filter(d=>near.has(d)||issue(d)||d===sel),otherDates=dates.filter(d=>!chipDates.includes(d));
+ const chips=chipDates.map(d=>{const rs=byDate.get(d)||[],b=rs.filter(r=>!r.ok).length,t=sheetList.filter(o=>o.date===d&&!done.has(o.k)).length;return `<button type="button" class="cs-dchip ${sel===d?'on':''} ${b?'bad':''}" data-cek-date="${esc(d)}"><b>${esc(dLabel(d))}</b><small>${b?nf(b)+' selisih':'cocok'}${t?' · '+nf(t)+' belum di web':''}</small></button>`;}).join('')+(otherDates.length?`<select class="cs-dother" data-cek-other aria-label="Tanggal lain"><option value="">Tanggal lain (${nf(otherDates.length)}, semua cocok)</option>${otherDates.map(d=>`<option value="${esc(d)}">${esc(dLabel(d))} · ${esc(d)}</option>`).join('')}</select>`:'');
  let body='';
  if(!sel)body=`<p class="cs-cek-hint">Pilih tanggal di atas untuk melihat rincian pencocokan dan isi sheet.</p>`;
  else{
@@ -435,6 +438,7 @@ document.addEventListener('input',e=>{
  if(S.topSheet&&e.target.matches('[data-sq]')){const v=parseInt(e.target.value,10);if(v>0){S.topSheet.q=v;const b=document.querySelector('[data-sok]'),t=topByName(S.topSheet.top);if(b)b.textContent=`${S.topSheet.lineIdx!=null?'Simpan':'Masukkan keranjang'} · ${rp((S.topSheet.m.price+(t?.price||0))*v)}`;}return;}
 });
 document.addEventListener('change',e=>{
+ const cko=e.target.closest('[data-cek-other]');if(cko){if(cko.value){S.cekDate=cko.value;paintView();}return;}
  const ps=e.target.closest?.('[data-pshow]');if(ps&&!canEdit()){ps.checked=!ps.checked;return;}if(ps){const n=ps.dataset.pshow,h=new Set((cfg().hidden||[]).map(String));if(ps.checked){for(const x of [...h])if(low(x)===low(n))h.delete(x);}else h.add(n);saveCfg({hidden:[...h]},ps.checked?`${n} tampil di POS.`:`${n} disembunyikan dari POS.`);return;}
  if(e.target.matches('[data-f="outlet"],[data-f="date"]')&&S.checkout)paintModal();
  if(e.target.matches('[data-qty]'))paintCart();
