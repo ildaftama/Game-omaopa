@@ -95,12 +95,13 @@ window.ForecastRapat=(()=>{
   const lfl=gr(l26,l25),last=D.lastM,lastG=gr(D.M.get(last)?.g,D.M.get('2025'+last.slice(4))?.g);
   const o25=new Set(D.ytd25.flatMap(m=>[...(D.M.get(m)?.outs||[])])).size,o26=new Set(D.m26.flatMap(m=>[...(D.M.get(m)?.outs||[])])).size;
   let real='';if(D.TX){const a25=D.ytd25.reduce((s,m)=>s+(D.TX.TM.get(m)?.a||0),0),a26=D.m26.reduce((s,m)=>s+(D.TX.TM.get(m)?.a||0),0);if(a25>0&&a26>0)real=kpi('Omzet nyata ESB (pembayaran)',rp(a26),`${chip(gr(a26,a25))} vs ${rp(a25)} tahun lalu`);}
+  let dec='';if(D.TX){const c=ms=>ms.reduce((s,m)=>s+(D.TX.TM.get(m)?.c||0),0),a=ms=>ms.reduce((s,m)=>s+(D.TX.TM.get(m)?.a||0),0),c25=c(D.ytd25),c26=c(D.m26);if(c25&&c26){const gc=gr(c26,c25),gb=gr(a(D.m26)/c26,a(D.ytd25)/c25);dec=`Jumlah transaksi ${sgn(gc)}, belanja per transaksi ${sgn(gb)} — ${Math.abs(gc)>Math.abs(gb)?'perubahan omzet terutama datang dari <b>jumlah pembeli</b>':'perubahan omzet terutama datang dari <b>nilai belanja</b>'}. `;}}
   const hi=foot.map((v,i)=>[v,i]).filter(x=>x[0]!=null).sort((a,b)=>b[0]-a[0]);
   const title=g==null?'Tren penjualan 2025 vs 2026':`Jan–${MS[D.nLast-1]} 2026 ${g>=0?'naik':'turun'} <u>${sgn(g)}</u> dibanding periode yang sama 2025`;
   return slide(2,'Tren penjualan',title,
    `<div class="rp-grid2"><div class="rp-card">${bars({labels:MS,series:[{name:'2025',color:GRAY,vals:v25},{name:'2026',color:NAVY,vals:v26}],foot})}</div>
    <div class="rp-side">${kpi(`Nilai penjualan Jan–${MS[D.nLast-1]} 2026`,rp(y26),`${chip(g)} vs ${rp(y25)} (2025)`)}${kpi('Outlet yang sama (like-for-like)',sgn(lfl),'hanya outlet yang buka ≥20 hari di bulan yang sama kedua tahun','')}${kpi(`${ML[D.nLast-1]} 2026 vs ${ML[D.nLast-1]} 2025`,sgn(lastG),'')}${real}${kpi('Jumlah outlet aktif',`${o25} → ${o26}`,'2025 → 2026')}</div></div>`,
-   `${g!=null&&lfl!=null&&Math.abs(g-lfl)>3?`Pertumbuhan total (${sgn(g)}) ${g>lfl?'lebih banyak didorong outlet baru':'tertahan outlet yang tutup/pindah'}; outlet lama sendiri ${sgn(lfl)}. `:''}Bulan terkuat vs tahun lalu: <b>${hi.slice(0,2).map(x=>MS[x[1]]).join(', ')}</b>; terlemah: <b>${hi.slice(-2).map(x=>MS[x[1]]).join(', ')}</b> — pola ini dipakai menyusun target bulanan, bukan rata-rata setahun.`,
+   `${dec}${g!=null&&lfl!=null&&Math.abs(g-lfl)>3?`Pertumbuhan total (${sgn(g)}) ${g>lfl?'lebih banyak didorong outlet baru':'tertahan outlet yang tutup/pindah'}; outlet lama sendiri ${sgn(lfl)}. `:''}Bulan terkuat vs tahun lalu: <b>${hi.slice(0,2).map(x=>MS[x[1]]).join(', ')}</b>; terlemah: <b>${hi.slice(-2).map(x=>MS[x[1]]).join(', ')}</b> — pola ini dipakai menyusun target bulanan, bukan rata-rata setahun.`,
    'Nilai penjualan = pcs terjual (POS ESB) × harga rata-rata realisasi per outlet (harga tetap, jadi perubahan murni volume). Angka bawah grafik = pertumbuhan per bulan.');
  }
  function sDec(D){
@@ -139,12 +140,12 @@ window.ForecastRapat=(()=>{
   const tot=rows.reduce((s,r)=>s+r.v26,0);rows.forEach(r=>{r.sh=r.v26/tot*100;r.g=r.q25>0?gr(r.q26,r.q25):null;});rows.sort((a,b)=>b.v26-a.v26);
   const sku=D.labels.map((l,p)=>({l,p,q:y(D.m26,[p],'q'),v:y(D.m26,[p],'gp'),q25:y(D.ytd25,[p],'q')})).filter(r=>r.q>0).sort((a,b)=>b.v-a.v);
   const col=[NAVY,TEAL,'#5b7088',AMBER,'#8aa1b6','#c7b08a'];
-  const fast=sku.filter(r=>r.q25>100).map(r=>({...r,g:gr(r.q,r.q25)})).sort((a,b)=>b.g-a.g);
+  const fast=sku.filter(r=>r.q25>=2000).map(r=>({...r,g:gr(r.q,r.q25)})).sort((a,b)=>b.g-a.g);
   return slide(5,'Performa produk',`${esc(rows[0].n)} = <u>${pct(rows[0].sh,0)}</u> nilai penjualan; ${esc(rows[1].n)} ${pct(rows[1].sh,0)}`,
    `<div class="rp-grid2"><div class="rp-card"><div class="rp-stack">${rows.map((r,i)=>`<i style="width:${r.sh}%;background:${col[i]}" title="${esc(r.n)}"></i>`).join('')}</div>
     <table class="rp-tbl"><thead><tr><th>Keluarga produk</th><th>Nilai Jan–${MS[D.nLast-1]} 2026</th><th>Porsi</th><th>Pcs</th><th>Pcs vs 2025</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td><i class="rp-dot" style="background:${col[i]}"></i>${esc(r.n)}</td><td>${rp(r.v26)}</td><td>${pct(r.sh,1)}</td><td>${nf(r.q26)}</td><td>${r.g==null?'<span class="rp-chip">baru</span>':chip(r.g)}</td></tr>`).join('')}</tbody></table></div>
    <div class="rp-side">${kpi('5 varian terlaris (nilai)',sku.slice(0,5).map(r=>esc(r.l)).join('<br>'),'')}${kpi('Varian tumbuh tercepat (pcs)',fast.slice(0,3).map(r=>`${esc(r.l)} ${sgn(r.g,0)}`).join('<br>'),'')}${kpi('Varian melemah (pcs)',fast.slice(-3).reverse().map(r=>`${esc(r.l)} ${sgn(r.g,0)}`).join('<br>'),'','warn')}</div></div>`,
-   `Kapasitas produksi & bahan baku diprioritaskan ke keluarga dengan porsi terbesar dan yang tumbuh. Varian yang terus melemah dievaluasi (resep, harga, display) atau dikurangi frekuensi produksinya.`,
+   `${(()=>{const d=rows.filter(r=>r.g!=null&&r.sh>=5).sort((a,b)=>a.g-b.g)[0];return d&&d.g<-5?`<b>${esc(d.n)}</b> (porsi ${pct(d.sh,0)}) turun ${sgn(d.g,0)} pcs — ini penyumbang terbesar penurunan; cari penyebabnya (harga, rasa, kompetitor, stok habis) sebelum menambah varian baru. `:'';})()}Kapasitas produksi & bahan baku diprioritaskan ke keluarga dengan porsi terbesar dan yang tumbuh. Varian yang terus melemah dievaluasi (resep, harga, display) atau dikurangi frekuensi produksinya.`,
    'Pcs dari POS ESB (termasuk pesanan). Nilai = pcs × harga rata-rata realisasi.');
  }
  function sTx(D){
@@ -173,7 +174,7 @@ window.ForecastRapat=(()=>{
   return slide(7,'Waste & lost sales',`2026: waste <u>${pct(om>0?wR/om*100:null)}</u> dari omzet, tapi pembeli yang kehabisan ≈ <u>${pct(sold+lP>0?lP/(sold+lP)*100:null)}</u> permintaan`,
    `<div class="rp-grid2"><div class="rp-card">${lines({labels:lab,series:[{name:'Lost sales (% permintaan)',color:RED,vals:rows.map(r=>r.lost)},{name:'Waste (% omzet)',color:TEAL,vals:rows.map(r=>r.waste)}],fmt:v=>nf(v,0)+'%',every:2})}</div>
    <div class="rp-side">${kpi('Nilai waste 2026 (HPP)',rp(wR),`2025: ${pct(w25)} dari omzet`)}${kpi('Nilai lost sales 2026 (harga jual)',rp(lR),`2025: ${pct(l25)} dari permintaan`,'warn')}${kpi('Perbandingan','1 : '+nf(wR>0?lR/wR:null,1),'setiap Rp1 waste ↔ Rp lost sales')}</div></div>`,
-   `Kerugian terbesar bukan waste, tapi <b>penjualan yang hilang karena stok habis</b>. Target bukan "waste serendah-rendahnya", melainkan keseimbangan: tambah stok di outlet & jam yang sering habis, pakai transfer antar-outlet sebelum menambah produksi.`,
+   `Kerugian terbesar bukan waste, tapi <b>penjualan yang hilang karena stok habis</b>${l25!=null&&lP?` — naik dari ${pct(l25)} (2025) ke ${pct(lP/(sold+lP)*100)} (2026)`:''}. Target bukan "waste serendah-rendahnya", melainkan keseimbangan: tambah stok di outlet & jam yang sering habis, pakai transfer antar-outlet sebelum menambah produksi.`,
    'Lost sales = perkiraan pembeli yang datang saat produk sudah habis (pola jual per jam ESB + jam habis). Waste dinilai dengan HPP. Rumus sama dengan tab Waste & Lost.');
  }
  function sProfit(D,W){
@@ -187,7 +188,7 @@ window.ForecastRapat=(()=>{
   const tot=rows.reduce((s,r)=>s+r.margin,0),totL=rows.reduce((s,r)=>s+r.lostM,0);
   return slide(8,'Profitabilitas',`Margin kotor outlet 2026 ≈ <u>${rp(tot)}</u>; margin yang hilang karena kehabisan ≈ <u>${rp(totL)}</u>`,
    `<div class="rp-card rp-scroll"><table class="rp-tbl"><thead><tr><th>Produk</th><th>Harga rata-rata</th><th>HPP</th><th>Untung / pcs</th><th>Margin 2026 (setelah waste)</th><th>Waste (HPP)</th><th>Margin hilang (lost)</th><th>Arah</th></tr></thead><tbody>${rows.map(r=>{const [v,c]=verdict(r);return `<tr><td>${esc(r.l)}</td><td>${rp(r.price)}</td><td>${rp(r.h)}</td><td><b>${rp(r.m)}</b> <small>(${pct(r.cr,0)})</small></td><td>${rp(r.margin)}</td><td>${rp(r.w)}</td><td>${rp(r.lostM)}</td><td><span class="rp-chip ${c}">${v}</span></td></tr>`;}).join('')}</tbody></table></div>
-   <div class="rp-note">Aturan sederhana: kalau <b>untung per pcs lebih besar dari HPP</b> (mis. Ogura), kehabisan lebih mahal daripada sisa — stok boleh sedikit lebih longgar. Kalau untung per pcs kecil dibanding HPP (mis. Chiffon), sisa lebih mahal — stok dibuat lebih ketat.</div>`,
+   ${(()=>{const hiM=[...rows].sort((a,b)=>b.cr-a.cr)[0],loM=[...rows].sort((a,b)=>a.cr-b.cr)[0];return hiM&&loM&&hiM!==loM?`<div class="rp-note">Cara membaca: 1 pcs <b>${esc(hiM.l)}</b> yang tersisa rugi ${rp(hiM.h)}, tapi 1 pembeli yang kehabisan rugi untung ${rp(hiM.m)} — kehabisan ${nf(hiM.m/hiM.h,1)}× lebih mahal, jadi stoknya boleh lebih longgar. Sebaliknya 1 pcs <b>${esc(loM.l)}</b> yang tersisa (${rp(loM.h)}) setara untung dari ${nf(loM.h/loM.m,1)} pcs yang terjual — tambahannya harus lebih hati-hati.</div>`:'';})()}`,
    `Target waste dibedakan per produk sesuai marginnya, bukan satu angka untuk semua. Produk berlabel "Tambah stok" kehilangan margin lebih besar dari biaya waste-nya.`,
    'Margin kotor outlet = penjualan − HPP (harga pabrik ke outlet) − waste. Belum termasuk sewa, gaji, dan biaya operasional. Roti tidak ditampilkan (HPP belum diisi).');
  }
@@ -197,7 +198,7 @@ window.ForecastRapat=(()=>{
   return slide(9,'Akurasi rencana',`Rekomendasi sistem <u>${pct(S.sys)}</u> akurat; rencana akhir tim <u>${pct(S.acc)}</u>`,
    `<div class="rp-grid2"><div class="rp-card"><div class="rp-vs"><div><span>Sistem</span><b>${pct(S.sys)}</b><small>bias ${sgn(S.sysBias)}</small></div><div><span>Rencana final tim</span><b>${pct(S.acc)}</b><small>bias ${sgn(S.bias)}</small></div></div>
     ${hbars(S.people.map(p=>({l:p.name,v:p.acc,c:TEAL,x:`<small>· ${p.days} hari · bias ${sgn(p.bias)}</small>`})),{fmt:v=>pct(v),max:100})}</div>
-   <div class="rp-side">${kpi('Periode',`${esc(fmtD(S.from))} – ${esc(fmtD(S.to))}`,'')}${kpi('Arti bias',S.bias>3?'Rencana cenderung kebanyakan':S.bias<-3?'Rencana cenderung kekurangan':'Rencana seimbang',S.bias>3?'kelebihan rencana jadi waste atau stok yang dipindah':'')}</div></div>`,
+   <div class="rp-side">${kpi('Dasar penilaian',`${nf(S.days)} hari rencana tercatat`,`${esc(fmtD(S.from))} – ${esc(fmtD(S.to))} · akun forecaster aktif sejak 24 Nov`)}${kpi('Arti bias',S.bias>3?'Rencana cenderung kebanyakan':S.bias<-3?'Rencana cenderung kekurangan':'Rencana seimbang',S.bias>3?'kelebihan rencana jadi waste atau stok yang dipindah':'')}</div></div>`,
    `Rekomendasi sistem dipakai sebagai titik awal; tim mengubah hanya dengan alasan tercatat (pesanan, event, cuaca). Akurasi tiap forecaster dipantau bulanan di tab Performa forecaster.`,
    'Akurasi = 100% − total selisih (omzet rencana vs realisasi per hari) ÷ omzet realisasi. Rencana dinilai dari versi terakhir yang disimpan sebelum 00.00 hari H.');
  }
