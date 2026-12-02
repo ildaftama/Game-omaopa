@@ -290,7 +290,7 @@
     var t=v.total;
     // per jenis voucher
     var rows=v.jenis.slice().sort(function(a,b){ return b.klaim-a.klaim || b.terbit-a.terbit; });
-    var tbl='<table class="mt"><tr><th>Voucher</th><th>Sumber</th><th style="text-align:right">Terbit</th><th style="text-align:right">Diklaim</th><th style="min-width:140px">% klaim</th><th style="text-align:right">Aktif</th><th style="text-align:right">Hangus</th></tr>'
+    var tbl='<table class="mt" style="min-width:620px"><tr><th>Voucher</th><th>Sumber</th><th style="text-align:right">Terbit</th><th style="text-align:right">Diklaim</th><th style="min-width:140px">% klaim</th><th style="text-align:right">Aktif</th><th style="text-align:right">Hangus</th></tr>'
       +rows.map(function(r){ var p=pct(r.klaim,r.terbit);
         return '<tr style="cursor:default"><td>'+esc(r.judul)+'</td><td><span class="sub">'+esc(r.sumber)+'</span></td>'
           +'<td style="text-align:right">'+num(r.terbit)+'</td><td style="text-align:right"><b>'+num(r.klaim)+'</b></td>'
