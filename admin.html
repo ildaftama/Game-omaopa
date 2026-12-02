@@ -131,7 +131,7 @@
 
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
-<script type="module" src="core-omaopa.js?v=186"></script>
+<script type="module" src="core-omaopa.js?v=187"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -207,6 +207,23 @@
 
   var STAFF_UIDS=null; async function getStaffUids(){ if(STAFF_UIDS) return STAFF_UIDS; STAFF_UIDS={}; try{ (await O.listStaff()).forEach(function(x){ if(x.uid) STAFF_UIDS[x.uid]=1; }); }catch(e){} return STAFF_UIDS; }
   async function getMembers(force){ if(MEMBERS&&!force) return MEMBERS; try{ var _p=await Promise.all([ O.listMembers('',2000), getStaffUids() ]); var all=_p[0], st=_p[1]; MEMBERS=all.filter(function(m){ return !st[m.uid]; }); }catch(e){ MEMBERS=[]; } return MEMBERS; }
+  // Statistik seluruh member dihitung di server; nilai yang dihitung diambil dari pilihan form + sampel member.
+  var MSTATS=null;
+  var AGE_OPTS=['≤17','18-24','25-34','35-44','45+'], GENDER_OPTS=['Perempuan','Laki-laki'], OCC_OPTS=['PNS','Pelajar','Mahasiswa','Karyawan swasta','Pengusaha','Ibu Rumah Tangga','Lainnya'];
+  function nilaiUnik(arr, key, base){ var s={}; (base||[]).forEach(function(v){ s[v]=1; }); arr.forEach(function(m){ var v=m[key]; if(v!=null&&v!=='') s[v]=1; }); return Object.keys(s); }
+  async function getStats(mem, force){
+    if(MSTATS&&!force) return MSTATS;
+    try{ MSTATS=await O.memberStats({ age:nilaiUnik(mem,'age',AGE_OPTS), gender:nilaiUnik(mem,'gender',GENDER_OPTS), occupation:nilaiUnik(mem,'occupation',OCC_OPTS).slice(0,200) }); }
+    catch(e){ console.error('memberStats gagal:', e); MSTATS=null; }
+    return MSTATS;
+  }
+  // gabungkan hitungan per nilai (opsional lewat mapper), sisanya (tidak diisi / nilai langka) ke `sisa`
+  function rekapStat(counts, total, sisa, mapper){
+    var d={}, s=0;
+    Object.keys(counts||{}).forEach(function(k){ var n=counts[k]; if(!(n>0)) return; var key=mapper?mapper(k):k; d[key]=(d[key]||0)+n; s+=n; });
+    if(total-s>0) d[sisa]=(d[sisa]||0)+(total-s);
+    return d;
+  }
   async function getTxn(force){ if(TXN&&!force) return TXN; try{ TXN=await O.listTransactions(''); }catch(e){ TXN=[]; } return TXN; }
   function barH(title, rows){
     var max=Math.max.apply(null, rows.map(function(r){return r.value;}).concat([1]));
@@ -229,8 +246,8 @@
     var ent=Object.keys(data).map(function(k){return {k:k,v:data[k]};}).filter(function(e){return e.v>0;}).sort(function(a,b){return b.v-a.v;});
     var total=ent.reduce(function(s,e){return s+e.v;},0)||1; var r=52,C=2*Math.PI*r,off=0;
     var circ=ent.map(function(e,i){ var len=e.v/total*C; var s='<circle cx="70" cy="70" r="'+r+'" fill="none" stroke="'+PAL[i%PAL.length]+'" stroke-width="22" stroke-dasharray="'+len+' '+(C-len)+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 70 70)"/>'; off+=len; return s; }).join('');
-    var svg='<svg viewBox="0 0 140 140" width="132" height="132">'+circ+'<text x="70" y="67" text-anchor="middle" font-size="15" font-weight="900" fill="#172b4d">'+total+'</text><text x="70" y="83" text-anchor="middle" font-size="9" fill="#637187">total</text></svg>';
-    var leg=ent.map(function(e,i){ return '<div class="lg" data-segf="'+esc(field||'')+'" data-segv="'+esc(e.k)+'" style="cursor:pointer"><span class="dot" style="background:'+PAL[i%PAL.length]+'"></span>'+esc(e.k)+' <b>'+e.v+'</b> ('+Math.round(e.v/total*100)+'%) ›</div>'; }).join('');
+    var svg='<svg viewBox="0 0 140 140" width="132" height="132">'+circ+'<text x="70" y="67" text-anchor="middle" font-size="15" font-weight="900" fill="#172b4d">'+num(total)+'</text><text x="70" y="83" text-anchor="middle" font-size="9" fill="#637187">total</text></svg>';
+    var leg=ent.map(function(e,i){ return '<div class="lg" data-segf="'+esc(field||'')+'" data-segv="'+esc(e.k)+'" style="cursor:pointer"><span class="dot" style="background:'+PAL[i%PAL.length]+'"></span>'+esc(e.k)+' <b>'+num(e.v)+'</b> ('+Math.round(e.v/total*100)+'%) ›</div>'; }).join('');
     return '<div class="chart"><div class="chart-h">'+esc(title)+'</div><div class="chart-b"><div>'+svg+'</div><div class="legend">'+leg+'</div></div></div>';
   }
   function normOcc(raw){
@@ -254,19 +271,32 @@
   async function renderHome(){
     var _g=++RG;
     if(_g===RG) tabEl.innerHTML='<div class="card"><div class="muted">Memuat ringkasan…</div></div>';
-    var _rs=await Promise.all([ getMembers(),
+    var _rs=await Promise.all([ getMembers().then(function(m){ return getStats(m).then(function(s){ return [m,s]; }); }),
       (async function(){ try{ return await O.listUsedVouchers(''); }catch(e){ return []; } })(),
       (async function(){ try{ return await O.memberOutletSummary([]); }catch(e){ return null; } })(),
       (async function(){ try{ return await O.getPromo(); }catch(e){ return null; } })(),
       (async function(){ try{ return await O.omzetByMonth(1); }catch(e){ return null; } })(),
       (async function(){ try{ return await O.countAllTransactions(); }catch(e){ return 0; } })() ]);
-    var mem=_rs[0], vou=_rs[1]||[], _sm=_rs[2], _pr=_rs[3], _ob=_rs[4], txnTotal=_rs[5]||0;
-    var accurateTotal=mem.length; if(_sm && _sm.ok) accurateTotal=_sm.total;
+    var mem=_rs[0][0], st=_rs[0][1], vou=_rs[1]||[], _sm=_rs[2], _pr=_rs[3], _ob=_rs[4], txnTotal=_rs[5]||0;
+    var accurateTotal=mem.length; if(st) accurateTotal=st.total; else if(_sm && _sm.ok) accurateTotal=_sm.total;
     var promoNotif=''; try{ if(_pr && _pr.active && _pr.start && _pr.end){ promoNotif='<div class="card" style="background:#EAF7EE;border-color:#BEE6C9"><div style="font-weight:800;color:#1E7A46;font-size:.88rem">🟢 Promo bonus pendaftaran sedang aktif</div><div style="font-size:.82rem;color:#172b4d;margin-top:2px">Daftar '+_pr.start+' s/d '+_pr.end+' → +'+_pr.bonus+' poin. <a href="#" id="homePromoLink" style="color:#1E7A46;font-weight:700">Kelola di Promo →</a></div></div>'; } }catch(e){}
     var obRow=(_ob&&_ob.rows&&_ob.rows[0])||{total:0,count:0};
     var omzetM=obRow.total, txnMCount=obRow.count;
-    var poin=mem.reduce(function(s,m){return s+(m.points||0);},0);
-    var tierCnt={}; mem.forEach(function(m){ var tr=O.tierOf(m.lifetimeSpend||0); tierCnt[tr.name]=(tierCnt[tr.name]||0)+1; });
+    var poin, tierCnt, dAge, dGender, dOcc, dasar;
+    if(st){
+      poin=st.points; tierCnt=st.tiers;
+      dAge=rekapStat(st.fields.age, st.total, 'Tidak diisi');
+      dGender=rekapStat(st.fields.gender, st.total, 'Tidak diisi');
+      dOcc=rekapStat(st.fields.occupation, st.total, 'Lainnya', normOcc);
+      dasar='Dihitung dari seluruh '+num(st.total)+' member (tanpa akun staff).';
+    } else {
+      poin=mem.reduce(function(s,m){return s+(m.points||0);},0);
+      tierCnt={}; mem.forEach(function(m){ var tr=O.tierOf(m.lifetimeSpend||0); tierCnt[tr.name]=(tierCnt[tr.name]||0)+1; });
+      dAge=tally(mem,'age'); dGender=tally(mem,'gender'); dOcc=tally(mem,'occupation',normOcc);
+      dasar='⚠️ Gagal menghitung seluruh member — grafik ini hanya dari sampel '+num(mem.length)+' member.';
+    }
+    var tierNote=(st && st.withSpend < st.total*0.05)
+      ? '<div class="res warn" style="margin:6px 0 0;font-size:.74rem">Tier belum akurat: data total belanja baru terisi di '+num(st.withSpend)+' member. Jalankan <b>Migrasi total belanja member</b> di tab Pengaturan (khusus Master).</div>' : '';
     function kpiIc(ic,v,l,big){ return '<div class="kpi'+(big?' accent':'')+'"><div class="kt"><span class="ic">'+ic+'</span><span class="l" style="margin-top:0">'+l+'</span></div><div class="v"'+(big?' style="font-size:1.15rem"':'')+'>'+v+'</div></div>'; }
     var html='<div class="wide">'+promoNotif
       +'<div class="kgrp">📅 Bulan ini</div><div class="kpis">'
@@ -279,7 +309,7 @@
       +kpiIc('🎟️', num(vou.length), 'Voucher dipakai')
       +kpiIc('🧾', num(txnTotal), 'Total transaksi')
       +'</div></div>';
-    var donutCard='<div class="card"><div class="muted" style="margin-bottom:2px;font-size:.74rem">Ketuk legenda untuk lihat membernya 👇</div>'+donut('Umur member', tally(mem,'age'),'age')+donut('Jenis kelamin', tally(mem,'gender'),'gender')+donut('Pekerjaan', tally(mem,'occupation',normOcc),'occupation')+donut('Tier member', tierCnt,'')+'</div>';
+    var donutCard='<div class="card"><div class="muted" style="margin-bottom:2px;font-size:.74rem">'+esc(dasar)+' Ketuk legenda untuk lihat membernya 👇</div>'+donut('Umur member', dAge,'age')+donut('Jenis kelamin', dGender,'gender')+donut('Pekerjaan', dOcc,'occupation')+donut('Tier member', tierCnt,'')+tierNote+'</div>';
     var obOpts='<option value="">— semua outlet —</option>'
       +'<option value="__metavest">🏢 Metavest (Area 1+2+3)</option>'
       +'<option value="__area1">🗺️ Area 1 · Jogja·Klaten·Magelang</option>'
@@ -1511,11 +1541,26 @@
   async function showSegment(seg){
     var box=document.getElementById('mlist'); if(!box) return; box.innerHTML='Memuat…';
     var mem=await getMembers(); var LM={age:'Umur',gender:'Jenis kelamin',occupation:'Pekerjaan'};
+    var label=(LM[seg.field]||seg.field)+' = '+seg.value;
+    // nilai persis yang tersimpan di database untuk kategori ini
+    var vals;
+    if(seg.field==='occupation'){
+      var st=await getStats(mem);
+      var cand=st ? Object.keys(st.fields.occupation||{}) : nilaiUnik(mem,'occupation',OCC_OPTS);
+      vals=cand.filter(function(v){ return normOcc(v)===seg.value; });
+    } else if(seg.value!=='Tidak diisi'){ vals=[seg.value]; }
+    var bisaServer=vals && vals.length && !(seg.field==='occupation' && seg.value==='Lainnya');
+    if(bisaServer){
+      var arr=[]; try{ arr=await O.listMembersWhere(seg.field, vals, 2000); }catch(e){}
+      renderTable(box, arr, num(arr.length)+(arr.length>=2000?'+':'')+' member · '+label);
+      return;
+    }
+    // "Tidak diisi"/"Lainnya" tidak bisa dicari langsung di database: tampilkan dari sampel
     var match=mem.filter(function(m){
       if(seg.field==='occupation'){ return normOcc((m.occupation||'').toString().trim())===seg.value; }
       var v=(m[seg.field]||'').toString().trim()||'Tidak diisi'; return v===seg.value;
     });
-    renderTable(box, match, match.length+' member · '+(LM[seg.field]||seg.field)+' = '+seg.value);
+    renderTable(box, match, match.length+' member · '+label+' (contoh dari '+num(mem.length)+' member)');
   }
   async function openMember(uid){
     var d=document.getElementById('mdetail'); d.innerHTML='<div class="card muted">Memuat member…</div>';

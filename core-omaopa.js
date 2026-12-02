@@ -1487,11 +1487,15 @@ async function getMemberByPhone(phone){
     let r=null; snap.forEach(d=>{ if(!r){ const x=d.data(); r={uid:d.id,name:x.name||'',phone:x.phone||'',points:(typeof x.points==='number')?x.points:0}; } }); return r;
   }catch(e){ return null; }
 }
+function memberRow(d){
+  const x=d.data();
+  return {uid:d.id,name:x.name||'',phone:x.phone||'',points:(typeof x.points==='number')?x.points:0, gender:x.gender||'', age:x.age||'', dob:x.dob||'', occupation:x.occupation||'', homeOutlet:x.homeOutlet||'', createdAt:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0, earnGame:(typeof x.earn_game==='number')?x.earn_game:0, earnCheckin:(typeof x.earn_checkin==='number')?x.earn_checkin:0, lifetimeSpend:x.lifetimeSpend||0};
+}
 async function listMembers(qstr, n){
   n=n||500; qstr=(qstr||'').trim();
   if(!qstr){
     try{ const snap=await getDocs(query(collection(db,'users'), limit(n))); const arr=[];
-      snap.forEach(d=>{ const x=d.data(); arr.push({uid:d.id,name:x.name||'',phone:x.phone||'',points:(typeof x.points==='number')?x.points:0, gender:x.gender||'', age:x.age||'', dob:x.dob||'', occupation:x.occupation||'', homeOutlet:x.homeOutlet||'', createdAt:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0, earnGame:(typeof x.earn_game==='number')?x.earn_game:0, earnCheckin:(typeof x.earn_checkin==='number')?x.earn_checkin:0, lifetimeSpend:x.lifetimeSpend||0}); });
+      snap.forEach(d=>arr.push(memberRow(d)));
       arr.sort((a,b)=>b.points-a.points); return arr;
     }catch(e){ return []; }
   }
@@ -1499,8 +1503,7 @@ async function listMembers(qstr, n){
   const seen={}; const arr=[];
   function pushDoc(d){
     if(seen[d.id]) return; seen[d.id]=true;
-    const x=d.data();
-    arr.push({uid:d.id,name:x.name||'',phone:x.phone||'',points:(typeof x.points==='number')?x.points:0, gender:x.gender||'', age:x.age||'', dob:x.dob||'', occupation:x.occupation||'', homeOutlet:x.homeOutlet||'', createdAt:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0, earnGame:(typeof x.earn_game==='number')?x.earn_game:0, earnCheckin:(typeof x.earn_checkin==='number')?x.earn_checkin:0, lifetimeSpend:x.lifetimeSpend||0});
+    arr.push(memberRow(d));
   }
   try{
     const nameSnap=await getDocs(query(collection(db,'users'), where('nameLower','>=',qLower), where('nameLower','<=',qLower+'\uf8ff'), limit(n)));
@@ -1514,6 +1517,54 @@ async function listMembers(qstr, n){
   }catch(e){ console.error('listMembers phone query gagal:', e); }
   arr.sort((a,b)=>b.points-a.points);
   return arr;
+}
+// Member yang field-nya salah satu dari `values` (query "in" per 30 nilai), dari seluruh database.
+async function listMembersWhere(field, values, n){
+  if(!(await isAdmin())) return [];
+  n=n||2000;
+  const vals=(values||[]).filter(v=>v!=null&&v!=='').slice(0,300);
+  const seen={}, arr=[];
+  for(let i=0;i<vals.length && arr.length<n;i+=30){
+    try{
+      const snap=await getDocs(query(collection(db,'users'), where(field,'in',vals.slice(i,i+30)), limit(n-arr.length)));
+      snap.forEach(d=>{ if(seen[d.id]) return; seen[d.id]=true; arr.push(memberRow(d)); });
+    }catch(e){ console.error('listMembersWhere gagal:', e); }
+  }
+  arr.sort((a,b)=>b.points-a.points);
+  return arr;
+}
+// Statistik seluruh member (tanpa akun staff) dari hitungan di server, tanpa mengunduh semua dokumen.
+// cands: { field: [nilai persis yang dihitung] }. Nilai di luar daftar = total - jumlah hitungan.
+async function memberStats(cands){
+  if(!(await isAdmin())) throw {message:'Khusus admin.'};
+  cands=cands||{};
+  const col=collection(db,'users');
+  const cnt=q=>getCountFromServer(q).then(s=>s.data().count);
+  const ambang=TIERS.filter(t=>t.min>0).map(t=>t.min);
+  const [staffDocs, total, points, diAtas, adaBelanja]=await Promise.all([
+    _staffUserDocs(),
+    cnt(col),
+    getAggregateFromServer(col,{ p:sum('points') }).then(s=>s.data().p||0),
+    Promise.all(ambang.map(m=>cnt(query(col, where('lifetimeSpend','>=',m))))),
+    cnt(query(col, where('lifetimeSpend','>',0)))
+  ]);
+  const fields={};
+  await Promise.all(Object.keys(cands).map(async f=>{
+    const vals=[...new Set((cands[f]||[]).filter(v=>v!=null&&v!==''))];
+    const res=await Promise.all(vals.map(v=>cnt(query(col, where(f,'==',v)))));
+    const m={}; vals.forEach((v,i)=>{ m[v]=res[i]; });
+    staffDocs.forEach(d=>{ const v=d[f]; if(v!=null && m[v]>0) m[v]--; });
+    fields[f]=m;
+  }));
+  staffDocs.forEach(d=>{ const s=Number(d.lifetimeSpend)||0; ambang.forEach((m,i)=>{ if(s>=m && diAtas[i]>0) diAtas[i]--; }); });
+  const memberTotal=Math.max(0, total-staffDocs.length);
+  const tiers={}; let atas=0;
+  TIERS.forEach(t=>{
+    if(t.min>0){ const n=diAtas[ambang.indexOf(t.min)]; tiers[t.name]=Math.max(0,n-atas); atas=n; }
+    else tiers[t.name]=Math.max(0, memberTotal-atas);
+  });
+  const staffPoin=staffDocs.reduce((s,d)=>s+(typeof d.points==='number'?d.points:0),0);
+  return { total:memberTotal, points:Math.max(0,points-staffPoin), fields:fields, tiers:tiers, withSpend:adaBelanja };
 }
 async function getMemberScore(uid){ try{ const s=await getDoc(doc(db,'scores',(uid||'').trim())); return s.exists()?(s.data().score||0):0; }catch(e){ return 0; } }
 async function listMembersPage(n, after){
@@ -2341,7 +2392,7 @@ window.OmaOpa = {
   isStaff, findVoucher, markVoucherUsed,
   getMemberByUid, awardPoints, getStaffOutlet,
   getStaffInfo, listTransactions, listUsedVouchers, repeatRateByOutlet, avgTransactionStats, memberOutletSummary, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
-  isAdmin, isSuper, isMaster, isHRD, getMemberByPhone, listMembers, listMembersPage, getMemberScore,
+  isAdmin, isSuper, isMaster, isHRD, getMemberByPhone, listMembers, listMembersPage, listMembersWhere, memberStats, getMemberScore,
   adminAdjustPoints, adminSetPoints, adminSetScore, adminResetPoints, adminClearTransactions, deleteTransaction,
   listOutlets, listPublicOutlets, addOutlet, updateOutlet, deleteOutlet, seedOutlets, parseMapsLatLng, buildMapsLink,
   outletGroup, matchOutletKey,
