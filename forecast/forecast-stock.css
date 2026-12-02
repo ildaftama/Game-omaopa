@@ -482,3 +482,18 @@
 
 .tx-early{display:flex;flex-direction:column;gap:3px;margin:0 0 12px;padding:10px 14px;border:1px solid #f0d9a8;border-left:4px solid #d99a2b;border-radius:10px;background:#fffaf0;color:#694509;font-size:13px}
 .tx-early b{color:#5a3b07}
+
+/* Catatan transfer: impor dari Daily Report + notif (2026-12-02). */
+.st-tabs em.warn,[data-st-view] em.warn{background:#c9423a;color:#fff;font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px}
+.tf-imp-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.tf-imp-all{display:flex;gap:8px;align-items:center}
+.tf-imp-all label{display:flex;gap:6px;align-items:center;font-size:12.5px;color:#5f6f7e}
+.tf-imp-all input{height:34px;padding:0 6px;border:1px solid #d5dee6;border-radius:8px;font:inherit}
+.tf-imp-list{display:grid;gap:6px;margin-top:6px}
+.tf-imp{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid #edf1f4;border-radius:9px;background:#fbfcfd;font-size:13px}
+.tf-imp>span{color:#5f6f7e}
+.tf-imp.orphan{background:#fff8ef;border-color:#f1dfc2}
+.tf-imp.orphan em{font-style:normal;font-weight:700;color:#8a5806;margin-left:4px}
+.tf-diff{border-left-color:#c9423a}
+.tf-allok{margin:10px 0;padding:9px 12px;border-radius:9px;background:#eaf6ef;color:#23704a;font-size:13px;font-weight:600}
+@media (max-width:720px){.tf-imp{grid-template-columns:1fr auto}.tf-imp>span{grid-column:1/-1;grid-row:2}}
