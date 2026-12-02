@@ -1020,6 +1020,38 @@ async function listUsedVouchers(outlet){
     arr.sort((a,b)=>b.ts-a.ts); return arr;
   }catch(e){ return []; }
 }
+// Rincian voucher belanja (tiket spin tidak dihitung): per jenis voucher, per bulan (WIB), per outlet klaim.
+async function voucherStats(){
+  if(!(await isAdmin())) throw {message:'Khusus admin.'};
+  const [snap, outs]=await Promise.all([ getDocs(collection(db,'vouchers')), listOutlets().catch(()=>[]) ]);
+  const now=Date.now();
+  const ms=t=>t&&t.seconds?t.seconds*1000:(t?(new Date(t).getTime()||0):0);
+  const bulan=m=>m?new Date(m+7*3600000).toISOString().slice(0,7):'';
+  const jenis={}, perBulan={}, perOutlet={};
+  const tot={ terbit:0, klaim:0, aktif:0, hangus:0 };
+  snap.forEach(d=>{
+    const x=d.data()||{};
+    if(x.jenis==='spin') return;
+    const sumber=x.fromSpin?'Hadiah spin':x.rewardId?'Tukar poin':x.fromBroadcast?'Promo blast':'Lainnya';
+    const judul=String(x.title||'Voucher').trim();
+    const k=sumber+'|'+judul.toLowerCase();
+    const g=jenis[k]||(jenis[k]={ judul:judul, sumber:sumber, terbit:0, klaim:0, aktif:0, hangus:0 });
+    const dibuat=ms(x.createdAt);
+    g.terbit++; tot.terbit++;
+    const bt=bulan(dibuat); if(bt){ (perBulan[bt]=perBulan[bt]||{terbit:0,klaim:0}).terbit++; }
+    if(x.status==='terpakai'){
+      g.klaim++; tot.klaim++;
+      const bk=bulan(ms(x.usedAt)||dibuat); if(bk){ (perBulan[bk]=perBulan[bk]||{terbit:0,klaim:0}).klaim++; }
+      const o=String(x.usedOutlet||'').trim()||(x.usedVia==='order'?'Pesanan web':'(tanpa outlet)');
+      perOutlet[o]=(perOutlet[o]||0)+1;
+    } else {
+      const e=ms(x.expiresAt);
+      if(e && e<now){ g.hangus++; tot.hangus++; } else { g.aktif++; tot.aktif++; }
+    }
+  });
+  const outletAktif=(outs||[]).filter(o=>o.active!==false && !o.internalOnly).map(o=>o.name);
+  return { total:tot, jenis:Object.values(jenis), perBulan:perBulan, perOutlet:perOutlet, outletAktif:outletAktif };
+}
 // ---- leaderboard / skor / riwayat (cermin publik: hanya nama + angka) ----
 function mirrorLeaderboard(name, pts){
   if(!user) return;
@@ -2391,7 +2423,7 @@ window.OmaOpa = {
   redeem, listVouchers, listRewardsPublic,
   isStaff, findVoucher, markVoucherUsed,
   getMemberByUid, awardPoints, getStaffOutlet,
-  getStaffInfo, listTransactions, listUsedVouchers, repeatRateByOutlet, avgTransactionStats, memberOutletSummary, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
+  getStaffInfo, listTransactions, listUsedVouchers, voucherStats,repeatRateByOutlet, avgTransactionStats, memberOutletSummary, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
   isAdmin, isSuper, isMaster, isHRD, getMemberByPhone, listMembers, listMembersPage, listMembersWhere, memberStats, getMemberScore,
   adminAdjustPoints, adminSetPoints, adminSetScore, adminResetPoints, adminClearTransactions, deleteTransaction,
   listOutlets, listPublicOutlets, addOutlet, updateOutlet, deleteOutlet, seedOutlets, parseMapsLatLng, buildMapsLink,
