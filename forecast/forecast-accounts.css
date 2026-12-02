@@ -142,3 +142,7 @@
 .fpf-cust input{height:30px;padding:0 4px;border:0;background:transparent;font:500 13px inherit;font-family:inherit;color:#33434f;width:130px}
 .fpf-cust span{color:#8592a0}
 @media (max-width:720px){.fpf-range{justify-content:flex-start}.fpf-cust input{width:118px}}
+.fpf-head>.fpf-range{flex:0 1 auto;max-width:100%;min-width:0}
+#fpf-root .fpf-msel{width:auto!important;min-width:150px;max-width:190px;flex:none;margin:0}
+#fpf-root .fpf-cust{flex:none;max-width:100%}
+#fpf-root .fpf-cust input{width:128px!important;min-width:0;flex:none;margin:0;box-shadow:none}
