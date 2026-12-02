@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=71"></script>
+<script type="module" src="core-hrd.js?v=72"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-import.js?v=2"></script>
@@ -1016,6 +1016,7 @@
     if(j.libur) return m?{ s:'lebih', t:'masuk '+m.jam+' saat libur' }:{ s:'libur', t:j.keterangan&&j.keterangan!=='OFF'?j.keterangan:'' };
     if(tgl>ctx.hariIni) return { s:'nanti', t:j.jamMulai+'–'+j.jamSelesai };
     if(m){ if(m.backup==='menunggu') return { s:'hadir', t:'masuk '+m.jam+' · backup menunggu ACC' };
+      if(m.wfa==='menunggu') return { s:'hadir', t:'masuk '+m.jam+' · WFA menunggu ACC atasan' };
       var tl=menitOf(m.jam)-menitOf(j.jamMulai); if(tl<-720) tl+=1440;
       return tl>0?{ s:'telat', m:tl, t:'masuk '+m.jam+' · jadwal '+j.jamMulai+' · +'+tl+' mnt' }:{ s:'hadir', t:'masuk '+m.jam+' · jadwal '+j.jamMulai }; }
     if(ctx.peralihan && (!mulaiWeb || tgl<mulaiWeb)) return { s:'webBelum', t:'jadwal '+j.jamMulai+'–'+j.jamSelesai };
@@ -1212,7 +1213,7 @@
       if(a.mode==='backup'){ p.backup=a.backupStatus==='disetujui'?'ok':a.backupStatus==='ditolak'?'tolak':(a.type==='masuk'?'menunggu':(p.backup||'')); p.backupAsal=a.outletAsal; p.backupDi=a.outlet; p.backupOleh=a.backupOlehNama||p.backupOleh; }
       if(a.type==='masuk' && a.mode==='backup' && a.backupStatus!=='disetujui'){ p.masukBackup=a; }   // belum terhitung masuk sebelum di-ACC
       else if(a.type==='masuk'){ if(!p.masuk) p.masuk=a; } else if(a.type==='keluar') p.keluar=a;
-      if(a.faceCheckFailed) p.cek=true; if(a.wajah && a.wajah.status==='tidak_cocok') p.wajahTidakCocok=true; if(a.wajah && a.wajah.status==='belum_terdaftar') p.wajahBelum=true; if(a.mode==='wfa') p.wfa=true; else if(a.mode==='bebas') p.bebas=true; else if(a.jarak!=null && a.jarak>(a.radiusMaks||RADIUS_ABSEN)) p.jauh=true; });
+      if(a.faceCheckFailed) p.cek=true; if(a.wajah && a.wajah.status==='tidak_cocok') p.wajahTidakCocok=true; if(a.wajah && a.wajah.status==='belum_terdaftar') p.wajahBelum=true; if(a.mode==='wfa'){ p.wfa=true; if(a.wfaStatus==='menunggu') p.wfaTunggu=true; else if(a.wfaStatus==='ditolak') p.wfaTolak=true; } else if(a.mode==='bebas') p.bebas=true; else if(a.jarak!=null && a.jarak>(a.radiusMaks||RADIUS_ABSEN)) p.jauh=true; });
     jadwal.forEach(function(j){ if(j.karyawanUid) person(j.karyawanUid); });
     var now=new Date(), nowMin=now.getHours()*60+now.getMinutes();
     var list=Object.keys(orang).map(function(u){ var p=orang[u];
@@ -1244,6 +1245,7 @@
       if(p.wajahTidakCocok) tags.push('<span class="pill bad">wajah tidak cocok</span>');
       if(p.wajahBelum) tags.push('<span class="pill neutral">wajah belum terdaftar</span>');
       if(p.jauh) tags.push('<span class="pill bad">di luar radius</span>');
+      if(p.wfaTunggu) tags.push('<span class="pill warn">WFA · menunggu ACC atasan</span>'); else if(p.wfaTolak) tags.push('<span class="pill bad">WFA ditolak · tidak dihitung hadir</span>');
       if(p.backup==='menunggu') tags.push('<span class="pill warn">backup di '+esc(p.backupDi||'')+' · menunggu ACC</span>');
       else if(p.backup==='ok') tags.push('<span class="pill info">backup di '+esc(p.backupDi||'')+(p.backupOleh?' · ACC '+esc(p.backupOleh):'')+'</span>');
       else if(p.backup==='tolak') tags.push('<span class="pill bad">backup ditolak</span>');
@@ -1313,7 +1315,7 @@
     // WFA: rangkuman alamat dari HP (bukan koordinat), owner 2 Des 2026
     function lokRingkas(l){ if(!l) return 'lokasi tidak tercatat'; return (l.teks||'luar outlet')+(l.dekat&&l.jarakM!=null?' (±'+(l.jarakM>=1000?String(Math.round(l.jarakM/100)/10).replace('.',',')+' km':l.jarakM+' m')+' dari '+l.dekat+')':''); }
     function baris(a,label){ if(!a) return '<div class="info-row"><span>'+label+'</span><b class="muted">Belum absen</b></div>';
-      return '<div class="info-row"><span>'+label+'</span><b>'+jamOf(a.ts)+' · '+(a.mode==='wfa'?'WFA · '+esc(lokRingkas(a.lokasiRingkas)):esc(a.outlet||'-'))+(a.mode==='wfa'?'':a.mode==='bebas'?' · bebas lokasi'+(a.jarak!=null?' ('+(a.jarak>=1000?(a.jarak/1000).toFixed(1)+' km':Math.round(a.jarak)+' m')+' dari outlet terdekat)':''):(a.jarak!=null?' · '+Math.round(a.jarak)+' m dari titik':''))+(a.faceCheckFailed?' · <span class="pill bad">cek wajah gagal</span>':'')+(a.wajah&&a.wajah.status==='cocok'?' · <span class="pill ok">wajah cocok '+esc(a.wajah.skor)+'%</span>':a.wajah&&a.wajah.status==='tidak_cocok'?' · <span class="pill bad">wajah tidak cocok '+esc(a.wajah.skor)+'%</span>':a.wajah&&a.wajah.status==='belum_terdaftar'?' · <span class="pill neutral">wajah belum terdaftar</span>':'')+(a.diverifikasiServer&&!a.kedip?' · <span class="pill warn">tanpa kedip</span>':'')+'</b></div>'; }
+      return '<div class="info-row"><span>'+label+'</span><b>'+jamOf(a.ts)+' · '+(a.mode==='wfa'?'WFA'+(a.wfaStatus==='menunggu'?' (menunggu ACC)':a.wfaStatus==='ditolak'?' (ditolak)':'')+' · '+esc(lokRingkas(a.lokasiRingkas)):esc(a.outlet||'-'))+(a.mode==='wfa'?'':a.mode==='bebas'?' · bebas lokasi'+(a.jarak!=null?' ('+(a.jarak>=1000?(a.jarak/1000).toFixed(1)+' km':Math.round(a.jarak)+' m')+' dari outlet terdekat)':''):(a.jarak!=null?' · '+Math.round(a.jarak)+' m dari titik':''))+(a.faceCheckFailed?' · <span class="pill bad">cek wajah gagal</span>':'')+(a.wajah&&a.wajah.status==='cocok'?' · <span class="pill ok">wajah cocok '+esc(a.wajah.skor)+'%</span>':a.wajah&&a.wajah.status==='tidak_cocok'?' · <span class="pill bad">wajah tidak cocok '+esc(a.wajah.skor)+'%</span>':a.wajah&&a.wajah.status==='belum_terdaftar'?' · <span class="pill neutral">wajah belum terdaftar</span>':'')+(a.diverifikasiServer&&!a.kedip?' · <span class="pill warn">tanpa kedip</span>':'')+'</b></div>'; }
     var d=openDialog({ head:avatar(p.nama,'lg'), title:p.nama, sub:esc(p.divisi)+' · '+hariLabel(tanggal), focus:false,
       body:'<div class="info-list">'+(p.jadwal?'<div class="info-row"><span>Jadwal</span><b>'+esc(p.jadwal.jamMulai)+'–'+esc(p.jadwal.jamSelesai)+(p.telat>0?' · <span class="pill warn">telat '+p.telat+' menit</span>':'')+'</b></div>':'<div class="info-row"><span>Jadwal</span><b class="muted">Tidak ada jadwal</b></div>')
         +baris(p.masuk,'Masuk')+baris(p.keluar,'Keluar')+'</div>'
@@ -1841,6 +1843,7 @@
     var cocok={ belum:function(x){ return x.status==='approved'&&!x.validatedByHRD; }, pending:function(x){ return x.status==='pending'; }, valid:function(x){ return x.status==='approved'&&x.validatedByHRD; }, ditolak:function(x){ return x.status==='ditolak'; }, semua:function(){ return true; } };
     Object.keys(cocok).forEach(function(k){ var el=box.querySelector('[data-n="'+k+'"]'); if(el){ var n=L.filter(cocok[k]).length; el.textContent=n?' '+n:''; } });
     setCount('izinkar', L.filter(cocok.belum).length+L.filter(cocok.pending).length);
+    function jamBisaHRD(ts){ var t=new Date(ts+864e5); return t.toLocaleString('id-ID',{ day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }); }
     function gambar(){ var D=L.filter(cocok[st]), el=document.getElementById('izvList'), belum=D.filter(cocok.belum);
       document.getElementById('izvInfo').textContent=D.length+' pengajuan · '+fmtRange(state.izvDari,state.izvSampai);
       document.getElementById('izvAksi').innerHTML=belum.length>1?'<button class="btn success sm" id="izvSemua">'+ico('check')+'Validasi semua ('+belum.length+')</button>':'';
@@ -1850,9 +1853,14 @@
           +'<div class="sub">'+izWaktu(x)+(x.dibayar?'':' · <span class="iz-unpaid">tidak dibayar</span>')+' · '+esc([x.subDivisi||x.divisi, x.outlet].filter(Boolean).join(' · '))+'</div>'
           +(x.alasan?'<div class="sub">“'+esc(x.alasan)+'”</div>':'')+lamp
           +(x.status!=='pending'&&x.diputuskanOlehNama?'<div class="sub">'+(x.status==='ditolak'?'Ditolak':'Disetujui')+' oleh '+esc(x.diputuskanOlehNama)+(x.diputuskanOlehPeran?' ('+esc(x.diputuskanOlehPeran)+')':'')+(x.catatan?' · '+esc(x.catatan):'')+'</div>':'')+'</div>'
-          +'<div class="meta">'+(x.status==='pending'?'<span class="pill warn" title="Atasan menyetujui atau menolak di omaopa.fun/tim, tab Persetujuan izin">Menunggu atasan (/tim)</span>':(IZ_PILL[x.status]||''))+(x.validatedByHRD?'<span class="pill info" title="'+esc(x.validatedByNama||'')+'">Tervalidasi</span>':'')+(canVal?'<button class="btn success sm" data-val="'+esc(x.id)+'">'+ico('check')+'Validasi</button>':'')+'</div></div>'; }).join('')
+          +(x.kategori==='wfa'&&x.dariAbsen?'<div class="sub">Sudah absen WFA, izin menyusul</div>':'')
+          +'<div class="meta">'+(x.status==='pending'&&x.lewatBatas?'<span class="pill bad">Atasan lewat 1×24 jam</span><button class="btn sm danger" data-hrd-izin="tolak" data-id="'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-hrd-izin="ok" data-id="'+esc(x.id)+'">'+ico('check')+'Setujui</button>'
+            :x.status==='pending'?'<span class="pill warn" title="Atasan menyetujui atau menolak di omaopa.fun/tim, tab Persetujuan izin">Menunggu atasan (/tim)'+(x.kategori==='wfa'&&x.ts?' · HRD bisa memutuskan '+jamBisaHRD(x.ts):'')+'</span>':(IZ_PILL[x.status]||''))+(x.validatedByHRD?'<span class="pill info" title="'+esc(x.validatedByNama||'')+'">Tervalidasi</span>':'')+(canVal?'<button class="btn success sm" data-val="'+esc(x.id)+'">'+ico('check')+'Validasi</button>':'')+'</div></div>'; }).join('')
         :empty('clock','Tidak ada izin', st==='belum'?'Semua izin yang disetujui atasan sudah divalidasi.':st==='pending'?'Tidak ada izin yang menunggu keputusan atasan.':'Coba ubah filter status atau tanggal.');
       muatThumb(el);
+      el.querySelectorAll('[data-hrd-izin]').forEach(function(b){ b.onclick=async function(){ if(busy) return; var ok=b.getAttribute('data-hrd-izin')==='ok', it=L.filter(function(z){ return z.id===b.getAttribute('data-id'); })[0]||{};
+        if(!(await confirmDialog({ title:(ok?'Setujui':'Tolak')+' WFA '+(it.nama||'')+'?', text:ok?'Absen WFA-nya terhitung hadir.':'Absen WFA di tanggal itu tidak dihitung hadir.', ok:ok?'Setujui':'Tolak', tone:ok?'success':'danger' }))) return;
+        busy=true; b.disabled=true; try{ await O.putuskanIzinHRD(it.id, ok, ''); toast('WFA '+(ok?'disetujui':'ditolak')+'.'); busy=false; renderIzinValidasi(box,act); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; });
       el.querySelectorAll('[data-val]').forEach(function(b){ b.onclick=async function(){ if(busy) return; busy=true; b.disabled=true;
         try{ await O.validasiIzinHRD([b.getAttribute('data-val')]); var it=L.filter(function(z){ return z.id===b.getAttribute('data-val'); })[0]; if(it) it.validatedByHRD=true; b.outerHTML='<span class="pill info">Tervalidasi</span>'; toast('Izin divalidasi.'); busy=false; Object.keys(cocok).forEach(function(k){ var n=box.querySelector('[data-n="'+k+'"]'); if(n){ var c=L.filter(cocok[k]).length; n.textContent=c?' '+c:''; } }); setCount('izinkar', L.filter(cocok.belum).length+L.filter(cocok.pending).length); }
         catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; });
@@ -2235,7 +2243,7 @@
             +f.orang.slice().sort(function(a,b){ return (!!per[b.id])-(!!per[a.id]) || (a.namaLengkap||'').localeCompare(b.namaLengkap||''); }).map(function(k){
               var l=per[k.id]||[], m=l.filter(function(a){ return a.type==='masuk'; })[0], kl=l.filter(function(a){ return a.type==='keluar'; }).slice(-1)[0], ref=m||kl;
               return '<div class="hris-row dt-row dt-hari">'+foto(m,'masuk',k.namaLengkap||'')+foto(kl,'pulang',k.namaLengkap||'')+'<div class="grow"><div class="nm">'+esc(k.namaLengkap||'')+'</div><div class="sub">'
-                +(l.length?(m?'Masuk '+jamOf(m.ts):'Belum absen masuk')+' · '+(kl?'Pulang '+jamOf(kl.ts):'belum pulang')+(ref&&ref.mode==='wfa'?' · WFA · '+esc(ref.lokasiRingkas||'lokasi tidak tercatat'):(ref&&ref.outlet?' · '+esc(ref.outlet):'')+(ref&&ref.jarak!=null?' · '+ref.jarak+' m':'')+(ref&&ref.mode&&ref.mode!=='normal'?' · '+esc(ref.mode):'')):'Tidak ada absen')+'</div></div>'+wjPill(m)+'</div>'; }).join('')+'</div>'; },
+                +(l.length?(m?'Masuk '+jamOf(m.ts):'Belum absen masuk')+' · '+(kl?'Pulang '+jamOf(kl.ts):'belum pulang')+(ref&&ref.mode==='wfa'?' · WFA'+(ref.wfaStatus==='menunggu'?' (menunggu ACC)':ref.wfaStatus==='ditolak'?' (ditolak)':'')+' · '+esc(ref.lokasiRingkas||'lokasi tidak tercatat'):(ref&&ref.outlet?' · '+esc(ref.outlet):'')+(ref&&ref.jarak!=null?' · '+ref.jarak+' m':'')+(ref&&ref.mode&&ref.mode!=='normal'?' · '+esc(ref.mode):'')):'Tidak ada absen')+'</div></div>'+wjPill(m)+'</div>'; }).join('')+'</div>'; },
         bind:function(el){ var v=this;
           if(!per && !galat){ hari(tgl).then(function(p){ per=p; }).catch(function(e){ galat=errMsg(e); }).then(function(){ if(box.contains(el)){ el.innerHTML=v.html(); v.bind(el); } }); return; }
           muatThumbTerlihat(el); } };

@@ -611,3 +611,18 @@ body.tim-lebar #mainArea>.hris-tabs{top:16px}
 .mon-foto svg{width:13px;height:13px}
 .mon-foto:hover{border-color:var(--accent,#244c78)}
 @media (max-width:640px){ .mon-wfa-l>span{flex-basis:calc(100% - 20px)} .mon-wfa-l>span+.mon-foto{margin-left:20px} }
+
+/* WFA susulan (2 Des 2026): absen dulu, izin menyusul */
+.wfa-susul{display:block}
+.wfa-susul p{margin:6px 0 10px;font-size:12.5px;line-height:1.5}
+.wfa-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.wfa-chips button{padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:12px;color:var(--ink-2);cursor:pointer}
+.wfa-chips button.on{border-color:var(--accent,#244c78);background:var(--accent-soft,#edf2f8);color:var(--accent,#244c78);font-weight:600}
+.wfa-susul input{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:13px;background:#fff}
+.wfa-susul-aksi{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:10px}
+.wfa-susul-aksi .btn svg{width:15px;height:15px}
+.mon-wfa-tag.tunggu{background:#c27c0e}
+.iza-wfa-ket{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--accent,#244c78)}
+.iza-wfa-ket svg{width:14px;height:14px;flex:none}
+.iza-batas{margin-top:8px;font-size:12px;font-weight:600;color:#9a5b00}
+.iza-batas.lewat{color:var(--bad,#b3402f)}

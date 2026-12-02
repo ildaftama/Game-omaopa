@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
-<link rel="stylesheet" href="tim-layout.css?v=40">
+<link rel="stylesheet" href="tim-layout.css?v=41">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 <style>
   .bell{position:relative}
@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=71"></script>
+<script type="module" src="core-hrd.js?v=72"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-versi.js?v=1" defer></script>
@@ -462,7 +462,7 @@
     wfaHariIni=x?x.status:'';
     if(!x){ h.hidden=true; b.hidden=false; return; }
     b.hidden=true; h.hidden=false;
-    h.innerHTML=x.status==='approved'?'<span class="wfa-ok">✓ WFA hari ini disetujui '+esc(x.diputuskanOlehNama||'atasan')+'</span> · absen dari mana saja, tetap dengan selfie wajah dan lokasi HP (GPS wajib nyala). Atasan melihat ringkasan lokasimu.':'<span class="wfa-tunggu">⏳ WFA hari ini menunggu persetujuan atasan</span> · sampai disetujui, absen masih harus di lokasi';
+    h.innerHTML=x.status==='approved'?'<span class="wfa-ok">✓ WFA hari ini disetujui '+esc(x.diputuskanOlehNama||'atasan')+'</span> · absen dari mana saja, tetap dengan selfie wajah dan lokasi HP (GPS wajib nyala). Atasan melihat ringkasan lokasimu.':'<span class="wfa-tunggu">⏳ WFA hari ini menunggu persetujuan atasan</span> · kamu tetap bisa absen dari luar lokasi (selfie + lokasi HP); terhitung hadir setelah di-ACC, paling lambat 1×24 jam';
   }
   async function bukaIzinCepat(kat, jamIsi){
     var a; try{ a=await O.izinAturan(); }catch(e){ setTab('izin'); return; }
@@ -731,17 +731,37 @@
         document.getElementById('abKirim').onclick=async function(){ this.disabled=true; step('Mengirim…'); try{ data.kirimUntukDicek=true; var r2=await O.absenWajah(data); hasilOk(r2,true); }catch(e){ out.innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; } };
         return;
       }
+      if(!r.ok && r.alasan==='di_luar_radius' && r.bisaWfa){ tawarWfaSusul(r); return; }
       if(!r.ok && r.alasan==='di_luar_radius'){ out.innerHTML='<div class="alert bad" style="display:block">Kamu sekitar <b>'+esc(r.jarak>=1000?(r.jarak/1000).toFixed(1)+' km':r.jarak+' m')+'</b> dari '+esc(r.outlet)+' (maksimal '+esc(r.maks)+' m). Pastikan kamu sudah di lokasi, lalu coba lagi.<div style="margin-top:8px">Kerja dari luar lokasi hari ini? <button type="button" class="btn sm" id="abWfa">Ajukan WFA ke atasan</button></div></div>';
         var aw=document.getElementById('abWfa'); if(aw) aw.onclick=function(){ bukaIzinCepat('wfa'); }; return; }
       hasilOk(r,false);
     }catch(e){ out.innerHTML='<div class="alert bad">'+esc(errMsg(e,'Absen gagal, coba lagi.'))+'</div>';
       if(/data diri/i.test(errMsg(e,''))){ try{ await O.muatAturanDataDiri(true); }catch(x){} setTimeout(tawarDataDiri,400); } }
     finally{ bm.disabled=false; bk.disabled=false; busy=false; }
+    // owner 2 Des 2026: di luar lokasi tanpa izin WFA → boleh absen sebagai WFA, izin menyusul (ACC atasan maks. 1×24 jam)
+    function tawarWfaSusul(r){
+      var jk=r.jarak>=1000?String(Math.round(r.jarak/100)/10).replace('.',',')+' km':r.jarak+' m', CH=['Dinas luar','Meeting di luar','Kunjungan outlet / supplier','Kerja dari rumah'];
+      out.innerHTML='<div class="alert warn wfa-susul"><div class="grow"><b>Kamu sekitar '+esc(jk)+' dari '+esc(r.outlet||'lokasi kerja')+'</b> (maksimal '+esc(r.maks)+' m).'
+        +'<p>Kerja dari luar lokasi hari ini? Absen tetap tercatat <b>jam sekarang</b> sebagai WFA dan izinnya dikirim ke atasan. Atasan memutuskan paling lambat 1×24 jam, lewat itu diteruskan ke HRD. Kalau ditolak, absen ini tidak dihitung hadir.</p>'
+        +'<div class="wfa-chips">'+CH.map(function(c){ return '<button type="button" data-wc="'+esc(c)+'">'+esc(c)+'</button>'; }).join('')+'</div>'
+        +'<input id="abWfaAlasan" maxlength="200" placeholder="Alasan singkat, mis. meeting dengan supplier" autocomplete="off">'
+        +'<div class="wfa-susul-aksi"><button type="button" class="btn sm quiet" id="abUlangLok">Coba lagi di lokasi</button><button type="button" class="btn sm primary" id="abWfaKirim">'+ico('pin')+'Absen sebagai WFA</button></div></div></div>';
+      var inp=document.getElementById('abWfaAlasan');
+      out.querySelectorAll('[data-wc]').forEach(function(b){ b.onclick=function(){ inp.value=b.getAttribute('data-wc'); out.querySelectorAll('[data-wc]').forEach(function(x){ x.classList.toggle('on', x===b); }); }; });
+      document.getElementById('abUlangLok').onclick=function(){ busy=false; absenServer(type); };
+      document.getElementById('abWfaKirim').onclick=async function(){ var al=inp.value.trim(); if(al.length<3){ toast('Tulis alasan singkat dulu.',true); inp.focus(); return; }
+        this.disabled=true; step('Mencatat absen WFA…');
+        try{ data.wfaSusul={ alasan:al }; var r2=await O.absenWajah(data);
+          if(!r2.ok){ out.innerHTML='<div class="alert bad">'+(r2.alasan==='wajah_tidak_cocok'?'Wajah belum cocok (kemiripan '+esc(r2.skor)+'%). Coba absen lagi.':'Absen belum berhasil, coba lagi.')+'</div>'; return; }
+          hasilOk(r2,false); muatWfaHariIni(); }
+        catch(e){ out.innerHTML='<div class="alert bad">'+esc(errMsg(e,'Absen WFA gagal, coba lagi.'))+'</div>'; } };
+    }
     function hasilOk(r,dicek){
       if(r.wfa) r.outlet=(r.lokasi&&r.lokasi.teks?r.lokasi.teks:(r.outlet||'luar outlet'))+' (WFA)';
       var w=r.wajah||{}, ket=w.status==='cocok'?' · wajah cocok '+w.skor+'%':w.status==='tidak_cocok'?' · dikirim untuk dicek HRD':w.status==='belum_terdaftar'?' · wajah belum terdaftar':'';
       if(r.backup){ out.innerHTML='<div class="alert warn">Absen '+(type==='masuk'?'masuk':'keluar')+' <b>backup di '+esc(r.outlet)+'</b> tercatat pukul '+esc(r.jam)+' · '+r.jarak+' m dari titik.'+(type==='masuk'?' Terhitung masuk setelah di-ACC SPV / manajer — mereka sudah diberi tahu.':'')+'</div>'; toast('Absen backup tercatat.'); cache.bulan={}; refreshToday(); drawRingkas(); return; }
       out.innerHTML='<div class="alert '+(dicek?'warn':'ok')+'">Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat pukul '+esc(r.jam)+(r.bebas?(' · '+esc(r.outlet)):(r.jarak!=null?' · '+r.jarak+' m dari '+esc(r.outlet):''))+ket+'.</div>';
+      if(r.wfaStatus==='menunggu'){ var alW=out.querySelector('.alert'); if(alW){ alW.className='alert warn'; alW.insertAdjacentHTML('beforeend',' <b>Menunggu ACC atasan</b> — paling lambat 1×24 jam, lewat itu diputuskan HRD. Kalau ditolak, absen ini tidak dihitung hadir.'); } }
       toast('Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat.'); cache.bulan={}; if(type==='masuk') tampilkanTelat(r.jam); else tampilkanPulang(r.jam, r.lembur); refreshToday(); drawRingkas();
       if(r.lembur){ var lb=document.createElement('div');
         if(r.lembur.diajukan){ lb.className='alert info'; lb.style.marginTop='8px'; lb.innerHTML='Lembur '+fmtMenit(r.lembur.durasi)+' tercatat pada pengajuanmu'+(r.lembur.status==='approved'?' (sudah di-ACC).':' — menunggu ACC atasan.'); }
@@ -1272,7 +1292,7 @@
   function petaAbsen(jadwal, absen){
     var pj={}; jadwal.forEach(function(j){ pj[j.uid+'_'+j.tanggal]=j; });
     var out={};
-    absen.slice().sort(function(a,b){ return a.ts-b.ts; }).forEach(function(x){ var tgl=x.tgl;
+    absen.slice().sort(function(a,b){ return a.ts-b.ts; }).forEach(function(x){ var tgl=x.tgl; if(x.wfa==='ditolak') return;   // WFA ditolak: tidak dihitung
       if(x.type==='keluar' && menitOf(x.jam)<720){ var kem=new Date(tgl+'T12:00:00'); kem.setDate(kem.getDate()-1); var yk=ymdLokal(kem), jk=pj[x.uid+'_'+yk]; if(jk && !jk.libur && menitOf(jk.jamMulai)>=1080) tgl=yk; }
       var k=x.uid+'_'+tgl, o=out[k]=out[k]||{};
       if(x.type==='masuk'){ if(!o.masuk) o.masuk=x; } else if(x.type==='keluar') o.keluar=x; });
@@ -1284,7 +1304,8 @@
     if(!j) return a&&a.masuk?{ s:'lebih', t:'masuk tanpa jadwal' }:{ s:'kosong' };
     if(j.libur) return a&&a.masuk?{ s:'lebih', t:'masuk saat libur · '+a.masuk.jam }:{ s:'libur' };
     if(tgl>hariIni) return { s:'nanti' };
-    if(a&&a.masuk){ if(a.masuk.backup==='menunggu') return { s:'backup', t:'backup menunggu ACC · '+a.masuk.jam };
+    if(a&&a.masuk){ if(a.masuk.wfa==='menunggu') return { s:'backup', wfa:true, t:'WFA menunggu ACC · '+a.masuk.jam };
+      if(a.masuk.backup==='menunggu') return { s:'backup', t:'backup menunggu ACC · '+a.masuk.jam };
       var tl=menitOf(a.masuk.jam)-menitOf(j.jamMulai); if(tl<-720) tl+=1440;
       return tl>0?{ s:'telat', m:tl, t:'terlambat '+tl+' mnt · masuk '+a.masuk.jam }:{ s:'ok', t:'masuk '+a.masuk.jam }; }
     if(tgl<hariIni || nowMin>menitOf(j.jamMulai)+15) return { s:'tidak', t:'tidak absen masuk' };
@@ -1368,7 +1389,8 @@
       var foto=function(x,lbl){ return x&&x.photoPath?'<button type="button" class="mon-foto" data-foto="'+esc(x.photoPath)+'" data-judul="'+esc(o.a.nama+' · selfie '+lbl+' '+x.jam)+'">'+ico('kamera')+'Selfie '+lbl+'</button>':''; };
       var baris=function(x,lbl,fotos){ return '<span class="mon-wfa-l">'+ico('pin')+'<span><i>'+lbl+'</i> '+esc(lokTeks(x.lokasi))+(x.lokasi&&x.lokasi.akurasi>200?' <em>(sinyal GPS lemah)</em>':'')+'</span>'+fotos+'</span>'; };
       var sama=m&&k&&m.lokasi&&k.lokasi&&m.lokasi.teks===k.lokasi.teks;
-      return '<span class="mon-wfa"><span class="mon-wfa-tag">WFA</span>'
+      var tunggu=(m&&m.wfa==='menunggu')||(k&&k.wfa==='menunggu');
+      return '<span class="mon-wfa"><span class="mon-wfa-tag'+(tunggu?' tunggu':'')+'">'+(tunggu?'WFA · menunggu ACC':'WFA')+'</span>'
         +(sama?baris(m,'Masuk & pulang',foto(m,'masuk')+foto(k,'pulang')):(m?baris(m,'Masuk',foto(m,'masuk')):'')+(k?baris(k,'Pulang',foto(k,'pulang')):''))+'</span>'; }
     function gambar(){
       var list=orang.filter(function(o){ return cocokKel(o.g, monFilter); }), c={ jadwal:0, ok:0, telat:0, tidak:0, belum:0, libur:0, backup:0 };
@@ -1381,7 +1403,7 @@
       var PILL={ ok:['ok','Hadir'], telat:['warn','Terlambat'], tidak:['bad',monTgl<hariIni?'Tidak hadir':'Belum absen'], belum:['neutral','Belum mulai'], backup:['warn','Backup · menunggu ACC'], lebih:['info','Masuk di luar jadwal'], libur:['neutral','Libur'], kosong:['neutral','Tanpa jadwal'], nanti:['neutral','Terjadwal'] };
       document.getElementById('mnList').innerHTML=kunci.map(function(g){ var arr=grup[g].sort(function(x,y){ return URUT[x.st.s]-URUT[y.st.s]||String(x.a.nama).localeCompare(y.a.nama); }), mas=arr.filter(function(o){ return o.st.s==='tidak'||o.st.s==='telat'; }).length;
         return '<div class="mon-grp"><div class="mon-grp-h"><b>'+esc(g)+'</b><span>'+arr.length+' orang'+(mas?' · <em>'+mas+' perlu perhatian</em>':'')+'</span></div>'
-          +arr.map(function(o){ var p=PILL[o.st.s]||['neutral','']; return '<div class="mon-row s-'+o.st.s+'"><span class="mon-ind"></span><div class="grow"><b>'+esc(o.a.nama)+(kaptenTim(o.a)?'<span class="kap-tag">Captain</span>':'')+'</b><small>'+esc(o.a.posisi||o.a.subDivisi||'')+'</small>'+wfaBaris(o)+'</div>'
+          +arr.map(function(o){ var p=o.st.wfa?['warn','WFA · menunggu ACC']:(PILL[o.st.s]||['neutral','']); return '<div class="mon-row s-'+o.st.s+'"><span class="mon-ind"></span><div class="grow"><b>'+esc(o.a.nama)+(kaptenTim(o.a)?'<span class="kap-tag">Captain</span>':'')+'</b><small>'+esc(o.a.posisi||o.a.subDivisi||'')+'</small>'+wfaBaris(o)+'</div>'
             +'<div class="mon-shift">'+(o.j?(o.j.libur?(o.j.cuti?'<span class="jt-cuti">'+esc(o.j.cuti)+'</span>':'Libur'):esc(o.j.jamMulai)+'–'+esc(o.j.jamSelesai)):'—')+'</div>'
             +'<div class="mon-jam"><span>Masuk</span><b>'+(o.ab.masuk?esc(o.ab.masuk.jam)+(o.st.s==='telat'?' <em>+'+o.st.m+'</em>':''):'—')+'</b></div>'
             +'<div class="mon-jam"><span>Keluar</span><b>'+(o.ab.keluar?esc(o.ab.keluar.jam):'—')+'</b></div>'
@@ -1904,6 +1926,7 @@
       +'<div class="search iza-cari">'+ico('search')+'<input id="izaQ" type="search" placeholder="Cari nama" value="'+esc(izaQ)+'" autocomplete="off" readonly onfocus="this.readOnly=false"></div></div></div>'
       +'<div id="izaMassal"></div><div id="izaList"></div>';
     function saring(){ return L.filter(function(x){ return (izaSt==='semua'||x.status===izaSt) && x.status!=='dibatalkan' && cocokKel(izaKelOf(x), izaKel) && (!izaQ||String(x.nama).toLowerCase().indexOf(izaQ.toLowerCase())>=0); }); }
+    function sisaWfa(ts){ var m=Math.max(0,Math.round((ts+864e5-Date.now())/6e4)); return m>=60?Math.floor(m/60)+' jam'+(m%60?' '+(m%60)+' mnt':''):m+' mnt'; }
     function kartu(x){ var p=perOrang[x.uid], ctx=p?'Bulan ini sudah izin '+p.n+'× ('+Object.keys(p.j).map(function(k){ return k+(p.j[k]>1?' '+p.j[k]+'×':''); }).join(', ')+')':'Belum ada izin lain bulan ini';
       var dok=(x.dokumenPaths||[]).length?'<div style="margin-top:8px">'+lampiranHtml({ nama:x.nama, dokumenPaths:x.dokumenPaths })+'</div>':'';
       return '<div class="iza-item'+(x.status==='pending'?' tunggu':'')+'">'+avatarInisial(x.nama)+'<div class="grow"><div class="iza-top"><b>'+esc(x.nama)+'</b><span class="iz-tag '+esc(x.kategori)+'">'+esc(x.jenisNama)+'</span>'+(x.status!=='pending'?(IZ_STATUS[x.status]||''):'')+'</div>'
@@ -1911,7 +1934,9 @@
         +'<div class="iza-w">'+ico(x.satuan==='jam'?'clock':'cal')+'<span>'+izWaktuTim(x)+(x.dibayar?'':' · tidak dibayar')+'</span></div>'
         +(x.alasan?'<div class="iza-alasan">“'+esc(x.alasan)+'”</div>':'')+dok
         +'<div class="iza-ctx'+(p&&p.n>=2?' warn':'')+'">'+esc(ctx)+' · diajukan '+(x.ts?new Date(x.ts).toLocaleString('id-ID',{ day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }):'-')+'</div>'
-        +(x.status==='pending'?'<div class="iza-act"><button class="btn sm danger" data-iza-tolak="'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-iza-ok="'+esc(x.id)+'">'+ico('check')+'Setujui</button></div>'
+        +(x.kategori==='wfa'&&x.dariAbsen?'<div class="iza-wfa-ket">'+ico('pin')+'Sudah absen WFA, izinnya menyusul. Lokasi & selfie ada di Monitoring absen.</div>':'')
+        +(x.status==='pending'&&x.lewatBatas?'<div class="iza-batas lewat">Lewat 1×24 jam — sekarang diputuskan HRD.</div>'
+          :x.status==='pending'?(x.kategori==='wfa'&&x.ts?'<div class="iza-batas">Putuskan dalam '+sisaWfa(x.ts)+' · lewat itu diteruskan ke HRD</div>':'')+'<div class="iza-act"><button class="btn sm danger" data-iza-tolak="'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-iza-ok="'+esc(x.id)+'">'+ico('check')+'Setujui</button></div>'
           :'<div class="sub" style="margin-top:6px">'+(x.status==='ditolak'?'Ditolak':'Disetujui')+' '+esc(x.diputuskanOlehNama||'')+(x.diputuskanOlehPeran?' ('+esc(x.diputuskanOlehPeran)+')':'')+(x.catatan?' · '+esc(x.catatan):'')+(x.validatedByHRD?' · tervalidasi HRD':'')+'</div>')+'</div></div>'; }
     function gambar(){ var D=saring(), el=document.getElementById('izaList'), m=document.getElementById('izaMassal');
       var bisaMassal=izaSt==='pending' && D.length>1;
@@ -1922,7 +1947,7 @@
         if(!setuju){ cat=window.prompt('Alasan penolakan (dikirim ke karyawan):',''); if(cat===null) return; }
         busy=true; b.disabled=true; try{ await O.putuskanTim('izin',id,setuju,cat); toast(setuju?'Izin disetujui — tinggal divalidasi HRD.':'Izin ditolak.'); busy=false; renderIzinAtasan(body); hitungTimku(); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; });
       var all=document.getElementById('izaOkSemua'); if(all) all.onclick=async function(){ if(busy || !window.confirm('Setujui '+D.length+' pengajuan izin sekaligus?')) return; busy=true; all.disabled=true;
-        try{ var x=await O.putuskanIzinBanyak({ ids:D.map(function(z){ return z.id; }), setuju:true }); toast(x.n+' izin disetujui.'+(x.gagal.length?' '+x.gagal.length+' gagal.':'')); busy=false; renderIzinAtasan(body); hitungTimku(); }catch(e){ toast(errMsg(e),true); all.disabled=false; busy=false; } }; }
+        try{ var x=await O.putuskanIzinBanyak({ ids:D.filter(function(z){ return !z.lewatBatas; }).map(function(z){ return z.id; }), setuju:true }); toast(x.n+' izin disetujui.'+(x.gagal.length?' '+x.gagal.length+' gagal.':'')); busy=false; renderIzinAtasan(body); hitungTimku(); }catch(e){ toast(errMsg(e),true); all.disabled=false; busy=false; } }; }
     box.querySelectorAll('[data-st]').forEach(function(b){ b.onclick=function(){ izaSt=b.getAttribute('data-st'); box.querySelectorAll('[data-st]').forEach(function(z){ z.classList.toggle('active',z===b); }); gambar(); }; });
     var sk2=document.getElementById('izaKel'); if(sk2) sk2.onchange=function(){ izaKel=sk2.value; gambar(); };
     var tq=null; document.getElementById('izaQ').oninput=function(){ var v=this.value; clearTimeout(tq); tq=setTimeout(function(){ izaQ=v; gambar(); },180); };

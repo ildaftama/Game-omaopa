@@ -41,12 +41,15 @@ function fotoDariBase64(b64) {
 async function simpanFoto(p, buf) { await bucket().file(p).save(buf, { contentType: 'image/jpeg', resumable: false, metadata: { cacheControl: 'private, max-age=0' } }); return p; }
 async function bacaFotoBase64(p) { try { const [b] = await bucket().file(p).download(); return b.toString('base64'); } catch (e) { return ''; } }
 function butuhLogin(req) { if (!req.auth) throw new HttpsError('unauthenticated', 'Masuk dulu ya.'); return req.auth.uid; }
-// WFA (izin kategori wfa) yang sudah disetujui atasan untuk hari ini
-async function wfaDisetujui(uid) {
+// WFA (izin kategori wfa) untuk hari ini: yang sudah disetujui diutamakan, lalu yang masih menunggu ACC (owner 2 Des 2026: absen dulu, izin menyusul)
+async function wfaIzinHari(uid) {
   const hariIni = tanggalJkt(new Date()), s = await db.collection('izin').where('karyawanUid', '==', uid).get();
-  const x = s.docs.find((d) => { const v = d.data(); return v.kategori === 'wfa' && v.status === 'approved' && (v.tanggalMulai || '') <= hariIni && (v.tanggalSelesai || v.tanggalMulai || '') >= hariIni; });
-  return x ? { id: x.id } : null;
+  const kena = (st) => s.docs.find((d) => { const v = d.data(); return v.kategori === 'wfa' && v.status === st && (v.tanggalMulai || '') <= hariIni && (v.tanggalSelesai || v.tanggalMulai || '') >= hariIni; });
+  const x = kena('approved') || kena('pending');
+  return x ? { id: x.id, status: x.get('status') } : null;
 }
+const BATAS_WFA_MS = 24 * 3600e3;   // owner 2 Des 2026: atasan memutuskan WFA paling lambat 1x24 jam, lewat itu diputuskan HRD
+function wfaLewatBatas(x) { const ts = x.createdAt && x.createdAt.toMillis ? x.createdAt.toMillis() : 0; return x.kategori === 'wfa' && x.status === 'pending' && ts > 0 && Date.now() - ts > BATAS_WFA_MS; }
 // ringkasan lokasi dari titik GPS (owner 2 Des 2026: atasan melihat rangkuman alamat, BUKAN koordinat).
 // Nama daerah dari OpenStreetMap (Nominatim, ≤1 permintaan/detik — hanya dipakai saat absen WFA, jadi jarang).
 async function ringkasLokasi(lat, lng) {
@@ -913,7 +916,7 @@ exports.jadwalTim = onCall(async (req) => {
     const as = await db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<', akhir).get();
     as.forEach((x) => { const v = x.data(); if (!ids.has(v.karyawanUid) || !v.createdAt) return; const t = v.createdAt.toDate();
       absen.push({ uid: v.karyawanUid, tgl: tanggalJkt(t), jam: jamJkt(t), ts: t.getTime(), type: v.type, mode: v.mode || 'normal', outlet: v.outlet || '', backup: v.mode === 'backup' ? (v.backupStatus || '') : '', wajah: v.wajah ? v.wajah.status : '',
-        ...(v.mode === 'wfa' ? { lokasi: v.lokasiRingkas ? { teks: v.lokasiRingkas.teks || '', dekat: v.lokasiRingkas.dekat || '', jarak: v.lokasiRingkas.jarakM == null ? null : v.lokasiRingkas.jarakM, akurasi: v.lokasiRingkas.akurasi == null ? null : v.lokasiRingkas.akurasi } : null, photoPath: v.fotoDihapus ? '' : (v.photoPath || '') } : {}) }); });
+        ...(v.mode === 'wfa' ? { wfa: v.wfaStatus || 'disetujui', lokasi: v.lokasiRingkas ? { teks: v.lokasiRingkas.teks || '', dekat: v.lokasiRingkas.dekat || '', jarak: v.lokasiRingkas.jarakM == null ? null : v.lokasiRingkas.jarakM, akurasi: v.lokasiRingkas.akurasi == null ? null : v.lokasiRingkas.akurasi } : null, photoPath: v.fotoDihapus ? '' : (v.photoPath || '') } : {}) }); });
   }
   return { atasan: true, lingkup, anggota, jadwal, absen };
 });
@@ -954,12 +957,12 @@ async function hitungDisiplin(anggota, dari, sampai) {
   const hrMap = {}; hrDocs.forEach((x) => { if (x.exists) hrMap[x.id] = x.data(); });
   const masuk = {}, mulaiPakai = {};
   as.forEach((x) => { const v = x.data(); if (!ids.has(v.karyawanUid) || !v.createdAt) return; const t = tanggalJkt(v.createdAt.toDate()); if (!mulaiPakai[v.karyawanUid] || t < mulaiPakai[v.karyawanUid]) mulaiPakai[v.karyawanUid] = t; });
-  as.docs.map((x) => x.data()).filter((v) => ids.has(v.karyawanUid) && v.createdAt && v.createdAt.toDate() >= mulai && v.type === 'masuk' && !(v.mode === 'backup' && v.backupStatus === 'ditolak'))
+  as.docs.map((x) => x.data()).filter((v) => ids.has(v.karyawanUid) && v.createdAt && v.createdAt.toDate() >= mulai && v.type === 'masuk' && !(v.mode === 'backup' && v.backupStatus === 'ditolak') && !(v.mode === 'wfa' && v.wfaStatus === 'ditolak'))
     .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis())
     .forEach((v) => { const t = v.createdAt.toDate(), k = v.karyawanUid + '_' + tanggalJkt(t); if (!masuk[k]) masuk[k] = { jam: jamJkt(t), backup: v.mode === 'backup' ? (v.backupStatus || 'menunggu') : '' }; });
   // absen pulang pertama per hari (owner 1 Des 2026: pulang sebelum jadwal selesai ikut tercatat)
   const keluar = {};
-  as.docs.map((x) => x.data()).filter((v) => ids.has(v.karyawanUid) && v.createdAt && v.createdAt.toDate() >= mulai && v.type === 'keluar')
+  as.docs.map((x) => x.data()).filter((v) => ids.has(v.karyawanUid) && v.createdAt && v.createdAt.toDate() >= mulai && v.type === 'keluar' && !(v.mode === 'wfa' && v.wfaStatus === 'ditolak'))
     .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis())
     .forEach((v) => { const t = v.createdAt.toDate(), k = v.karyawanUid + '_' + tanggalJkt(t); if (!keluar[k]) keluar[k] = jamJkt(t); });
   const per = {};
@@ -1682,7 +1685,9 @@ exports.absenWajah = onCall(async (req) => {
   const outs = (await db.collection('outlets').get()).docs.map((x) => x.data()).filter((o) => o.active !== false && typeof o.lat === 'number' && typeof o.lng === 'number');
   let outlet = kw.outlet || '', jarakM = null, radiusMaks = null, backup = null;
   const divK = hr.divisi || kw.divisi || '';
-  const wfa = !bebas && !d.backupOutlet ? await wfaDisetujui(uid) : null;   // WFA hari ini sudah di-ACC atasan
+  const wfaIz = !bebas && !d.backupOutlet ? await wfaIzinHari(uid) : null;
+  let wfa = wfaIz && wfaIz.status === 'approved' ? wfaIz : null;   // WFA hari ini sudah di-ACC atasan -> langsung bebas radius
+  let wfaStatus = wfa ? 'disetujui' : '', wfaBaru = false;
   let lokasiRingkas = null;   // WFA: rangkuman alamat dari GPS HP untuk atasan
   if (d.backupOutlet) {
     // backup: kasir/tim outlet bertugas di outlet lain → dicek terhadap titik outlet tujuan, dihitung masuk setelah di-ACC atasan
@@ -1700,16 +1705,34 @@ exports.absenWajah = onCall(async (req) => {
     if (!o) throw new HttpsError('failed-precondition', 'Titik lokasi ' + (kw.outlet || '(belum diatur)') + ' belum diatur. Minta HRD melengkapinya.');
     if (lat == null) throw new HttpsError('failed-precondition', 'Lokasi GPS belum terbaca. Nyalakan GPS dan izinkan akses lokasi.');
     jarakM = haversine(lat, lng, o.lat, o.lng); radiusMaks = await radiusUntuk(o);
-    if (jarakM > radiusMaks) return { ok: false, alasan: 'di_luar_radius', jarak: Math.round(jarakM), outlet: kw.outlet, maks: radiusMaks };
-  } else if (wfa && lat == null) {
+    if (jarakM > radiusMaks) {
+      // di luar lokasi: boleh absen sebagai WFA, izinnya menyusul (status menunggu ACC atasan, batas 1x24 jam)
+      const alasanS = String((d.wfaSusul && d.wfaSusul.alasan) || '').trim().slice(0, 500);
+      if (!wfaIz && alasanS.length < 3) return { ok: false, alasan: 'di_luar_radius', jarak: Math.round(jarakM), outlet: kw.outlet, maks: radiusMaks, bisaWfa: true };
+      if (wfaIz) wfa = wfaIz;
+      else {
+        const j = (await aturanIzinList()).find((x) => x.kategori === 'wfa' && x.aktif);
+        if (!j) throw new HttpsError('failed-precondition', 'Izin WFA sedang dinonaktifkan HRD. Absen harus di lokasi kerja.');
+        const hariIniW = tanggalJkt(new Date());
+        const ref = await db.collection('izin').add({ karyawanUid: uid, nama: kw.namaLengkap || '', outlet: kw.outlet || '', divisi: hr.divisi || kw.divisi || '', subDivisi: hr.subDivisi || kw.subDivisi || '',
+          jenisId: j.id, jenisNama: j.nama, kategori: 'wfa', satuan: 'hari', dibayar: j.dibayar !== false, tanggalMulai: hariIniW, tanggalSelesai: hariIniW, hari: 1, jam: '', jamSelesai: '',
+          alasan: alasanS, dokumenPaths: [], status: 'pending', otomatis: false, dariAbsen: true, createdAt: admin.firestore.FieldValue.serverTimestamp(), validatedByHRD: false });
+        wfa = { id: ref.id, status: 'pending' }; wfaBaru = true;
+      }
+      wfaStatus = 'menunggu'; jarakM = null; radiusMaks = null;
+    }
+  }
+  if (wfa && lat == null) {
     throw new HttpsError('failed-precondition', 'Lokasi HP belum terbaca. Absen WFA wajib menyalakan GPS dan mengizinkan akses lokasi, supaya atasan tahu lokasimu.');
-  } else if (lat != null) {
-    let best = null; outs.filter((x) => x.hrisAbsen !== false).forEach((x) => { const j = haversine(lat, lng, x.lat, x.lng); if (j != null && (!best || j < best.j)) best = { n: String(x.name).replace(/^Oma Opa Cakery\s*/i, ''), j }; });
+  } else if (bebas && lat == null) { if (!outlet) outlet = 'Luar outlet'; }
+  if ((bebas || wfa) && !backup && lat != null) {
+    let best = null; outlet = ''; outs.filter((x) => x.hrisAbsen !== false).forEach((x) => { const j = haversine(lat, lng, x.lat, x.lng); if (j != null && (!best || j < best.j)) best = { n: String(x.name).replace(/^Oma Opa Cakery\s*/i, ''), j }; });
     if (best) { jarakM = best.j; if (best.j <= RADIUS_DEKAT_BEBAS) outlet = best.n; }
     if (!outlet) outlet = 'Luar outlet';
     if (wfa) { const teks = await ringkasLokasi(lat, lng);
       lokasiRingkas = { teks, dekat: best ? best.n : '', jarakM: best ? Math.round(best.j) : null, akurasi: typeof d.akurasi === 'number' ? Math.round(d.akurasi) : null }; }
-  } else if (!outlet) outlet = 'Luar outlet';
+  }
+  if (!outlet) outlet = 'Luar outlet';
 
   // c. simpan foto & catatan absen
   const now = new Date(), tgl = tanggalJkt(now);
@@ -1717,7 +1740,7 @@ exports.absenWajah = onCall(async (req) => {
   // WFA: selfie WAJIB tersimpan (bukti untuk atasan) — bila HRD memilih "langsung dihapus", foto ikut terhapus di pembersihan berikutnya
   const photoPath = retensi.fotoAbsenBulan === 0 && !wfa ? '' : await simpanFoto('absensi/' + uid + '/' + tgl + '_' + type + '_' + now.getTime() + '.jpg', buf);
   await db.collection('attendance').add({
-    karyawanUid: uid, outlet, type, mode: backup ? 'backup' : wfa ? 'wfa' : bebas ? 'bebas' : 'normal', ...(wfa ? { wfaIzin: wfa.id } : {}), ...(lokasiRingkas ? { lokasiRingkas } : {}),
+    karyawanUid: uid, outlet, type, mode: backup ? 'backup' : wfa ? 'wfa' : bebas ? 'bebas' : 'normal', ...(wfa ? { wfaIzin: wfa.id, wfaStatus } : {}), ...(lokasiRingkas ? { lokasiRingkas } : {}),
     ...(backup ? { outletAsal: backup.asal, backupStatus: type === 'masuk' ? 'menunggu' : 'ikut_masuk' } : {}),
     lokasi: { lat, lng, akurasi: typeof d.akurasi === 'number' ? d.akurasi : null },
     jarak: jarakM == null ? null : Math.round(jarakM), radiusMaks, photoPath, faceCheckFailed: false,
@@ -1746,9 +1769,13 @@ exports.absenWajah = onCall(async (req) => {
   }
   if (wfa && lokasiRingkas) {
     const tempat = (lokasiRingkas.teks || 'lokasi di luar outlet') + (lokasiRingkas.dekat ? ' (±' + teksJarak(lokasiRingkas.jarakM) + ' dari ' + lokasiRingkas.dekat + ')' : '');
-    try { await kirimKeAtasan(uid, 'Absen WFA', (kw.namaLengkap || 'Karyawan') + ' absen ' + (type === 'masuk' ? 'masuk' : 'pulang') + ' WFA pukul ' + jamJkt(now) + ' di ' + tempat + '. Lihat di Tim saya › Monitoring absen.'); } catch (e) { /* notif gagal tidak menggagalkan absen */ }
+    try {
+      if (wfaStatus === 'menunggu') { if (type === 'masuk' || wfaBaru) await kirimKeAtasan(uid, 'Absen WFA perlu ACC', (kw.namaLengkap || 'Karyawan') + ' absen ' + (type === 'masuk' ? 'masuk' : 'pulang') + ' WFA pukul ' + jamJkt(now) + ' di ' + tempat + ', izinnya menyusul. Putuskan di Tim saya › Persetujuan izin paling lambat 1×24 jam — lewat itu diteruskan ke HRD.'); }
+      else await kirimKeAtasan(uid, 'Absen WFA', (kw.namaLengkap || 'Karyawan') + ' absen ' + (type === 'masuk' ? 'masuk' : 'pulang') + ' WFA pukul ' + jamJkt(now) + ' di ' + tempat + '. Lihat di Tim saya › Monitoring absen.');
+    } catch (e) { /* notif gagal tidak menggagalkan absen */ }
   }
-  return { ok: true, jam: jamJkt(now), outlet, jarak: jarakM == null ? null : Math.round(jarakM), bebas: bebas || !!wfa, wfa: !!wfa, wajah, backup: !!backup, lembur: lemburInfo,
+  if (wfaBaru) await denyut('izin');
+  return { ok: true, jam: jamJkt(now), outlet, jarak: jarakM == null ? null : Math.round(jarakM), bebas: bebas || !!wfa, wfa: !!wfa, wfaStatus, wajah, backup: !!backup, lembur: lemburInfo,
     lokasi: lokasiRingkas ? { teks: lokasiRingkas.teks, dekat: lokasiRingkas.dekat, jarak: lokasiRingkas.jarakM } : null };
 });
 
@@ -2217,7 +2244,7 @@ function ringkasIzin(x, id) {
   return { id, uid: x.karyawanUid, nama: x.nama || '', outlet: x.outlet || '', divisi: x.divisi || '', subDivisi: x.subDivisi || '', jenisId: x.jenisId || '', jenisNama: x.jenisNama || '', kategori: x.kategori || '', satuan: x.satuan || 'hari',
     tanggalMulai: x.tanggalMulai || '', tanggalSelesai: x.tanggalSelesai || x.tanggalMulai || '', jam: x.jam || '', jamSelesai: x.jamSelesai || '', alasan: x.alasan || '', dokumenPaths: x.dokumenPaths || [], hari: x.hari || 0,
     status: x.status || 'pending', catatan: x.catatan || '', diputuskanOlehNama: x.diputuskanOlehNama || '', diputuskanOlehPeran: x.diputuskanOlehPeran || '', validatedByHRD: !!x.validatedByHRD, validatedByNama: x.validatedByNama || '',
-    dibayar: x.dibayar !== false, otomatis: !!x.otomatis, ts: x.createdAt ? x.createdAt.toMillis() : 0, putusTs: x.diputuskanPada ? x.diputuskanPada.toMillis() : 0, validTs: x.validatedAt ? x.validatedAt.toMillis() : 0 };
+    dibayar: x.dibayar !== false, otomatis: !!x.otomatis, dariAbsen: !!x.dariAbsen, lewatBatas: wfaLewatBatas(x), ts: x.createdAt ? x.createdAt.toMillis() : 0, putusTs: x.diputuskanPada ? x.diputuskanPada.toMillis() : 0, validTs: x.validatedAt ? x.validatedAt.toMillis() : 0 };
 }
 // periksa satu pengajuan izin terhadap aturan jenisnya
 async function periksaIzin(uid, j, d, kecualiId) {
@@ -2303,18 +2330,25 @@ async function putuskanIzin(id, setuju, catatan, olehUid, cekTim) {
   const ref = db.doc('izin/' + String(id || '')), s = await ref.get();
   if (!s.exists) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
   const x = s.data(); if (x.status !== 'pending') throw new HttpsError('failed-precondition', 'Pengajuan ini sudah diputuskan.');
+  if (cekTim && wfaLewatBatas(x)) throw new HttpsError('failed-precondition', 'WFA ' + (x.nama || '') + ' sudah lewat batas 1×24 jam, sekarang diputuskan HRD.');
   if (cekTim) { const { anggota } = await timDari(olehUid); if (!anggota.some((a) => a.uid === x.karyawanUid)) throw new HttpsError('permission-denied', 'Karyawan ini bukan anggota timmu.'); }
   const [pk, ph] = await Promise.all([db.doc('karyawan/' + olehUid).get(), db.doc('karyawanHR/' + olehUid).get()]);
   const lvl = (ph.exists && ph.get('strukturalLevel')) || (pk.exists && pk.get('strukturalLevel')) || '', namaP = (pk.exists && pk.get('namaLengkap')) || 'Atasan', now = admin.firestore.FieldValue.serverTimestamp();
   await ref.set({ status: setuju ? 'approved' : 'ditolak', catatan: String(catatan || '').slice(0, 300), diputuskanOleh: olehUid, diputuskanOlehNama: namaP,
     diputuskanOlehPeran: cekTim ? ({ spv: 'SPV', manajer: 'Manajer', gm: 'GM', kepalaOutlet: 'Captain / Koordinator' }[lvl] || 'Atasan') : 'HRD', diputuskanPada: now }, { merge: true });
   await db.collection('karyawanNotif').add({ karyawanUid: x.karyawanUid, isRead: false, createdAt: now, link: 'izin', title: (x.jenisNama || 'Izin') + (setuju ? ' disetujui' : ' ditolak'),
-    body: (x.jenisNama || 'Izin') + ' ' + (x.tanggalMulai || '') + (x.tanggalSelesai && x.tanggalSelesai !== x.tanggalMulai ? ' s/d ' + x.tanggalSelesai : '') + (x.jam ? ' jam ' + x.jam : '') + (setuju ? ' disetujui ' : ' ditolak ') + namaP + '.' + (catatan ? ' Catatan: ' + catatan : '') });
+    body: (x.jenisNama || 'Izin') + ' ' + (x.tanggalMulai || '') + (x.tanggalSelesai && x.tanggalSelesai !== x.tanggalMulai ? ' s/d ' + x.tanggalSelesai : '') + (x.jam ? ' jam ' + x.jam : '') + (setuju ? ' disetujui ' : ' ditolak ') + namaP + '.' + (x.kategori === 'wfa' ? (setuju ? ' Absen WFA-mu terhitung hadir.' : ' Absen WFA di tanggal itu tidak dihitung hadir.') : '') + (catatan ? ' Catatan: ' + catatan : '') });
+  if (x.kategori === 'wfa') { try { const as = await db.collection('attendance').where('wfaIzin', '==', ref.id).get(); const b = db.batch();
+    as.forEach((a) => b.set(a.ref, { wfaStatus: setuju ? 'disetujui' : 'ditolak' }, { merge: true })); if (!as.empty) await b.commit(); } catch (e) { console.error('wfa->absen', e); } }
   if (setuju && x.satuan === 'hari' && x.kategori !== 'wfa') { try { await terapkanCutiKeJadwal(ref.id, { karyawanUid: x.karyawanUid, tanggalMulai: x.tanggalMulai, tanggalSelesai: x.tanggalSelesai, jenisCuti: x.kategori === 'sakit' ? 'Sakit' : 'Izin' }, namaP, 'izin'); } catch (e) { console.error('izin→jadwal', e); } }
   await denyut('izin', 'jadwal');
   return { ok: true };
 }
-exports.putuskanIzinHRD = onCall(async (req) => { const uid = await pastikanIzin(req, 'setujuiCuti'), d = req.data || {}; return putuskanIzin(d.id, !!d.setuju, d.catatan, uid, false); });
+exports.putuskanIzinHRD = onCall(async (req) => { const uid = await pastikanIzin(req, 'setujuiCuti'), d = req.data || {};
+  // WFA: keputusan milik atasan selama 1x24 jam; HRD baru bisa memutuskan setelah batas itu lewat
+  const s = await db.doc('izin/' + String(d.id || '')).get();
+  if (s.exists && s.get('kategori') === 'wfa' && s.get('status') === 'pending' && !wfaLewatBatas(s.data())) throw new HttpsError('failed-precondition', 'WFA ini masih menunggu keputusan atasan (batas 1×24 jam). HRD bisa memutuskan setelah batas itu lewat.');
+  return putuskanIzin(d.id, !!d.setuju, d.catatan, uid, false); });
 exports.validasiIzinHRD = onCall(async (req) => {
   const uid = await pastikanIzin(req, 'setujuiCuti'), ids = ((req.data || {}).ids || []).map(String).slice(0, 200); if (!ids.length) throw new HttpsError('invalid-argument', 'Pilih pengajuan.');
   const nama = await namaPengguna(uid), b = db.batch(); let n = 0;
@@ -2329,7 +2363,7 @@ exports.izinHRD = onCall(async (req) => {
   const dari = pakaiRentang ? d.dari : bulan + '-01', sampai = pakaiRentang ? d.sampai : new Date(Date.UTC(th, bl, 0)).toISOString().slice(0, 10);
   const [sBulan, sPending] = await Promise.all([db.collection('izin').where('tanggalMulai', '>=', dari).where('tanggalMulai', '<=', sampai).get(), db.collection('izin').where('status', '==', 'pending').get()]);
   const peta = {}; sBulan.forEach((x) => { peta[x.id] = ringkasIzin(x.data(), x.id); }); sPending.forEach((x) => { peta[x.id] = ringkasIzin(x.data(), x.id); });
-  const items = Object.keys(peta).map((k) => peta[k]).filter((x) => !(x.kategori === 'wfa' && x.status === 'pending')).sort((a, b) => b.ts - a.ts);   // WFA muncul di HRD setelah di-ACC atasan
+  const items = Object.keys(peta).map((k) => peta[k]).sort((a, b) => b.ts - a.ts);   // owner 2 Des 2026: WFA menunggu tetap TERLIHAT di HRD; HRD baru bisa memutuskan setelah lewat 1x24 jam (lihat putuskanIzinHRD)
   return { bulan, dari, sampai, items, aturan: await aturanIzinList() };
 });
 
@@ -2486,6 +2520,13 @@ async function jalankanRetensi(oleh) {
   await db.doc('settings/retensiData').set({ terakhir: Object.assign({ pada: now, oleh: oleh || 'otomatis' }, hasil) }, { merge: true });
   return hasil;
 }
+exports.wfaBatasAtasan = onSchedule({ schedule: '5 * * * *', timeZone: 'Asia/Jakarta', timeoutSeconds: 120 }, async () => {
+  const s = await db.collection('izin').where('status', '==', 'pending').get(); let n = 0;
+  for (const x of s.docs) { const v = x.data(); if (!wfaLewatBatas(v) || v.eskalasiHRD) continue;
+    await x.ref.set({ eskalasiHRD: true, eskalasiPada: admin.firestore.FieldValue.serverTimestamp() }, { merge: true }); n++;
+    try { await kirimKeAtasan(v.karyawanUid, 'WFA diteruskan ke HRD', 'Pengajuan WFA ' + (v.nama || '') + ' tanggal ' + (v.tanggalMulai || '') + ' belum diputuskan dalam 1×24 jam, jadi sekarang diputuskan HRD.'); } catch (e) { /* lewati */ } }
+  if (n) await denyut('izin');
+});
 exports.retensiHarian = onSchedule({ schedule: '15 2 * * *', timeZone: 'Asia/Jakarta', timeoutSeconds: 540 }, async () => { await jalankanRetensi('otomatis'); });
 const BOLEH_LANGSUNG_HAPUS = ['master', 'gm', 'manajerHrd'];
 exports.retensiAmbil = onCall(async (req) => {
@@ -2541,7 +2582,7 @@ exports.dataAbsen = onCall(async (req) => {
   const mulai = new Date(d.tanggal + 'T00:00:00+07:00'), akhir = new Date(d.tanggal + 'T23:59:59.999+07:00');
   const snap = await db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<=', akhir).get();
   return { tanggal: d.tanggal, items: snap.docs.map((x) => { const v = x.data(), w = v.wajah || {};
-    return { id: x.id, uid: v.karyawanUid, type: v.type, mode: v.mode || '', outlet: v.outlet || '', jarak: v.jarak == null ? null : v.jarak,
+    return { id: x.id, uid: v.karyawanUid, type: v.type, mode: v.mode || '', wfaStatus: v.mode === 'wfa' ? (v.wfaStatus || 'disetujui') : '', outlet: v.outlet || '', jarak: v.jarak == null ? null : v.jarak,
       lokasiRingkas: v.lokasiRingkas ? (v.lokasiRingkas.teks || '') + (v.lokasiRingkas.dekat ? ' · ±' + teksJarak(v.lokasiRingkas.jarakM) + ' dari ' + v.lokasiRingkas.dekat : '') : '',
       wajah: w.status || (v.faceCheckFailed ? 'gagal' : ''), skor: typeof w.skor === 'number' ? Math.round(w.skor * 100) / 100 : null, photoPath: v.photoPath || '', fotoDihapus: !!v.fotoDihapus,
       ts: v.createdAt ? v.createdAt.toMillis() : 0 }; }).sort((a, b) => a.ts - b.ts) };
