@@ -234,14 +234,45 @@
         +'<div style="height:10px;background:#e3e8f0;border-radius:999px;overflow:hidden;margin-top:2px"><span style="display:block;height:100%;width:'+pct+'%;background:'+PAL[i%PAL.length]+';border-radius:999px"></span></div></div>'; }).join('');
     return '<div class="chart"><div class="chart-h">'+esc(title)+'</div>'+(rows.length?body:'<div class="muted">Belum ada data.</div>')+'</div>';
   }
+  // Garis + area harian. Geometri garis di SVG yang ikut melebar; titik, angka & label di HTML
+  // supaya tetap bulat dan tajam di lebar kartu berapa pun.
   function lineChart(title, pts, labels){
-    var W=320,H=120,pad=10; var max=Math.max.apply(null,pts.concat([1])); var n=pts.length; var step=n>1?(W-2*pad)/(n-1):0;
-    var co=pts.map(function(v,i){ return [pad+i*step, H-pad-(v/max)*(H-2*pad)]; });
-    var poly=co.map(function(c){return c[0].toFixed(1)+','+c[1].toFixed(1);}).join(' ');
-    var dots=co.map(function(c){return '<circle cx="'+c[0].toFixed(1)+'" cy="'+c[1].toFixed(1)+'" r="2.4" fill="#2f5f92"/>';}).join('');
-    var svg='<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="128" preserveAspectRatio="none"><polyline points="'+poly+'" fill="none" stroke="#3a7cc4" stroke-width="2.5" stroke-linejoin="round"/>'+dots+'</svg>';
-    var lab=labels?('<div style="display:flex;justify-content:space-between;font-size:.62rem;color:#637187;font-weight:700"><span>'+esc(labels[0])+'</span><span>'+esc(labels[labels.length-1])+'</span></div>'):'';
-    return '<div class="chart"><div class="chart-h">'+esc(title)+'</div>'+svg+lab+'</div>';
+    var n=pts.length;
+    if(!n) return '<div class="chart"><div class="chart-h">'+esc(title)+'</div><div class="muted">Belum ada data.</div></div>';
+    var mx=Math.max.apply(null,pts), H=170, VW=1000, VH=100;
+    var raw=mx/4, p=Math.pow(10,Math.floor(Math.log(Math.max(raw,1))/Math.LN10)), m=raw/p;
+    var langkah=Math.max(1,(m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p), atas=langkah*4;
+    function xp(i){ return n>1 ? i/(n-1)*100 : 50; }
+    function yp(v){ return 100-v/atas*100; }
+    function singkat(v){ return v>=10000 ? (Math.round(v/100)/10).toString().replace('.',',')+'rb' : num(Math.round(v)); }
+    var garis=pts.map(function(v,i){ return (i?'L':'M')+(xp(i)*VW/100).toFixed(1)+' '+yp(v).toFixed(2); }).join(' ');
+    var area=garis+' L'+(xp(n-1)*VW/100).toFixed(1)+' '+VH+' L'+(xp(0)*VW/100).toFixed(1)+' '+VH+' Z';
+    var gid='lc'+Math.random().toString(36).slice(2,8), grid='', ylab='';
+    for(var k=0;k<=4;k++){ var gv=langkah*k, gy=yp(gv);
+      grid+='<line x1="0" x2="'+VW+'" y1="'+gy+'" y2="'+gy+'" stroke="'+(k?'#e8ecf3':'#d7dfeb')+'" stroke-width="1" vector-effect="non-scaling-stroke"'+(k?' stroke-dasharray="4 4"':'')+'/>';
+      ylab+='<span style="position:absolute;right:8px;top:'+gy+'%;transform:translateY(-50%)">'+singkat(gv)+'</span>'; }
+    var iMax=pts.indexOf(mx), titik='', angka=n<=14;
+    pts.forEach(function(v,i){
+      var top=(i===iMax && mx>0), akhir=(i===n-1);
+      if(n<=45 || top || akhir){ var s=top?11:(akhir?10:8);
+        titik+='<span title="'+esc((labels&&labels[i])||'')+': '+num(v)+'" style="position:absolute;left:'+xp(i)+'%;top:'+yp(v)+'%;width:'+s+'px;height:'+s+'px;border-radius:50%;background:'+(top?'var(--pop)':'#fff')+';border:2px solid '+(top?'#fff':'#2f5f92')+';box-shadow:'+(top?'0 0 0 2px var(--pop)':'none')+';transform:translate(-50%,-50%)"></span>'; }
+      if(angka || top) titik+='<span style="position:absolute;left:'+xp(i)+'%;top:'+yp(v)+'%;transform:translate(-50%,calc(-100% - 8px));font-size:.68rem;font-weight:900;color:'+(top?'var(--pop)':'#2d3e54')+';white-space:nowrap">'+num(v)+'</span>';
+    });
+    var xl='';
+    if(labels){ var tiap=Math.max(1,Math.ceil(n/8));
+      labels.forEach(function(l,i){
+        var akhir=(i===n-1); if(!(i%tiap===0 || akhir)) return; if(!akhir && n-1-i<tiap*0.6) return;
+        xl+='<span style="position:absolute;left:'+xp(i)+'%;transform:translateX('+(i===0?'0':akhir?'-100%':'-50%')+');white-space:nowrap">'+esc(l)+'</span>'; }); }
+    var rata=pts.reduce(function(a,b){ return a+b; },0)/n;
+    return '<div class="chart"><div class="chart-h">'+esc(title)+'</div>'
+      +'<div style="display:flex;padding-top:16px"><div style="position:relative;width:40px;flex:0 0 40px;height:'+H+'px;font-size:.62rem;color:#7a8699;font-weight:700">'+ylab+'</div>'
+      +'<div style="position:relative;flex:1;min-width:0;height:'+H+'px;margin-right:12px">'
+        +'<svg viewBox="0 0 '+VW+' '+VH+'" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible">'
+        +'<defs><linearGradient id="'+gid+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a7cc4" stop-opacity=".30"/><stop offset="1" stop-color="#3a7cc4" stop-opacity="0"/></linearGradient></defs>'
+        +grid+'<path d="'+area+'" fill="url(#'+gid+')"/><path d="'+garis+'" fill="none" stroke="#2f5f92" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>'
+        +titik+'</div></div>'
+      +(xl?'<div style="position:relative;height:16px;margin:6px 12px 0 40px;font-size:.64rem;color:#637187;font-weight:700">'+xl+'</div>':'')
+      +'<div class="muted" style="font-size:.72rem;margin-top:8px">Rata-rata <b>'+num(Math.round(rata))+'</b>/hari · tertinggi <b>'+num(mx)+'</b>'+(labels&&mx>0?' ('+esc(labels[iMax])+')':'')+'</div></div>';
   }
 
   function donut(title, data, field){
