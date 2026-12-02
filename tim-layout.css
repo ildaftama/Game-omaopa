@@ -631,7 +631,7 @@ body.tim-lebar #mainArea>.hris-tabs{top:16px}
 .wfa-pop-dialog{max-width:520px}
 .wfa-pop-peringatan{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#fdecea;border:1px solid #f3c2bc;color:#7a2318}
 .wfa-pop-peringatan svg{width:22px;height:22px;flex:none;color:#b3402f;margin-top:1px}
-.wfa-pop-peringatan b{display:block;font-size:14px}
+.wfa-pop-peringatan>div>b{display:block;font-size:14px}
 .wfa-pop-peringatan span{display:block;font-size:12.5px;line-height:1.5;margin-top:2px}
 .wfa-pop h4{margin:16px 0 6px;font-size:14px;color:var(--ink)}
 .wfa-pop-langkah{margin:0 0 8px;padding-left:20px;font-size:12.5px;line-height:1.55;color:var(--ink-2)}
