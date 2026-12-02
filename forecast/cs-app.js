@@ -39,7 +39,23 @@ const FACTORY='pabrik',outletName=id=>id===FACTORY?'Pabrik':!id?'Outlet belum je
 // ---------- Menu (nama persis ESB) ----------
 const CORE=['Ogura Cheese','Ogura Chocolate','Malmil Cheese','Malmil Chocolate','Mini Cheese','Mini Coklat','Mini Durian','Chiffon Keju','Chiffon Ekstra Keju','Chiffon Butter','Chiffon Lite Ekstra Keju','Chiffon Lite Keju'];
 const CATS=[['all','Semua'],['ogura','Ogura'],['malmil','Malmil'],['chiffon','Chiffon'],['mini','Mini Ogura'],['roti','Roti'],['sweet','Sweet Layer'],['lain','Biskuit'],['paket','Paket'],['minum','Minuman'],['aks','Lilin & Hadiah'],['tambahan','Menu tambahan (ESB)']];
-const M=(cat,name,price,p=-1,top=null,label=null)=>({id:name,cat,name,price,p,top,label:label||name});
+// Owner 2026-12-02: CS bisa mengatur menu sendiri (harga, nama tampil, kategori). Nilai ESB = base; timpaan CS
+// disimpan di csConfig/pos (prices/names/move, kunci = nama ESB huruf kecil) dan menang atas harga ESB.
+// Owner 2026-12-02: kategori TOPPING (Topping Ogura, Topping Malmil, atau buatan CS "untuk" kategori menu tertentu).
+// Isinya tidak tampil sebagai tile, tapi muncul di jendela topping saat memilih menu kategori yang dilayani.
+const TOP_CATS=[['top-ogura','Topping Ogura','ogura'],['top-malmil','Topping Malmil','malmil']];
+const catExists=k=>CATS.some(c=>c[0]===k&&k!=='all')||TOP_CATS.some(c=>c[0]===k)||(cfg().cats||[]).some(c=>c?.key===k);
+function topCats(all){const c=cfg(),hid=new Set(c.hiddenCats||[]),nm=c.catNames||{};
+ return [...TOP_CATS.map(([k,l,f])=>[k,String(nm[k]||'').trim()||l,f]),...(c.cats||[]).filter(x=>x&&x.key&&x.label&&x.for).map(x=>[x.key,String(x.label),x.for])].filter(([k])=>all||!hid.has(k));}
+const serveOf=k=>topCats(true).find(c=>c[0]===k)?.[2]||null,isTopCat=k=>!!serveOf(k);
+// all=true: termasuk kategori yang disembunyikan (untuk layar Atur menu).
+function cats(all){const c=cfg(),hid=new Set(c.hiddenCats||[]),nm=c.catNames||{};
+ const base=CATS.slice(1).map(([k,l])=>[k,String(nm[k]||'').trim()||l]),extra=(c.cats||[]).filter(x=>x&&x.key&&x.label&&!x.for).map(x=>[x.key,String(x.label)]);
+ return [CATS[0],...[...base,...extra].filter(([k])=>all||!hid.has(k))];}
+const famOf=k=>(cfg().cats||[]).find(x=>x?.key===k)?.color||cfg().catColors?.[k]||FAM[k]||'#8592a0';
+const M=(cat,name,price,p=-1,top=null,label=null)=>{const key=name.toLowerCase();return {id:name,key,name,p,top,base:price,baseLabel:label||name,baseCat:cat,
+ get price(){const v=Number(cfg().prices?.[key]);return v>0?v:this.base;},set price(v){this.base=v;},
+ get label(){return String(cfg().names?.[key]||'').trim()||this.baseLabel;},get cat(){const c=cfg().move?.[key];return c&&catExists(c)?c:this.baseCat;}};};
 const MENU=[
  M('ogura','Ogura Cheese',37000,0,'ogura'),M('ogura','Ogura Chocolate',37000,1,'ogura'),
  M('malmil','Malmil Cheese',13000,2,'malmil'),M('malmil','Malmil Chocolate',13000,3,'malmil'),M('malmil','Malmil Cheese Less Sugar',13000,-1,'malmil','Malmil Cheese LS'),M('malmil','Malmil Chocolate Less Sugar',13000,-1,'malmil','Malmil Choco LS'),
@@ -51,7 +67,7 @@ const MENU=[
  M('minum','Air Mineral 600 ml',4000),M('minum','Cimory',7500),M('minum','Cimory Yogurt',4500),M('minum','Teh Pucuk',4000),M('minum','Golda Kopi',4000),
  M('aks','Lilin',2000),M('aks','Topper',2500),M('aks','Korek',1000),M('aks','Kartu Ucapan',3000),M('aks','Stiker Birthday',2000),M('aks','Stiker Graduation',2000),M('aks','Stiker Love',2000),M('aks','Stiker Tulisan',1000),M('aks','Stiker Karakter',1000),M('aks','Bunga Kecil',5000),M('aks','Bunga Sedang',8000),M('aks','Bunga Besar',10000),M('aks','Pita Peniti',2000),M('aks','Charge Pisah Topping',1000),
 ];
-const T=(name,price,label)=>({name,price,label});
+const T=(name,price,label)=>{const key=name.toLowerCase();return {name,key,baseLabel:label,get label(){return String(cfg().names?.[key]||'').trim()||this.baseLabel;},base:price,get price(){const v=Number(cfg().prices?.[key]);return v>0?v:this.base;},set price(v){this.base=v;}};};
 const TOPS={
  malmil:{full:[T('Topping Malmil Full Cheese',5000,'Full Cheese'),T('Topping Malmil Crispy Choco',7000,'Full Crispy Choco'),T('Topping Full Greentea Malmil',7000,'Full Greentea'),T('Topping Full Tiramisu Malmil',7000,'Full Tiramisu')],
   half:[T('1/2 Chesee 1/2 Choco',6000,'½ Cheese · ½ Choco'),T('1/2 Cheese 1/2 Greentea',6000,'½ Cheese · ½ Greentea'),T('1/2 Cheese 1/2 Tiramisu',6000,'½ Cheese · ½ Tiramisu'),T('1/2 Choco 1/2 Greentea',7000,'½ Choco · ½ Greentea'),T('1/2 Choco 1/2 Tiramisu',7000,'½ Choco · ½ Tiramisu'),T('1/2 Greentea 1/2 Tiramisu',7000,'½ Greentea · ½ Tiramisu')],
@@ -60,9 +76,21 @@ const TOPS={
   half:[T('1/2 Cheese 1/2 Choco Ogura',19000,'½ Cheese · ½ Choco'),T('1/2 Cheese 1/2 Greentea Ogura',19000,'½ Cheese · ½ Greentea'),T('1/2 Cheese 1/2 Tiramisu Ogura',19000,'½ Cheese · ½ Tiramisu'),T('1/2 Choco 1/2 Greentea Ogura',19000,'½ Choco · ½ Greentea'),T('1/2 Choco 1/2 Tiramisu Ogura',19000,'½ Choco · ½ Tiramisu'),T('1/2 Greentea 1/2 Tiramisu Ogura',19000,'½ Greentea · ½ Tiramisu')],
   one:[T('Topping 1/2 Crispy Choco Ogura',9500,'½ Crispy Choco saja'),T('Topping 1/2 Greentea Ogura',9500,'½ Greentea saja')]},
 };
-const TOP_MODES=[['none','Polos'],['full','Full'],['half','Setengah-setengah'],['one','Setengah saja']];
+const TOP_MODES=[['none','Polos'],['full','Full'],['half','Setengah-setengah'],['one','Setengah saja'],['lain','Topping lain']];
 const allTops=()=>Object.values(TOPS).flatMap(g=>Object.values(g).flat());
-const topByName=n=>allTops().find(t=>t.name===n)||null;
+const customTops=()=>customItems().filter(m=>isTopCat(m.cat));
+const topByName=n=>allTops().find(t=>t.name===n)||customTops().find(t=>t.name===n)||null;
+// Topping yang tersedia untuk satu menu: topping ESB bawaan (Ogura/Malmil) + topping dari kategori topping yang melayani
+// kategori menu itu. Topping/kategori yang disembunyikan tidak ikut. null = menu tanpa topping.
+function toppingsFor(m){if(!m)return null;const c=cfg(),hid=new Set((c.hidden||[]).map(low)),hc=new Set(c.hiddenCats||[]),out={};
+ const tk=m.top?'top-'+m.top:null;if(m.top&&TOPS[m.top]&&!hc.has(tk))for(const k of ['full','half','one']){const l=TOPS[m.top][k].filter(t=>!hid.has(t.key));if(l.length)out[k]=l;}
+ const serve=new Set([m.top,m.cat].filter(Boolean)),lain=customTops().filter(t=>serve.has(serveOf(t.cat))&&!hid.has(t.key)&&!hc.has(t.cat));for(const t of lain)(out[t.tmode]=out[t.tmode]||[]).push(t);
+ return Object.keys(out).length?out:null;}
+const hasTops=m=>!!toppingsFor(m);
+// Owner 2026-12-02: Full bisa 2 topping (full + full, mis. full coklat + full greentea). Disimpan sebagai "A + B".
+const TSEP=' + ',FULL_MAX=2;
+const topsOf=s=>String(s||'').split(TSEP).map(topByName).filter(Boolean);
+const topsPrice=s=>topsOf(s).reduce((a,t)=>a+(t.price||0),0);
 // Owner 2026-12-01: menu POS bisa diatur CS (tampil/sembunyi, tambah produk baru dari Forecast yang belum ada
 // di ESB). Disimpan bersama di Firestore csConfig/pos. Produk Forecast dibaca dari Pengaturan › Produk.
 const CAT_OF_FC=['ogura','mini','chiffon','roti'];
@@ -77,11 +105,14 @@ function esbPrice(names){for(const n of names||[]){const m=MENU.find(x=>low(x.na
  for(const n of names||[]){const m=MENU.find(x=>low(x.name)===low(n));if(m)return {price:m.price,esb:n};}return null;}
 function fcSweet(){const P=S.fcProd;if(!P)return [];const cats=Array.isArray(P.categories)?P.categories:[],idx=cats.findIndex(c=>/sweet\s*layer/i.test(String(c||'')));if(idx<0)return [];
  return (Array.isArray(P.extra)?P.extra:[]).filter(x=>Number(x?.cat)===idx&&String(x?.name||'').trim()).map(x=>{const name=String(x.name).trim(),link=FC_LINK[low(name)],pr=link?esbPrice(link):null,cust=(cfg().custom||[]).find(c=>low(c.name)===low(name));
-  return {id:'fc:'+name,cat:'sweet',name:pr?.esb||name,label:name,price:pr?.price||Number(cust?.price)||0,p:-1,top:null,fc:true,noPrice:!pr&&!cust};});}
-function menu(){const hid=new Set((cfg().hidden||[]).map(low)),out=[...MENU.filter(m=>!hid.has(low(m.name))),...fcSweet().filter(m=>!hid.has(low(m.label)))];
- for(const c of cfg().custom||[])if(c&&c.name&&!hid.has(low(c.name)))out.push({id:c.name,cat:CATS.some(x=>x[0]===c.cat)?c.cat:'lain',name:c.name,price:Math.max(0,Number(c.price)||0),p:-1,top:null,label:c.name,custom:true});
- return out;}
-const findMenu=n=>menu().find(m=>m.name===n)||MENU.find(m=>m.name===n)||(cfg().custom||[]).map(c=>({id:c.name,name:c.name,label:c.name,price:c.price,p:-1,top:null,cat:c.cat})).find(m=>m.name===n)||null;
+  return ovr({id:'fc:'+name,cat:'sweet',name:pr?.esb||name,label:name,price:pr?.price||Number(cust?.price)||0,p:-1,top:null,fc:true,noPrice:!pr&&!cust},low(name));});}
+// Terapkan timpaan CS ke item yang dibuat ulang tiap kali (produk Forecast & menu tambahan CS).
+function ovr(m,key){const c=cfg(),v=Number(c.prices?.[key]),mv=c.move?.[key],nm=String(c.names?.[key]||'').trim();
+ return {...m,key,base:m.price,baseLabel:m.label,baseCat:m.cat,price:v>0?v:m.price,noPrice:v>0?false:m.noPrice,label:nm||m.label,cat:mv&&catExists(mv)?mv:catExists(m.cat)?m.cat:'lain'};}
+const customItems=()=>(cfg().custom||[]).filter(c=>c&&c.name).map(c=>ovr({id:c.name,cat:c.cat||'lain',name:c.name,price:Math.max(0,Number(c.price)||0),p:Number.isInteger(c.p)&&c.p>=0&&c.p<12?c.p:-1,top:null,label:c.name,custom:true,tmode:['full','half','one'].includes(c.mode)?c.mode:'full'},low(c.name)));
+const allItems=()=>[...MENU,...fcSweet(),...customItems()];
+function menu(){const hid=new Set((cfg().hidden||[]).map(low));return allItems().filter(m=>!hid.has(m.key)&&!isTopCat(m.cat));}
+const findMenu=n=>allItems().find(m=>m.name===n)||null;
 // Produk Forecast: 12 inti (nama tampil) + produk lain.
 function fcProducts(){const P=S.fcProd;if(!P)return null;
  const core=Array.from({length:12},(_,i)=>String(P.core?.[i]?.label||'').trim()).map((l,i)=>l||CORE[i]);
@@ -223,7 +254,7 @@ function paint(){
 function paintTabs(){
  const el=$('cs-tabs');if(!el)return;const t=today(),up=S.orders.filter(o=>o.status!=='batal'&&o.date>=t).length,bad=compare().bad.length;
  const tabsAll=canEdit()?null:['list','cek'];const inc=S.orders.filter(o=>o.status!=='batal'&&o.date>=addD(t,-1)&&missing(o).length).length,chg=productChanges().length;
- el.innerHTML=[['kasir','Input pesanan'],['list',`Daftar pesanan${up?` <em>${up}</em>`:''}${inc?` <em class="bad" title="belum lengkap">${inc} belum lengkap</em>`:''}`],['cek',`Cocokkan sheet${bad?` <em class="bad">${bad}</em>`:''}`],['produk',`Atur produk${chg?` <em class="bad">${chg}</em>`:''}`]].filter(([k])=>!tabsAll||tabsAll.includes(k)).map(([k,l])=>`<button type="button" data-view="${k}" class="${S.view===k?'on':''}" aria-pressed="${S.view===k}">${l}</button>`).join('')+(!canEdit()?'<span class="cs-editing view">Lihat saja · pesanan diisi oleh Admin CS</span>':'')+(S.editId?`<span class="cs-editing">Sedang mengubah pesanan ${esc(S.order.customer||'')}</span>`:'');
+ el.innerHTML=[['kasir','Input pesanan'],['list',`Daftar pesanan${up?` <em>${up}</em>`:''}${inc?` <em class="bad" title="belum lengkap">${inc} belum lengkap</em>`:''}`],['cek',`Cocokkan sheet${bad?` <em class="bad">${bad}</em>`:''}`],['produk',`Atur menu${chg?` <em class="bad">${chg}</em>`:''}`]].filter(([k])=>!tabsAll||tabsAll.includes(k)).map(([k,l])=>`<button type="button" data-view="${k}" class="${S.view===k?'on':''}" aria-pressed="${S.view===k}">${l}</button>`).join('')+(!canEdit()?'<span class="cs-editing view">Lihat saja · pesanan diisi oleh Admin CS</span>':'')+(S.editId?`<span class="cs-editing">Sedang mengubah pesanan ${esc(S.order.customer||'')}</span>`:'');
 }
 function paintBanner(){
  const el=$('cs-banner');if(!el)return;const bad=compare().bad,chg=productChanges();
@@ -234,18 +265,18 @@ function paintView(){
  if(S.view==='list'){el.innerHTML=listView();return;}
  if(S.view==='cek'){el.innerHTML=checkView();return;}
  if(S.view==='produk'){el.innerHTML=productView();return;}
- el.innerHTML=`<div class="cs-pos"><section class="cs-menu" aria-label="Menu"><div class="cs-menu-head"><div class="cs-cats" role="tablist">${CATS.map(([k,l])=>`<button type="button" role="tab" data-cat="${k}" aria-selected="${S.cat===k}" class="${S.cat===k?'on':''}">${k!=='all'?`<i style="background:${FAM[k]}"></i>`:''}${esc(l)}</button>`).join('')}</div><input id="cs-q" class="cs-search" type="search" placeholder="Cari menu…" value="${esc(S.q)}" aria-label="Cari menu"></div><div id="cs-grid" class="cs-grid-wrap"></div><p class="cs-src">Menu & harga dari ESB${S.catalogAt?` · diperbarui ${new Date(S.catalogAt).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}`:''}</p></section><aside class="cs-cart" id="cs-cart" aria-label="Keranjang"></aside></div>`;
+ el.innerHTML=`<div class="cs-pos"><section class="cs-menu" aria-label="Menu"><div class="cs-menu-head"><div class="cs-cats" role="tablist">${cats().map(([k,l])=>`<button type="button" role="tab" data-cat="${k}" aria-selected="${S.cat===k}" class="${S.cat===k?'on':''}">${k!=='all'?`<i style="background:${famOf(k)}"></i>`:''}${esc(l)}</button>`).join('')}</div><input id="cs-q" class="cs-search" type="search" placeholder="Cari menu…" value="${esc(S.q)}" aria-label="Cari menu"></div><div id="cs-grid" class="cs-grid-wrap"></div><p class="cs-src">Menu & harga dari ESB${S.catalogAt?` · diperbarui ${new Date(S.catalogAt).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}`:''}</p></section><aside class="cs-cart" id="cs-cart" aria-label="Keranjang"></aside></div>`;
  paintGrid();paintCart();
 }
 function tile(m){
  const inCart=S.order.items.filter(it=>it.n===m.name).reduce((s,it)=>s+it.q,0),mini=m.cat==='mini'&&m.p>=0;
- return `<div class="cs-tile" style="--fam:${FAM[m.cat]}"><button type="button" class="cs-tile-main" data-add="${esc(m.id)}"><b>${esc(m.label)}</b><span>${m.noPrice?'harga belum ada':rp(m.price)}</span>${m.fc&&m.name!==m.label?`<small class="esb">ESB: ${esc(m.name)}</small>`:''}${m.top?'<small>pilih topping</small>':''}${inCart?`<em>${nf(inCart)}</em>`:''}</button>${mini?`<button type="button" class="cs-box" data-box="${esc(m.id)}">+ Box isi 9</button>`:''}</div>`;
+ return `<div class="cs-tile" style="--fam:${famOf(m.cat)}"><button type="button" class="cs-tile-main" data-add="${esc(m.id)}"><b>${esc(m.label)}</b><span>${m.noPrice?'harga belum ada':rp(m.price)}</span>${m.fc&&m.name!==m.label?`<small class="esb">ESB: ${esc(m.name)}</small>`:''}${hasTops(m)?'<small>pilih topping</small>':''}${inCart?`<em>${nf(inCart)}</em>`:''}</button>${mini?`<button type="button" class="cs-box" data-box="${esc(m.id)}">+ Box isi 9</button>`:''}</div>`;
 }
 function paintGrid(){
  const el=$('cs-grid');if(!el)return;const q=S.q.trim().toLowerCase();
  if(q){const list=menu().filter(m=>m.label.toLowerCase().includes(q)||m.name.toLowerCase().includes(q));el.innerHTML=list.length?`<div class="cs-grid">${list.map(tile).join('')}</div>`:'<p class="cs-empty">Menu tidak ditemukan.</p>';return;}
- const cats=S.cat==='all'?CATS.slice(1):CATS.filter(c=>c[0]===S.cat);
- el.innerHTML=cats.map(([k,l])=>`<section class="cs-sec">${S.cat==='all'?`<h3><i style="background:${FAM[k]}"></i>${esc(l)}</h3>`:''}<div class="cs-grid">${menu().filter(m=>m.cat===k).map(tile).join('')||'<p class="cs-empty">Semua menu kategori ini disembunyikan.</p>'}</div></section>`).join('');
+ const cs=cats(),list=S.cat==='all'?cs.slice(1):cs.filter(c=>c[0]===S.cat);
+ el.innerHTML=list.map(([k,l])=>`<section class="cs-sec">${S.cat==='all'?`<h3><i style="background:${famOf(k)}"></i>${esc(l)}</h3>`:''}<div class="cs-grid">${menu().filter(m=>m.cat===k).map(tile).join('')||'<p class="cs-empty">Semua menu kategori ini disembunyikan.</p>'}</div></section>`).join('');
 }
 function paintCart(){
  const el=$('cs-cart');if(!el)return;const o=S.order,tot=orderTotal(o),cores=o.items.filter(it=>it.p>=0).reduce((s,it)=>s+it.q,0);
@@ -322,28 +353,51 @@ async function importSheet(list){
 }
 // ---------- Atur produk POS ----------
 function productView(){
- const F=fcProducts(),chg=productChanges(),hid=new Set((cfg().hidden||[]).map(low)),custom=cfg().custom||[];
- const fcNew=F?F.extra.filter(x=>!inEsb(x.name)):[],customNames=new Set(custom.map(c=>low(c.name)));
- const catSel=(v,attr)=>`<select ${attr}>${CATS.slice(1).map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
- return `<section class="cs-panel"><div class="cs-cek-head"><div><h2>Atur produk di mesin POS</h2><p>Centang menu yang tampil di Input pesanan. Produk mengikuti ESB dan Pengaturan › Produk di Forecast. Perubahan berlaku untuk semua akun CS.${cfg().updatedByName?` Terakhir diatur ${esc(cfg().updatedByName)}${cfg().updatedAt?' · '+esc(when(cfg().updatedAt)):''}.`:''}</p></div></div>
-  ${S.cfgMsg?`<p class="cs-msg ok">${esc(S.cfgMsg)}</p>`:''}
-  ${chg.length?`<div class="cs-alert info"><b>Perubahan produk di Forecast</b><span>${chg.map(c=>esc(c.text)).join('<br>')}</span><button type="button" class="button" data-seen>Tandai sudah dilihat</button></div>`:!cfg().seen&&F?`<div class="cs-alert info"><b>Mulai pantau perubahan produk</b><span>Simpan daftar produk Forecast sekarang sebagai patokan. Setelah itu web CS memberi tanda bila Forecast mengganti nama atau menambah produk.</span><button type="button" class="button" data-seen>Mulai pantau</button></div>`:''}
-  ${fcNew.length?`<h3 class="cs-sub">Produk Forecast yang belum ada di ESB</h3><div class="cs-prodnew">${fcNew.map(x=>{const c=custom.find(y=>low(y.name)===low(x.name));return `<div class="cs-pn"><b>${esc(x.name)}</b>${c?`<span class="st ok">Ada di POS · ${rp(c.price)}</span><button type="button" class="cs-link danger" data-cdel="${esc(x.name)}">Keluarkan dari POS</button>`:`<input class="cs-in" data-cprice="${esc(x.name)}" inputmode="numeric" placeholder="Harga jual">${catSel(CAT_OF_FC[x.cat]||'lain',`data-ccat="${esc(x.name)}"`)}<button type="button" class="button fp-primary" data-cadd="${esc(x.name)}">Tambah ke POS</button>`}</div>`;}).join('')}</div>`:''}
-  ${custom.filter(c=>!fcNew.some(x=>low(x.name)===low(c.name))).length?`<h3 class="cs-sub">Produk tambahan lain di POS</h3><div class="cs-prodnew">${custom.filter(c=>!fcNew.some(x=>low(x.name)===low(c.name))).map(c=>`<div class="cs-pn"><b>${esc(c.name)}</b><span class="st ok">${rp(c.price)}</span><button type="button" class="cs-link danger" data-cdel="${esc(c.name)}">Keluarkan dari POS</button></div>`).join('')}</div>`:''}
-  <h3 class="cs-sub">Menu di POS</h3><div class="cs-prodgrid">${CATS.slice(1).map(([k,l])=>`<div class="cs-pcat"><h4><i style="background:${FAM[k]}"></i>${esc(l)}</h4>${[...MENU,...fcSweet()].filter(m=>m.cat===k).map(m=>`<label class="cs-pchk"><input type="checkbox" data-pshow="${esc(m.fc?m.label:m.name)}" ${hid.has(low(m.fc?m.label:m.name))?'':'checked'}><span>${esc(m.label)}${m.fc?` <small>Forecast · harga ESB ${esc(m.name)}</small>`:''}${m.p>=0&&F&&low(F.core[m.p])!==low(m.label)?` <small>Forecast: ${esc(F.core[m.p])}</small>`:''}</span><em>${rp(m.price)}</em></label>`).join('')}</div>`).join('')}</div></section>`;
+ const F=fcProducts(),chg=productChanges(),hid=new Set((cfg().hidden||[]).map(low)),custom=cfg().custom||[],C=cfg();
+ const fcNew=F?F.extra.filter(x=>!inEsb(x.name)):[],menuCats=cats(true).slice(1),tcs=topCats(true),all=[...menuCats,...tcs.map(([k,l])=>[k,l])],hidC=new Set(C.hiddenCats||[]),items=allItems(),ro=canEdit()?'':'disabled';
+ const tmSel=(v,attr)=>`<select ${attr} ${ro}>${[['full','Full'],['half','Setengah-setengah'],['one','Setengah saja']].map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${l}</option>`).join('')}</select>`;
+ const catSel=(v,attr,withTop=true)=>`<select ${attr} ${ro}>${(withTop?all:menuCats).map(([k,l])=>`<option value="${esc(k)}" ${v===k?'selected':''}>${esc(l)}${hidC.has(k)?' (disembunyikan)':''}</option>`).join('')}</select>`;
+ const pSel=(v,attr)=>`<select ${attr} ${ro}><option value="">Tidak dihitung</option>${(F?.core||CORE).map((l,i)=>`<option value="${i}" ${v===i?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+ const row=m=>{const ovP=Number(C.prices?.[m.key])>0,isNew=m.custom;return `<div class="cs-me-row${hid.has(m.key)?' off':''}">
+   <label class="cs-me-show" title="Tampil di Input pesanan"><input type="checkbox" data-pshow="${esc(m.key)}" ${hid.has(m.key)?'':'checked'} ${ro}></label>
+   <div class="cs-me-name"><input class="cs-in" data-mname="${esc(m.key)}" value="${esc(m.label)}" placeholder="${esc(m.baseLabel)}" aria-label="Nama tampil ${esc(m.baseLabel)}" ${ro}>
+    <small>${isNew?'Menu tambahan CS':m.fc?'Produk Forecast':'ESB: '+esc(m.name)}${m.p>=0?` · dihitung ke Forecast: ${esc((F?.core||CORE)[m.p])}`:''}</small></div>
+   <div class="cs-me-price"><input class="cs-in" data-mprice="${esc(m.key)}" inputmode="numeric" value="${m.noPrice?'':nf(m.price)}" placeholder="Harga" aria-label="Harga ${esc(m.label)}" ${ro}>
+    <small>${ovP?`diubah CS · ${isNew?'awal':'ESB'} ${rp(m.base)} <button type="button" class="cs-link" data-mreset="${esc(m.key)}" ${ro}>kembalikan</button>`:isNew?'':'harga ESB'}</small></div>
+   ${catSel(m.cat,`data-mcat="${esc(m.key)}" aria-label="Kategori ${esc(m.label)}"`,!!isNew)}
+   ${isNew?`${isTopCat(m.cat)?tmSel(m.tmode,`data-mtm="${esc(m.name)}" aria-label="Jenis topping"`):pSel(m.p,`data-mp="${esc(m.name)}" aria-label="Dihitung ke Forecast"`)}<button type="button" class="cs-link danger" data-cdel="${esc(m.name)}" ${ro}>Hapus</button>`:'<span></span><span></span>'}</div>`;};
+ const MODE_L={full:'Full',half:'Setengah-setengah',one:'Setengah saja'};
+ const topRow=(t,g,mode,cl)=>{const ovP=Number(C.prices?.[t.key])>0;return `<div class="cs-me-row${hid.has(t.key)?' off':''}">
+   <label class="cs-me-show" title="Tampil di jendela topping"><input type="checkbox" data-pshow="${esc(t.key)}" ${hid.has(t.key)?'':'checked'} ${ro}></label>
+   <div class="cs-me-name"><input class="cs-in" data-mname="${esc(t.key)}" value="${esc(t.label)}" placeholder="${esc(t.baseLabel)}" aria-label="Nama topping ${esc(t.baseLabel)}" ${ro}><small>ESB: ${esc(t.name)} · ${MODE_L[mode]}</small></div>
+   <div class="cs-me-price"><input class="cs-in" data-mprice="${esc(t.key)}" inputmode="numeric" value="${nf(t.price)}" aria-label="Harga topping ${esc(t.label)}" ${ro}><small>${ovP?`diubah CS · ESB ${rp(t.base)} <button type="button" class="cs-link" data-mreset="${esc(t.key)}" ${ro}>kembalikan</button>`:'harga ESB'}</small></div>
+   <span class="cs-me-fixed">${esc(cl)}</span><span></span><span></span></div>`;};
+ const builtinTops=k=>{const g=TOP_CATS.find(c=>c[0]===k)?.[2];if(!g||!TOPS[g])return [];return Object.entries(TOPS[g]).flatMap(([mode,l])=>l.map(t=>[t,g,mode]));};
+ const topRows=Object.entries(TOPS).map(([g,grp])=>`<div class="cs-pcat"><h4><i style="background:${famOf(g)}"></i>Topping ${g==='malmil'?'Malmil':'Ogura'}</h4>${Object.values(grp).flat().map(t=>{const ov=Number(C.prices?.[t.key])>0;return `<div class="cs-me-top"><span>${esc(t.label)}</span><input class="cs-in" data-mprice="${esc(t.key)}" inputmode="numeric" value="${nf(t.price)}" aria-label="Harga topping ${esc(t.label)}" ${ro}>${ov?`<button type="button" class="cs-link" data-mreset="${esc(t.key)}" title="Harga ESB ${rp(t.base)}" ${ro}>ESB ${rp(t.base)}</button>`:'<small>ESB</small>'}</div>`;}).join('')}</div>`).join('');
+ return `<section class="cs-panel"><div class="cs-cek-head"><div><h2>Atur menu POS</h2><p>Ubah harga, nama tampil, kategori, tambah menu & kategori baru. Harga dari ESB dipakai sampai diubah di sini; perubahan langsung berlaku untuk semua akun CS dan pesanan baru (pesanan lama tetap memakai harga saat dicatat).${C.updatedByName?` Terakhir diatur ${esc(C.updatedByName)}${C.updatedAt?' · '+esc(when(C.updatedAt)):''}.`:''}</p></div></div>
+  ${S.cfgMsg?`<p class="cs-msg ok" role="status">${esc(S.cfgMsg)}</p>`:''}
+  ${chg.length?`<div class="cs-alert info"><b>Perubahan produk di Forecast</b><span>${chg.map(c=>esc(c.text)).join('<br>')}</span><button type="button" class="button" data-seen>Tandai sudah dilihat</button></div>`:!C.seen&&F?`<div class="cs-alert info"><b>Mulai pantau perubahan produk</b><span>Simpan daftar produk Forecast sekarang sebagai patokan. Setelah itu web CS memberi tanda bila Forecast mengganti nama atau menambah produk.</span><button type="button" class="button" data-seen>Mulai pantau</button></div>`:''}
+  ${canEdit()?`<div class="cs-me-add"><h3 class="cs-sub">Tambah menu baru</h3><div class="cs-me-form"><input class="cs-in" data-new="name" placeholder="Nama menu" maxlength="60"><input class="cs-in" data-new="price" inputmode="numeric" placeholder="Harga jual">${catSel(S.cat&&S.cat!=='all'&&catExists(S.cat)?S.cat:'lain','data-new="cat" aria-label="Kategori"')}${pSel(-1,'data-new="p" aria-label="Dihitung ke Forecast sebagai"')}${tmSel('full','data-new="mode" aria-label="Jenis topping" hidden')}<button type="button" class="button fp-primary" data-madd>Tambah menu</button></div>
+   <p class="cs-hint">"Dihitung ke Forecast" dipilih hanya kalau menu ini sebenarnya kue produksi pabrik (mis. paket berisi Ogura Cheese), supaya pesanannya ikut masuk perencanaan.</p></div>`:''}
+  ${fcNew.filter(x=>!custom.some(c=>low(c.name)===low(x.name))).length&&canEdit()?`<h3 class="cs-sub">Produk Forecast yang belum ada di ESB</h3><div class="cs-prodnew">${fcNew.filter(x=>!custom.some(c=>low(c.name)===low(x.name))).map(x=>`<div class="cs-pn"><b>${esc(x.name)}</b><input class="cs-in" data-cprice="${esc(x.name)}" inputmode="numeric" placeholder="Harga jual">${catSel(CAT_OF_FC[x.cat]||'lain',`data-ccat="${esc(x.name)}"`)}<button type="button" class="button fp-primary" data-cadd="${esc(x.name)}">Tambah ke POS</button></div>`).join('')}</div>`:''}
+  <h3 class="cs-sub">Kategori</h3><div class="cs-me-cats">${all.map(([k,l])=>{const own=(C.cats||[]).some(x=>x?.key===k),n=items.filter(m=>m.cat===k).length;const sv=serveOf(k),nn=n+(sv?builtinTops(k).length:0);return `<div class="cs-me-cat${hidC.has(k)?' off':''}"><input type="color" data-catcolor="${esc(k)}" value="${esc(famOf(k))}" aria-label="Warna ${esc(l)}" ${ro}><input class="cs-in" data-catname="${esc(k)}" value="${esc(l)}" aria-label="Nama kategori" ${ro}><small>${nf(nn)} ${sv?`topping · untuk ${esc(cats(true).find(c=>c[0]===sv)?.[1]||sv)}`:'menu'}</small><label class="cs-me-tg"><input type="checkbox" data-catshow="${esc(k)}" ${hidC.has(k)?'':'checked'} ${ro}>Tampil</label>${own?`<button type="button" class="cs-link danger" data-catdel="${esc(k)}" ${ro}>Hapus</button>`:''}</div>`;}).join('')}
+   ${canEdit()?`<div class="cs-me-cat add"><input type="color" data-newcat="color" value="#2f7d63" aria-label="Warna kategori baru"><input class="cs-in" data-newcat="name" placeholder="Nama kategori baru" maxlength="30"><select data-newcat="for" aria-label="Jenis kategori"><option value="">Kategori menu</option>${menuCats.map(([k,l])=>`<option value="${esc(k)}">Topping untuk ${esc(l)}</option>`).join('')}</select><button type="button" class="button" data-catadd>Tambah kategori</button></div>`:''}</div>
+  <h3 class="cs-sub">Menu per kategori</h3><div class="cs-me-list">${all.map(([k,l])=>{const list=items.filter(m=>m.cat===k),bt=builtinTops(k),sv=serveOf(k),n=list.length+bt.length;return `<div class="cs-me-group${sv?' top':''}"><h4><i style="background:${famOf(k)}"></i>${esc(l)}${sv?` <small>· muncul saat memilih menu ${esc(cats(true).find(c=>c[0]===sv)?.[1]||sv)}</small>`:''}${hidC.has(k)?' <small>· kategori disembunyikan</small>':''}<span>${nf(n)}</span></h4>${n?`<div class="cs-me-head"><span>Tampil</span><span>Nama tampil</span><span>Harga</span><span>Kategori</span><span></span><span></span></div>${bt.map(([t,g,mode])=>topRow(t,g,mode,l)).join('')}${list.map(row).join('')}`:`<p class="cs-empty">${sv?'Belum ada topping. Tambahkan lewat "Tambah menu baru" dengan kategori ini.':'Belum ada menu.'}</p>`}</div>`;}).join('')}</div></section>`;
 }
+const numIn=v=>Math.max(0,Math.round(Number(String(v||'').replace(/\D/g,''))||0));
+function setMap(field,key,val){const m={...(cfg()[field]||{})};if(val===undefined||val===''||val===null)delete m[key];else m[key]=val;return {[field]:m};}
 
 // ---------- Jendela topping & checkout ----------
 function openTop(m,lineIdx=null){
- const it=lineIdx!=null?S.order.items[lineIdx]:null,cur=it?topByName(it.top):null;let mode='none';if(cur)for(const k of ['full','half','one'])if(TOPS[m.top][k].includes(cur))mode=k;
- S.topSheet={m,lineIdx,mode,top:cur?.name||'',q:it?.q||1,note:it?.note||''};paintModal();
+ const it=lineIdx!=null?S.order.items[lineIdx]:null,cur=it?topsOf(it.top)[0]:null;let mode='none';const g0=toppingsFor(m)||{};if(cur)for(const k of ['full','half','one','lain'])if(g0[k]?.some(x=>x.name===cur.name))mode=k;
+ S.topSheet={m,lineIdx,mode,top:cur?(mode==='full'?topsOf(it.top).map(x=>x.name).join(TSEP):cur.name):'',q:it?.q||1,note:it?.note||''};paintModal();
 }
 function paintModal(){
  const el=$('cs-modal');if(!el)return;
- if(S.topSheet){const sh=S.topSheet,m=sh.m,g=TOPS[m.top],t=topByName(sh.top),unit=m.price+(t?.price||0);
+ if(S.topSheet){const sh=S.topSheet,m=sh.m,g=toppingsFor(m)||{},sel=String(sh.top||'').split(TSEP).filter(Boolean),unit=m.price+topsPrice(sh.top);
   el.innerHTML=`<div class="cs-modal" role="dialog" aria-modal="true" aria-label="Atur ${esc(m.label)}"><div class="cs-mbox"><header><div><b>${esc(m.label)}</b><span>${rp(m.price)} per kue</span></div><button type="button" class="cs-x" data-mclose aria-label="Tutup">×</button></header>
-   <p class="cs-step-h">1. Pilih topping</p><div class="cs-seg cs-tmodes">${TOP_MODES.filter(([k])=>k==='none'||g[k]?.length).map(([k,l])=>`<button type="button" data-tmode="${k}" class="${sh.mode===k?'on':''}">${l}</button>`).join('')}</div>
-   ${sh.mode==='none'?'<p class="cs-hint">Kue polos tanpa topping.</p>':`<div class="cs-tops">${g[sh.mode].map(x=>`<button type="button" data-top="${esc(x.name)}" class="${sh.top===x.name?'on':''}"><b>${esc(x.label)}</b><span>+${rp(x.price)}</span></button>`).join('')}</div>`}
+   <p class="cs-step-h">1. Pilih topping</p><div class="cs-seg cs-tmodes">${TOP_MODES.filter(([k])=>k==='none'||g[k]?.length).map(([k,l])=>`<button type="button" data-tmode="${k}" class="${sh.mode===k?'on':''}">${k==='lain'&&!g.full&&!g.half&&!g.one?'Topping':l}</button>`).join('')}</div>
+   ${sh.mode==='none'?'<p class="cs-hint">Kue polos tanpa topping.</p>':`${sh.mode==='full'?`<p class="cs-hint">Bisa pilih sampai ${FULL_MAX} topping (full + full)${sel.length?` · terpilih ${sel.length}`:''}. Klik lagi untuk batal.</p>`:''}<div class="cs-tops">${(g[sh.mode]||[]).map(x=>`<button type="button" data-top="${esc(x.name)}" class="${sel.includes(x.name)?'on':''}"><b>${esc(x.label)}</b><span>+${rp(x.price)}</span></button>`).join('')}</div>`}
    <p class="cs-step-h">2. Jumlah & tulisan</p><div class="cs-mrow"><div class="cs-step big"><button type="button" data-sdec>−</button><input data-sq inputmode="numeric" value="${sh.q}" aria-label="Jumlah"><button type="button" data-sinc>+</button></div><input class="cs-in" data-snote value="${esc(sh.note)}" maxlength="80" placeholder="Tulisan di kue (opsional)"></div>
    <footer><button type="button" class="button quiet" data-mclose>Batal</button><button type="button" class="button fp-primary" data-sok ${sh.mode!=='none'&&!sh.top?'disabled':''}>${sh.lineIdx!=null?'Simpan':'Masukkan keranjang'} · ${rp(unit*sh.q)}</button></footer></div></div>`;return;}
  if(S.checkout){const o=S.order,tot=orderTotal(o);
@@ -366,7 +420,7 @@ function paintModal(){
  el.innerHTML='';
 }
 function addLine(m,{q=1,top='',note=''}={}){
- const t=top?topByName(top):null,line={n:m.name,label:m.label,p:m.p,q,price:m.price,top:t?.name||'',topLabel:t?.label||'',tp:t?.price||0,note,topable:!!m.top};
+ const ts=topsOf(top),line={n:m.name,label:m.label,p:m.p,q,price:m.price,top:ts.map(t=>t.name).join(TSEP),topLabel:ts.map(t=>t.label).join(TSEP),tp:ts.reduce((a,t)=>a+(t.price||0),0),note,topable:hasTops(m)};
  const ex=S.order.items.find(it=>lineKey(it)===lineKey(line));if(ex)ex.q+=q;else S.order.items.push(line);
 }
 
@@ -397,9 +451,9 @@ document.addEventListener('click',async e=>{
  const cks=e.target.closest('[data-cek-sheet] > summary');if(cks){S.cekSheetOpen=!cks.parentElement.open;}
  const v=e.target.closest('[data-view]');if(v&&!canEdit()&&['kasir','produk'].includes(v.dataset.view))return;if(v){S.view=v.dataset.view;paintTabs();paintView();window.scrollTo({top:0});return;}
  const c=e.target.closest('[data-cat]');if(c){S.cat=c.dataset.cat;S.q='';paintView();return;}
- const a=e.target.closest('[data-add]');if(a){const m=menu().find(x=>x.id===a.dataset.add);if(!m)return;S.msg='';if(m.top)openTop(m);else{addLine(m);paintCart();paintGrid();}return;}
+ const a=e.target.closest('[data-add]');if(a){const m=menu().find(x=>x.id===a.dataset.add);if(!m)return;S.msg='';if(hasTops(m))openTop(m);else{addLine(m);paintCart();paintGrid();}return;}
  const bx=e.target.closest('[data-box]');if(bx){const m=MENU.find(x=>x.id===bx.dataset.box);addLine(m,{q:9});addLine(MENU.find(x=>x.name==='Box Mini'));paintCart();paintGrid();return;}
- const el=e.target.closest('[data-edit-line]');if(el){const it=S.order.items[+el.dataset.editLine],m=MENU.find(x=>x.name===it?.n);if(m?.top)openTop(m,+el.dataset.editLine);return;}
+ const el=e.target.closest('[data-edit-line]');if(el){const it=S.order.items[+el.dataset.editLine],m=findMenu(it?.n);if(hasTops(m))openTop(m,+el.dataset.editLine);return;}
  const inc=e.target.closest('[data-inc]'),dec=e.target.closest('[data-dec]'),del=e.target.closest('[data-del]');
  if(inc||dec){const i=+(inc||dec).dataset[inc?'inc':'dec'],it=S.order.items[i];if(dec&&it.q<=1){S.order.items.splice(i,1);}else it.q+=inc?1:-1;paintCart();paintGrid();return;}
  if(del){S.order.items.splice(+del.dataset.del,1);paintCart();paintGrid();return;}
@@ -414,7 +468,7 @@ document.addEventListener('click',async e=>{
  const sh=S.topSheet;
  if(sh){
   const tm=e.target.closest('[data-tmode]');if(tm){sh.mode=tm.dataset.tmode;sh.top='';paintModal();return;}
-  const tp=e.target.closest('[data-top]');if(tp){sh.top=tp.dataset.top;paintModal();return;}
+  const tp=e.target.closest('[data-top]');if(tp){const n=tp.dataset.top;if(sh.mode==='full'){let l=String(sh.top||'').split(TSEP).filter(Boolean);l=l.includes(n)?l.filter(x=>x!==n):[...l,n].slice(-FULL_MAX);sh.top=l.join(TSEP);}else sh.top=n;paintModal();return;}
   if(e.target.closest('[data-sinc]')){sh.q++;paintModal();return;}
   if(e.target.closest('[data-sdec]')){sh.q=Math.max(1,sh.q-1);paintModal();return;}
   if(e.target.closest('[data-sok]')){if(sh.lineIdx!=null)S.order.items.splice(sh.lineIdx,1);addLine(sh.m,{q:sh.q,top:sh.mode==='none'?'':sh.top,note:sh.note.trim()});S.topSheet=null;paintModal();paintCart();paintGrid();return;}
@@ -424,9 +478,20 @@ document.addEventListener('click',async e=>{
  const si=e.target.closest('[data-simport]');if(si){const o=compare().sheetAll.find(x=>x.k===si.dataset.simport);if(o){si.disabled=true;si.textContent='Menyimpan…';await importSheet([o]);}return;}
  const sa=e.target.closest('[data-simport-all]');if(sa){const all=compare().sheetAll.filter(o=>o.date>=addD(today(),-1));if(!confirm(`Masukkan ${all.length} pesanan sheet yang belum ada di web? Nama & No. HP perlu dilengkapi setelahnya.`))return;sa.disabled=true;sa.textContent='Menyimpan…';await importSheet(all);return;}
  if(e.target.closest('[data-seen]')){const F=fcProducts();if(F)await saveCfg({seen:{core:F.core,extra:F.extra.map(x=>x.name)}},'Perubahan produk ditandai sudah dilihat.');return;}
+ if(e.target.closest('[data-madd]')){const q=k=>document.querySelector(`[data-new="${k}"]`),name=String(q('name')?.value||'').trim().replace(/\s+/g,' '),price=numIn(q('price')?.value),cat=q('cat')?.value||'lain',tm=isTopCat(cat)?(q('mode')?.value||'full'):'',pv=tm?'':q('p')?.value,p=pv===''||pv==null?-1:+pv;
+  if(!name){alert('Isi nama menu dulu.');return;}if(!price){alert('Isi harga jual dulu.');return;}
+  if(allItems().some(m=>low(m.name)===low(name)||low(m.label)===low(name))){alert(`Menu "${name}" sudah ada. Ubah harganya di daftar di bawah.`);return;}
+  await saveCfg({custom:[...(cfg().custom||[]),{name,price,cat,...(p>=0?{p}:{}),...(tm?{mode:tm}:{})}]},`${name} ditambahkan ke ${[...cats(true),...topCats(true)].find(c=>c[0]===cat)?.[1]||'menu'}.`);return;}
+ const mr=e.target.closest('[data-mreset]');if(mr){const k=mr.dataset.mreset;await saveCfg(setMap('prices',k),'Harga dikembalikan ke harga ESB.');return;}
+ if(e.target.closest('[data-catadd]')){const name=String(document.querySelector('[data-newcat="name"]')?.value||'').trim(),color=document.querySelector('[data-newcat="color"]')?.value||'#2f7d63';if(!name){alert('Isi nama kategori dulu.');return;}
+  if([...cats(true),...topCats(true)].some(c=>low(c[1])===low(name))){alert('Kategori dengan nama itu sudah ada.');return;}
+  const key='c'+Date.now().toString(36);const fr=document.querySelector('[data-newcat="for"]')?.value||'';await saveCfg({cats:[...(cfg().cats||[]),{key,label:name.slice(0,30),color,...(fr?{for:fr}:{})}]},fr?`Kategori ${name} ditambahkan. Tambah topping lewat "Tambah menu baru" dengan kategori ini.`:`Kategori ${name} ditambahkan. Pindahkan menu ke kategori ini lewat kolom Kategori.`);return;}
+ const cdl=e.target.closest('[data-catdel]');if(cdl){const k=cdl.dataset.catdel,l=cats(true).find(c=>c[0]===k)?.[1]||k,n=allItems().filter(m=>m.cat===k).length;if(!confirm(`Hapus kategori ${l}?${n?` ${n} menu di dalamnya dipindah ke Biskuit/lainnya.`:''}`))return;
+  const mv={...(cfg().move||{})};for(const [x,v] of Object.entries(mv))if(v===k)delete mv[x];
+  await saveCfg({cats:(cfg().cats||[]).filter(c=>c?.key!==k),move:mv,custom:(cfg().custom||[]).map(c=>c.cat===k?{...c,cat:'lain'}:c),hiddenCats:(cfg().hiddenCats||[]).filter(x=>x!==k)},`Kategori ${l} dihapus.`);if(S.cat===k)S.cat='all';return;}
  const ca=e.target.closest('[data-cadd]');if(ca){const n=ca.dataset.cadd,pr=Number(String(document.querySelector(`[data-cprice="${CSS.escape(n)}"]`)?.value||'').replace(/\D/g,''))||0,cat=document.querySelector(`[data-ccat="${CSS.escape(n)}"]`)?.value||'lain';if(!pr){alert('Isi harga jual dulu.');return;}await saveCfg({custom:[...(cfg().custom||[]).filter(c=>low(c.name)!==low(n)),{name:n,price:pr,cat}]},`${n} ditambahkan ke POS.`);return;}
- const cd=e.target.closest('[data-cdel]');if(cd){const n=cd.dataset.cdel;if(!confirm(`Keluarkan ${n} dari POS?`))return;await saveCfg({custom:(cfg().custom||[]).filter(c=>low(c.name)!==low(n))},`${n} dikeluarkan dari POS.`);return;}
- const oe=e.target.closest('[data-oedit]');if(oe){const o=S.orders.find(x=>x.id===oe.dataset.oedit);if(!o)return;S.editId=o.id;S.order={recv:o.recv||'',sheetKey:o.sheetKey||'',src:o.src||'web',customer:o.customer||'',phone:o.phone||'',date:o.date,time:o.time||'',mode:o.mode||'ambil',outlet:o.outlet||'',note:o.note||'',pay:o.pay||'lunas',dp:o.dp||0,items:(o.items||[]).map(it=>({...it,topable:!!MENU.find(m=>m.name===it.n)?.top}))};S.msg='';S.view='kasir';paintTabs();paintView();return;}
+ const cd=e.target.closest('[data-cdel]');if(cd){const n=cd.dataset.cdel;if(!confirm(`Hapus ${n} dari POS? Pesanan lama yang memakai menu ini tidak berubah.`))return;const k=low(n),P={...(cfg().prices||{})},N={...(cfg().names||{})},V={...(cfg().move||{})};delete P[k];delete N[k];delete V[k];await saveCfg({custom:(cfg().custom||[]).filter(c=>low(c.name)!==k),prices:P,names:N,move:V},`${n} dihapus dari POS.`);return;}
+ const oe=e.target.closest('[data-oedit]');if(oe){const o=S.orders.find(x=>x.id===oe.dataset.oedit);if(!o)return;S.editId=o.id;S.order={recv:o.recv||'',sheetKey:o.sheetKey||'',src:o.src||'web',customer:o.customer||'',phone:o.phone||'',date:o.date,time:o.time||'',mode:o.mode||'ambil',outlet:o.outlet||'',note:o.note||'',pay:o.pay||'lunas',dp:o.dp||0,items:(o.items||[]).map(it=>({...it,topable:hasTops(findMenu(it.n))}))};S.msg='';S.view='kasir';paintTabs();paintView();return;}
  const od=e.target.closest('[data-odel]');if(od){const o=S.orders.find(x=>x.id===od.dataset.odel);if(!o||!confirm(`Hapus pesanan ${o.customer} (${dLabel(o.date)}, ${outletName(o.outlet)})?\nPesanan hilang dari daftar dan tidak lagi dihitung di Forecast.`))return;try{await deleteDoc(doc(db,'csOrders',o.id));if(S.editId===o.id){S.editId=null;S.order=blankOrder();}}catch{alert('Belum bisa dihapus. Aturan Firestore Pesanan CS mungkin belum diperbarui, atau koneksi bermasalah.');}return;}
 });
 document.addEventListener('input',e=>{
@@ -435,11 +500,28 @@ document.addEventListener('input',e=>{
  if(e.target.matches('[data-lq]')){S.listQ=e.target.value;const pos=e.target.selectionStart;paintView();const n=document.querySelector('[data-lq]');if(n){n.focus();n.setSelectionRange(pos,pos);}return;}
  const qi=e.target.closest('[data-qty]');if(qi){const it=S.order.items[+qi.dataset.qty],v=parseInt(qi.value,10);if(v>0){it.q=v;const lt=qi.closest('.cs-line')?.querySelector('.cs-lt');if(lt)lt.textContent=rp(linePrice(it)*it.q);const tt=document.querySelector('.cs-total strong');if(tt)tt.textContent=rp(orderTotal(S.order));}return;}
  if(S.topSheet&&e.target.matches('[data-snote]')){S.topSheet.note=e.target.value;return;}
- if(S.topSheet&&e.target.matches('[data-sq]')){const v=parseInt(e.target.value,10);if(v>0){S.topSheet.q=v;const b=document.querySelector('[data-sok]'),t=topByName(S.topSheet.top);if(b)b.textContent=`${S.topSheet.lineIdx!=null?'Simpan':'Masukkan keranjang'} · ${rp((S.topSheet.m.price+(t?.price||0))*v)}`;}return;}
+ if(S.topSheet&&e.target.matches('[data-sq]')){const v=parseInt(e.target.value,10);if(v>0){S.topSheet.q=v;const b=document.querySelector('[data-sok]');if(b)b.textContent=`${S.topSheet.lineIdx!=null?'Simpan':'Masukkan keranjang'} · ${rp((S.topSheet.m.price+topsPrice(S.topSheet.top))*v)}`;}return;}
 });
 document.addEventListener('change',e=>{
  const cko=e.target.closest('[data-cek-other]');if(cko){if(cko.value){S.cekDate=cko.value;paintView();}return;}
- const ps=e.target.closest?.('[data-pshow]');if(ps&&!canEdit()){ps.checked=!ps.checked;return;}if(ps){const n=ps.dataset.pshow,h=new Set((cfg().hidden||[]).map(String));if(ps.checked){for(const x of [...h])if(low(x)===low(n))h.delete(x);}else h.add(n);saveCfg({hidden:[...h]},ps.checked?`${n} tampil di POS.`:`${n} disembunyikan dari POS.`);return;}
+ const ps=e.target.closest?.('[data-pshow]');if(ps&&!canEdit()){ps.checked=!ps.checked;return;}if(ps){const n=ps.dataset.pshow,h=new Set((cfg().hidden||[]).map(String));if(ps.checked){for(const x of [...h])if(low(x)===low(n))h.delete(x);}else h.add(n);const lb=(allItems().find(m=>m.key===low(n))||allTops().find(x=>x.key===low(n)))?.label||n;saveCfg({hidden:[...h]},ps.checked?`${lb} tampil di POS.`:`${lb} disembunyikan dari POS.`);return;}
+ if(canEdit()){const t=e.target,d=t.dataset;
+  if(d.mprice!=null){const v=numIn(t.value),k=d.mprice,it=allItems().find(m=>m.key===k)||allTops().find(x=>x.key===k);if(!v){alert('Harga harus lebih dari 0.');paintView();return;}
+   if(it?.custom&&!(Number(cfg().prices?.[k])>0)){saveCfg({custom:(cfg().custom||[]).map(c=>low(c.name)===k?{...c,price:v}:c)},`Harga ${it.label} jadi ${rp(v)}.`);return;}
+   saveCfg(setMap('prices',k,it&&v===it.base?undefined:v),`Harga ${it?.label||k} jadi ${rp(v)}.`);return;}
+  if(d.mname!=null){const k=d.mname,it=allItems().find(m=>m.key===k)||allTops().find(x=>x.key===k),v=String(t.value||'').trim().slice(0,60);saveCfg(setMap('names',k,!v||v===it?.baseLabel?undefined:v),v?`Nama tampil diganti: ${v}.`:'Nama tampil dikembalikan.');return;}
+  if(d.mcat!=null){const k=d.mcat,it=allItems().find(m=>m.key===k),v=t.value;const l=[...cats(true),...topCats(true)].find(c=>c[0]===v)?.[1]||v;
+   if(it?.custom){saveCfg({...setMap('move',k),custom:(cfg().custom||[]).map(c=>low(c.name)===k?{...c,cat:v}:c)},`${it.label} dipindah ke ${l}.`);return;}
+   saveCfg(setMap('move',k,v===it?.baseCat?undefined:v),`${it?.label||k} dipindah ke ${l}.`);return;}
+  if(d.mtm!=null){const n=d.mtm,v=t.value;saveCfg({custom:(cfg().custom||[]).map(c=>c.name===n?{...c,mode:v}:c)},`${n} masuk topping ${v==='full'?'Full':v==='half'?'Setengah-setengah':'Setengah saja'}.`);return;}
+  if(d.new==='cat'){const tc=isTopCat(t.value),a=document.querySelector('[data-new="mode"]'),b=document.querySelector('[data-new="p"]');if(a)a.hidden=!tc;if(b)b.hidden=tc;return;}
+  if(d.mp!=null){const n=d.mp,v=t.value===''?-1:+t.value;saveCfg({custom:(cfg().custom||[]).map(c=>c.name===n?(()=>{const x={...c};if(v>=0)x.p=v;else delete x.p;return x;})():c)},v>=0?`${n} dihitung ke Forecast sebagai ${(fcProducts()?.core||CORE)[v]}.`:`${n} tidak dihitung ke Forecast.`);return;}
+  if(d.catname!=null){const k=d.catname,v=String(t.value||'').trim().slice(0,30);if(!v){paintView();return;}
+   if((cfg().cats||[]).some(c=>c?.key===k))saveCfg({cats:(cfg().cats||[]).map(c=>c.key===k?{...c,label:v}:c)},`Kategori diganti: ${v}.`);
+   else{const base=(CATS.find(c=>c[0]===k)||TOP_CATS.find(c=>c[0]===k))?.[1];saveCfg(setMap('catNames',k,v===base?undefined:v),`Kategori diganti: ${v}.`);}return;}
+  if(d.catcolor!=null){const k=d.catcolor,v=t.value;if((cfg().cats||[]).some(c=>c?.key===k))saveCfg({cats:(cfg().cats||[]).map(c=>c.key===k?{...c,color:v}:c)},'Warna kategori diganti.');else saveCfg(setMap('catColors',k,v),'Warna kategori diganti.');return;}
+  if(d.catshow!=null){const k=d.catshow,h=new Set(cfg().hiddenCats||[]);if(t.checked)h.delete(k);else h.add(k);if(!t.checked&&S.cat===k)S.cat='all';saveCfg({hiddenCats:[...h]},t.checked?'Kategori tampil di POS.':'Kategori disembunyikan dari POS.');return;}
+ }
  if(e.target.matches('[data-f="outlet"],[data-f="date"]')&&S.checkout)paintModal();
  if(e.target.matches('[data-qty]'))paintCart();
  if(e.target.matches('[data-lo]')){S.listOutlet=e.target.value;paintView();}

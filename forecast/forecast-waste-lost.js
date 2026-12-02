@@ -163,15 +163,23 @@ window.ForecastWasteLost=(()=>{
   const lab=whole.length&&x.slice(0,7)===y.slice(0,7)?`${mLabel(x.slice(0,7),true)}`:`${dShort(k.ds[0])} – ${dShort(k.ds.at(-1))}`;
   return {B:k,f:c.ds.length/k.ds.length,lab,eq:c.ds.length===k.ds.length,monthly:whole.length>0};
  }
+ // Owner 2026-12-02: pembanding disederhanakan. Kesimpulan (lebih baik/buruk) dari RASIO (% omzet / % permintaan),
+ // bukan dari nominal -- nominal ikut naik-turun karena jumlah penjualan, jadi bisa menyesatkan.
+ const pts=v=>v.toLocaleString('id-ID',{minimumFractionDigits:1,maximumFractionDigits:1});
+ function verdict(ra,rb,what){if(ra==null||rb==null)return null;const d=ra-rb;
+  if(Math.abs(d)<0.2)return {cls:'',t:`Stabil · ${what} ${pc(rb,1)} → ${pc(ra,1)}`};
+  return d<0?{cls:'good',t:`Lebih baik · ${what} turun ${pts(-d)} poin (${pc(rb,1)} → ${pc(ra,1)})`}:{cls:'bad',t:`Lebih buruk · ${what} naik ${pts(d)} poin (${pc(rb,1)} → ${pc(ra,1)})`};}
+ const delta=(d,fmt,base)=>Math.abs(d)<(fmt===rp?500:.5)?'<span class="wl-cmp-d">≈ sama</span>':`<span class="wl-cmp-d">${d>0?'+':'−'}${fmt(Math.abs(d))}${base>0?` <small>(${d>0?'+':'−'}${nf(Math.abs(d)/base*100)}%)</small>`:''}</span>`;
  function vsLine(c,K,kind){
   if(!K||K.msg)return '';const A=c.total,B=K.B.total,f=K.f;
-  const [va,vb,share,shareB,unit]=kind==='waste'?[A.nom,B.nom*f,c.omzet>0?A.nom/c.omzet*100:null,K.B.omzet>0?B.nom/K.B.omzet*100:null,'dari omzet']
-   :kind==='lost'?[A.highRp,B.highRp*f,lostPct(A),lostPct(B),'dari permintaan']:[A.tfRp,B.tfRp*f,tfPct(A),tfPct(B),'dari permintaan'];
-  if(!(vb>0)&&!(va>0))return '';
-  const d=va-vb,rel=vb>0?d/vb*100:null,flat=rel!=null&&Math.abs(rel)<1;
-  const chip=flat?'<b class="wl-vs-chip">≈ sama</b>':`<b class="wl-vs-chip ${d<0?'good':'bad'}">${d>0?'▲ naik':'▼ turun'} ${rel==null?'':nf(Math.abs(rel))+'%'}</b>`;
-  const sh=share!=null&&shareB!=null?` · ${pc(share,1)} vs ${pc(shareB,1)} ${unit}`:'';
-  return `<div class="wl-vs">${chip}<span>vs ${esc(K.lab)}: ${rp(vb)}${K.eq?'':` <i title="${K.monthly?'Bulan pembanding hanya punya ringkasan bulanan, jadi dipakai sebulan penuh lalu ':'Pembanding '}disetarakan ke ${c.ds.length} hari">(setara ${c.ds.length} hari)</i>`}${sh}</span></div>`;
+  const [na,nb,qa,qb,ra,rb,unit,what]=kind==='waste'?[A.nom,B.nom*f,A.pcs,B.pcs*f,c.omzet>0?A.nom/c.omzet*100:null,K.B.omzet>0?B.nom/K.B.omzet*100:null,'% dari omzet','waste']
+   :kind==='lost'?[A.highRp,B.highRp*f,A.high,B.high*f,lostPct(A),lostPct(B),'% dari permintaan','lost']:[A.tfRp,B.tfRp*f,A.tf,B.tf*f,tfPct(A),tfPct(B),'% dari permintaan','lost'];
+  if(!(nb>0)&&!(na>0))return '';
+  const v=verdict(ra,rb,what),eqNote=K.eq?'':`<small>disetarakan ${c.ds.length} hari</small>`;
+  return `<div class="wl-cmp">${v?`<div class="wl-cmp-v ${v.cls}">${esc(v.t)}</div>`:''}<table class="wl-cmp-t"><thead><tr><th></th><th>Sekarang<small>${esc(span(c.ds))}</small></th><th>Pembanding<small>${esc(K.lab)}</small>${eqNote}</th><th>Selisih</th></tr></thead><tbody>
+   ${ra!=null&&rb!=null?`<tr class="r"><th>${unit}</th><td>${pc(ra,1)}</td><td>${pc(rb,1)}</td><td><span class="wl-cmp-d ${v?.cls||''}">${Math.abs(ra-rb)<0.05?'≈ sama':(ra>rb?'+':'−')+pts(Math.abs(ra-rb))+' poin'}</span></td></tr>`:''}
+   <tr><th>Nominal</th><td>${rp(na)}</td><td>${rp(nb)}</td><td>${delta(na-nb,rp,nb)}</td></tr>
+   <tr><th>Pcs</th><td>${nf(qa)}</td><td>${nf(qb)}</td><td>${delta(qa-qb,x=>nf(x),qb)}</td></tr></tbody></table></div>`;
  }
  function view(){
   if(!window.DAILY_RECAP_SUMMARY&&!window.WASTE_LOST_ITEMS)return '<div class="workspace-empty">Data waste belum tersedia untuk akun ini.</div>';
@@ -230,10 +238,10 @@ window.ForecastWasteLost=(()=>{
  // Owner 2026-11-30: rincian per produk ikut menampilkan pembanding (nominal & pcs) dan selisihnya.
  function detailView(c,K){
   const k=state.detail;if(k!=='waste'&&k!=='lost'&&k!=='losttf')return '';
-  const pick3=p=>!p?{pcs:0,rp:0}:k==='waste'?{pcs:p.pcs,rp:p.nom}:k==='losttf'?{pcs:p.tf,rp:p.tfRp}:{pcs:p.high,rp:p.highRp};
-  const get=l=>pick3(c.prod[l]),hasB=!!K?.B,f=K?.f||1,getB=l=>{const v=pick3(K?.B?.prod?.[l]);return {bpcs:v.pcs*f,brp:v.rp*f};};
+  const pick3=p=>!p?{pcs:0,rp:0,r:null}:k==='waste'?{pcs:p.pcs,rp:p.nom,r:p.omzet>0?p.nom/p.omzet*100:null}:k==='losttf'?{pcs:p.tf,rp:p.tfRp,r:tfPct(p)}:{pcs:p.high,rp:p.highRp,r:lostPct(p)};
+  const get=l=>pick3(c.prod[l]),hasB=!!K?.B,f=K?.f||1,getB=l=>{const v=pick3(K?.B?.prod?.[l]);return {bpcs:v.pcs*f,brp:v.rp*f,br:v.r};};
   const labs=ORDER.filter(l=>c.prod[l]||(hasB&&K.B.prod[l]));
-  const rows=labs.map(l=>({l,...get(l),...(hasB?getB(l):{bpcs:0,brp:0})})).map(r=>({...r,drp:r.rp-r.brp,dpcs:r.pcs-r.bpcs})).filter(r=>r.pcs>0||r.rp>0||(hasB&&(r.bpcs>=.5||r.brp>=1))),tp=rows.reduce((s,r)=>s+r.pcs,0),tr=rows.reduce((s,r)=>s+r.rp,0);
+  const rows=labs.map(l=>({l,...get(l),...(hasB?getB(l):{bpcs:0,brp:0,br:null})})).map(r=>({...r,drp:r.rp-r.brp,dpcs:r.pcs-r.bpcs})).filter(r=>r.pcs>0||r.rp>0||(hasB&&(r.bpcs>=.5||r.brp>=1))),tp=rows.reduce((s,r)=>s+r.pcs,0),tr=rows.reduce((s,r)=>s+r.rp,0);
   if(!rows.length)return `<section class="wl-detail"><p class="wl-note">Belum ada ${k==='waste'?'waste':'lost sales'} pada periode ini.</p></section>`;
   const by=key=>[...rows].sort((a,b)=>b[key]-a[key]),topP=by('pcs')[0],topR=by('rp')[0],sorted=state.dsort==='diff'&&hasB?[...rows].sort((a,b)=>b.drp-a.drp):by(state.dsort==='pcs'?'pcs':'rp'),share=(v,t)=>t>0?v/t*100:0;
   const name=k==='waste'?'Waste':k==='losttf'?'Lost sales setelah transfer':'Lost sales murni',cls=k==='losttf'?'lost tf':k;
@@ -242,8 +250,8 @@ window.ForecastWasteLost=(()=>{
   const chip=(d,fmt)=>Math.abs(d)<(fmt===rp?500:.5)?'<span class="wl-vs-chip">≈ sama</span>':`<span class="wl-vs-chip ${d<0?'good':'bad'}">${d>0?'▲ +':'▼ −'}${fmt(Math.abs(d))}</span>`;
   const tops=`<div class="wl-dtops"><div><small>Terbanyak by pcs</small><b>${esc(topP.l)}</b><span>${nf(topP.pcs)} pcs · <u>${pc(share(topP.pcs,tp),1)}</u> dari total pcs</span></div><div><small>Terbanyak by nominal</small><b>${esc(topR.l)}</b><span>${rp(topR.rp)} · <u>${pc(share(topR.rp,tr),1)}</u> dari total nominal</span></div><div><small>Total ${esc(name.toLowerCase())}</small><b>${rp(tr)}</b><span>${nf(tp)} pcs · ${nf(rows.filter(r=>r.pcs>0||r.rp>0).length)} produk</span></div>${hasB?`<div class="wl-dvs"><small>Pembanding ${esc(K.lab)}${K.eq?'':` · setara ${c.ds.length} hari`}</small><b>${rp(tb)}</b><span>${nf(tbp)} pcs · selisih ${chip(tr-tb,rp)} ${chip(tp-tbp,v=>nf(v)+' pcs')}</span></div>`:''}</div>`;
   const bar=(v,cl)=>`<i class="wl-dbar ${cl}"><em style="width:${Math.min(100,v).toFixed(1)}%"></em></i>`;
-  const body=sorted.map((r,i)=>{const sp=share(r.pcs,tp),sr=share(r.rp,tr);return hasB?`<tr><td class="n">${i+1}</td><th scope="row">${esc(r.l)}</th><td>${nf(r.pcs)}<small class="wl-dsub">vs ${nf(r.bpcs)}</small></td><td>${rp(r.rp)}</td><td class="sh">${bar(sr,'r')}<span>${pc(sr,1)}</span></td><td class="wl-dcmp">${rp(r.brp)}</td><td class="wl-dcmp">${chip(r.drp,rp)}<small class="wl-dsub">${r.brp>=1?`${r.drp>0?'+':''}${nf(r.drp/r.brp*100)}%`:(r.rp>0?'baru muncul':'')}</small></td></tr>`:`<tr><td class="n">${i+1}</td><th scope="row">${esc(r.l)}</th><td>${nf(r.pcs)}</td><td class="sh">${bar(sp,'p')}<span>${pc(sp,1)}</span></td><td>${rp(r.rp)}</td><td class="sh">${bar(sr,'r')}<span>${pc(sr,1)}</span></td></tr>`;}).join('');
-  return `<section class="wl-detail ${cls}" aria-label="Rincian ${esc(name)} per produk"><header><h3>Rincian ${esc(name.toLowerCase())} per produk <small>${span(c.ds)}</small></h3>${pick}</header>${tops}<div class="wl-dscroll"><table class="wl-dtable"><thead>${hasB?`<tr><th>#</th><th>Produk</th><th>Pcs<small class="wl-dsub">vs pembanding</small></th><th>Nominal sekarang</th><th>Kontribusi nominal</th><th class="wl-dcmp">Pembanding<small class="wl-dsub">${esc(K.lab)}</small></th><th class="wl-dcmp">Selisih</th></tr>`:'<tr><th>#</th><th>Produk</th><th>Pcs</th><th>Kontribusi pcs</th><th>Nominal</th><th>Kontribusi nominal</th></tr>'}</thead><tbody>${body}</tbody></table></div><p class="wl-foot">${k!=='waste'?(k==='losttf'?'Lost setelah transfer memakai stok nyata termasuk transfer yang tercatat di Daily Report; hari dengan transfer keluar tanpa jam tidak dihitung. ':'')+'Nominal lost = pcs × harga jual realisasi outlet (produk lain memakai harga acuan). Kontribusi = bagian produk dari total lost periode ini.':'Nominal waste mengikuti tab WASTE tim. Kontribusi = bagian produk dari total waste periode ini.'} Ikut pilihan periode dan outlet di atas.</p></section>`;
+  const body=sorted.map((r,i)=>{const sp=share(r.pcs,tp),sr=share(r.rp,tr);const rv=r.r!=null&&r.br!=null?verdict(r.r,r.br,''):null;return hasB?`<tr><td class="n">${i+1}</td><th scope="row">${esc(r.l)}</th><td>${rp(r.rp)}<small class="wl-dsub">${nf(r.pcs)} pcs</small></td><td class="wl-dcmp">${rp(r.brp)}<small class="wl-dsub">${nf(r.bpcs)} pcs</small></td><td>${r.brp>=1||r.rp>0?`<span class="wl-cmp-d">${Math.abs(r.drp)<500?'≈ sama':(r.drp>0?'+':'−')+rp(Math.abs(r.drp))}</span><small class="wl-dsub">${r.brp>=1?(Math.abs(r.drp)<500?'':`${r.drp>0?'+':'−'}${nf(Math.abs(r.drp)/r.brp*100)}%`):'baru muncul'}</small>`:''}</td><td>${r.r!=null||r.br!=null?`<b class="wl-rt ${rv?.cls||''}">${r.br!=null?pc(r.br,1):'—'} → ${r.r!=null?pc(r.r,1):'—'}</b><small class="wl-dsub">${rv?(rv.cls==='good'?'lebih baik':rv.cls==='bad'?'lebih buruk':'stabil'):''}</small>`:'—'}</td></tr>`:`<tr><td class="n">${i+1}</td><th scope="row">${esc(r.l)}</th><td>${nf(r.pcs)}</td><td class="sh">${bar(sp,'p')}<span>${pc(sp,1)}</span></td><td>${rp(r.rp)}</td><td class="sh">${bar(sr,'r')}<span>${pc(sr,1)}</span></td></tr>`;}).join('');
+  return `<section class="wl-detail ${cls}" aria-label="Rincian ${esc(name)} per produk"><header><h3>Rincian ${esc(name.toLowerCase())} per produk <small>${span(c.ds)}</small></h3>${pick}</header>${tops}<div class="wl-dscroll"><table class="wl-dtable"><thead>${hasB?`<tr><th>#</th><th>Produk</th><th>Sekarang<small class="wl-dsub">${esc(span(c.ds))}</small></th><th class="wl-dcmp">Pembanding<small class="wl-dsub">${esc(K.lab)}${K.eq?'':` · disetarakan ${c.ds.length} hari`}</small></th><th>Selisih nominal</th><th>${k==='waste'?'Waste % omzet produk':'Lost % permintaan'}<small class="wl-dsub">pembanding → sekarang</small></th></tr>`:'<tr><th>#</th><th>Produk</th><th>Pcs</th><th>Kontribusi pcs</th><th>Nominal</th><th>Kontribusi nominal</th></tr>'}</thead><tbody>${body}</tbody></table></div><p class="wl-foot">${k!=='waste'?(k==='losttf'?'Lost setelah transfer memakai stok nyata termasuk transfer yang tercatat di Daily Report; hari dengan transfer keluar tanpa jam tidak dihitung. ':'')+'Nominal lost = pcs × harga jual realisasi outlet (produk lain memakai harga acuan). Kontribusi = bagian produk dari total lost periode ini.':'Nominal waste mengikuti tab WASTE tim. Kontribusi = bagian produk dari total waste periode ini.'} Ikut pilihan periode dan outlet di atas.</p></section>`;
  }
  // Perkembangan per bulan (owner 2026-11-27): lost murni dan waste per bulan, ikut pilihan outlet.
  let trendCache=null,chartOn=false,trendUnit='pct';try{chartOn=localStorage.getItem('omaopa-wl-chart')==='1';}catch{}
