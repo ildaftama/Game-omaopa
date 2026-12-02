@@ -626,3 +626,17 @@ body.tim-lebar #mainArea>.hris-tabs{top:16px}
 .iza-wfa-ket svg{width:14px;height:14px;flex:none}
 .iza-batas{margin-top:8px;font-size:12px;font-weight:600;color:#9a5b00}
 .iza-batas.lewat{color:var(--bad,#b3402f)}
+
+/* pop-up di luar titik lokasi (2 Des 2026) */
+.wfa-pop-dialog{max-width:520px}
+.wfa-pop-peringatan{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#fdecea;border:1px solid #f3c2bc;color:#7a2318}
+.wfa-pop-peringatan svg{width:22px;height:22px;flex:none;color:#b3402f;margin-top:1px}
+.wfa-pop-peringatan b{display:block;font-size:14px}
+.wfa-pop-peringatan span{display:block;font-size:12.5px;line-height:1.5;margin-top:2px}
+.wfa-pop h4{margin:16px 0 6px;font-size:14px;color:var(--ink)}
+.wfa-pop-langkah{margin:0 0 8px;padding-left:20px;font-size:12.5px;line-height:1.55;color:var(--ink-2)}
+.wfa-pop-langkah li{margin:2px 0}
+.wfa-pop-catatan{margin:0 0 12px;font-size:12px;line-height:1.5;color:var(--sub)}
+.wfa-pop input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:13.5px;background:#fff}
+.wfa-pop-dialog #abWfaKirim svg{width:15px;height:15px}
+@media (max-width:640px){ .wfa-pop-dialog .dialog-foot{flex-wrap:wrap} .wfa-pop-dialog #abWfaKirim{flex:1 1 100%;justify-content:center;order:3} .wfa-pop-dialog .spacer{display:none} }

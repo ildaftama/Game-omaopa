@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
-<link rel="stylesheet" href="tim-layout.css?v=41">
+<link rel="stylesheet" href="tim-layout.css?v=42">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 <style>
   .bell{position:relative}
@@ -720,7 +720,9 @@
       var h=await bukaKamera({ judul:'Absen '+type, sub:'Lihat ke kamera dan kedipkan mata', jumlah:1, kedip:true });
       if(!h){ out.innerHTML=''; return; }
       step('Mengambil lokasi GPS…'); var g=null, gErr=null; try{ g=await getGPS(); }catch(e){ gErr=e; }
-      if(!g && wfaHariIni==='approved'){ out.innerHTML='<div class="alert bad">'+esc((gErr&&gErr.message)||'Lokasi HP belum terbaca.')+' Absen WFA wajib menyertakan lokasi HP supaya atasan tahu lokasimu.</div>'; return; }
+      if(!g && wfaHariIni==='approved'){ var pesanG=esc((gErr&&gErr.message)||'Lokasi HP belum terbaca.'); out.innerHTML='<div class="alert bad"><b>Absen belum tercatat.</b> '+pesanG+'</div>';
+        var dg=openDialog({ title:'Lokasi HP belum terbaca', sub:'Absen WFA wajib menyertakan lokasi HP supaya atasan tahu lokasimu.', body:'<div class="alert bad" style="display:block;margin:0">'+pesanG+'</div><p class="wfa-pop-catatan" style="margin-top:12px">Nyalakan GPS / Lokasi di HP, izinkan browser memakai lokasi, lalu absen lagi.</p>', foot:'<span class="spacer"></span><button class="btn primary" data-no>Mengerti</button>' });
+        dg.q('[data-no]').onclick=dg.close; return; }
       var data={ type:type, foto:dataUrlKeBase64(h.fotos[0]), kedip:h.kedip, lat:g?g.lat:null, lng:g?g.lng:null, akurasi:g?g.akurasi:null };
       var bm2=document.getElementById('backupMode'); if(bm2&&bm2.checked) data.backupOutlet=document.getElementById('backupOutlet').value;
       step('Mencocokkan wajah & lokasi…');
@@ -740,21 +742,34 @@
     finally{ bm.disabled=false; bk.disabled=false; busy=false; }
     // owner 2 Des 2026: di luar lokasi tanpa izin WFA → boleh absen sebagai WFA, izin menyusul (ACC atasan maks. 1×24 jam)
     function tawarWfaSusul(r){
+      // owner 2 Des 2026: begitu foto selesai & posisi di luar titik lokasi → langsung pop-up peringatan yang jelas
       var jk=r.jarak>=1000?String(Math.round(r.jarak/100)/10).replace('.',',')+' km':r.jarak+' m', CH=['Dinas luar','Meeting di luar','Kunjungan outlet / supplier','Kerja dari rumah'];
-      out.innerHTML='<div class="alert warn wfa-susul"><div class="grow"><b>Kamu sekitar '+esc(jk)+' dari '+esc(r.outlet||'lokasi kerja')+'</b> (maksimal '+esc(r.maks)+' m).'
-        +'<p>Kerja dari luar lokasi hari ini? Absen tetap tercatat <b>jam sekarang</b> sebagai WFA dan izinnya dikirim ke atasan. Atasan memutuskan paling lambat 1×24 jam, lewat itu diteruskan ke HRD. Kalau ditolak, absen ini tidak dihitung hadir.</p>'
-        +'<div class="wfa-chips">'+CH.map(function(c){ return '<button type="button" data-wc="'+esc(c)+'">'+esc(c)+'</button>'; }).join('')+'</div>'
-        +'<input id="abWfaAlasan" maxlength="200" placeholder="Alasan singkat, mis. meeting dengan supplier" autocomplete="off">'
-        +'<div class="wfa-susul-aksi"><button type="button" class="btn sm quiet" id="abUlangLok">Coba lagi di lokasi</button><button type="button" class="btn sm primary" id="abWfaKirim">'+ico('pin')+'Absen sebagai WFA</button></div></div></div>';
-      var inp=document.getElementById('abWfaAlasan');
-      out.querySelectorAll('[data-wc]').forEach(function(b){ b.onclick=function(){ inp.value=b.getAttribute('data-wc'); out.querySelectorAll('[data-wc]').forEach(function(x){ x.classList.toggle('on', x===b); }); }; });
-      document.getElementById('abUlangLok').onclick=function(){ busy=false; absenServer(type); };
-      document.getElementById('abWfaKirim').onclick=async function(){ var al=inp.value.trim(); if(al.length<3){ toast('Tulis alasan singkat dulu.',true); inp.focus(); return; }
-        this.disabled=true; step('Mencatat absen WFA…');
-        try{ data.wfaSusul={ alasan:al }; var r2=await O.absenWajah(data);
-          if(!r2.ok){ out.innerHTML='<div class="alert bad">'+(r2.alasan==='wajah_tidak_cocok'?'Wajah belum cocok (kemiripan '+esc(r2.skor)+'%). Coba absen lagi.':'Absen belum berhasil, coba lagi.')+'</div>'; return; }
-          hasilOk(r2,false); muatWfaHariIni(); }
-        catch(e){ out.innerHTML='<div class="alert bad">'+esc(errMsg(e,'Absen WFA gagal, coba lagi.'))+'</div>'; } };
+      var tempat=esc(r.outlet||'lokasi kerjamu');
+      out.innerHTML='<div class="alert bad" style="align-items:center"><div style="flex:1"><b>Absen belum tercatat.</b> Kamu di luar titik lokasi '+tempat+' ('+esc(jk)+') dan belum punya izin WFA.</div><button type="button" class="btn sm" id="abBukaWfa">Lihat pilihan</button></div>';
+      document.getElementById('abBukaWfa').onclick=function(){ bukaDialog(); };
+      bukaDialog();
+      function bukaDialog(){
+        var d=openDialog({ title:'Kamu di luar titik lokasi', sub:'Absen '+(type==='masuk'?'masuk':'pulang')+' belum tercatat.',
+          body:'<div class="wfa-pop">'
+            +'<div class="wfa-pop-peringatan">'+ico('pin')+'<div><b>Sekitar '+esc(jk)+' dari '+tempat+'</b><span>Batas absen '+esc(r.maks)+' m dari titik lokasi. Tanpa izin WFA, absen di luar titik lokasi <b>tidak bisa</b>.</span></div></div>'
+            +'<h4>Kerja dari luar lokasi hari ini?</h4>'
+            +'<ol class="wfa-pop-langkah"><li>Tulis alasan singkat di bawah.</li><li>Absen tercatat <b>jam sekarang</b> sebagai WFA, lengkap dengan selfie dan lokasi HP-mu.</li><li>Izin WFA otomatis terkirim ke atasan. Atasan memutuskan paling lambat 1×24 jam, lewat itu diputuskan HRD.</li></ol>'
+            +'<p class="wfa-pop-catatan">Kalau izinnya ditolak, absen ini <b>tidak dihitung hadir</b>. Kalau sebenarnya kamu sudah di lokasi, tutup ini lalu coba lagi (pastikan GPS nyala).</p>'
+            +'<div class="wfa-chips">'+CH.map(function(c){ return '<button type="button" data-wc="'+esc(c)+'">'+esc(c)+'</button>'; }).join('')+'</div>'
+            +'<input id="abWfaAlasan" maxlength="200" placeholder="Alasan singkat, mis. meeting dengan supplier" autocomplete="off"></div>',
+          foot:'<button class="btn quiet" id="abUlangLok">Coba lagi di lokasi</button><span class="spacer"></span><button class="btn" data-no>Tutup</button><button class="btn primary" id="abWfaKirim">'+ico('pin')+'Ajukan WFA &amp; absen</button>' });
+        d.el.querySelector('.hris-dialog').classList.add('wfa-pop-dialog');
+        var inp=d.q('#abWfaAlasan');
+        d.el.querySelectorAll('[data-wc]').forEach(function(b){ b.onclick=function(){ inp.value=b.getAttribute('data-wc'); d.el.querySelectorAll('[data-wc]').forEach(function(x){ x.classList.toggle('on', x===b); }); }; });
+        d.q('[data-no]').onclick=d.close;
+        d.q('#abUlangLok').onclick=function(){ d.close(); out.innerHTML=''; busy=false; absenServer(type); };
+        d.q('#abWfaKirim').onclick=async function(){ var al=inp.value.trim(); if(al.length<3){ toast('Tulis alasan singkat dulu.',true); inp.focus(); return; }
+          d.close(); step('Mencatat absen WFA…');
+          try{ data.wfaSusul={ alasan:al }; var r2=await O.absenWajah(data);
+            if(!r2.ok){ out.innerHTML='<div class="alert bad">'+(r2.alasan==='wajah_tidak_cocok'?'Wajah belum cocok (kemiripan '+esc(r2.skor)+'%). Coba absen lagi.':'Absen belum berhasil, coba lagi.')+'</div>'; return; }
+            hasilOk(r2,false); muatWfaHariIni(); }
+          catch(e){ out.innerHTML='<div class="alert bad">'+esc(errMsg(e,'Absen WFA gagal, coba lagi.'))+'</div>'; } };
+      }
     }
     function hasilOk(r,dicek){
       if(r.wfa) r.outlet=(r.lokasi&&r.lokasi.teks?r.lokasi.teks:(r.outlet||'luar outlet'))+' (WFA)';
