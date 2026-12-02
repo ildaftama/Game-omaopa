@@ -25,11 +25,17 @@ window.ForecastForecasterPerf=(()=>{
  let period=30,who='__all__',view='outlet',sortBy='worst',open=null,opOpen=null,unit='rp',mu='rp',busy=0,timer=null,users=null,stopUsers=null;const authors=new Map(),queued=new Set(),memo=new Map();
  const rerender=()=>{if(timer)return;timer=setTimeout(()=>{timer=null;window.dispatchEvent(new Event('forecast-perf-render'));},800);};
  function watchUsers(){if(stopUsers||!window.ForecastAccountsAPI?.listen)return;stopUsers=window.ForecastAccountsAPI.listen(l=>{if(l){users=new Map(l.map(u=>[u.uid,u]));rerender();}});}
+ // Owner 2026-12-02 ("loadingnya lama"): penyusun versi awal (revisi 1) tidak pernah berubah, jadi disimpan di
+ // perangkat (localStorage) -- buka berikutnya langsung tampil. Hanya hasil baca yang berhasil yang disimpan.
+ const AKEY='fpf-authors-v1';let saveT=null;
+ try{const o=JSON.parse(localStorage.getItem(AKEY)||'{}');for(const [k,v] of Object.entries(o))authors.set(k,v);}catch{}
+ const saveAuthors=()=>{if(saveT)return;saveT=setTimeout(()=>{saveT=null;try{const o={};for(const [k,v] of authors)if(v!==undefined&&!failed.has(k))o[k]=v;localStorage.setItem(AKEY,JSON.stringify(o));}catch{}},1500);};
+ const failed=new Set();
  function fetchAuthors(keys){
   const cloud=window.ForecastPlanCloud;if(!cloud?.revisionAuthor)return;
   const todo=keys.filter(k=>!authors.has(k)&&!queued.has(k));if(!todo.length)return;todo.forEach(k=>queued.add(k));
-  let i=0;const next=()=>{if(i>=todo.length)return Promise.resolve();const k=todo[i++];busy++;return cloud.revisionAuthor(k).then(u=>authors.set(k,u||null),()=>authors.set(k,null)).finally(()=>{busy--;queued.delete(k);if(!busy||i%25===0)rerender();}).then(next);};
-  for(let w=0;w<6;w++)next();
+  let i=0;const next=()=>{if(i>=todo.length)return Promise.resolve();const k=todo[i++];busy++;return cloud.revisionAuthor(k).then(u=>{authors.set(k,u||null);failed.delete(k);},()=>{authors.set(k,null);failed.add(k);}).finally(()=>{busy--;queued.delete(k);if(!busy||i%40===0)rerender();if(!busy)saveAuthors();}).then(next);};
+  for(let w=0;w<24;w++)next();
  }
  // Akun yang dinilai: akun ID terdaftar & aktif, bukan Master/Tamu. Akun lama (tanpa dokumen akun) tidak dinilai.
  const counted=uid=>{const u=users?.get(uid);return !!u&&u.role!=='master'&&u.role!=='guest';};
@@ -145,7 +151,8 @@ window.ForecastForecasterPerf=(()=>{
   const sel=open==='__team__'?c.rows:c.rows.filter(r=>r.uid===open);if(!sel.length)return '';
   const tot=open==='__team__'?c.team:sel[0].sum,title=open==='__team__'?'Seluruh forecaster':esc(personName(open));
   const merge=key=>{const m=new Map();for(const p of sel)for(const [k,g] of p[key]){const x=m.get(k)||blank();for(const f of ['n','planned','actual','abs','over','under','sold','wPcs','wRp','lPcs','lRp','tPcs','tRp'])x[f]+=g[f];mergeOm(x,g);g.days.forEach(d=>x.days.add(d));g.outlets.forEach(o=>x.outlets.add(o));m.set(k,x);}return m;};
-  const isProd=view==='prod',cnt=g=>isProd?g.days.size:g.n,MIN=3;
+  // Owner 2026-12-02: forecaster yang datanya baru 1-2 hari tidak boleh tampil pudar semua -- ambang ikut jumlah hari.
+  const isProd=view==='prod',cnt=g=>isProd?g.days.size:g.n,MIN=Math.max(1,Math.min(3,tot.days.size));
   const all=[...merge(view).entries()].filter(([,g])=>omS(g).A>0);
   const S={best:(a,b)=>acc(b[1])-acc(a[1]),worst:(a,b)=>acc(a[1])-acc(b[1]),waste:(a,b)=>b[1].wRp-a[1].wRp,lost:(a,b)=>b[1].lRp-a[1].lRp,over:(a,b)=>omS(b[1]).over-omS(a[1]).over,under:(a,b)=>omS(b[1]).under-omS(a[1]).under},cmp=S[sortBy]||S.worst;
   const enough=all.filter(([,g])=>cnt(g)>=MIN),list=[...[...enough].sort(cmp),...all.filter(([,g])=>cnt(g)<MIN).sort(cmp)];
@@ -155,7 +162,7 @@ window.ForecastForecasterPerf=(()=>{
   const card=(cap,v,sub,cls='')=>`<div class="fpf-k ${cls}"><span>${cap}</span><b>${v}</b><small>${sub}</small></div>`;
   const b=bias(tot),T=omS(tot),diff=T.F-T.A,sa=sysAcc(tot);
   const kpi=`<div class="fpf-kpis">${card('Akurasi '+uLab,pc(acc(tot)),`${nf(tot.days.size)} hari · ${nf(tot.n)} outlet-hari${sa!=null?` · sistem ${pc(sa)}`:''}`,tone(acc(tot)))}${card('Rencana → real',`${fm(T.F)} → ${fm(T.A)}`,`${diff>=0?'lebih':'kurang'} ${fm(Math.abs(diff))} (${b==null?'—':(b>0?'+':'')+pc(b)})`)}${card('Total meleset per hari',fm(T.E),`kelebihan ${fm(T.over)} · kekurangan ${fm(T.under)}`)}${card('Waste · lost murni',`${rp(tot.wRp)} · ${rp(tot.lRp)}`,`${pc(wPct(tot))} waste · ${pc(lPct(tot))} lost`)}</div>`;
-  const ins=best?`<p class="fpf-note">${unit[0].toUpperCase()+unit.slice(1)} paling akurat: <b>${name(best[0])}</b> ${pc(acc(best[1]))}${worst?` · paling meleset: <b>${name(worst[0])}</b> ${pc(acc(worst[1]))} (rencana ${bias(worst[1])>0?'kelebihan':'kekurangan'} ${pc(Math.abs(bias(worst[1])))})`:''}.<small>Peringkat hanya ${unit} dengan minimal ${MIN} ${isProd?'hari':'outlet-hari'}; yang lebih sedikit ditaruh di bawah dan dibuat pudar.${view==='outlet'?' Klik nama outlet untuk melihat rincian per produk.':''}</small></p>`:'';
+  const ins=best?`<p class="fpf-note">${unit[0].toUpperCase()+unit.slice(1)} paling akurat: <b>${name(best[0])}</b> ${pc(acc(best[1]))}${worst?` · paling meleset: <b>${name(worst[0])}</b> ${pc(acc(worst[1]))} (rencana ${bias(worst[1])>0?'kelebihan':'kekurangan'} ${pc(Math.abs(bias(worst[1])))})`:''}.<small>Peringkat hanya ${unit} dengan minimal ${MIN} ${isProd?'hari':'outlet-hari'}; yang lebih sedikit ditaruh di bawah (bertanda sedikit).${view==='outlet'?' Klik nama outlet untuk melihat rincian per produk.':''}</small></p>`:'';
   const tabs=[['outlet','Per outlet'],['prod','Per produk'],['area','Per area']].map(([k,l])=>`<button type="button" data-fpf-view="${k}" class="${view===k?'on':''}" aria-pressed="${view===k}">${l}</button>`).join('');
   const sorts=[['best','Paling akurat'],['worst','Paling meleset'],['over','Rencana kelebihan'],['under','Rencana kekurangan'],['waste','Waste terbesar'],['lost','Lost terbesar']].map(([k,l])=>`<button type="button" data-fpf-sort="${k}" class="${sortBy===k?'on':''}" aria-pressed="${sortBy===k}">${l}</button>`).join('');
   const omCell=g=>{const o=omS(g),d=o.F-o.A,a=acc(g),sa=sysAcc(g);return `<td>${fm(o.F)} → ${fm(o.A)}<small>${d>=0?'lebih':'kurang'} ${fm(Math.abs(d))}</small></td><td><b class="${tone(a)}">${pc(a)}</b><small>meleset ${fm(o.E)}${sa!=null?` · sistem ${pc(sa)}`:''}</small></td>`;};
@@ -194,5 +201,8 @@ window.ForecastForecasterPerf=(()=>{
   if(t.dataset.fpfPeriod)period=+t.dataset.fpfPeriod;else if(t.dataset.fpfOpen){open=open===t.dataset.fpfOpen?null:t.dataset.fpfOpen;jump=!!open;}else if(t.dataset.fpfSort)sortBy=t.dataset.fpfSort;else if(t.hasAttribute('data-fpf-close'))open=null;else view=t.dataset.fpfView;
   window.dispatchEvent(new Event('forecast-perf-render'));if(jump)setTimeout(()=>document.getElementById('fpf-detail')?.scrollIntoView({behavior:'smooth',block:'start'}),60);});
  for(const ev of ['forecast-plans-changed','forecast-lost-daily','forecast-data-refreshed','forecast-transfer','forecast-settings-changed'])window.addEventListener(ev,()=>{if(document.getElementById('fpf-root'))rerender();});
+ // Penyusun dimuat di belakang layar sesudah halaman siap (hanya peran yang bisa membuka tab ini).
+ let pre=0;const prefetch=()=>{if(pre>12||!window.ForecastRolePolicy?.auditView?.(window.ForecastAuth?.role))return;pre++;let c=null;try{c=collect();}catch{}if(!c)setTimeout(prefetch,5000);};
+ setTimeout(prefetch,6000);
  return {render,excl,savePerfExclude};
 })();

@@ -119,7 +119,7 @@
 .fpf-sorts button{min-height:30px;padding:3px 11px;border:1px solid #d5dee6;border-radius:999px;background:#fff;color:#33434f;font:600 12px inherit;font-family:inherit;cursor:pointer}
 .fpf-sorts button.on{background:#205f70;border-color:#205f70;color:#fff}
 .fpf-note small{display:block;color:#7a8896;font-size:11px;margin-top:2px}
-.fpf-few th,.fpf-few td{opacity:.6}
+.fpf-few td small{color:#a0703a}
 @media (max-width:720px){.fpf-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Performa forecaster: rincian produk per outlet (2026-12-02). */
