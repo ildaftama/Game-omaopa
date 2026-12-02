@@ -60,6 +60,8 @@
   .kpi .ic{ width:22px; height:22px; border-radius:7px; background:var(--cream2); display:flex; align-items:center; justify-content:center; font-size:.78rem; flex:0 0 auto; }
   .kpi .v{ font-family:'Fredoka'; font-size:1.4rem; font-weight:700; color:var(--coklat); line-height:1.1; }
   .kpi .l{ font-size:.7rem; font-weight:800; color:#637187; margin-top:2px; }
+  .kpi-go{ cursor:pointer; transition:border-color .15s, transform .15s; }
+  .kpi-go:hover, .kpi-go:focus-visible{ border-color:var(--pop); transform:translateY(-1px); outline:none; }
   .kpi.accent{ border-color:var(--kuning-d); background:linear-gradient(180deg,#f2f6fb,#fff); }
   /* charts */
   .chart{ margin-top:12px; } .chart-h{ font-weight:900; font-size:.86rem; margin-bottom:6px; }
@@ -131,7 +133,7 @@
 
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
-<script type="module" src="core-omaopa.js?v=187"></script>
+<script type="module" src="core-omaopa.js?v=188"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -198,7 +200,7 @@
     } finally { if(bootState===1) bootState=0; }
   }
   document.querySelectorAll('.tabs button').forEach(function(b){ b.onclick=function(){
-    tab=b.getAttribute('data-tab'); if(tab==='program') progState={view:'list', key:null};
+    tab=b.getAttribute('data-tab'); if(tab==='program') progState={view:'list', key:null}; if(tab==='home') homeView=null;
     document.querySelectorAll('.tabs button').forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); render();
   }; });
   function render(){ ({home:renderHome, member:renderMember, outlet:renderOutlet, staff:renderStaff, reward:renderReward, promo:renderPromo, analitik:renderAnalitik, pesanan:renderPesanan, blast:renderBlast, program:renderProgram, pengaturan:renderPengaturan, menu:renderMenuTab}[tab]||renderHome)(); }
@@ -267,17 +269,78 @@
   }
   function tally(arr, key, mapper){ var m={}; arr.forEach(function(x){ var raw=(x[key]||'').toString().trim(); var v=mapper?mapper(raw):(raw||'Tidak diisi'); m[v]=(m[v]||0)+1; }); return m; }
 
+  /* ---------- RINCIAN VOUCHER (dibuka dari kartu "Voucher dipakai") ---------- */
+  var homeView=null, VSTATS=null;
+  async function getVStats(force){ if(VSTATS&&!force) return VSTATS; try{ VSTATS=await O.voucherStats(); }catch(e){ console.error('voucherStats gagal:', e); VSTATS=null; } return VSTATS; }
+  function pct(a,b){ return b>0 ? Math.round(a/b*1000)/10 : 0; }
+  function pctTxt(a,b){ return String(pct(a,b)).replace('.',',')+'%'; }
+  function blnLabel(k){ var p=k.split('-'); return new Date(+p[0], +p[1]-1, 1).toLocaleDateString('id-ID',{month:'short',year:'numeric'}); }
+  async function renderVoucherDetail(){
+    var _g=++RG;
+    if(_g===RG) tabEl.innerHTML='<div class="card wide"><div class="muted">Memuat rincian voucher…</div></div>';
+    var v=await getVStats(true);
+    if(_g!==RG) return;
+    var head='<div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">🎟️ Rincian Voucher</div>'
+      +'<button class="btn sm sec" id="vdRl" style="width:auto;margin:0">↻</button><button class="btn sm sec" id="vdBack" style="width:auto;margin:0">‹ Kembali</button></div>';
+    function bind(){
+      var b=document.getElementById('vdBack'); if(b) b.onclick=function(){ homeView=null; render(); };
+      var r=document.getElementById('vdRl'); if(r) r.onclick=function(){ render(); };
+    }
+    if(!v){ tabEl.innerHTML='<div class="card wide">'+head+'<div class="res bad">Gagal memuat data voucher.</div></div>'; bind(); return; }
+    var t=v.total;
+    // per jenis voucher
+    var rows=v.jenis.slice().sort(function(a,b){ return b.klaim-a.klaim || b.terbit-a.terbit; });
+    var tbl='<table class="mt"><tr><th>Voucher</th><th>Sumber</th><th style="text-align:right">Terbit</th><th style="text-align:right">Diklaim</th><th style="min-width:140px">% klaim</th><th style="text-align:right">Aktif</th><th style="text-align:right">Hangus</th></tr>'
+      +rows.map(function(r){ var p=pct(r.klaim,r.terbit);
+        return '<tr style="cursor:default"><td>'+esc(r.judul)+'</td><td><span class="sub">'+esc(r.sumber)+'</span></td>'
+          +'<td style="text-align:right">'+num(r.terbit)+'</td><td style="text-align:right"><b>'+num(r.klaim)+'</b></td>'
+          +'<td><div style="display:flex;align-items:center;gap:6px"><div style="flex:1;height:8px;background:#e3e8f0;border-radius:999px;overflow:hidden"><span style="display:block;height:100%;width:'+Math.min(100,p)+'%;background:var(--kuning)"></span></div><span style="font-weight:800;min-width:44px;text-align:right">'+pctTxt(r.klaim,r.terbit)+'</span></div></td>'
+          +'<td style="text-align:right">'+num(r.aktif)+'</td><td style="text-align:right">'+num(r.hangus)+'</td></tr>'; }).join('')+'</table>';
+    var src={}; v.jenis.forEach(function(r){ var s=src[r.sumber]||(src[r.sumber]={terbit:0,klaim:0}); s.terbit+=r.terbit; s.klaim+=r.klaim; });
+    var srcTxt=Object.keys(src).map(function(k){ return esc(k)+' <b>'+num(src[k].klaim)+'</b>/'+num(src[k].terbit)+' ('+pctTxt(src[k].klaim,src[k].terbit)+')'; }).join(' · ');
+    // per bulan: 12 bulan terakhir, mulai dari bulan pertama yang ada datanya
+    var ada=Object.keys(v.perBulan).sort(), skr=new Date(Date.now()+7*3600000), bl=[];
+    for(var i=11;i>=0;i--){ bl.push(new Date(Date.UTC(skr.getUTCFullYear(), skr.getUTCMonth()-i, 1)).toISOString().slice(0,7)); }
+    if(ada.length) bl=bl.filter(function(k){ return k>=ada[0]; });
+    var bulanRows=bl.map(function(k){ var b=v.perBulan[k]||{terbit:0,klaim:0}; return {label:blnLabel(k), value:b.klaim, sub:num(b.klaim)+' klaim · '+num(b.terbit)+' terbit'}; });
+    // outlet: outlet aktif tanpa klaim ikut dihitung 0
+    var bukanOutlet={'Pesanan web':1,'(tanpa outlet)':1}, aktif={}, semua={};
+    v.outletAktif.forEach(function(n){ aktif[n]=1; semua[n]=0; });
+    Object.keys(v.perOutlet).forEach(function(k){ if(!bukanOutlet[k]) semua[k]=v.perOutlet[k]; });
+    var arr=Object.keys(semua).map(function(k){ return {label:k, value:semua[k], sub:num(semua[k])+' klaim'}; });
+    var tinggi=arr.slice().sort(function(a,b){ return b.value-a.value || a.label.localeCompare(b.label); }).slice(0,8);
+    var rendah=arr.filter(function(r){ return aktif[r.label]; }).sort(function(a,b){ return a.value-b.value || a.label.localeCompare(b.label); }).slice(0,8);
+    var nol=arr.filter(function(r){ return aktif[r.label] && r.value===0; }).length;
+    var luar=Object.keys(bukanOutlet).filter(function(k){ return v.perOutlet[k]; }).map(function(k){ return esc(k)+' '+num(v.perOutlet[k]); });
+    function kpi(ic,val,l,sub,acc){ return '<div class="kpi'+(acc?' accent':'')+'"><div class="kt"><span class="ic">'+ic+'</span><span class="l" style="margin-top:0">'+l+'</span></div><div class="v">'+val+'</div>'+(sub?'<div class="l">'+sub+'</div>':'')+'</div>'; }
+    var html='<div class="card wide">'+head
+      +'<div class="kpis">'
+        +kpi('🧾',num(t.terbit),'Voucher terbit','')
+        +kpi('✅',num(t.klaim),'Diklaim',pctTxt(t.klaim,t.terbit)+' dari terbit',true)
+        +kpi('🟡',num(t.aktif),'Masih aktif','belum diklaim')
+        +kpi('⏳',num(t.hangus),'Hangus','tidak sempat dipakai')
+      +'</div>'
+      +'<div class="muted" style="font-size:.74rem;margin-top:8px">Diklaim/terbit per sumber: '+srcTxt+'. Tiket spin tidak dihitung karena bukan voucher belanja.</div></div>'
+      +'<div class="card wide"><div class="nm">Klaim per jenis voucher</div><div class="muted" style="font-size:.74rem;margin:3px 0 8px">% klaim = voucher yang sudah dipakai ÷ voucher yang diterbitkan.</div><div style="overflow-x:auto">'+tbl+'</div></div>'
+      +'<div class="card">'+barH('📅 Klaim per bulan', bulanRows)+'</div>'
+      +'<div class="card">'+barH('🏆 Outlet klaim tertinggi', tinggi)+'</div>'
+      +'<div class="card">'+barH('📉 Outlet klaim terendah', rendah)
+        +'<div class="muted" style="font-size:.72rem;margin-top:6px">'+(nol?num(nol)+' dari '+num(v.outletAktif.length)+' outlet aktif belum pernah ada klaim voucher.':'')+(luar.length?' Di luar outlet: '+luar.join(' · ')+'.':'')+'</div></div>';
+    if(_g===RG){ tabEl.innerHTML=html; bind(); }
+  }
+
   /* ---------- RINGKASAN ---------- */
   async function renderHome(){
+    if(homeView==='voucher') return renderVoucherDetail();
     var _g=++RG;
     if(_g===RG) tabEl.innerHTML='<div class="card"><div class="muted">Memuat ringkasan…</div></div>';
     var _rs=await Promise.all([ getMembers().then(function(m){ return getStats(m).then(function(s){ return [m,s]; }); }),
-      (async function(){ try{ return await O.listUsedVouchers(''); }catch(e){ return []; } })(),
+      getVStats(),
       (async function(){ try{ return await O.memberOutletSummary([]); }catch(e){ return null; } })(),
       (async function(){ try{ return await O.getPromo(); }catch(e){ return null; } })(),
       (async function(){ try{ return await O.omzetByMonth(1); }catch(e){ return null; } })(),
       (async function(){ try{ return await O.countAllTransactions(); }catch(e){ return 0; } })() ]);
-    var mem=_rs[0][0], st=_rs[0][1], vou=_rs[1]||[], _sm=_rs[2], _pr=_rs[3], _ob=_rs[4], txnTotal=_rs[5]||0;
+    var mem=_rs[0][0], st=_rs[0][1], vst=_rs[1], _sm=_rs[2], _pr=_rs[3], _ob=_rs[4], txnTotal=_rs[5]||0;
     var accurateTotal=mem.length; if(st) accurateTotal=st.total; else if(_sm && _sm.ok) accurateTotal=_sm.total;
     var promoNotif=''; try{ if(_pr && _pr.active && _pr.start && _pr.end){ promoNotif='<div class="card" style="background:#EAF7EE;border-color:#BEE6C9"><div style="font-weight:800;color:#1E7A46;font-size:.88rem">🟢 Promo bonus pendaftaran sedang aktif</div><div style="font-size:.82rem;color:#172b4d;margin-top:2px">Daftar '+_pr.start+' s/d '+_pr.end+' → +'+_pr.bonus+' poin. <a href="#" id="homePromoLink" style="color:#1E7A46;font-weight:700">Kelola di Promo →</a></div></div>'; } }catch(e){}
     var obRow=(_ob&&_ob.rows&&_ob.rows[0])||{total:0,count:0};
@@ -306,7 +369,7 @@
       +'<div class="kgrp">📊 Keseluruhan</div><div class="kpis">'
       +kpiIc('👤', num(accurateTotal), 'Total member')
       +kpiIc('🪙', num(poin), 'Poin beredar')
-      +kpiIc('🎟️', num(vou.length), 'Voucher dipakai')
+      +'<div class="kpi kpi-go" id="kpiVoucher" role="button" tabindex="0" title="Lihat rincian voucher"><div class="kt"><span class="ic">🎟️</span><span class="l" style="margin-top:0">Voucher dipakai</span></div><div class="v">'+(vst?num(vst.total.klaim):'–')+'</div><div class="l" style="color:var(--pop);font-weight:900">Lihat rincian ›</div></div>'
       +kpiIc('🧾', num(txnTotal), 'Total transaksi')
       +'</div></div>';
     var donutCard='<div class="card"><div class="muted" style="margin-bottom:2px;font-size:.74rem">'+esc(dasar)+' Ketuk legenda untuk lihat membernya 👇</div>'+donut('Umur member', dAge,'age')+donut('Jenis kelamin', dGender,'gender')+donut('Pekerjaan', dOcc,'occupation')+donut('Tier member', tierCnt,'')+tierNote+'</div>';
@@ -350,6 +413,7 @@
     var obOutletSel=document.getElementById('obOutlet'); if(obOutletSel) obOutletSel.onchange=loadOmzetBulanChart;
     var obMoreBtn=document.getElementById('obMore'); if(obMoreBtn) obMoreBtn.onclick=function(){ _obMonths+=12; loadOmzetBulanChart(); };
     var _hpl=document.getElementById('homePromoLink'); if(_hpl) _hpl.onclick=function(e){ e.preventDefault(); setActiveTab('promo'); render(); };
+    var _kv=document.getElementById('kpiVoucher'); if(_kv){ _kv.onclick=function(){ homeView='voucher'; render(); window.scrollTo({top:0,behavior:'smooth'}); }; _kv.onkeydown=function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); _kv.onclick(); } }; }
     tabEl.querySelectorAll('.lg[data-segf]').forEach(function(el){ el.onclick=function(){ var f=el.getAttribute('data-segf'); if(f) applySegment(f, el.getAttribute('data-segv')); }; });
   }
   async function renderPromo(){
