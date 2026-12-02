@@ -1190,12 +1190,15 @@
       var u=O().getUser&&O().getUser();
       if(!u) return;
       return segarkan().then(function(){
-        var kunci='omaopa_spin_minta_'+(u.uid||'x');
+        if(TIKET.length){ autoBuka(); return; }   // sudah punya tiket aktif, gak perlu minta lagi
+        var kunci='omaopa_spin_minta2_'+(u.uid||'x');   // nama key baru: reset flag lama yang sempat salah ketanda gara-gara bug
         var sudahMinta=false;
         try{ sudahMinta=localStorage.getItem(kunci)==='1'; }catch(e){}
         if(sudahMinta){ autoBuka(); return; }
-        try{ localStorage.setItem(kunci,'1'); }catch(e){}
         return O().pastikanTiketSpin().then(function(t){
+          // baru ditandai "sudah minta" kalau SERVER benar-benar merespons (granted atau ditolak resmi);
+          // kalau gagal kontak server (t null), jangan ditandai biar dicoba lagi di kunjungan berikutnya
+          if(t){ try{ localStorage.setItem(kunci,'1'); }catch(e){} }
           return segarkan().then(function(){ if(t&&t.ok){ buka(); sudahAutoBuka=true; } else autoBuka(); });
         }).catch(function(){ autoBuka(); });
       });

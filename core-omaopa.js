@@ -2121,7 +2121,7 @@ async function pastikanTiketSpin(){
   try{
     const res=await fetch(SHEET_URL, { method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ type:'spinticket', idToken:idToken }) });
     const j=await res.json();
-    return (j && j.ok) ? j : null;    // { kode, expiresAt } kalau dapat tiket baru
+    return j || null;    // kembalikan apa adanya (ok:true = dapat tiket baru, ok:false = server menolak resmi); null cuma kalau memang gagal kontak server
   }catch(e){ return null; }
 }
 // Undiannya dijalankan DI SERVER (Apps Script). Hasil tidak bisa disetir dari HP member.
