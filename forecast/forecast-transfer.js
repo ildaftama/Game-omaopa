@@ -40,7 +40,7 @@ window.ForecastTransferLog=(()=>{
   m.innerHTML=`<form class="tf-card" role="dialog" aria-modal="true" aria-labelledby="tf-title" action="javascript:void 0" novalidate>
 <h3 id="tf-title">${editId?'Ubah catatan transfer':'Catat transfer'}</h3>
 <p class="tf-sub">Catat setelah kue benar-benar dikirim. Stok dan saran transfer langsung ikut berubah.</p>
-<div class="tf-two"><label>Tanggal<select name="tdate"><option value="${t}">Hari ini</option><option value="${shift(t,-1)}"${pre.date===shift(t,-1)?' selected':''}>Kemarin</option></select></label><label>Jam kirim<input name="ttime" type="time" min="07:00" max="21:00" value="${esc(pre.time||nowHM())}" required></label></div>
+<div class="tf-two"><label>Tanggal<select name="tdate"><option value="${t}">Hari ini</option><option value="${shift(t,-1)}"${pre.date===shift(t,-1)?' selected':''}>Kemarin</option>${pre.date&&pre.date<shift(t,-1)?`<option value="${esc(pre.date)}" selected>${esc(dLabel(pre.date))}</option>`:''}</select></label><label>Jam kirim<input name="ttime" type="time" min="07:00" max="21:00" value="${esc(pre.time||nowHM())}" required></label></div>
 <div class="tf-route"><label>Dari outlet<select name="tfrom" required><option value="">Pilih pengirim…</option>${opts(pre.from)}</select></label><button type="button" class="tf-swap" data-tf-swap aria-label="Tukar pengirim dan penerima" title="Tukar">⇄</button><label>Ke outlet<select name="tto" required><option value="">Pilih penerima…</option>${opts(pre.to)}</select></label></div>
 <fieldset><legend>Produk yang dikirim</legend><div class="tf-rows">${rows.map(([k,q])=>row(k,q)).join('')}</div><button type="button" class="tf-addrow" data-tf-addrow>+ Tambah produk</button></fieldset>
 <label><span>Catatan <small>(opsional)</small></span><input name="tnote" maxlength="200" value="${esc(pre.note||'')}" placeholder="mis. dibawa kurir Grab, dititip driver pabrik"></label>
@@ -84,6 +84,46 @@ window.ForecastTransferLog=(()=>{
   setTimeout(()=>(pre.from?f.querySelector('[name=qty]'):f.tfrom).focus(),0);
  }
 
+
+ // ---------- Pencocokan Daily Report (owner 2026-12-02) ----------
+ // Daily Report hanya punya jumlah transfer masuk/keluar per outlet x produk, tanpa asal/tujuan. Sisa yang belum
+ // tercatat di web dipasangkan otomatis: keluar dari outlet A dipasangkan dengan masuk ke outlet B untuk produk
+ // yang sama -- jumlah sama & satu area didahulukan. Hasilnya bisa dicatat satu per satu atau sekaligus.
+ function dailyFor(d){const t=S().today();if(d===t){const L=window.ForecastStockLive;return L?.date===t?L.daily||null:null;}const x=window.STOCK_DAILY?.days?.[d];return x&&Object.keys(x).length?x:null;}
+ function areaMap(){const m=new Map();for(const a of S().areaList())for(const id of [...a.ids,...(a.centers||[])])if(!m.has(id))m.set(id,a.key);return m;}
+ const audits=new Map();
+ function audit(d){
+  const daily=dailyFor(d);if(!daily||items==null)return null;
+  const key=d+'|'+(window.STOCK_DAILY?.updatedAt||'')+'|'+(window.ForecastStockLive?.asOf||window.ForecastStockLive?.updatedAt||'')+'|'+items.filter(x=>x.date===d).map(x=>x.id+(x.editedAt?.seconds||'')).join(',');
+  const hit=audits.get(d);if(hit?.key===key)return hit.res;
+  const web=new Map();for(const x of items.filter(x=>x.date===d))for(const [k,q] of Object.entries(x.items||{})){web.set(`${x.from}|${k}|out`,(web.get(`${x.from}|${k}|out`)||0)+q);web.set(`${x.to}|${k}|in`,(web.get(`${x.to}|${k}|in`)||0)+q);}
+  const past=d<S().today(),keys=new Set(web.keys());
+  for(const [id,cells] of Object.entries(daily))for(const [k,v] of Object.entries(cells)){if((v[2]||0)>0)keys.add(`${id}|${k}|in`);if((v[3]||0)>0)keys.add(`${id}|${k}|out`);}
+  const outs=new Map(),ins=new Map(),diffs=[];
+  for(const kk of keys){const [id,k,dir]=kk.split('|'),dv=Math.round(daily[id]?.[k]?.[dir==='in'?2:3]||0),wv=web.get(kk)||0;
+   if(dv>wv){const m=dir==='out'?outs:ins;if(!m.has(k))m.set(k,[]);m.get(k).push({id,q:dv-wv,dv,wv});}
+   else if(wv>dv&&(dv>0||past))diffs.push({id,k,dir,dv,wv});}
+  // Pasangkan per produk.
+  const am=areaMap(),pairs=new Map(),orphans=[];
+  const put=(from,to,k,q)=>{const pk=from+'|'+to,p=pairs.get(pk)||{from,to,items:{}};p.items[k]=(p.items[k]||0)+q;pairs.set(pk,p);};
+  for(const k of new Set([...outs.keys(),...ins.keys()])){
+   const O=(outs.get(k)||[]).map(x=>({...x})),I=(ins.get(k)||[]).map(x=>({...x}));
+   const pass=(cond)=>{for(const o of O)for(const i of I){if(!o.q||!i.q||o.id===i.id||!cond(o,i))continue;const q=Math.min(o.q,i.q);put(o.id,i.id,k,q);o.q-=q;i.q-=q;}};
+   const same=(o,i)=>am.get(o.id)&&am.get(o.id)===am.get(i.id);
+   pass((o,i)=>o.q===i.q&&same(o,i));pass((o,i)=>o.q===i.q);pass(same);pass(()=>true);
+   for(const o of O)if(o.q)orphans.push({id:o.id,k,dir:'out',q:o.q});for(const i of I)if(i.q)orphans.push({id:i.id,k,dir:'in',q:i.q});
+  }
+  const res={pairs:[...pairs.values()].sort((a,b)=>S().name(a.from).localeCompare(S().name(b.from))),orphans,diffs,n:pairs.size+orphans.length+diffs.length};
+  audits.set(d,{key,res});return res;
+ }
+ // Jumlah masalah hari ini + kemarin, untuk tanda di tab Catatan transfer.
+ function issues(){if(items==null)return 0;const t=S().today();let n=0;for(const d of [t,shift(t,-1)])n+=audit(d)?.n||0;return n;}
+ let lastAudit=null,importBusy=false;
+ async function importPairs(list,date,time){
+  if(importBusy)return;importBusy=true;let ok=0,fail=0;
+  for(const p of list){try{await A().add({date,time,from:p.from,to:p.to,items:p.items,note:'Dicatat dari Daily Report · jam perkiraan'});ok++;}catch{fail++;}}
+  importBusy=false;return {ok,fail};
+ }
  // ---------- Daftar catatan + pencocokan Daily Report ----------
  function view(c,ids){
   if(items==null)return '<div class="st-empty"><b>Memuat catatan transfer…</b><span>Bila tidak muncul, aturan Firestore untuk transfer mungkin belum dipublikasikan.</span></div>';
@@ -92,26 +132,42 @@ window.ForecastTransferLog=(()=>{
   const inSel=x=>!ids||ids.has(x.from)||ids.has(x.to);
   const list=items.filter(x=>x.date===logDate&&inSel(x)).sort((a,b)=>b.time.localeCompare(a.time)||((b.at?.toMillis?.()||0)-(a.at?.toMillis?.()||0)));
   // Pencocokan per outlet x produk x arah, hanya hari ini (Daily Report hari ini ada di data stok berjalan).
-  const L=window.ForecastStockLive,daily=logDate===t&&L?.date===t?L.daily||{}:null,web=new Map();
-  if(daily)for(const x of items.filter(x=>x.date===t))for(const [k,q] of Object.entries(x.items||{})){web.set(`${x.from}|${k}|out`,(web.get(`${x.from}|${k}|out`)||0)+q);web.set(`${x.to}|${k}|in`,(web.get(`${x.to}|${k}|in`)||0)+q);}
+  const daily=dailyFor(logDate),web=new Map();
+  if(daily)for(const x of items.filter(x=>x.date===logDate))for(const [k,q] of Object.entries(x.items||{})){web.set(`${x.from}|${k}|out`,(web.get(`${x.from}|${k}|out`)||0)+q);web.set(`${x.to}|${k}|in`,(web.get(`${x.to}|${k}|in`)||0)+q);}
   const dr=(id,k,dir)=>daily?.[id]?.[k]?.[dir==='in'?2:3]||0;
   const status=x=>{if(!daily)return '';let miss=0,diff=[],ok=0;
    for(const [k,q] of Object.entries(x.items||{}))for(const [id,dir] of [[x.from,'out'],[x.to,'in']]){const v=dr(id,k,dir),w=web.get(`${id}|${k}|${dir}`)||0;if(!v)miss++;else if(Math.round(v)!==w)diff.push(`${S().name(id)} ${S().SHORT[+k]} ${dir==='in'?'masuk':'keluar'} ${nf(v)}`);else ok++;}
    if(diff.length)return `<span class="tf-st diff" title="${esc(diff.join('; '))}">Beda dengan Daily Report: ${esc(diff.join('; '))}</span>`;
-   if(miss&&!ok)return '<span class="tf-st wait">Belum ada di Daily Report</span>';
+   if(miss&&!ok)return logDate<t?'<span class="tf-st diff">Tidak ada di Daily Report</span>':'<span class="tf-st wait">Belum ada di Daily Report</span>';
    if(miss)return '<span class="tf-st wait">Sebagian sudah di Daily Report</span>';
    return '<span class="tf-st ok">Cocok dengan Daily Report</span>';};
-  const unlogged=[];
-  if(daily)for(const [id,cells] of Object.entries(daily)){if(ids&&!ids.has(id))continue;for(const [k,v] of Object.entries(cells))for(const [dir,i] of [['in',2],['out',3]])if((v[i]||0)>0&&!web.has(`${id}|${k}|${dir}`))unlogged.push({id,k,dir,q:v[i]});}
+  const AU=audit(logDate),inIds=id=>!ids||ids.has(id);lastAudit=AU&&{date:logDate,pairs:AU.pairs.filter(p=>inIds(p.from)||inIds(p.to)),orphans:AU.orphans.filter(o=>inIds(o.id)),diffs:AU.diffs.filter(o=>inIds(o.id))};
   const tot=list.reduce((s,x)=>s+pcs(x),0),who=new Set(list.map(x=>x.name));
-  const head=`<div class="tf-head"><label class="st-sel"><span>Tanggal</span><select data-tf-date>${dates.map(d=>`<option value="${d}"${d===logDate?' selected':''}>${esc(dLabel(d))}${d===t||d===shift(t,-1)?'':''}</option>`).join('')}</select></label><div class="tf-sum"><strong>${nf(list.length)} transfer</strong><span>${nf(tot)} pcs${who.size?` · dicatat oleh ${esc([...who].join(', '))}`:''}</span></div></div>`;
+  const head=`<div class="tf-head"><label class="st-sel"><span>Tanggal</span><select data-tf-date>${dates.map(d=>{const n=audit(d)?.n||0;return `<option value="${d}"${d===logDate?' selected':''}>${esc(dLabel(d))}${n?` · ${n} perlu dicek`:''}</option>`;}).join('')}</select></label><div class="tf-sum"><strong>${nf(list.length)} transfer</strong><span>${nf(tot)} pcs${who.size?` · dicatat oleh ${esc([...who].join(', '))}`:''}</span></div></div>`;
   const rows=list.length?`<div class="tf-list">${list.map(x=>`<article class="tf-item"><div class="tf-time">${esc(x.time.replace(':','.'))}</div><div class="tf-main"><div class="st-route"><b>${esc(S().name(x.from))}</b><i aria-hidden="true">→</i><b>${esc(S().name(x.to))}</b><span class="tf-pcs">${nf(pcs(x))} pcs</span></div><p>${esc(itemsText(x))}</p>${x.note?`<p class="tf-note">“${esc(x.note)}”</p>`:''}<div class="tf-meta"><span>Dicatat ${esc(x.name||'—')}${x.editedAt?' · diubah':''}</span>${status(x)}</div></div>${canEdit(x)?`<button type="button" class="st-copy" data-tf-edit="${esc(x.id)}">Ubah</button>`:''}</article>`).join('')}</div>`
    :`<div class="st-empty"><b>Belum ada transfer tercatat ${logDate===t?'hari ini':'pada tanggal ini'}.</b><span>${A()?.canWrite?.()?'Klik “+ Catat transfer” setiap kali ada kue yang dipindah antar-outlet.':'Transfer dicatat oleh forecaster.'}</span></div>`;
-  const miss=unlogged.length?`<section class="st-gaps tf-unlogged"><h3>Ada di Daily Report, belum dicatat di web <small>${nf(unlogged.length)} baris</small></h3><p>Transfer ini terisi di Daily Report tetapi tidak ada catatannya di web, jadi jamnya tidak diketahui dan stok menganggapnya terjadi pagi hari.</p><ul>${unlogged.sort((a,b)=>S().name(a.id).localeCompare(S().name(b.id))).map(u=>`<li><b>${esc(S().name(u.id))}</b><span>${esc(S().LABELS[+u.k])}</span><em>${u.dir==='in'?'masuk +':'keluar −'}${nf(u.q)}</em></li>`).join('')}</ul></section>`:'';
-  const foot=`<p class="wl-foot">Setiap transfer wajib dicatat di sini. Stok pengirim langsung berkurang dan stok penerima bertambah mulai jam kirim, jadi lost sales dan saran transfer ikut akurat. Bila Daily Report sudah terisi, jumlahnya mengikuti Daily Report. Pencatat bisa mengubah catatannya sampai besok; Master bisa mengubah semua.${daily?'':' Pencocokan dengan Daily Report hanya tersedia untuk hari ini.'}</p>`;
+  const LA=lastAudit,can=A()?.canWrite?.(),side=o=>`<b>${esc(S().name(o.id))}</b> ${esc(S().LABELS[+o.k])} ${o.dir==='in'?'masuk':'keluar'}`;
+  const miss=!LA?'':(LA.pairs.length||LA.orphans.length?`<section class="st-gaps tf-unlogged"><div class="tf-imp-h"><h3>Ada di Daily Report, belum dicatat di web <small>${nf(LA.pairs.length)} transfer${LA.orphans.length?` · ${nf(LA.orphans.length)} tanpa pasangan`:''}</small></h3>${can&&LA.pairs.length?`<div class="tf-imp-all"><label>Jam<input type="time" data-tf-imp-time value="12:00" min="07:00" max="21:00"></label><button type="button" class="st-add" data-tf-imp-all>Catat semua dari Daily (${nf(LA.pairs.length)})</button></div>`:''}</div>
+   <p>Daily Report tidak mencatat asal/tujuan, jadi pasangan di bawah ditebak dari outlet yang keluar dan masuk produk yang sama (jumlah sama &amp; satu area didahulukan). Periksa dulu; jamnya tidak diketahui, isi perkiraan jam kirim.</p>
+   <div class="tf-imp-list">${LA.pairs.map((p,i)=>`<div class="tf-imp"><div class="st-route"><b>${esc(S().name(p.from))}</b><i aria-hidden="true">→</i><b>${esc(S().name(p.to))}</b></div><span>${esc(itemsText(p))}</span>${can?`<button type="button" class="st-copy" data-tf-imp="${i}">Catat</button>`:''}</div>`).join('')}${LA.orphans.map((o,i)=>`<div class="tf-imp orphan"><div>${side(o)} <em>${nf(o.q)} pcs</em></div><span>pasangannya tidak ditemukan di Daily Report</span>${can?`<button type="button" class="st-copy" data-tf-orph="${i}">Catat manual</button>`:''}</div>`).join('')}</div></section>`:'')
+   +(LA.diffs.length?`<section class="st-gaps tf-diff"><h3>Catatan web tidak sesuai Daily Report <small>${nf(LA.diffs.length)} baris</small></h3><p>Jumlah di web lebih besar daripada yang terisi di Daily Report${logDate<t?' (atau tidak ada sama sekali di Daily Report)':''}. Cek mana yang benar, lalu ubah catatan web atau minta outlet membetulkan Daily Report.</p><ul>${LA.diffs.map(o=>`<li><b>${esc(S().name(o.id))}</b><span>${esc(S().LABELS[+o.k])} ${o.dir==='in'?'masuk':'keluar'}</span><em>web ${nf(o.wv)} · Daily ${nf(o.dv)}</em></li>`).join('')}</ul></section>`:'')
+   +(!LA.pairs.length&&!LA.orphans.length&&!LA.diffs.length?'<p class="tf-allok">Semua transfer di Daily Report sudah tercatat di web dan jumlahnya sesuai.</p>':'');
+  const foot=`<p class="wl-foot">Setiap transfer wajib dicatat di sini. Stok pengirim langsung berkurang dan stok penerima bertambah mulai jam kirim, jadi lost sales dan saran transfer ikut akurat. Bila Daily Report sudah terisi, jumlahnya mengikuti Daily Report. Pencatat bisa mengubah catatannya sampai besok; Master bisa mengubah semua.${daily?'':' Daily Report tanggal ini belum tersedia, jadi belum bisa dicocokkan.'}</p>`;
   return head+rows+miss+foot;
  }
  document.addEventListener('click',e=>{const b=e.target.closest?.('#st-root [data-tf-edit]');if(!b)return;const x=(items||[]).find(y=>y.id===b.dataset.tfEdit);if(x)open(x,x.id);});
+ document.addEventListener('click',async e=>{
+  const one=e.target.closest?.('#st-root [data-tf-imp]'),orph=e.target.closest?.('#st-root [data-tf-orph]'),all=e.target.closest?.('#st-root [data-tf-imp-all]');
+  if(!lastAudit||!(one||orph||all))return;
+  if(one){const p=lastAudit.pairs[+one.dataset.tfImp];if(p)open({date:lastAudit.date,time:'12:00',from:p.from,to:p.to,items:p.items,note:'Dicatat dari Daily Report · jam perkiraan'});return;}
+  if(orph){const o=lastAudit.orphans[+orph.dataset.tfOrph];if(o)open({date:lastAudit.date,time:'12:00',from:o.dir==='out'?o.id:'',to:o.dir==='in'?o.id:'',items:{[o.k]:o.q},note:'Dari Daily Report · jam perkiraan'});return;}
+  const tm=document.querySelector('#st-root [data-tf-imp-time]')?.value||'12:00',L=lastAudit;
+  if(!/^\d\d:\d\d$/.test(tm)){alert('Isi jam perkiraan dulu.');return;}
+  if(!confirm(`Catat ${L.pairs.length} transfer dari Daily Report (${dLabel(L.date)}) dengan jam ${tm}?\n\n${L.pairs.map(p=>`${S().name(p.from)} → ${S().name(p.to)}: ${itemsText(p)}`).join('\n')}`))return;
+  all.disabled=true;all.textContent='Menyimpan…';const r=await importPairs(L.pairs,L.date,tm);
+  if(r?.fail)alert(`${r.ok} transfer tersimpan, ${r.fail} gagal. Periksa koneksi lalu coba lagi untuk sisanya.`);
+  S()?.paint?.();
+ });
  document.addEventListener('change',e=>{const s=e.target.closest?.('#st-root [data-tf-date]');if(!s)return;logDate=s.value;s.blur();S()?.paint?.();});
 
  function start(){
@@ -120,5 +176,5 @@ window.ForecastTransferLog=(()=>{
   A().listen(from,list=>{items=(list||[]).filter(t=>!SPECIAL.has(t.to));special=(list||[]).filter(t=>SPECIAL.has(t.to));window.dispatchEvent(new CustomEvent('forecast-transfer'));});
  }
  const wait=setInterval(()=>{if(window.ForecastTransferAPI&&window.ForecastAuth&&window.ForecastStock&&!document.getElementById('forecast-app')?.hidden){clearInterval(wait);start();}},1000);
- return {list:()=>items||[],stock:()=>special,open,view};
+ return {list:()=>items||[],stock:()=>special,open,view,issues};
 })();
