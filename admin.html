@@ -87,9 +87,9 @@
     .tabs{ flex-direction:column; flex:0 0 190px; width:190px; overflow-x:visible; flex-wrap:nowrap;
       position:sticky; top:16px; margin:0; padding:6px; border-radius:16px; box-shadow:none; align-self:flex-start; }
     .tabs button{ width:100%; text-align:left; }
-    #tab{ flex:1; min-width:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:14px; align-items:start; }
-    #tab > .card, #tab > #mdetail, #tab > .wide{ margin-bottom:0; }
-    #tab > .wide, #tab > #mdetail{ grid-column:1/-1; }
+    #tab{ flex:1; min-width:0; column-width:340px; column-gap:14px; }
+    #tab > .card{ break-inside:avoid; display:inline-block; width:100%; margin-bottom:14px; }
+    #tab > .wide, #tab > #mdetail{ column-span:all; display:block; margin-bottom:14px; }
     #tab .split2{ display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
     .kpis{ grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); }
     #oList{ column-width:320px; column-gap:16px; }
@@ -2014,15 +2014,23 @@
   /* ---------- OUTLET ---------- */
   async function renderOutlet(){
     var _g=++RG;
-    if(_g===RG) tabEl.innerHTML=(canEdit ? ('<div class="card"><div class="nm">Tambah outlet baru</div>'
-      +'<label>Nama outlet</label><input id="oNm" placeholder="cth: Oma Opa Cakery Gajah Raya Semarang">'
-      +'<label>Area</label><input id="oAr" placeholder="cth: Semarang">'
-      +'<label>Link Google Maps</label><input id="oMp" placeholder="https://maps.app.goo.gl/...">'
-      +'<div id="oParseMsg" style="margin:6px 0 2px;font-size:.8rem"></div>'
-      +'<div id="oManualWrap" style="display:none"><label>Latitude</label><input id="oLat" placeholder="-7.xxxxxx"><label>Longitude</label><input id="oLng" placeholder="110.xxxxxx"></div>'
-      +'<button class="btn" id="oAdd">＋ Tambah outlet</button><div id="oMsg"></div></div>') : '<div class="res warn">👁️ Mode lihat-saja — hanya Admin Utama yang bisa mengelola outlet.</div>')
-      +'<div class="card wide"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">Daftar outlet</div><button class="btn sm sec" id="oReload">↻</button></div><div id="oList"><div class="muted">Memuat…</div></div></div>';
+    if(_g===RG) tabEl.innerHTML='<div class="card wide">'
+      +'<div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">Daftar outlet</div>'
+      +(canEdit?'<button class="btn sm sec" id="oAddToggle" style="width:auto;margin:0">➕ Tambah</button>':'')
+      +'<button class="btn sm sec" id="oReload" style="width:auto;margin:0">↻</button></div>'
+      +(canEdit ? ('<div id="oAddForm" style="display:none;border-top:1px dashed #d7dfeb;margin:4px 0 10px;padding-top:10px">'
+        +'<label>Nama outlet</label><input id="oNm" placeholder="cth: Oma Opa Cakery Gajah Raya Semarang">'
+        +'<label>Area</label><input id="oAr" placeholder="cth: Semarang">'
+        +'<label>Link Google Maps</label><input id="oMp" placeholder="https://maps.app.goo.gl/...">'
+        +'<div id="oParseMsg" style="margin:6px 0 2px;font-size:.8rem"></div>'
+        +'<div id="oManualWrap" style="display:none"><label>Latitude</label><input id="oLat" placeholder="-7.xxxxxx"><label>Longitude</label><input id="oLng" placeholder="110.xxxxxx"></div>'
+        +'<button class="btn" id="oAdd">＋ Tambah outlet</button><div id="oMsg"></div></div>') : '<div class="res warn" style="margin-bottom:10px">👁️ Mode lihat-saja — hanya Admin Utama yang bisa mengelola outlet.</div>')
+      +'<div id="oList"><div class="muted">Memuat…</div></div></div>';
     if(canEdit){
+      var oAddT=document.getElementById('oAddToggle'); if(oAddT) oAddT.onclick=function(){
+        var f=document.getElementById('oAddForm'); var opening=f.style.display==='none';
+        f.style.display=opening?'block':'none'; oAddT.textContent=opening?'✕ Tutup':'➕ Tambah';
+      };
       var oMpEl=document.getElementById('oMp');
       function tryParseAdd(){ var link=(oMpEl.value||'').trim(); var msgEl=document.getElementById('oParseMsg'); var manualWrap=document.getElementById('oManualWrap');
         if(!link){ msgEl.innerHTML=''; return; }
@@ -2113,16 +2121,23 @@
     var _g=++RG;
     sPage=0;
     var sOutletOpts=buildOutletOpts();
-    if(_g===RG) tabEl.innerHTML=(canEdit ? ('<div class="card"><div class="nm">Tambah staff / kasir</div>'
-      +'<label>Cari member untuk dijadikan staff</label><div style="display:flex;gap:6px"><input id="sSearch" placeholder="nama / No. HP member"><button class="btn sec" id="sFind" style="width:auto;margin:0">Cari</button></div><div id="sPick" style="margin-top:7px"></div><input type="hidden" id="sUid">'
-      +'<label>Peran</label><select id="sRole"><option value="kasir">🧾 Kasir (akun outlet)</option><option value="admin">🛠️ Admin (buka dashboard)</option><option value="super">⭐ Admin Utama (kelola semua, tak bisa hapus)</option><option value="hrd">🗂️ HRD (cuma kelola data karyawan)</option>'+(masterEdit?'<option value="master">👑 Master (akses penuh + hapus data)</option>':'')+'</select>'
-      +'<label>Outlet <span style="color:#C0392B;font-size:.78rem">(wajib untuk Kasir)</span></label><select id="sOut">'+sOutletOpts+'</select>'
-      +'<button class="btn" id="sAdd">＋ Tambah staff</button><div id="sMsg"></div></div>') : '<div class="res warn">👁️ Mode lihat-saja — hanya Admin Utama yang bisa mengelola staff.</div>')
-      +'<div class="card wide"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">Daftar staff</div><button class="btn sm sec" id="sExport">⬇ CSV</button><button class="btn sm sec" id="sReload">↻</button></div>'
+    if(_g===RG) tabEl.innerHTML='<div class="card wide">'
+      +'<div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">Daftar staff</div>'
+      +(canEdit?'<button class="btn sm sec" id="sAddToggle" style="width:auto;margin:0">➕ Tambah</button>':'')
+      +'<button class="btn sm sec" id="sExport" style="width:auto;margin:0">⬇ CSV</button><button class="btn sm sec" id="sReload" style="width:auto;margin:0">↻</button></div>'
+      +(canEdit ? ('<div id="sAddForm" style="display:none;border-top:1px dashed #d7dfeb;margin:4px 0 10px;padding-top:10px"><div class="nm">Tambah staff / kasir</div>'
+        +'<label>Cari member untuk dijadikan staff</label><div style="display:flex;gap:6px"><input id="sSearch" placeholder="nama / No. HP member"><button class="btn sec" id="sFind" style="width:auto;margin:0">Cari</button></div><div id="sPick" style="margin-top:7px"></div><input type="hidden" id="sUid">'
+        +'<label>Peran</label><select id="sRole"><option value="kasir">🧾 Kasir (akun outlet)</option><option value="admin">🛠️ Admin (buka dashboard)</option><option value="super">⭐ Admin Utama (kelola semua, tak bisa hapus)</option><option value="hrd">🗂️ HRD (cuma kelola data karyawan)</option>'+(masterEdit?'<option value="master">👑 Master (akses penuh + hapus data)</option>':'')+'</select>'
+        +'<label>Outlet <span style="color:#C0392B;font-size:.78rem">(wajib untuk Kasir)</span></label><select id="sOut">'+sOutletOpts+'</select>'
+        +'<button class="btn" id="sAdd">＋ Tambah staff</button><div id="sMsg"></div></div>') : '<div class="res warn" style="margin-bottom:10px">👁️ Mode lihat-saja — hanya Admin Utama yang bisa mengelola staff.</div>')
       +'<select id="sFilter" style="margin-bottom:8px"><option value="">— semua peran —</option><option value="master">👑 Master</option><option value="super">⭐ Admin Utama</option><option value="admin">🛠️ Admin</option><option value="hrd">🗂️ HRD</option><option value="kronggahan">🏢 Kasir Kronggahan</option><option value="area1">🗺️ Kasir Area 1</option><option value="area2">🗺️ Kasir Area 2</option><option value="area3">🗺️ Kasir Area 3</option><option value="lain">📌 Kasir Lainnya</option></select>'
       +'<select id="sOutFilter" style="margin-bottom:8px"><option value="">— cek outlet spesifik (deteksi dobel) —</option>'+sOutletOpts.replace('<option value="">— pilih outlet —</option>','')+'</select>'
       +'<div id="sList"><div class="muted">Memuat…</div></div></div>';
     if(canEdit){
+      var sAddT=document.getElementById('sAddToggle'); if(sAddT) sAddT.onclick=function(){
+        var f=document.getElementById('sAddForm'); var opening=f.style.display==='none';
+        f.style.display=opening?'block':'none'; sAddT.textContent=opening?'✕ Tutup':'➕ Tambah';
+      };
       document.getElementById('sFind').onclick=async function(){
         var q=(document.getElementById('sSearch').value||'').trim(); var pick=document.getElementById('sPick');
         if(!q){ pick.innerHTML='<div class="muted">Ketik nama / No. HP dulu.</div>'; return; }
