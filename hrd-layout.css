@@ -964,3 +964,31 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 @media(min-width:1100px){ .hrd-app>.hris-tabs{top:16px} }
 .sgf-atur{top:16px}
 .js-sec{scroll-margin-top:16px}
+
+/* nonaktifkan karyawan (2 Des 2026) */
+.e-status{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid var(--line,#e3e7ee);border-radius:12px;background:#f4f8f5;margin:0 0 14px}
+.e-status .label-caps{display:block;margin-bottom:2px}
+.e-status b{display:block;font-size:15px;color:#1f6b45}
+.e-status small{display:block;font-size:12.5px;line-height:1.5;color:var(--sub,#5b6577);margin-top:2px}
+.e-status.warn{background:#fff6e8;border-color:#f1d6a6}
+.e-status.warn b{color:#8a5a00}
+.e-status.off{background:#f3f4f6}
+.e-status.off b{color:#4b5563}
+.e-status .btn{flex:none}
+.btn.danger-soft{background:#fff;border:1px solid #e8b4ad;color:#b3402f}
+.btn.danger-soft:hover{background:#fdecea;border-color:#d98a80}
+.k-habis{display:flex;align-items:center;gap:5px;margin-top:3px;font-size:12px;color:#8a5a00}
+.k-habis svg{width:13px;height:13px;flex:none}
+.nk label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2,#3a4458);margin:14px 0 6px}
+.nk label:first-child{margin-top:0}
+.nk-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.nk-list span{font-size:12px;padding:3px 9px;border-radius:999px;background:#eef1f6;color:var(--ink-2,#3a4458)}
+.nk-chips{display:flex;flex-wrap:wrap;gap:6px}
+.nk-chips button{font:inherit;font-size:13px;padding:7px 12px;border-radius:999px;border:1px solid var(--line,#d9dee7);background:#fff;color:var(--ink,#1d2433);cursor:pointer}
+.nk-chips button.on{background:#fdecea;border-color:#d98a80;color:#9b2c1e;font-weight:600}
+.nk input[type=date],.nk #nkLain{width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--line,#d9dee7);border-radius:10px;font:inherit;font-size:13.5px;background:#fff}
+.nk #nkLain{margin-top:8px}
+.nk label.nk-cek{display:flex;align-items:center;gap:8px;font-weight:500;margin:0 0 8px}
+.nk-info{display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding:10px 12px;border-radius:10px;background:#f6f7f9;font-size:12.5px;line-height:1.5;color:var(--sub,#5b6577)}
+.nk-info svg{width:15px;height:15px;flex:none;margin-top:2px}
+@media (max-width:640px){ .e-status{flex-wrap:wrap} .e-status .btn{width:100%;justify-content:center} }

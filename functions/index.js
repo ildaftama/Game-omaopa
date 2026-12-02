@@ -261,9 +261,13 @@ exports.aturAktifKaryawan = onCall(async (req) => {
   const uids = (Array.isArray(d.uids) ? d.uids : [d.uid]).map((x) => String(x || '')).filter(Boolean).slice(0, 300);
   if (!uids.length) throw new HttpsError('invalid-argument', 'Pilih karyawan dulu.');
   const now = admin.firestore.FieldValue.serverTimestamp(), ids = {};
+  // owner 2 Des 2026: nonaktif dari web menyimpan alasan + tanggal terakhir kerja (sync sheet tidak menimpa field ini)
+  const alasan = aktif ? '' : String(d.alasan || '').trim().slice(0, 200);
+  const tgl = !aktif && /^\d{4}-\d{2}-\d{2}$/.test(String(d.tanggal || '')) ? String(d.tanggal) : '';
+  const hapus = admin.firestore.FieldValue.delete();
   for (let i = 0; i < uids.length; i += 400) {
     const b = db.batch();
-    uids.slice(i, i + 400).forEach((u) => { ids[u] = aktif; b.set(db.doc('karyawan/' + u), { active: aktif, statusManual: aktif ? 'aktif' : 'nonaktif', statusManualOleh: hrd, statusManualPada: now, updatedAt: now }, { merge: true }); });
+    uids.slice(i, i + 400).forEach((u) => { ids[u] = aktif; b.set(db.doc('karyawan/' + u), { active: aktif, statusManual: aktif ? 'aktif' : 'nonaktif', statusManualOleh: hrd, statusManualPada: now, statusManualAlasan: alasan || hapus, statusManualTanggal: tgl || hapus, updatedAt: now }, { merge: true }); });
     await b.commit();
   }
   await db.doc('settings/karyawanStatusManual').set({ ids, updatedAt: now }, { merge: true });

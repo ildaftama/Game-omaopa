@@ -236,7 +236,7 @@ async function listKaryawan(){
     snap.forEach(d=>{ const x=d.data()||{}; arr.push({ id:d.id, namaLengkap:x.namaLengkap||'', phone:x.phone||'', outlet:x.outlet||'', jabatan:x.jabatan||'', shift:x.shift||'', status:x.status||'', approvalStatus:x.approvalStatus||'pending', active:x.active!==false, fotoProfil:x.fotoProfil||'', nomorPegawai:x.nomorPegawai||'',
       email:x.email||'', divisi:x.divisi||'', subDivisi:x.subDivisi||'', posisi:x.posisi||'', strukturalLevel:x.strukturalLevel||'',
       claimDivisi:x.claimDivisi||'', claimSubDivisi:x.claimSubDivisi||'', claimPosisi:x.claimPosisi||'', claimStrukturalLevel:x.claimStrukturalLevel||'',
-      isDummy:x.isDummy===true, source:x.source||'', importKey:x.importKey||'', absenMode:x.absenMode||'', perluCek:x.perluCek||null, peran:x.peran||'', cakupan:x.cakupan||null, loginId:x.loginId||'', punyaAkun:x.punyaAkun===true, akunDihapus:x.akunDihapus===true, ts:(x.registeredAt&&x.registeredAt.seconds)?x.registeredAt.seconds*1000:0 }); });
+      isDummy:x.isDummy===true, source:x.source||'', importKey:x.importKey||'', absenMode:x.absenMode||'', perluCek:x.perluCek||null, peran:x.peran||'', cakupan:x.cakupan||null, loginId:x.loginId||'', punyaAkun:x.punyaAkun===true, akunDihapus:x.akunDihapus===true, statusManual:x.statusManual||'', statusManualAlasan:x.statusManualAlasan||'', statusManualTanggal:x.statusManualTanggal||'', ts:(x.registeredAt&&x.registeredAt.seconds)?x.registeredAt.seconds*1000:0 }); });
     arr.sort((a,b)=>(a.outlet||'').localeCompare(b.outlet||'')||(a.namaLengkap||'').localeCompare(b.namaLengkap||''));
     return arr;
   }catch(e){ return []; }
@@ -860,7 +860,7 @@ async function putuskanTim(jenis, id, setuju, catatan){ return panggil('putuskan
 async function aturCakupan(uid, divisi, outlet){ return panggil('aturCakupan', { uid, divisi:divisi||[], outlet:outlet||[] }); }
 // chat HRD (lewat fungsi server)
 const pisahkanAkunGM=(loginId,password)=>panggil('pisahkanAkunGM', { loginId, password });
-const aturAktifKaryawan=(uids,aktif)=>panggil('aturAktifKaryawan', { uids:[].concat(uids), aktif:!!aktif });
+const aturAktifKaryawan=(uids,aktif,info)=>panggil('aturAktifKaryawan', { uids:[].concat(uids), aktif:!!aktif, alasan:(info&&info.alasan)||'', tanggal:(info&&info.tanggal)||'' });
 const hapusAkunKaryawan=(uid)=>panggil('hapusAkunKaryawan', { uid });
 const isiDataDiriDariSheet=()=>panggil('isiDataDiriDariSheet', {});
 const jadwalTim=(dari,sampai,absen)=>panggil('jadwalTim', { dari, sampai, absen:!!absen });
