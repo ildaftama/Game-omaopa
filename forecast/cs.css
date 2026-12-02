@@ -255,3 +255,6 @@
  .cs-me-row>span:empty{display:none}
  .cs-me-cat .cs-in{flex:1 1 160px}
 }
+
+.cs-me-fixed{font-size:12.5px;color:#6d7d8d;padding-top:9px}.cs-me-group.top{background:#fbfcfd}
+@media (max-width:760px){.cs-me-row>.cs-me-fixed{grid-area:c;padding-top:6px}}

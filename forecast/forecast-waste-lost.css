@@ -189,3 +189,4 @@
 .wl-cmp-d.good{color:#1c6b49}.wl-cmp-d.bad{color:#b3402a}
 .wl-rt{white-space:nowrap;font-weight:700;color:#4b5b6a}.wl-rt.good{color:#1c6b49}.wl-rt.bad{color:#b3402a}
 @media (max-width:560px){.wl-cmp-t{font-size:12px}.wl-cmp-t th,.wl-cmp-t td{padding:4px 3px}}
+@media (max-width:560px){.wl-cmp-t{table-layout:fixed}.wl-cmp-t thead th small{white-space:normal}.wl-cmp-t tbody th{white-space:normal;width:30%}.wl-cmp-d small{display:block}.wl-cmp-d{white-space:normal}.wl-cmp-v{font-size:12px}}
