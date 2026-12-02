@@ -1552,6 +1552,7 @@
     var bisaServer=vals && vals.length && !(seg.field==='occupation' && seg.value==='Lainnya');
     if(bisaServer){
       var arr=[]; try{ arr=await O.listMembersWhere(seg.field, vals, 2000); }catch(e){}
+      var stf=await getStaffUids(); arr=arr.filter(function(m){ return !stf[m.uid]; });
       renderTable(box, arr, num(arr.length)+(arr.length>=2000?'+':'')+' member · '+label);
       return;
     }
