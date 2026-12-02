@@ -1,4 +1,4 @@
-// Jumlah transaksi per outlet per hari (owner 2026-12-02, bahan /rapat: basket size).
+// Jumlah transaksi per outlet per hari (owner 2026-12-02, bahan /rapat: basket size). Jalan otomatis saat file ini di-push.
 // Sumber: ESB sales-payment-summary (paymentCount = jumlah pembayaran, mendekati jumlah nota;
 // nota dengan dua cara bayar terhitung dua). Disimpan di SATU dokumen privat kecil; hanya tanggal yang
 // belum ada yang ditarik, 3 hari terakhir selalu ditarik ulang.

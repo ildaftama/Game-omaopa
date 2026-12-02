@@ -2,6 +2,10 @@ name: Jumlah transaksi per outlet (manual)
 # Bahan /rapat: jumlah transaksi & basket size. Hanya menimpa satu dokumen privat kecil di Firestore.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - integration/esb-transactions.mjs
 permissions:
   contents: read
 concurrency:
