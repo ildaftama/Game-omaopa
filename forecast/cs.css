@@ -225,3 +225,33 @@
 .cs-sheet-det>summary em{font-style:normal;font-weight:500;color:#7a8896;margin-left:6px;font-size:12px}
 .cs-sheet-det .cs-orders{padding:0 12px 12px}
 .cs-dother{height:44px;padding:0 30px 0 12px;border:1px dashed #c9d4de;border-radius:10px;background-color:#fff;font:inherit;font-size:12.5px;color:#395b70;width:auto;max-width:260px}
+/* Atur menu POS (2026-12-02): harga, nama tampil, kategori, menu & kategori baru. */
+.cs-me-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.cs-me-form .cs-in{flex:1 1 180px}.cs-me-form .cs-in[data-new="price"]{flex:0 0 140px}
+.cs-me-form select,.cs-me-row select,.cs-me-cat select{padding:9px 10px;border:1px solid #cfd8e0;border-radius:9px;font:inherit;font-size:13px;width:auto;max-width:100%;background:#fff;min-height:0}
+.cs-hint{font-size:12px;color:#6d7d8d;margin:6px 0 0}
+.cs-me-cats{display:flex;flex-direction:column;gap:6px}
+.cs-me-cat{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 10px;border:1px solid #e6ebf1;border-radius:10px}
+.cs-me-cat.off{background:#f7f8fa}.cs-me-cat.off .cs-in{color:#8592a0}
+.cs-me-cat .cs-in{flex:0 1 240px}.cs-me-cat small{color:#8592a0;font-size:12px;min-width:60px}
+.cs-me-cat input[type=color]{width:34px;height:34px;padding:2px;border:1px solid #cfd8e0;border-radius:8px;background:#fff;cursor:pointer;min-height:0;flex:none}
+.cs-me-cat.add{border-style:dashed}
+.cs-me-tg{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#33434f;cursor:pointer}.cs-me-tg input{width:16px;height:16px;margin:0;accent-color:#172b4d;min-height:0}
+.cs-me-list{display:flex;flex-direction:column;gap:12px}
+.cs-me-group{border:1px solid #e6ebf1;border-radius:12px;padding:10px 12px}
+.cs-me-group h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:13.5px}.cs-me-group h4 i{width:10px;height:10px;border-radius:50%}.cs-me-group h4 small{color:#8592a0;font-weight:500}.cs-me-group h4 span{margin-left:auto;font-size:12px;color:#8592a0;font-weight:600}
+.cs-me-head,.cs-me-row{display:grid;grid-template-columns:44px minmax(160px,1.6fr) minmax(120px,.9fr) minmax(130px,1fr) minmax(130px,1fr) 52px;gap:8px;align-items:start}
+.cs-me-head{font-size:11px;font-weight:700;color:#8592a0;text-transform:uppercase;letter-spacing:.4px;padding:4px 0;border-bottom:1px solid #eef1f4}
+.cs-me-row{padding:8px 0;border-bottom:1px solid #f3f5f8}.cs-me-row:last-child{border-bottom:0}
+.cs-me-row.off .cs-me-name .cs-in{color:#8592a0;text-decoration:line-through}
+.cs-me-row .cs-in{width:100%;padding:8px 10px;font-size:13px}
+.cs-me-row small{display:block;font-size:11px;color:#8592a0;margin-top:3px;line-height:1.35}.cs-me-row small .cs-link{font-size:11px;padding:0 2px}
+.cs-me-show{display:flex;justify-content:center;padding-top:9px;cursor:pointer}.cs-me-show input{width:18px;height:18px;margin:0;accent-color:#172b4d;min-height:0}
+.cs-me-row>.cs-link{padding-top:9px}
+.cs-me-top{display:grid;grid-template-columns:1fr 110px auto;gap:8px;align-items:center;padding:5px 0;border-top:1px solid #f3f5f8;font-size:13px}.cs-me-top .cs-in{padding:7px 9px;font-size:13px;width:100%}.cs-me-top small{color:#8592a0;font-size:11px}
+@media (max-width:760px){
+ .cs-me-head{display:none}
+ .cs-me-row{grid-template-columns:34px 1fr 1fr;grid-template-areas:"s n n" ". p c" ". f d"}
+ .cs-me-show{grid-area:s;padding-top:9px}.cs-me-name{grid-area:n}.cs-me-price{grid-area:p}.cs-me-row>select[data-mcat]{grid-area:c}.cs-me-row>select[data-mp]{grid-area:f}.cs-me-row>.cs-link{grid-area:d;padding-top:6px;text-align:left}
+ .cs-me-row>span:empty{display:none}
+ .cs-me-cat .cs-in{flex:1 1 160px}
+}
