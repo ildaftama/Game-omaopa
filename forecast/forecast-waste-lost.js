@@ -33,7 +33,7 @@ window.ForecastWasteLost=(()=>{
  const name=id=>window.OUTLET_INTELLIGENCE?.outlets?.[id]?.name||id;
  const limits=()=>({waste:window.ForecastSettings?.get?.().thresholds?.waste||3.5});
  const tone=(v,lim)=>v==null?'':v>lim?'hot':v>=lim*.9?'mid':'ok';
- const span=ds=>ds.length?`${+ds[0].slice(8)}/${+ds[0].slice(5,7)} – ${+ds.at(-1).slice(8)}/${+ds.at(-1).slice(5,7)}`:'belum ada data';
+ const span=ds=>!ds.length?'belum ada data':ds[0]===ds.at(-1)?`${+ds[0].slice(8)}/${+ds[0].slice(5,7)}`:`${+ds[0].slice(8)}/${+ds[0].slice(5,7)} – ${+ds.at(-1).slice(8)}/${+ds.at(-1).slice(5,7)}`;
  const range=(a,b)=>{const x=nf(a),y=nf(b);return x===y?x:`${x}–${y}`;};
  const rpRange=(a,b)=>{const x=rp(a),y=rp(b);return x===y?x:`${x} – ${y}`;};
  const dayType=d=>{const w=new Date(d+'T00:00:00Z').getUTCDay();return w===0||w===6?'we':'wd';};
