@@ -611,7 +611,7 @@ async function markVoucherUsed(code){
 async function getMemberByUid(uid){
   uid=(uid||'').trim(); if(!uid) return null;
   try{ const s=await getDoc(doc(db,'users',uid)); if(!s.exists()) return null; const d=s.data();
-    return { uid:uid, name:d.name||'', phone:d.phone||'', points:(typeof d.points==='number')?d.points:0 }; }
+    return { uid:uid, name:d.name||'', phone:d.phone||'', points:(typeof d.points==='number')?d.points:0, lifetimeSpend:d.lifetimeSpend||0 }; }
   catch(e){ return null; }
 }
 const EARN_PER_POINT = 4000;   // Rp per 1 poin
@@ -628,7 +628,7 @@ async function awardPoints(uid, nominal){
     if(!us.exists()) throw {message:'Member tidak ditemukan.'};
     const d=us.data(); const cur=(typeof d.points==='number')?d.points:0; mname=d.name||'';
     newTotal=cur+pts;
-    tx.set(uref,{ points:newTotal, lastTxnAt:serverTimestamp(), updatedAt:serverTimestamp() },{merge:true});
+    tx.set(uref,{ points:newTotal, lastTxnAt:serverTimestamp(), lifetimeSpend:increment(nominal), updatedAt:serverTimestamp() },{merge:true});
     tx.set(doc(db,'leaderboard',uid), { name:mname, points:newTotal, updatedAt:serverTimestamp() }, {merge:true});
     const tref=doc(collection(db,'transactions'));
     tx.set(tref,{ uid:uid, name:mname, nominal:nominal, points:pts, outlet:outlet, staffUid:(user?user.uid:''), createdAt:serverTimestamp() });
@@ -669,7 +669,7 @@ async function creditMember(uid, delta, info){
       const us=await tx.get(uref); if(!us.exists()) return;
       const d=us.data(); const cur=(typeof d.points==='number')?d.points:0; mname=d.name||'';
       newTotal=Math.max(0, cur+delta);
-      const patch={ points:newTotal, updatedAt:serverTimestamp() };
+      const patch={ points:newTotal, updatedAt:serverTimestamp(), lifetimeSpend:increment(nom) };
       if(kind==='order') patch.lastTxnAt=serverTimestamp(); // hanya transaksi belanja asli yang hitung "aktif"
       tx.set(uref, patch, {merge:true});
       tx.set(doc(db,'leaderboard',uid), { name:mname, points:newTotal, updatedAt:serverTimestamp() },{merge:true});
@@ -918,6 +918,21 @@ async function backfillNameLower(){
   }catch(e){}
   logAudit('backfill_namelower', 'Migrasi nameLower buat pencarian member ('+n+' member terupdate).');
   return { count:n };
+}
+async function backfillLifetimeSpend(){
+  if(!(await isMaster())) throw {message:'Khusus Master.'};
+  let txs=[];
+  try{ const snap=await getDocs(collection(db,'transactions')); snap.forEach(d=>{ const x=d.data(); if(!x.uid) return; txs.push({uid:x.uid, nominal:x.nominal||0}); }); }catch(e){}
+  const sum={}; txs.forEach(t=>{ sum[t.uid]=(sum[t.uid]||0)+t.nominal; });
+  let n=0;
+  for(const uid of Object.keys(sum)){
+    try{ await setDoc(doc(db,'users',uid), { lifetimeSpend:sum[uid] }, {merge:true}); n++; }catch(e){}
+  }
+  logAudit('backfill_lifetimespend', 'Migrasi lifetimeSpend dari riwayat transaksi ('+n+' member terupdate).');
+  return { count:n };
+}
+async function countAllTransactions(){
+  try{ const s=await getCountFromServer(collection(db,'transactions')); return s.data().count; }catch(e){ return 0; }
 }
 async function backfillLastTxnAt(){
   if(!(await isMaster())) throw {message:'Khusus Master.'};
@@ -1474,7 +1489,7 @@ async function listMembers(qstr, n){
   n=n||500; qstr=(qstr||'').trim();
   if(!qstr){
     try{ const snap=await getDocs(query(collection(db,'users'), limit(n))); const arr=[];
-      snap.forEach(d=>{ const x=d.data(); arr.push({uid:d.id,name:x.name||'',phone:x.phone||'',points:(typeof x.points==='number')?x.points:0, gender:x.gender||'', age:x.age||'', dob:x.dob||'', occupation:x.occupation||'', homeOutlet:x.homeOutlet||'', createdAt:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0, earnGame:(typeof x.earn_game==='number')?x.earn_game:0, earnCheckin:(typeof x.earn_checkin==='number')?x.earn_checkin:0}); });
+      snap.forEach(d=>{ const x=d.data(); arr.push({uid:d.id,name:x.name||'',phone:x.phone||'',points:(typeof x.points==='number')?x.points:0, gender:x.gender||'', age:x.age||'', dob:x.dob||'', occupation:x.occupation||'', homeOutlet:x.homeOutlet||'', createdAt:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0, earnGame:(typeof x.earn_game==='number')?x.earn_game:0, earnCheckin:(typeof x.earn_checkin==='number')?x.earn_checkin:0, lifetimeSpend:x.lifetimeSpend||0}); });
       arr.sort((a,b)=>b.points-a.points); return arr;
     }catch(e){ return []; }
   }
@@ -1483,7 +1498,7 @@ async function listMembers(qstr, n){
   function pushDoc(d){
     if(seen[d.id]) return; seen[d.id]=true;
     const x=d.data();
-    arr.push({uid:d.id,name:x.name||'',phone:x.phone||'',points:(typeof x.points==='number')?x.points:0, gender:x.gender||'', age:x.age||'', dob:x.dob||'', occupation:x.occupation||'', homeOutlet:x.homeOutlet||'', createdAt:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0, earnGame:(typeof x.earn_game==='number')?x.earn_game:0, earnCheckin:(typeof x.earn_checkin==='number')?x.earn_checkin:0});
+    arr.push({uid:d.id,name:x.name||'',phone:x.phone||'',points:(typeof x.points==='number')?x.points:0, gender:x.gender||'', age:x.age||'', dob:x.dob||'', occupation:x.occupation||'', homeOutlet:x.homeOutlet||'', createdAt:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0, earnGame:(typeof x.earn_game==='number')?x.earn_game:0, earnCheckin:(typeof x.earn_checkin==='number')?x.earn_checkin:0, lifetimeSpend:x.lifetimeSpend||0});
   }
   try{
     const nameSnap=await getDocs(query(collection(db,'users'), where('nameLower','>=',qLower), where('nameLower','<=',qLower+'\uf8ff'), limit(n)));
@@ -2094,6 +2109,34 @@ async function setSpinConfig(cfg){
   return c;
 }
 
+// Statistik program Spin Wheel buat admin: tiket terbit/terpakai/aktif/hangus,
+// hadiah terbit/diklaim per jenis hadiah, dan performa per outlet yang mengklaim.
+async function spinProgramStats(){
+  const cfg=await getSpinConfig();
+  const now=Date.now();
+  const out={ config:cfg, tickets:{issued:0,used:0,active:0,expired:0}, rewards:{issued:0,claimed:0,expired:0,byPrize:{},byOutlet:{}} };
+  function expMs(x){ if(!x.expiresAt) return null; const m=(x.expiresAt.seconds)?x.expiresAt.seconds*1000:new Date(x.expiresAt).getTime(); return isNaN(m)?null:m; }
+  try{
+    const snap=await getDocs(query(collection(db,'vouchers'), where('jenis','==','spin')));
+    snap.forEach(d=>{ const x=d.data()||{}; out.tickets.issued++;
+      if(x.status==='terpakai'){ out.tickets.used++; return; }
+      const e=expMs(x); if(e && now>e) out.tickets.expired++; else out.tickets.active++;
+    });
+  }catch(e){}
+  try{
+    const snap=await getDocs(query(collection(db,'vouchers'), where('fromSpin','==',true)));
+    snap.forEach(d=>{ const x=d.data()||{}; out.rewards.issued++;
+      const title=x.title||'Hadiah';
+      if(!out.rewards.byPrize[title]) out.rewards.byPrize[title]={issued:0,claimed:0};
+      out.rewards.byPrize[title].issued++;
+      if(x.status==='terpakai'){
+        out.rewards.claimed++; out.rewards.byPrize[title].claimed++;
+        const o=x.usedOutlet||'(tanpa outlet)'; out.rewards.byOutlet[o]=(out.rewards.byOutlet[o]||0)+1;
+      } else { const e=expMs(x); if(e && now>e) out.rewards.expired++; }
+    });
+  }catch(e){}
+  return out;
+}
 // Tiket spin milik member yang masih aktif & belum hangus
 async function listSpinTickets(){
   if(!user) return [];
@@ -2284,7 +2327,7 @@ window.OmaOpa = {
   redeem, listVouchers, listRewardsPublic,
   isStaff, findVoucher, markVoucherUsed,
   getMemberByUid, awardPoints, getStaffOutlet,
-  getStaffInfo, listTransactions, listUsedVouchers, repeatRateByOutlet, avgTransactionStats, memberOutletSummary, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
+  getStaffInfo, listTransactions, listUsedVouchers, repeatRateByOutlet, avgTransactionStats, memberOutletSummary, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
   isAdmin, isSuper, isMaster, isHRD, getMemberByPhone, listMembers, listMembersPage, getMemberScore,
   adminAdjustPoints, adminSetPoints, adminSetScore, adminResetPoints, adminClearTransactions, deleteTransaction,
   listOutlets, listPublicOutlets, addOutlet, updateOutlet, deleteOutlet, seedOutlets, parseMapsLatLng, buildMapsLink,
@@ -2293,7 +2336,7 @@ window.OmaOpa = {
   listStaff, addStaff, updateStaff, removeStaff,
   listRewardsAdmin, saveReward, setRewardActive, resetRewardClaimed, deleteReward,
   adminSetVoucherStatus, adminClearUsedVouchers, deleteVoucherRec, listVouchersByUid,
-  getAnnouncement, setAnnouncement, getMessages, setMessages, getPromo, setPromo, getSpinConfig, setSpinConfig, spinOdds, listSpinTickets, spinSekarang, pastikanTiketSpin, saveBanner, listBanners, saveBannerItem, deleteBannerItem, listBannersPublic, logOrder, listOrders,
+  getAnnouncement, setAnnouncement, getMessages, setMessages, getPromo, setPromo, getSpinConfig, setSpinConfig, spinOdds, spinProgramStats, listSpinTickets, spinSekarang, pastikanTiketSpin, saveBanner, listBanners, saveBannerItem, deleteBannerItem, listBannersPublic, logOrder, listOrders,
   setOrderStatus, updateOrder, deleteOrder, adminClearOrders, itemLabel, adminResetPin, deleteMyAccount, adminDeleteMember,
   tierOf, TIERS, getMyTier,
   signOut: doSignOut,
