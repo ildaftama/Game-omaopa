@@ -389,9 +389,9 @@ async function save(){
 const EDIT_SEL='[data-add],[data-box],[data-checkout],[data-save],[data-oedit],[data-odel],[data-simport],[data-simport-all],[data-seen],[data-cadd],[data-cdel]';
 document.addEventListener('click',async e=>{
  if(!canEdit()&&e.target.closest(EDIT_SEL)){e.stopImmediatePropagation();alert('Hanya Admin CS yang bisa mengisi atau mengubah pesanan.');return;}
- const cd=e.target.closest('[data-cek-date]');if(cd){S.cekDate=S.cekDate===cd.dataset.cekDate?'':cd.dataset.cekDate;paintView();return;}
- const cf=e.target.closest('[data-cek-f]');if(cf){S.cekF=cf.dataset.cekF;paintView();return;}
- const cs=e.target.closest('[data-cek-sheet] > summary');if(cs){S.cekSheetOpen=!cs.parentElement.open;}
+ const ckd=e.target.closest('[data-cek-date]');if(ckd){S.cekDate=S.cekDate===ckd.dataset.cekDate?'':ckd.dataset.cekDate;paintView();return;}
+ const ckf=e.target.closest('[data-cek-f]');if(ckf){S.cekF=ckf.dataset.cekF;paintView();return;}
+ const cks=e.target.closest('[data-cek-sheet] > summary');if(cks){S.cekSheetOpen=!cks.parentElement.open;}
  const v=e.target.closest('[data-view]');if(v&&!canEdit()&&['kasir','produk'].includes(v.dataset.view))return;if(v){S.view=v.dataset.view;paintTabs();paintView();window.scrollTo({top:0});return;}
  const c=e.target.closest('[data-cat]');if(c){S.cat=c.dataset.cat;S.q='';paintView();return;}
  const a=e.target.closest('[data-add]');if(a){const m=menu().find(x=>x.id===a.dataset.add);if(!m)return;S.msg='';if(m.top)openTop(m);else{addLine(m);paintCart();paintGrid();}return;}
