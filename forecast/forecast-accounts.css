@@ -130,3 +130,5 @@
 .fpf-open th,.fpf-open td{background:#f3f8fa}
 .fpf-sub th,.fpf-sub td{background:#fafcfd;font-size:12.5px}
 .fpf-sub th{padding-left:30px!important;font-weight:500}
+
+.fpf-ctl-l{display:flex;flex-wrap:wrap;gap:8px}
