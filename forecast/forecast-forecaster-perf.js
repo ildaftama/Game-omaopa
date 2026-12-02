@@ -239,5 +239,13 @@ window.ForecastForecasterPerf=(()=>{
   const f=finals.get(r.key+'|'+r.revision);if(f===undefined){fetchFinals([r]);return r;}
   return f.p?.regular?{...r,baseline:f.p}:r;
  }
- return {render,excl,savePerfExclude,finalRecord};
+ // Ringkasan untuk /rapat (owner 2026-12-02): akurasi omzet tim vs sistem, 30 hari terakhir, versi final.
+ function summary(days=30){
+  const keep=[period,rng,mu];period=days;rng=null;mu='rp';
+  try{const c=collect();if(!c)return null;const T=c.team,o=omS(T);
+   return {from:c.from,to:c.to,pending:c.pending,acc:acc(T),sys:sysAcc(T),bias:bias(T),sysBias:o.AS>0?(o.S-o.AS)/o.AS*100:null,days:o.n,
+    people:c.rows.filter(r=>omS(r.sum).A>0).map(r=>({name:personName(r.uid),acc:acc(r.sum),bias:bias(r.sum),days:omS(r.sum).n}))};}
+  finally{[period,rng,mu]=keep;}
+ }
+ return {render,excl,savePerfExclude,finalRecord,summary};
 })();
