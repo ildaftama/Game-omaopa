@@ -132,3 +132,13 @@
 .fpf-sub th{padding-left:30px!important;font-weight:500}
 
 .fpf-ctl-l{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Performa forecaster: rentang bulan / custom (2026-12-02). */
+.fpf-range{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.fpf-msel{height:40px;padding:0 10px;border:1px solid #e0e7ed;border-radius:9px;background:#fff;color:#33434f;font:600 13px inherit;font-family:inherit;cursor:pointer}
+.fpf-msel.on{border-color:#172b42;box-shadow:0 0 0 2px rgba(23,43,66,.12)}
+.fpf-cust{display:inline-flex;align-items:center;gap:4px;height:40px;padding:0 6px;border:1px solid #e0e7ed;border-radius:9px;background:#fff}
+.fpf-cust.on{border-color:#172b42;box-shadow:0 0 0 2px rgba(23,43,66,.12)}
+.fpf-cust input{height:30px;padding:0 4px;border:0;background:transparent;font:500 13px inherit;font-family:inherit;color:#33434f;width:130px}
+.fpf-cust span{color:#8592a0}
+@media (max-width:720px){.fpf-range{justify-content:flex-start}.fpf-cust input{width:118px}}
