@@ -603,6 +603,9 @@ window.ForecastDashboard=(()=>{
  for(const ev of ['pcs-data-loaded','forecast-operations-changed','forecast-plans-changed','forecast-sources-loaded','forecast-settings-changed','forecast-intraday','forecast-data-refreshed','forecast-lost-daily'])window.addEventListener(ev,()=>{dashVer++;memo.clear();});
  const cached=(name,key,f)=>{const k=[name,key,dashVer,settingsSig,new Date().toISOString().slice(0,13)].join('|');if(memo.has(k))return memo.get(k);const v=f();if(memo.size>60)memo.clear();memo.set(k,v);return v;};
  function revenueTrend(outletId){return cached('rev',outletId,()=>revenueTrendRaw(outletId));}
+ // Owner 2026-12-02: rencana tim dinilai/ditampilkan dari VERSI FINAL (simpanan terakhir sebelum 00.00 hari H),
+ // sama dengan tab Performa forecaster.
+ const finalRec=r=>window.ForecastForecasterPerf?.finalRecord?.(r)||r;
  function revenueTrendRaw(outletId){
   const panels=window.PcsPanels.data(),planner=window.ForecastPlanner,cloud=window.ForecastPlanCloud,math=window.PcsMath;
   if(!panels.sales||!panels.orders)return null;
@@ -758,9 +761,9 @@ window.ForecastDashboard=(()=>{
    // depan sampai akhir bulan berikutnya untuk grafik rencana tim.
    cloud.watch?.(planner.shift(today(),-56),planner.shift(today(),62));
    const byPlanDate=new Map();
-   for(const r of cloud.records||[]){
-    if(r.outlet==='pabrik'||(isArea?!list.includes(r.outlet):outletId!=='__all__'&&r.outlet!==outletId))continue;
-    const prices=r.baseline.prices;let sum=0;
+   for(const r0 of cloud.records||[]){
+    if(r0.outlet==='pabrik'||(isArea?!list.includes(r0.outlet):outletId!=='__all__'&&r0.outlet!==outletId))continue;
+    const r=finalRec(r0),prices=r.baseline.prices;let sum=0;
     for(let p=0;p<12;p++)if(r.baseline.active[p]&&Number.isFinite(prices[p]?.value))sum+=(r.baseline.regular[p]+r.baseline.orders[p])*prices[p].value;
     byPlanDate.set(r.date,(byPlanDate.get(r.date)||0)+sum);
    }
@@ -887,7 +890,7 @@ window.ForecastDashboard=(()=>{
    if(r.date<from||r.date>t)continue;
    if(outletId!=='__all__'&&r.outlet!==outletId)continue;
    const fc=fulfillmentFor(r.key);if(fc.loading||!fc.data)continue;
-   const c=window.ForecastPlanner.compare(r,panels.sales,panels.orders,fc.data.shipped);
+   const c=window.ForecastPlanner.compare(finalRec(r),panels.sales,panels.orders,fc.data.shipped);
    if(!c.hasShipped||!c.complete)continue;
    const o=perOutlet.get(r.outlet)||{shipped:0,waste:0};
    o.shipped+=c.shippedTotal||0;o.waste+=c.wasteTotal||0;
@@ -1123,7 +1126,7 @@ window.ForecastDashboard=(()=>{
   const cloud=window.ForecastPlanCloud,planner=window.ForecastPlanner,panels=window.PcsPanels.data();
   if(!cloud||!['ready','readonly'].includes(cloud.state)||!panels.sales||!panels.orders)return null;
   const from=planner.shift(today(),-56);
-  const valid=(cloud.records||[]).filter(r=>r.outlet===id&&r.date>=from&&r.date<=today()).map(r=>planner.compare(r,panels.sales,panels.orders)).filter(c=>c.eligible&&c.complete);
+  const valid=(cloud.records||[]).filter(r=>r.outlet===id&&r.date>=from&&r.date<=today()).map(r=>planner.compare(finalRec(r),panels.sales,panels.orders)).filter(c=>c.eligible&&c.complete);
   const actual=valid.reduce((s,c)=>s+c.actual,0);
   return {wape:valid.length&&actual?valid.reduce((s,c)=>s+c.absolute,0)/actual*100:null,n:valid.length};
  }
@@ -1273,7 +1276,7 @@ window.ForecastDashboard=(()=>{
   const list=outletIds(outletId,panels.sales),yesterday=planner.shift(today(),-1);
   let sold=0,retail=0,orders=0;for(const p of [0,1,2,3]){const r=math.estimatedPartition(panels.sales,panels.orders,list,p,[yesterday])[0];sold+=r.total.value||0;retail+=r.retail.value||0;orders+=r.orders.value||0;}
   const from=planner.shift(today(),-56);
-  const comparisons=(cloud?.records||[]).filter(r=>(outletId==='__all__'||r.outlet===outletId)&&r.date>=from&&r.date<=today()).map(r=>planner.compare(r,panels.sales,panels.orders));
+  const comparisons=(cloud?.records||[]).filter(r=>(outletId==='__all__'||r.outlet===outletId)&&r.date>=from&&r.date<=today()).map(r=>planner.compare(finalRec(r),panels.sales,panels.orders));
   const valid=comparisons.filter(c=>c.eligible&&c.complete),actual=valid.reduce((s,c)=>s+c.actual,0),wapeA=valid.length&&actual?valid.reduce((s,c)=>s+c.absolute,0)/actual*100:null;
   const validShipped=valid.filter(c=>c.hasShipped),actualShipped=validShipped.reduce((s,c)=>s+c.actual,0),wapeB=validShipped.length&&actualShipped?validShipped.reduce((s,c)=>s+c.absoluteShipped,0)/actualShipped*100:null;
   const html=`<div class="fp-metrics">
@@ -1360,10 +1363,10 @@ window.ForecastDashboard=(()=>{
    for(const r of cloud.records||[]){
     if(!r.date.startsWith(trend.ym)||r.date>trend.lastActual||(outletId!=='__all__'&&r.outlet!==outletId))continue;
     const fc=fulfillmentFor(r.key),shipped=!fc.loading&&fc.data?fc.data.shipped:null;
-    const c=planner.compare(r,panels.sales,panels.orders,shipped);
+    const c=planner.compare(finalRec(r),panels.sales,panels.orders,shipped);
     if(c.est){est.w+=c.estWasteValue;est.sv+=c.soldValue;est.pcs+=c.estWastePcs;est.n++;c.est.forEach((e,p)=>{const k=r.date+'|'+p,q=est.pool.get(k)||{out:0,sold:0,h:0};q.out+=e.out;q.sold+=e.sold;q.h=e.h;est.pool.set(k,q);});}
     if(!c.eligible||!c.complete)continue;
-    const price=p=>Number(r.baseline.prices?.[p]?.value)||0;
+    const price=p=>Number(finalRec(r).baseline.prices?.[p]?.value)||0;
     let pf=0,pa=0,pe=0,sf=0,se=0;
     for(const row of c.rows){const v=price(row.p);pf+=row.planned*v;pa+=row.actual*v;pe+=Math.abs(row.planned-row.actual)*v;if(c.hasShipped){sf+=row.shipped*v;se+=Math.abs(row.shipped-row.actual)*v;}}
     if(!(pa>0))continue;
@@ -1371,7 +1374,7 @@ window.ForecastDashboard=(()=>{
     if(c.hasShipped){ship.F+=sf;ship.A+=pa;ship.E+=se;ship.n++;}
    }
    const add=(o,label,verb,empty)=>rows.push(o.n&&o.A>0?{label,sub:`${o.n} rencana`,acc:Math.max(0,100-o.E/o.A*100),bias:(o.F-o.A)/o.A*100,F:o.F,A:o.A,verb}:{label,empty});
-   add(plan,'Rencana forecaster (awal)','rencana','Belum ada rencana bulan ini');
+   add(plan,'Rencana forecaster (final)','rencana','Belum ada rencana bulan ini');
    add(ship,'Pengiriman real','kiriman','Jumlah kiriman real belum dicatat');
   }
   const month=months[Number(trend.ym.slice(5,7))-1];
