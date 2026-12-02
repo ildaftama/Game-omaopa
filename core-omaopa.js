@@ -1027,6 +1027,9 @@ async function voucherStats(){
   const now=Date.now();
   const ms=t=>t&&t.seconds?t.seconds*1000:(t?(new Date(t).getTime()||0):0);
   const bulan=m=>m?new Date(m+7*3600000).toISOString().slice(0,7):'';
+  // nama outlet di data klaim pendek ("Godean"), sebagian dokumen outlet berawalan "Oma Opa Cakery"
+  const nama={};
+  const outletKey=n=>{ const s=String(n||'').replace(/^oma\s*opa\s*cakery\s*/i,'').trim(); if(!s) return ''; const k=s.toLowerCase(); if(!nama[k]) nama[k]=s; return k; };
   const jenis={}, perBulan={}, perOutlet={};
   const tot={ terbit:0, klaim:0, aktif:0, hangus:0 };
   snap.forEach(d=>{
@@ -1042,14 +1045,17 @@ async function voucherStats(){
     if(x.status==='terpakai'){
       g.klaim++; tot.klaim++;
       const bk=bulan(ms(x.usedAt)||dibuat); if(bk){ (perBulan[bk]=perBulan[bk]||{terbit:0,klaim:0}).klaim++; }
-      const o=String(x.usedOutlet||'').trim()||(x.usedVia==='order'?'Pesanan web':'(tanpa outlet)');
+      const ok=outletKey(x.usedOutlet);
+      const o=ok?nama[ok]:(x.usedVia==='order'?'Pesanan web':'(tanpa outlet)');
       perOutlet[o]=(perOutlet[o]||0)+1;
     } else {
       const e=ms(x.expiresAt);
       if(e && e<now){ g.hangus++; tot.hangus++; } else { g.aktif++; tot.aktif++; }
     }
   });
-  const outletAktif=(outs||[]).filter(o=>o.active!==false && !o.internalOnly).map(o=>o.name);
+  const aktifKey={};
+  (outs||[]).forEach(o=>{ if(o.active===false || o.internalOnly) return; const k=outletKey(o.name); if(k) aktifKey[k]=1; });
+  const outletAktif=Object.keys(aktifKey).map(k=>nama[k]);
   return { total:tot, jenis:Object.values(jenis), perBulan:perBulan, perOutlet:perOutlet, outletAktif:outletAktif };
 }
 // ---- leaderboard / skor / riwayat (cermin publik: hanya nama + angka) ----
