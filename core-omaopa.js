@@ -473,6 +473,8 @@ function renderForm(){
           consent:f.querySelector('#rConsent').checked, ref:f.querySelector('#rRef').value
         });
         closeLogin();
+        // langsung minta tiket spin member baru; halaman yang punya roda spin memunculkannya
+        pastikanTiketSpin().then(t=>{ try{ window.dispatchEvent(new CustomEvent('omaopa:spinticket',{detail:t||null})); }catch(e){} });
       }catch(e){ setErr(errMsg(e)); b.disabled=false; b.textContent='Daftar'; }
     };
   }
@@ -2157,15 +2159,26 @@ async function listSpinTickets(){
 // Minta tiket spin otomatis (buat member baru). Server yang memutuskan:
 // cuma dikasih kalau spin aktif, saklar "tiket otomatis" nyala, dan akun ini
 // belum pernah dapat tiket sama sekali. Aman dipanggil berkali-kali.
-async function pastikanTiketSpin(){
-  if(!user) return null;
-  let idToken='';
-  try{ idToken=await user.getIdToken(); }catch(e){ return null; }
-  try{
-    const res=await fetch(SHEET_URL, { method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ type:'spinticket', idToken:idToken }) });
-    const j=await res.json();
-    return j || null;    // kembalikan apa adanya (ok:true = dapat tiket baru, ok:false = server menolak resmi); null cuma kalau memang gagal kontak server
-  }catch(e){ return null; }
+// Panggilan yang bersamaan dipakai bareng (server cek-lalu-tulis tanpa transaksi, jadi dua
+// permintaan sekaligus bisa bikin tiket dobel). Jawaban pasti di-cache; gangguan sementara boleh dicoba lagi.
+let _tiketReq=null;
+function tiketJawabanPasti(t){ return !!(t && (t.ok || t.sudah || t.baru===false)); }
+function pastikanTiketSpin(){
+  if(!user) return Promise.resolve(null);
+  if(_tiketReq && _tiketReq.uid===user.uid) return _tiketReq.p;
+  const u=user;
+  const p=(async()=>{
+    let idToken='';
+    try{ idToken=await u.getIdToken(); }catch(e){ return null; }
+    try{
+      const res=await fetch(SHEET_URL, { method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ type:'spinticket', idToken:idToken }) });
+      const j=await res.json();
+      return j || null;    // ok:true = dapat tiket baru, ok:false = server menolak; null = gagal kontak server
+    }catch(e){ return null; }
+  })();
+  _tiketReq={ uid:u.uid, p:p };
+  p.then(t=>{ if(!tiketJawabanPasti(t) && _tiketReq && _tiketReq.p===p) _tiketReq=null; });
+  return p;
 }
 // Undiannya dijalankan DI SERVER (Apps Script). Hasil tidak bisa disetir dari HP member.
 // Server yang: cek tiket -> undi -> tandai tiket terpakai + bikin voucher hadiah (satu commit).

@@ -528,7 +528,7 @@
 
 <script src="menu-data.js?v=69"></script>
 <script src="outlets-data.js?v=69"></script>
-<script type="module" src="core-omaopa.js?v=182"></script>
+<script type="module" src="core-omaopa.js?v=186"></script>
 <script>
   try{ var _ci=document.getElementById('coin'); if(_ci) _ci.textContent = parseInt(localStorage.getItem('omaopa_points')||'0',10)||0; }catch(e){}
   function soon(){ alert('Fitur ini hadir sebentar lagi. Sekarang kumpulkan poin dulu lewat game ya!'); }
@@ -1182,13 +1182,22 @@
     else { if(d) d.textContent='Butuh tiket spin buat ikut muter rodanya.'; if(b) b.textContent='Lihat'; }
   }
 
+  // Cek tiket dijalankan sekali per akun, tapi baru setelah profil tersimpan (nama ada):
+  // pendaftar baru login di tengah kunjungan, jadi pengecekan saat halaman dibuka saja tidak cukup.
+  var cekUid=null, PROF=null;
+  function bukaSekali(n){
+    n=n||0; if(sudahAutoBuka) return;
+    if((document.querySelector('.oo-bk.show')||el('ooBonusPop')||el('ooOutletAsk')||el('ooDobAsk')) && n<20){ setTimeout(function(){ bukaSekali(n+1); },800); return; }
+    sudahAutoBuka=true; buka();
+  }
   function mulai(){
     if(!(O()&&O().getSpinConfig)) return;
+    var u=O().getUser&&O().getUser();
+    var siap=!!(u&&PROF&&PROF.name);
+    if(siap){ if(cekUid===u.uid) return; cekUid=u.uid; }
     O().getSpinConfig(true).then(function(c){
       CFG=c; perbaruiKartu();
-      if(!c||!c.active) return;
-      var u=O().getUser&&O().getUser();
-      if(!u) return;
+      if(!c||!c.active||!siap) return;
       return segarkan().then(function(){
         if(TIKET.length){ autoBuka(); return; }   // sudah punya tiket aktif, gak perlu minta lagi
         var kunci='omaopa_spin_minta2_'+(u.uid||'x');   // nama key baru: reset flag lama yang sempat salah ketanda gara-gara bug
@@ -1196,13 +1205,13 @@
         try{ sudahMinta=localStorage.getItem(kunci)==='1'; }catch(e){}
         if(sudahMinta){ autoBuka(); return; }
         return O().pastikanTiketSpin().then(function(t){
-          // baru ditandai "sudah minta" kalau SERVER benar-benar merespons (granted atau ditolak resmi);
-          // kalau gagal kontak server (t null), jangan ditandai biar dicoba lagi di kunjungan berikutnya
-          if(t){ try{ localStorage.setItem(kunci,'1'); }catch(e){} }
-          return segarkan().then(function(){ if(t&&t.ok){ buka(); sudahAutoBuka=true; } else autoBuka(); });
+          // ditandai "sudah minta" cuma kalau jawaban server pasti (dapat tiket / sudah pernah / bukan member baru);
+          // gangguan sementara (gagal kontak, gagal tulis) tidak ditandai biar dicoba lagi
+          if(t&&(t.ok||t.sudah||t.baru===false)){ try{ localStorage.setItem(kunci,'1'); }catch(e){} }
+          return segarkan().then(function(){ if(t&&t.ok) bukaSekali(); else autoBuka(); });
         }).catch(function(){ autoBuka(); });
       });
-    }).catch(function(){});
+    }).catch(function(){ cekUid=null; });
   }
   function autoBuka(){
     if(sudahAutoBuka||!TIKET.length) return;
@@ -1220,7 +1229,17 @@
   var go=el('spinGo'); if(go) go.onclick=putar;
   var hub=el('spinHub'); if(hub) hub.onclick=putar;
   window.addEventListener('omaopa:ready', mulai);
-  window.addEventListener('omaopa:change', function(){ if(CFG&&CFG.active) segarkan(); });
+  window.addEventListener('omaopa:change', function(e){
+    var d=e&&e.detail; PROF=(d&&d.profile)||null;
+    if(CFG&&CFG.active) segarkan();
+    var u=d&&d.user; if(u&&PROF&&PROF.name&&cekUid!==u.uid) mulai();
+  });
+  // dikirim core-omaopa.js tepat setelah daftar sukses
+  window.addEventListener('omaopa:spinticket', function(e){
+    var t=e&&e.detail; if(!(t&&t.ok)) return;
+    var u=O().getUser&&O().getUser(); if(u){ try{ localStorage.setItem('omaopa_spin_minta2_'+u.uid,'1'); }catch(_e){} }
+    O().getSpinConfig().then(function(c){ CFG=c; perbaruiKartu(); return segarkan(); }).then(function(){ bukaSekali(0); }).catch(function(){});
+  });
   if(document.fonts&&document.fonts.load){ document.fonts.load('500 32px Fredoka').then(function(){ if(!sedang) gambarRoda(hasilTerakhir!=null?hasilTerakhir:undefined); },function(){}); }
   setTimeout(mulai, 1800);
 })();
