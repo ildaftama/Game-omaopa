@@ -254,7 +254,7 @@ html.rp-open,html.rp-open body{overflow:hidden}
 .rp-tools{display:flex;align-items:center;gap:10px}.rp-count{font-size:13px;opacity:.8;font-variant-numeric:tabular-nums}
 .rp-tools button{height:32px;padding:0 12px;border:1px solid rgba(255,255,255,.3);border-radius:8px;background:transparent;color:#fff;font:600 13px inherit;font-family:inherit;cursor:pointer}
 .rp-tools button:hover{background:rgba(255,255,255,.12)}
-.rp-stage{flex:1;overflow:auto;padding:20px 34px 10px}
+.rp-stage{flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;padding:20px 34px 10px}.rp>*{min-width:0;max-width:100vw}.rp-slide,.rp-grid2>*,.rp-side{min-width:0}.rp-card{min-width:0;max-width:100%;overflow-x:auto}.rp-slide h1{overflow-wrap:anywhere}
 .rp-slide{display:none;max-width:1280px;margin:0 auto;animation:rpIn .25s ease}.rp-slide.on{display:block}
 @keyframes rpIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .rp-kick{font-size:12px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:${TEAL};margin-bottom:6px}
