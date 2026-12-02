@@ -1931,7 +1931,7 @@
   var RG_BLN_L=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
   var RG_HARI=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
   var RG_AREA={kronggahan:'Kronggahan (Jogja)', area1:'Area 1 · Jogja·Klaten·Magelang', area2:'Area 2 · Solo Raya', area3:'Area 3 · Semarang', '':'Belum pilih / lainnya'};
-  var RG_NONE='Belum pilih outlet';
+  var RG_NONE='Belum pilih / lainnya'; // tanpa outlet terdekat, atau nama outlet di luar daftar (mis. hasil terjemah otomatis browser)
   var _rgState={ mem:{mode:'semua'}, an:{mode:'bulan'} }, _rgCache={}, _rgNames=null, _rgTok=0;
   function rgYmd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
   function rgYm(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
@@ -1980,7 +1980,7 @@
     if(c && (Date.now()-c.t<60000 || (P.mode!=='semua' && !P.partial))) return c.p;
     var p = P.mode==='semua'
       ? rgOutletNames().then(function(ns){ return O.memberSignups(null,null,ns); })
-      : (P.future ? Promise.resolve({mode:'range',rows:[]}) : O.memberSignups(P.prevFrom.getTime(), P.effTo.getTime()));
+      : (P.future ? Promise.resolve({mode:'range',rows:[]}) : Promise.all([ O.memberSignups(P.prevFrom.getTime(), P.effTo.getTime()), rgOutletNames() ]).then(function(a){ return a[0]; }));
     p=p.catch(function(e){ delete _rgCache[key]; throw e; });
     _rgCache[key]={ t:Date.now(), p:p }; return p;
   }
@@ -1996,7 +1996,8 @@
     } else {
       var f=P.from.getTime();
       D.prevTotal=0;
-      res.rows.forEach(function(r){ var o=r.o||RG_NONE;
+      var known={}; (_rgNames||[]).forEach(function(n){ known[n]=1; });
+      res.rows.forEach(function(r){ var o=known[r.o]?r.o:RG_NONE;
         if(r.t>=f){ D.rows.push(r); D.total++; D.by[o]=(D.by[o]||0)+1; }
         else if(r.t>=P.prevFrom.getTime() && r.t<P.prevTo.getTime()){ D.prevTotal++; D.prevBy[o]=(D.prevBy[o]||0)+1; } });
       D.series=rgSeries(D.rows, P);
@@ -2209,7 +2210,7 @@
       all.setAttribute('data-open',open?'1':'0'); all.textContent=open?'Ringkas ▴':('Tampilkan semua '+D.list.length+' baris ▾'); };
     body.querySelectorAll('.rg-row.go').forEach(function(r){
       function tg(){ var dr=r.nextElementSibling; if(!dr||!dr.classList.contains('rg-drill')) return; var open=dr.style.display==='none';
-        if(open){ var o=r.getAttribute('data-o'), rows=D.rows.filter(function(x){ return (x.o||RG_NONE)===o; }), S=rgSeries(rows, D.P), x=D.by[o]||0;
+        if(open){ var o=r.getAttribute('data-o'), rows=D.rows.filter(function(x){ return x.o===o; }), S=rgSeries(rows, D.P), x=D.by[o]||0;
           var g=outletGroup(o), gt=0; D.list.forEach(function(y){ if(y.name!==RG_NONE && outletGroup(y.name)===g) gt+=y.n; });
           dr.innerHTML='<div class="sub">'+esc(rgShort(o))+': <b>'+num(x)+'</b> member · '+rgPct(x,D.total)+' dari semua outlet'+(g?' · '+rgPct(x,gt)+' dari '+esc(RG_AREA[g]):'')+'</div>'
             +(D.P.gran==='jam' ? rgColChart(S.ttl+' — '+rgShort(o), S.vals, S.labels) : lineChart(S.ttl+' — '+rgShort(o), S.vals, S.labels, S.unit)); }
