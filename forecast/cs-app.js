@@ -390,7 +390,7 @@ function setMap(field,key,val){const m={...(cfg()[field]||{})};if(val===undefine
 // ---------- Jendela topping & checkout ----------
 function openTop(m,lineIdx=null){
  const it=lineIdx!=null?S.order.items[lineIdx]:null,cur=it?topsOf(it.top)[0]:null;let mode='none';const g0=toppingsFor(m)||{};if(cur)for(const k of ['full','half','one','lain'])if(g0[k]?.some(x=>x.name===cur.name))mode=k;
- S.topSheet={m,lineIdx,mode,top:cur?.name||'',q:it?.q||1,note:it?.note||''};paintModal();
+ S.topSheet={m,lineIdx,mode,top:cur?(mode==='full'?topsOf(it.top).map(x=>x.name).join(TSEP):cur.name):'',q:it?.q||1,note:it?.note||''};paintModal();
 }
 function paintModal(){
  const el=$('cs-modal');if(!el)return;
