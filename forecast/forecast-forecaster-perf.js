@@ -232,5 +232,12 @@ window.ForecastForecasterPerf=(()=>{
  // Penyusun dimuat di belakang layar sesudah halaman siap (hanya peran yang bisa membuka tab ini).
  let pre=0;const prefetch=()=>{if(pre>12||!window.ForecastRolePolicy?.auditView?.(window.ForecastAuth?.role))return;pre++;let c=null;try{c=collect();}catch{}if(!c)setTimeout(prefetch,5000);};
  setTimeout(prefetch,6000);
- return {render,excl,savePerfExclude};
+ // Dipakai Dashboard juga (owner 2026-12-02 "biar sama"): rekaman dengan baseline = versi final.
+ function finalRecord(r){
+  if(!r||r.revision===1)return r;const sAt=msOf0(r.savedAt);
+  if(Number.isFinite(sAt)&&sAt<cutOf(r.date))return r.plan?.regular?{...r,baseline:r.plan}:r;
+  const f=finals.get(r.key+'|'+r.revision);if(f===undefined){fetchFinals([r]);return r;}
+  return f.p?.regular?{...r,baseline:f.p}:r;
+ }
+ return {render,excl,savePerfExclude,finalRecord};
 })();
