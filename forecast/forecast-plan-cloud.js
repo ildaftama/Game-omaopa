@@ -28,7 +28,7 @@ window.ForecastPlanCloud={state:'loading',message:'Menyambungkan akun staf…',r
   function subscribe(){
    // Records lama TIDAK dikosongkan saat rentang melebar -- dulu dikosongkan, jadi render di
    // antara langganan ulang & snapshot baru menampilkan tabel kosong sesaat (layar berkedip).
-   stop?.();stop=null;stopLog?.();stopLog=null;if(cloud.state!=='ready'||!range)return;
+   stop?.();stop=null;stopLog?.();stopLog=null;if(!['ready','readonly'].includes(cloud.state)||!range)return;
    stopLog=dbSDK.onSnapshot(dbSDK.query(dbSDK.collection(db,'forecastPlanLog'),dbSDK.where('date','>=',range[0]),dbSDK.where('date','<=',range[1]),dbSDK.orderBy('date')),s=>{cloud.log=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(b.at?.toMillis?.()||0)-(a.at?.toMillis?.()||0));emit();},()=>{cloud.log=[];});
    const q=dbSDK.query(dbSDK.collection(db,'forecastPlans'),dbSDK.where('date','>=',range[0]),dbSDK.where('date','<=',range[1]),dbSDK.orderBy('date'));
    stop=dbSDK.onSnapshot(q,s=>{cloud.allRecords=s.docs.map(d=>({...d.data(),key:d.id})).filter(r=>r.schemaVersion===1&&window.ForecastPlanner.validPlan(r.plan)&&window.ForecastPlanner.validPlan(r.baseline));refilter();cloud.message='Penyimpanan tim tersambung.';cloud.readError=false;emit();},()=>{cloud.readError=true;cloud.message='Izin membaca rencana tim belum tersedia. Draft tetap aman di perangkat ini.';emit();});
