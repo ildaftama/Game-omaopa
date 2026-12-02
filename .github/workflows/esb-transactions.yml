@@ -1,0 +1,26 @@
+name: Jumlah transaksi per outlet (manual)
+# Bahan /rapat: jumlah transaksi & basket size. Hanya menimpa satu dokumen privat kecil di Firestore.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: forecast-transactions
+  cancel-in-progress: false
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tarik jumlah transaksi harian
+        env:
+          ESB_USERNAME: ${{ secrets.ESB_USERNAME }}
+          ESB_PASSWORD: ${{ secrets.ESB_PASSWORD }}
+          FIREBASE_SYNC_EMAIL: ${{ secrets.FIREBASE_SYNC_EMAIL }}
+          FIREBASE_SYNC_PASSWORD: ${{ secrets.FIREBASE_SYNC_PASSWORD }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+        run: node integration/esb-transactions.mjs
