@@ -119,7 +119,7 @@ window.ForecastStock=(()=>{
     const Sorg=S-bulk;
     const cAt=Math.max(0,(hAt!=null?cum(p,hAt):cum(p,now))-gapSh),a=PRIOR_W*D0,Dd=(Math.min(Sorg,Math.max(sell-bulk,0))+a)/(cAt+a/D0),gapLost=Dd*gapSh;
     it.demand=Dd;it.d0=D0;it.rate=Dd*(p[Math.min(p.length-1,Math.max(0,Math.floor(now-OPEN)))]||0);it.price=priceOf(prices,id,lab);
-    const rest=Dd*(1-cum(p,now));it.rest=rest;
+    const rest=Dd*(1-cum(p,now));it.rest=rest;it.lastSlot=Dd*(p[p.length-1]||0);
     if(it.left<=0){it.st='habis';it.at=hAt;it.lostNow=gapLost+Math.max(0,Dd*(cum(p,now)-cum(p,hAt)));it.lostDay=gapLost+Math.max(0,Dd*(1-cum(p,hAt)));it.over=it.left<0?-it.left:0;}
     else if(it.left<rest*KURANG&&rest-it.left>=1){it.st='kurang';it.at=atShare(p,cum(p,now)+it.left/Dd);it.short=rest-it.left;}
     else if(it.left-rest>=Math.max(3,rest*.3)){it.st='over';it.extra=it.left-rest;}
