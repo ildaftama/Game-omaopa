@@ -48,7 +48,7 @@ window.ForecastRapat=(()=>{
  const sumM=(D,ms,f)=>ms.reduce((s,m)=>s+(D.M.has(m)?f(D.M.get(m)):0),0);
 
  // ---------- grafik ----------
- const niceMax=v=>{if(!(v>0))return 1;const q=v/4,p=Math.pow(10,Math.floor(Math.log10(q))),f=q/p;return 4*(f<=1?1:f<=2?2:f<=5?5:10)*p;};
+ const niceMax=v=>{if(!(v>0))return 1;const q=v/4,p=Math.pow(10,Math.floor(Math.log10(q))),f=q/p;return 4*([1,1.5,2,2.5,3,4,5,6,8,10].find(x=>f<=x+1e-9)||10)*p;};
  function bars({labels,series,fmt=rp,H=300,foot}){
   const W=900,L=64,R=10,T=16,B=foot?52:30,iw=W-L-R,ih=H-T-B,n=labels.length,gw=iw/n,k=series.length,bw=Math.min(28,gw*.78/k);
   const max=niceMax(Math.max(...series.flatMap(s=>s.vals.filter(v=>v!=null))));
