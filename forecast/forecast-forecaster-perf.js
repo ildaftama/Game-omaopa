@@ -119,7 +119,7 @@ window.ForecastForecasterPerf=(()=>{
   const form=exForm?`<form class="fpf-exform" data-fpf-exform><label>Dari<input type="date" name="from" required></label><label>Sampai<input type="date" name="to" required></label><label>Catatan<input type="text" name="note" maxlength="80" placeholder="mis. masa trial"></label><button type="submit" class="st-copy st-rec">Keluarkan dari performa</button><button type="button" class="st-copy" data-fpf-exform-cancel>Batal</button>${exMsg?`<em>${esc(exMsg)}</em>`:''}</form>`:'';
   return `<div class="fpf-ex">${chips}${exForm?'':'<button type="button" class="st-copy" data-fpf-exopen>Hapus periode dari performa…</button>'}${form}</div>`;
  }
- const acc=g=>g.actual>0?100-g.abs/g.actual*100:null,bias=g=>g.actual>0?(g.planned-g.actual)/g.actual*100:null;
+ const acc=g=>g.actual>0?Math.max(0,100-g.abs/g.actual*100):null,bias=g=>g.actual>0?(g.planned-g.actual)/g.actual*100:null;
  const wPct=g=>g.sold+g.wPcs>0?g.wPcs/(g.sold+g.wPcs)*100:null,lPct=g=>g.sold+g.lPcs>0?g.lPcs/(g.sold+g.lPcs)*100:null,tPct=g=>g.sold+g.tPcs>0?g.tPcs/(g.sold+g.tPcs)*100:null;
  const tone=v=>v==null?'':v>=80?'ok':v>=70?'mid':'hot';
  const wTone=v=>v==null?'':v<=3.5?'ok':v<=5?'mid':'hot',lTone=v=>v==null?'':v<=10?'ok':v<=18?'mid':'hot';
