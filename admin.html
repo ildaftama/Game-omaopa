@@ -82,14 +82,16 @@
   @keyframes tabIn{ from{ opacity:.35; } to{ opacity:1; } }
 
   @media (min-width:900px){
-    .wrap{ max-width:1240px; }
+    .wrap{ max-width:1400px; }
     #app{ display:flex; align-items:flex-start; gap:18px; }
     .tabs{ flex-direction:column; flex:0 0 190px; width:190px; overflow-x:visible; flex-wrap:nowrap;
       position:sticky; top:16px; margin:0; padding:6px; border-radius:16px; box-shadow:none; align-self:flex-start; }
     .tabs button{ width:100%; text-align:left; }
-    #tab{ flex:1; min-width:0; column-width:380px; column-gap:14px; }
-    #tab > .card, #tab > #mdetail{ break-inside:avoid; display:inline-block; width:100%; margin-bottom:14px; }
-    #tab table.mt{ break-inside:avoid; }
+    #tab{ flex:1; min-width:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:14px; align-items:start; }
+    #tab > .card, #tab > #mdetail, #tab > .wide{ margin-bottom:0; }
+    #tab > .wide, #tab > #mdetail{ grid-column:1/-1; }
+    #tab .split2{ display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
+    .kpis{ grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); }
     #oList{ column-width:320px; column-gap:16px; }
     #oList .row{ break-inside:avoid; margin-bottom:6px; }
     #oList .area-h{ break-after:avoid; break-inside:avoid; }
@@ -124,7 +126,7 @@
 
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
-<script type="module" src="core-omaopa.js?v=181"></script>
+<script type="module" src="core-omaopa.js?v=182"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -260,7 +262,7 @@
     var poin=mem.reduce(function(s,m){return s+(m.points||0);},0);
     var tierCnt={}; mem.forEach(function(m){ var tr=O.tierOf(m.lifetimeSpend||0); tierCnt[tr.name]=(tierCnt[tr.name]||0)+1; });
     function kpiIc(ic,v,l,big){ return '<div class="kpi'+(big?' accent':'')+'"><div class="kt"><span class="ic">'+ic+'</span><span class="l" style="margin-top:0">'+l+'</span></div><div class="v"'+(big?' style="font-size:1.15rem"':'')+'>'+v+'</div></div>'; }
-    var html=promoNotif
+    var html='<div class="wide">'+promoNotif
       +'<div class="kgrp">📅 Bulan ini</div><div class="kpis">'
       +kpiIc('🧾', num(txnMCount), 'Transaksi bln ini')
       +kpiIc('💰', rp(omzetM), 'Omzet bln ini', true)
@@ -270,8 +272,8 @@
       +kpiIc('🪙', num(poin), 'Poin beredar')
       +kpiIc('🎟️', num(vou.length), 'Voucher dipakai')
       +kpiIc('🧾', num(txnTotal), 'Total transaksi')
-      +'</div>';
-    html+='<div class="card"><div class="muted" style="margin-bottom:2px;font-size:.74rem">Ketuk legenda untuk lihat membernya 👇</div>'+donut('Umur member', tally(mem,'age'),'age')+donut('Jenis kelamin', tally(mem,'gender'),'gender')+donut('Pekerjaan', tally(mem,'occupation',normOcc),'occupation')+donut('Tier member', tierCnt,'')+'</div>';
+      +'</div></div>';
+    var donutCard='<div class="card"><div class="muted" style="margin-bottom:2px;font-size:.74rem">Ketuk legenda untuk lihat membernya 👇</div>'+donut('Umur member', tally(mem,'age'),'age')+donut('Jenis kelamin', tally(mem,'gender'),'gender')+donut('Pekerjaan', tally(mem,'occupation',normOcc),'occupation')+donut('Tier member', tierCnt,'')+'</div>';
     var obOpts='<option value="">— semua outlet —</option>'
       +'<option value="__metavest">🏢 Metavest (Area 1+2+3)</option>'
       +'<option value="__area1">🗺️ Area 1 · Jogja·Klaten·Magelang</option>'
@@ -279,13 +281,14 @@
       +'<option value="__area3">🗺️ Area 3 · Semarang</option>'
       +'<option value="__kronggahan">🏢 Kronggahan</option>'
       +'<optgroup label="— per outlet —">'+(window.OMA_OUTLETS||[]).map(function(o){ var n=(o.name||'').replace(/^Oma Opa Cakery\s*/i,''); return '<option>'+esc(n)+'</option>'; }).join('')+'</optgroup>';
-    html+='<div class="card"><div class="row" style="border:none;padding:0 0 4px"><div class="grow nm">💰 Omzet per Bulan</div><button class="btn sm sec" id="toggleOmzetBulan" style="width:auto;margin:0">👁 Lihat</button></div>'
+    var sideCol='<div class="card"><div class="row" style="border:none;padding:0 0 4px"><div class="grow nm">💰 Omzet per Bulan</div><button class="btn sm sec" id="toggleOmzetBulan" style="width:auto;margin:0">👁 Lihat</button></div>'
       +'<div id="omzetBulanBody" style="display:none;margin-top:8px">'
       +'<select id="obOutlet">'+obOpts+'</select>'
       +'<div id="obChart" class="muted" style="margin-top:10px">Memuat…</div>'
       +'<button class="btn sec" id="obMore" style="margin-top:8px">‹ 12 Bulan Sebelumnya</button>'
-      +'</div></div>';
-    html+='<div class="card"><div class="nm">Rekap detail</div><div class="muted" style="margin:5px 0 10px">Transaksi & voucher semua outlet, filter + export CSV.</div><a class="btn" style="display:block;text-align:center;text-decoration:none" href="rekap.html?v=62">Buka Halaman Rekap →</a></div>';
+      +'</div></div>'
+      +'<div class="card"><div class="nm">Rekap detail</div><div class="muted" style="margin:5px 0 10px">Transaksi & voucher semua outlet, filter + export CSV.</div><a class="btn" style="display:block;text-align:center;text-decoration:none" href="rekap.html?v=62">Buka Halaman Rekap →</a></div>';
+    html+='<div class="wide split2">'+donutCard+'<div>'+sideCol+'</div></div>';
     if(_g===RG) tabEl.innerHTML=html;
     var _obMonths=12, _obLoaded=false;
     async function loadOmzetBulanChart(){
@@ -323,7 +326,7 @@
   async function renderBlast(){
     var _g=++RG;
     var canSend=false; try{ canSend=await O.isSuper(); }catch(e){}
-    var html='<div class="card"><div class="nm">📢 Kirim Pesan Blast</div>'
+    var html='<div class="card wide"><div class="nm">📢 Kirim Pesan Blast</div>'
       +'<div class="muted" style="font-size:.74rem;margin:4px 0 9px">Kirim pesan ke member — nanti muncul di kotak pesan mereka.</div>'
       +(canSend ? (
         '<label>Judul (tampil ke member di Kotak Pesan)</label><input id="bTitle" placeholder="misal: Promo HUT Agustus">'
@@ -343,7 +346,7 @@
         +'<div id="bVoucherBody" style="display:none;margin-top:8px">'
         +'<div class="muted" style="font-size:.74rem;margin-bottom:8px">Tiap member yang kena target blast ini bakal dapet 1 kode voucher masing-masing (kayak nuker poin, tapi gratis). Kalau target-nya "Semua member"/ribuan orang, proses ini bisa makan waktu beberapa menit — jangan tutup halaman pas lagi proses.</div>'
         +'<label>Jenis Voucher</label><select id="bvType"><option value="percent">Persen (%)</option><option value="fixed">Potongan Rp</option><option value="freeitem">Gratis Item</option><option value="spin">🎡 Tiket Spin (1x muter roda)</option></select>'
-        +'<div id="bvSpinNote" class="muted" style="display:none;font-size:.74rem;margin:6px 0 2px;background:#f5f7fa;border-radius:10px;padding:8px 10px">Tiket spin bukan voucher belanja: member pakai ini buat muter roda di aplikasi, hadiahnya nanti jadi voucher sendiri. Kasir tidak bisa menandai tiket ini terpakai. Atur hadiah &amp; peluangnya di tab <b>Pengaturan → Spin Wheel</b>.</div>'
+        +'<div id="bvSpinNote" class="muted" style="display:none;font-size:.74rem;margin:6px 0 2px;background:#f5f7fa;border-radius:10px;padding:8px 10px">Tiket spin bukan voucher belanja: member pakai ini buat muter roda di aplikasi, hadiahnya nanti jadi voucher sendiri. Kasir tidak bisa menandai tiket ini terpakai. Atur hadiah &amp; peluangnya di tab <b>Program → Spin Wheel</b>.</div>'
         +'<div id="bvValueWrap"><label>Nilai Diskon</label><input type="number" id="bvValue" placeholder="misal 17"></div>'
         +'<div id="bvMaxWrap"><label>Maks Potongan (Rp, opsional)</label><input type="number" id="bvMax" placeholder="misal 20000"></div>'
         +'<div id="bvFreeItemWrap" style="display:none"><label>Pilih Item Gratis</label><select id="bvFreeItem"><option value="">— pilih item —</option></select></div>'
@@ -739,10 +742,12 @@
     var row=document.getElementById('progSpinRow'); if(row) row.onclick=function(){ progState={view:'detail', key:'spin'}; render(); };
   }
   async function renderProgramSpinDetail(_g){
-    if(_g===RG) tabEl.innerHTML='<div class="card"><div class="row" style="border:none;padding:0 0 8px">'
+    if(_g===RG) tabEl.innerHTML='<div class="card wide"><div class="row" style="border:none;padding:0 0 8px">'
       +'<div class="grow nm">🎡 Spin Wheel — Rincian</div><button class="btn sm sec" id="progBack" style="width:auto;margin:0">‹ Kembali</button></div>'
-      +'<div id="progSpinWrap" class="muted">Memuat…</div></div>';
+      +'<div id="progSpinWrap" class="muted">Memuat…</div></div>'
+      +(canEdit ? '<div class="card wide"><div class="nm">⚙️ Pengaturan Spin Wheel</div><div id="spinWrap" class="muted" style="margin-top:6px">Memuat…</div></div>' : '');
     var backBtn=document.getElementById('progBack'); if(backBtn) backBtn.onclick=function(){ progState={view:'list', key:null}; render(); };
+    if(canEdit) mountSpin();
     var stats=null; try{ stats=await O.spinProgramStats(); }catch(e){}
     if(_g!==RG) return;
     var w=document.getElementById('progSpinWrap'); if(!w) return;
@@ -783,24 +788,23 @@
       +'<option value="__area3">🗺️ Area 3</option>'
       +'<option value="__kronggahan">🏢 Kronggahan</option>'
       +(window.OMA_OUTLETS||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'');}).map(function(o){ var n=(o.name||'').replace(/^Oma Opa Cakery\s*/i,''); return '<option>'+esc(n)+'</option>'; }).join('');
-    if(_g===RG) tabEl.innerHTML='<div class="card"><div class="nm">🎡 Spin Wheel (member baru)</div><div id="spinWrap" class="muted" style="margin-top:6px">Memuat…</div></div>'
-      +'<div class="card"><div class="nm">💬 Pesan otomatis WhatsApp</div><div id="msgWrap" class="muted" style="margin-top:6px">Memuat…</div></div>'
+    if(_g===RG) tabEl.innerHTML='<div class="card"><div class="nm">💬 Pesan otomatis WhatsApp</div><div id="msgWrap" class="muted" style="margin-top:6px">Memuat…</div></div>'
       +(masterEdit?('<div class="card"><div class="nm">🔄 Migrasi status "aktif" member</div><div class="muted" style="font-size:.76rem;margin:5px 0 9px">Sekali jalan: hitung tanggal transaksi terakhir tiap member dari riwayat lama, biar filter "Member aktif (30 hari)" di tab Member langsung akurat (bukan nunggu transaksi baru). Aman dijalankan berkali-kali.</div><button class="btn sec" id="bfBtn">Jalankan migrasi</button><div id="bfMsg"></div></div>'):'')
       +(masterEdit?('<div class="card"><div class="nm">🔎 Migrasi pencarian nama member</div><div class="muted" style="font-size:.76rem;margin:5px 0 9px">Sekali jalan: siapin index nama (huruf kecil) buat member lama, biar pencarian nama di Blast/fitur lain jadi akurat (sebelumnya cuma nemu kalau kebetulan ada di 30 data pertama). Member baru otomatis kesiapin sendiri pas daftar. Aman dijalankan berkali-kali.</div><button class="btn sec" id="nlBtn">Jalankan migrasi</button><div id="nlMsg"></div></div>'):'')
       +(masterEdit?('<div class="card"><div class="nm">🔧 Migrasi outlet riwayat adjust poin</div><div class="muted" style="font-size:.76rem;margin:5px 0 9px">Sekali jalan: benerin riwayat adjust poin LAMA yang field outlet-nya kesalahan kesisi teks alasan (bug versi sebelumnya). Alasan dipindah ke field yang benar, outlet diisi outlet member yang bersangkutan. Aman dijalankan berkali-kali.</div><button class="btn sec" id="aoBtn">Jalankan migrasi</button><div id="aoMsg"></div></div>'):'')
       +(masterEdit?('<div class="card"><div class="nm">💰 Migrasi total belanja member (performa)</div><div class="muted" style="font-size:.76rem;margin:5px 0 9px">Sekali jalan: hitung total belanja sepanjang waktu tiap member dari riwayat transaksi lama, biar grafik Tier Member & detail member di Ringkasan gak perlu baca ulang seluruh riwayat transaksi (jadi lebih cepat). Transaksi baru otomatis ikut terhitung. Aman dijalankan berkali-kali.</div><button class="btn sec" id="lsBtn">Jalankan migrasi</button><div id="lsMsg"></div></div>'):'')
-      +'<div class="card"><div class="nm">📜 Rekap Audit (riwayat tindakan)</div><div class="muted" style="font-size:.76rem;margin:4px 0 9px">Catatan semua tindakan penting admin/master: adjust poin, hapus data, ubah promo/banner/pesan, ubah peran staff, dll — lengkap siapa & kapan.</div>'
+      +'<div class="card wide"><div class="nm">📜 Rekap Audit (riwayat tindakan)</div><div class="muted" style="font-size:.76rem;margin:4px 0 9px">Catatan semua tindakan penting admin/master: adjust poin, hapus data, ubah promo/banner/pesan, ubah peran staff, dll — lengkap siapa & kapan.</div>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px" id="auPer"><button class="btn sm sec aup" data-m="1">1 bulan</button><button class="btn sm sec aup" data-m="2">2 bulan</button><button class="btn sm sec aup" data-m="3">3 bulan</button><button class="btn sm sec aup" data-m="6">6 bulan</button><button class="btn sm sec aup" data-m="12">12 bulan</button></div>'
       +'<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;font-size:.8rem"><input type="date" id="auFrom" style="flex:1;min-width:0"><span>—</span><input type="date" id="auTo" style="flex:1;min-width:0"><button class="btn sm" id="auGo">OK</button></div>'
       +'<div id="auWrap" class="muted">Pilih periode di atas untuk melihat riwayat tindakan.</div></div>'
-      +'<div class="card"><div class="nm">📋 Riwayat Adjust Poin</div><div class="muted" style="font-size:.76rem;margin:4px 0 9px">Khusus penyesuaian poin manual (bukan dari belanja) — siapa yang diadjust, berapa, alasan, outlet member, dan siapa admin yang ngadjust.</div>'
+      +'<div class="card wide"><div class="nm">📋 Riwayat Adjust Poin</div><div class="muted" style="font-size:.76rem;margin:4px 0 9px">Khusus penyesuaian poin manual (bukan dari belanja) — siapa yang diadjust, berapa, alasan, outlet member, dan siapa admin yang ngadjust.</div>'
       +'<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="date" id="ajFrom" style="flex:1;min-width:0"><span>—</span><input type="date" id="ajTo" style="flex:1;min-width:0"></div>'
       +'<select id="ajOutlet">'+mOutletOpts2+'</select>'
       +'<button class="btn sm" id="ajGo" style="margin-top:0">Tampilkan</button>'
       +'<div id="ajWrap" class="muted" style="margin-top:8px">Pilih filter (opsional) lalu klik Tampilkan.</div>'
       +'<div id="ajPager" style="display:none;align-items:center;gap:8px;margin-top:10px"><button class="btn sm sec" id="ajPrev" style="margin:0;width:auto">‹ Sebelumnya</button><div id="ajPageLabel" class="muted grow" style="text-align:center;font-weight:800"></div><button class="btn sm sec" id="ajNext" style="margin:0;width:auto">Berikutnya ›</button></div>'
       +'</div>'
-      +(masterEdit?('<div class="card" style="border-color:#F3C2C2"><div class="nm" style="color:#C0392B">⚠️ Zona berbahaya — Hapus data (khusus Master)</div><div class="muted" style="font-size:.76rem;margin:5px 0 9px">Semua tindakan di bawah ini <b>permanen & tidak bisa dibatalkan</b>. Pilih data satu per satu (centang), atau cari berdasarkan rentang tanggal lalu pilih semua hasilnya.</div>'
+      +(masterEdit?('<div class="card wide" style="border-color:#F3C2C2"><div class="nm" style="color:#C0392B">⚠️ Zona berbahaya — Hapus data (khusus Master)</div><div class="muted" style="font-size:.76rem;margin:5px 0 9px">Semua tindakan di bawah ini <b>permanen & tidak bisa dibatalkan</b>. Pilih data satu per satu (centang), atau cari berdasarkan rentang tanggal lalu pilih semua hasilnya.</div>'
         +'<div class="nm" style="margin-top:4px">🗑️ 1. Hapus transaksi kasir</div><div class="muted" style="font-size:.76rem;margin:4px 0 9px">Cari & pilih transaksi tertentu untuk dihapus.</div>'
         +'<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="dtOutlet" placeholder="Filter outlet (opsional)" style="flex:1;min-width:140px"><input type="date" id="dtFrom" style="flex:1;min-width:120px"><input type="date" id="dtTo" style="flex:1;min-width:120px"></div>'
         +'<button class="btn sec" id="dtSearch" style="margin-top:8px">Cari transaksi</button>'
@@ -823,7 +827,7 @@
         +'<button class="btn sec" id="dvSearch">Cari voucher</button>'
         +'<div id="dvList" class="muted" style="margin-top:10px"></div></div>')
       :'<div class="card"><div class="muted" style="font-size:.82rem">🔒 Zona berbahaya (hapus data) khusus <b>Master</b>. Admin Utama tidak bisa menghapus data — biar rekap aman.</div></div>');
-    loadMessages(); mountSpin();
+    loadMessages();
     var bf=document.getElementById('bfBtn'); if(bf) bf.onclick=async function(){
       if(busy) return; if(!confirm('Jalankan migrasi status aktif? Ini membaca seluruh riwayat transaksi lama (sekali proses, aman).')) return;
       busy=true; this.disabled=true; var m=document.getElementById('bfMsg'); m.innerHTML='<div class="muted" style="margin-top:8px">Memproses… (jangan tutup halaman, bisa makan waktu)</div>';
@@ -1082,7 +1086,7 @@
       +'<label>Deskripsi (opsional)</label><input id="mnDesc">'
       +'<label>Foto (opsional)</label><input type="file" id="mnImage" accept="image/*"><div id="mnImagePreview" style="margin-top:8px"></div>'
       +'<button class="btn" id="mnAddBtn" style="margin-top:8px">＋ Tambah Menu</button><div id="mnAddMsg"></div></div>'
-      +'<div class="card"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">🍰 Daftar Menu</div><button class="btn sm sec" id="mnReload">↻</button></div><div id="mnList" class="muted">Memuat…</div></div>';
+      +'<div class="card wide"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">🍰 Daftar Menu</div><button class="btn sm sec" id="mnReload">↻</button></div><div id="mnList" class="muted">Memuat…</div></div>';
     document.getElementById('mnMigrateBtn').onclick=async function(){
       if(busy) return;
       var srcMenu=window.OMA_MENU||[];
@@ -1718,7 +1722,7 @@
     html+='<div class="card">'+lineChart('Tren transaksi 14 hari', buckets, labels)+'</div>';
     html+='<div class="card">'+barH('Menu terlaris (order disetujui)', best)+'</div>';
     html+='<div class="card">'+barH('Omzet per outlet (transaksi kasir)', outRows)+'</div>';
-    html+='<div class="card" id="rrCard"><div class="nm">🔁 Repeat rate per outlet</div>'
+    html+='<div class="card wide" id="rrCard"><div class="nm">🔁 Repeat rate per outlet</div>'
       +'<div class="muted" style="font-size:.74rem;margin:4px 0 9px">Member yang transaksi <b>≥2x</b> ÷ member yang transaksi <b>≥1x</b> di outlet itu, pada periode terpilih.</div>'
       +'<div style="display:flex;gap:6px;margin-bottom:8px" id="rrPer"><button class="btn sm sec rrp" data-m="1">1 bulan</button><button class="btn sm sec rrp" data-m="2">2 bulan</button><button class="btn sm sec rrp" data-m="3">3 bulan</button></div>'
       +'<div class="nm" style="margin-top:4px;font-size:.88rem">🗺️ Ringkasan Gabungan per Area</div>'
@@ -1729,13 +1733,13 @@
       +'<div class="nm" style="margin-top:16px;font-size:.88rem">🏆 Top 5 repeat rate tertinggi</div><div id="rrTop" class="muted" style="margin-top:6px">-</div>'
       +'<div class="nm" style="margin-top:14px;font-size:.88rem">📉 Top 5 repeat rate terendah</div><div id="rrBottom" class="muted" style="margin-top:6px">-</div>'
       +'</div>';
-    html+='<div class="card" id="btCard"><div class="nm">💰 Rata-rata transaksi (basket size)</div>'
+    html+='<div class="card wide" id="btCard"><div class="nm">💰 Rata-rata transaksi (basket size)</div>'
       +'<div class="muted" style="font-size:.74rem;margin:4px 0 9px">Rata-rata nominal per transaksi kasir/order (hanya transaksi bernominal, bukan poin bonus/referral/penyesuaian).</div>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px" id="btPer"><button class="btn sm sec btp" data-d="7">7 hari</button><button class="btn sm sec btp" data-d="30">30 hari</button><button class="btn sm sec btp" data-d="90">3 bln</button><button class="btn sm sec btp" data-d="180">6 bln</button><button class="btn sm sec btp" data-d="365">12 bln</button></div>'
       +'<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;font-size:.8rem"><input type="date" id="btFrom" style="flex:1;min-width:0"><span>—</span><input type="date" id="btTo" style="flex:1;min-width:0"><button class="btn sm" id="btGo">OK</button></div>'
       +'<select id="btGroup" style="margin-bottom:10px"><option value="">— semua outlet —</option><option value="metavest">🏢 Metavest (Area 1+2+3)</option><option value="kronggahan">🏢 Kronggahan</option><option value="area1">🗺️ Area 1</option><option value="area2">🗺️ Area 2</option><option value="area3">🗺️ Area 3</option></select>'
       +'<div id="btBody" class="muted">Pilih periode di atas untuk menghitung.</div></div>';
-    html+='<div class="card" id="trCard"><div class="nm">🌐 Traffic & Online</div>'
+    html+='<div class="card wide" id="trCard"><div class="nm">🌐 Traffic & Online</div>'
       +'<div class="kpis" style="margin-top:8px"><div class="kpi"><div class="v" id="trOnline" style="font-size:1.05rem">…</div><div class="l">Online sekarang</div></div><div class="kpi"><div class="v" id="trToday">…</div><div class="l">Kunjungan hari ini</div></div></div>'
       +'<div class="kpis"><div class="kpi"><div class="v" id="trMonth">…</div><div class="l">Bulan ini</div></div><div class="kpi"><div class="v" id="tr3">…</div><div class="l">3 bulan</div></div></div>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 8px" id="trPer"><button class="btn sm sec trp" data-d="7">7 hari</button><button class="btn sm trp" data-d="30">30 hari</button><button class="btn sm sec trp" data-d="90">3 bln</button><button class="btn sm sec trp" data-d="180">6 bln</button><button class="btn sm sec trp" data-d="365">12 bln</button></div>'
@@ -1881,7 +1885,7 @@
   /* ---------- PESANAN (approval) ---------- */
   async function renderPesanan(){
     var _g=++RG;
-    if(_g===RG) tabEl.innerHTML='<div class="card"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">Pesanan via web</div><a class="btn sm sec" href="rekap.html" target="_blank" rel="noopener" style="width:auto;margin:0;text-decoration:none;display:inline-block">📊 Rekap</a> <button class="btn sm sec" id="oRl" style="width:auto;margin:0">↻</button></div>'
+    if(_g===RG) tabEl.innerHTML='<div class="card wide"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">Pesanan via web</div><a class="btn sm sec" href="rekap.html" target="_blank" rel="noopener" style="width:auto;margin:0;text-decoration:none;display:inline-block">📊 Rekap</a> <button class="btn sm sec" id="oRl" style="width:auto;margin:0">↻</button></div>'
       +'<div class="muted" style="font-size:.76rem;margin-bottom:8px">Pesanan dari keranjang web masuk sebagai <b>BARU</b>. Cek & sesuaikan kalau perlu, lalu <b>Approve</b> supaya masuk hitungan analitik.</div>'
       +'<div style="display:flex;gap:6px;margin-bottom:8px"><button class="btn sm sec" data-of="baru">Perlu dicek</button><button class="btn sm sec" data-of="approved">Disetujui</button><button class="btn sm sec" data-of="all">Semua</button></div>'
       +'<div id="oList"><div class="muted">Memuat…</div></div></div>';
@@ -2017,7 +2021,7 @@
       +'<div id="oParseMsg" style="margin:6px 0 2px;font-size:.8rem"></div>'
       +'<div id="oManualWrap" style="display:none"><label>Latitude</label><input id="oLat" placeholder="-7.xxxxxx"><label>Longitude</label><input id="oLng" placeholder="110.xxxxxx"></div>'
       +'<button class="btn" id="oAdd">＋ Tambah outlet</button><div id="oMsg"></div></div>') : '<div class="res warn">👁️ Mode lihat-saja — hanya Admin Utama yang bisa mengelola outlet.</div>')
-      +'<div class="card"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">Daftar outlet</div><button class="btn sm sec" id="oReload">↻</button></div><div id="oList"><div class="muted">Memuat…</div></div></div>';
+      +'<div class="card wide"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">Daftar outlet</div><button class="btn sm sec" id="oReload">↻</button></div><div id="oList"><div class="muted">Memuat…</div></div></div>';
     if(canEdit){
       var oMpEl=document.getElementById('oMp');
       function tryParseAdd(){ var link=(oMpEl.value||'').trim(); var msgEl=document.getElementById('oParseMsg'); var manualWrap=document.getElementById('oManualWrap');
@@ -2114,7 +2118,7 @@
       +'<label>Peran</label><select id="sRole"><option value="kasir">🧾 Kasir (akun outlet)</option><option value="admin">🛠️ Admin (buka dashboard)</option><option value="super">⭐ Admin Utama (kelola semua, tak bisa hapus)</option><option value="hrd">🗂️ HRD (cuma kelola data karyawan)</option>'+(masterEdit?'<option value="master">👑 Master (akses penuh + hapus data)</option>':'')+'</select>'
       +'<label>Outlet <span style="color:#C0392B;font-size:.78rem">(wajib untuk Kasir)</span></label><select id="sOut">'+sOutletOpts+'</select>'
       +'<button class="btn" id="sAdd">＋ Tambah staff</button><div id="sMsg"></div></div>') : '<div class="res warn">👁️ Mode lihat-saja — hanya Admin Utama yang bisa mengelola staff.</div>')
-      +'<div class="card"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">Daftar staff</div><button class="btn sm sec" id="sExport">⬇ CSV</button><button class="btn sm sec" id="sReload">↻</button></div>'
+      +'<div class="card wide"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">Daftar staff</div><button class="btn sm sec" id="sExport">⬇ CSV</button><button class="btn sm sec" id="sReload">↻</button></div>'
       +'<select id="sFilter" style="margin-bottom:8px"><option value="">— semua peran —</option><option value="master">👑 Master</option><option value="super">⭐ Admin Utama</option><option value="admin">🛠️ Admin</option><option value="hrd">🗂️ HRD</option><option value="kronggahan">🏢 Kasir Kronggahan</option><option value="area1">🗺️ Kasir Area 1</option><option value="area2">🗺️ Kasir Area 2</option><option value="area3">🗺️ Kasir Area 3</option><option value="lain">📌 Kasir Lainnya</option></select>'
       +'<select id="sOutFilter" style="margin-bottom:8px"><option value="">— cek outlet spesifik (deteksi dobel) —</option>'+sOutletOpts.replace('<option value="">— pilih outlet —</option>','')+'</select>'
       +'<div id="sList"><div class="muted">Memuat…</div></div></div>';
