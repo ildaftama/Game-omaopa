@@ -271,14 +271,37 @@ function listView(){
    <p class="cs-o-by">Dicatat <b>${esc(o.byName||'—')}</b>${o.at?` · ${esc(when(o.at))}`:''}${o.editedByName?` · diubah <b>${esc(o.editedByName)}</b>${o.editedAt?` · ${esc(when(o.editedAt))}`:''}`:''}</p></article>`).join(''):'<p class="cs-empty">Belum ada pesanan untuk pilihan ini.</p>'}</div></section>`;
 }
 function checkView(){
+ // Owner 2026-12-02: rincian disembunyikan dulu -- pilih tanggal (dan status) baru tabel & isi sheet tampil.
+ // Tombol "Input semua ke web" dipindah ke paling atas supaya jelas.
  const C=compare(),byDate=new Map();for(const r of C.rows){if(!byDate.has(r.date))byDate.set(r.date,[]);byDate.get(r.date).push(r);}
  const sheetAt=[...S.sheet.values()].map(x=>x.at).filter(Boolean).sort((a,b)=>(b.seconds||0)-(a.seconds||0))[0];
  const st=r=>r.ok?'<span class="st ok">Sama</span>':r.onlySheet?'<span class="st warn">Belum diinput di web</span>':r.onlyWeb?'<span class="st info">Belum ada di sheet</span>':`<span class="st bad">Selisih ${r.web>r.sheet?'+':''}${nf(r.web-r.sheet)}</span>`;
  const sheetList=C.sheetAll.filter(o=>o.date>=addD(today(),-1)).sort((a,b)=>(a.date+a.outlet).localeCompare(b.date+b.outlet));
+ const done=new Set(S.orders.map(x=>x.sheetKey).filter(Boolean)),todo=sheetList.filter(o=>!done.has(o.k));
+ const dates=[...new Set([...byDate.keys(),...sheetList.map(o=>o.date)])].sort().reverse();
+ if(S.cekDate&&!dates.includes(S.cekDate))S.cekDate='';
+ const f=S.cekF||'bad',sel=S.cekDate;
+ const top=`<div class="cs-cek-top">${todo.length?(canEdit()?`<button type="button" class="button fp-primary cs-big" data-simport-all>Input semua pesanan sheet ke web (${nf(todo.length)})</button><span>Pesanan sheet kemarin &amp; seterusnya yang belum ada di web. Setelah masuk, lengkapi yang bertanda <b>Belum lengkap</b> di Daftar pesanan.</span>`:`<span class="st warn">${nf(todo.length)} pesanan sheet belum diinput ke web</span>`):(sheetList.length?'<span class="st ok">Semua pesanan sheet sudah ada di web</span>':'')}</div>`;
+ const chips=dates.map(d=>{const rs=byDate.get(d)||[],b=rs.filter(r=>!r.ok).length,t=sheetList.filter(o=>o.date===d&&!done.has(o.k)).length;return `<button type="button" class="cs-dchip ${sel===d?'on':''} ${b?'bad':''}" data-cek-date="${esc(d)}"><b>${esc(dLabel(d))}</b><small>${b?nf(b)+' selisih':'cocok'}${t?' · '+nf(t)+' belum di web':''}</small></button>`;}).join('');
+ let body='';
+ if(!sel)body=`<p class="cs-cek-hint">Pilih tanggal di atas untuk melihat rincian pencocokan dan isi sheet.</p>`;
+ else{
+  const rs=(byDate.get(sel)||[]).filter(r=>f==='all'||(f==='bad'?!r.ok:r.ok));
+  const sl=sheetList.filter(o=>o.date===sel);
+  const fb=(k,l,n)=>`<button type="button" class="cs-fchip ${f===k?'on':''}" data-cek-f="${k}">${l} <em>${nf(n)}</em></button>`;
+  const all=byDate.get(sel)||[];
+  body=`<div class="cs-cek-day"><div class="cs-cek-dh"><h3>${esc(dLabel(sel))} <small>${esc(sel)}</small></h3><div class="cs-fchips">${fb('bad','Selisih',all.filter(r=>!r.ok).length)}${fb('ok','Cocok',all.filter(r=>r.ok).length)}${fb('all','Semua',all.length)}</div></div>
+   ${rs.length?`<table class="cs-cek"><thead><tr><th>Outlet</th><th>Kue</th><th>Web</th><th>Sheet</th><th>Status</th></tr></thead><tbody>${rs.map(r=>`<tr class="${r.ok?'':'bad'}"><td>${esc(outletName(r.outlet))}</td><td>${esc(CORE[r.p])}</td><td>${nf(r.web)}</td><td>${nf(r.sheet)}${r.unknown?' <small title="sebagian jumlah di sheet belum terbaca">?</small>':''}</td><td>${st(r)}</td></tr>`).join('')}</tbody></table>`:`<p class="cs-cek-hint">${f==='bad'?'Tidak ada selisih di tanggal ini.':'Tidak ada baris.'}</p>`}
+   ${sl.length?`<details class="cs-sheet-det" ${S.cekSheetOpen?'open':''} data-cek-sheet><summary>Isi sheet PESANAN tanggal ini <em>${nf(sl.length)} pesanan${sl.some(o=>!done.has(o.k))?' · '+nf(sl.filter(o=>!done.has(o.k)).length)+' belum di web':''}</em></summary>
+    <div class="cs-orders">${sl.map(o=>`<article class="cs-o sheet"><div class="cs-o-h"><div><b>${esc(outletName(o.outlet))}</b></div><span class="cs-o-d">${esc(dLabel(o.date))}</span></div><p class="cs-o-txt">${esc(o.text||'').replace(/\n/g,'<br>')}</p><div class="cs-o-f">${o.total?`<strong>${rp(o.total)}</strong>`:''}${o.status?`<span class="pay">${esc(o.status)}</span>`:''}${done.has(o.k)?'<span class="st ok">Sudah di web</span>':canEdit()?`<button type="button" class="button" data-simport="${esc(o.k)}">Input ke web</button>`:'<span class="st warn">Belum di web</span>'}</div></article>`).join('')}</div></details>`:''}
+  </div>`;
+ }
  return `<section class="cs-panel"><div class="cs-cek-head"><div><h2>Cocokkan dengan sheet PESANAN</h2><p>Mulai 1 Desember 2026 pesanan diinput di web. Sheet PESANAN hanya dicocokkan per outlet, tanggal, dan kue. Sheet tersinkron otomatis tiap jam${sheetAt?` · terakhir ${esc(when(sheetAt))}`:''}.</p></div><div class="cs-kpis small"><div class="${C.bad.length?'bad':''}"><span>Selisih</span><b>${nf(C.bad.length)}</b></div><div><span>Cocok</span><b>${nf(C.rows.length-C.bad.length)}</b></div></div></div>
+  ${top}
   ${S.sheetErr?`<p class="cs-warn">${esc(S.sheetErr)}</p>`:!C.sheetAll.length?'<p class="cs-warn">Belum ada data sheet sejak 1 Desember 2026 yang tersinkron. Sinkron berjalan otomatis tiap jam.</p>':''}
-  ${C.rows.length?[...byDate].map(([d,rows])=>`<div class="cs-cek-day"><h3>${esc(dLabel(d))} <small>${esc(d)}</small></h3><table class="cs-cek"><thead><tr><th>Outlet</th><th>Kue</th><th>Web</th><th>Sheet</th><th>Status</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.ok?'':'bad'}"><td>${esc(outletName(r.outlet))}</td><td>${esc(CORE[r.p])}</td><td>${nf(r.web)}</td><td>${nf(r.sheet)}${r.unknown?' <small title="sebagian jumlah di sheet belum terbaca">?</small>':''}</td><td>${st(r)}</td></tr>`).join('')}</tbody></table></div>`).join(''):''}
-  ${sheetList.length?(()=>{const done=new Set(S.orders.map(x=>x.sheetKey).filter(Boolean)),todo=sheetList.filter(o=>!done.has(o.k));return `<div class="cs-sub-h"><h3 class="cs-sub">Isi sheet PESANAN (kemarin & seterusnya)</h3>${todo.length&&canEdit()?`<button type="button" class="button fp-primary" data-simport-all>Input semua ke web (${nf(todo.length)})</button>`:'<span class="st ok">Semua sudah di web</span>'}</div><p class="cs-note2">Pesanan dari sheet masuk ke Daftar pesanan dengan tanda <b>Belum lengkap</b> bila nama, No. HP, outlet, atau jumlah kue belum ada. Lengkapi lewat tombol Ubah.</p><div class="cs-orders">${sheetList.map(o=>`<article class="cs-o sheet"><div class="cs-o-h"><div><b>${esc(outletName(o.outlet))}</b></div><span class="cs-o-d">${esc(dLabel(o.date))}</span></div><p class="cs-o-txt">${esc(o.text||'').replace(/\n/g,'<br>')}</p><div class="cs-o-f">${o.total?`<strong>${rp(o.total)}</strong>`:''}${o.status?`<span class="pay">${esc(o.status)}</span>`:''}${done.has(o.k)?'<span class="st ok">Sudah di web</span>':canEdit()?`<button type="button" class="button" data-simport="${esc(o.k)}">Input ke web</button>`:'<span class="st warn">Belum di web</span>'}</div></article>`).join('')}</div>`;})():''}</section>`;
+  ${dates.length?`<div class="cs-dchips">${chips}</div>`:''}
+  ${body}
+ </section>`;
 }
 
 // ---------- Impor pesanan sheet ke web ----------
@@ -366,6 +389,9 @@ async function save(){
 const EDIT_SEL='[data-add],[data-box],[data-checkout],[data-save],[data-oedit],[data-odel],[data-simport],[data-simport-all],[data-seen],[data-cadd],[data-cdel]';
 document.addEventListener('click',async e=>{
  if(!canEdit()&&e.target.closest(EDIT_SEL)){e.stopImmediatePropagation();alert('Hanya Admin CS yang bisa mengisi atau mengubah pesanan.');return;}
+ const cd=e.target.closest('[data-cek-date]');if(cd){S.cekDate=S.cekDate===cd.dataset.cekDate?'':cd.dataset.cekDate;paintView();return;}
+ const cf=e.target.closest('[data-cek-f]');if(cf){S.cekF=cf.dataset.cekF;paintView();return;}
+ const cs=e.target.closest('[data-cek-sheet] > summary');if(cs){S.cekSheetOpen=!cs.parentElement.open;}
  const v=e.target.closest('[data-view]');if(v&&!canEdit()&&['kasir','produk'].includes(v.dataset.view))return;if(v){S.view=v.dataset.view;paintTabs();paintView();window.scrollTo({top:0});return;}
  const c=e.target.closest('[data-cat]');if(c){S.cat=c.dataset.cat;S.q='';paintView();return;}
  const a=e.target.closest('[data-add]');if(a){const m=menu().find(x=>x.id===a.dataset.add);if(!m)return;S.msg='';if(m.top)openTop(m);else{addLine(m);paintCart();paintGrid();}return;}

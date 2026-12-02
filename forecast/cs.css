@@ -200,3 +200,27 @@
 .cs-top .header-right{display:flex;align-items:center;gap:8px}
 
 .cs-tile-main small.esb{background:#eef2f5;color:#637187}
+
+/* Cocokkan sheet: tombol besar di atas + pilih tanggal (2026-12-02) */
+.cs-cek-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0 14px}
+.cs-cek-top .cs-big{height:44px;padding:0 20px;font-size:14px;font-weight:700;border-radius:10px}
+.cs-cek-top>span:not(.st){font-size:12.5px;color:#5f6f7e;max-width:520px}
+.cs-dchips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.cs-dchip{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 14px;border:1px solid #dfe6ee;border-radius:10px;background:#fff;cursor:pointer;text-align:left;font:inherit;color:#1c2b38}
+.cs-dchip b{font-size:13px}.cs-dchip small{font-size:11.5px;color:#2e7a4d}
+.cs-dchip.bad small{color:#b3402a}
+.cs-dchip:hover{border-color:#9fb6c5}
+.cs-dchip.on{border-color:#193e55;box-shadow:0 0 0 2px rgba(25,62,85,.15);background:#f5f9fc}
+.cs-cek-hint{color:#7a8896;font-size:13px;margin:6px 0 4px}
+.cs-cek-dh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}.cs-cek-dh h3{margin:0}
+.cs-fchips{display:flex;gap:6px}
+.cs-fchip{height:30px;padding:0 12px;border:1px solid #dfe6ee;border-radius:999px;background:#fff;font:inherit;font-size:12.5px;font-weight:600;color:#395b70;cursor:pointer}
+.cs-fchip em{font-style:normal;color:#8592a0;margin-left:2px}
+.cs-fchip.on{background:#193e55;border-color:#193e55;color:#fff}.cs-fchip.on em{color:#cfe0ea}
+.cs-sheet-det{margin-top:14px;border:1px solid #e6ebf1;border-radius:11px;background:#fbfcfd}
+.cs-sheet-det>summary{cursor:pointer;padding:11px 14px;font-weight:700;font-size:13.5px;list-style:none}
+.cs-sheet-det>summary::-webkit-details-marker{display:none}
+.cs-sheet-det>summary::before{content:'▸';display:inline-block;margin-right:8px;color:#8592a0;transition:transform .15s}
+.cs-sheet-det[open]>summary::before{transform:rotate(90deg)}
+.cs-sheet-det>summary em{font-style:normal;font-weight:500;color:#7a8896;margin-left:6px;font-size:12px}
+.cs-sheet-det .cs-orders{padding:0 12px 12px}
