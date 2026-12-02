@@ -48,7 +48,7 @@ window.ForecastRapat=(()=>{
  const sumM=(D,ms,f)=>ms.reduce((s,m)=>s+(D.M.has(m)?f(D.M.get(m)):0),0);
 
  // ---------- grafik ----------
- const niceMax=v=>{if(!(v>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p;};
+ const niceMax=v=>{if(!(v>0))return 1;const q=v/4,p=Math.pow(10,Math.floor(Math.log10(q))),f=q/p;return 4*(f<=1?1:f<=2?2:f<=5?5:10)*p;};
  function bars({labels,series,fmt=rp,H=300,foot}){
   const W=900,L=64,R=10,T=16,B=foot?52:30,iw=W-L-R,ih=H-T-B,n=labels.length,gw=iw/n,k=series.length,bw=Math.min(28,gw*.78/k);
   const max=niceMax(Math.max(...series.flatMap(s=>s.vals.filter(v=>v!=null))));
@@ -115,9 +115,8 @@ window.ForecastRapat=(()=>{
   const fam=FAM.map(([n,ps])=>{const a=ps.reduce((s,p)=>s+(D.M.get('2025-12')?.gp[p]||0),0)/31,b=ps.reduce((s,p)=>s+(D.M.get('2025-11')?.gp[p]||0),0)/30;return {n,u:b>0?gr(a,b):null,a};}).filter(x=>x.a>0&&x.u!=null).sort((a,b)=>b.u-a.u);
   const marks=days.map((d,i)=>({i,d})).filter(x=>[0,6].includes(dow(x.d))).map(x=>({i:x.i}));
   return slide(3,'Desember tahun lalu',`Desember 2025: rata-rata harian <u>${sgn(up?(up-1)*100:null)}</u> dibanding November`,
-   `<div class="rp-grid2"><div class="rp-card">${lines({labels:days.map(d=>+d.slice(8)+''),series:[{name:'Nilai penjualan harian Des 2025',color:NAVY,vals}],every:2,marks})}<div class="rp-cap">Arsir = Sabtu & Minggu</div>
-    <div class="rp-mini"><b>Indeks per hari (100 = rata-rata Desember)</b>${hbars(order.map((w,i)=>({l:DOW[w],v:wkv[i],c:wkv[i]>=100?NAVY:GRAY})),{fmt:v=>nf(v),max:Math.max(...wkv.filter(Boolean))})}</div></div>
-   <div class="rp-side">${kpi('5 hari tertinggi',top.map(d=>`${+d.slice(8)} Des (${DOW[dow(d)].slice(0,3)})`).join(' · '),'')}${kpi('Produk paling naik Des vs Nov',fam.slice(0,3).map(x=>`${esc(x.n)} ${sgn(x.u,0)}`).join('<br>'),'')}${kpi('Perkiraan Desember 2026',rp(proj),`rata-rata harian Nov 2026 × pola kenaikan Des 2025 × 31 hari`,'hl')}</div></div>`,
+   `<div class="rp-grid2"><div class="rp-card">${lines({labels:days.map(d=>+d.slice(8)+''),series:[{name:'Nilai penjualan harian Des 2025',color:NAVY,vals}],every:2,marks})}<div class="rp-cap">Arsir = Sabtu & Minggu</div></div>
+   <div class="rp-side"><div class="rp-kpi"><span>Indeks per hari (100 = rata-rata Desember)</span>${hbars(order.map((w,i)=>({l:DOW[w],v:wkv[i],c:wkv[i]>=100?NAVY:GRAY})),{fmt:v=>nf(v),max:Math.max(...wkv.filter(Boolean))})}</div>${kpi('5 hari tertinggi',top.map(d=>`${+d.slice(8)} Des (${DOW[dow(d)].slice(0,3)})`).join(' · '),'')}${kpi('Produk paling naik Des vs Nov',fam.slice(0,3).map(x=>`${esc(x.n)} ${sgn(x.u,0)}`).join('<br>'),'')}${kpi('Perkiraan Desember 2026',rp(proj),`rata-rata harian Nov 2026 × pola kenaikan Des 2025 × 31 hari`,'hl')}</div></div>`,
    `Siapkan Desember dengan pola tahun lalu: naikkan rencana di tanggal puncak (${top.slice(0,3).map(d=>+d.slice(8)).join(', ')}) dan akhir pekan, prioritaskan ${fam.slice(0,2).map(x=>esc(x.n)).join(' & ')} yang paling naik. Pantau tiap minggu: kalau realisasi di bawah perkiraan, rencana dikoreksi.`,
    'Libur sekolah & Natal–Tahun Baru membuat pola Desember berbeda dari bulan biasa; perkiraan 2026 memakai rasio Des/Nov 2025, bukan angka mutlak 2025.');
  }
@@ -159,7 +158,7 @@ window.ForecastRapat=(()=>{
   const wk=Array(7).fill(0).map(()=>[0,0]);for(const [d,x] of D.TX.TD)if(d>=D.m26[0]){const w=dow(d);wk[w][0]+=x.c;wk[w][1]++;}const order=[1,2,3,4,5,6,0];
   const gc=gr(c26,c25),gb=gr(b26,b25);
   return slide(6,'Transaksi & basket size',`Transaksi ${gc>=0?'naik':'turun'} <u>${sgn(gc)}</u>, belanja per transaksi ${gb>=0?'naik':'turun'} <u>${sgn(gb)}</u>`,
-   `<div class="rp-grid2"><div class="rp-card">${bars({labels:MS,series:[{name:'Transaksi 2025',color:GRAY,vals:cv25},{name:'Transaksi 2026',color:NAVY,vals:cv26}],fmt:v=>nf(v),H:220,foot:cv26.map((v,i)=>v!=null&&cv25[i]?gr(v,cv25[i]):null)})}
+   `<div class="rp-grid2"><div class="rp-card rp-two">${bars({labels:MS,series:[{name:'Transaksi 2025',color:GRAY,vals:cv25},{name:'Transaksi 2026',color:NAVY,vals:cv26}],fmt:v=>nf(v),H:220,foot:cv26.map((v,i)=>v!=null&&cv25[i]?gr(v,cv25[i]):null)})}
     ${lines({labels:MS,series:[{name:'Basket 2025',color:GRAY,vals:bv25},{name:'Basket 2026',color:TEAL,vals:bv26}],H:190})}</div>
    <div class="rp-side">${kpi(`Transaksi Jan–${MS[D.nLast-1]} 2026`,nf(c26),`${chip(gc)} vs ${nf(c25)}`)}${kpi('Rata-rata belanja per transaksi',rp(b26),`${chip(gb)} vs ${rp(b25)}`)}${kpi('Basket tertinggi (3 bln)',byB.slice(0,3).map(r=>`${esc(oname(r.id))} ${rp(r.b)}`).join('<br>'),'')}${kpi('Basket terendah (3 bln)',byB.slice(-3).reverse().map(r=>`${esc(oname(r.id))} ${rp(r.b)}`).join('<br>'),'','warn')}${kpi('Hari paling ramai (rata-rata transaksi)',order.map(w=>[w,wk[w][1]?wk[w][0]/wk[w][1]:0]).sort((x,y)=>y[1]-x[1]).slice(0,2).map(([w])=>DOW[w]).join(' & '),'')}</div></div>`,
    `Omzet = jumlah transaksi × belanja per transaksi. ${gc!=null&&gb!=null?(gc>gb?'Pertumbuhan datang dari pembeli yang lebih banyak; peluang berikutnya menaikkan belanja per transaksi (paket, bundling, upsell minuman/roti).':'Belanja per transaksi naik lebih cepat dari jumlah pembeli; fokus berikutnya menambah pembeli (promo jam sepi, lokasi, member).'):''} Outlet dengan basket rendah jadi target program paket.`,
@@ -205,7 +204,7 @@ window.ForecastRapat=(()=>{
  function sNext(D,W){
   const items=[
    ['Desember','Rencana harian mengikuti pola Desember 2025 (tanggal puncak & akhir pekan), dievaluasi tiap minggu.'],
-   ['Stok vs margin','Target waste berbeda per produk; produk margin tinggi boleh lebih longgar, Chiffon lebih ketat.'],
+   ['Stok vs margin','Target waste berbeda per produk sesuai untung per pcs; produk yang margin hilangnya jauh di atas waste ditambah stoknya.'],
    ['Lost sales','Outlet yang sering habis sebelum jam 18.00 diberi tambahan stok atau transfer siang dari outlet terdekat.'],
    ['Outlet','Outlet yang turun 3 bulan berturut-turut dikunjungi & dievaluasi sebelum stoknya dipotong.'],
    ['Basket','Uji paket/bundling di outlet dengan belanja per transaksi terendah, ukur 4 minggu.'],
@@ -255,28 +254,28 @@ html.rp-open,html.rp-open body{overflow:hidden}
 .rp-tools{display:flex;align-items:center;gap:10px}.rp-count{font-size:13px;opacity:.8;font-variant-numeric:tabular-nums}
 .rp-tools button{height:32px;padding:0 12px;border:1px solid rgba(255,255,255,.3);border-radius:8px;background:transparent;color:#fff;font:600 13px inherit;font-family:inherit;cursor:pointer}
 .rp-tools button:hover{background:rgba(255,255,255,.12)}
-.rp-stage{flex:1;overflow:auto;padding:26px 34px 10px}
+.rp-stage{flex:1;overflow:auto;padding:20px 34px 10px}
 .rp-slide{display:none;max-width:1280px;margin:0 auto;animation:rpIn .25s ease}.rp-slide.on{display:block}
 @keyframes rpIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .rp-kick{font-size:12px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:${TEAL};margin-bottom:6px}
-.rp-slide h1{margin:0 0 18px;font-size:clamp(22px,2.6vw,34px);line-height:1.2;font-weight:800;color:${NAVY};letter-spacing:-.3px}
+.rp-slide h1{margin:0 0 14px;font-size:clamp(22px,2.6vw,34px);line-height:1.2;font-weight:800;color:${NAVY};letter-spacing:-.3px}
 .rp-slide h1 u{text-decoration:none;background:linear-gradient(transparent 62%,rgba(31,138,132,.22) 0)}
 .rp-lead{font-size:clamp(16px,1.6vw,21px);line-height:1.55;color:#3c4d5c;max-width:860px}
 .rp-cover{text-align:left;padding-top:6vh}.rp-cover h1{font-size:clamp(34px,5vw,60px)}.rp-logo{width:84px;height:84px;border-radius:50%;background:#fff;box-shadow:0 6px 24px rgba(23,43,66,.12);margin-bottom:22px;object-fit:contain}
 .rp-meta{margin-top:26px;font-size:14px;color:#6b7b8a}
 .rp-grid2{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(250px,1fr);gap:18px;align-items:start}
 .rp-card{background:#fff;border:1px solid #e1e7ed;border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px rgba(23,43,66,.04)}
-.rp-scroll{max-height:62vh;overflow:auto}
-.rp-side{display:grid;gap:12px}
-.rp-kpi{background:#fff;border:1px solid #e1e7ed;border-left:4px solid ${NAVY};border-radius:12px;padding:12px 14px}
+.rp-scroll{max-height:56vh;overflow:auto}
+.rp-side{display:grid;gap:10px}.rp-kpi .rp-hb{gap:2px}.rp-kpi .rp-hb-r{grid-template-columns:62px 1fr 30px;font-size:12px;padding:0}
+.rp-kpi{background:#fff;border:1px solid #e1e7ed;border-left:4px solid ${NAVY};border-radius:12px;padding:10px 14px}
 .rp-kpi.warn{border-left-color:${RED}}.rp-kpi.hl{border-left-color:${TEAL};background:#f1f8f7}
-.rp-kpi span{display:block;font-size:12px;color:#6b7b8a;font-weight:600}.rp-kpi b{display:block;font-size:20px;line-height:1.35;margin-top:3px;color:${NAVY}}.rp-kpi small{display:block;font-size:12px;color:#6b7b8a;margin-top:4px}
+.rp-kpi span{display:block;font-size:12px;color:#6b7b8a;font-weight:600}.rp-kpi b{display:block;font-size:18px;line-height:1.35;margin-top:3px;color:${NAVY}}.rp-kpi small{display:block;font-size:12px;color:#6b7b8a;margin-top:4px}
 .rp-chip{display:inline-block;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:700;background:#eef1f4;color:#5b6b79;white-space:nowrap}.rp-chip.up{background:#e3f3ef;color:#17766f}.rp-chip.down{background:#fbe9e5;color:#a8412f}
 .rp-take{margin-top:18px;display:flex;gap:14px;align-items:flex-start;background:${NAVY};color:#fff;border-radius:14px;padding:14px 18px;font-size:15px;line-height:1.55}
 .rp-take>b{flex:none;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;background:${TEAL};padding:4px 9px;border-radius:6px;margin-top:2px}
 .rp-src{margin-top:10px;font-size:12px;color:#7d8b98;line-height:1.5}
 .rp-note{margin-top:14px;font-size:14px;color:#3c4d5c;line-height:1.55;background:#fff;border:1px dashed #cdd6df;border-radius:12px;padding:12px 14px}
-.rp-svg{width:100%;height:auto;display:block}.rp-grid{stroke:#e8edf1}.rp-ax{font-size:12px;fill:#7d8b98}.rp-ax.up{fill:#17766f;font-weight:700}.rp-ax.down{fill:#a8412f;font-weight:700}
+.rp-svg{width:100%;height:auto;max-height:46vh;display:block}.rp-two .rp-svg{max-height:27vh}.rp-grid{stroke:#e8edf1}.rp-ax{font-size:12px;fill:#7d8b98}.rp-ax.up{fill:#17766f;font-weight:700}.rp-ax.down{fill:#a8412f;font-weight:700}
 .rp-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#5b6b79;margin-top:4px}.rp-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .rp-cap{font-size:12px;color:#7d8b98;margin-top:2px}
 .rp-mini{margin-top:12px;border-top:1px solid #eef1f4;padding-top:10px}.rp-mini>b{font-size:13px;color:#3c4d5c}
