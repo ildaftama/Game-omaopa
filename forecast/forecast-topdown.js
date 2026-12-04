@@ -241,6 +241,29 @@ window.ForecastTopdown=(()=>{
  }
  // Tambahan dari list habis harian (owner 2026-11-23). Isinya angka tujuan per outlet & produk dari dokumen
  // privat. Tidak pernah menimpa rencana tersimpan sendiri: forecaster menekan tombol, meneliti, lalu menyimpan.
+ // Saran tambah Malmil (owner 2026-12-04, uji 25 Nov-3 Des: tim + setengah selisih ke permintaan sebenarnya =
+ // laba +Rp1,6 jt/8 hari, sisa Malmil 10,0% -> 11,5%). Permintaan = terjual + lost (riwayat lost harian), median
+ // hari yang sama 8 minggu x tren. Pengaman supaya tidak overstok: hanya Malmil Cheese/Choco; min. 3 sampel hari
+ // sama & min. 2 di antaranya benar-benar habis (ada lost); tambah = setengah selisih, maks. 40% reguler & 8 pcs,
+ // min. 2 pcs; outlet yang sudah dipotong hujan dilewati. Hanya saran -- diterapkan lewat tombol, lalu disimpan.
+ const MM_P=[2,3];
+ function mmLeft(){
+  const L=window.ForecastLostDaily;if(!L?.days||!draft||!date||date<today())return null;
+  const PLAN_LAB=[0,1,2,3,6,6,6,7,8,9,11,12],add=(d,n)=>model.shift(d,n),wd=d=>new Date(d+'T00:00:00Z').getUTCDay();
+  const q=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),i=(s.length-1)/2,lo=Math.floor(i),hi=Math.ceil(i);return s[lo]+(s[hi]-s[lo])*(i-lo);};
+  const ordM=new Map();for(const r of window.PcsPanels?.data?.()?.orders?.days||[])if(r.date>=add(date,-56)&&r.date<date)ordM.set(r.date+'|'+r.id,r.qty);
+  const days=Object.keys(L.days).filter(d=>d<date&&d>=add(date,-56)&&L.src?.[d]!=='dr').sort(),out=[];let pcs=0;
+  for(const id of Object.keys(draft.cells)){if(draft.rain?.[id])continue;const H=days.filter(d=>L.days[d]?.[id]);
+   for(const p of MM_P){if(draft.mm?.[id]?.[p]!=null)continue;const l=PLAN_LAB[p],cell=d=>L.days[d][id][l]||[0,0],val=d=>Math.max(0,(cell(d)[0]||0)+(cell(d)[1]||0)-(ordM.get(d+'|'+id)?.[p]||0));
+    const same=H.filter(d=>wd(d)===wd(date));if(same.length<3||same.filter(d=>(cell(d)[1]||0)>=1).length<2)continue;
+    const a=q(H.filter(d=>d>=add(date,-14)).map(val)),b=q(H.filter(d=>d<add(date,-14)&&d>=add(date,-28)).map(val)),tr=a!=null&&b>0?Math.max(.85,Math.min(1.15,a/b)):1;
+    const reg=Number(draft.cells[id][p])||0,t=Math.min(Math.floor(Math.max(0,q(same.map(val))*tr-reg)/2),Math.ceil(reg*.4),8);
+    if(t>=2){out.push({id,p,t});pcs+=t;}}}
+  return {list:out,pcs,done:Object.keys(draft.mm||{}).length>0};
+ }
+ function mmHtml(){const m=mmLeft();if(!m)return '';if(!m.pcs)return m.done?'<div class="ft-boost done">Tambahan Malmil (sering habis) sudah masuk ke rencana ini.</div>':'';
+  const ids=[...new Set(m.list.map(x=>x.id))],tip=ids.map(id=>`${name(id)}: ${m.list.filter(x=>x.id===id).map(x=>`${x.p===2?'Cheese':'Choco'} +${x.t}`).join(', ')}`).join('\n');
+  return `<div class="ft-boost" title="${esc(tip)}"><span><b>Malmil sering habis</b> di ${ids.length} outlet (permintaan sebenarnya, termasuk yang tidak terlayani, lebih tinggi dari rencana). Saran tambah <b>${nf(m.pcs)} pcs</b> — setengah selisihnya saja supaya tidak overstok.</span><button type="button" class="button fp-primary" data-ft-mm ${locked()?'disabled':''}>Tambahkan ke rencana</button></div>`;}
  function boostLeft(){const day=window.ForecastStockBoost?.dates?.[date];if(!day||!draft)return null;let pcs=0;const outlets=new Set(),by=[0,0,0,0];for(const [id,row] of Object.entries(day)){const cells=draft.cells[id];if(!cells)continue;for(const [p,want] of Object.entries(row)){const gap=Number(want)-(Number(cells[p])||0);if(gap>0){pcs+=gap;outlets.add(id);by[+p<2?0:+p<4?1:+p<7?2:3]+=gap;}}}return {pcs,outlets:outlets.size,by};}
  function boostHtml(){const b=boostLeft();if(!b)return '';if(!b.pcs)return '<div class="ft-boost done">Tambahan dari list habis sudah masuk ke rencana ini.</div>';const parts=[['Malmil',b.by[1]],['Chiffon',b.by[3]],['Ogura',b.by[0]],['Mini',b.by[2]]].filter(x=>x[1]).map(x=>`${x[0]} ${x[1]}`).join(', ');return `<div class="ft-boost"><span><b>Banyak outlet habis hari ini.</b> Saran tambah <b>${nf(b.pcs)} pcs</b> di ${b.outlets} outlet (${parts}).</span><button type="button" class="button fp-primary" data-ft-boost ${locked()?'disabled':''}>Tambahkan ke rencana</button></div>`;}
  function allocate(target,perOutlet=true){
@@ -504,7 +527,7 @@ window.ForecastTopdown=(()=>{
       <div class="ft-target"><label for="ft-target">Target omzet reguler</label><div class="ft-target-input"><span>Rp</span><input id="ft-target" inputmode="numeric" value="${esc(nf(draft.target))}" autocomplete="off"></div><small>${diff==null?'':Math.abs(diff)<.05?'sesuai prediksi':`${diff>0?'+':''}${diff.toLocaleString('id-ID',{maximumFractionDigits:1})}% dari prediksi`}</small></div>
      </div>
      ${pred?`<div class="ft-chips"><span class="ft-chips-l">Buffer</span>${BUFFERS.map(b=>`<button type="button" class="ft-chip ${Math.abs((diff??-99)-b)<.05?'on':''} ${b===c.net.pct?'sug':''}" data-ft-buffer="${b}">${b?(b>0?'+':'−')+Math.abs(b)+'%':'0%'}${b===c.net.pct?' · saran':''}</button>`).join('')}</div>`:''}
-     ${(()=>{const a=[eventAdvice(c),boostHtml(),dayWarn(),pred?netWhy(c):'',rainSummary(c)].filter(Boolean).join('');return a?`<div class="ft-advice"><span class="ft-advice-h">Saran untuk tanggal ini</span>${a}</div>`:'';})()}
+     ${(()=>{const a=[eventAdvice(c),boostHtml(),mmHtml(),dayWarn(),pred?netWhy(c):'',rainSummary(c)].filter(Boolean).join('');return a?`<div class="ft-advice"><span class="ft-advice-h">Saran untuk tanggal ini</span>${a}</div>`:'';})()}
      <div class="ft-ctrl-act"><label class="ft-toggle"><input type="checkbox" id="ft-per-outlet" ${draft.perOutlet?'checked':''}> Sesuaikan porsi outlet dari waste & habis stok <small>(${adjN} outlet digeser)</small></label><button type="button" class="button fp-primary" data-ft-allocate>Bagi otomatis ke outlet & produk</button></div>
     </div>
     <div class="ft-kpis">
@@ -612,6 +635,7 @@ window.ForecastTopdown=(()=>{
   const oo=e.target.closest('[data-ft-open-outlet]');
   if(oo){window.ForecastWorkspace?.openOutlet?.(oo.dataset.ftOpenOutlet,date);return true;}
   if(e.target.closest('[data-ft-delete-all]')){const recs=compute().ids.map(record).filter(Boolean);window.ForecastWorkspace?.askDelete?.(recs,`${recs.length} rencana outlet tanggal ${dateLabel(date)}`);return true;}
+  if(e.target.closest('[data-ft-mm]')){if(locked())return true;const m=mmLeft();let n=0;if(m){draft.mm=draft.mm||{};for(const x of m.list){const cur=Number(draft.cells[x.id][x.p])||0;draft.cells[x.id][x.p]=String(cur+x.t);(draft.mm[x.id]=draft.mm[x.id]||{})[x.p]=x.t;n+=x.t;}}persist();message=`${nf(n)} pcs Malmil ditambahkan. Teliti angkanya, lalu klik simpan.`;return true;}
   if(e.target.closest('[data-ft-boost]')){if(locked())return true;const day=window.ForecastStockBoost?.dates?.[date]||{};let n=0;for(const [id,row] of Object.entries(day)){const cells=draft.cells[id];if(!cells)continue;for(const [p,want] of Object.entries(row)){const cur=Number(cells[p])||0;if(Number(want)>cur){cells[p]=String(want);n+=Number(want)-cur;}}}persist();message=`${nf(n)} pcs ditambahkan. Teliti angkanya, lalu klik simpan.`;return true;}
   if(e.target.closest('[data-ft-allocate]')){
    const tgt=document.getElementById('ft-target');if(tgt)draft.target=Number(String(tgt.value).replace(/\D/g,''))||0;

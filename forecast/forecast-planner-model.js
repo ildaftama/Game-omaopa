@@ -85,13 +85,19 @@
  // (sisi minus lebih lebar, sisi plus menyempit). Kalau sering kurang (terjual > kirim, berarti
  // dapat transfer/habis), saran dinaikkan sedikit -- dibatasi lebih kecil karena penjualan
  // tertahan stok. Bobot naik dengan jumlah hari (n/(n+4)), minimal 3 hari data.
+ const LOST_LAB=[0,1,2,3,6,6,6,7,8,9,11,12];
  const PERF_DAYS=28,PERF_MIN=3,PERF_TARGET=.03,PERF_CUT=.30,PERF_ADD=.12;
  const perfCache=new Map();
  function cmpCached(r,sales,orders){const k=r.key+'|'+r.revision+'|'+(sales?.days?.length||0)+'|'+(orders?.days?.length||0);let c=perfCache.get(k);if(!c){c=compare(r,sales,orders);if(perfCache.size>5000)perfCache.clear();perfCache.set(k,c);}return c;}
  function planPerformance(records,sales,orders,id,target){
   const from=shift(target,-PERF_DAYS),acc=names.map(()=>({out:0,sold:0,over:0,under:0,n:0}));let days=0;
   for(const r of records||[]){if(r.outlet!==id||r.date<from||r.date>=target)continue;const c=cmpCached(r,sales,orders);if(!c.est)continue;days++;
-   c.est.forEach((e,p)=>{if(!e.out&&!e.sold)return;const a=acc[p];a.out+=e.out;a.sold+=e.sold;a.over+=Math.max(0,e.out-e.sold);a.under+=Math.max(0,e.sold-e.out);a.n++;});}
+   // Owner 2026-12-04: "kurang" dulu = terjual > kiriman, padahal terjual tidak bisa melebihi kiriman -> hampir
+   // selalu 0 dan f hanya pernah memotong. Sekarang ditambah lost sales (riwayat lost harian) x0,5 -- separuh
+   // saja karena estimasi per sel kasar & uji 25 Nov-3 Des: menaikkan penuh ke permintaan malah menurunkan laba.
+   // Mini (p 4-6) tidak ikut: menambah Mini merugi di uji. Kenaikan tetap dibatasi PERF_ADD (+12%).
+   const LD=root.ForecastLostDaily,ld=LD?.src?.[r.date]&&LD.src[r.date]!=='dr'?LD.days?.[r.date]?.[id]:null;
+   c.est.forEach((e,p)=>{if(!e.out&&!e.sold)return;const a=acc[p];a.out+=e.out;a.sold+=e.sold;a.over+=Math.max(0,e.out-e.sold);a.under+=Math.max(0,e.sold-e.out)+(ld&&!(p>=4&&p<=6)?.5*(ld[LOST_LAB[p]]?.[1]||0):0);a.n++;});}
   return acc.map(a=>{
    if(a.n<PERF_MIN||!(a.out>0))return {...a,f:1,skew:0,days};
    const wasteRate=a.over/a.out,shortRate=a.under/Math.max(1,a.sold),net=wasteRate-PERF_TARGET-shortRate,k=a.n/(a.n+4);
