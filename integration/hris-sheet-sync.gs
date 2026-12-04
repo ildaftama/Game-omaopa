@@ -34,6 +34,21 @@ function sinkronPenuh() {
   try { props_().deleteProperty('hashSheet'); return jalankan_(true); } finally { lock.releaseLock(); }
 }
 
+// Cek tanpa menulis apa pun: siapa saja yang dibaca dari tab selain All Employee (mis. tab Management).
+function cekTabLain() {
+  var res = HrisImport.parse(bacaSheet_(props_().getProperty('SHEET_ID')), ambilOutlet_());
+  Logger.log('Total baris: ' + res.items.length + ', aktif: ' + res.stats.aktif);
+  Logger.log('Dari tab lain (' + res.stats.tabLain.length + '): ' + res.stats.tabLain.join(', '));
+  return res.stats.tabLain;
+}
+
+// Sinkron biasa (hanya baris berubah) tapi abaikan sidik sheet, dipakai sesudah kode diperbarui.
+function sinkronSekarang() {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try { props_().deleteProperty('hashSheet'); return jalankan_(false); } finally { lock.releaseLock(); }
+}
+
 function pasangSinkron() {
   hapusSinkron();
   ScriptApp.newTrigger('sinkronKaryawan').timeBased().everyMinutes(5).create();
@@ -641,6 +656,52 @@ function tulisJadwalStatus_(o) {
       });
     });
 
+    // Tab daftar lain (mis. "Management", dibuat HRD 4 Des 2026): orang yang barisnya dipindah dari All Employee ke tab sendiri.
+    // Tanpa ini mereka dianggap hilang dari sheet lalu dinonaktifkan. Dibaca hanya baris yang namanya TIDAK ada di All Employee.
+    var namaAE={}; items.forEach(function(x){ namaAE[norm(x.namaLengkap)]=1; });
+    var STATUS_VAL={'aktif':1,'tidak aktif':1,'nonaktif':1,'termination':1,'resign':1,'keluar':1};
+    var tabLain=[];
+    Object.keys(sheets).forEach(function(tab){
+      if(tab==='All Employee') return;
+      var rows=sheets[tab]; if(!rows||rows.length<2) return;
+      var h=headerIndex(rows,['Name','Join']); if(h<0) return;
+      var hh=rows[h].map(function(x){ return txt(x); }), ni=hh.indexOf('Name'), ji=hh.indexOf('Join');
+      // blok kiri saja: tabel karyawan keluar di sebelah kanan dimulai dengan kolom "No" berikutnya
+      var akhir=hh.length; for(var c=ni+1;c<hh.length;c++){ if(hh[c]==='No'||hh[c]==='Nama'){ akhir=c; break; } }
+      function ci(nm){ var i=hh.indexOf(nm); return i>=0&&i<akhir?i:-1; }
+      function ciAtas(nm){ for(var k=Math.max(0,h-2);k<=h;k++){ var i=(rows[k]||[]).map(function(x){ return txt(x); }).indexOf(nm); if(i>=0&&i<akhir) return i; } return -1; }
+      var di=ci('Division'), ti=ci('Team'), li=ci('Location'), pi=ci('Position')>=0?ci('Position'):ci('Level'), dsi=ci('Description'), pvi=ciAtas('PrivyID'), bi=ci('BPJS TK');
+      var kontrakI=CONTRACT_COLS.map(function(n){ return ci(n); }).filter(function(i){ return i>=0; });
+      // kolom status: kolom di blok kiri yang isinya paling sering Aktif / Tidak Aktif / Termination
+      var skor={}; rows.slice(h+1).forEach(function(r){ for(var c=0;c<akhir;c++){ if(STATUS_VAL[norm(r[c])]) skor[c]=(skor[c]||0)+1; } });
+      var si=-1, best=0; Object.keys(skor).forEach(function(c){ if(skor[c]>best){ best=skor[c]; si=+c; } });
+      if(si<0) return;
+      rows.slice(h+1).forEach(function(r){
+        var name=txt(r[ni]); if(!name || namaAE[norm(name)]) return;
+        var join=toYmd(r[ji]); if(!join) return;
+        var st=txt(r[si]); if(!STATUS_VAL[norm(st)]) return;
+        var aktif=norm(st)==='aktif';
+        var ends=kontrakI.map(function(i){ return toYmd(r[i]); }).filter(Boolean).sort();
+        var riw=[], start=join; ends.forEach(function(e,i){ riw.push({ke:i+1, mulai:start||'', selesai:e}); start=addDay(e); });
+        var last=riw[riw.length-1]||{};
+        var loc=li>=0?txt(r[li]):'', om=match(loc), div=di>=0?txt(r[di]):'', team=ti>=0?txt(r[ti]):'', pos=pi>=0?txt(r[pi]):'';
+        var lvl=levelOf(div,pos), legacy=norm(name)+'|'+join, desc=dsi>=0?txt(r[dsi]):'';
+        namaAE[norm(name)]=1;
+        var bp=bi>=0?txt(r[bi]):'';
+        items.push({
+          key:legacy, legacyKey:legacy, docId:docIdFor(legacy), nomorPegawai:'', namaLengkap:name, aktif:aktif,
+          outlet:om.name, outletOk:om.ok, sheetLocation:loc,
+          divisi:div, subDivisi:team, posisi:lvl==='staff'?team:'', grade:(lvl==='staff' && pos && norm(pos)!=='staff')?pos:'',
+          strukturalLevel:lvl, sheetPosition:pos,
+          tanggalMasuk:join, kontrakJenis:'Kontrak', kontrakMulai:last.mulai||'', kontrakSelesai:last.selesai||'', kontrakKe:riw.length, riwayatKontrak:riw,
+          statusKaryawan:st, statusTermination:'', tanggalKeluar:'', alasanKeluar:aktif?'':desc, catatanSheet:aktif?desc:'',
+          pengajuanPerpanjangan:'', keteranganKontrak:'',
+          privyId:pvi>=0?txt(r[pvi]).replace(/^-$/,''):'', bpjsTk:/^\d{6,}$/.test(bp)?bp:(bpjs[norm(name)+'|'+join]||''), tabSheet:tab
+        });
+        tabLain.push(name+' ('+tab+')');
+      });
+    });
+
     var aktif=items.filter(function(x){ return x.aktif; });
     var unknownLoc={};
     aktif.forEach(function(x){ if(!x.outletOk) unknownLoc[x.sheetLocation||'(kosong)']=(unknownLoc[x.sheetLocation||'(kosong)']||0)+1; });
@@ -651,7 +712,7 @@ function tulisJadwalStatus_(o) {
         lapsed:aktif.filter(function(x){ return x.kontrakSelesai && x.kontrakSelesai<today; }).length,
         noContract:aktif.filter(function(x){ return !x.kontrakSelesai; }).length,
         withBpjs:aktif.filter(function(x){ return x.bpjsTk; }).length,
-        unknownLoc:unknownLoc, duplicates:dupKeys
+        unknownLoc:unknownLoc, duplicates:dupKeys, tabLain:tabLain
       }
     };
   }

@@ -32,6 +32,21 @@ function sinkronPenuh() {
   try { props_().deleteProperty('hashSheet'); return jalankan_(true); } finally { lock.releaseLock(); }
 }
 
+// Cek tanpa menulis apa pun: siapa saja yang dibaca dari tab selain All Employee (mis. tab Management).
+function cekTabLain() {
+  var res = HrisImport.parse(bacaSheet_(props_().getProperty('SHEET_ID')), ambilOutlet_());
+  Logger.log('Total baris: ' + res.items.length + ', aktif: ' + res.stats.aktif);
+  Logger.log('Dari tab lain (' + res.stats.tabLain.length + '): ' + res.stats.tabLain.join(', '));
+  return res.stats.tabLain;
+}
+
+// Sinkron biasa (hanya baris berubah) tapi abaikan sidik sheet, dipakai sesudah kode diperbarui.
+function sinkronSekarang() {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try { props_().deleteProperty('hashSheet'); return jalankan_(false); } finally { lock.releaseLock(); }
+}
+
 function pasangSinkron() {
   hapusSinkron();
   ScriptApp.newTrigger('sinkronKaryawan').timeBased().everyMinutes(5).create();
