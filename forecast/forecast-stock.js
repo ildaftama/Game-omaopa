@@ -23,7 +23,7 @@ window.ForecastStock=(()=>{
  // PRIOR_W 1,0: kalibrasi 1-26 Nov (uji balik semua hari, 11.813 kasus) -> bias -2%.
  const OPEN=8,CLOSE=20,PRIOR_W=1,KURANG=.8,STALE_MIN=40;
  const ST={habis:['Habis','habis'],kurang:['Kurang stok','kurang'],normal:['Normal','normal'],over:['Over stok','over'],na:['Belum terbaca','na'],baru:['Produk baru','baru']};
- const state={view:'stok',area:'all',group:'all',status:null,outlet:null};try{const v=JSON.parse(localStorage.getItem('omaopa-stock-ui')||'{}');for(const k of ['view','area','group'])if(typeof v[k]==='string')state[k]=v[k];}catch{}
+ const state={view:'stok',area:'all',group:'all',status:null,outlet:null,hDay:null};try{const v=JSON.parse(localStorage.getItem('omaopa-stock-ui')||'{}');for(const k of ['view','area','group'])if(typeof v[k]==='string')state[k]=v[k];}catch{}
  const remember=()=>{try{localStorage.setItem('omaopa-stock-ui',JSON.stringify({view:state.view,area:state.area,group:state.group}));}catch{}};let selected='__all__',baseCache=null;
  const name=id=>window.OUTLET_INTELLIGENCE?.outlets?.[id]?.name||id;
  const weekend=d=>{const w=new Date(d+'T00:00:00Z').getUTCDay();return w===0||w===6;};
@@ -306,9 +306,45 @@ window.ForecastStock=(()=>{
  const STATUS_OPTS=[['all','Semua status'],['act','Perlu tindakan'],['habis','Habis'],['kurang','Kurang stok'],['over','Over stok'],['normal','Normal'],['baru','Produk baru']];
  const okStatus=st=>!state.status||state.status==='all'?true:state.status==='act'?['habis','kurang','over'].includes(st):st===state.status;
  const sel=(key,opts,val,label)=>`<label class="st-sel"><span>${label}</span><select data-st-sel="${key}">${opts.map(([k,t])=>`<option value="${esc(k)}"${k===val?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+ // Owner 2026-12-04: riwayat stok harian -- sisa akhir tiap outlet x produk pada tanggal terpilih, dan nasibnya
+ // besok pagi: dibuang (waste, kolom waste Daily Report besok) atau dibawa jual lagi. STOCK_DAILY per sel:
+ // [tersedia = sisa kemarin + kiriman + transfer masuk - keluar, kiriman, tf masuk, tf keluar, sisa akhir, lengkap, waste pagi].
+ const addDay=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
+ const dLong=d=>new Date(d+'T00:00:00Z').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+ function histDays(){const S=window.STOCK_DAILY?.days||{},t=today();return Object.keys(S).filter(d=>d<t&&Object.keys(S[d]||{}).length).sort();}
+ function histCell(d,id,lab){const S=window.STOCK_DAILY?.days||{},v=S[d]?.[id]?.[lab];if(!v)return null;const nx=S[addDay(d,1)]?.[id],w=nx?(nx[lab]?.[6]||0):null;
+  const sisa0=Math.max(0,v[0]-v[1]-(v[2]||0)+(v[3]||0)),jual=Math.max(0,v[0]-(v[6]||0)),end=v[4]||0;
+  return {sisa0,wPagi:v[6]||0,kirim:v[1]||0,tin:v[2]||0,tout:v[3]||0,jual,sold:Math.max(0,jual-end),end,waste:w==null?null:Math.min(end,w),carry:w==null?null:Math.max(0,end-w),next:!!nx};}
+ function histView(){
+  const ds=histDays();if(!ds.length)return '<div class="st-empty"><b>Riwayat stok belum tersedia.</b><span>Riwayat diambil dari Daily Report harian.</span></div>';
+  if(!state.hDay||!ds.includes(state.hDay))state.hDay=ds.at(-1);
+  const d=state.hDay,i=ds.indexOf(d),S=window.STOCK_DAILY.days;
+  const areas=areaList(),seen=new Set(),groups=[];
+  const idsDay=Object.keys(S[d]||{}).filter(id=>selected==='__all__'||id===selected);
+  for(const a of areas){if(state.area!=='all'&&selected==='__all__'&&a.key!==state.area)continue;const rows=idsDay.filter(id=>a.ids.includes(id)&&!seen.has(id));rows.forEach(id=>seen.add(id));if(rows.length)groups.push({...a,rows});}
+  if(state.area==='all'||selected!=='__all__'){const rest=idsDay.filter(id=>!seen.has(id));if(rest.length)groups.push({key:'Lainnya',title:'Lainnya',ids:rest,centers:[],rows:rest});}
+  const all=groups.flatMap(g=>g.rows),cols=LABELS.map((_,l)=>l).filter(l=>inGroup(l)&&all.some(id=>S[d][id]?.[l]));
+  let tEnd=0,tW=0,tC=0,tW0=0,nW=0,pend=0;const prodW=new Map();
+  for(const id of all)for(const l of cols){const c=histCell(d,id,l);if(!c)continue;tEnd+=c.end;tW0+=c.wPagi;if(c.waste==null){if(c.end)pend++;continue;}tW+=c.waste;tC+=c.carry;if(c.waste>0){nW++;prodW.set(l,(prodW.get(l)||0)+c.waste);}}
+  const nextIn=!!S[addDay(d,1)]&&Object.keys(S[addDay(d,1)]).length;
+  const topW=[...prodW].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([l,n])=>`${esc(LABELS[l])} ${nf(n)}`).join(' · ');
+  const nav=`<div class="st-hnav"><button type="button" data-st-hstep="-1" ${i<=0?'disabled':''} aria-label="Hari sebelumnya">‹</button><label><span>Tanggal</span><input type="date" data-st-hday value="${d}" min="${ds[0]}" max="${ds.at(-1)}"></label><button type="button" data-st-hstep="1" ${i>=ds.length-1?'disabled':''} aria-label="Hari berikutnya">›</button><b>${esc(dLong(d))}</b></div>`;
+  const sums=`<div class="st-sums st-hsums"><div class="st-sum na"><span>Sisa akhir hari itu</span><strong>${nf(tEnd)} pcs</strong><small>stok tersisa saat tutup</small></div><div class="st-sum habis"><span>Jadi waste besok pagi</span><strong>${nextIn?nf(tW)+' pcs':'—'}</strong><small>${nextIn?(topW||'tidak ada yang dibuang'):'Daily Report besok belum ada'}</small></div><div class="st-sum normal"><span>Dibawa jual lagi</span><strong>${nextIn?nf(tC)+' pcs':'—'}</strong><small>sisa yang tidak dibuang</small></div><div class="st-sum kurang"><span>Waste pagi hari itu</span><strong>${nf(tW0)} pcs</strong><small>sisa hari sebelumnya yang dibuang</small></div></div>`;
+  const cellH=c=>{if(!c)return '<td class="st-c empty">·</td>';if(!c.end)return `<td class="st-c st-h0" title="Habis / sisa 0 · terjual ${nf(c.sold)}">0</td>`;
+   if(c.waste==null)return `<td class="st-c na" title="Sisa ${nf(c.end)} · nasibnya belum tercatat">${nf(c.end)}</td>`;
+   if(c.waste>0)return `<td class="st-c st-hw" title="Sisa ${nf(c.end)}: ${nf(c.waste)} jadi waste${c.carry?`, ${nf(c.carry)} dibawa jual`:''}">${nf(c.end)}<i>W ${nf(c.waste)}</i></td>`;
+   return `<td class="st-c st-hc" title="Sisa ${nf(c.end)}: semua dibawa jual besok">${nf(c.end)}</td>`;};
+  const det=id=>{const rows=cols.map(l=>[l,histCell(d,id,l)]).filter(([,c])=>c&&(c.sisa0||c.kirim||c.end||c.sold||c.tin||c.tout)).map(([l,c])=>`<tr class="${c.waste>0?'w':''}"><th scope="row">${esc(LABELS[l])}</th><td>${nf(c.sisa0)}${c.wPagi?`<small>−${nf(c.wPagi)} waste</small>`:''}</td><td>${nf(c.kirim)}</td><td>${c.tin||c.tout?`${c.tin?'+'+nf(c.tin):''}${c.tin&&c.tout?' / ':''}${c.tout?'−'+nf(c.tout):''}`:'—'}</td><td>${nf(c.jual)}</td><td>${nf(c.sold)}</td><td><b>${nf(c.end)}</b></td><td>${c.waste==null?(c.end?'<span class="st-hpend">belum tercatat</span>':'—'):c.waste>0?`<b class="st-hwt">${nf(c.waste)} waste</b>${c.carry?`<small>${nf(c.carry)} dibawa</small>`:''}`:c.end?`<span class="st-hct">${nf(c.carry)} dibawa jual</span>`:'—'}</td></tr>`).join('');
+   return `<div class="st-scroll"><table class="st-htable"><thead><tr><th>Produk</th><th>Sisa kemarin</th><th>Kiriman</th><th>Transfer</th><th>Stok jual</th><th>Terjual</th><th>Sisa akhir</th><th>Besok pagi</th></tr></thead><tbody>${rows||'<tr><td colspan="8">Tidak ada stok.</td></tr>'}</tbody></table></div>`;};
+  const sections=groups.map(a=>{const rows=[...a.rows].sort((x,y)=>(a.centers.includes(y)-a.centers.includes(x))||name(x).localeCompare(name(y))).map(id=>{const open=state.outlet===id||selected===id;return `<tr class="${open?'open':''}"><th scope="row"><button type="button" data-st-outlet="${esc(id)}" aria-expanded="${open}"><span class="st-caret">${open?'▾':'▸'}</span>${esc(name(id))}${a.centers.includes(id)?' <i>Center</i>':''}</button></th>${cols.map(l=>cellH(histCell(d,id,l))).join('')}</tr>${open?`<tr class="st-open"><td colspan="${cols.length+1}">${det(id)}</td></tr>`:''}`;}).join('');
+   return `<section class="st-area"><h3>${esc(a.title)}<small>${a.rows.length} outlet</small></h3><div class="st-scroll"><table class="st-grid"><thead><tr><th>Outlet</th>${cols.map(l=>`<th title="${esc(LABELS[l])}">${esc(SHORT[l])}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;}).join('');
+  const legend=`<div class="st-legend"><b class="st-pill st-hw">W = jadi waste</b><b class="st-pill st-hc">dibawa jual lagi</b><b class="st-pill st-h0">habis</b><b class="st-pill na">belum tercatat</b><span class="st-hint">Angka = sisa akhir hari itu · klik nama outlet untuk rincian stok</span></div>`;
+  return `${nav}${sums}${legend}${sections||'<div class="st-empty"><b>Tidak ada data untuk filter ini.</b></div>'}<p class="wl-foot">Dari Daily Report. <b>Sisa akhir</b> = stok saat tutup. <b>Jadi waste</b> = kolom waste Daily Report besok pagi (sisa yang dibuang); sisanya dibawa jual lagi. Bila Daily Report besok belum diisi, nasib sisa ditandai "belum tercatat". Terjual = stok jual − sisa akhir (termasuk pesanan).${pend&&nextIn?` ${nf(pend)} sel sisa belum tercatat di Daily Report besok.`:''}</p>`;
+ }
  function view(){
+  if(state.view==='hist')return histShell();
   const c=compute();
-  if(!c.ok)return `<div class="st-empty"><b>${esc(c.reason)}</b><span>Data diperbarui tiap 15 menit pukul 08.30–20.45.</span></div>`;
+  if(!c.ok)return `<div class="st-top"><div class="st-seg" role="tablist"><button type="button" role="tab" data-st-view="hist">Lihat riwayat harian</button></div></div><div class="st-empty"><b>${esc(c.reason)}</b><span>Data diperbarui tiap 15 menit pukul 08.30–20.45.</span></div>`;
   const areas=areaList(),byArea=new Map(),seen=new Set();
   for(const a of areas){const rows=c.outlets.filter(o=>a.ids.includes(o.id)&&!seen.has(o.id));rows.forEach(o=>seen.add(o.id));if(rows.length)byArea.set(a.key,{...a,rows});}
   const rest=c.outlets.filter(o=>!seen.has(o.id));if(rest.length)byArea.set('Lainnya',{key:'Lainnya',title:'Lainnya',ids:rest.map(o=>o.id),centers:[],rows:rest});
@@ -323,10 +359,10 @@ window.ForecastStock=(()=>{
   // Owner 2026-11-30: tab Tambah produksi dikunci khusus Master sampai konsepnya selesai.
   // Owner 2026-11-30: tab Tambah produksi dibuka untuk semua, dengan label tahap pengembangan.
   const canProd=true;
-  if(!['stok','transfer','log',...(canProd?['prod']:[])].includes(state.view))state.view='stok';
+  if(!['stok','transfer','log','hist',...(canProd?['prod']:[])].includes(state.view))state.view='stok';
   const nProd=canProd?(window.ForecastAddProd?.badge?.(c)||0):0;
   const nTrips=transfers(c).trips.filter(t=>(!ids||ids.has(t.from)||ids.has(t.to))&&t.items.some(x=>inGroup(x.lab))).length;
-  const seg=`<div class="st-seg" role="tablist" aria-label="Tampilan">${[['stok','Stok'],['transfer','Rekomendasi transfer'],...(canProd?[['prod','Tambah produksi <small class="st-dev">tahap pengembangan</small>']]:[]),['log','Catatan transfer']].map(([k,t])=>`<button type="button" role="tab" data-st-view="${k}" aria-selected="${state.view===k}" class="${state.view===k?'on':''}">${t}${k==='transfer'&&nTrips?` <em>${nTrips}</em>`:''}${k==='prod'&&nProd?` <em class="ap">${nProd}</em>`:''}${k==='log'&&nIss?` <em class="warn" title="Transfer di Daily Report yang belum dicatat atau tidak sesuai (hari ini & kemarin)">${nIss} perlu dicek</em>`:k==='log'&&nLog?` <em class="n">${nLog}</em>`:''}</button>`).join('')}</div>${window.ForecastTransferAPI?.canWrite?.()?'<button type="button" class="st-add" data-st-add>+ Catat transfer</button>':''}`;
+  const seg=`<div class="st-seg" role="tablist" aria-label="Tampilan">${[['stok','Stok'],['transfer','Rekomendasi transfer'],...(canProd?[['prod','Tambah produksi <small class="st-dev">tahap pengembangan</small>']]:[]),['log','Catatan transfer'],['hist','Riwayat harian']].map(([k,t])=>`<button type="button" role="tab" data-st-view="${k}" aria-selected="${state.view===k}" class="${state.view===k?'on':''}">${t}${k==='transfer'&&nTrips?` <em>${nTrips}</em>`:''}${k==='prod'&&nProd?` <em class="ap">${nProd}</em>`:''}${k==='log'&&nIss?` <em class="warn" title="Transfer di Daily Report yang belum dicatat atau tidak sesuai (hari ini & kemarin)">${nIss} perlu dicek</em>`:k==='log'&&nLog?` <em class="n">${nLog}</em>`:''}</button>`).join('')}</div>${window.ForecastTransferAPI?.canWrite?.()?'<button type="button" class="st-add" data-st-add>+ Catat transfer</button>':''}`;
   const fresh=`<div class="st-fresh${stale?' stale':''}"><i aria-hidden="true"></i><span>Data ${c.lastH!=null?hm(c.lastH):'—'}${stale?` · ${nf(age)} mnt belum berubah`:''}</span><small>Daily Report ${daily}${nPlan?` · ${nf(nPlan)} outlet pakai rencana forecaster (kiriman di Daily Report belum terisi)`:''}</small></div>`;
   const filters=`<div class="st-tools">${selected==='__all__'?sel('area',[['all','Semua area'],...[...byArea.values()].map(a=>[a.key,a.title])],state.area,'Area'):`<span class="st-one"><small>Outlet</small>${esc(name(selected))}</span>`}${['log','prod'].includes(state.view)?'':sel('group',GROUPS.map(([k,t])=>[k,t]),state.group,'Produk')}${state.view==='stok'?sel('status',STATUS_OPTS,state.status||'all','Status'):''}</div>`;
   let body;
@@ -352,6 +388,11 @@ window.ForecastStock=(()=>{
   }
   return `<div class="st-top">${seg}${fresh}</div>${filters}<div class="st-body">${body}</div><p class="st-build">🚧 Sedang dibangun</p>`;
  }
+ function histShell(){
+  const seg=`<div class="st-seg" role="tablist" aria-label="Tampilan">${[['stok','Stok'],['transfer','Rekomendasi transfer'],['prod','Tambah produksi <small class="st-dev">tahap pengembangan</small>'],['log','Catatan transfer'],['hist','Riwayat harian']].map(([k,t])=>`<button type="button" role="tab" data-st-view="${k}" aria-selected="${state.view===k}" class="${state.view===k?'on':''}">${t}</button>`).join('')}</div>`;
+  const areas=areaList(),filters=`<div class="st-tools">${selected==='__all__'?sel('area',[['all','Semua area'],...areas.map(a=>[a.key,a.title])],state.area,'Area'):`<span class="st-one"><small>Outlet</small>${esc(name(selected))}</span>`}${sel('group',GROUPS.map(([k,t])=>[k,t]),state.group,'Produk')}</div>`;
+  return `<div class="st-top">${seg}</div>${filters}<div class="st-body">${histView()}</div>`;
+ }
  function copy(text,btn){const done=()=>{const t=btn.textContent;btn.textContent='Tersalin ✓';btn.classList.add('ok');setTimeout(()=>{btn.textContent=t;btn.classList.remove('ok');},1800);};
   const fallback=()=>{const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch{}ta.remove();};
   try{navigator.clipboard.writeText(text).then(done,fallback);}catch{fallback();}}
@@ -359,11 +400,12 @@ window.ForecastStock=(()=>{
  document.addEventListener('click',e=>{if(!e.target.closest?.('#st-root'))return;const v=e.target.closest('[data-st-view]'),s=e.target.closest('[data-st-status]'),o=e.target.closest('[data-st-outlet]'),cp=e.target.closest('[data-st-copy]');
   const rec=e.target.closest('[data-st-record]'),add=e.target.closest('[data-st-add]');
   if(add){window.ForecastTransferLog?.open?.();return;}
+  const hs=e.target.closest('[data-st-hstep]');if(hs){const ds=histDays(),i=ds.indexOf(state.hDay||ds.at(-1)),j=Math.max(0,Math.min(ds.length-1,i+ +hs.dataset.stHstep));state.hDay=ds[j];paint();return;}
   if(rec){const t=lastTrips[+rec.dataset.stRecord];if(t)window.ForecastTransferLog?.open?.({from:t.from,to:t.to,items:Object.fromEntries(t.items.map(x=>[String(x.lab),x.qty]))});return;}
   if(cp){const k=cp.dataset.stCopy,list=k==='all'?lastTrips:[lastTrips[+k]].filter(Boolean);if(list.length)copy(`Transfer ${hm(Math.min(Math.max(nowHour(),OPEN),CLOSE))}:\n`+list.map(tripText).join('\n'),cp);return;}
   if(v){state.view=v.dataset.stView;remember();}else if(s){state.status=state.status===s.dataset.stStatus?null:s.dataset.stStatus;}else if(o){state.outlet=state.outlet===o.dataset.stOutlet?null:o.dataset.stOutlet;}else return;paint();});
- document.addEventListener('change',e=>{const t=e.target.closest?.('#st-root [data-st-sel]');if(!t)return;const k=t.dataset.stSel;if(k==='status')state.status=t.value==='all'?null:t.value;else{state[k]=t.value;state.outlet=null;remember();}t.blur();paint();});
+ document.addEventListener('change',e=>{const hd=e.target.closest?.('#st-root [data-st-hday]');if(hd){const ds=histDays();if(hd.value){state.hDay=ds.includes(hd.value)?hd.value:ds.filter(x=>x<=hd.value).at(-1)||ds[0];hd.blur();paint();}return;}const t=e.target.closest?.('#st-root [data-st-sel]');if(!t)return;const k=t.dataset.stSel;if(k==='status')state.status=t.value==='all'?null:t.value;else{state[k]=t.value;state.outlet=null;remember();}t.blur();paint();});
  for(const ev of ['forecast-stock-live','forecast-data-refreshed','forecast-transfer','forecast-plans-changed'])window.addEventListener(ev,()=>{if(ev==='forecast-data-refreshed')baseCache=null;paint();});
  setInterval(()=>{if(!document.hidden)paint();},60000);
- return {setArea(v){state.area=v||'all';state.outlet=null;remember();},currentArea:()=>state.area&&state.area!=='all'?(areaList().find(a=>a.key===state.area)?.title||state.area):null,compute,profile,cum,tfCfg,areaGroups,outletTag,areaBlock,render(id){selected=id||'__all__';return `<div class="focus-intro"><h2>Stok & Transfer</h2><span>Stok real time dan saran transfer antar-outlet</span></div><div id="st-root">${view()}</div>`;},transfers,paint,areaList,LABELS,SHORT,name,today,nowHour,hm,setView(v){state.view=['transfer','prod','log'].includes(v)?v:'stok';state.status=null;state.outlet=null;remember();}};
+ return {setArea(v){state.area=v||'all';state.outlet=null;remember();},currentArea:()=>state.area&&state.area!=='all'?(areaList().find(a=>a.key===state.area)?.title||state.area):null,compute,profile,cum,tfCfg,areaGroups,outletTag,areaBlock,render(id){selected=id||'__all__';return `<div class="focus-intro"><h2>Stok & Transfer</h2><span>Stok real time dan saran transfer antar-outlet</span></div><div id="st-root">${view()}</div>`;},transfers,paint,areaList,LABELS,SHORT,name,today,nowHour,hm,setView(v){state.view=['transfer','prod','log','hist'].includes(v)?v:'stok';state.status=null;state.outlet=null;remember();}};
 })();

@@ -208,3 +208,4 @@
 .wl-daytable b.ok{color:#23835a!important}.wl-daytable b.mid{color:#b8730f!important}.wl-daytable b.hot{color:#c9423a!important}
 .wl-daytable .na{color:#a9b4be;font-size:12px}
 @media (max-width:720px){.wl-sel-outlet{flex:1 1 100%}.wl-daytable td.w .wl-dbar,.wl-daytable td.l .wl-dbar{display:none}.wl-daytable th,.wl-daytable td{padding:6px 5px;font-size:12px}}
+.wl-day{position:relative}.wl-dayname{position:absolute;left:0;top:100%;white-space:nowrap}
