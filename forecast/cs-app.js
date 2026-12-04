@@ -217,7 +217,8 @@ function chatSetup(r){
   if(f==='cs'){let v=sub||'kasir';if(!canEdit()&&['kasir','produk'].includes(v))v='list';S.view=v;paintTabs();paintView();window.scrollTo({top:0});return true;}
   if(r.role==='cs'){alert('Tautan ini mengarah ke tab di web Forecast.');return false;}try{sessionStorage.setItem('fn-go',link);}catch{}location.href='./index.html';return true;};},500);
  window.ForecastMarkSeen=(field,t)=>{if(!['chatRead','noticeRead'].includes(field)||!(t>0))return;return beat({[field]:Timestamp.fromMillis(Math.floor(t))});};
- clearInterval(beatT);beat();beatT=setInterval(()=>beat(),60e3);
+ clearInterval(beatT);beat();beatT=setInterval(()=>{if(!document.hidden)beat();},120e3);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat();});
  window.addEventListener('pagehide',()=>{try{setDoc(presRef(),{online:false,at:serverTimestamp()},{merge:true});}catch{}});
 }
 

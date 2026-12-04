@@ -215,7 +215,10 @@ window.ForecastMarkSeen=async(field,t)=>{if(!['chatRead','noticeRead'].includes(
  seenLog[k]=[...seenLog[k],{m:Math.floor(t),s:Date.now()}].slice(-30);
  const base={name:myName(),role:myRole(),char:String(window.ForecastAuth?.role?.char||''),at:serverTimestamp(),online:true,[field]:Timestamp.fromMillis(Math.floor(t))};
  return setDoc(presRef(auth.currentUser.uid),{...base,[k]:seenLog[k]},{merge:true}).catch(()=>setDoc(presRef(auth.currentUser.uid),base,{merge:true}).catch(()=>{}));};
-function startPresence(){clearInterval(beatT);beat(true);beatT=setInterval(()=>beat(true),60e3);}
+// Hemat Firestore (owner 2026-12-04): setiap detak dibaca ulang oleh semua tab yang terbuka. Detak tiap 2 menit
+// dan hanya saat tab sedang dilihat; begitu tab dibuka lagi langsung berdetak.
+function startPresence(){clearInterval(beatT);beat(true);beatT=setInterval(()=>{if(!document.hidden)beat(true);},120e3);}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&beatT)beat(true);});
 window.addEventListener('pagehide',()=>{beat(false);});
 // Log perubahan (owner 2026-11-24): dibaca Master & Factory Manager, disimpan 90 hari.
 window.ForecastLogAPI={
