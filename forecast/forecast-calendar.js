@@ -127,7 +127,7 @@ window.ForecastCalendar=(()=>{
   Object.assign(F,v);const bad=!v.t?'Nama event wajib diisi.':!/^\d{4}-\d{2}-\d{2}$/.test(v.s)?'Tanggal mulai wajib diisi.':v.e<v.s?'Tanggal selesai tidak boleh sebelum mulai.':v.e>addD(v.s,60)?'Rentang maksimal 60 hari.':v.o.length>6?'Pilih maksimal 6 outlet (kosongkan bila semua outlet).':'';
   if(bad){F.err=bad;paint();return;}
   F.busy=true;F.err='';paint();
-  const rec={date:F.raw?.date||today(),time:F.raw?.time||nowHM(),from:'forecaster',to:'kalender-event',items:{},note:packNote(v)};
+  const rec={date:F.raw?.date||today(),time:F.raw?.time||nowHM(),from:'forecaster',to:'kalender-event',items:{0:1},note:packNote(v)};
   try{if(F.docId)await A().update(F.docId,rec);else await A().add(rec);state.form=null;state.month=v.s.slice(0,7);state.day=null;state.msg=F.docId?'Event diperbarui.':'Event tersimpan dan langsung terlihat oleh seluruh tim.';}
   catch{F.busy=false;F.err='Belum tersimpan — akun ini mungkin belum punya akses menulis. Coba lagi.';}
   paint();});
