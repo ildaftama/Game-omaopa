@@ -106,7 +106,7 @@
 <div class="z1-stage" id="z1stage" tabindex="0" aria-label="Zona 1 Kampung Adonan. Sentuh dan geser di sisi kiri layar, atau tombol panah, untuk berjalan.">
 <canvas id="z1cv" width="320" height="180"></canvas>
 <div class="z1-tl"><div class="z1-pill z1-score" id="z1score" aria-label="Skor 0"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="#f7c51e" stroke="#5b3a1f" stroke-width="1.6"/><circle cx="8" cy="8" r="4" fill="none" stroke="#d39b06" stroke-width="1.2"/><path d="M5.6 5.4a3.4 3.4 0 0 1 2.2-1.3" stroke="#fff1a8" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg><b>0</b></div><div class="z1-pill z1-loc" id="z1loc">Rumah Opa</div></div>
-<div class="z1-pill z1-chest" id="z1chest" aria-label="Peti 0 dari 7"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7h12v7H2z" fill="#c48a5c" stroke="#5b3a1f" stroke-width="1.4"/><path d="M2 7V5.5A2.5 2.5 0 0 1 4.5 3h7A2.5 2.5 0 0 1 14 5.5V7" fill="#e3a877" stroke="#5b3a1f" stroke-width="1.4"/><rect x="6.6" y="6" width="2.8" height="3.4" fill="#f7c51e" stroke="#5b3a1f" stroke-width="1"/></svg><b>0/7</b></div>
+<div class="z1-pill z1-chest" id="z1chest" aria-label="Peti 0 dari 5"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7h12v7H2z" fill="#c48a5c" stroke="#5b3a1f" stroke-width="1.4"/><path d="M2 7V5.5A2.5 2.5 0 0 1 4.5 3h7A2.5 2.5 0 0 1 14 5.5V7" fill="#e3a877" stroke="#5b3a1f" stroke-width="1.4"/><rect x="6.6" y="6" width="2.8" height="3.4" fill="#f7c51e" stroke="#5b3a1f" stroke-width="1"/></svg><b>0/5</b></div>
 <div class="z1-pill z1-boss" id="z1boss" aria-live="polite"></div>
 <button class="z1-snd z1-bagt" id="z1bag" type="button" aria-label="Buka tas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14l-1.2 10.5H6.2z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/></svg></button>
 <button class="z1-snd z1-mus" id="z1mus" type="button" aria-label="Matikan musik" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5" fill="currentColor"/><circle cx="16.5" cy="15.5" r="2.5" fill="currentColor"/><path class="x" d="M4 4l16 16"/></svg></button>
@@ -609,7 +609,7 @@ function disc(cx,cy,r,col){ctx.fillStyle=col;ctx.beginPath();for(let y=-r;y<=r;y
 function glow(x,y,r,a){disc(x,y,Math.round(r),'rgba(255,214,130,'+a+')');disc(x,y,Math.round(r*.6),'rgba(255,214,130,'+a+')');disc(x,y,Math.round(r*.3),'rgba(255,232,170,'+a+')');}
 /* ================= STATE ================= */
 let scene='opa',opa={x:124,face:1,dist:0,moving:false,jy:0,vy:0,fy:GY,air:false,plat:null,land:-1e9},walkPid=null,cam=0,dirKey=0,dirTouch=0,mode='auto',style='q',fadeT=-1e9,near=null,toastT=0;
-const opened={},TOTAL=7;let gudangWarned=0,bossDone=0,haveSpoon=0,fight=null,emo=null,idleT=performance.now(),flashT=-1e9,hintSaved='';const PLK=new Set(),FX=[];
+const opened={},TOTAL=7,CHZ={c11:2,c12:2},ZTOT={1:5,2:2};const chZone=()=>SCENES[scene]&&SCENES[scene].z2?2:1,chGot=z=>Object.keys(opened).filter(id=>(CHZ[id]||1)===z).length;let gudangWarned=0,bossDone=0,haveSpoon=0,fight=null,emo=null,idleT=performance.now(),flashT=-1e9,hintSaved='';const PLK=new Set(),FX=[];
 function drawGate(now,cx){const x0=3830-cx,y0=82,w=33,h=68;if(x0>VW+4||x0<-40)return;
   const u=gateOpen?Math.min(1,(now-gateT)/1500):0,e=u*u*(3-2*u);ctx.save();ctx.beginPath();ctx.rect(x0,y0,w,h);ctx.clip();
   if(e>0){const B=['#fff3cf','#ffe2a8','#ffd08a','#f9b871','#f5a35f'];for(let i=0;i<h;i+=4){ctx.fillStyle=B[Math.min(4,(i/14)|0)];ctx.fillRect(x0,y0+i,w,4);}
@@ -937,7 +937,7 @@ function placeSay(now){if(!say)return;const n=say.n;if(now>say.until||say.sc!==s
   const tr='translate('+Lx+'px,'+Ty+'px)',tx=Math.round(Math.max(14,Math.min(w-14,px-Lx)))+'px';if(PS.tr!==tr){PS.tr=tr;sayEl.style.transform=tr;}if(PS.tx!==tx){PS.tx=tx;sayEl.style.setProperty('--tx',tx);}}
 function take(){const n=near;if(!n||!n.chest||fight)return;poke();if(n.roof){toast(n.msg,4200);emote('think',1600);return;}
   if(opened[n.chest]){toast('Peti ini sudah kosong.');return;}
-  opened[n.chest]=performance.now();sfx('chest');if(n.gold)sfx('chime',{delay:.45,vol:.8});chestEl.querySelector('b').textContent=Object.keys(opened).length+'/'+TOTAL;chestEl.setAttribute('aria-label','Peti '+Object.keys(opened).length+' dari '+TOTAL);toast(n.openMsg||(n.gold?'<b>Peti emas terbuka!</b> Isinya lebih istimewa dari peti biasa.':'<b>Peti terbuka!</b> Isinya langsung jadi milikmu: voucher, poin, produk, atau barang lucu.'),n.openMsg?7000:3600);emote(n.gold?'win':'happy',n.gold?2600:1800);}
+  opened[n.chest]=performance.now();sfx('chest');if(n.gold)sfx('chime',{delay:.45,vol:.8});chestHUD();toast(n.openMsg||(n.gold?'<b>Peti emas terbuka!</b> Isinya lebih istimewa dari peti biasa.':'<b>Peti terbuka!</b> Isinya langsung jadi milikmu: voucher, poin, produk, atau barang lucu.'),n.openMsg?7000:3600);emote(n.gold?'win':'happy',n.gold?2600:1800);}
 function jump(){if(ride||fight&&fight.end)return;poke();if(!opa.air){sfx('jump',{rate:.95+Math.random()*.1});opa.vy=-170;opa.air=true;opa.plat=null;hintEl.style.opacity=0;}}
 function resetFeet(){opa.air=false;opa.plat=null;opa.vy=0;opa.fy=ground(opa.x);opa.jy=0;}
 const itemEl=document.getElementById('z1item'),jumpEl=document.getElementById('z1jump'),actLbl=actEl.querySelector('span');
@@ -972,7 +972,7 @@ function renderInv(){const L=invItems();if(!L.some(i=>i.id===invSel))invSel=L[0]
     invG.appendChild(b);}
   const it=L.find(i=>i.id===invSel);invD.innerHTML='<b>'+it.name+'</b><br>'+it.desc()+(it.eq?'<br><button class="z1-invb'+(equip===it.id?' off':'')+'" id="z1invb" type="button">'+(equip===it.id?'Lepas':'Pakai')+'</button>':'');
   const ib=document.getElementById('z1invb');if(ib)ib.addEventListener('click',e=>{e.stopPropagation();equip=equip===it.id?null:it.id;itemUI();renderInv();sfx('pop',{rate:1.3,vol:.6});if(equip)toast('<b>'+it.name+'</b> dipakai. '+(it.id==='water'?'Di depan Si Tungku, <b>tahan</b> tombol <b>Lempar</b> lalu lepas.':'Tekan tombol <b>Sendok</b> di kanan bawah untuk memakainya.'),3200);});
-  invS.textContent='Skor '+score+' · Peti '+Object.keys(opened).length+'/'+TOTAL+(waterTot?' · Bola air '+waterN+'/10':'');}
+  invS.textContent='Skor '+score+' · Peti '+chGot(chZone())+'/'+ZTOT[chZone()]+(waterTot?' · Bola air '+waterN+'/10':'');}
 function openInv(){if(fight||ride)return;poke();invOpen=true;bagEl.classList.remove('new');renderInv();invEl.hidden=false;sfx('pop',{rate:1.15,vol:.6});setTimeout(()=>document.getElementById('z1invx').focus(),0);}
 document.getElementById('z1uji2')?.addEventListener('click',e=>{e.stopPropagation();closeInv();haveSpoon=1;bossDone=1;if(!gateOpen)openGate();waterN=10;waterTot=Math.max(waterTot,10);fireLbl();if(scene!=='lembah')go('lembah');opa.x=1990;opa.face=1;resetFeet();snapCam();toast('<b>Mode uji:</b> Opa dianggap sudah punya <b>10 bola air</b>. Hampiri api di depan, lalu tekan <b>Hadapi</b>.',4200);});
 document.getElementById('z1uji')?.addEventListener('click',e=>{e.stopPropagation();closeInv();haveSpoon=1;bossDone=1;if(!gateOpen)openGate();go('lembah');toast('<b>Mode uji:</b> boss 1 dianggap kalah, langsung ke Lembah Oven.',3200);});
@@ -1641,7 +1641,8 @@ function prewarmQueue(){const S=SCENES[scene];PREW.sc=scene;PREW.q=[];if(!S||!S.
     ['open','half','closed'].forEach(st=>[0,1].forEach(b=>fs.forEach(f=>add(fin(walkPose(0,false,b,o.kid),f,st)))));});
   if(scene==='lembah'&&typeof tungkuG==='function'){TPAL=TPAL||TPAL0();const fcs=tkDone?['happy']:['angry','ouch','happy'];[-1,-2].forEach(lk=>[false,true].forEach(bl=>fcs.forEach(fc=>PREW.q.push(()=>spr('tk'+lk+bl+fc,()=>tungkuG(lk,bl,fc),TPAL)))));}}
 function prewarm(now){if(PREW.sc!==scene)prewarmQueue();if(!PREW.q.length)return;const t0=performance.now();while(PREW.q.length&&performance.now()-t0<2.5){try{PREW.q.shift()();}catch(e){}}}
-function planeTick(now){prewarm(now);const ok=(scene==='out'||scene==='lembah')&&!fight&&!(ride&&ride.sky);
+function chestHUD(){const z=chZone(),t=chGot(z)+'/'+ZTOT[z];chestHUD.k=z+t;const b=chestEl.querySelector('b');if(b.textContent!==t)b.textContent=t;chestEl.setAttribute('aria-label','Peti area '+z+': '+chGot(z)+' dari '+ZTOT[z]);}
+function planeTick(now){prewarm(now);if(chestHUD.z!==scene){chestHUD.z=scene;chestHUD();}const ok=(scene==='out'||scene==='lembah')&&!fight&&!(ride&&ride.sky);
   if(!PLANE.on&&ok&&now>PLANE.next)planeGo(now);
   if(PLANE.on&&(!ok||scene!==PLANE.sc)){PLANE.on=0;PLANE.next=now+30000;}
   if(!PLANE.on){if(PLANE.drawn){PCV.style.display='none';PLANE.drawn=0;}return;}
