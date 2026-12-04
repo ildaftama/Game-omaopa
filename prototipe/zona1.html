@@ -106,7 +106,7 @@
 <div class="z1-stage" id="z1stage" tabindex="0" aria-label="Zona 1 Kampung Adonan. Sentuh dan geser di sisi kiri layar, atau tombol panah, untuk berjalan.">
 <canvas id="z1cv" width="320" height="180"></canvas>
 <div class="z1-tl"><div class="z1-pill z1-score" id="z1score" aria-label="Skor 0"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="#f7c51e" stroke="#5b3a1f" stroke-width="1.6"/><circle cx="8" cy="8" r="4" fill="none" stroke="#d39b06" stroke-width="1.2"/><path d="M5.6 5.4a3.4 3.4 0 0 1 2.2-1.3" stroke="#fff1a8" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg><b>0</b></div><div class="z1-pill z1-loc" id="z1loc">Rumah Opa</div></div>
-<div class="z1-pill z1-chest" id="z1chest" aria-label="Peti 0 dari 5"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7h12v7H2z" fill="#c48a5c" stroke="#5b3a1f" stroke-width="1.4"/><path d="M2 7V5.5A2.5 2.5 0 0 1 4.5 3h7A2.5 2.5 0 0 1 14 5.5V7" fill="#e3a877" stroke="#5b3a1f" stroke-width="1.4"/><rect x="6.6" y="6" width="2.8" height="3.4" fill="#f7c51e" stroke="#5b3a1f" stroke-width="1"/></svg><b>0/5</b></div>
+<div class="z1-pill z1-chest" id="z1chest" aria-label="Peti 0 dari 7"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7h12v7H2z" fill="#c48a5c" stroke="#5b3a1f" stroke-width="1.4"/><path d="M2 7V5.5A2.5 2.5 0 0 1 4.5 3h7A2.5 2.5 0 0 1 14 5.5V7" fill="#e3a877" stroke="#5b3a1f" stroke-width="1.4"/><rect x="6.6" y="6" width="2.8" height="3.4" fill="#f7c51e" stroke="#5b3a1f" stroke-width="1"/></svg><b>0/7</b></div>
 <div class="z1-pill z1-boss" id="z1boss" aria-live="polite"></div>
 <button class="z1-snd z1-bagt" id="z1bag" type="button" aria-label="Buka tas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14l-1.2 10.5H6.2z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/></svg></button>
 <button class="z1-snd z1-mus" id="z1mus" type="button" aria-label="Matikan musik" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5" fill="currentColor"/><circle cx="16.5" cy="15.5" r="2.5" fill="currentColor"/><path class="x" d="M4 4l16 16"/></svg></button>
@@ -557,7 +557,7 @@ function ovenHouse(G,X,w,wall,dome,dome2){const c=Math.round(w/2);obj(G,X,58,w,9
   woodpile(222);lantern(250);tungkuK(598);
   obj(G,528,94,3,56,t=>{t.rect(0,0,3,56,'B');t.px(1,0,'Y');});R.bunt.push([530,96,688,103]);
   cart(774);lantern(838);
-  R.wheat.push([1444,1474],[1578,1600],[1626,1634],[1762,1806]);fence(1718,42);
+  R.wheat.push([1444,1474],[1578,1600],[1626,1634],[1762,1806]);R.items.push({x:1458,chest:'c11',label:'Buka',wheat:1});fence(1718,42);
   barrel(1956);barrel(1972);bucket(2064);lantern(2080);
   R.npcs.push({id:'bara',type:'idle',x:212,face:-1,face0:-1,name:'Pak Bara',onLine:i=>baraLine(i),lines:['Opa! Oven raksasa di ujung lembah, Si Tungku, terbakar hebat dan mengamuk. Apinya menghalangi jalan ke Hutan Jamur. Hanya bola air ajaib yang bisa memadamkannya, dan butuh 10 buah!','Bola airnya tersebar di lembah ini: di tempat tinggi, di dalam pohon, bahkan di bawah tanah. Satu lagi dijual di Kedai Kopi Kampung Adonan.','Warga di sini juga suka minta tolong. Siapa tahu ada yang memberi Opa bola air sebagai hadiah.','Saya Pak Bara, penjaga tungku lembah. Kumpulkan dulu bola airnya, nanti kita padamkan apinya bersama.']},
     {id:'loyang',type:'idle',x:866,face:1,face0:1,name:'Bu Loyang',lines:['Opa cari Oma? Kemarin Oma lewat sini membawa loyang bulat besar. Dia memanggang bolu ogura raksasa di oven besar itu, lalu membawanya ke arah Hutan Jamur.','Rumah-rumah di sini semuanya punya tungku. Wangi roti setiap pagi!','Sejak Oma pergi, oven besar itu tiba-tiba menyala sendiri. Asapnya ungu… seperti ada spora jamur aneh.']},
@@ -576,10 +576,10 @@ function ovenHouse(G,X,w,wall,dome,dome2){const c=Math.round(w/2);obj(G,X,58,w,9
 {const W=400,R=room(W,.2),G=R.B;R.z2=1;rect(G,0,0,W,GY,'3');for(let r=0;r<25;r++){rect(G,0,r*6,W,1,'4');for(let x=(r%2)*9;x<W;x+=18)rect(G,x,r*6,1,6,'4');}rect(G,0,0,W,8,'5');
   rect(G,0,GY,W,30,'4');for(let r=0;r<5;r++){rect(G,0,GY+r*6,W,1,'5');for(let x=(r%2)*15;x<W;x+=30)rect(G,x,GY+r*6,1,6,'5');}rect(G,300,GY,80,3,'a');rect(G,302,GY,76,1,'A');
   rect(G,24,0,32,8,'V');obj(G,38,0,5,150,t=>{for(let y=0;y<150;y++)t.px(1+((y/3)|0)%2,y,'O');t.rect(0,0,5,2,'B');});
-  [[150,180,128],[190,230,108],[250,290,88]].forEach(([a,b,y])=>{obj(G,a,y,b-a,5,t=>{t.rect(0,0,b-a,5,'N');t.rect(0,0,b-a,2,'L');t.rect(0,4,b-a,1,'n');t.rect(2,0,4,1,'F');t.rect(b-a-7,0,3,1,'F');});for(let i=0;i<5;i++){px(G,a+3+i,y+6+i,'n');px(G,b-4-i,y+6+i,'n');}});
+  [[150,180,128],[190,230,108],[250,290,88],[302,338,68]].forEach(([a,b,y])=>{obj(G,a,y,b-a,5,t=>{t.rect(0,0,b-a,5,'N');t.rect(0,0,b-a,2,'L');t.rect(0,4,b-a,1,'n');t.rect(2,0,4,1,'F');t.rect(b-a-7,0,3,1,'F');});for(let i=0;i<5;i++){px(G,a+3+i,y+6+i,'n');px(G,b-4-i,y+6+i,'n');}});
   [[118,150,'p'],[214,108,'I'],[338,150,'M'],[166,128,'Y'],[392,150,'I']].forEach(([x,y,c])=>{obj(G,x-4,y-9,9,9,t=>{t.rect(3,4,3,5,'X');t.ell(4,3,4,3,c);t.px(2,2,'W');t.px(6,3,'W');});R.lights.push({x,y:y-6,r:13,a:.12});});
   R.lights.push({x:40,y:8,r:40,a:.14},{x:40,y:96,r:24,a:.06});
-  R.items.push({x:40,label:'Naik',go:'lembah'});R.plats=[{x0:150,x1:180,y:128},{x0:190,x1:230,y:108},{x0:250,x1:290,y:88}];ROOMS.sumur=R;}
+  R.items.push({x:40,label:'Naik',go:'lembah'},{x:326,y:68,chest:'c12',label:'Buka',hint:'Ada peti di pijakan paling atas, di pojok sumur! Naik pijakan batu satu per satu, lalu lompat ke kanan.'});R.plats=[{x0:150,x1:180,y:128},{x0:190,x1:230,y:108},{x0:250,x1:290,y:88},{x0:302,x1:338,y:68}];ROOMS.sumur=R;}
 const SCENES={out:{w:WW,npcs:OUTNPC,items:[]},...ROOMS};
 SCENES.out.plats=[{x0:2709,x1:2744,y:136},{x0:2746,x1:2782,y:111},{x0:2711,x1:2819,y:98},{x0:2787,x1:2821,y:75},{x0:2692,x1:2838,y:40,yf:x=>40+Math.max(0,Math.ceil((Math.abs(x-2765.5)-12)/2.6))},{x0:1187,x1:1203,y:126},{x0:1839,x1:1856,y:134},{x0:1862,x1:1907,y:112},{x0:3297,x1:3323,y:128},{x0:3331,x1:3368,y:106},{x0:3373,x1:3418,y:84}];
 SCENES.bawah.plats=[{x0:131,x1:140,y:127},{x0:178,x1:187,y:127},{x0:141,x1:177,y:105}];
@@ -609,7 +609,7 @@ function disc(cx,cy,r,col){ctx.fillStyle=col;ctx.beginPath();for(let y=-r;y<=r;y
 function glow(x,y,r,a){disc(x,y,Math.round(r),'rgba(255,214,130,'+a+')');disc(x,y,Math.round(r*.6),'rgba(255,214,130,'+a+')');disc(x,y,Math.round(r*.3),'rgba(255,232,170,'+a+')');}
 /* ================= STATE ================= */
 let scene='opa',opa={x:124,face:1,dist:0,moving:false,jy:0,vy:0,fy:GY,air:false,plat:null,land:-1e9},walkPid=null,cam=0,dirKey=0,dirTouch=0,mode='auto',style='q',fadeT=-1e9,near=null,toastT=0;
-const opened={},TOTAL=5;let gudangWarned=0,bossDone=0,haveSpoon=0,fight=null,emo=null,idleT=performance.now(),flashT=-1e9,hintSaved='';const PLK=new Set(),FX=[];
+const opened={},TOTAL=7;let gudangWarned=0,bossDone=0,haveSpoon=0,fight=null,emo=null,idleT=performance.now(),flashT=-1e9,hintSaved='';const PLK=new Set(),FX=[];
 function drawGate(now,cx){const x0=3830-cx,y0=82,w=33,h=68;if(x0>VW+4||x0<-40)return;
   const u=gateOpen?Math.min(1,(now-gateT)/1500):0,e=u*u*(3-2*u);ctx.save();ctx.beginPath();ctx.rect(x0,y0,w,h);ctx.clip();
   if(e>0){const B=['#fff3cf','#ffe2a8','#ffd08a','#f9b871','#f5a35f'];for(let i=0;i<h;i+=4){ctx.fillStyle=B[Math.min(4,(i/14)|0)];ctx.fillRect(x0,y0+i,w,4);}
@@ -1178,6 +1178,8 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(0.05,(now-(fr
   S.items.forEach(o=>{if(!o.chest||!vis(o))return;const sx=o.x-cx;if(sx<-20||sx>VW+20)return;const op=!!opened[o.chest],cy=o.y||ground(o.x);if(o.roof&&!op)glow(sx,cy-8,16,.08+.05*Math.sin(now/260));ctx.drawImage(spr('ch'+op+(o.gold?1:0),()=>chestG(op,o.gold),o.roof?P:pal),Math.round(sx-9),cy-16);
     if(o.roof&&!op){[[-13,-15,0],[11,-20,2.1],[14,-6,4.2],[-12,-4,1.3],[1,-24,3.3],[5,-11,5.1]].forEach(([dx,dy,p])=>{const k=Math.round(2.6*Math.max(0,Math.sin(now/240+p)));if(!k)return;const x=Math.round(sx+dx),y=cy+dy;ctx.fillStyle='#ffe37a';ctx.fillRect(x-k,y,2*k+1,1);ctx.fillRect(x,y-k,1,2*k+1);ctx.fillStyle='#fffbe6';ctx.fillRect(x-1,y,3,1);ctx.fillRect(x,y-1,1,3);});
       const sw=((now/14)%120)-20;if(sw>=0&&sw<18){ctx.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<12;i++){const xx=Math.round(sx-9+sw+i*0.5-6),yy=cy-14+i;if(xx>=Math.round(sx-8)&&xx<=Math.round(sx+8))ctx.fillRect(xx,yy,2,1);}}}
+    if(o.wheat){for(let x=-10;x<=10;x+=2){const wx=o.x+x,h=11+((wx*7)%5),sw=Math.sin(now/520+wx*.21)*.7+WN*2.4,xx=Math.round(sx+x);ctx.fillStyle='#c8961a';for(let k=0;k<h;k++)ctx.fillRect(xx+Math.round(sw*Math.pow(k/h,1.6)),cy-1-k,1,1);const t=Math.round(sw);ctx.fillStyle='#f7c51e';ctx.fillRect(xx+t-1,cy-h-4,2,5);ctx.fillStyle='#e0913f';ctx.fillRect(xx+t,cy-h-3,1,1);}
+      if(!op){const g=(now/1000+o.x*.13)%3.2;if(g<.5){const k=Math.round(2.4*Math.sin(g/.5*Math.PI)),x=Math.round(sx+3),y=cy-13;ctx.fillStyle='#ffe37a';ctx.fillRect(x-k,y,2*k+1,1);ctx.fillRect(x,y-k,1,2*k+1);ctx.fillStyle='#fffbe6';ctx.fillRect(x,y,1,1);}}}
     if(op&&now-opened[o.chest]<1600){const a=(now-opened[o.chest])/1600;ctx.fillStyle='rgba(247,197,30,'+(1-a)+')';for(let k=0;k<5;k++){ctx.fillRect(Math.round(sx-8+k*4),Math.round(cy-18-a*20-(k%2)*5),1,3);ctx.fillRect(Math.round(sx-9+k*4),Math.round(cy-17-a*20-(k%2)*5),3,1);}}});
   drawCoins(now,cx);drawBalls(now,cx);if(scene==='bawah')drawFloorFX(now);
   if(scene==='lembah')drawBalloon(now,cx,0);drawNPCs(S,now,dt,pal,n=>n.type!=='stand'&&n.type!=='work');
