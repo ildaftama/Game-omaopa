@@ -288,3 +288,10 @@
 .cs-note{margin:0;color:#8592a0;font-size:12.5px}
 @media (max-width:560px){.cs-lper .cs-seg{display:flex;width:100%;overflow-x:auto}.cs-lper .cs-seg button{flex:1 0 auto;padding:7px 10px}.cs-lper>*{max-width:100%}.cs-listp .cs-filt>*{flex:1 1 140px}.cs-recap th,.cs-recap td{padding:7px 8px;font-size:12px}}
 .cs-recap{max-width:960px}
+/* Owner 2026-12-04: banner ringkas satu baris, rincian ada di tab masing-masing */
+.cs-alert{flex-wrap:nowrap;padding:7px 12px}
+.cs-alert span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#9a5a45}
+.cs-alert b{white-space:nowrap}
+.cs-alert .cs-link{white-space:nowrap;flex:none}
+@media (max-width:760px){.cs-alert span{display:none}.cs-alert{justify-content:space-between}}
+.cs-tabs{overflow-x:auto;scrollbar-width:none}.cs-tabs button{white-space:nowrap;flex:none}
