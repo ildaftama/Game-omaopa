@@ -93,14 +93,14 @@ window.ForecastStock=(()=>{
    const dr=L.daily?.[id]||null,drKirim=!!dr&&Object.values(dr).some(x=>x[1]>0),plan=drKirim?null:planKirim(id,d);
    let day=dr;if(plan){day={};for(let l=0;l<LABELS.length;l++){const x=dr?.[l],a=x?x[0]:prevEnd(id,l,d);if(x||a>0||plan[l])day[l]=[a,plan[l]||0,x?.[2]||0,x?.[3]||0,x?.[4]||0,x?.[5]??null];}}
    const O=todayOrders(id,d),PR0=planRec(id,d)?.plan,PO=byLab(PR0?.orders),PG=byLab(PR0?.regular);
-   const soldNow=[...snaps].reverse().find(s=>s.s[id])?.s[id]||null,wasteIn=!!day&&Object.values(day).some(x=>x[4]>0||x[5]!=null),items=[];
+   const soldNow=[...snaps].reverse().find(s=>s.s[id])?.s[id]||null,wasteIn=!!day&&Object.values(day).some(x=>x[4]>0||x[5]!=null),items=[],pendX=[];
    for(let lab=0;lab<LABELS.length;lab++){
-    const x=day?.[lab],ord=O?.[lab]||0,S=Math.max(0,(soldNow?.[lab]||0)-ord),W=webEv.get(id+'|'+lab)||[];if(!x&&!S&&!W.length)continue;
+    const x=day?.[lab],ord=O?.[lab]||0,W=webEv.get(id+'|'+lab)||[];let S=Math.max(0,(soldNow?.[lab]||0)-ord);if(!x&&!S&&!ord&&!W.length)continue;
     const [awal,kirim,tfIn,tfOut,waste]=x||[0,0,0,0,0],old=wasteIn?Math.max(0,awal-waste):MALMIL.has(lab)?0:awal,ev=mergeTf(W,tfIn,tfOut),inK=Math.min(ord,PO[lab]||0,Math.max(0,kirim-(PG[lab]||0))),base=old+kirim-inK,sell=base+ev.reduce((s,e)=>s+e.d,0);
-    if(sell<=0&&!S)continue;
+    if(sell<=0&&!S){const r=soldNow?.[lab]||0;if(ord>r)pendX.push({lab,q:ord-r,price:priceOf(prices,id,lab)});continue;}   // produk khusus pesanan yang belum diambil
     const p=profile(id,lab,d),D0=prior(id,lab,d,sell),it={lab,sell,old,oldPending:!wasteIn&&!MALMIL.has(lab)&&awal>0,kirim,tf:sell-base,ev,sold:S,left:sell-S,noSales:NO_SALES.has(lab),noDaily:!x,planKirim:!!plan,ord};
     // Jam habis: tarikan pertama dengan stok <= 0, diambil titik tengah dari tarikan sebelumnya.
-    if(it.noSales||it.noDaily||!p||!D0){it.st=it.noSales||it.noDaily?'na':'baru';it.price=priceOf(prices,id,lab);items.push(it);continue;}
+    if(it.noSales||it.noDaily||!p||!D0){{const r=soldNow?.[lab]||0,t=Math.min(ord,r);it.sold=r-t;it.ordTaken=t;it.ordPend=ord-t;}it.st=it.noSales||it.noDaily?'na':'baru';it.price=priceOf(prices,id,lab);items.push(it);continue;}
     // Owner 2026-11-26: stok bisa habis lalu terisi lagi oleh transfer. Lost hanya dihitung selama stok kosong.
     const stockAt=(h,v)=>base+ev.reduce((s,e)=>s+(e.h<=h?e.d:0),0)-Math.max(0,v-ord),gaps=[];let hAt=null,start=null,first=null,prev=OPEN;
     for(const s of snaps){const v=s.s[id]?.[lab];if(v==null)continue;const st=stockAt(s.h,v);
@@ -114,8 +114,13 @@ window.ForecastStock=(()=>{
     // kenaikan terjual yang jauh di atas laju normal (>= 8 pcs dan > 5x perkiraan + 4) dianggap borongan;
     // kelebihannya (di atas 2x perkiraan) dikeluarkan dari laju permintaan, setelah dikurangi pesanan tercatat
     // (pesanan yang diambil juga tampak sebagai lonjakan dan sudah dikeluarkan lewat `ord`). Stok tetap berkurang.
-    let bulk=0;{let pv=null,ph=OPEN;for(const sn of snaps){const v=sn.s[id]?.[lab];if(v==null)continue;if(pv!=null){const inc=v-pv,exp=D0*Math.max(0,cum(p,sn.h)-cum(p,ph));if(inc>=8&&inc>5*exp+4)bulk+=inc-Math.ceil(2*exp);}pv=v;ph=sn.h;}
-     bulk=Math.max(0,Math.min(S,bulk-ord));}it.bulk=bulk;
+    // Owner 2026-12-04: pesanan baru tercatat di ESB SAAT DIAMBIL (cek 4 Des: 26 pcs muncul 09.38, 40 pcs 10.38).
+    // Lonjakan juga dihitung dari jam buka ke tarikan pertama (pesanan yang diambil sebelum tarikan pertama).
+    // Pesanan yang sudah diambil = min(pesanan, total lonjakan); sisanya = pesanan belum diambil (ordPend) --
+    // tidak dikurangkan dari terjual (dulu terjual organik jadi terlalu kecil) & ditambahkan di estimasi tutup.
+    let bulk=0,spk=0;{let pv=0,ph=OPEN;for(const sn of snaps){const v=sn.s[id]?.[lab];if(v==null)continue;const inc=v-pv,exp=D0*Math.max(0,cum(p,sn.h)-cum(p,ph));if(inc>=8&&inc>5*exp+4)spk+=inc-Math.ceil(2*exp);pv=v;ph=sn.h;}}
+    const raw=soldNow?.[lab]||0,taken=Math.min(ord,spk,raw);S=Math.max(0,raw-taken);it.sold=S;it.left=sell-S;it.ordTaken=taken;it.ordPend=Math.max(0,ord-taken);
+    bulk=Math.max(0,Math.min(S,spk-taken));it.bulk=bulk;
     const Sorg=S-bulk;
     const cAt=Math.max(0,(hAt!=null?cum(p,hAt):cum(p,now))-gapSh),a=PRIOR_W*D0,Dd=(Math.min(Sorg,Math.max(sell-bulk,0))+a)/(cAt+a/D0),gapLost=Dd*gapSh;
     it.demand=Dd;it.d0=D0;it.rate=Dd*(p[Math.min(p.length-1,Math.max(0,Math.floor(now-OPEN)))]||0);it.price=priceOf(prices,id,lab);
@@ -127,7 +132,7 @@ window.ForecastStock=(()=>{
     if(it.st!=='habis'&&gapLost>0){it.lostNow=gapLost;it.lostDay=gapLost;}
     items.push(it);
    }
-   if(items.length)outlets.push({id,items,day:!!day,wasteIn,planKirim:!!plan});
+   if(items.length)outlets.push({id,items,pendX,day:!!day,wasteIn,planKirim:!!plan});
   }
   return {ok:true,asOf:L.asOf,dailyAt:L.dailyAt,lastH:last?.h,outlets,now};
  }
