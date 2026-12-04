@@ -1320,5 +1320,7 @@ input,select,textarea{transition:border-color .2s,box-shadow .2s}
 /* Owner 2026-12-04: panel kontrol Forecast & pilihan area cuaca tidak melebar di HP */
 .ft-hero>*,.ft-ctrl,.ft-ctrl-row>*{min-width:0}
 .weather-area-select{max-width:100%}
-@media (max-width:640px){.ft-ctrl-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ft-ctrl-row input{width:100%;min-width:0;max-width:100%}.ft-ctrl-row small,.ft-ctrl-row span{white-space:normal;overflow-wrap:anywhere}}
+@media (max-width:640px){.ft-ctrl-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ft-ctrl-row input{width:100%;min-width:0;max-width:100%}.ft-ctrl-row small{white-space:normal}}
 .ft-wrap{grid-template-columns:minmax(0,1fr)}.ft-wrap>*{min-width:0}
+.weather-map-toolbar{flex-wrap:wrap}.weather-map-toolbar .weather-area-select{min-width:0;flex:1 1 160px}
+.ft-area-tabs{max-width:100%;overflow-x:auto;scrollbar-width:thin}.ft-area-tabs>*{flex:none}
