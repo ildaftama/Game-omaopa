@@ -190,3 +190,21 @@
 .wl-rt{white-space:nowrap;font-weight:700;color:#4b5b6a}.wl-rt.good{color:#1c6b49}.wl-rt.bad{color:#b3402a}
 @media (max-width:560px){.wl-cmp-t{font-size:12px}.wl-cmp-t th,.wl-cmp-t td{padding:4px 3px}}
 @media (max-width:560px){.wl-cmp-t{table-layout:fixed}.wl-cmp-t thead th small{white-space:normal}.wl-cmp-t tbody th{white-space:normal;width:30%}.wl-cmp-d small{display:block}.wl-cmp-d{white-space:normal}.wl-cmp-v{font-size:12px}}
+/* Owner 2026-12-04: filter outlet di baris filter, pilihan per hari, tabel per hari */
+.wl-sel-outlet{min-width:180px}
+.wl-day{min-width:0}
+.wl-daynav{display:flex;align-items:stretch;gap:4px}
+.wl-daynav button{min-width:34px;border:1px solid #cfd8e0;border-radius:8px;background:#fff;color:#172b42;font-size:18px;line-height:1;cursor:pointer}
+.wl-daynav button:hover:not(:disabled){background:#f2f5f8}.wl-daynav button:disabled{opacity:.35;cursor:default}
+.wl-dayname{color:#62717f;font-size:11.5px;margin-top:2px}
+.wl-daily .wl-trend-head .wl-note{margin:0}
+.wl-daytable th,.wl-daytable td{vertical-align:middle}
+.wl-daytable tbody tr{cursor:pointer}.wl-daytable tbody tr:hover{background:#f5f8fb}.wl-daytable tbody tr:focus{outline:2px solid #172b42;outline-offset:-2px}
+.wl-daytable tbody tr.we{background:#fbf8f1}.wl-daytable tbody tr.we:hover{background:#f6f0e2}
+.wl-daytable th[scope=row] b{display:inline-block;min-width:38px;color:#172b42}.wl-daytable th[scope=row] small{color:#8592a0;font-weight:600}
+.wl-daytable td b{color:#172b42}.wl-daytable td small{display:block;color:#8592a0;font-size:11.5px}
+.wl-daytable td.w .wl-dbar em{background:#c9423a}.wl-daytable td.l .wl-dbar em{background:#d99a2b}
+.wl-daytable td.w .wl-dbar,.wl-daytable td.l .wl-dbar{width:70px;float:left;margin-top:7px}
+.wl-daytable b.ok{color:#23835a!important}.wl-daytable b.mid{color:#b8730f!important}.wl-daytable b.hot{color:#c9423a!important}
+.wl-daytable .na{color:#a9b4be;font-size:12px}
+@media (max-width:720px){.wl-sel-outlet{flex:1 1 100%}.wl-daytable td.w .wl-dbar,.wl-daytable td.l .wl-dbar{display:none}.wl-daytable th,.wl-daytable td{padding:6px 5px;font-size:12px}}
