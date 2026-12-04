@@ -505,8 +505,8 @@ async function listKontrakExpiringSoon(){
 // halaman menggabungkan sendiri dengan daftar karyawan (nama, status aktif) yang sudah dimuat.
 async function listKontrakPerluTindakan(days){
   if(!(await isHRD())) return [];
-  const until=new Date(); until.setDate(until.getDate()+(days||45));
-  const snap=await getDocs(query(collection(db,'karyawanHR'), where('kontrakSelesai','>',''), where('kontrakSelesai','<=',until.toISOString().slice(0,10))));
+  const until=new Date(); until.setDate(until.getDate()+(days||45)); const dari=new Date(); dari.setDate(dari.getDate()-180);   // hemat read: kontrak yang lewat >180 hari = karyawan lama yang sudah keluar (392 → ±70 dok)
+  const snap=await getDocs(query(collection(db,'karyawanHR'), where('kontrakSelesai','>=',dari.toISOString().slice(0,10)), where('kontrakSelesai','<=',until.toISOString().slice(0,10))));
   return snap.docs.map(d=>{ const x=d.data(); return { uid:d.id, kontrakSelesai:x.kontrakSelesai||'', kontrakMulai:x.kontrakMulai||'', kontrakJenis:x.kontrakJenis||'', kontrakKe:x.kontrakKe||0, divisi:x.divisi||'', subDivisi:x.subDivisi||'', pengajuanPerpanjangan:x.pengajuanPerpanjangan||'' }; });
 }
 
