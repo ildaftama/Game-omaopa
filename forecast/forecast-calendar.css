@@ -100,3 +100,6 @@
 .cal-acts button:hover{background:#f2f5f8}
 .cal-acts button[data-cal-del]{color:#a3322b}
 @media (max-width:720px){.cal-frow{grid-template-columns:1fr 1fr}.cal-frow label:last-child{grid-column:1/-1}.cal-form{padding:14px}.cal-add{margin-left:0}.cal-nav{flex-wrap:wrap}}
+.cal-fact button{min-height:38px;padding:0 16px;border:1px solid #cfd8e0;border-radius:9px;background:#fff;color:#172b42;font:600 13px inherit;font-family:inherit;cursor:pointer}
+.cal-fact button[type=submit]{border-color:#172b42;background:#172b42;color:#fff;font-weight:700}
+.cal-fact button[type=submit]:hover{background:#25405e}.cal-fact button[type=submit]:disabled{opacity:.6;cursor:wait}
