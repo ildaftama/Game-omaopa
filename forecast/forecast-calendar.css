@@ -1,6 +1,6 @@
 /* Tab Kalender Event (owner 2026-12-04) */
-#cal-root{--ak:#3a6fc9;--ev:#b8730f;--bu:#8a4fb0;--ol:#23835a;--hj:#5d6f82;--lb:#c9423a;color:#172b42}
-#cal-root .akademik{--c:var(--ak)}#cal-root .event{--c:var(--ev)}#cal-root .budaya{--c:var(--bu)}#cal-root .olahraga{--c:var(--ol)}#cal-root .hari-jadi{--c:var(--hj)}#cal-root .libur{--c:var(--lb)}
+#cal-root{--ak:#3a6fc9;--ev:#b8730f;--bu:#8a4fb0;--ol:#23835a;--hj:#5d6f82;--lb:#c9423a;--in:#0f7f86;color:#172b42}
+#cal-root .akademik{--c:var(--ak)}#cal-root .event{--c:var(--ev)}#cal-root .budaya{--c:var(--bu)}#cal-root .olahraga{--c:var(--ol)}#cal-root .hari-jadi{--c:var(--hj)}#cal-root .libur{--c:var(--lb)}#cal-root .internal{--c:var(--in)}
 .cal-top{margin-bottom:16px}
 .cal-soon{padding:16px 18px;border:1px solid #e3e9ee;border-radius:14px;background:#fff}
 .cal-soon .micro-label{display:block;margin-bottom:8px}
@@ -70,3 +70,33 @@
 }
 #cal-root,.cal-bar,.cal-nav,.cal-cats,.cal-grid,.cal-top,.cal-list{min-width:0;max-width:100%}
 @media (max-width:720px){.cal-nav h3{width:auto}}
+/* Input event forecaster + sumber (owner 2026-12-04) */
+.cal-add{min-height:34px;margin-left:4px;padding:0 14px;border:0;border-radius:9px;background:#172b42;color:#fff;font:700 12.5px inherit;font-family:inherit;cursor:pointer}
+.cal-add:hover{background:#25405e}
+.cal-msg{margin:0 0 10px;padding:8px 12px;border-radius:9px;background:#eaf6ef;color:#1d6b43;font-size:13px}
+.cal-form{display:grid;gap:12px;margin:0 0 14px;padding:16px 18px;border:1px solid #cfd8e0;border-radius:14px;background:#fff;box-shadow:0 6px 20px rgba(23,43,66,.07)}
+.cal-fhead{display:flex;align-items:center;justify-content:space-between}
+.cal-fhead h3{margin:0;font-size:16px}
+.cal-x{width:32px;height:32px;border:0;border-radius:8px;background:#f2f5f8;color:#33434f;font-size:20px;line-height:1;cursor:pointer}
+.cal-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:#536b7d;min-width:0}
+.cal-form small{font-weight:400;color:#8592a0}
+.cal-form input:not([type=checkbox]),.cal-form select{font:inherit;font-size:13.5px;font-weight:400;padding:9px 11px;border:1px solid #d9e2e8;border-radius:9px;background:#fff;color:#172b42;width:100%;box-sizing:border-box;min-width:0}
+.cal-form input:focus,.cal-form select:focus{outline:2px solid #172b42;outline-offset:-1px}
+.cal-frow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cal-fo{margin:0;padding:0;border:0;min-width:0}
+.cal-fo legend{padding:0;margin-bottom:6px;font-size:12px;font-weight:600;color:#536b7d}
+.cal-fo>div{display:flex;flex-wrap:wrap;gap:6px;max-height:132px;overflow:auto}
+.cal-fo label{position:relative;flex-direction:row;align-items:center;gap:0;padding:5px 11px;border:1px solid #e0e7ed;border-radius:999px;background:#fff;color:#33434f;font-size:12px;cursor:pointer;user-select:none}
+.cal-fo label input{position:absolute;opacity:0;width:1px;height:1px}
+.cal-fo label.on{border-color:#172b42;background:#172b42;color:#fff}
+.cal-fo label:focus-within{outline:2px solid #3a6fc9;outline-offset:1px}
+.cal-fact{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cal-fact span{color:#a3322b;font-size:12.5px}
+.cal-card .cal-src{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}
+.cal-orig{display:inline-block;padding:1px 7px;border-radius:6px;background:#f2f5f8;color:#536b7d;font-size:11px;font-weight:600}
+.cal-orig.forecaster{background:#e8f1fb;color:#2c55a0}.cal-orig.sheet{background:#eef7f1;color:#23835a}
+.cal-acts{margin-left:auto;display:inline-flex;gap:6px}
+.cal-acts button{min-height:28px;padding:0 10px;border:1px solid #d9e2e8;border-radius:7px;background:#fff;color:#172b42;font:600 12px inherit;font-family:inherit;cursor:pointer}
+.cal-acts button:hover{background:#f2f5f8}
+.cal-acts button[data-cal-del]{color:#a3322b}
+@media (max-width:720px){.cal-frow{grid-template-columns:1fr 1fr}.cal-frow label:last-child{grid-column:1/-1}.cal-form{padding:14px}.cal-add{margin-left:0}.cal-nav{flex-wrap:wrap}}
