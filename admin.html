@@ -221,7 +221,7 @@
 
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
-<script type="module" src="core-omaopa.js?v=190"></script>
+<script type="module" src="core-omaopa.js?v=191"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -2423,7 +2423,7 @@
       O.getTrafficStats(ymd(new Date(new Date().getFullYear(),new Date().getMonth(),1)),today).then(function(s){ var e=document.getElementById('trMonth'); if(e) e.textContent=num(s.total); });
       O.getTrafficStats(ymd(dAgo(90)),today).then(function(s){ var e=document.getElementById('tr3'); if(e) e.textContent=num(s.total); });
       function onl(){ if(!document.getElementById('trOnline')) return; O.getOnlineCount().then(function(c){ var e=document.getElementById('trOnline'); if(e) e.textContent=c.total+(c.members?(' · '+c.members+' mbr'):''); }); }
-      onl(); var onlTimer=setInterval(function(){ if(!document.getElementById('trOnline')){ clearInterval(onlTimer); return; } onl(); }, 30000);
+      onl(); var onlTimer=setInterval(function(){ if(!document.getElementById('trOnline')){ clearInterval(onlTimer); return; } if(!document.hidden) onl(); }, 60000);
       var trp=document.querySelectorAll('#trPer .trp'); Array.prototype.forEach.call(trp,function(b){ b.onclick=function(){ Array.prototype.forEach.call(trp,function(x){x.className='btn sm sec trp';}); b.className='btn sm trp'; loadRange(ymd(dAgo(Number(b.dataset.d))), ymd(new Date())); }; });
       var go=document.getElementById('trGo'); if(go) go.onclick=function(){ var f=document.getElementById('trFrom').value, t=document.getElementById('trTo').value; if(f&&t){ Array.prototype.forEach.call(trp,function(x){x.className='btn sm sec trp';}); loadRange(f,t); } };
       loadRange(ymd(dAgo(30)), today);

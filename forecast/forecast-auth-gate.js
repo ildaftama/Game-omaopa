@@ -1,10 +1,11 @@
 'use strict';
 import {getApps,getApp,initializeApp} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,EmailAuthProvider,reauthenticateWithCredential,updatePassword} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js';
-import {getFirestore,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,collection,onSnapshot,writeBatch,serverTimestamp,query,where,orderBy,limit,Timestamp} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
+import {getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,collection,onSnapshot,writeBatch,serverTimestamp,query,where,orderBy,limit,Timestamp} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
 const app=getApps().some(a=>a.name==='[DEFAULT]')?getApp():initializeApp({apiKey:'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg',authDomain:'oma-opa-game.firebaseapp.com',projectId:'oma-opa-game',appId:'1:737187594894:web:07e8fdd4dbb2e5fa903fdf'});
 if(/[?&](password|pin|id|loginid)=/.test(location.search))history.replaceState(null,'',location.pathname+location.hash);
-const auth=getAuth(app),db=getFirestore(app),gate=document.getElementById('forecast-access-gate'),root=document.getElementById('forecast-app');
+// Hemat Firestore (4 Des): cache IndexedDB → buka ulang/muat ulang tab hanya membaca dok yang berubah (bila <30 mnt)
+const auth=getAuth(app),db=(()=>{try{return initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});}catch{return getFirestore(app);}})(),gate=document.getElementById('forecast-access-gate'),root=document.getElementById('forecast-app');
 let loaded=false,loading=null,generation=0,roleStop=null,liveStop=null,officeStop=null,boostStop=null,stockStop=null,lostStop=null,lostMStop=null,txStop=null,profStop=null,bundleSha=null,bundleSrc=null,dataStop=null,pendingData=false,pendingCode=false,lastAct=Date.now(),refreshing=false;
 // Layar pemuatan (owner 2026-11-23): progres mengikuti tahap yang benar-benar berjalan (akun, unduh
 // data per bagian, buka data, modul per file, tampilan). Perkiraan waktu dari pemuatan sebelumnya
@@ -166,7 +167,7 @@ const myRole=()=>{const r=window.ForecastAuth?.role||{};return r.fu||(r.master?'
 window.ForecastChatAPI={
  uid:()=>auth.currentUser?.uid||null,
  isMaster:()=>window.ForecastRolePolicy.accountAdmin(window.ForecastAuth?.role),
- listen(cb){return onSnapshot(query(chatCol,where('at','>=',Timestamp.fromMillis(Date.now()-30*DAY)),orderBy('at','desc'),limit(300)),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})})).reverse()),()=>cb(null));},
+ listen(cb){return onSnapshot(query(chatCol,where('at','>=',Timestamp.fromMillis(Math.floor(Date.now()/DAY)*DAY-30*DAY)),orderBy('at','desc'),limit(300)),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})})).reverse()),()=>cb(null));},
  send(text){const t=String(text).trim().slice(0,1000);if(!t||!auth.currentUser)return Promise.resolve();return setDoc(doc(chatCol),{uid:auth.currentUser.uid,name:myName(),text:t,at:serverTimestamp(),expireAt:Timestamp.fromMillis(Date.now()+30*DAY)});},
  remove(id){return deleteDoc(doc(db,'forecastChat',id));},
  edit(id,text){const t=String(text).trim().slice(0,1000);if(!t)return Promise.reject(Error('kosong'));return updateDoc(doc(db,'forecastChat',id),{text:t,editedAt:serverTimestamp()});},
@@ -179,7 +180,7 @@ const noticeCol=collection(db,'forecastNotice');
 window.ForecastNoticeAPI={
  uid:()=>auth.currentUser?.uid||null,
  isMaster:()=>window.ForecastRolePolicy.accountAdmin(window.ForecastAuth?.role),
- listen(cb){return onSnapshot(query(noticeCol,where('at','>=',Timestamp.fromMillis(Date.now()-30*DAY)),orderBy('at','desc'),limit(100)),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})})).reverse()),()=>cb(null));},
+ listen(cb){return onSnapshot(query(noticeCol,where('at','>=',Timestamp.fromMillis(Math.floor(Date.now()/DAY)*DAY-30*DAY)),orderBy('at','desc'),limit(100)),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})})).reverse()),()=>cb(null));},
  send(n){const text=String(n.text||'').trim().slice(0,1000);if(!text||!auth.currentUser)return Promise.reject(Error('kosong'));return setDoc(doc(noticeCol),{title:String(n.title||'').trim().slice(0,80),text,link:String(n.link||'').slice(0,30),chat:!!n.chat,notif:!!n.notif,at:serverTimestamp(),by:auth.currentUser.uid,expireAt:Timestamp.fromMillis(Date.now()+30*DAY)});},
  remove(id){return deleteDoc(doc(db,'forecastNotice',id));},
  async cleanup(){const s=await getDocs(query(noticeCol,where('expireAt','<',Timestamp.now()),limit(100)));await Promise.all(s.docs.map(d=>deleteDoc(d.ref).catch(()=>{})));},
@@ -223,7 +224,7 @@ window.addEventListener('pagehide',()=>{beat(false);});
 // Log perubahan (owner 2026-11-24): dibaca Master & Factory Manager, disimpan 90 hari.
 window.ForecastLogAPI={
  listen(cb){
-  let a=null,b=null;const since=Timestamp.fromMillis(Date.now()-90*DAY),out=()=>{if(a&&b)cb([...a,...b]);};
+  let a=null,b=null;const since=Timestamp.fromMillis(Math.floor(Date.now()/DAY)*DAY-90*DAY),out=()=>{if(a&&b)cb([...a,...b]);};
   const s1=onSnapshot(query(collection(db,'forecastChangeLog'),where('at','>=',since),orderBy('at','desc'),limit(1000)),s=>{a=s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}));out();},()=>{a=[];cb(null);});
   const s2=onSnapshot(query(collection(db,'forecastPlanLog'),where('at','>=',since),orderBy('at','desc'),limit(500)),s=>{b=s.docs.map(d=>({id:d.id,type:d.data().action,...d.data({serverTimestamps:'estimate'})}));out();},()=>{b=[];out();});
   return ()=>{s1();s2();};

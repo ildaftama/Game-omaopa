@@ -1029,12 +1029,13 @@ function startPresence(){
     if(typeof sessionStorage==='undefined') return;
     if(!_presId){ _presId=sessionStorage.getItem('oo_pres')||('p_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)); sessionStorage.setItem('oo_pres',_presId); }
     const beat=function(){ try{ setDoc(doc(db,'presence',_presId), { lastSeen:serverTimestamp(), member:!!user, uid:(user?user.uid:'') }, {merge:true}); }catch(e){} };
-    beat(); if(_presTimer) clearInterval(_presTimer); _presTimer=setInterval(beat, 45000);
+    beat(); if(_presTimer) clearInterval(_presTimer); _presTimer=setInterval(function(){ if(!document.hidden) beat(); }, 45000);
+    try{ document.addEventListener('visibilitychange', function(){ if(!document.hidden) beat(); }); }catch(e){}
     try{ window.addEventListener('beforeunload', function(){ try{ deleteDoc(doc(db,'presence',_presId)); }catch(e){} }); }catch(e){}
   }catch(e){}
 }
 async function getOnlineCount(){
-  try{ const snap=await getDocs(collection(db,'presence')); const now=Date.now(); let total=0, members=0;
+  try{ const now=Date.now(); const snap=await getDocs(query(collection(db,'presence'), where('lastSeen','>=',new Date(now-90000))));   // hemat: hanya dok yang masih aktif, bukan seluruh koleksi let total=0, members=0;
     snap.forEach(d=>{ const x=d.data(); const ls=(x.lastSeen&&x.lastSeen.seconds)?x.lastSeen.seconds*1000:0; if(now-ls<=90000){ total++; if(x.member) members++; } });
     return { total:total, members:members };
   }catch(e){ return { total:0, members:0 }; }

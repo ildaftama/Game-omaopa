@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=73"></script>
+<script type="module" src="core-hrd.js?v=74"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-import.js?v=2"></script>
@@ -346,7 +346,7 @@
       if(baru.length) toast('Baru masuk: '+baru.join(', ')+'.'); }
     countsPrev=Object.assign({ wajah:wajah }, n);
     if(!state.izinDihitung){ state.izinDihitung=1; izinHitungUlang(); }
-    if(!countsTimer) countsTimer=setInterval(function(){ if(document.getElementById('hrdTopbar') && !document.getElementById('hrdTopbar').hidden) refreshCounts(true); },60000);
+    if(!countsTimer) countsTimer=setInterval(function(){ if(!document.hidden && document.getElementById('hrdTopbar') && !document.getElementById('hrdTopbar').hidden) refreshCounts(true); },60000);
     mulaiPantau();
   }
 

@@ -821,7 +821,9 @@ async function markKaryawanNotifRead(id){
 async function hitungMenungguHRD(){
   if(!(await isHRD())) return {};
   const hitung=async q=>{ try{ return (await getCountFromServer(q)).data().count; }catch(e){ return 0; } };
-  const belumVal=async kol=>{ try{ const s=await getDocs(query(collection(db,kol), where('status','==','approved'))); let n=0; s.forEach(d=>{ if(d.get('validatedByHRD')!==true) n++; }); return n; }catch(e){ return 0; } };
+  const belumValBaca=async kol=>{ try{ const s=await getDocs(query(collection(db,kol), where('status','==','approved'))); let n=0; s.forEach(d=>{ if(d.get('validatedByHRD')!==true) n++; }); return n; }catch(e){ return 0; } };
+  // hemat: dihitung di server (≈1 baca per 1000 dok) = semua disetujui − yang sudah divalidasi; gagal → baca seperti dulu
+  const belumVal=async kol=>{ try{ const [a,v]=await Promise.all([getCountFromServer(query(collection(db,kol), where('status','==','approved'))), getCountFromServer(query(collection(db,kol), where('status','==','approved'), where('validatedByHRD','==',true)))]); return Math.max(0, a.data().count-v.data().count); }catch(e){ return belumValBaca(kol); } };
   const [cuti, lembur, daftar, cutiVal, lemburVal]=await Promise.all([
     hitung(query(collection(db,'cuti'), where('status','==','pending'))),
     hitung(query(collection(db,'lembur'), where('status','==','pending'))),
