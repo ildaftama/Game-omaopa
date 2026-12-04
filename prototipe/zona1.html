@@ -15,7 +15,8 @@
 .z1-toast b{color:#b8582f}
 .z1-toast.on{opacity:1}
 .z1-ctl{position:absolute;right:10px;bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:6px;align-items:flex-end}
-.z1-ctl-l{position:absolute;left:10px;bottom:max(12px,env(safe-area-inset-bottom))}
+.z1-ctl-l{position:absolute;left:10px;bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:row-reverse;gap:6px;align-items:flex-end}
+.z1-btn.z1-run{background:#fff1d6}.z1-btn.z1-run.on{background:#f5a35f;color:#3b2414}.z1-run.on::after{content:' \2713'}
 .z1-say{position:absolute;left:0;top:0;width:max-content;max-width:min(66vw,280px);background:#fffaf2;color:#3b2414;border:2px solid #5b3a1f;border-radius:12px;padding:6px 11px 7px;font-size:13px;line-height:1.4;box-shadow:0 3px 0 rgba(91,58,31,.35);pointer-events:none;opacity:0;transition:opacity .18s;will-change:transform}
 .z1-say.on{opacity:1;pointer-events:auto;cursor:pointer}.z1-say.more{padding-right:22px}.z1-nx{display:none;position:absolute;right:7px;bottom:4px;font-style:normal;font-size:10px;line-height:1;color:#b8582f;animation:z1nx .7s ease-in-out infinite alternate}.z1-say.more .z1-nx{display:block}@keyframes z1nx{from{transform:translateY(-1px)}to{transform:translateY(2px)}}@media (prefers-reduced-motion:reduce){.z1-nx{animation:none}}
 .z1-say b{display:block;color:#b8582f;font-size:11px;letter-spacing:.02em}
@@ -35,7 +36,7 @@
 @keyframes z1pulse{50%{filter:brightness(1.12)}}
 @media (max-width:360px){.z1-stage:not(.z1-fight) .z1-hint{display:none}}
 .z1-hint{position:absolute;left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:44%;bottom:max(14px,env(safe-area-inset-bottom));color:#fff;font-size:11px;background:rgba(59,36,20,.6);padding:4px 10px;border-radius:999px;pointer-events:none;transition:opacity .5s}
-@media (orientation:portrait){.z1-toast{font-size:14px;max-width:88%;padding:9px 13px}.z1-hint span{display:none}.z1-hint{font-size:12px;max-width:34%;border-radius:10px;line-height:1.35;padding:6px 10px;bottom:max(26px,env(safe-area-inset-bottom))}.z1-ctl{flex-direction:column;align-items:flex-end;gap:10px;bottom:max(22px,env(safe-area-inset-bottom))}.z1-ctl-l{bottom:max(22px,env(safe-area-inset-bottom))}.z1-btn{font-size:16px;padding:12px 18px;border-radius:14px;min-width:96px}.z1-jump{padding:16px 22px;font-size:17px}.z1-say{font-size:14px}.z1-say b{font-size:12px}.z1-pill{font-size:13px;padding:5px 11px}}
+@media (orientation:portrait){.z1-ctl-l{flex-direction:column;align-items:flex-start;gap:10px}.z1-run{padding:9px 16px;font-size:15px}.z1-toast{font-size:14px;max-width:88%;padding:9px 13px}.z1-hint span{display:none}.z1-hint{font-size:12px;max-width:34%;border-radius:10px;line-height:1.35;padding:6px 10px;bottom:max(26px,env(safe-area-inset-bottom))}.z1-ctl{flex-direction:column;align-items:flex-end;gap:10px;bottom:max(22px,env(safe-area-inset-bottom))}.z1-ctl-l{bottom:max(22px,env(safe-area-inset-bottom))}.z1-btn{font-size:16px;padding:12px 18px;border-radius:14px;min-width:96px}.z1-jump{padding:16px 22px;font-size:17px}.z1-say{font-size:14px}.z1-say b{font-size:12px}.z1-pill{font-size:13px;padding:5px 11px}}
 @media (orientation:landscape) and (max-height:480px){.z1-toast{font-size:12px;padding:5px 9px;max-width:70%}.z1-hint span{display:none}.z1-pill{font-size:11px;padding:3px 8px}.z1-btn{font-size:13px;padding:7px 12px}}
 </style>
 <div class="z1">
@@ -48,8 +49,8 @@
 <button class="z1-snd" id="z1snd" type="button" aria-label="Matikan suara" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
 <div class="z1-toast" id="z1toast" role="status"></div>
 <div class="z1-win" id="z1win" aria-live="polite">Yeee! Berhasil!<small>Si Gumpal kembali jadi adonan yang baik</small></div>
-<div class="z1-hint" id="z1hint">Tahan sisi kiri/kanan layar untuk berjalan<span> · laptop: ← → jalan, Spasi lompat, E aksi/ambil</span></div>
-<div class="z1-ctl-l"><button class="z1-btn z1-jump" id="z1jump" type="button" aria-label="Lompat">Lompat</button></div>
+<div class="z1-hint" id="z1hint">Tahan sisi kiri/kanan layar untuk berjalan<span> · laptop: ← → jalan, Shift lari, Spasi lompat, E aksi/ambil</span></div>
+<div class="z1-ctl-l"><button class="z1-btn z1-run" id="z1run" type="button" aria-pressed="false">Lari</button><button class="z1-btn z1-jump" id="z1jump" type="button" aria-label="Lompat">Lompat</button></div>
 <div class="z1-ctl"><button class="z1-btn z1-act" id="z1act" type="button">Baca</button><button class="z1-btn z1-take" id="z1take" type="button" disabled>Ambil</button></div>
 <div class="z1-say" id="z1say" aria-live="polite"><b></b><span></span><i class="z1-nx" aria-hidden="true">&#9660;</i></div>
 </div>
@@ -208,6 +209,7 @@ obj(WG,446,60,160,90,t=>{t.rect(118,0,10,18,'3');t.rect(117,0,12,2,'4');roofGabl
   win(t,20,42,38,26,'M');win(t,102,42,38,26,'M');
   t.rect(68,50,24,38,'O');t.rect(70,52,20,36,'B');t.rect(72,55,16,13,'o');t.rect(72,71,16,14,'o');t.px(87,70,'Y');t.rect(64,88,32,2,'N');t.rect(95,50,3,4,'Y');t.rect(60,56,6,4,'W');
   t.rect(16,70,46,4,'B');t.rect(98,70,46,4,'B');for(let i=0;i<9;i++){const c=['M','Y','W','C'][i%4];t.px(18+i*5,69,c);t.px(100+i*5,69,c);t.px(19+i*5,68,'F');t.px(101+i*5,68,'F');}});
+obj(WG,586,114,32,36,t=>{for(let y=0;y<34;y++){const o=Math.floor(y/7);if(y>=0)t.px(19+o,y,'O');if(y>=5)t.px(26+o,y,'O');}[[9,0],[15,0],[27,1],[33,1]].forEach(([y,k])=>{const o=Math.floor(y/7);t.rect(20+o,y,6,1,'o');});t.rect(20,4,3,1,'o');t.px(23,5,'o');t.px(19,0,'b');t.px(26,5,'b');t.px(27,20,'b');t.px(28,21,'O');t.rect(0,31,17,1,'O');t.rect(0,34,17,1,'O');[2,7,12].forEach(x=>t.rect(x,32,1,2,'o'));t.px(16,33,'b');});
 lights.push({t:'win',x:468,y:104,w:34,h:22},{t:'win',x:550,y:104,w:34,h:22},{t:'lamp',x:542,y:112,r:8});
 obj(WG,624,110,34,40,t=>{t.rect(0,0,34,3,'C');t.rect(2,3,30,1,'c');t.rect(3,4,2,20,'B');t.rect(29,4,2,20,'B');t.rect(5,10,24,1,'E');t.rect(16,11,1,8,'E');t.rect(14,18,5,4,'O');t.rect(0,22,34,3,'L');t.rect(2,25,30,15,'N');for(let y=28;y<40;y+=4)t.rect(2,y,30,1,'n');for(let x=6;x<32;x+=8)t.rect(x,25,1,15,'n');});
 rect(WG,668,104,2,46,'B');rect(WG,744,104,2,46,'B');
@@ -366,7 +368,7 @@ const OUTNPC=[
  {id:'bunga',x:STALLS[3],type:'stand',g:138,face:-1,name:'Bu Bunga',lines:['Selamat pagi, Opa! Mawarnya lagi mekar semua.','Oma biasanya beli mawar tiap pagi. Hari ini tidak mampir, tumben sekali.']},
  {id:'telur',x:STALLS[4],type:'stand',g:138,face:-1,name:'Mbok Telur',lines:['Telur kampung, baru dari kandang!','Kemarin sore Oma borong tiga kerat telur. Katanya mau bikin bolu ogura yang besar sekali.','Oma juga tanya, gudang tepung masih buka atau tidak.']},
  {id:'ibu',type:'walk',x0:1100,x1:1700,x:1300,sp:16,name:'Bu Sari',lines:['Pagi, Opa! Sehat selalu, ya.','Pasar ramai sekali hari ini. Saya sampai lupa mau beli apa.']},
- {id:'pemuda',type:'walk',x0:430,x1:1000,x:700,sp:22,name:'Dimas',lines:['Halo, Opa! Mau ke mana pagi-pagi?','Saya lagi latihan lari. Dua putaran lagi!']},
+ {id:'pemuda',type:'walk',x0:430,x1:1000,x:700,sp:22,name:'Dimas',lines:['Halo, Opa! Peti di genteng itu tinggi banget, ya. Kalau punya baling-baling yang bisa bikin terbang, pasti gampang ambilnya!','Saya lagi latihan lari. Dua putaran lagi! Opa juga bisa lari, lho. Tekan tombol Lari.','Kata orang, peti di genteng itu belum bisa diambil siapa pun. Nanti pasti ada caranya.']},
  {id:'pos',type:'walk',x0:2450,x1:3000,x:2600,sp:20,name:'Pak Pos',lines:['Pos! Eh, Opa. Selamat pagi!','Ada surat untuk Oma, tapi rumahnya kosong sejak kemarin. Nanti saya titip ke Opa saja, ya.']},
  {id:'kuli',type:'walk',x0:2990,x1:3460,x:3200,sp:13,name:'Mas Joko',lines:['Dari bawah lantai gudang sering terdengar "blup… blup…", seperti adonan yang terus mengembang. Seram!','Berat… karung tepung ini mau dibawa ke gudang.','Kemarin saya lihat Oma masuk gudang tepung. Lama sekali, saya tidak lihat dia keluar lagi.']},
  {id:'kakek',type:'sit',x:2146,seat:139,face:1,paper:1,name:'Kakek Darmo',lines:['Kata orang, ada adonan hidup yang mengamuk di bawah gudang tepung. Persis dongeng waktu saya kecil: adonan bisa hidup kalau kena spora jamur aneh!','Eh, Opa. Duduk sini, ngobrol sebentar.','Koran hari ini isinya harga cabai naik lagi. Hadeh.','Dulu Opa dan Oma sering duduk di bangku ini sambil makan bolu ogura, ya?']},
@@ -374,23 +376,23 @@ const OUTNPC=[
  {id:'anak2',type:'walk',x0:1790,x1:2400,x:2200,sp:36,kid:1,name:'Ani',lines:['Aku lihat jejak adonan lengket keluar dari pintu di lantai gudang! Pasti ada yang hidup di bawah sana…','Opa lihat kupu-kupu kuning tadi?']},
  {id:'nelayan',type:'sit',x:3640,seat:144,face:1,rod:1,name:'Pak Ujang',lines:['Sst… pelan-pelan, Opa. Nanti ikannya kabur.','Tadi subuh ada yang menyeberang jembatan bawa keranjang besar. Mirip Oma, tapi masih gelap, saya kurang jelas.']}];
 OUTNPC.push(
- {id:'ina',type:'work',act:'knead',x:470,g:146,face:1,name:'Bu Ina',lines:['Nguleni harus sabar, Opa. Biar adonannya kalis dan lembut.','Pesanan roti sobek hari ini banyak sekali. Tangan saya sampai pegal.','Oma pernah bilang, adonan itu tahu kalau kita buru-buru. Hihi.']},
+ {id:'ina',type:'work',act:'knead',x:470,g:146,face:1,name:'Bu Ina',lines:['Opa lihat peti emas di genteng rumah Nenek Sumi? Kemarin Nenek mau naik, eh tangganya patah. Untung Nenek tidak apa-apa.','Nguleni harus sabar, Opa. Biar adonannya kalis dan lembut.','Pesanan roti sobek hari ini banyak sekali. Tangan saya sampai pegal.','Oma pernah bilang, adonan itu tahu kalau kita buru-buru. Hihi.']},
  {id:'ucok',type:'work',act:'whisk',x:812,g:146,face:-1,name:'Pak Ucok',lines:['Kocok terus sampai mengembang! Ini untuk bolu ogura, Opa.','Rahasia bolu ogura yang lembut itu di kocokan putih telurnya. Oma yang mengajari saya dulu.']},
  {id:'bambang',type:'work',act:'roll',x:2372,g:146,face:1,name:'Pak Bambang',lines:['Hati-hati kalau ke gudang, Opa. Katanya ada gumpalan adonan raksasa di ruang bawah tanahnya!','Lagi menggilas kulit pastel, Opa. Harus tipis, tapi jangan sampai sobek.','Tahun lalu saya juara lomba menggilas adonan sekampung. Hehe.']},
  {id:'lala',type:'work',act:'mixer',x:2962,g:147,face:-1,name:'Mbak Lala',lines:['Tadi malam mixer saya bergoyang sendiri. Seperti ada yang menggeram dari bawah tanah.','Maaf, Opa, mixernya berisik! Apa? Oh, selamat pagi!','Adonan bolu ini harus ringan seperti awan. Sebentar lagi masuk oven.']},
  {id:'jaga',type:'guard',x:3198,face:-1,name:'Pak Yanto',lines:['Hati-hati, Opa! Sejak semalam ada suara "grrr… blup… blup…" dari ruang bawah tanah gudang. Seperti adonan raksasa yang mengamuk.','Saya Pak Yanto, penjaga gudang tepung. Saya sendiri tidak berani turun ke bawah.']},
  {id:'rina',type:'work',act:'sift',x:3092,g:147,face:1,name:'Teh Rina',lines:['Semalam lantai gudang bergetar, Opa. Katanya ada adonan raksasa mengamuk di ruang bawah tanah!','Tepung harus diayak dulu, Opa, biar tidak menggumpal.','Tadi pagi pintu gudang tepung sedikit terbuka. Biasanya selalu dikunci rapat.']});
-ROOMS.rumah.npcs.push({id:'nenek',x:186,type:'sit',seat:133,face:1,knit:1,name:'Nenek Sumi',lines:['Eh, Opa. Duduk dulu, Nenek buatkan teh.','Kemarin Oma mampir, pinjam loyang bulat besar punya Nenek. Buru-buru sekali dia.']});
+ROOMS.rumah.npcs.push({id:'nenek',x:186,type:'sit',seat:133,face:1,knit:1,name:'Nenek Sumi',lines:['Eh, Opa. Duduk dulu, Nenek buatkan teh.','Kemarin Oma mampir, pinjam loyang bulat besar punya Nenek. Buru-buru sekali dia.','Peti emas di genteng? Entah siapa yang menaruhnya. Tangga Nenek patah kemarin, tukangnya baru bisa datang minggu depan.','Kalau Opa bisa terbang seperti baling-baling, mungkin bisa ambil peti itu. Hihi, Nenek bercanda.']});
 const SCENES={out:{w:WW,npcs:OUTNPC,items:[]},...ROOMS};
 SCENES.out.plats=[{x0:2709,x1:2744,y:136},{x0:2746,x1:2782,y:111},{x0:2711,x1:2819,y:98},{x0:2787,x1:2821,y:75},{x0:2692,x1:2838,y:40,yf:x=>40+Math.max(0,Math.ceil((Math.abs(x-2765.5)-12)/2.6))},{x0:1187,x1:1203,y:126},{x0:1839,x1:1856,y:134},{x0:1862,x1:1907,y:112},{x0:3297,x1:3323,y:128},{x0:3331,x1:3368,y:106},{x0:3373,x1:3418,y:84}];
 SCENES.bawah.plats=[{x0:131,x1:140,y:127},{x0:178,x1:187,y:127},{x0:141,x1:177,y:105}];
 const DOORS={rumah:527,warung:877,kedai:2591,gudang:3170};
 SCENES.out.items.push({x:376,label:'Baca',msg:'<b>Kampung Adonan</b> — Selamat datang! Kampung para pembuat kue.'},{x:pasarSign,label:'Baca',msg:'<b>Pasar Pagi</b> — buka setiap hari.'},{x:tamanSign,label:'Baca',msg:'<b>Taman Kota</b> — tempat favorit Oma dan Opa duduk sore-sore.'},
   {x:527,label:'Masuk',go:'rumah'},{x:877,label:'Masuk',go:'warung'},{x:2591,label:'Masuk',go:'kedai'},{x:3170,label:'Masuk',go:'gudang'},
-  {x:500,y:64,chest:'c1',roof:1,gold:1,label:'Lihat',msg:'Ada peti di atas genteng! Terlalu tinggi untuk dijangkau… pasti ada caranya.'},{x:1890,y:112,chest:'c4',label:'Buka',hint:'Ada peti di papan pohon! Naik ke kotak kayu dulu, lalu lompat ke papan.'},{x:2765,y:40,chest:'c10',label:'Buka',hint:'Ada peti di puncak atap rumah ini! Cari pijakan bergaris merah dari bawah: jendela, kanopi, balkon…'},
-  {x:3836,label:'Baca',gate:1,msg:'<b>Gerbang Lembah Oven</b> terkunci rapat. Lubang kuncinya berbentuk aneh… seperti sendok?'},{x:676,label:'Lihat',msg:'Jemuran warga. Ada celemek mirip punya Oma… ah, ternyata bukan.'},{x:641,label:'Lihat',msg:'Sumur tua. Airnya jernih dan dingin.'});
+  {x:500,y:64,chest:'c1',roof:1,gold:1,label:'Lihat',msg:'Peti emas di genteng rumah Nenek Sumi! Terlalu tinggi, tangganya juga patah. Sepertinya <b>belum bisa diambil</b> sekarang… mungkin nanti ada cara untuk terbang ke atas.'},{x:1890,y:112,chest:'c4',label:'Buka',hint:'Ada peti di papan pohon! Naik ke kotak kayu dulu, lalu lompat ke papan.'},{x:2765,y:40,chest:'c10',label:'Buka',hint:'Ada peti di puncak atap rumah ini! Cari pijakan bergaris merah dari bawah: jendela, kanopi, balkon…'},
+  {x:3836,label:'Baca',gate:1,msg:'<b>Gerbang Lembah Oven</b> terkunci rapat. Lubang kuncinya berbentuk aneh… seperti sendok?'},{x:604,label:'Lihat',msg:'Tangga kayu milik Nenek Sumi. Anak tangganya copot dan batangnya patah jadi dua… sama sekali tidak bisa dipakai naik ke genteng.'},{x:676,label:'Lihat',msg:'Jemuran warga. Ada celemek mirip punya Oma… ah, ternyata bukan.'},{x:641,label:'Lihat',msg:'Sumur tua. Airnya jernih dan dingin.'});
 const CATX=556,HENS=[[960,0],[984,700],[1006,300]];
-OUTNPC.push({id:'kucing',x:CATX,type:'cat',name:'Si Belang',lines:['Meong~ (Si Belang senang dielus)','Prrr… (Si Belang menggosokkan kepala ke kaki Opa)']});
+OUTNPC.push({id:'kucing',x:CATX,type:'cat',name:'Si Belang',lines:['Meong~ (Si Belang senang dielus)','Meong! (Si Belang menatap genteng lama sekali… kucing pun tidak bisa naik setinggi itu)','Prrr… (Si Belang menggosokkan kepala ke kaki Opa)']});
 Object.values(SCENES).forEach(S=>S.npcs.forEach(n=>{n.o=SPEC[n.id];n.x0=n.x0??n.x;n.dir=1;n.pause=0;n.face=n.face||1;n.li=0;n.talk=0;n.ph=Math.random()*9;n.blink=Math.random()*4000;}));
 /* ================= KANVAS ================= */
 const C=document.getElementById('z1cv'),ctx=C.getContext('2d'),stage=document.getElementById('z1stage');
@@ -514,6 +516,10 @@ function resetFeet(){opa.air=false;opa.plat=null;opa.vy=0;opa.fy=ground(opa.x);o
 const takeEl=document.getElementById('z1take'),jumpEl=document.getElementById('z1jump');
 function tapBtn(el,fn){el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(!el.disabled)fn();});el.addEventListener('click',e=>{e.stopPropagation();if(e.detail===0&&!el.disabled)fn();});}
 tapBtn(actEl,interact);tapBtn(takeEl,take);tapBtn(jumpEl,jump);
+const runEl=document.getElementById('z1run');let runOn=(()=>{try{return localStorage.getItem('z1run')==='1';}catch(_){return false;}})(),runKey=false,dustT=0;
+function runUI(){runEl.classList.toggle('on',runOn);runEl.setAttribute('aria-pressed',runOn?'true':'false');}
+tapBtn(runEl,()=>{poke();runOn=!runOn;try{localStorage.setItem('z1run',runOn?'1':'0');}catch(_){}runUI();sfxTick();});runUI();
+addEventListener('keydown',e=>{if(e.key==='Shift')runKey=true;});addEventListener('keyup',e=>{if(e.key==='Shift')runKey=false;});addEventListener('blur',()=>{runKey=false;});
 addEventListener('keydown',e=>{poke();const k=e.key;if(k==='ArrowLeft'||k==='a'||k==='A'){dirKey=-1;e.preventDefault();}else if(k==='ArrowRight'||k==='d'||k==='D'){dirKey=1;e.preventDefault();}else if(k===' '||k==='ArrowUp'||k==='w'||k==='W'){if(!e.repeat)jump();e.preventDefault();}else if(k==='e'||k==='E'){if(near&&near.chest&&!near.roof)take();else interact();e.preventDefault();}else if(k==='Enter'){interact();e.preventDefault();}});
 addEventListener('keyup',e=>{const k=e.key;if((k==='ArrowLeft'||k==='a'||k==='A')&&dirKey<0)dirKey=0;if((k==='ArrowRight'||k==='d'||k==='D')&&dirKey>0)dirKey=0;});
 function tdir(e){const r=stage.getBoundingClientRect();return e.clientX-r.left<r.width/2?-1:1;}
@@ -601,7 +607,7 @@ const zf=(a,b)=>n=>n.x>=a&&n.x<=b;
 function extendBand(){if(VHT>OY+180||(OY>0&&scene!=='out')){ctx.setTransform(1,0,0,1,0,0);for(let y=OY+180;y<VHT;y+=24)ctx.drawImage(C,0,OY+156,VW,24,0,y,VW,24);if(scene!=='out'&&OY>0){ctx.drawImage(C,0,OY+10,VW,1,0,0,VW,OY);ctx.fillStyle='rgba(30,18,10,.18)';ctx.fillRect(0,0,VW,OY);ctx.fillStyle='rgba(30,18,10,.35)';ctx.fillRect(0,OY-2,VW,2);}ctx.setTransform(1,0,0,1,0,OY);}}
 const surf=(p,x)=>p.yf?p.yf(x):p.y;let OYB=0,camY=0;
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(0.05,(now-(frame.l||now))/1000);frame.l=now;
-  const S=SCENES[scene],L=LAY[scene];const d=fight&&(fight.end||fight.hold)?0:(dirKey||dirTouch);opa.moving=!!d;if(d||opa.air||say||fight)idleT=now;if(fight)fightTick(now,dt);sfxAmb(now);if(d){opa.face=d;opa.x+=d*56*dt;opa.dist+=56*dt;}
+  const S=SCENES[scene],L=LAY[scene];const d=fight&&(fight.end||fight.hold)?0:(dirKey||dirTouch);opa.moving=!!d;if(d||opa.air||say||fight)idleT=now;if(fight)fightTick(now,dt);sfxAmb(now);if(d){const sp=(runOn||runKey)?104:56;opa.face=d;opa.x+=d*sp*dt;opa.dist+=sp*dt;if(sp>56&&!opa.air&&now>dustT){dustT=now+120;FX.push({k:'pf',x:opa.x-d*7,y:opa.fy-1,t:now,c:'214,190,150',s:.45});if(((opa.dist/9)|0)%2)tone(110,70,.035,.03,'sine');}}
   {const G0=ground(opa.x),PL=S.plats||[];
    if(!opa.air){if(opa.plat){if(opa.x<opa.plat.x0||opa.x>opa.plat.x1){opa.air=true;opa.vy=0;opa.plat=null;}else opa.fy=surf(opa.plat,opa.x);}else opa.fy=G0;}
    if(opa.air){const py=opa.fy;opa.vy=Math.min(opa.vy+520*dt,260);opa.fy+=opa.vy*dt;
@@ -777,7 +783,7 @@ function drawBoss(now){const cx=cam,f=fight;
 function drawFX(now,dt){const cx=cam;for(let i=FX.length-1;i>=0;i--){const f=FX[i],a=now-f.t;
   if(f.k==='mu'){if(a>950){FX.splice(i,1);continue;}f.vy+=420*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;const m=MUSH[f.i],r=m[2]*GK,g=spr('mu'+f.i+'0',()=>mushG(r,m[3],m[4],0,false),BP),R0=Math.ceil(r)+2;ctx.globalAlpha=Math.min(1,(950-a)/300);ctx.drawImage(g,Math.round(f.x-cx-(R0+1)),Math.round(f.y-(g.height-2)));ctx.globalAlpha=1;}
   else if(f.k==='c'){if(a>900){FX.splice(i,1);continue;}if(a<0)continue;f.vy+=260*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;ctx.fillStyle=f.c;ctx.fillRect(Math.round(f.x-cx),Math.round(f.y),a%200<100?2:1,1);}
-  else if(f.k==='pf'){const u=a/600;if(u>=1){FX.splice(i,1);continue;}if(u<0)continue;disc(f.x-cx,f.y,Math.round(2+u*6),'rgba('+(f.c||'185,150,236')+','+(0.55*(1-u)).toFixed(2)+')');}}}
+  else if(f.k==='pf'){const u=a/600;if(u>=1){FX.splice(i,1);continue;}if(u<0)continue;disc(f.x-cx,f.y,Math.round((2+u*6)*(f.s||1)),'rgba('+(f.c||'185,150,236')+','+(0.55*(1-u)).toFixed(2)+')');}}}
 const bossEl=document.getElementById('z1boss'),winEl=document.getElementById('z1win');
 function hud(){if(!fight)return;const n=Math.max(0,4-fight.hits);bossEl.innerHTML='Jamur '+PLK.size+'/'+MUSH.length+' · Napas <i>'+'●'.repeat(n)+'○'.repeat(4-n)+'</i>';}
 function hint(t){if(hintEl.textContent!==t)hintEl.textContent=t;hintEl.style.opacity=t?1:0;}
