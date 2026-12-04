@@ -90,7 +90,7 @@ window.ForecastWasteLost=(()=>{
   const stock=window.STOCK_DAILY,items=recapItems(),only=lmOnly(),hasW=d=>!!(items[d]&&Object.keys(items[d]).length),wDays=Object.keys(items).filter(hasW);
   // Owner 2026-12-02: lost harian sudah ada sebelum tim mengisi tab WASTE (mis. awal bulan) -- tampilkan juga di
   // tampilan utama & pembanding, waste hari itu ditandai "belum diisi" dan tidak ikut persen waste.
-  const lostOnly=opt.lostDays?Object.keys(window.ForecastLostDaily?.days||{}).filter(d=>lostSrc(d)&&!hasW(d)):[];
+  const lostOnly=opt.lostDays?[...Object.keys(window.ForecastLostDaily?.days||{}).filter(d=>lostSrc(d)&&!hasW(d)),...Object.keys(stock?.days||{}).map(d=>addD(d,-1)).filter(d=>!hasW(d)&&stock?.days?.[d])]:[];
   const avail=[...new Set([...wDays,...lostOnly,...only.flatMap(monthDays)])],ds=opt.dates?opt.dates(avail):dates(avail),onlySet=new Set(only);
   // Owner 2026-12-02: kalau tab WASTE tim belum diisi, ambil dari Daily Report: kolom waste besok pagi = sisa hari ini
   // yang dibuang (cocok dgn rekap tim 25-29 Nov), nominal pakai HPP rata-rata per produk dari rekap tim.

@@ -146,3 +146,13 @@
 #fpf-root .fpf-msel{width:auto!important;min-width:150px;max-width:190px;flex:none;margin:0}
 #fpf-root .fpf-cust{flex:none;max-width:100%}
 #fpf-root .fpf-cust input{width:128px!important;min-width:0;flex:none;margin:0;box-shadow:none}
+/* Owner 2026-12-04: performa per tanggal */
+#fpf-root .fpf-day{display:inline-flex;align-items:center;gap:2px;height:40px;padding:0 4px;border:1px solid #e0e7ed;border-radius:9px;background:#fff;flex:none}
+#fpf-root .fpf-day.on{border-color:#172b42;box-shadow:0 0 0 2px rgba(23,43,66,.12)}
+#fpf-root .fpf-day input{height:30px;width:128px!important;min-width:0;padding:0 4px;border:0;background:transparent;font:500 13px inherit;font-family:inherit;color:#33434f;margin:0;box-shadow:none;flex:none}
+#fpf-root .fpf-day button{width:28px;height:30px;padding:0;border:0;border-radius:6px;background:transparent;color:#172b42;font-size:18px;line-height:1;cursor:pointer;margin:0;min-height:0}
+#fpf-root .fpf-day button:hover:not(:disabled){background:#f2f5f8}#fpf-root .fpf-day button:disabled{opacity:.3;cursor:default}
+#fpf-root .fpf-days{margin-top:14px}
+#fpf-root .fpf-days>summary{font-weight:700;color:#172b42}
+#fpf-root tr.fpf-we>th,#fpf-root tr.fpf-we>td{background:#fbf8f1}
+#fpf-root .fpf-days th[scope=row] small{white-space:normal;max-width:260px}

@@ -22,7 +22,7 @@ window.ForecastForecasterPerf=(()=>{
  const isMaster=()=>!!window.ForecastRolePolicy?.accountAdmin?.(window.ForecastAuth?.role);
  async function savePerfExclude(list){const cur=window.DATA_SOURCES||{},pr=cur.preferences||{},cfg={...cur,updatedAt:new Date().toISOString(),preferences:{...pr,products:{...(pr.products||{}),perfExclude:list}}};await window.ForecastSourceCloud.save(cfg,['Performa forecaster: periode yang dikecualikan diubah']);window.DATA_SOURCES=cfg;window.dispatchEvent(new Event('forecast-settings-changed'));}
  let exForm=false,exMsg='';
- let period=30,who='__all__',view='outlet',sortBy='worst',open=null,opOpen=null,unit='rp',mu='rp',rng=null,busy=0,timer=null,users=null,stopUsers=null;const authors=new Map(),queued=new Set(),memo=new Map();
+ let dayOpen=true,period=30,who='__all__',view='outlet',sortBy='worst',open=null,opOpen=null,unit='rp',mu='rp',rng=null,busy=0,timer=null,users=null,stopUsers=null;const authors=new Map(),queued=new Set(),memo=new Map();
  const rerender=()=>{if(timer)return;timer=setTimeout(()=>{timer=null;window.dispatchEvent(new Event('forecast-perf-render'));},800);};
  function watchUsers(){if(stopUsers||!window.ForecastAccountsAPI?.listen)return;stopUsers=window.ForecastAccountsAPI.listen(l=>{if(l){users=new Map(l.map(u=>[u.uid,u]));rerender();}});}
  // Owner 2026-12-02: yang dinilai = VERSI TERAKHIR yang disimpan sebelum hari H dimulai (00.00 WIB) -- itu
@@ -80,7 +80,7 @@ window.ForecastForecasterPerf=(()=>{
   const dayAuthors=new Map();
   const stock=window.STOCK_DAILY,labels=stock?.labels||[],recap=window.DAILY_RECAP_SUMMARY?.wasteItems||window.WASTE_LOST_ITEMS||{},lost=window.ForecastLostDaily,prices=window.FORECAST_REALIZED_PRICES?.outlets||{},hpp=hppMap(),area=areaOf();
   const price=(id,l)=>(PRICE_NAME[l]?prices[id]?.[PRICE_NAME[l]]?.price:0)||REF_PRICE[l]||0;
-  const need=[],people=new Map(),team=blank(),skipped={legacy:0,master:0};
+  const need=[],people=new Map(),team=blank(),byDay=new Map(),skipped={legacy:0,master:0};
   const G=(map,k)=>map.get(k)||(map.set(k,blank()),map.get(k));
   for(const r of recs){
    // Versi final: disimpan terakhir sebelum 00.00 hari H.
@@ -93,9 +93,9 @@ window.ForecastForecasterPerf=(()=>{
    const mk=`${r.key}|${frev}|${d.sales.updatedAt}|${d.orders.updatedAt}`;let c=memo.get(mk);if(!c){c=P.compare(R,d.sales,d.orders);memo.set(mk,c);}if(!c.eligible||!c.complete||!(c.actual>0))continue;
    if(uid==null){skipped.legacy++;continue;}
    if(!counted(uid)){if(users.get(uid)?.role==='master')skipped.master++;else skipped.legacy++;continue;}
-   const p=people.get(uid)||{uid,sum:blank(),area:new Map(),outlet:new Map(),prod:new Map(),op:new Map()};people.set(uid,p);
+   const p=people.get(uid)||{uid,sum:blank(),area:new Map(),outlet:new Map(),prod:new Map(),op:new Map(),day:new Map()};people.set(uid,p);
    {const m=dayAuthors.get(r.date)||new Map();m.set(uid,(m.get(uid)||0)+1);dayAuthors.set(r.date,m);}
-   const ar=area.get(r.outlet)||'Lainnya',bins=[p.sum,team,G(p.area,ar),G(p.outlet,r.outlet)];
+   const ar=area.get(r.outlet)||'Lainnya',bins=[p.sum,team,G(p.area,ar),G(p.outlet,r.outlet),G(p.day,r.date),G(byDay,r.date)];
    const over=c.planned>c.actual?c.planned-c.actual:0,under=c.actual>c.planned?c.actual-c.planned:0;
    // Owner 2026-12-02: akurasi = omzet (Rupiah, harga di rencana) dijumlah per hari dulu, baru dibanding real.
    const B=R.baseline,rv=[];let rA=0,rF=0,rAS=0,rS=0,qA=0,qF=0,qAS=0,qS=0;
@@ -117,7 +117,7 @@ window.ForecastForecasterPerf=(()=>{
   if(need.length)fetchFinals(need);
   const rows=[...people.values()].sort((a,b)=>b.sum.n-a.sum.n);
   if(open&&open!=='__team__'&&!people.has(open)&&!need.length)open=null;
-  return {rows,team,pending:need.length,skipped,from,to,area,dayAuthors,follow:follow(from,to,dayAuthors,bk)};
+  return {rows,team,byDay,pending:need.length,skipped,from,to,area,dayAuthors,follow:follow(from,to,dayAuthors,bk)};
  }
  // Tindak lanjut saran tambah produksi (owner 2026-11-30): dari catatan khusus forecastTransfer --
  // 'saran-produksi' (saran sistem + batas mengabari) dan 'dikabari-produksi' (forecaster menandai sudah mengabari).
@@ -167,6 +167,14 @@ window.ForecastForecasterPerf=(()=>{
  // Owner 2026-12-02: rincian tidak lagi tampil terus di bawah. Klik persentase akurasi (atau nama) seorang
  // forecaster -> detail dia: selisih rencana vs terjual, akurasi per outlet / produk / area, bisa diurutkan
  // paling akurat, paling meleset, kelebihan/kekurangan, waste atau lost terbesar.
+ const dLong=s=>new Date(s+'T12:00:00Z').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+ // Owner 2026-12-04: performa per hari -- tabel tanggal (terbaru di atas), klik tanggal = periode tanggal itu saja.
+ function dayTable(c){
+  const ds=[...c.byDay.keys()].sort().reverse();if(ds.length<2)return '';
+  const who=d=>[...(c.dayAuthors.get(d)||new Map())].sort((a,b)=>b[1]-a[1]).map(([u,n])=>`${esc(personName(u))} (${nf(n)})`).join(', ');
+  const rows=ds.map(d=>{const g=c.byDay.get(d),we=[0,6].includes(new Date(d+'T12:00:00Z').getUTCDay());return `<tr class="${we?'fpf-we':''}"><th scope="row"><button type="button" class="fpf-op" data-fpf-day="${esc(d)}" title="Lihat tanggal ini saja">${esc(dLong(d))}</button><small>${who(d)}</small></th><td>${nf(g.n)}<small>outlet</small></td>${cells(g)}</tr>`;}).join('');
+  return `<details class="fpf-det fpf-days" ${dayOpen?'open':''} data-fpf-days><summary>Per hari (${nf(ds.length)} tanggal) — akurasi tim, waste & lost tiap tanggal</summary><div class="fpf-scroll"><table class="fpf-table">${head('Tanggal · penyusun')}<tbody>${rows}</tbody></table></div><p class="fpf-hint">Angka dalam kurung = jumlah outlet yang disusun orang itu. Klik tanggal untuk melihat hari itu saja (per forecaster, outlet, produk). Akhir pekan diberi latar.</p></details>`;
+ }
  function detail(c){mu=unit;try{return detailIn(c);}finally{mu='rp';}}
  function detailIn(c){
   if(!open)return '';
@@ -175,39 +183,41 @@ window.ForecastForecasterPerf=(()=>{
   const tot=open==='__team__'?c.team:sel[0].sum,title=open==='__team__'?'Seluruh forecaster':esc(personName(open));
   const merge=key=>{const m=new Map();for(const p of sel)for(const [k,g] of p[key]){const x=m.get(k)||blank();for(const f of ['n','planned','actual','abs','over','under','sold','wPcs','wRp','lPcs','lRp','tPcs','tRp'])x[f]+=g[f];mergeOm(x,g);g.days.forEach(d=>x.days.add(d));g.outlets.forEach(o=>x.outlets.add(o));m.set(k,x);}return m;};
   // Owner 2026-12-02: forecaster yang datanya baru 1-2 hari tidak boleh tampil pudar semua -- ambang ikut jumlah hari.
-  const isProd=view==='prod',cnt=g=>isProd?g.days.size:g.n,MIN=Math.max(1,Math.min(3,tot.days.size));
+  const isProd=view==='prod',isDay=view==='day',cnt=g=>isProd?g.days.size:g.n,MIN=isDay?1:Math.max(1,Math.min(3,tot.days.size));
   const all=[...merge(view).entries()].filter(([,g])=>omS(g).A>0);
-  const S={best:(a,b)=>acc(b[1])-acc(a[1]),worst:(a,b)=>acc(a[1])-acc(b[1]),waste:(a,b)=>b[1].wRp-a[1].wRp,lost:(a,b)=>b[1].lRp-a[1].lRp,over:(a,b)=>omS(b[1]).over-omS(a[1]).over,under:(a,b)=>omS(b[1]).under-omS(a[1]).under},cmp=S[sortBy]||S.worst;
+  const S={best:(a,b)=>acc(b[1])-acc(a[1]),worst:(a,b)=>acc(a[1])-acc(b[1]),waste:(a,b)=>b[1].wRp-a[1].wRp,lost:(a,b)=>b[1].lRp-a[1].lRp,over:(a,b)=>omS(b[1]).over-omS(a[1]).over,under:(a,b)=>omS(b[1]).under-omS(a[1]).under,date:(a,b)=>b[0].localeCompare(a[0])},cmp=(isDay&&sortBy==='date'?S.date:S[sortBy])||S.worst;
   const enough=all.filter(([,g])=>cnt(g)>=MIN),list=[...[...enough].sort(cmp),...all.filter(([,g])=>cnt(g)<MIN).sort(cmp)];
-  const name=k=>view==='outlet'?esc(outletName(k)):esc(k),label=k=>view==='outlet'?name(k)+`<small>${esc(c.area.get(k)||'')}</small>`:name(k);
-  const unit=view==='outlet'?'outlet':view==='prod'?'produk':'area';
+  const name=k=>view==='outlet'?esc(outletName(k)):isDay?esc(dLong(k)):esc(k),label=k=>view==='outlet'?name(k)+`<small>${esc(c.area.get(k)||'')}</small>`:isDay?`<button type="button" class="fpf-op" data-fpf-day="${esc(k)}" title="Lihat tanggal ini saja">${name(k)}</button>`:name(k);
+  const unit=view==='outlet'?'outlet':view==='prod'?'produk':isDay?'hari':'area';
   const rk=[...enough].sort(S.best),best=rk[0],worst=rk.length>1?rk[rk.length-1]:null;
   const card=(cap,v,sub,cls='')=>`<div class="fpf-k ${cls}"><span>${cap}</span><b>${v}</b><small>${sub}</small></div>`;
   const b=bias(tot),T=omS(tot),diff=T.F-T.A,sa=sysAcc(tot);
   const kpi=`<div class="fpf-kpis">${card('Akurasi '+uLab,pc(acc(tot)),`${nf(tot.days.size)} hari · ${nf(tot.n)} outlet-hari${sa!=null?` · sistem ${pc(sa)}`:''}`,tone(acc(tot)))}${card('Rencana → real',`${fm(T.F)} → ${fm(T.A)}`,`${diff>=0?'lebih':'kurang'} ${fm(Math.abs(diff))} (${b==null?'—':(b>0?'+':'')+pc(b)})`)}${card('Total meleset per hari',fm(T.E),`kelebihan ${fm(T.over)} · kekurangan ${fm(T.under)}`)}${card('Waste · lost murni',`${rp(tot.wRp)} · ${rp(tot.lRp)}`,`${pc(wPct(tot))} waste · ${pc(lPct(tot))} lost`)}</div>`;
   const ins=best?`<p class="fpf-note">${unit[0].toUpperCase()+unit.slice(1)} paling akurat: <b>${name(best[0])}</b> ${pc(acc(best[1]))}${worst?` · paling meleset: <b>${name(worst[0])}</b> ${pc(acc(worst[1]))} (rencana ${bias(worst[1])>0?'kelebihan':'kekurangan'} ${pc(Math.abs(bias(worst[1])))})`:''}.<small>Peringkat hanya ${unit} dengan minimal ${MIN} ${isProd?'hari':'outlet-hari'}; yang lebih sedikit ditaruh di bawah (bertanda sedikit).${view==='outlet'?' Klik nama outlet untuk melihat rincian per produk.':''}</small></p>`:'';
-  const tabs=[['outlet','Per outlet'],['prod','Per produk'],['area','Per area']].map(([k,l])=>`<button type="button" data-fpf-view="${k}" class="${view===k?'on':''}" aria-pressed="${view===k}">${l}</button>`).join('');
-  const sorts=[['best','Paling akurat'],['worst','Paling meleset'],['over','Rencana kelebihan'],['under','Rencana kekurangan'],['waste','Waste terbesar'],['lost','Lost terbesar']].map(([k,l])=>`<button type="button" data-fpf-sort="${k}" class="${sortBy===k?'on':''}" aria-pressed="${sortBy===k}">${l}</button>`).join('');
+  const tabs=[['outlet','Per outlet'],['prod','Per produk'],['area','Per area'],['day','Per hari']].map(([k,l])=>`<button type="button" data-fpf-view="${k}" class="${view===k?'on':''}" aria-pressed="${view===k}">${l}</button>`).join('');
+  const sorts=[...(isDay?[['date','Tanggal']]:[]),['best','Paling akurat'],['worst','Paling meleset'],['over','Rencana kelebihan'],['under','Rencana kekurangan'],['waste','Waste terbesar'],['lost','Lost terbesar']].map(([k,l])=>`<button type="button" data-fpf-sort="${k}" class="${sortBy===k?'on':''}" aria-pressed="${sortBy===k}">${l}</button>`).join('');
   const omCell=g=>{const o=omS(g),d=o.F-o.A,a=acc(g),sa=sysAcc(g);return `<td>${fm(o.F)} → ${fm(o.A)}<small>${d>=0?'lebih':'kurang'} ${fm(Math.abs(d))}</small></td><td><b class="${tone(a)}">${pc(a)}</b><small>meleset ${fm(o.E)}${sa!=null?` · sistem ${pc(sa)}`:''}</small></td>`;};
   // Per outlet: klik baris outlet -> rincian produk outlet itu (owner 2026-12-02).
   const opMerge=k=>{const m=new Map();for(const p of sel){const om=p.op.get(k);if(!om?.prod)continue;for(const [l,g] of om.prod){const x=m.get(l)||blank();x.n+=g.n;x.planned+=g.planned;x.actual+=g.actual;mergeOm(x,g);g.days.forEach(d=>x.days.add(d));m.set(l,x);}}return [...m.entries()].filter(([,g])=>omS(g).A>0).sort(cmp);};
   const sub=k=>opOpen!==k||view!=='outlet'?'':opMerge(k).map(([l,g])=>`<tr class="fpf-sub"><th scope="row">${esc(l)}</th><td>${nf(g.days.size)}<small>hari</small></td>${omCell(g)}<td colspan="2"></td></tr>`).join('')||'<tr class="fpf-sub"><td colspan="6">Belum ada rincian produk.</td></tr>';
-  const row=([k,g])=>{const few=cnt(g)<MIN,w=wPct(g),l=lPct(g),isOut=view==='outlet';return `<tr class="${few?'fpf-few':''}${isOut&&opOpen===k?' fpf-open':''}"><th scope="row">${isOut?`<button type="button" class="fpf-op" data-fpf-op="${esc(k)}" aria-expanded="${opOpen===k}">${label(k)}</button>`:label(k)}</th><td>${nf(cnt(g))}<small>${isProd?nf(g.outlets.size)+' outlet':nf(g.days.size)+' hari'}${few?' · sedikit':''}</small></td>${omCell(g)}<td><b class="${wTone(w)}">${rp(g.wRp)}</b><small>${nf(g.wPcs)} pcs · ${pc(w)}</small></td><td><b class="${lTone(l)}">${rp(g.lRp)}</b><small>${nf(g.lPcs)} pcs · ${pc(l)}</small></td></tr>${isOut?sub(k):''}`;};
+  const row=([k,g])=>{const few=cnt(g)<MIN,w=wPct(g),l=lPct(g),isOut=view==='outlet';return `<tr class="${few?'fpf-few':''}${isOut&&opOpen===k?' fpf-open':''}"><th scope="row">${isOut?`<button type="button" class="fpf-op" data-fpf-op="${esc(k)}" aria-expanded="${opOpen===k}">${label(k)}</button>`:label(k)}</th><td>${nf(cnt(g))}<small>${isProd?nf(g.outlets.size)+' outlet':isDay?'outlet':nf(g.days.size)+' hari'}${few?' · sedikit':''}</small></td>${omCell(g)}<td><b class="${wTone(w)}">${rp(g.wRp)}</b><small>${nf(g.wPcs)} pcs · ${pc(w)}</small></td><td><b class="${lTone(l)}">${rp(g.lRp)}</b><small>${nf(g.lPcs)} pcs · ${pc(l)}</small></td></tr>${isOut?sub(k):''}`;};
   return `<section class="fpf-break fpf-detail" id="fpf-detail"><div class="fpf-head"><h4 class="fs-h3">Detail ${title}</h4><button type="button" class="st-copy" data-fpf-close>Tutup detail</button></div>${kpi}
   <div class="fpf-ctl"><div class="fpf-ctl-l"><div class="fpf-periods" role="group" aria-label="Rincian">${tabs}</div><div class="fpf-periods" role="group" aria-label="Satuan">${[['rp','Omzet'],['pcs','PCS']].map(([k,l])=>`<button type="button" data-fpf-unit="${k}" class="${unit===k?'on':''}" aria-pressed="${unit===k}">${l}</button>`).join('')}</div></div><div class="fpf-sorts" role="group" aria-label="Urutkan">${sorts}</div></div>${ins}
-  <div class="fpf-scroll"><table class="fpf-table"><thead><tr><th>${view==='outlet'?'Outlet':view==='prod'?'Produk':'Area'}</th><th>${isProd?'Hari':'Outlet-hari'}</th><th>Rencana → real<small>${mu==='pcs'?'pcs reguler':'omzet reguler (Rupiah)'}</small></th><th>Akurasi ${uLab}<small>total per hari</small></th><th>Waste<small>sisa kue (HPP)</small></th><th>Lost sales murni<small>tanpa transfer</small></th></tr></thead><tbody>${list.map(row).join('')||'<tr><td colspan="6">Belum ada data.</td></tr>'}</tbody></table></div></section>`;
+  <div class="fpf-scroll"><table class="fpf-table"><thead><tr><th>${view==='outlet'?'Outlet':view==='prod'?'Produk':isDay?'Tanggal':'Area'}</th><th>${isProd?'Hari':isDay?'Outlet':'Outlet-hari'}</th><th>Rencana → real<small>${mu==='pcs'?'pcs reguler':'omzet reguler (Rupiah)'}</small></th><th>Akurasi ${uLab}<small>total per hari</small></th><th>Waste<small>sisa kue (HPP)</small></th><th>Lost sales murni<small>tanpa transfer</small></th></tr></thead><tbody>${list.map(row).join('')||'<tr><td colspan="6">Belum ada data.</td></tr>'}</tbody></table></div></section>`;
  }
  function render(){
   const c=collect(),per=[[7,'7 hari'],[30,'30 hari'],[60,'60 hari']].map(([k,l])=>`<button type="button" data-fpf-period="${k}" class="${!rng&&period===k?'on':''}" aria-pressed="${!rng&&period===k}">${l}</button>`).join('');
   const Rv=rangeOf(today(),window.ForecastPlanner),mSel=`<select class="fpf-msel${rng?.month?' on':''}" data-fpf-month aria-label="Pilih bulan"><option value="">Pilih bulan…</option>${monthOpts().map(k=>`<option value="${k}" ${rng?.month===k?'selected':''}>${MONTHS[+k.slice(5,7)-1]} ${k.slice(0,4)}</option>`).join('')}</select>`;
-  const cust=`<span class="fpf-cust${rng?.from?' on':''}"><input type="date" data-fpf-from value="${esc(Rv.from)}" max="${esc(Rv.to)}" aria-label="Dari tanggal"><span>–</span><input type="date" data-fpf-to value="${esc(Rv.to)}" min="${esc(Rv.from)}" aria-label="Sampai tanggal"></span>`;
+  const one=rng?.from&&rng.from===rng.to,yday=window.ForecastPlanner?.shift?.(today(),-1)||today(),dSel=`<span class="fpf-day${one?' on':''}" title="Satu tanggal"><button type="button" data-fpf-step="-1" aria-label="Tanggal sebelumnya">‹</button><input type="date" data-fpf-one value="${esc(one?rng.from:Rv.to)}" max="${esc(yday)}" aria-label="Per tanggal"><button type="button" data-fpf-step="1" aria-label="Tanggal berikutnya" ${one&&rng.from>=yday?'disabled':''}>›</button></span>`;
+  const cust=`<span class="fpf-cust${rng?.from&&!one?' on':''}"><input type="date" data-fpf-from value="${esc(Rv.from)}" max="${esc(Rv.to)}" aria-label="Dari tanggal"><span>–</span><input type="date" data-fpf-to value="${esc(Rv.to)}" min="${esc(Rv.from)}" aria-label="Sampai tanggal"></span>`;
   if(!c)return '<div id="fpf-root"><article class="workspace-card"><p class="fs-use">Memuat rencana tim, akun, dan penjualan…</p></article></div>';
-  const d=s=>new Date(s+'T12:00:00Z').toLocaleDateString('id-ID',{day:'numeric',month:'short'});
+  const d=s=>new Date(s+'T12:00:00Z').toLocaleDateString('id-ID',{day:'numeric',month:'short'}),dRange=c.from===c.to?dLong(c.from):`${d(c.from)} – ${d(c.to)}`;
     const body=c.rows.length?c.rows.map(g=>line(`<button type="button" class="fpf-name${open===g.uid?' on':''}" data-fpf-open="${esc(g.uid)}">${esc(personName(g.uid))}</button><small>${esc(window.ForecastRolePolicy?.ROLE_LABEL?.[users.get(g.uid)?.role]||'')}</small>`,g.sum,'','',g.uid)).join('')+(c.rows.length>1?line('Seluruh forecaster',c.team,'fpf-team','','__team__'):''):`<tr><td colspan="6">${c.pending?'Memuat versi final rencana…':'Belum ada rencana dari akun terdaftar yang bisa dinilai pada periode ini.'}</td></tr>`;
   const skip=c.skipped.master+c.skipped.legacy?` Tidak dinilai: ${[c.skipped.legacy?`${nf(c.skipped.legacy)} rencana akun lama tanpa nama`:'',c.skipped.master?`${nf(c.skipped.master)} rencana Master`:''].filter(Boolean).join(' dan ')}.`:'';
-  return `<div id="fpf-root"><article class="workspace-card"><div class="fpf-head"><div><h3 class="fs-h3">Performa forecaster</h3><p class="fs-use">${d(c.from)} – ${d(c.to)}. Hanya akun terdaftar (bukan Master). Dinilai dari versi terakhir yang disimpan sebelum hari H (00.00 WIB), dikreditkan ke yang menyimpannya.${skip}${c.pending?` Memuat ${nf(c.pending)} versi final…`:''}</p></div><div class="fpf-range"><div class="fpf-periods" role="group" aria-label="Periode">${per}</div>${mSel}${cust}</div></div>
+  return `<div id="fpf-root"><article class="workspace-card"><div class="fpf-head"><div><h3 class="fs-h3">Performa forecaster</h3><p class="fs-use"><b>${esc(dRange)}</b>. Hanya akun terdaftar (bukan Master). Dinilai dari versi terakhir yang disimpan sebelum hari H (00.00 WIB), dikreditkan ke yang menyimpannya.${skip}${c.pending?` Memuat ${nf(c.pending)} versi final…`:''}</p></div><div class="fpf-range"><div class="fpf-periods" role="group" aria-label="Periode">${per}</div>${dSel}${mSel}${cust}</div></div>
   ${exView()}
   <div class="fpf-scroll"><table class="fpf-table">${head('Forecaster')}<tbody>${body}</tbody></table></div>
+  ${dayTable(c)}
   ${c.rows.length&&!open?'<p class="fpf-hint">Klik persentase akurasi atau nama forecaster untuk melihat detail per outlet, produk, dan area.</p>':''}${detail(c)}
   <p class="fs-use"><b>Akurasi omzet</b> = rencana dan penjualan reguler dihitung dalam Rupiah (harga di rencana), dijumlah per hari untuk semua outlet yang disusun forecaster itu, lalu 100% dikurangi selisih harian dibagi omzet real. Angka kecil: + berarti rencana di atas penjualan; <b>sistem</b> = akurasi prediksi sistem pada outlet, hari, dan produk yang sama (dari rekomendasi yang tercatat saat rencana disimpan). Di rincian per outlet / produk / area, selisih dihitung per hari untuk masing-masing. <b>Waste</b> = sisa kue hari itu (rekap waste tim hari H atau Daily Report H+1, diambil yang lebih besar), nominal HPP, persen dari kue terjual + waste. <b>Lost sales</b> = estimasi penjualan yang hilang sejak kue habis sampai tutup (persen dari permintaan); setelah transfer memperhitungkan transfer antar-outlet. Hari yang waste atau lost-nya belum tercatat terhitung 0, jadi hari terakhir bisa bertambah setelah data masuk.</p></article></div>`;
  }
@@ -223,9 +233,15 @@ window.ForecastForecasterPerf=(()=>{
   try{await savePerfExclude([...excl(),{from,to,note,by:window.ForecastWhoAmI?.()?.name||'Master',at:new Date().toISOString()}]);exForm=false;exMsg='';}catch(err){exMsg='Belum tersimpan: '+(err?.message||'coba lagi');}
   window.dispatchEvent(new Event('forecast-perf-render'));});
  document.addEventListener('click',e=>{const t=e.target.closest?.('#fpf-root [data-fpf-period],#fpf-root [data-fpf-open],#fpf-root [data-fpf-view],#fpf-root [data-fpf-sort],#fpf-root [data-fpf-close],#fpf-root [data-fpf-op],#fpf-root [data-fpf-unit]');if(!t)return;let jump=false;if(t.dataset.fpfUnit){unit=t.dataset.fpfUnit;window.dispatchEvent(new Event('forecast-perf-render'));return;}if(t.dataset.fpfOp){opOpen=opOpen===t.dataset.fpfOp?null:t.dataset.fpfOp;window.dispatchEvent(new Event('forecast-perf-render'));return;}
-  if(t.dataset.fpfPeriod){period=+t.dataset.fpfPeriod;rng=null;}else if(t.dataset.fpfOpen){open=open===t.dataset.fpfOpen?null:t.dataset.fpfOpen;jump=!!open;}else if(t.dataset.fpfSort)sortBy=t.dataset.fpfSort;else if(t.hasAttribute('data-fpf-close'))open=null;else view=t.dataset.fpfView;
+  if(t.dataset.fpfPeriod){period=+t.dataset.fpfPeriod;rng=null;}else if(t.dataset.fpfOpen){open=open===t.dataset.fpfOpen?null:t.dataset.fpfOpen;jump=!!open;}else if(t.dataset.fpfSort)sortBy=t.dataset.fpfSort;else if(t.hasAttribute('data-fpf-close'))open=null;else{view=t.dataset.fpfView;if(view==='day')sortBy='date';else if(sortBy==='date')sortBy='worst';}
   window.dispatchEvent(new Event('forecast-perf-render'));if(jump)setTimeout(()=>document.getElementById('fpf-detail')?.scrollIntoView({behavior:'smooth',block:'start'}),60);});
+ const P1=(d,n)=>window.ForecastPlanner?.shift?.(d,n)||d;
+ document.addEventListener('toggle',e=>{if(e.target?.matches?.('#fpf-root [data-fpf-days]'))dayOpen=e.target.open;},true);
+ document.addEventListener('click',e=>{const st=e.target.closest?.('#fpf-root [data-fpf-step]'),dy=e.target.closest?.('#fpf-root [data-fpf-day]');if(!st&&!dy)return;e.preventDefault();
+  const y=P1(today(),-1);let d;if(dy)d=dy.dataset.fpfDay;else{const cur=rng?.from&&rng.from===rng.to?rng.from:rangeOf(today(),window.ForecastPlanner).to;d=P1(cur,+st.dataset.fpfStep);}if(d>y)d=y;
+  rng={from:d,to:d};if(dy&&open&&view==='day')view='outlet';window.dispatchEvent(new Event('forecast-perf-render'));if(dy)setTimeout(()=>document.getElementById('fpf-root')?.scrollIntoView({behavior:'smooth',block:'start'}),60);});
  document.addEventListener('change',e=>{const el=e.target;if(!el.closest?.('#fpf-root'))return;
+  if(el.matches('[data-fpf-one]')){if(el.value){rng={from:el.value,to:el.value};window.dispatchEvent(new Event('forecast-perf-render'));}return;}
   if(el.matches('[data-fpf-month]')){rng=el.value?{month:el.value}:null;window.dispatchEvent(new Event('forecast-perf-render'));return;}
   if(el.matches('[data-fpf-from],[data-fpf-to]')){const root=el.closest('#fpf-root'),f=root.querySelector('[data-fpf-from]')?.value,t=root.querySelector('[data-fpf-to]')?.value;if(f&&t&&f<=t){rng={from:f,to:t};window.dispatchEvent(new Event('forecast-perf-render'));}}});
  for(const ev of ['forecast-plans-changed','forecast-lost-daily','forecast-data-refreshed','forecast-transfer','forecast-settings-changed'])window.addEventListener(ev,()=>{if(document.getElementById('fpf-root'))rerender();});
