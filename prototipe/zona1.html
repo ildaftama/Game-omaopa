@@ -420,10 +420,12 @@ function trimBuf(b){const d=b.getChannelData(0),n=d.length;let s=0,e=n-1;while(s
 function sfxLoad(){const go=()=>{const S=window.Z1SFX;if(!S||!SND.ac)return;for(const k in S){if(SND.buf[k])continue;const bin=atob(S[k]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
     try{const pr=SND.ac.decodeAudioData(u.buffer,b=>{SND.buf[k]=trimBuf(b);},()=>{});if(pr&&pr.catch)pr.catch(()=>{});}catch(_){}}};
   if(window.Z1SFX){go();return;}if(sfxLoad.t)return;sfxLoad.t=1;const sc=document.createElement('script');sc.src='sfx/sfx.js';sc.async=true;sc.onload=go;document.head.appendChild(sc);}
-function audioInit(){if(SND.ac){if(SND.ac.state==='suspended')SND.ac.resume();return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+function audioKick(){const A=SND.ac;try{const o=A.createBufferSource();o.buffer=A.createBuffer(1,1,22050);o.connect(A.destination);o.start(0);}catch(_){}}
+function audioInit(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback';}catch(_){}
+  if(SND.ac){if(SND.ac.state!=='running'&&!document.hidden){const r=SND.ac.resume();if(r&&r.catch)r.catch(()=>{});audioKick();}if(SND.ac.state==='running')sfxLoad();return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   try{SND.ac=new AC();}catch(_){return;}SND.out=SND.ac.createGain();SND.out.gain.value=SND.on?1:0;SND.out.connect(SND.ac.destination);
   const o=SND.ac.createBufferSource();o.buffer=SND.ac.createBuffer(1,1,22050);o.connect(SND.out);o.start(0);sfxLoad();}
-addEventListener('pointerdown',audioInit,true);addEventListener('keydown',audioInit,true);
+['pointerdown','pointerup','touchend','click','keydown'].forEach(k=>addEventListener(k,audioInit,true));
 function sfx(k,o){o=o||{};const A=SND.ac,B=SND.buf[k];if(!A||!SND.on||!B||A.state!=='running')return;const t0=A.currentTime+(o.delay||0);
   if(!o.delay&&t0-(SND.last[k]||-9)<.07)return;SND.last[k]=t0;const sv=SV[k]||[.5,0],src=A.createBufferSource(),g=A.createGain(),r=o.rate||1;
   src.buffer=B.b;src.playbackRate.value=r;const vol=(o.vol==null?1:o.vol)*sv[0],max=o.max||sv[1]||9,dur=Math.min(B.e-B.s,max*r);
