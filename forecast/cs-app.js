@@ -323,7 +323,7 @@ function listView(){
    <ul class="cs-o-items">${(o.items||[]).map(orderLine).join('')}</ul>${o.note?`<p class="cs-o-note">${esc(o.note)}</p>`:''}
    <div class="cs-o-f"><strong>${rp(o.total)}</strong><span class="pay ${esc(o.pay)}">${o.pay==='lunas'?'Lunas':o.pay==='dp'?`DP ${rp(o.dp)}`:'Belum bayar'}</span>${canEdit()?`<button type="button" class="cs-link" data-oedit="${esc(o.id)}">Ubah</button><button type="button" class="cs-link danger" data-odel="${esc(o.id)}">Hapus</button>`:''}</div>
    <p class="cs-o-by">Dicatat <b>${esc(o.byName||'—')}</b>${o.at?` · ${esc(when(o.at))}`:''}${o.editedByName?` · diubah <b>${esc(o.editedByName)}</b>${o.editedAt?` · ${esc(when(o.editedAt))}`:''}`:''}</p></article>`).join('');
- return `<section class="cs-panel cs-listp"><div class="cs-lbar"><div class="cs-seg" role="group" aria-label="Periode">${modes}</div>${pick}</div>
+ return `<section class="cs-panel cs-listp"><div class="cs-lper"><div class="cs-seg" role="group" aria-label="Periode">${modes}</div>${pick}</div>
   <div class="cs-filt"><button type="button" data-lmiss class="cs-missbtn ${S.listMissing?'on':''}">Belum lengkap <b>${nf(missN)}</b></button>${outSel}<input data-lq type="search" placeholder="Cari nama / HP" value="${esc(S.listQ)}"></div>
   ${S.listErr?`<p class="cs-warn">${esc(S.listErr)}</p>`:''}${S.old?.busy?'<p class="cs-note">Memuat pesanan lama…</p>':S.old?.err?'<p class="cs-warn">Pesanan lama belum bisa dibaca.</p>':''}
   <h3 class="cs-lttl">${esc(label)}${S.listOutlet?` · ${esc(S.listOutlet===FACTORY?'Pabrik':outletName(S.listOutlet))}`:''}</h3>

@@ -260,15 +260,15 @@
 @media (max-width:760px){.cs-me-row>.cs-me-fixed{grid-area:c;padding-top:6px}}
 /* Owner 2026-12-04: daftar pesanan -- periode (mendatang/hari/bulan/rentang), rekap per tanggal, daftar disembunyikan dulu */
 .cs-listp{display:flex;flex-direction:column;gap:12px}
-.cs-lbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.cs-seg{display:inline-flex;padding:3px;border:1px solid #e2e7ef;border-radius:11px;background:#f5f7fa}
-.cs-seg button{padding:7px 14px;border:0;border-radius:8px;background:transparent;color:#52647d;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-.cs-seg button.on{background:#fff;color:#172b4d;box-shadow:0 1px 3px rgba(23,43,77,.14)}
+.cs-lper{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.cs-lper .cs-seg{display:inline-flex;padding:3px;border:1px solid #e2e7ef;border-radius:11px;background:#f5f7fa}
+.cs-lper .cs-seg button{padding:7px 14px;border:0;border-radius:8px;background:transparent;color:#52647d;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.cs-lper .cs-seg button.on{background:#fff;color:#172b4d;box-shadow:0 1px 3px rgba(23,43,77,.14)}
 .cs-dnav{display:inline-flex;align-items:center;gap:6px}
 .cs-dnav>span{color:#8592a0}
 .cs-dnav button:not(.cs-link){min-width:36px;height:36px;border:1px solid #cfd8e0;border-radius:9px;background:#fff;color:#172b4d;font-size:18px;line-height:1;cursor:pointer}
 .cs-dnav button:not(.cs-link):hover{background:#f2f5f8}
-.cs-lbar input[type=date],.cs-lbar select{height:36px;padding:0 10px;border:1px solid #cfd8e0;border-radius:9px;background:#fff;color:#172b4d;font:inherit;font-size:13px;width:auto;min-height:0;margin:0}
+.cs-lper input[type=date],.cs-lper select{height:36px;padding:0 10px;border:1px solid #cfd8e0;border-radius:9px;background:#fff;color:#172b4d;font:inherit;font-size:13px;width:auto;min-height:0;margin:0}
 .cs-listp .cs-filt{margin:0}
 .cs-missbtn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid #f1cfc6;border-radius:999px;background:#fff;color:#9a4b23;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .cs-missbtn b{padding:0 6px;border-radius:999px;background:#fbeae6;font-size:11px}
@@ -286,4 +286,5 @@
 .cs-toggle{align-self:flex-start;padding:9px 16px;border:1px solid #172b4d;border-radius:10px;background:#fff;color:#172b4d;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .cs-toggle[aria-expanded=false]{background:#172b4d;color:#fff}
 .cs-note{margin:0;color:#8592a0;font-size:12.5px}
-@media (max-width:560px){.cs-seg{display:flex;width:100%;overflow-x:auto}.cs-seg button{flex:1 0 auto;padding:7px 10px}.cs-lbar>*{max-width:100%}.cs-listp .cs-filt>*{flex:1 1 140px}.cs-recap th,.cs-recap td{padding:7px 8px;font-size:12px}}
+@media (max-width:560px){.cs-lper .cs-seg{display:flex;width:100%;overflow-x:auto}.cs-lper .cs-seg button{flex:1 0 auto;padding:7px 10px}.cs-lper>*{max-width:100%}.cs-listp .cs-filt>*{flex:1 1 140px}.cs-recap th,.cs-recap td{padding:7px 8px;font-size:12px}}
+.cs-recap{max-width:960px}
