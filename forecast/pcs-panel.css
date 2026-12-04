@@ -1334,4 +1334,4 @@ input,select,textarea{transition:border-color .2s,box-shadow .2s}
 .fs-desc{margin:0 2px 12px;color:#62717f;font-size:12.5px}
 .fs-gh{margin:16px 2px 8px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#536b7d}
 .fs-gh:first-child{margin-top:0}
-@media(max-width:600px){.fs-tabs-g{flex-direction:column;gap:8px}.fs-tgroup>div{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.fs-tab{flex:none}}
+@media(max-width:600px){.fs-tabs-g{flex-direction:column;align-items:stretch;gap:8px;max-width:100%;box-sizing:border-box}.fs-tgroup{max-width:100%}.fs-tgroup>div{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.fs-tab{flex:none}}
