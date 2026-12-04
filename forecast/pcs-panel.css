@@ -1325,3 +1325,4 @@ input,select,textarea{transition:border-color .2s,box-shadow .2s}
 .weather-map-toolbar{flex-wrap:wrap}.weather-map-toolbar .weather-area-select{min-width:0;flex:1 1 160px}
 .ft-area-tabs{max-width:100%;overflow-x:auto;scrollbar-width:thin}.ft-area-tabs>*{flex:none}
 @media (max-width:640px){.ft-bar{grid-template-columns:minmax(0,1fr)!important}.ft-bar>*{min-width:0;max-width:100%}.ft-view{flex-wrap:wrap}.ft-area-tabs{width:auto}}
+@media (max-width:640px){.ft-bar-r{flex-wrap:wrap;gap:6px 8px}.ft-bar-r .ft-legend{flex:1 1 100%;display:flex;gap:8px;align-items:center;white-space:nowrap}.ft-bar-r .ft-jump{flex:1 1 auto}}
