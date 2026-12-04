@@ -97,7 +97,7 @@ window.ForecastStock=(()=>{
    for(let lab=0;lab<LABELS.length;lab++){
     const x=day?.[lab],ord=O?.[lab]||0,W=webEv.get(id+'|'+lab)||[];let S=Math.max(0,(soldNow?.[lab]||0)-ord);if(!x&&!S&&!ord&&!W.length)continue;
     const [awal,kirim,tfIn,tfOut,waste]=x||[0,0,0,0,0],old=wasteIn?Math.max(0,awal-waste):MALMIL.has(lab)?0:awal,ev=mergeTf(W,tfIn,tfOut),inK=Math.min(ord,PO[lab]||0,Math.max(0,kirim-(PG[lab]||0))),base=old+kirim-inK,sell=base+ev.reduce((s,e)=>s+e.d,0);
-    if(sell<=0&&!S){const r=soldNow?.[lab]||0;if(ord>r)pendX.push({lab,q:ord-r,price:priceOf(prices,id,lab)});continue;}   // produk khusus pesanan yang belum diambil
+    if(sell<=0&&!S){const r=soldNow?.[lab]||0;if(ord-r>=8)pendX.push({lab,q:ord-r,price:priceOf(prices,id,lab)});continue;}   // produk khusus pesanan yang belum diambil
     const p=profile(id,lab,d),D0=prior(id,lab,d,sell),it={lab,sell,old,oldPending:!wasteIn&&!MALMIL.has(lab)&&awal>0,kirim,tf:sell-base,ev,sold:S,left:sell-S,noSales:NO_SALES.has(lab),noDaily:!x,planKirim:!!plan,ord};
     // Jam habis: tarikan pertama dengan stok <= 0, diambil titik tengah dari tarikan sebelumnya.
     if(it.noSales||it.noDaily||!p||!D0){{const r=soldNow?.[lab]||0,t=Math.min(ord,r);it.sold=r-t;it.ordTaken=t;it.ordPend=ord-t;}it.st=it.noSales||it.noDaily?'na':'baru';it.price=priceOf(prices,id,lab);items.push(it);continue;}
@@ -118,8 +118,9 @@ window.ForecastStock=(()=>{
     // Lonjakan juga dihitung dari jam buka ke tarikan pertama (pesanan yang diambil sebelum tarikan pertama).
     // Pesanan yang sudah diambil = min(pesanan, total lonjakan); sisanya = pesanan belum diambil (ordPend) --
     // tidak dikurangkan dari terjual (dulu terjual organik jadi terlalu kecil) & ditambahkan di estimasi tutup.
-    let bulk=0,spk=0;{let pv=0,ph=OPEN;for(const sn of snaps){const v=sn.s[id]?.[lab];if(v==null)continue;const inc=v-pv,exp=D0*Math.max(0,cum(p,sn.h)-cum(p,ph));if(inc>=8&&inc>5*exp+4)spk+=inc-Math.ceil(2*exp);pv=v;ph=sn.h;}}
-    const raw=soldNow?.[lab]||0,taken=Math.min(ord,spk,raw);S=Math.max(0,raw-taken);it.sold=S;it.left=sell-S;it.ordTaken=taken;it.ordPend=Math.max(0,ord-taken);
+    let bulk=0,spk=0,spkAll=0;{let pv=0,ph=OPEN;for(const sn of snaps){const v=sn.s[id]?.[lab];if(v==null)continue;const inc=v-pv,exp=D0*Math.max(0,cum(p,sn.h)-cum(p,ph));if(inc>=8&&inc>5*exp+4){spk+=inc-Math.ceil(2*exp);spkAll+=inc;}pv=v;ph=sn.h;}}
+    // sisa < 8 pcs tidak terdeteksi sebagai lonjakan -> dianggap sudah diambil (cara lama)
+    const raw=soldNow?.[lab]||0;let taken=Math.min(ord,spkAll,raw);if(ord-taken<8)taken=Math.min(ord,raw);S=Math.max(0,raw-taken);it.sold=S;it.left=sell-S;it.ordTaken=taken;it.ordPend=Math.max(0,ord-taken);
     bulk=Math.max(0,Math.min(S,spk-taken));it.bulk=bulk;
     const Sorg=S-bulk;
     const cAt=Math.max(0,(hAt!=null?cum(p,hAt):cum(p,now))-gapSh),a=PRIOR_W*D0,Dd=(Math.min(Sorg,Math.max(sell-bulk,0))+a)/(cAt+a/D0),gapLost=Dd*gapSh;
