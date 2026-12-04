@@ -91,12 +91,12 @@
 </div>
 <div class="hris-toast" id="toast" role="status" hidden></div>
 
-<script>window.OMAOPA_AUTH_SCOPE='hris';</script>
+<script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
 <script type="module" src="core-hrd.js?v=75"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
-<script src="hris-versi.js?v=1" defer></script>
+<script src="hris-versi.js?v=2" defer></script>
 <script src="outlets-data.js"></script>
 <script>
 (function(){
@@ -272,10 +272,22 @@
   var authWaitStart=Date.now();
   function authWaitOver(){ if(!O.isAuthReady || O.isAuthReady()) return true; if(Date.now()-authWaitStart>8000) return true; setTimeout(boot,400); return false; }
   function renderAuthWait(){ main.classList.add('gate-mode'); main.innerHTML='<div class="auth-gate"><div class="auth-card" style="text-align:center"><img class="auth-logo" src="logo-omaopa.webp" alt="Oma Opa Cakery" style="margin:0 auto 14px"><span class="gate-spin" aria-label="Memuat"></span></div></div>'; }
-  var bootKey=null, chain=Promise.resolve();
-  function boot(){ chain=chain.then(bootOnce).catch(function(){}); }
+  var bootKey=null, chain=Promise.resolve(), bootMulai=Date.now(), bootSelesai=false;
+  // owner 4 Des 2026: ada akun yang "memuat terus". Kalau ada langkah gagal/terlalu lama → tampilkan keterangan + tombol muat ulang.
+  function bootGagal(judul, detail){
+    bootKey=null; showTop(false); main.classList.add('gate-mode');
+    var err=(window.__timErr||[]).slice(-3).join(' · ');
+    main.innerHTML='<div class="auth-gate"><div class="auth-card"><div class="state-ico warn">'+ico('alert')+'</div><span class="eyebrow">Oma Opa Cakery</span><h1>'+esc(judul)+'</h1><p>'+esc(detail)+'</p>'
+      +(err?'<p class="muted" style="font-size:12px;word-break:break-word">Keterangan teknis: '+esc(err.slice(0,240))+'</p>':'')
+      +'<button class="btn primary block lg" id="bgUlang">Muat ulang</button><button class="btn block lg" id="bgKeluar" style="margin-top:8px">Keluar</button></div></div>';
+    document.getElementById('bgUlang').onclick=function(){ try{ sessionStorage.removeItem('versiTujuan'); }catch(e){} location.replace(location.pathname+'?r='+Date.now()+location.hash); };
+    document.getElementById('bgKeluar').onclick=async function(){ try{ await O.signOut(); }catch(e){} location.replace(location.pathname); };
+  }
+  setTimeout(function(){ if(bootSelesai) return; var m=document.getElementById('mainArea'); if(m && m.querySelector('form, .hris-tabs, #bgUlang, #outBtn')) return;
+    bootGagal('Memuat terlalu lama', !window.OmaOpa||!window.OmaOpa.loginKaryawan?'File aplikasi belum termuat (koneksi lemah atau cache browser). Ketuk Muat ulang.':'Data akun belum selesai dimuat. Periksa sinyal, lalu ketuk Muat ulang.'); }, 25000);
+  function boot(){ chain=chain.then(bootOnce).catch(function(e){ try{ (window.__timErr=window.__timErr||[]).push(String((e&&e.message)||e)); }catch(x){} bootGagal('Halaman gagal dimuat','Terjadi kesalahan saat membuka halaman. Ketuk Muat ulang; kalau masih gagal, kirim tangkapan layar ini ke HRD.'); }); }
   async function bootOnce(){
-    O=window.OmaOpa; if(!O || !O.loginKaryawan){ setTimeout(boot,300); return; }
+    O=window.OmaOpa; if(!O || !O.loginKaryawan){ if(Date.now()-bootMulai<25000) setTimeout(boot,300); return; }
     if(!authWaitOver()){ if(bootKey!=='wait'){ bootKey='wait'; showTop(false); renderAuthWait(); } return; }
     var u=O.getUser();
     if(!u){ if(bootKey==='anon') return; bootKey='anon'; showTop(false); renderAuthGate(); return; }
@@ -291,7 +303,7 @@
     if(window.HrisTema) HrisTema.sinkron(O);   // tema warna & warna slip dari Pengaturan HRD
     try{ scope=await O.getMyOrgScope(); }catch(e){ scope=null; }
     if(profile.fotoProfil){ try{ profile._fotoUrl=await O.getKaryawanProfilePhotoUrl(profile.fotoProfil); }catch(e){} }
-    showTop(true); renderShell(); refreshInbox(); hitungTimku(); muatInfo(); var ib=document.getElementById('infoBtn'); if(ib) ib.onclick=function(e){ e.stopPropagation(); bukaInfo(); };
+    showTop(true); renderShell(); bootSelesai=true; refreshInbox(); hitungTimku(); muatInfo(); var ib=document.getElementById('infoBtn'); if(ib) ib.onclick=function(e){ e.stopPropagation(); bukaInfo(); };
     setTimeout(tawarDataDiri, 600);   // data diri belum lengkap → langsung diminta melengkapi
   }
   function showTop(v){ document.getElementById('kyTopbar').hidden=!v; main.classList.toggle('gate-mode',!v); }
