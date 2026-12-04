@@ -146,7 +146,7 @@ async function loadCatalog(){
 
 // ---------- State ----------
 const blankOrder=()=>({recv:'',sheetKey:'',src:'',customer:'',phone:'',date:addD(today(),1),time:'',mode:'ambil',outlet:'',note:'',pay:'lunas',dp:0,items:[]});
-const S={catalogNames:new Set(),cfg:null,fcProd:null,cfgMsg:'',listMissing:false,user:null,role:null,name:'',view:'kasir',cat:'all',q:'',order:blankOrder(),editId:null,orders:[],sheet:new Map(),listDate:'',listOutlet:'',listQ:'',topSheet:null,checkout:false,msg:'',busy:false,catalogAt:null,listErr:'',sheetErr:''};
+const S={catalogNames:new Set(),cfg:null,fcProd:null,cfgMsg:'',listMissing:false,user:null,role:null,name:'',view:'kasir',cat:'all',q:'',order:blankOrder(),editId:null,orders:[],sheet:new Map(),listDate:'',listMode:'up',listDay:'',listMonth:'',listFrom:'',listTo:'',listOpen:false,old:null,listOutlet:'',listQ:'',topSheet:null,checkout:false,msg:'',busy:false,catalogAt:null,listErr:'',sheetErr:''};
 // Kelengkapan pesanan (owner 2026-12-01): pesanan dari sheet sering belum punya nama / No. HP.
 function missing(o){const m=[];if(!String(o.customer||'').trim())m.push('Nama');if(!String(o.phone||'').trim())m.push('No. HP');if(!o.outlet)m.push('Outlet');if(!(o.items||[]).length)m.push('Menu');if(o.qtyUnknown||(o.items||[]).some(it=>it.n==='Perlu dicek'))m.push('Jumlah kue');return m;}
 const lineKey=it=>[it.n,it.top||'',it.note||''].join('|');
@@ -288,18 +288,49 @@ function paintCart(){
   <button type="button" class="button fp-primary cs-next" data-checkout ${o.items.length?'':'disabled'}>${S.editId?'Lanjut ubah data pesanan →':'Lanjut isi data pelanggan →'}</button><p class="cs-msg ok" role="status">${esc(S.msg)}</p></footer>`;
 }
 function orderLine(it){return `<li><b>${nf(it.q)}×</b> ${esc(it.label||it.n)}${it.topLabel?` <small>+ ${esc(it.topLabel)}</small>`:''}${it.note?` <small class="nt">“${esc(it.note)}”</small>`:''}</li>`;}
+// Owner 2026-12-04: daftar pesanan bisa difilter mendatang / per hari / per bulan / rentang tanggal; daftar
+// pesanannya disembunyikan dulu -- yang tampil ringkasan + rekap per tanggal, daftar dibuka lewat tombol.
+const LIVE_FROM=()=>addD(today(),-30);
+const allOrd=()=>{const m=new Map();for(const o of S.old?.list||[])m.set(o.id,o);for(const o of S.orders)m.set(o.id,o);return [...m.values()];};
+const monthEnd=m=>{const [y,mo]=m.split('-').map(Number);return new Date(Date.UTC(y,mo,0)).toISOString().slice(0,10);};
+const mName=m=>new Date(m+'-01T00:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'UTC'});
+function listRange(){const t=today(),M=S.listMode||'up';
+ if(M==='day'){const d=S.listDay||t;return [d,d];}
+ if(M==='month'){const m=S.listMonth||t.slice(0,7);return [m+'-01',monthEnd(m)];}
+ if(M==='range'){let a=S.listFrom||addD(t,-6),b=S.listTo||t;if(a>b)[a,b]=[b,a];return [a,b];}
+ return [t,'9999-12-31'];}
+// Pesanan lebih lama dari 30 hari tidak ikut didengar real time -- diambil sekali saat periodenya dipilih.
+function needOld(from,to){if(from>=LIVE_FROM())return;const key=from+'|'+to;if(S.old?.key===key)return;S.old={key,list:[],busy:true};
+ getDocs(query(collection(db,'csOrders'),where('date','>=',from),where('date','<=',to<LIVE_FROM()?to:LIVE_FROM()))).then(q=>{if(S.old?.key!==key)return;S.old={key,list:q.docs.map(d=>({id:d.id,...d.data()})),busy:false};if(S.view==='list')paintView();},()=>{if(S.old?.key===key)S.old={key,list:[],busy:false,err:true};if(S.view==='list')paintView();});}
 function listView(){
- const t=today(),upcoming=S.orders.filter(o=>o.date>=addD(t,-7)),dates=[...new Set(upcoming.map(o=>o.date))].sort(),sel=S.listDate,q=S.listQ.trim().toLowerCase();
- const shown=S.orders.filter(o=>(!S.listMissing||missing(o).length)&&(sel?o.date===sel:o.date>=t)&&(!S.listOutlet||o.outlet===S.listOutlet)&&(!q||String(o.customer||'').toLowerCase().includes(q)||String(o.phone||'').includes(q))).sort((a,b)=>(a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')));
+ const t=today(),M=S.listMode||'up',[from,to]=listRange(),q=S.listQ.trim().toLowerCase();needOld(from,to);
+ const missN=S.orders.filter(o=>o.status!=='batal'&&o.date>=addD(t,-1)&&missing(o).length).length;
+ const shown=allOrd().filter(o=>(S.listMissing?missing(o).length&&o.status!=='batal'&&o.date>=addD(t,-1):o.date>=from&&o.date<=to)&&(!S.listOutlet||o.outlet===S.listOutlet)&&(!q||String(o.customer||'').toLowerCase().includes(q)||String(o.phone||'').includes(q))).sort((a,b)=>(a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')));
  const act=shown.filter(o=>o.status!=='batal'),core=Array(12).fill(0);for(const o of act)for(const it of o.items||[])if(it.p>=0)core[it.p]+=it.q;
- return `<section class="cs-panel"><div class="cs-filt"><div class="cs-chips"><button type="button" data-lmiss class="miss ${S.listMissing?'on':''}">Belum lengkap (${nf(S.orders.filter(o=>o.status!=='batal'&&o.date>=addD(t,-1)&&missing(o).length).length)})</button><button type="button" data-ld="" class="${!sel?'on':''}">Semua mendatang</button>${dates.map(d=>`<button type="button" data-ld="${d}" class="${sel===d?'on':''}">${esc(dLabel(d))}</button>`).join('')}</div><select data-lo aria-label="Outlet"><option value="">Semua outlet</option>${AREAS.map(a=>`<optgroup label="${a[0]} · ${esc(a[1])}">${a[2].map(id=>[id,outletName(id)]).sort((x,y)=>x[1].localeCompare(y[1])).map(([k,l])=>`<option value="${k}" ${S.listOutlet===k?'selected':''}>${esc(l)}</option>`).join('')}</optgroup>`).join('')}<option value="${FACTORY}" ${S.listOutlet===FACTORY?'selected':''}>Pabrik</option></select><input data-lq type="search" placeholder="Cari nama / HP" value="${esc(S.listQ)}"></div>
-  ${S.listErr?`<p class="cs-warn">${esc(S.listErr)}</p>`:''}
-  <div class="cs-kpis"><div><span>Pesanan</span><b>${nf(act.length)}</b></div><div><span>Total nilai</span><b>${rp(act.reduce((s,o)=>s+(o.total||0),0))}</b></div><div class="wide"><span>Kue masuk Forecast</span><p>${core.map((v,p)=>v?`<em>${esc(CORE[p])} <b>${nf(v)}</b></em>`:'').join('')||'—'}</p></div></div>
-  <div class="cs-orders">${shown.length?shown.map(o=>`<article class="cs-o ${o.status==='batal'?'off':''}"><div class="cs-o-h"><div><b>${esc(o.customer||'-')}</b>${o.phone?`<small>${esc(o.phone)}</small>`:''}</div><span class="cs-o-d">${esc(dLabel(o.date))}${o.time?` · ${esc(o.time)}`:''}</span></div>
+ const byDate=new Map();for(const o of act){const g=byDate.get(o.date)||{n:0,rp:0,pcs:0,lunas:0,out:new Set()};g.n++;g.rp+=o.total||0;g.pcs+=(o.items||[]).filter(it=>it.p>=0).reduce((s,it)=>s+it.q,0);if(o.pay==='lunas')g.lunas++;g.out.add(o.outlet);byDate.set(o.date,g);}
+ const open=S.listOpen||S.listMissing||!!q;
+ const months=[];{let [y,m]=t.slice(0,7).split('-').map(Number);m+=2;if(m>12){m-=12;y++;}for(let k=0;k<14;k++){const v=`${y}-${String(m).padStart(2,'0')}`;if(v<'2026-10')break;months.push(v);m--;if(!m){m=12;y--;}}}
+ const modes=[['up','Mendatang'],['day','Per hari'],['month','Per bulan'],['range','Rentang tanggal']].map(([k,l])=>`<button type="button" data-lmode="${k}" class="${!S.listMissing&&M===k?'on':''}" aria-pressed="${!S.listMissing&&M===k}">${l}</button>`).join('');
+ const pick=M==='day'?`<div class="cs-dnav"><button type="button" data-lstep="-1" aria-label="Hari sebelumnya">‹</button><input type="date" data-lday value="${from}" aria-label="Tanggal"><button type="button" data-lstep="1" aria-label="Hari berikutnya">›</button>${from!==t?'<button type="button" class="cs-link" data-ltoday>Hari ini</button>':''}</div>`
+  :M==='month'?`<select data-lmonth aria-label="Bulan">${months.map(m=>`<option value="${m}" ${from.slice(0,7)===m?'selected':''}>${esc(mName(m))}</option>`).join('')}</select>`
+  :M==='range'?`<div class="cs-dnav"><input type="date" data-lfrom value="${from}" aria-label="Dari tanggal"><span>–</span><input type="date" data-lto value="${to}" aria-label="Sampai tanggal"></div>`:'';
+ const label=S.listMissing?'Belum lengkap (kemarin & mendatang)':M==='up'?'Mendatang (hari ini dan seterusnya)':M==='day'?dLabel(from)+(dLabel(from).includes(' ')?'':' · '+new Date(from+'T00:00:00Z').toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})):M==='month'?mName(from.slice(0,7)):`${new Date(from+'T00:00:00Z').toLocaleDateString('id-ID',{day:'numeric',month:'short',timeZone:'UTC'})} – ${new Date(to+'T00:00:00Z').toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}`;
+ const outSel=`<select data-lo aria-label="Outlet"><option value="">Semua outlet</option>${AREAS.map(a=>`<optgroup label="${a[0]} · ${esc(a[1])}">${a[2].map(id=>[id,outletName(id)]).sort((x,y)=>x[1].localeCompare(y[1])).map(([k,l])=>`<option value="${k}" ${S.listOutlet===k?'selected':''}>${esc(l)}</option>`).join('')}</optgroup>`).join('')}<option value="${FACTORY}" ${S.listOutlet===FACTORY?'selected':''}>Pabrik</option></select>`;
+ const days=[...byDate.entries()].sort((a,b)=>M==='up'?a[0].localeCompare(b[0]):b[0].localeCompare(a[0]));
+ const recap=days.length>1||(days.length===1&&M!=='day')?`<div class="cs-recap"><table><thead><tr><th>Tanggal</th><th>Pesanan</th><th>Kue Forecast</th><th>Nilai</th><th>Lunas</th></tr></thead><tbody>${days.slice(0,62).map(([d,g])=>`<tr data-lgo="${d}" tabindex="0" title="Lihat pesanan tanggal ini"><th scope="row">${esc(dLabel(d))}</th><td>${nf(g.n)}<small>${nf(g.out.size)} outlet</small></td><td>${nf(g.pcs)}</td><td>${rp(g.rp)}</td><td>${nf(g.lunas)}/${nf(g.n)}</td></tr>`).join('')}</tbody></table></div>`:'';
+ const list=shown.map(o=>`<article class="cs-o ${o.status==='batal'?'off':''}"><div class="cs-o-h"><div><b>${esc(o.customer||'-')}</b>${o.phone?`<small>${esc(o.phone)}</small>`:''}</div><span class="cs-o-d">${esc(dLabel(o.date))}${o.time?` · ${esc(o.time)}`:''}</span></div>
    <p class="cs-o-where">${o.mode==='kirim'?'Diantar dari':'Ambil di'} <b>${esc(outletName(o.outlet))}</b>${o.recv?` · <span class="cs-recv">masuk ${esc(recvLabel(o.recv))}</span>`:''}${o.src==='sheet'?' · <span class="cs-src-tag">dari sheet</span>':''}</p>${missing(o).length?`<p class="cs-miss">Belum lengkap: <b>${missing(o).map(esc).join(', ')}</b> — klik Ubah untuk melengkapi</p>`:''}
    <ul class="cs-o-items">${(o.items||[]).map(orderLine).join('')}</ul>${o.note?`<p class="cs-o-note">${esc(o.note)}</p>`:''}
    <div class="cs-o-f"><strong>${rp(o.total)}</strong><span class="pay ${esc(o.pay)}">${o.pay==='lunas'?'Lunas':o.pay==='dp'?`DP ${rp(o.dp)}`:'Belum bayar'}</span>${canEdit()?`<button type="button" class="cs-link" data-oedit="${esc(o.id)}">Ubah</button><button type="button" class="cs-link danger" data-odel="${esc(o.id)}">Hapus</button>`:''}</div>
-   <p class="cs-o-by">Dicatat <b>${esc(o.byName||'—')}</b>${o.at?` · ${esc(when(o.at))}`:''}${o.editedByName?` · diubah <b>${esc(o.editedByName)}</b>${o.editedAt?` · ${esc(when(o.editedAt))}`:''}`:''}</p></article>`).join(''):'<p class="cs-empty">Belum ada pesanan untuk pilihan ini.</p>'}</div></section>`;
+   <p class="cs-o-by">Dicatat <b>${esc(o.byName||'—')}</b>${o.at?` · ${esc(when(o.at))}`:''}${o.editedByName?` · diubah <b>${esc(o.editedByName)}</b>${o.editedAt?` · ${esc(when(o.editedAt))}`:''}`:''}</p></article>`).join('');
+ return `<section class="cs-panel cs-listp"><div class="cs-lbar"><div class="cs-seg" role="group" aria-label="Periode">${modes}</div>${pick}</div>
+  <div class="cs-filt"><button type="button" data-lmiss class="cs-missbtn ${S.listMissing?'on':''}">Belum lengkap <b>${nf(missN)}</b></button>${outSel}<input data-lq type="search" placeholder="Cari nama / HP" value="${esc(S.listQ)}"></div>
+  ${S.listErr?`<p class="cs-warn">${esc(S.listErr)}</p>`:''}${S.old?.busy?'<p class="cs-note">Memuat pesanan lama…</p>':S.old?.err?'<p class="cs-warn">Pesanan lama belum bisa dibaca.</p>':''}
+  <h3 class="cs-lttl">${esc(label)}${S.listOutlet?` · ${esc(S.listOutlet===FACTORY?'Pabrik':outletName(S.listOutlet))}`:''}</h3>
+  <div class="cs-kpis"><div><span>Pesanan</span><b>${nf(act.length)}</b>${shown.length>act.length?`<small>${nf(shown.length-act.length)} batal</small>`:''}</div><div><span>Total nilai</span><b>${rp(act.reduce((s,o)=>s+(o.total||0),0))}</b></div><div class="wide"><span>Kue masuk Forecast</span><p>${core.map((v,p)=>v?`<em>${esc(CORE[p])} <b>${nf(v)}</b></em>`:'').join('')||'—'}</p></div></div>
+  ${recap}
+  ${shown.length?`<button type="button" class="cs-toggle" data-ltoggle aria-expanded="${open}">${open?'Sembunyikan daftar pesanan ▴':`Tampilkan daftar pesanan (${nf(shown.length)}) ▾`}</button>`:'<p class="cs-empty">Belum ada pesanan untuk pilihan ini.</p>'}
+  ${open&&shown.length?`<div class="cs-orders">${list}</div>`:''}</section>`;
 }
 function checkView(){
  // Owner 2026-12-02: rincian disembunyikan dulu -- pilih tanggal (dan status) baru tabel & isi sheet tampil.
@@ -473,8 +504,12 @@ document.addEventListener('click',async e=>{
   if(e.target.closest('[data-sdec]')){sh.q=Math.max(1,sh.q-1);paintModal();return;}
   if(e.target.closest('[data-sok]')){if(sh.lineIdx!=null)S.order.items.splice(sh.lineIdx,1);addLine(sh.m,{q:sh.q,top:sh.mode==='none'?'':sh.top,note:sh.note.trim()});S.topSheet=null;paintModal();paintCart();paintGrid();return;}
  }
- const ld=e.target.closest('[data-ld]');if(ld){S.listDate=ld.dataset.ld;S.listMissing=false;paintView();return;}
- if(e.target.closest('[data-lmiss]')){S.listMissing=!S.listMissing;if(S.listMissing)S.listDate='';paintView();return;}
+ const lm=e.target.closest('[data-lmode]');if(lm){S.listMode=lm.dataset.lmode;S.listMissing=false;S.listOpen=false;paintView();return;}
+ const lsx=e.target.closest('[data-lstep]');if(lsx){S.listDay=addD(S.listDay||today(),+lsx.dataset.lstep);paintView();return;}
+ if(e.target.closest('[data-ltoday]')){S.listDay=today();paintView();return;}
+ if(e.target.closest('[data-ltoggle]')){S.listOpen=!(S.listOpen||S.listMissing||S.listQ.trim());if(!S.listOpen){S.listMissing=false;}paintView();return;}
+ const lg=e.target.closest('[data-lgo]');if(lg){S.listMode='day';S.listDay=lg.dataset.lgo;S.listMissing=false;S.listOpen=true;paintView();return;}
+ if(e.target.closest('[data-lmiss]')){S.listMissing=!S.listMissing;paintView();return;}
  const si=e.target.closest('[data-simport]');if(si){const o=compare().sheetAll.find(x=>x.k===si.dataset.simport);if(o){si.disabled=true;si.textContent='Menyimpan…';await importSheet([o]);}return;}
  const sa=e.target.closest('[data-simport-all]');if(sa){const all=compare().sheetAll.filter(o=>o.date>=addD(today(),-1));if(!confirm(`Masukkan ${all.length} pesanan sheet yang belum ada di web? Nama & No. HP perlu dilengkapi setelahnya.`))return;sa.disabled=true;sa.textContent='Menyimpan…';await importSheet(all);return;}
  if(e.target.closest('[data-seen]')){const F=fcProducts();if(F)await saveCfg({seen:{core:F.core,extra:F.extra.map(x=>x.name)}},'Perubahan produk ditandai sudah dilihat.');return;}
@@ -491,8 +526,8 @@ document.addEventListener('click',async e=>{
   await saveCfg({cats:(cfg().cats||[]).filter(c=>c?.key!==k),move:mv,custom:(cfg().custom||[]).map(c=>c.cat===k?{...c,cat:'lain'}:c),hiddenCats:(cfg().hiddenCats||[]).filter(x=>x!==k)},`Kategori ${l} dihapus.`);if(S.cat===k)S.cat='all';return;}
  const ca=e.target.closest('[data-cadd]');if(ca){const n=ca.dataset.cadd,pr=Number(String(document.querySelector(`[data-cprice="${CSS.escape(n)}"]`)?.value||'').replace(/\D/g,''))||0,cat=document.querySelector(`[data-ccat="${CSS.escape(n)}"]`)?.value||'lain';if(!pr){alert('Isi harga jual dulu.');return;}await saveCfg({custom:[...(cfg().custom||[]).filter(c=>low(c.name)!==low(n)),{name:n,price:pr,cat}]},`${n} ditambahkan ke POS.`);return;}
  const cd=e.target.closest('[data-cdel]');if(cd){const n=cd.dataset.cdel;if(!confirm(`Hapus ${n} dari POS? Pesanan lama yang memakai menu ini tidak berubah.`))return;const k=low(n),P={...(cfg().prices||{})},N={...(cfg().names||{})},V={...(cfg().move||{})};delete P[k];delete N[k];delete V[k];await saveCfg({custom:(cfg().custom||[]).filter(c=>low(c.name)!==k),prices:P,names:N,move:V},`${n} dihapus dari POS.`);return;}
- const oe=e.target.closest('[data-oedit]');if(oe){const o=S.orders.find(x=>x.id===oe.dataset.oedit);if(!o)return;S.editId=o.id;S.order={recv:o.recv||'',sheetKey:o.sheetKey||'',src:o.src||'web',customer:o.customer||'',phone:o.phone||'',date:o.date,time:o.time||'',mode:o.mode||'ambil',outlet:o.outlet||'',note:o.note||'',pay:o.pay||'lunas',dp:o.dp||0,items:(o.items||[]).map(it=>({...it,topable:hasTops(findMenu(it.n))}))};S.msg='';S.view='kasir';paintTabs();paintView();return;}
- const od=e.target.closest('[data-odel]');if(od){const o=S.orders.find(x=>x.id===od.dataset.odel);if(!o||!confirm(`Hapus pesanan ${o.customer} (${dLabel(o.date)}, ${outletName(o.outlet)})?\nPesanan hilang dari daftar dan tidak lagi dihitung di Forecast.`))return;try{await deleteDoc(doc(db,'csOrders',o.id));if(S.editId===o.id){S.editId=null;S.order=blankOrder();}}catch{alert('Belum bisa dihapus. Aturan Firestore Pesanan CS mungkin belum diperbarui, atau koneksi bermasalah.');}return;}
+ const oe=e.target.closest('[data-oedit]');if(oe){const o=allOrd().find(x=>x.id===oe.dataset.oedit);if(!o)return;S.editId=o.id;S.order={recv:o.recv||'',sheetKey:o.sheetKey||'',src:o.src||'web',customer:o.customer||'',phone:o.phone||'',date:o.date,time:o.time||'',mode:o.mode||'ambil',outlet:o.outlet||'',note:o.note||'',pay:o.pay||'lunas',dp:o.dp||0,items:(o.items||[]).map(it=>({...it,topable:hasTops(findMenu(it.n))}))};S.msg='';S.view='kasir';paintTabs();paintView();return;}
+ const od=e.target.closest('[data-odel]');if(od){const o=allOrd().find(x=>x.id===od.dataset.odel);if(!o||!confirm(`Hapus pesanan ${o.customer} (${dLabel(o.date)}, ${outletName(o.outlet)})?\nPesanan hilang dari daftar dan tidak lagi dihitung di Forecast.`))return;try{await deleteDoc(doc(db,'csOrders',o.id));if(S.editId===o.id){S.editId=null;S.order=blankOrder();}}catch{alert('Belum bisa dihapus. Aturan Firestore Pesanan CS mungkin belum diperbarui, atau koneksi bermasalah.');}return;}
 });
 document.addEventListener('input',e=>{
  const f=e.target.closest('[data-f]');if(f){const k=f.dataset.f;S.order[k]=k==='dp'?Number(String(f.value).replace(/\D/g,''))||0:f.value;if(k==='dp'){const t=document.querySelector('.cs-sumbox small');if(t)t.textContent='sisa bayar '+rp(Math.max(0,orderTotal(S.order)-S.order.dp));}return;}
@@ -525,5 +560,8 @@ document.addEventListener('change',e=>{
  if(e.target.matches('[data-f="outlet"],[data-f="date"]')&&S.checkout)paintModal();
  if(e.target.matches('[data-qty]'))paintCart();
  if(e.target.matches('[data-lo]')){S.listOutlet=e.target.value;paintView();}
+ if(e.target.matches('[data-lday]')&&e.target.value){S.listDay=e.target.value;paintView();}
+ if(e.target.matches('[data-lmonth]')){S.listMonth=e.target.value;S.listOpen=false;paintView();}
+ if(e.target.matches('[data-lfrom],[data-lto]')){const r=e.target.closest('.cs-dnav'),a=r?.querySelector('[data-lfrom]')?.value,b=r?.querySelector('[data-lto]')?.value;if(a&&b){S.listFrom=a;S.listTo=b;S.listOpen=false;paintView();}}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(S.topSheet||S.checkout)){S.topSheet=null;S.checkout=false;paintModal();}});
