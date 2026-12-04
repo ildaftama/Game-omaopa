@@ -295,3 +295,14 @@
 .cs-alert .cs-link{white-space:nowrap;flex:none}
 @media (max-width:760px){.cs-alert span{display:none}.cs-alert{justify-content:space-between}}
 .cs-tabs{overflow-x:auto;scrollbar-width:none}.cs-tabs button{white-space:nowrap;flex:none}
+@media (max-width:600px){
+ .cs-top{height:auto!important;min-height:56px;flex-wrap:wrap;row-gap:6px;padding:6px 12px!important}
+ .cs-top .brand>span,.cs-who{display:none}
+ .cs-top .header-right{margin-left:auto}
+ .cs-top .cs-apps{order:3;flex:1 1 100%;justify-content:center}
+ .cs-top .cs-apps a{flex:1;text-align:center;padding:6px 8px;white-space:nowrap}
+ .cs-lper .cs-seg{display:grid;grid-template-columns:1fr 1fr;width:100%;overflow:visible}
+ .cs-lper .cs-seg button{padding:8px 6px}
+ .cs-lper .cs-dnav{width:100%}.cs-lper .cs-dnav input{flex:1;min-width:0}
+ .cs-lper select{width:100%}
+}

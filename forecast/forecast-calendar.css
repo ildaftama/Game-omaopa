@@ -68,3 +68,5 @@
  .cal-dots em{width:6px;height:6px;border-radius:50%;background:var(--c)}
  .cal-soonlist{grid-template-columns:1fr}
 }
+#cal-root,.cal-bar,.cal-nav,.cal-cats,.cal-grid,.cal-top,.cal-list{min-width:0;max-width:100%}
+@media (max-width:720px){.cal-nav h3{width:auto}}

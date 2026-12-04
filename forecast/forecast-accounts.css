@@ -156,3 +156,12 @@
 #fpf-root .fpf-days>summary{font-weight:700;color:#172b42}
 #fpf-root tr.fpf-we>th,#fpf-root tr.fpf-we>td{background:#fbf8f1}
 #fpf-root .fpf-days th[scope=row] small{white-space:normal;max-width:260px}
+/* Owner 2026-12-04: header di HP dua baris (logo + tombol akun, lalu pindah aplikasi) supaya tidak melebar keluar layar */
+@media (max-width:600px){
+ header.topbar{height:auto;min-height:56px;flex-wrap:wrap;row-gap:6px;padding:6px 12px!important}
+ header.topbar .brand>span{display:none}
+ header.topbar .header-right{margin-left:auto;gap:2px}
+ header.topbar .header-right .button{padding:6px 8px;font-size:12.5px;white-space:nowrap}
+ header.topbar .app-switch{order:3;flex:1 1 100%;margin:0;justify-content:center}
+ header.topbar .app-switch a{flex:1;text-align:center;padding:6px 8px;white-space:nowrap}
+}
