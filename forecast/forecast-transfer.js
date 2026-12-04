@@ -8,7 +8,7 @@ window.ForecastTransferLog=(()=>{
  const S=()=>window.ForecastStock,A=()=>window.ForecastTransferAPI;
  const DAYS=7;
  // Catatan khusus (bukan transfer antar-outlet): stok Chiffon pabrik, saran tambah produksi, tanda sudah dikabari.
- const SPECIAL=new Set(['stok-chiffon','saran-produksi','dikabari-produksi']);
+ const SPECIAL=new Set(['stok-chiffon','saran-produksi','dikabari-produksi','kalender-event']);
  let items=null,special=[],logDate=null,busy=false;
  const iso=t=>new Date(t).toISOString().slice(0,10);
  const shift=(d,n)=>iso(Date.parse(d+'T00:00:00Z')+n*864e5);

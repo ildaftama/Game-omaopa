@@ -15,7 +15,7 @@ window.ForecastSourceCloud={status:'Memuat pengaturan tim…',save:async()=>{thr
   // tergambar ikut menggambar ulang halaman (sebelumnya akun yang memuat cepat, seperti
   // forecaster, bisa tertinggal di daftar produk bawaan).
   const apply=s=>{if(!s.exists())return false;const d=s.data().config;if(!(d?.schemaVersion===1&&Array.isArray(d.sources)&&d.sources.every(x=>window.SourceSettings.validLink(x.url))))return false;
-   const base=window.DATA_SOURCES?.sources||[];window.DATA_SOURCES={...d,sources:base.map(x=>d.sources.find(y=>y.key===x.key)||x)};return true;};
+   const base=window.DATA_SOURCES?.sources||[];window.DATA_SOURCES={...d,sources:[...base.map(x=>d.sources.find(y=>y.key===x.key)||x),...d.sources.filter(y=>!base.some(x=>x.key===y.key))]};return true;};
   await new Promise(resolve=>{let first=true;const done=()=>{if(first){first=false;resolve();}};setTimeout(done,10000);
    try{onSnapshot(ref,s=>{
      if(first){try{apply(s);}catch{}done();return;}

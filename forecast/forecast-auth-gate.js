@@ -198,6 +198,8 @@ window.ForecastTransferAPI={
  add(t){if(!auth.currentUser)return Promise.reject(Error('belum masuk'));return setDoc(doc(tfCol),{...tfClean(t),by:auth.currentUser.uid,name:myName(),at:serverTimestamp()});},
  update(id,t){return updateDoc(doc(db,'forecastTransfer',id),{...tfClean(t),editedAt:serverTimestamp()});},
  remove(id){return deleteDoc(doc(db,'forecastTransfer',id));},
+ // Event kalender dari forecaster (owner 2026-12-04): catatan khusus to 'kalender-event', isi di note (JSON ringkas).
+ listenEvents(cb){return onSnapshot(query(tfCol,where('to','==','kalender-event'),limit(500)),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}))),()=>cb(null));},
 };
 window.ForecastWhoAmI=()=>({name:myName(),role:myRole()});
 let beatT=null;
