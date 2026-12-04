@@ -10,7 +10,7 @@ window.ForecastNotice=(()=>{
  const LINKS=[
   ['','Tanpa tautan'],['dashboard','Dashboard'],['wastelost','Waste & Lost Sales'],
   ['stock','Stok & Transfer · Stok'],['stock:transfer','Stok & Transfer · Rekomendasi transfer'],['stock:prod','Stok & Transfer · Tambah produksi'],['stock:log','Stok & Transfer · Catatan transfer'],
-  ['forecast','Forecast'],['guide','Update Metode Forecast'],['office','Kantor Agen AI'],
+  ['forecast','Forecast'],['calendar','Kalender Event'],['guide','Update Metode Forecast'],['office','Kantor Agen AI'],
   ['perf','Performa Forecaster'],['settings','Pengaturan'],
   // Owner 2026-12-01: pesan sistem juga bisa menautkan halaman CS (cs.html).
   ['cs','Web CS · Input pesanan'],['cs:list','Web CS · Daftar pesanan'],['cs:cek','Web CS · Cocokkan sheet'],['cs:produk','Web CS · Atur produk'],
