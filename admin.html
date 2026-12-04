@@ -184,6 +184,12 @@
     #oList .area-h{ break-after:avoid; break-inside:avoid; }
     #oList .area-grp{ break-inside:avoid; margin-bottom:6px; }
   }
+  .game-card{ padding:14px; }
+  .game-head{ display:flex; gap:12px; align-items:flex-start; justify-content:space-between; margin-bottom:12px; }
+  .game-full{ flex:0 0 auto; font-size:.76rem; font-weight:900; color:#fff; background:var(--coklat); border-radius:10px; padding:8px 12px; text-decoration:none; white-space:nowrap; }
+  .game-frame{ position:relative; width:100%; max-width:430px; margin:0 auto; aspect-ratio:9/17; max-height:calc(100vh - 150px); border-radius:18px; overflow:hidden; background:#2a2230; box-shadow:0 0 0 3px #172b4d, 0 10px 26px rgba(23,43,77,.22); }
+  .game-frame iframe{ position:absolute; inset:0; width:100%; height:100%; border:0; display:block; }
+  @media (max-width:520px){ .game-head{ flex-direction:column; } .game-frame{ max-width:none; aspect-ratio:auto; height:max(440px, calc(100svh - 330px)); border-radius:14px; } }
 </style>
 </head>
 <body>
@@ -202,6 +208,7 @@
       <button data-tab="pesanan">🧾 Pesanan</button>
       <button data-tab="blast">📢 Blast</button>
       <button data-tab="program">🎯 Program</button>
+      <button data-tab="game">🎮 Prototipe Game</button>
       <button data-tab="pengaturan">⚙️ Pengaturan</button>
       <button data-tab="menu">🍰 Menu</button>
       <a href="rekap.html" target="_blank" rel="noopener">📊 Rekap</a>
@@ -284,7 +291,7 @@
     tab=b.getAttribute('data-tab'); if(tab==='program') progState={view:'list', key:null}; if(tab==='home') homeView=null;
     document.querySelectorAll('.tabs button').forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); render();
   }; });
-  function render(){ ({home:renderHome, member:renderMember, outlet:renderOutlet, staff:renderStaff, reward:renderReward, promo:renderPromo, analitik:renderAnalitik, pesanan:renderPesanan, blast:renderBlast, program:renderProgram, pengaturan:renderPengaturan, menu:renderMenuTab}[tab]||renderHome)(); }
+  function render(){ ({home:renderHome, member:renderMember, outlet:renderOutlet, staff:renderStaff, reward:renderReward, promo:renderPromo, analitik:renderAnalitik, pesanan:renderPesanan, blast:renderBlast, program:renderProgram, game:renderGame, pengaturan:renderPengaturan, menu:renderMenuTab}[tab]||renderHome)(); }
   function setActiveTab(name){ tab=name; document.querySelectorAll('.tabs button').forEach(function(x){ x.classList.toggle('on', x.getAttribute('data-tab')===name); }); }
   function applySegment(field,val){ segFilter={field:field, value:val}; setActiveTab('member'); render(); }
 
@@ -939,6 +946,15 @@
 
   // ================= Program (daftar + rincian) =================
   var progState={ view:'list', key:null };
+  function renderGame(){
+    ++RG;
+    var src='prototipe/zona1.html?v=1';
+    tabEl.innerHTML='<div class="card wide game-card">'
+      +'<div class="game-head"><div><div class="nm">🎮 Prototipe Game · Kampung Adonan</div>'
+      +'<div class="muted" style="font-size:.76rem;margin-top:3px">Game member “cari Oma”, masih tahap pengembangan. Jalan: tahan sisi kiri/kanan layar (laptop: ← →), Lompat: tombol atau Spasi, Aksi/Ambil: tombol atau E. Suara & musik bisa dimatikan di pojok kanan atas game.</div></div>'
+      +'<a class="game-full" href="'+src+'" target="_blank" rel="noopener">Buka layar penuh ↗</a></div>'
+      +'<div class="game-frame"><iframe src="'+src+'" title="Prototipe game Kampung Adonan" allow="autoplay; fullscreen" loading="lazy"></iframe></div></div>';
+  }
   async function renderProgram(){
     var _g=++RG;
     if(progState.view==='detail' && progState.key==='spin'){ renderProgramSpinDetail(_g); return; }
