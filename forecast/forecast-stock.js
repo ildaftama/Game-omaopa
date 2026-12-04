@@ -100,7 +100,7 @@ window.ForecastStock=(()=>{
     if(sell<=0&&!S){const r=soldNow?.[lab]||0;if(ord-r>=8)pendX.push({lab,q:ord-r,price:priceOf(prices,id,lab)});continue;}   // produk khusus pesanan yang belum diambil
     const p=profile(id,lab,d),D0=prior(id,lab,d,sell),it={lab,sell,old,oldPending:!wasteIn&&!MALMIL.has(lab)&&awal>0,kirim,tf:sell-base,ev,sold:S,left:sell-S,noSales:NO_SALES.has(lab),noDaily:!x,planKirim:!!plan,ord};
     // Jam habis: tarikan pertama dengan stok <= 0, diambil titik tengah dari tarikan sebelumnya.
-    if(it.noSales||it.noDaily||!p||!D0){{const r=soldNow?.[lab]||0,t=ord-Math.min(ord,r)<8?Math.min(ord,r):0;it.sold=r-t;it.ordTaken=t;it.ordPend=ord-t;}it.st=it.noSales||it.noDaily?'na':'baru';it.price=priceOf(prices,id,lab);items.push(it);continue;}
+    if(it.noSales||it.noDaily||!p||!D0){{const r=soldNow?.[lab]||0,t=Math.min(ord,r);it.sold=r-t;it.ordTaken=t;it.ordPend=ord-t>=8?ord-t:0;}it.st=it.noSales||it.noDaily?'na':'baru';it.price=priceOf(prices,id,lab);items.push(it);continue;}
     // Owner 2026-11-26: stok bisa habis lalu terisi lagi oleh transfer. Lost hanya dihitung selama stok kosong.
     const stockAt=(h,v)=>base+ev.reduce((s,e)=>s+(e.h<=h?e.d:0),0)-Math.max(0,v-ord),gaps=[];let hAt=null,start=null,first=null,prev=OPEN;
     for(const s of snaps){const v=s.s[id]?.[lab];if(v==null)continue;const st=stockAt(s.h,v);
