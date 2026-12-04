@@ -1321,3 +1321,4 @@ input,select,textarea{transition:border-color .2s,box-shadow .2s}
 .ft-hero>*,.ft-ctrl,.ft-ctrl-row>*{min-width:0}
 .weather-area-select{max-width:100%}
 @media (max-width:640px){.ft-ctrl-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ft-ctrl-row input{width:100%;min-width:0;max-width:100%}.ft-ctrl-row small,.ft-ctrl-row span{white-space:normal;overflow-wrap:anywhere}}
+.ft-wrap{grid-template-columns:minmax(0,1fr)}.ft-wrap>*{min-width:0}
