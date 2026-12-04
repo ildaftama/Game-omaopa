@@ -306,3 +306,4 @@
  .cs-lper .cs-dnav{width:100%}.cs-lper .cs-dnav input{flex:1;min-width:0}
  .cs-lper select{width:100%}
 }
+@media (max-width:760px){.cs-alert b{white-space:normal;flex:1;min-width:0}}

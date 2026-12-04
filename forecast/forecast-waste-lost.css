@@ -209,3 +209,4 @@
 .wl-daytable .na{color:#a9b4be;font-size:12px}
 @media (max-width:720px){.wl-sel-outlet{flex:1 1 100%}.wl-daytable td.w .wl-dbar,.wl-daytable td.l .wl-dbar{display:none}.wl-daytable th,.wl-daytable td{padding:6px 5px;font-size:12px}}
 .wl-day{position:relative}.wl-dayname{position:absolute;left:0;top:100%;white-space:nowrap}
+@media (max-width:720px){.wl-day{flex:1 1 100%}.wl-daynav input{flex:1;min-width:0;width:auto}.wl-day{padding-bottom:16px}}
