@@ -76,6 +76,24 @@ window.ForecastTopdown=(()=>{
   if(on)return chip+`<button type="button" class="ft-rain-btn on" data-ft-rain-undo="${esc(id)}" title="Kiriman outlet ini sudah diturunkan ${Math.abs(on.pct)}% karena hujan. Klik untuk membatalkan.">✓ −${Math.abs(on.pct)}% · batal</button>`;
   return chip+(cut?`<button type="button" class="ft-rain-btn" data-ft-rain-apply="${esc(id)}:${cut}" title="Saran: turunkan reguler 12 produk inti outlet ini ${Math.abs(cut)}% karena peluang hujan tinggi">−${Math.abs(cut)}%</button>`:'');
  }
+ // Event pada tanggal kiriman (owner 2026-12-04): pemberitahuan di "Saran untuk tanggal ini" + tanda 📅 di
+ // kolom outlet terdampak. Estimasi = median efek event serupa sebelumnya (forecast-calendar.js). Hanya saran;
+ // angka kiriman tidak diubah otomatis.
+ let evMarks=new Map(),evDate='';
+ function evList(){try{return window.ForecastCalendar?.forDate?.(date)||[];}catch{return [];}}
+ function eventAdvice(c){
+  const L=evList();try{evMarks=window.ForecastCalendar?.outletMarks?.(date)||new Map();}catch{evMarks=new Map();}evDate=date;
+  if(!L.length)return '';const P=window.ForecastCalendar.pctTxt,t=today(),rel=date===t?'hari ini':date===model.shift(t,1)?'besok':'pada tanggal ini';
+  const sc=x=>x.scope==='all'?'semua outlet':x.scope.map(name).join(', ');
+  return `<div class="ft-event"><b>📅 ${L.length} event ${rel}</b><ul>${L.map(x=>`<li><button type="button" class="ft-evlink" data-ft-event="${esc(x.e.id)}">${esc(x.e.title)}</button><span>${esc(sc(x))}</span>${x.pct!=null?`<em class="${x.pct>=0?'up':'dn'}">${x.est?'estimasi ':'tercatat '}${P(x.pct)}</em>`:'<em>belum ada pembanding</em>'}</li>`).join('')}</ul><small>Outlet terdampak ditandai 📅 di tabel. Estimasi dari event serupa sebelumnya — angka kiriman tidak diubah otomatis, sesuaikan sendiri bila perlu.</small></div>`;
+ }
+ function evChip(id){
+  if(evDate!==date)return '';const L=evMarks.get(id);if(!L?.length)return '';const P=window.ForecastCalendar.pctTxt,top=L.find(x=>x.pct!=null)||L[0];
+  const tip=L.map(x=>`${x.e.title}${x.pct!=null?` · ${P(x.pct)}`:''}${x.base!=null&&x.est!=null?` (normal ${Math.round(x.base)} → ±${Math.round(x.est)} pcs)`:''}`).join('\n');
+  return `<button type="button" class="ft-evchip" data-ft-event="${esc(top.e.id)}" title="${esc(tip)}">📅${top.pct!=null?' '+P(top.pct):''}${L.length>1?` +${L.length-1}`:''}</button>`;
+ }
+ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ft-event]');if(b){e.preventDefault();window.ForecastCalendar?.open?.(b.dataset.ftEvent);}});
+ window.addEventListener('forecast-calendar-changed',()=>{if(!document.querySelector('.ft-wrap'))return;const a=document.activeElement;if(a&&a.closest?.('.ft-wrap')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;rerender();});
  function rainSummary(c){
   const t=today();if(date<t||date>model.shift(t,15))return '';
   if(rain.date===date&&rain.loading)return '';
@@ -412,7 +430,7 @@ window.ForecastTopdown=(()=>{
    // Header rapi (owner 2026-11-19): baris 1 hanya nama + status + label peran; saran otomatis
    // (penyesuaian waste/habis stok, hujan) pindah ke baris kedua supaya tidak bertumpuk.
    return `<th class="ft-ocol" scope="col" data-ci="${ci+1}"><button type="button" class="ft-oname${open?' on':''}" data-ft-toggle="${esc(id)}" aria-expanded="${open}" title="Catatan & detail ${esc(name(id))}"><span class="ft-sdot ${sk}" data-ft-status="${esc(id)}" title="${esc(sl)}"></span><span class="ft-oname-t">${esc(name(id))}</span>${draft.notes[id]?'<i class="ft-hasnote" title="Ada catatan">✎</i>':''}</button>${roleTag}</th>`;}).join('')}<th class="ft-tcol" scope="col">Total</th>`;
-  const headSub=`<th class="ft-pcol ft-hsub-l" scope="row">Saran otomatis</th>${ids.map((id,ci)=>{const o=c.outlets.get(id),adj=draft.perOutlet&&o.adj.pct?`<span class="ft-adj ${o.adj.pct<0?'minus':'plus'}" title="${esc(describe(o.wl,c.W)+' → '+(o.adj.pct<0?'dikurangi ':'ditambah ')+Math.abs(o.adj.pct)+'%')}">${o.adj.pct>0?'+':'−'}${Math.abs(o.adj.pct)}%</span>`:'',rc=rainChip(id);return `<th class="ft-hsub-c" data-ci="${ci+1}">${adj||rc?`<div class="ft-ochips">${adj}${rc}</div>`:'<span class="ft-z">·</span>'}</th>`;}).join('')}<th class="ft-tcol"></th>`;
+  const headSub=`<th class="ft-pcol ft-hsub-l" scope="row">Saran otomatis</th>${ids.map((id,ci)=>{const o=c.outlets.get(id),adj=draft.perOutlet&&o.adj.pct?`<span class="ft-adj ${o.adj.pct<0?'minus':'plus'}" title="${esc(describe(o.wl,c.W)+' → '+(o.adj.pct<0?'dikurangi ':'ditambah ')+Math.abs(o.adj.pct)+'%')}">${o.adj.pct>0?'+':'−'}${Math.abs(o.adj.pct)}%</span>`:'',rc=rainChip(id),ec=evChip(id);return `<th class="ft-hsub-c" data-ci="${ci+1}">${adj||rc||ec?`<div class="ft-ochips">${ec}${adj}${rc}</div>`:'<span class="ft-z">·</span>'}</th>`;}).join('')}<th class="ft-tcol"></th>`;
   const anyOrd=r=>ids.some(id=>ordOf(id,r)>0);
   const showAllOrd=!!draft.ordAll?.[g.name],hiddenOrd=rows.filter(r=>!anyOrd(r)).length;
   // Produk lain yang kosong di semua outlet area ini disembunyikan (owner 2026-11-19: tabel lebih ringkas).
@@ -486,7 +504,7 @@ window.ForecastTopdown=(()=>{
       <div class="ft-target"><label for="ft-target">Target omzet reguler</label><div class="ft-target-input"><span>Rp</span><input id="ft-target" inputmode="numeric" value="${esc(nf(draft.target))}" autocomplete="off"></div><small>${diff==null?'':Math.abs(diff)<.05?'sesuai prediksi':`${diff>0?'+':''}${diff.toLocaleString('id-ID',{maximumFractionDigits:1})}% dari prediksi`}</small></div>
      </div>
      ${pred?`<div class="ft-chips"><span class="ft-chips-l">Buffer</span>${BUFFERS.map(b=>`<button type="button" class="ft-chip ${Math.abs((diff??-99)-b)<.05?'on':''} ${b===c.net.pct?'sug':''}" data-ft-buffer="${b}">${b?(b>0?'+':'−')+Math.abs(b)+'%':'0%'}${b===c.net.pct?' · saran':''}</button>`).join('')}</div>`:''}
-     ${(()=>{const a=[boostHtml(),dayWarn(),pred?netWhy(c):'',rainSummary(c)].filter(Boolean).join('');return a?`<div class="ft-advice"><span class="ft-advice-h">Saran untuk tanggal ini</span>${a}</div>`:'';})()}
+     ${(()=>{const a=[eventAdvice(c),boostHtml(),dayWarn(),pred?netWhy(c):'',rainSummary(c)].filter(Boolean).join('');return a?`<div class="ft-advice"><span class="ft-advice-h">Saran untuk tanggal ini</span>${a}</div>`:'';})()}
      <div class="ft-ctrl-act"><label class="ft-toggle"><input type="checkbox" id="ft-per-outlet" ${draft.perOutlet?'checked':''}> Sesuaikan porsi outlet dari waste & habis stok <small>(${adjN} outlet digeser)</small></label><button type="button" class="button fp-primary" data-ft-allocate>Bagi otomatis ke outlet & produk</button></div>
     </div>
     <div class="ft-kpis">
