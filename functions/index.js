@@ -747,11 +747,22 @@ function masukTim(l, o) {
   if (l.divSub && o.divisi === l.divSub[0] && (o.subDivisi || '') === (l.divSub[1] || '')) return true;
   return false;
 }
+// Hemat Firestore (owner 2026-12-04): daftar karyawan approved + karyawanHR (±1.040 dok) dulu dibaca ulang di
+// setiap panggilan timDari/trenKehadiran/saranSP/aturanGradingAmbil. Sekarang disimpan di memori instance 3 menit.
+let _karCache = null, _karJalan = null;
+const snapPalsu = (rows) => ({ size: rows.length, docs: rows.map((r) => ({ id: r.id, data: () => r.d, get: (k) => r.d[k] })), forEach(cb) { this.docs.forEach(cb); } });
+async function karyawanAktifCache() {
+  if (_karCache && Date.now() - _karCache.at < 180e3) return [snapPalsu(_karCache.k), snapPalsu(_karCache.h)];
+  if (!_karJalan) _karJalan = Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').select('divisi', 'subDivisi', 'strukturalLevel').get()])
+    .then(([k, h]) => { _karCache = { at: Date.now(), k: k.docs.map((d) => ({ id: d.id, d: d.data() })), h: h.docs.map((d) => ({ id: d.id, d: d.data() })) }; }).finally(() => { _karJalan = null; });
+  await _karJalan;
+  return [snapPalsu(_karCache.k), snapPalsu(_karCache.h)];
+}
 async function timDari(uid) {
   const [kw, hr] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get()]);
   const l = lingkupDari(kw.data() || {}, hr.data() || {});
   if (l.kosong) return { lingkup: l, anggota: [] };
-  const [snapK, snapH] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').select('divisi', 'subDivisi', 'strukturalLevel').get()]);
+  const [snapK, snapH] = await karyawanAktifCache();
   const hrMap = {}; snapH.forEach((d) => { hrMap[d.id] = d.data(); });
   const anggota = [];
   snapK.forEach((d) => { const x = d.data(); if (x.active === false || x.isDummy || d.id === uid) return; const h = hrMap[d.id] || {};
@@ -1027,7 +1038,7 @@ exports.performaTim = onCall(async (req) => {
 exports.trenKehadiran = onCall(async (req) => {
   await pastikanIzin(req, 'lihatAbsensi'); const n = Math.max(7, Math.min(31, Math.round(Number((req.data || {}).hari) || 14)));
   const hariIni = tanggalJkt(new Date()), dari = tanggalJkt(new Date(Date.now() - (n - 1) * 864e5));
-  const [snapK, snapH] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').select('divisi', 'strukturalLevel').get()]);
+  const [snapK, snapH] = await karyawanAktifCache();
   const hrMap = {}; snapH.forEach((x) => { hrMap[x.id] = x.data(); });
   const anggota = []; snapK.forEach((x) => { const v = x.data(), h = hrMap[x.id] || {}; if (v.active === false || v.isDummy) return; anggota.push({ uid: x.id, outlet: v.outlet || '', divisi: h.divisi || v.divisi || '' }); });
   const { harian } = await hitungDisiplin(anggota, dari, hariIni);
@@ -1080,7 +1091,7 @@ exports.simpanAturanDisiplin = onCall(async (req) => {
 exports.saranSP = onCall(async (req) => {
   await pastikanHRD(req);
   const atur = await aturanDisiplin(), hariIni = tanggalJkt(new Date()), dari = tanggalJkt(new Date(Date.now() - (atur.jendela - 1) * 864e5));
-  const [snapK, snapH, abai] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').select('divisi', 'subDivisi', 'strukturalLevel').get(), db.collection('saranSPAbaikan').get()]);
+  const [[snapK, snapH], abai] = await Promise.all([karyawanAktifCache(), db.collection('saranSPAbaikan').get()]);
   const hrMap = {}; snapH.forEach((x) => { hrMap[x.id] = x.data(); });
   const abaikan = {}; abai.forEach((x) => { abaikan[x.id] = x.data(); });
   const anggota = [];
@@ -1293,7 +1304,7 @@ exports.simpanAturanGrading = onCall(async (req) => {
 exports.aturanGradingAmbil = onCall(async (req) => {
   await pastikanIzin(req, 'lihatKaryawan'); const A = await aturanGrading(true);
   // jumlah karyawan per jalur (untuk ditampilkan di Pengaturan)
-  const [snapK, snapH] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').select('divisi', 'subDivisi', 'strukturalLevel').get()]);
+  const [snapK, snapH] = await karyawanAktifCache();
   const hrMap = {}; snapH.forEach((x) => { hrMap[x.id] = x.data(); }); const jumlah = {}, tanpa = {};
   snapK.forEach((x) => { const v = x.data(), h = hrMap[x.id] || {}; if (v.active === false || v.isDummy) return;
     const o = { divisi: h.divisi || v.divisi || '', subDivisi: h.subDivisi || v.subDivisi || '', posisi: v.posisi || '', strukturalLevel: h.strukturalLevel || v.strukturalLevel || 'staff', peran: v.peran || '' };

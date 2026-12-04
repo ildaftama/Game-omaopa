@@ -165,8 +165,12 @@ async function fetchDailyRecap(profiles, previous) {
 // Demografi member (database "users") per outlet -- kegagalan (misalnya rule belum/ belum
 // sempat di-publish) TIDAK boleh menggagalkan sinkronisasi ESB utama, sama seperti rekap
 // harian: dibungkus try/catch dan jatuh ke nilai lama di bundle kalau ada.
+// Hemat Firestore (owner 2026-12-04): membaca seluruh koleksi users (±15 rb dok) tiap sinkron per jam
+// memakan ±170 rb reads/hari. Sekarang cukup sekali per hari (WIB); run lain memakai hasil yang ada di bundle.
 async function fetchDemographics(env, fallback) {
-  try { return await buildDemographics(env); }
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  if (fallback?.builtDay === day) return fallback;
+  try { return { ...(await buildDemographics(env)), builtDay: day }; }
   catch (e) { console.log('Demografi member belum berhasil ditarik: ' + e.message); return fallback || null; }
 }
 // Hasil integration/forecast_model.py. Kalau model gagal malam ini, nilai lama tetap terbawa;
