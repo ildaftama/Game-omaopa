@@ -569,6 +569,14 @@ window.ForecastDashboard=(()=>{
  // kiriman x% hanya mengurangi sebagian dari waste (sebagian potongan memotong yang laku).
  // Kalau lost sales juga di atas ambang, potongan diredam setengah supaya tidak sering habis.
  // Owner 2026-11-23: banyak outlet habis dan tren naik, potongan otomatis karena waste dihentikan untuk tanggal kirim mulai 24 Nov.
+ // Lost yang bisa ditangkap (owner 2026-12-04): prediksi reguler naik sebesar omzet yang realistis tertangkap
+ // dengan menambah kiriman TERARAH (saran "Malmil sering habis"), bukan seluruh lost sales. Uji 25 Nov-3 Des:
+ // menambah setengah selisih di outlet yang sering habis menangkap 6,0% nilai lost; nilai lost / omzet reguler
+ // per hari (6 Nov-3 Des) Min 33,5% Sen 30,3% Sel 32,5% Rab 36,7% Kam 30,6% Jum 30,0% Sab 32,3% -> +1,8-2,2%.
+ // Seluruh lost (+30%) ditolak: kirim rata ke semua produk hanya ±40% yang laku & laba turun.
+ // Target "Bagi otomatis" di Buat forecast TIDAK ikut naik (tambahan ini dikirim lewat tombol saran Malmil).
+ const LOST_CAP_FROM='2026-12-05',LOST_CAP=[.0199,.0180,.0193,.0218,.0182,.0179,.0192];
+ const lostCap=date=>date>=LOST_CAP_FROM?1+LOST_CAP[new Date(date+'T12:00:00Z').getUTCDay()]:1;
  const PERF_NO_CUT_FROM='2026-11-24',PERF_V2_FROM='2026-11-18',PERF_FROM='2026-11-13',PERF_MARGIN=0.3,PERF_MAX_CUT=12,PERF_CUT_GAIN=2.5,PERF_MAX_ADD=4,PERF_LOST_GAIN=0.5;
  const perfCache=new Map();
  function perfAdjust(asOf){
@@ -731,14 +739,14 @@ window.ForecastDashboard=(()=>{
    if(date<CALIB_FROM||!lastActual)return 1;
    const end=date<=lastActual?date:planner.shift(lastActual,1);if(calibCache.has(date+'|'+end))return calibCache.get(date+'|'+end);
    const wd=new Date(date+'T12:00:00Z').getUTCDay();let gA=0,gF=0,gn=0,wA=0,wF=0,wn=0;
-   for(let k=1;k<=84;k++){const d=planner.shift(end,-k),a=pureVal.get(d);if(a==null)continue;const f=frozenAt(d).pure;if(f==null||!(f>0))continue;
+   for(let k=1;k<=84;k++){const d=planner.shift(end,-k),a=pureVal.get(d);if(a==null)continue;const f0=frozenAt(d).pure;if(f0==null||!(f0>0))continue;const f=f0*lostCap(d);   // real vs prediksi termasuk tambahan lost, supaya tidak terhitung dua kali
     if(k<=28){gA+=a;gF+=f;gn++;}if(new Date(d+'T12:00:00Z').getUTCDay()===wd){wA+=a;wF+=f;wn++;}}
    let c=1;if(gn>=7&&gF>0){const g=gA/gF,kw=wn/(wn+4);c=wn&&wF>0?g*(1-kw)+(wA/wF)*kw:g;c=Math.max(.85,Math.min(1.1,1+(c-1)*.75));}
    calibCache.set(date+'|'+end,c);return c;
   }
   // Mode optimis (owner 2026-11-23): penjualan yang habis stok tidak boleh menurunkan prediksi berikutnya.
   const OPT_FROM='2026-11-25',calibUsed=date=>{const k=calib(date);return date>=OPT_FROM&&window.ForecastSettings?.get?.().display?.optimistic!==false?Math.max(1,k):k;};
-  const forecastPureAt=date=>{const v=isPast(date)?frozenAt(date).pure:pureEngine.forecastAt(date);return v==null?null:v*calibUsed(date)*adj(date)*perf(date);};
+  const forecastPureAt=date=>{const v=isPast(date)?frozenAt(date).pure:pureEngine.forecastAt(date);return v==null?null:v*calibUsed(date)*adj(date)*perf(date)*lostCap(date);};
   function forecastPesananAt(date){
    // Tanggal lewat yang sudah tercakup sheet PESANAN: outlet tanpa baris pesanan = 0, bukan
    // "tidak diketahui". Sebelumnya jatuh ke tebakan pola tahun lalu -- per outlet itu menyalin
@@ -1626,7 +1634,7 @@ window.ForecastDashboard=(()=>{
   return `<article class="workspace-card fd-brief"><div class="fd-brief-head"><span class="micro-label">RINGKASAN${outletId==='__all__'?' · SEMUA OUTLET':''}</span><button type="button" class="button fp-primary" data-go="forecast" data-fp-mode="topdown">Buat forecast →</button></div><div class="fd-kpis">${kpis}</div>${outletId==='__all__'?att:''}</article>`;
  }
  function insight(date){try{return revenueTrend('__all__')?.weekdayBias?.(date)||null;}catch{return null;}}
- function predict(date){try{const r=revenueTrend('__all__')?.rowsGross.find(x=>x.date===date);return r?{pure:r.forecastPure,total:r.forecastTotal}:null;}catch{return null;}}
+ function predict(date){try{const r=revenueTrend('__all__')?.rowsGross.find(x=>x.date===date);return r?{pure:r.forecastPure,total:r.forecastTotal,cap:r.forecastPure!=null?r.forecastPure-r.forecastPure/lostCap(date):0}:null;}catch{return null;}}
  // Dipakai saran buffer "Forecast dari omzet": waste (sheet WASTE, nominal / omzet ESB) dan
  // menit habis stok (sheet rekap) untuk N TANGGAL TERAKHIR YANG SUDAH DIISI tim (bukan N hari
  // kalender -- sheet sering telat 1-3 hari), jaringan & per outlet. Sama aturannya dengan kartu

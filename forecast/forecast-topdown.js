@@ -160,7 +160,8 @@ window.ForecastTopdown=(()=>{
    const lw=lwRow?Math.max(0,lwRow.qty.slice(0,12).reduce((a,b)=>a+(b||0),0)-(lwOrd?.knownQty||lwOrd?.qty||[]).reduce((a,b)=>a+(Number(b)||0),0)):null;
    outlets.set(id,{id,recs,prices,base,value,orders:orderQty(id),roti,lw});
   }
-  const pred=window.ForecastDashboard?.predict?.(date)||null;
+  // Target bagi otomatis tanpa tambahan lost-tertangkap (owner 2026-12-04): tambahan itu dikirim lewat saran Malmil.
+  const pred0=window.ForecastDashboard?.predict?.(date)||null,pred=pred0?{...pred0,pure:pred0.pure!=null?pred0.pure-(pred0.cap||0):null}:null;
   let wl=null;try{wl=window.ForecastDashboard?.recentWasteLost?.(7)||null;}catch{}
   const W=wl?.wasteThreshold??3.5,L=wl?.lostThreshold??4.5;
   for(const [id,o] of outlets){const r=wl?.byOutlet.get(id);o.wl=r;o.adj=bufferFor(r,W,L);}
@@ -523,7 +524,7 @@ window.ForecastTopdown=(()=>{
     <div class="ft-ctrl">
      <div class="ft-ctrl-row">
       <label class="ft-date">Tanggal kiriman<input type="date" id="ft-date" value="${date}"><small>${esc(dateLabel(date))}</small></label>
-      <div class="ft-stat"><span>Prediksi sistem</span><strong>${rp(pred)}</strong><small>${pred?'omzet reguler, tanpa pesanan':'belum tersedia untuk tanggal ini'}</small></div>
+      <div class="ft-stat"><span>Prediksi sistem</span><strong>${rp(pred)}</strong><small>${pred?'omzet reguler, tanpa pesanan':'belum tersedia untuk tanggal ini'}${c.pred?.cap>0?` · prediksi Dashboard +${rp(c.pred.cap)} dari tambahan saran Malmil`:''}</small></div>
       <div class="ft-target"><label for="ft-target">Target omzet reguler</label><div class="ft-target-input"><span>Rp</span><input id="ft-target" inputmode="numeric" value="${esc(nf(draft.target))}" autocomplete="off"></div><small>${diff==null?'':Math.abs(diff)<.05?'sesuai prediksi':`${diff>0?'+':''}${diff.toLocaleString('id-ID',{maximumFractionDigits:1})}% dari prediksi`}</small></div>
      </div>
      ${pred?`<div class="ft-chips"><span class="ft-chips-l">Buffer</span>${BUFFERS.map(b=>`<button type="button" class="ft-chip ${Math.abs((diff??-99)-b)<.05?'on':''} ${b===c.net.pct?'sug':''}" data-ft-buffer="${b}">${b?(b>0?'+':'−')+Math.abs(b)+'%':'0%'}${b===c.net.pct?' · saran':''}</button>`).join('')}</div>`:''}
