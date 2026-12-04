@@ -254,7 +254,9 @@ window.ForecastTopdown=(()=>{
   const q=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),i=(s.length-1)/2,lo=Math.floor(i),hi=Math.ceil(i);return s[lo]+(s[hi]-s[lo])*(i-lo);};
   const ordM=new Map();for(const r of window.PcsPanels?.data?.()?.orders?.days||[])if(r.date>=add(date,-56)&&r.date<date)ordM.set(r.date+'|'+r.id,r.qty);
   const days=Object.keys(L.days).filter(d=>d<date&&d>=add(date,-56)&&L.src?.[d]!=='dr').sort(),out=[];let pcs=0;
-  for(const id of Object.keys(draft.cells)){if(draft.rain?.[id])continue;const H=days.filter(d=>L.days[d]?.[id]);
+  // Belajar harian: outlet yang waste 7 hari terakhirnya di atas ambang (Pengaturan) tidak diberi tambahan.
+  let wl=null;try{wl=window.ForecastDashboard?.recentWasteLost?.(7)||null;}catch{}const WT=wl?.wasteThreshold??3.5;
+  for(const id of Object.keys(draft.cells)){if(draft.rain?.[id])continue;const ow=wl?.byOutlet?.get?.(id)?.wastePct;if(ow!=null&&ow>WT)continue;const H=days.filter(d=>L.days[d]?.[id]);
    for(const p of MM_P){if(draft.mm?.[id]?.[p]!=null)continue;const l=PLAN_LAB[p],cell=d=>L.days[d][id][l]||[0,0],val=d=>Math.max(0,(cell(d)[0]||0)+(cell(d)[1]||0)-(ordM.get(d+'|'+id)?.[p]||0));
     const same=H.filter(d=>wd(d)===wd(date));if(same.length<3||same.filter(d=>(cell(d)[1]||0)>=1).length<2)continue;
     const a=q(H.filter(d=>d>=add(date,-14)).map(val)),b=q(H.filter(d=>d<add(date,-14)&&d>=add(date,-28)).map(val)),tr=a!=null&&b>0?Math.max(.85,Math.min(1.15,a/b)):1;

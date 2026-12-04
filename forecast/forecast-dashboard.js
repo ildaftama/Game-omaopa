@@ -576,7 +576,15 @@ window.ForecastDashboard=(()=>{
  // Seluruh lost (+30%) ditolak: kirim rata ke semua produk hanya ±40% yang laku & laba turun.
  // Target "Bagi otomatis" di Buat forecast TIDAK ikut naik (tambahan ini dikirim lewat tombol saran Malmil).
  const LOST_CAP_FROM='2026-12-05',LOST_CAP=[.0199,.0180,.0193,.0218,.0182,.0179,.0192];
- const lostCap=date=>date>=LOST_CAP_FROM?1+LOST_CAP[new Date(date+'T12:00:00Z').getUTCDay()]:1;
+ // Belajar harian (owner 2026-12-04 "pantau setiap hari & langsung belajar"): skala 0..1 dari 7 hari terakhir
+ // sejak LOST_CAP_FROM -- berapa bagian tambahan yang BENAR-BENAR terwujud di omzet real (real / prediksi tanpa
+ // tambahan - 1, dibagi tambahan). Tidak terwujud -> tambahan menyusut sendiri ke 0; terwujud -> tetap penuh.
+ // Prior 1 dengan bobot 4 hari supaya tidak loncat karena 1-2 hari ramai/sepi. Hanya bisa MENGECILKAN.
+ const capW=date=>date>=LOST_CAP_FROM?LOST_CAP[new Date(date+'T12:00:00Z').getUTCDay()]:0;
+ const CAP_SCALE=new Map();let capScaleFn=null;
+ const capScale=date=>{if(date<LOST_CAP_FROM)return 0;try{if(capScaleFn)return capScaleFn(date);}catch{}return 1;};
+ const lostCap=date=>1+capW(date)*capScale(date);
+ const lostCapFull=date=>1+capW(date);
  const PERF_NO_CUT_FROM='2026-11-24',PERF_V2_FROM='2026-11-18',PERF_FROM='2026-11-13',PERF_MARGIN=0.3,PERF_MAX_CUT=12,PERF_CUT_GAIN=2.5,PERF_MAX_ADD=4,PERF_LOST_GAIN=0.5;
  const perfCache=new Map();
  function perfAdjust(asOf){
@@ -739,13 +747,20 @@ window.ForecastDashboard=(()=>{
    if(date<CALIB_FROM||!lastActual)return 1;
    const end=date<=lastActual?date:planner.shift(lastActual,1);if(calibCache.has(date+'|'+end))return calibCache.get(date+'|'+end);
    const wd=new Date(date+'T12:00:00Z').getUTCDay();let gA=0,gF=0,gn=0,wA=0,wF=0,wn=0;
-   for(let k=1;k<=84;k++){const d=planner.shift(end,-k),a=pureVal.get(d);if(a==null)continue;const f0=frozenAt(d).pure;if(f0==null||!(f0>0))continue;const f=f0*lostCap(d);   // real vs prediksi termasuk tambahan lost, supaya tidak terhitung dua kali
+   for(let k=1;k<=84;k++){const d=planner.shift(end,-k),a=pureVal.get(d);if(a==null)continue;const f0=frozenAt(d).pure;if(f0==null||!(f0>0))continue;const f=f0*lostCapFull(d);   // real vs prediksi termasuk tambahan lost penuh, supaya tidak terhitung dua kali
     if(k<=28){gA+=a;gF+=f;gn++;}if(new Date(d+'T12:00:00Z').getUTCDay()===wd){wA+=a;wF+=f;wn++;}}
    let c=1;if(gn>=7&&gF>0){const g=gA/gF,kw=wn/(wn+4);c=wn&&wF>0?g*(1-kw)+(wA/wF)*kw:g;c=Math.max(.85,Math.min(1.1,1+(c-1)*.75));}
    calibCache.set(date+'|'+end,c);return c;
   }
   // Mode optimis (owner 2026-11-23): penjualan yang habis stok tidak boleh menurunkan prediksi berikutnya.
   const OPT_FROM='2026-11-25',calibUsed=date=>{const k=calib(date);return date>=OPT_FROM&&window.ForecastSettings?.get?.().display?.optimistic!==false?Math.max(1,k):k;};
+  // Skala tambahan lost (lihat capScale): dihitung dari tampilan jaringan (semua outlet), dipakai semua tampilan.
+  if(outletId==='__all__'){const scaleAt=date=>{
+    const asOf=isPast(date)?date:(lastActual?planner.shift(lastActual,1):date),k=asOf+'|'+lastActual;if(CAP_SCALE.has(k))return CAP_SCALE.get(k);
+    let su=0,sc=0,n=0;for(let i=1;i<=40&&n<7;i++){const d=planner.shift(asOf,-i);if(d<LOST_CAP_FROM)break;const a=pureVal.get(d),f=frozenAt(d).pure;if(a==null||!(f>0))continue;
+     const base=f*calibUsed(d)*adj(d)*perf(d),c=capW(d);if(!(base>0)||!(c>0))continue;su+=a/base-1;sc+=c;n++;}
+    const obs=sc>0?Math.max(0,Math.min(1,su/sc)):1,s=(n*obs+4)/(n+4);CAP_SCALE.set(k,s);return s;};
+   capScaleFn=scaleAt;}
   const forecastPureAt=date=>{const v=isPast(date)?frozenAt(date).pure:pureEngine.forecastAt(date);return v==null?null:v*calibUsed(date)*adj(date)*perf(date)*lostCap(date);};
   function forecastPesananAt(date){
    // Tanggal lewat yang sudah tercakup sheet PESANAN: outlet tanpa baris pesanan = 0, bukan
