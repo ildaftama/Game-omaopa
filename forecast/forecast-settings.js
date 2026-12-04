@@ -34,7 +34,7 @@ window.ForecastSettings=(()=>{
   ['rainLabelProb','Label "Hujan" mulai dari peluang','%',20,90,1],
   ['highRiskProb','Tanda hujan tinggi di peta mulai dari','%',30,100,1],
  ];
- const DISPLAY_FIELDS=[['trend','Kondisi outlet (tren 3 hari)'],['wasteLost','Waste & lost sales'],['accuracy','Akurasi prediksi bulan ini'],['weather','Cuaca hari ini & besok'],['events','Kegiatan 7 hari ke depan'],['operations','Ringkasan operasional & akurasi tim']];
+ const DISPLAY_FIELDS=[['trend','Kondisi outlet (tren 3 hari)'],['wasteLost','Waste & lost sales'],['accuracy','Akurasi prediksi bulan ini'],['weather','Cuaca hari ini & besok'],['operations','Ringkasan operasional & akurasi tim']];
  const SUPPORT_VIEWS=[['blind','Uji akurasi PCS'],['projection','Proyeksi bulanan'],['pcs','Penjualan PCS'],['orders','Pesanan'],['reference','Tren omzet & evaluasi'],['products','Produk & laba'],['events','Kegiatan & omzet'],['summary','Profil outlet'],['swot','SWOT'],['area','Sekitar outlet'],['access','Akses tim']];
  const merge=(base,over)=>Object.fromEntries(Object.entries(base).map(([k,v])=>[k,{...v,...(over?.[k]||{})}]));
  function get(){return merge(DEFAULTS,window.DATA_SOURCES?.preferences);}

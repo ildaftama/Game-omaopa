@@ -1509,7 +1509,7 @@ window.ForecastDashboard=(()=>{
    ${show.wasteLost?fold('wl','Waste & lost sales per outlet','bulan berjalan · outlet di atas batas',__tm('wasteLostCard',()=>wasteLostCard(outletId))):''}
    <article class="workspace-card pcs-main-chart" id="fd-trend-card">${__tm('trendCard',()=>trendCardInner(outletId,trend))}</article>
    ${show.weather?`<article class="workspace-card weather-card"><span class="micro-label">CUACA HARI INI &amp; BESOK</span>${weatherHtml}</article>`:''}
-   ${show.events?`<div class="product-comparison"><article class="workspace-card"><span class="micro-label">KEGIATAN 7 HARI KE DEPAN</span>${__tm('eventsSoon',()=>eventsSoon(outletId))}</article></div>`:''}
+   ${/* Owner 2026-12-04: daftar kegiatan pindah ke tab Kalender Event. */''}
    ${show.operations?__tm('operationalSummary',()=>operationalSummary(outletId)):''}
    ${outletDetailId?outletDetailHtml(outletDetailId):''}`;
  }
