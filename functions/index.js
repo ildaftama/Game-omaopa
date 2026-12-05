@@ -916,6 +916,26 @@ const KOLOM_JADWAL = ['karyawanUid', 'tanggal', 'jamMulai', 'jamSelesai', 'keter
 function hashSheet(s) { return require('crypto').createHash('md5').update(s, 'utf8').digest('base64').replace(/\+/g, '-').replace(/\//g, '_').slice(0, 22); }
 function capJadwal(x) { return hashSheet(JSON.stringify(KOLOM_JADWAL.map((c) => (x[c] == null ? (c === 'libur' ? false : '') : x[c])))); }
 const YMD = /^\d{4}-\d{2}-\d{2}$/, JAM = /^([01]\d|2[0-3]):[0-5]\d$/;
+// Hemat read (owner 5 Des 2026): jadwal satu tim diambil per dokumen (id = uid_tanggal), bukan seluruh karyawan di rentang itu.
+// Tim besar (mis. GM, ratusan orang) tetap pakai query rentang karena lebih murah.
+async function jadwalRentang(uids, dari, sampai) {
+  uids = [...new Set((uids || []).filter(Boolean))];
+  if (!uids.length) return [];
+  const hari = [];
+  for (let t = new Date(dari + 'T00:00:00Z'), akhir = new Date(sampai + 'T00:00:00Z'); t <= akhir && hari.length < 400; t = new Date(t.getTime() + 864e5)) hari.push(t.toISOString().slice(0, 10));
+  if (uids.length > 200) {
+    const s = await db.collection('jadwal').where('tanggal', '>=', dari).where('tanggal', '<=', sampai).get();
+    return s.docs;
+  }
+  const refs = [];
+  uids.forEach((u) => hari.forEach((t) => refs.push(db.doc('jadwal/' + u + '_' + t))));
+  const out = [];
+  for (let i = 0; i < refs.length; i += 500) {
+    const docs = await db.getAll(...refs.slice(i, i + 500));
+    docs.forEach((x) => { if (x.exists) out.push(x); });
+  }
+  return out;
+}
 exports.jadwalTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {};
   if (!YMD.test(d.dari || '') || !YMD.test(d.sampai || '') || d.sampai < d.dari) throw new HttpsError('invalid-argument', 'Rentang tanggal tidak valid.');
@@ -923,7 +943,7 @@ exports.jadwalTim = onCall(async (req) => {
   const { lingkup, anggota } = await timDari(uid);
   if (lingkup.kosong) return { atasan: false };
   const ids = new Set(anggota.map((a) => a.uid));
-  const snap = await db.collection('jadwal').where('tanggal', '>=', d.dari).where('tanggal', '<=', d.sampai).get();
+  const snap = await jadwalRentang([...ids], d.dari, d.sampai);
   const jadwal = [];
   snap.forEach((x) => { const v = x.data(); if (!ids.has(v.karyawanUid)) return;
     jadwal.push({ uid: v.karyawanUid, tanggal: v.tanggal, jamMulai: v.jamMulai || '', jamSelesai: v.jamSelesai || '', libur: v.libur === true, keterangan: v.keterangan || '', tugas: v.tugas || '', web: v.source === 'web', webOleh: v.webOlehNama || '', cuti: v.cuti ? v.cuti.label : '' }); });
@@ -962,7 +982,7 @@ async function hitungDisiplin(anggota, dari, sampai) {
   const mulai = new Date(dari + 'T00:00:00+07:00'), akhir = new Date(new Date(sampai + 'T00:00:00+07:00').getTime() + 30 * 3600e3);
   const lihatMundur = new Date(mulai.getTime() - 62 * 864e5);
   const [js, as, cs, ls, kec, izs] = await Promise.all([
-    db.collection('jadwal').where('tanggal', '>=', dari).where('tanggal', '<=', sampai).get(),
+    jadwalRentang([...ids], dari, sampai),
     db.collection('attendance').where('createdAt', '>=', lihatMundur).where('createdAt', '<', akhir).get(),
     db.collection('cuti').where('status', '==', 'approved').get(),
     db.collection('lembur').where('tanggal', '>=', dari).where('tanggal', '<=', sampai).get(),
