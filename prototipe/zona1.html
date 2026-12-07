@@ -5598,7 +5598,7 @@ document.head.insertAdjacentHTML('beforeend','<style>.z1-offarw{position:absolut
 /* Kontrol HP mendatar lebih besar (owner 7 Des, setelah layar penuh): dulu tombol 38px & joystick 70px -> terlalu kecil.
    Kini 68px / 124px, jarak antartombol lebih lega (layar sangat pendek 60px / 110px); Tas pindah ke kanan atas di layar pendek agar tidak menabrak tombol. */
 document.head.insertAdjacentHTML('beforeend','<style>'+
- '@media (orientation:landscape) and (max-height:480px){.z1 .z1-stage{--rb:78px;--sb:124px;--pb:calc(max(8px,env(safe-area-inset-bottom)) + 12px)}.z1 .z1-pad{width:calc(var(--rb)*3.2);height:calc(var(--rb)*3.2);right:max(12px,env(safe-area-inset-right))}.z1 .z1-stick{left:max(10px,env(safe-area-inset-left));bottom:var(--pb)}.z1 .z1-rb span{font-size:calc(var(--rb)*.19)}}'+
+ '@media (orientation:landscape) and (max-height:480px){.z1 .z1-stage{--rb:78px;--sb:124px;--pb:calc(max(8px,env(safe-area-inset-bottom)) + 12px)}.z1 .z1-pad{width:calc(var(--rb)*2.75);height:calc(var(--rb)*2.75);right:max(12px,env(safe-area-inset-right))}.z1 .z1-stick{left:max(10px,env(safe-area-inset-left));bottom:var(--pb)}.z1 .z1-rb span{font-size:calc(var(--rb)*.19)}}'+
  '@media (orientation:landscape) and (max-height:360px){.z1 .z1-stage{--rb:68px;--sb:110px}.z1-stage .z1-snd.z1-bagt{top:calc(max(10px,env(safe-area-inset-top)) + 44px)}}'+
  '</style>');
 
