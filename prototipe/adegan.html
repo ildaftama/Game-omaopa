@@ -1411,7 +1411,7 @@ function shakeTree(id){const t=TREES[id],now=performance.now();if(t.done)return;
   else{const b=BALLS.lembah.find(z=>z.tree===id);b.hid=0;b.fall={t:now,y0:72};sfx('pop',{rate:.8});toast('Ada <b>bola air</b> jatuh dari pohon!',2600);}}
 const menuEl=document.getElementById('z1menu'),mList=document.getElementById('z1mlist'),mS=document.getElementById('z1menus');
 const COINSVG='<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="#f7c51e" stroke="#5b3a1f" stroke-width="1.6"/><circle cx="8" cy="8" r="4" fill="none" stroke="#d39b06" stroke-width="1.2"/></svg>';
-const WMENU=[{id:'ball',name:'Bola Air Ajaib',p:200,desc:'Bisa memadamkan api apa saja! Hanya 1 per pelanggan.',ico:()=>ballCv(6.4),star:1}];
+const WMENU=[{id:'ball',name:'Bola Air Ajaib',p:150,desc:'Bisa memadamkan api apa saja! Hanya 1 per pelanggan.',ico:()=>ballCv(6.4),star:1}];
 const MENU=[{id:'bolu',name:'Bolu Ogura Sepotong',p:15,hp:2,desc:'Lembut seperti awan. Bekal: <b>+2 hati</b>.',ico:boluIcon,eat:'Opa makan <b>bolu ogura</b>. Lembut seperti awan… mirip buatan Oma.'},
   {id:'susu',name:'Susu Cokelat',p:10,hp:1,desc:'Manis dan hangat. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#8a5530'),eat:'Opa minum <b>susu cokelat</b>. Manis dan hangat!'},
   {id:'kopi',name:'Kopi Susu',p:10,hp:1,desc:'Hangat dan manis. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#b8783f'),eat:'Opa menyeruput <b>kopi susu</b>. Opa jadi semangat lagi!'},
@@ -1421,7 +1421,7 @@ function renderMenu(){mList.innerHTML='';const c=coinBag();(menuK==='warung'?WME
   const d=document.createElement('div');d.innerHTML='<b>'+m.name+'</b><small>'+m.desc+(m.hp&&BEKAL[m.id]?' · Di Tas: '+BEKAL[m.id]:'')+'</small>';row.appendChild(d);
   const b=document.createElement('button');b.type='button';b.className='z1-buy';const sold=m.id==='ball'&&bought;b.disabled=sold||c<m.p;b.innerHTML=sold?'Terjual':COINSVG+m.p;
   b.setAttribute('aria-label',sold?m.name+' sudah dibeli':'Pesan '+m.name+', '+m.p+' koin');b.addEventListener('click',e=>{e.stopPropagation();buy(m);});row.appendChild(b);mList.appendChild(row);});
-  mS.textContent='Koin di kantung: '+c+(menuK==='warung'?(!bought&&c<200?' · Bola air butuh 200 koin':''):' · Dibungkus dan disimpan di Tas');}
+  mS.textContent='Koin di kantung: '+c+(menuK==='warung'?(!bought&&c<150?' · Bola air butuh 150 koin':''):' · Dibungkus dan disimpan di Tas');}
 function openMenu(k){if(fight)return;menuK=k==='warung'?'warung':'kedai';const mt=document.getElementById('z1menut');if(mt){mt.textContent=menuK==='warung'?'Warung Pak Warung':'Menu Kedai Kopi';menuEl.setAttribute('aria-label',mt.textContent);}poke();invOpen=true;renderMenu();menuEl.hidden=false;sfx('pop',{rate:1.15,vol:.6});setTimeout(()=>document.getElementById('z1menux').focus(),0);}
 function buy(m){if(coinBag()<m.p||(m.id==='ball'&&bought))return;coinSpent+=m.p;tone(1175,1568,.08,.05,'square');tone(1568,2093,.1,.05,'square',.08);
   if(m.id==='ball'){closeInv();bought=1;gainWater(opa.x,opa.fy-40,1,0,'Dari Pak Warung, dibungkus daun pisang. ');return;}
@@ -1924,11 +1924,11 @@ function tkTalk(i){TKN.x=Math.min(TKX-40,opa.x+90);tkLines();talkTo(TKN,i);}
 function baraLine(i){const b=SCENES.lembah.npcs.find(z=>z.id==='bara');if(!tkDone||balloonGot||i!==b.lines.length-1)return;
   balloonGot=1;fireLbl();rideStart('first');
   itemCard(balloonIcon(),'Balon Udara Pak Bara','Bisa membawa Opa terbang ke <b>Hutan Jamur</b> dan pulang lagi. Parkir di <b>Gerbang Lembah</b>, naik kapan saja.');}
-function waterTips(){const a=[];if(!bought)a.push('Pak Warung di Kampung Adonan menjual satu bola air ajaib. Harganya 100 koin.');
+function waterTips(){const a=[];if(!bought)a.push('Pak Warung di Kampung Adonan menjual satu bola air ajaib. Harganya 150 koin.');
   if(!flourDone)a.push(hasFlour?'Karung tepung di tas Opa itu antarkan ke Pak Roti di Pasar Pagi, Kampung Adonan. Pak Roti akan memberi hadiah bola air ajaib!':'Pak Roti di Pasar Pagi menunggu tepung dari Mas Gandum di kincir. Antarkan tepungnya, nanti Pak Roti memberi hadiah bola air ajaib!');return a;}
 function waterHints(){const S=SCENES.lembah,h8=!tkDone&&waterN>=8&&waterN<10;
   const prep=(id,on,t)=>{const n=S.npcs.find(z=>z.id===id);if(!n)return;n.base=n.base||n.lines.slice();n.lines=on?[t,...n.base]:n.base.slice();n.off=on?1:0;};
-  prep('loyang',h8&&!bought,'Opa masih cari bola air? Pak Warung di Kampung Adonan menjual satu, lho. Harganya 100 koin.');
+  prep('loyang',h8&&!bought,'Opa masih cari bola air? Pak Warung di Kampung Adonan menjual satu, lho. Harganya 150 koin.');
   prep('anak3',h8&&(!bought||!flourDone),'Opa, kata ibuku '+(!bought&&!flourDone?'Warung dan Pak Roti di Kampung Adonan punya bola air ajaib!':!bought?'Warung di Kampung Adonan menjual bola air ajaib!':'Pak Roti di Pasar Pagi punya bola air ajaib, hadiah untuk yang mengantar tepung!'));
   const g=S.npcs.find(z=>z.id==='gandum');if(g){const rw=h8?' Pak Roti pasti memberi hadiah bola air ajaib untuk yang mengantar!':'';
     g.lines[0]=flourDone?'Tepungnya sudah sampai ke Pak Roti? Terima kasih sudah mengantar, Opa!':hasFlour?'Karung tepungnya sudah di tas Opa. Tolong antarkan ke Pak Roti di Pasar Pagi, ya!'+rw:'Opa dari Kampung Adonan? Pak Roti di pasar pesan sekarung tepung. Tolong bawakan, ya! Sudah saya masukkan ke tas Opa.'+rw;}}
