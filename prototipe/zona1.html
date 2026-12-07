@@ -5595,6 +5595,12 @@ document.head.insertAdjacentHTML('beforeend','<style>.z1-offarw{position:absolut
      if(lk!==k){lk=k;ar.className='z1-offarw '+k;ar.textContent=L?'◀ Si Kapang':'Si Kapang ▶';}}}}catch(_){}if(ar.hidden===show)ar.hidden=!show;},120);}
 /* lebar pandangan ikut ruangan (lihat patch_ujimain #6): hitung ulang saat batas lebar berubah karena pindah ruangan */
 {const _fr=frame;frame=function(){try{if(typeof vCap==='function'&&fit.vc!=null&&vCap()!==fit.vc){fitKey='';fit();}}catch(_){}return _fr.apply(this,arguments);};}
+/* Kontrol HP mendatar lebih besar (owner 7 Des, setelah layar penuh): dulu tombol 38px & joystick 70px -> terlalu kecil.
+   Kini 56px / 104px (layar sangat pendek 50px / 92px); Tas pindah ke kanan atas di layar pendek agar tidak menabrak tombol. */
+document.head.insertAdjacentHTML('beforeend','<style>'+
+ '@media (orientation:landscape) and (max-height:480px){.z1 .z1-stage{--rb:56px;--sb:104px}}'+
+ '@media (orientation:landscape) and (max-height:360px){.z1 .z1-stage{--rb:50px;--sb:92px}.z1-stage .z1-snd.z1-bagt{top:calc(max(10px,env(safe-area-inset-top)) + 44px)}}'+
+ '</style>');
 
 /* ================= VERSI WEB omaopa.fun/prototipe (7 Des, owner) =================
    Pemain biasa: main normal seperti game sungguhan (tanpa Pilih bagian / Lihat adegan / tombol admin),
