@@ -171,5 +171,5 @@ window.ForecastMasterNotes=(()=>{
  const kick=()=>{if(isMaster()){ensure();scheduleScan();}};
  for(const ev of ['pcs-data-loaded','forecast-plans-changed','forecast-data-refreshed'])window.addEventListener(ev,kick);
  setTimeout(kick,8000);
- return {render,badge,scan:()=>{lastScan=0;return scan();},candidates:()=>ready()?candidates():null};
+ return {render,badge,scan:()=>{lastScan=0;return scan();},candidates:()=>window.PcsPanels?.data?.()?.sales&&window.ForecastDashboard?.dayCheck?candidates():null};
 })();
