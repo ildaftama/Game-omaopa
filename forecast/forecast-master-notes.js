@@ -39,7 +39,11 @@ window.ForecastMasterNotes=(()=>{
   const sev=Math.abs(tDev)>=8||e>=Math.max(60,tot*.06)?'bad':Math.abs(tDev)>=3||e>=Math.max(20,tot*.02)||(d.mm||0)>=10?'warn':'info';
   return {d,list,edited,e,net,tot,tDev,sev};
  }
- const sevOf=n=>kindOf(n)==='save'?saveSum(n).sev:(n.sev||'info');
+ // Owner 2026-12-07: rencana yang tanggal kirimnya belum mulai masih bisa diubah forecaster -> 'sementara', belum dinilai.
+ const prov=n=>kindOf(n)==='save'&&n.date>today();
+ const sevOf=n=>kindOf(n)==='save'?(prov(n)?'info':saveSum(n).sev):(n.sev||'info');
+ // Dikelompokkan per hari KEJADIAN (bukan tanggal rencana), tidak pernah di masa depan.
+ const dayOf=n=>{const a=n.at?atDay(n.at):n.date;return kindOf(n)==='save'||n.date>today()?(a<n.date?a:n.date):n.date;};
  const groupOf=n=>{const k=kindOf(n);if(k==='manual')return 'manual';if(k==='save')return 'web';return ['belum','late','prodlost'].includes(n.cat)?'web':'anomali';};
 
  // ---------- deteksi anomali otomatis (browser Master) ----------
@@ -156,7 +160,8 @@ window.ForecastMasterNotes=(()=>{
   lines.push(s.e?`Diubah manual dari hasil bagi otomatis: <b>${s.edited.length} outlet</b>, ${nf(s.e)} pcs (bersih ${s.net>0?'+':s.net<0?'−':''}${nf(Math.abs(s.net))} pcs dari ${nf(s.tot)} pcs)`:`Angka per outlet tidak diubah dari hasil bagi otomatis (${Object.keys(d.outlets||{}).length} outlet)`);
   if(d.mm>0)lines.push(`Saran tambahan Malmil <b>${nf(d.mm)} pcs</b> belum dipakai`);
   const det=on&&s.edited.length?`<ul class="mn-det">${s.edited.map(x=>`<li><b>${esc(oname(x.id))}</b><span>${(x.n>0?'+':x.n<0?'−':'')+nf(Math.abs(x.n||0))} pcs</span><small>${String(x.top||'').split(',').filter(Boolean).map(t=>{const [p,v]=t.split(':');return `${esc(pname(p))} ${+v>0?'+':'−'}${Math.abs(+v)}`;}).join(' · ')}</small></li>`).join('')}</ul>`:'';
-  return {title:`${esc(n.byName||'Akun tim')} menyimpan rencana kirim ${esc(dShort(n.date))} — ${ok?'sesuai web':'<span class="mn-neg">tidak sesuai web</span>'}`,body:`<ul class="mn-lines">${lines.map(l=>`<li>${l}</li>`).join('')}</ul>${det}`,more:s.edited.length>0};
+  if(prov(n))return {title:`${esc(n.byName||'Akun tim')} sedang menyusun rencana kirim ${esc(dShort(n.date))} — sementara`,body:`<p class="mn-text mn-prov">Rencana masih bisa diubah sampai hari kirim dimulai (00.00), jadi belum dinilai. Kondisi pada simpan terakhir:</p><ul class="mn-lines">${lines.map(l=>`<li>${l}</li>`).join('')}</ul>${det}`,more:s.edited.length>0};
+  return {title:`${esc(n.byName||'Akun tim')} menyimpan rencana kirim ${esc(dShort(n.date))} — ${ok?'sesuai saran web':'<span class="mn-neg">berbeda dari saran web</span>'}`,body:`<ul class="mn-lines">${lines.map(l=>`<li>${l}</li>`).join('')}</ul>${det}`,more:s.edited.length>0};
  }
  // Daftar bertingkat (owner 2026-12-07 "jangan langsung terlihat semua"): per hari tertutup -> klik hari = judul catatan
  // -> klik judul = isi & tombol.
@@ -165,7 +170,7 @@ window.ForecastMasterNotes=(()=>{
   if(k==='save')({title,body,more}=saveCard(n,det));
   else{title=esc(n.title||'');body=`<p class="mn-text">${esc(n.text||'')}</p>`;}
   if(!title)title=esc(String(n.text||'').split('\n')[0].slice(0,90))+(String(n.text||'').length>90?'…':'');
-  const tag=k==='manual'?`<span class="mn-tag man">${esc(CAT_LABEL[n.cat]||'Catatan')}</span>`:`<span class="mn-tag ${groupOf(n)}">${groupOf(n)==='web'?'Tidak sesuai web':'Anomali'}${n.cat&&k!=='save'?' · '+esc(CAT_LABEL[n.cat]||n.cat):''}</span>`;
+  const tag=k==='manual'?`<span class="mn-tag man">${esc(CAT_LABEL[n.cat]||'Catatan')}</span>`:`<span class="mn-tag ${prov(n)?'prov':groupOf(n)}">${prov(n)?'Sementara':groupOf(n)==='web'?'Tidak sesuai web':'Anomali'}${n.cat&&k!=='save'?' · '+esc(CAT_LABEL[n.cat]||n.cat):''}</span>`;
   const who=k==='manual'?esc(n.byName||'Master'):k==='save'?'Sistem · saat simpan':'Sistem';
   return `<li class="mn-item s-${sev} ${n.done?'done':''} ${n.pin?'pin':''} ${on?'on':''}" data-mn-id="${esc(n.id)}">
    <button type="button" class="mn-row1" data-mn-toggle aria-expanded="${on}">${tag}<span class="mn-t">${title}</span>${n.pin?'<span class="mn-pin" title="Disematkan">📌</span>':''}<span class="mn-chev" aria-hidden="true">${on?'▾':'▸'}</span></button>
@@ -176,10 +181,10 @@ window.ForecastMasterNotes=(()=>{
   if(!isMaster())return '<article class="workspace-card"><p class="fs-lock">🔒 Catatan hanya bisa dibuka akun Master.</p></article>';
   if(err)return `<article class="workspace-card"><p class="fs-use">Catatan belum bisa dimuat${err?.code==='permission-denied'?' — aturan Firestore untuk catatan belum dipublikasikan.':'. Periksa koneksi lalu muat ulang.'}</p></article>`;
   if(rows==null)return '<article class="workspace-card"><p class="fs-use">Memuat catatan…</p></article>';
-  const all=shown(),since=shift(today(),-7),recent=all.filter(n=>n.date>=since),open=all.filter(n=>!n.done);
+  const all=shown(),since=shift(today(),-7),recent=all.filter(n=>dayOf(n)>=since),open=all.filter(n=>!n.done);
   const tiles=[['need','Perlu dilihat',open.filter(n=>n.pin||kindOf(n)==='manual'||sevOf(n)!=='info').length,'belum ditandai selesai'],['web','Tidak sesuai web',recent.filter(n=>groupOf(n)==='web'&&sevOf(n)!=='info').length,'7 hari terakhir'],['anomali','Anomali',recent.filter(n=>groupOf(n)==='anomali').length,'7 hari terakhir'],['manual','Catatan manual',all.filter(n=>kindOf(n)==='manual').length,'semua']];
-  const list=visible().slice().sort((a,b)=>(b.pin-a.pin)||b.date.localeCompare(a.date)||ms(b.at)-ms(a.at)),byDay=new Map();
-  for(const n of list){const key=n.pin?'pin':n.date;if(!byDay.has(key))byDay.set(key,[]);byDay.get(key).push(n);}
+  const list=visible().slice().sort((a,b)=>(b.pin-a.pin)||dayOf(b).localeCompare(dayOf(a))||ms(b.at)-ms(a.at)),byDay=new Map();
+  for(const n of list){const key=n.pin?'pin':dayOf(n);if(!byDay.has(key))byDay.set(key,[]);byDay.get(key).push(n);}
   const groups=[...byDay],limit=st.more?groups.length:8;
   const dots=l=>{const b=l.filter(n=>sevOf(n)==='bad').length,w=l.filter(n=>sevOf(n)==='warn').length;return `${b?`<i class="mn-dot bad"></i>${b}`:''}${w?`<i class="mn-dot warn"></i>${w}`:''}`;};
   const days=groups.slice(0,limit).map(([d,l])=>{const on=d==='pin'||st.days.has(d);return `<section class="mn-day ${on?'on':''}"><button type="button" class="mn-dayh" data-mn-day="${esc(d)}" aria-expanded="${on}"><span class="mn-dl">${d==='pin'?'📌 Disematkan':esc(dLong(d))}</span><span class="mn-dc">${l.length} catatan</span><span class="mn-ds">${dots(l)}</span><span class="mn-chev" aria-hidden="true">${on?'▾':'▸'}</span></button>${on?`<ul class="mn-list">${l.map(card).join('')}</ul>`:''}</section>`;}).join('')+(groups.length>limit?`<button type="button" class="mn-moreb" data-mn-more>Tampilkan ${groups.length-limit} hari sebelumnya</button>`:'');

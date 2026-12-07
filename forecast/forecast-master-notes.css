@@ -59,6 +59,8 @@
 .mn-tag{padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;line-height:1.7}
 .mn-tag.man{background:#eaf0f7;color:#1f3b5c}
 .mn-tag.web{background:#fdf1e3;color:#9a5a06}
+.mn-tag.prov{background:#eef2f5;color:#4c5e70}
+.mn-prov{margin-bottom:4px;color:#6d7d8d;font-size:12.5px}
 .mn-tag.anomali{background:#fbe9e7;color:#a5352d}
 .mn-pin{font-size:12px}
 .mn-item h4{margin:2px 0 4px;font-size:14.5px;line-height:1.35;color:#172b42}
