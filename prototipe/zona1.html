@@ -5512,6 +5512,7 @@ document.addEventListener('fullscreenchange',()=>{if(!hsEl.hidden)hsSync();});
 /* ---------- Tas: hanya inventori, tombol di kanan tengah ---------- */
 bagEl.insertAdjacentHTML('beforeend','<span>Tas</span>');
 document.head.insertAdjacentHTML('beforeend','<style>'+
+ 'html,body{touch-action:manipulation;overscroll-behavior:none;-webkit-text-size-adjust:100%}'+
  '.z1-stage .z1-snd.z1-mus,.z1-stage #z1snd,.z1-stage #z1score{display:none!important}'+
  '.z1-setsc{display:flex;align-items:center;gap:10px;margin:2px 0 8px;padding:10px 12px;border-radius:14px;background:linear-gradient(180deg,#fff3c9,#ffe39a);border:2px solid #e8c25c;box-shadow:inset 0 -2px 0 rgba(180,120,20,.18)}'+
  '.z1-setsc svg{width:26px;height:26px;flex:none}.z1-setsc span{flex:1;font-weight:800;color:#5b3a1f;line-height:1.15}.z1-setsc small{display:block;font-weight:400;font-size:11.5px;color:#7a5236}'+
@@ -5528,6 +5529,23 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
  '.z1-setact .z1-invb svg{width:17px;height:17px;flex:none}.z1-setact .z1-home{background:#f3e3c6}'+
  '@media (orientation:landscape) and (max-height:480px){.z1-setsc{padding:6px 10px;margin:0 0 4px}.z1-setsc small{display:none}.z1-setsc b{font-size:19px}.z1-stage .z1-snd.z1-bagt{top:37%;width:46px;height:46px}.z1-stage .z1-snd.z1-bagt svg{width:19px;height:19px}.z1-setc .tt-tg{padding:5px 2px}.z1-setact{margin-top:8px}}'+
  '</style>');
+/* ---------- Anti-zoom HP (7 Des, owner: "tiba-tiba stuck, nggak bisa gerak, nge-zoom sendiri") ----------
+   Penyebab: di HP (terutama iPhone/Safari) dua jari di layar (joystick + Lompat/Lari) dibaca browser sebagai cubit-zoom,
+   halaman membesar, tombol kontrol keluar layar -> Opa terlihat macet. Safari mengabaikan touch-action:none untuk cubit.
+   Perbaikan: kunci zoom (meta viewport + blokir gesture/dobel-ketuk), dan kalau tetap ter-zoom -> kembalikan ke 100% otomatis
+   serta lepaskan semua tombol yang tertahan. Simpanan (localStorage) tidak tersentuh. */
+{const vm=document.querySelector('meta[name=viewport]'),VC='width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';
+ if(vm)vm.setAttribute('content',VC);
+ const noZ=e=>{if(e.cancelable)e.preventDefault();};
+ ['gesturestart','gesturechange','gestureend'].forEach(k=>document.addEventListener(k,noZ,{passive:false}));
+ document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale&&e.scale!==1))noZ(e);},{passive:false});
+ document.addEventListener('dblclick',e=>{if(!(e.target.closest&&e.target.closest('input,textarea')))noZ(e);},{passive:false});
+ let zT=0;function zRelease(){try{stickEnd();}catch(_){}try{runHold=null;runEl.classList.remove('on');}catch(_){}try{jumpPid=null;jumpKey=0;}catch(_){}try{runKey=false;}catch(_){}}
+ function zFix(){const v=window.visualViewport;if(!v||v.scale<=1.02)return;const n=performance.now();if(n-zT<400)return;zT=n;zRelease();
+   if(vm){vm.setAttribute('content',VC.replace('maximum-scale=1','maximum-scale=1.0001'));setTimeout(()=>{vm.setAttribute('content',VC);try{window.scrollTo(0,0);}catch(_){}try{fit();}catch(_){}},40);}}
+ if(window.visualViewport){visualViewport.addEventListener('resize',zFix);visualViewport.addEventListener('scroll',zFix);}
+ setInterval(zFix,1000);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)zRelease();});addEventListener('blur',zRelease);}
 
 /* ================= VERSI WEB omaopa.fun/prototipe (7 Des, owner) =================
    Pemain biasa: main normal seperti game sungguhan (tanpa Pilih bagian / Lihat adegan / tombol admin),
