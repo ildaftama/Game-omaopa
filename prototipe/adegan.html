@@ -4928,7 +4928,7 @@ function plSkip(){if(PL.on)plEnd(performance.now());}
 function plSave(){try{localStorage.setItem('z1save',JSON.stringify({score,tamat:1,t:Date.now()}));PL.saved=1;return true;}catch(_){return false;}}
 function plReplay(){plSave();try{sessionStorage.setItem('z1carry',String(score));}catch(_){}location.reload();}
 function plCard(){return '<div class="c" role="dialog" aria-label="Tamat"><small>Tamat · Cari Oma</small><b>Oma sudah pulang!</b>'+
-  '<p class="pl-in">Terima kasih sudah bermain sampai akhir. Koin yang kamu kumpulkan: <strong>'+score+'</strong>.</p>'+
+  '<p class="pl-in">Terima kasih sudah bermain sampai akhir. Koin yang kamu kumpulkan: <strong>'+(typeof coinBag==='function'?coinBag():score)+'</strong>.'+(typeof coinBag==='function'?' Skor akhirmu bisa dilihat di <strong>Pengaturan</strong>.':'')+'</p>'+
   '<p class="pl-in sm">Main lagi dari awal dengan skor &amp; koin yang sama.</p>'+
   '<div class="pl-cb"><button type="button" class="z1-pdbtn pl-again">Main lagi</button><button type="button" class="z1-pdbtn pl-alt pl-watch">Lihat penerbangan</button></div></div>';}
 /* ---------- UI: kredit, tombol Simpan & Lewati, kartu tamat ---------- */

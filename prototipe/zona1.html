@@ -1266,7 +1266,7 @@ function placeSay(now){if(!say)return;const n=say.n;if(now>say.until||say.sc!==s
   let Lx=Math.round(px-w/2);Lx=Math.max(8,Math.min(SWp-w-8,Lx));const Ty=Math.max(46,Math.round(py-h-8));
   const tr='translate('+Lx+'px,'+Ty+'px)',tx=Math.round(Math.max(14,Math.min(w-14,px-Lx)))+'px';if(PS.tr!==tr){PS.tr=tr;sayEl.style.transform=tr;}if(PS.tx!==tx){PS.tx=tx;sayEl.style.setProperty('--tx',tx);}}
 function take(){const n=near;if(!n||!n.chest||fight)return;poke();if(n.roof){toast(n.msg,4200);emote('think',1600);return;}
-  if(opened[n.chest]){toast('Peti ini sudah kosong.');return;}
+  if(opened[n.chest]){if(!(opened[n.chest]>1&&performance.now()-opened[n.chest]<1800))toast('Peti ini sudah kosong.');return;}
   opened[n.chest]=performance.now();sfx('chest');if(n.gold)sfx('chime',{delay:.45,vol:.8});chestHUD();toast(n.openMsg||(n.gold?'<b>Peti emas terbuka!</b> Isinya lebih istimewa dari peti biasa.':'<b>Peti terbuka!</b> Isinya langsung jadi milikmu: voucher, poin, produk, atau barang lucu.'),n.openMsg?7000:3600);emote(n.gold?'win':'happy',n.gold?2600:1800);}
 function jump(){if(R2.on){r2Press(0);return;}if(R3.on&&r3Lock())return;if(pdOn()&&!R3.on){if(!pdLock())pdJumpNo();return;}if(A4.cut||A4.ko||PRO||PADAM||KO||ride||fight&&fight.end)return;poke();if(!opa.air){sfx('jump',{rate:.95+Math.random()*.1});opa.vy=-170;opa.air=true;opa.plat=null;hintEl.style.opacity=0;}else propFlap(frame.l||performance.now());}
 function resetFeet(){opa.air=false;opa.plat=null;opa.vy=0;opa.fy=ground(opa.x);opa.jy=0;}
@@ -1307,10 +1307,10 @@ function renderInv(){const L=invItems();if(!L.some(i=>i.id===invSel))invSel=L[0]
       if(it.id===invSel)b.classList.add('sel');b.addEventListener('click',e=>{e.stopPropagation();invSel=it.id;renderInv();sfxTick();});}else{b.disabled=true;b.setAttribute('aria-label','Slot kosong');}
     invG.appendChild(b);}
   const it=L.find(i=>i.id===invSel);invD.innerHTML='<b>'+it.name+'</b><br>'+it.desc()+(it.eq?'<br><button class="z1-invb'+(equip===it.id?' off':'')+'" id="z1invb" type="button">'+(equip===it.id?'Lepas':'Pakai')+'</button>':'');
-  invD.querySelectorAll('[data-bk]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();bkEat(b.dataset.bk);}));const ib=document.getElementById('z1invb');if(ib)ib.addEventListener('click',e=>{e.stopPropagation();equip=equip===it.id?null:it.id;itemUI();renderInv();sfx('pop',{rate:1.3,vol:.6});if(equip)toast('<b>'+it.name+'</b> dipakai. '+(it.id==='water'?(tkDone?'Tekan tombol <b>Lempar</b> (laptop: <b>Q</b>) untuk mencobanya.':'Di depan Si Tungku, <b>tahan</b> tombol <b>Lempar</b> lalu lepas.'):(isFood(it.id)?'Tombol item sekarang menjadi tombol <b>'+(it.id==='bolu'?'Makan':'Minum')+'</b> (laptop: <b>Q</b>).':'Tekan tombol <b>Sendok</b> (laptop: <b>Q</b>) untuk memakainya.')),3200);});
+  invD.querySelectorAll('[data-bk]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();bkEat(b.dataset.bk);}));const ib=document.getElementById('z1invb');if(ib)ib.addEventListener('click',e=>{e.stopPropagation();equip=equip===it.id?null:it.id;itemUI();renderInv();sfx('pop',{rate:1.3,vol:.6});if(equip)setTimeout(()=>{if(invOpen)closeInv();},420);if(equip)toast('<b>'+it.name+'</b> dipakai. '+(it.id==='water'?(tkDone?'Tekan tombol <b>Lempar</b> (laptop: <b>Q</b>) untuk mencobanya.':(fireOut?'Di depan Si Tungku, <b>tahan</b> tombol <b>Lempar</b> lalu lepas.':'Hampiri api di ujung lembah, lalu tekan <b>Padamkan</b>.')):(isFood(it.id)?'Tombol item sekarang menjadi tombol <b>'+(it.id==='bolu'?'Makan':'Minum')+'</b> (laptop: <b>Q</b>).':'Tekan tombol <b>Sendok</b> (laptop: <b>Q</b>) untuk memakainya.')),3200);});
   invS.textContent='Skor '+score+' · Peti '+chGot(chZone())+'/'+ZTOT[chZone()]+(waterTot?' · Bola air '+waterN+'/10':'');}
 function openInv(){if(fight||ride)return;poke();invOpen=true;bagEl.classList.remove('new');renderInv();invEl.hidden=false;sfx('pop',{rate:1.15,vol:.6});setTimeout(()=>document.getElementById('z1invx').focus(),0);}
-document.getElementById('z1uji2').addEventListener('click',e=>{e.stopPropagation();closeInv();haveSpoon=1;bossDone=1;if(!gateOpen)openGate();waterN=10;waterTot=Math.max(waterTot,10);fireLbl();if(scene!=='lembah')go('lembah');opa.x=1990;opa.face=1;resetFeet();snapCam();toast('<b>Mode uji:</b> Opa dianggap sudah punya <b>10 bola air</b>. Hampiri api di depan, lalu tekan <b>Hadapi</b>.',4200);});
+document.getElementById('z1uji2').addEventListener('click',e=>{e.stopPropagation();closeInv();haveSpoon=1;bossDone=1;if(!gateOpen)openGate();waterN=10;waterTot=Math.max(waterTot,10);fireLbl();if(scene!=='lembah')go('lembah');opa.x=1990;opa.face=1;resetFeet();snapCam();toast('<b>Mode uji:</b> Opa dianggap sudah punya <b>10 bola air</b>. Hampiri api di depan, lalu tekan <b>Padamkan</b>.',4200);});
 document.getElementById('z1uji').addEventListener('click',e=>{e.stopPropagation();closeInv();haveSpoon=1;bossDone=1;if(!gateOpen)openGate();go('lembah');toast('<b>Mode uji:</b> boss 1 dianggap kalah, langsung ke Lembah Oven.',3200);});
 function closeInv(){if(!invOpen)return;invOpen=false;invEl.hidden=true;if(LETEL&&!LETEL.hidden){LETEL.hidden=true;letDone();}menuEl.hidden=true;proEl.hidden=true;stage.focus();}
 document.getElementById('z1invx').addEventListener('click',e=>{e.stopPropagation();closeInv();});
@@ -1337,7 +1337,7 @@ function useItem(){if(ride||!equip)return;poke();
   if(equip==='water')useWater();}
 function useWater(){if(tkOn()){aimStart(useItem.key?'key':'ptr');return;}
   if(!tkDone&&!fight&&!Z3S[scene]){if(waterN<10){toast('Bola air baru <b>'+waterN+'/10</b>. Kumpulkan 10 untuk memadamkan <b>oven raksasa</b> di Lembah Oven. '+waterWhere(),4800);emote('think',1000);sfxTick();return;}
-    toast('<b>Bola Air Ajaib</b> siap dilempar. Hampiri api di ujung lembah lalu tekan <b>Hadapi</b>.',3400);return;}
+    toast(fireOut?'<b>Bola Air Ajaib</b> siap dilempar. Hampiri <b>Si Tungku</b> lalu tekan <b>Hadapi</b>.':'<b>Bola Air Ajaib</b> siap dilempar. Hampiri api di ujung lembah lalu tekan <b>Padamkan</b>.',3400);return;}
   itemHint('water');}
 function itemHint(w){const sp=w==='spoon';let t=null,sw=null;
   if(kpOn()){t=sp?'Sendok kayu terlalu kecil untuk <b>Si Kapang</b>! Injak tudungnya dari atas.':'<b>Air tidak mempan, Opa!</b> Si Kapang malah suka air, tudungnya jadi makin segar.';sw=FOODK.find(k=>BEKAL[k]>0)||null;}
@@ -2528,7 +2528,7 @@ function kapG(face){const g=kmk(100,98),cx=50;
   return kcv(kout(g,'k'));}
 const KCAP=78,KHW=44;
 function kpCamY(){const f=fight,tb=f&&f.ph==='hide'&&f.from?f.from:KB,foc=opa.fy*.5+(tb.y-45)*.5;let c=Math.round(VHT*.52)-(OYB+foc);c=Math.max(c,66-opa.fy-OYB);c=Math.min(c,VHT-12-opa.fy-OYB);return Math.max(0,Math.min(480-OYB,c));}
-let kpCX=null;function kpCamX(){const f=fight,tb=f&&f.ph==='hide'&&f.from?f.from:KB,mx=Math.max(0,SCENES.hutan.w-VW);let c=opa.x*.6+tb.x*.4-VW/2;const wk=f&&f.ph==='wake'&&performance.now()-f.t<1600&&Math.abs(KB.x-opa.x)>VW/2-50;if(wk)c=KB.x-VW/2;c=Math.max(0,Math.min(mx,c));if(kpCX==null)kpCX=c;kpCX+=(c-kpCX)*.07;if(!wk)kpCX=Math.max(opa.x-VW+44,Math.min(opa.x-44,kpCX));kpCX=Math.max(0,Math.min(mx,kpCX));return Math.round(kpCX);}
+let kpCX=null;function kpCamX(){const f=fight,tb=f&&f.ph==='hide'&&f.from?f.from:KB,mx=Math.max(0,SCENES.hutan.w-VW);const nr=VW<260;let c=opa.x*(nr?.5:.6)+tb.x*(nr?.5:.4)-VW/2;const wk=f&&f.ph==='wake'&&performance.now()-f.t<1600&&Math.abs(KB.x-opa.x)>VW/2-50;if(wk)c=KB.x-VW/2;c=Math.max(0,Math.min(mx,c));if(kpCX==null)kpCX=c;kpCX+=(c-kpCX)*.07;if(!wk)kpCX=Math.max(opa.x-VW+(nr?30:44),Math.min(opa.x-(nr?30:44),kpCX));kpCX=Math.max(0,Math.min(mx,kpCX));return Math.round(kpCX);}
 /* anak buah 22x22, kaki di baris 20 */
 function kidG(ci,fr,mode){const [c,cl,cd]=KC[ci],g=kmk(22,22);
   if(mode==='s'){kel(g,11,17,10,3.6,c,(x,y)=>y<=18);kel(g,8,15,4,1.4,cl,(x,y)=>g[y][x]===c);krect(g,4,18,14,3,'X');[[8,19],[14,19]].forEach(([x,y])=>{kpx(g,x-1,y-1,'E');kpx(g,x+1,y+1,'E');kpx(g,x+1,y-1,'E');kpx(g,x-1,y+1,'E');});kpx(g,6,15,'W');kpx(g,14,14,'W');return kcv(kout(g,'k'));}
@@ -5267,7 +5267,7 @@ function plSkip(){if(PL.on)plEnd(performance.now());}
 function plSave(){try{localStorage.setItem('z1save',JSON.stringify({score,tamat:1,t:Date.now()}));PL.saved=1;return true;}catch(_){return false;}}
 function plReplay(){plSave();try{sessionStorage.setItem('z1carry',String(score));}catch(_){}location.reload();}
 function plCard(){return '<div class="c" role="dialog" aria-label="Tamat"><small>Tamat · Cari Oma</small><b>Oma sudah pulang!</b>'+
-  '<p class="pl-in">Terima kasih sudah bermain sampai akhir. Koin yang kamu kumpulkan: <strong>'+score+'</strong>.</p>'+
+  '<p class="pl-in">Terima kasih sudah bermain sampai akhir. Koin yang kamu kumpulkan: <strong>'+(typeof coinBag==='function'?coinBag():score)+'</strong>.'+(typeof coinBag==='function'?' Skor akhirmu bisa dilihat di <strong>Pengaturan</strong>.':'')+'</p>'+
   '<p class="pl-in sm">Main lagi dari awal dengan skor &amp; koin yang sama.</p>'+
   '<div class="pl-cb"><button type="button" class="z1-pdbtn pl-again">Main lagi</button><button type="button" class="z1-pdbtn pl-alt pl-watch">Lihat penerbangan</button></div></div>';}
 /* ---------- UI: kredit, tombol Simpan & Lewati, kartu tamat ---------- */
@@ -5410,7 +5410,7 @@ const GMBAB=[
 function gmRun(id){const U=n=>{const b=document.getElementById('z1uji'+n);if(b)b.click();},now=performance.now();
   if(TT.on)ttClose(id!=='awal');closeInv();
   if(id==='awal'){if(scene==='opa')setTimeout(prologGo,650);return;}
-  if(id==='a2')U('');else if(id==='tk'){U('2');setTimeout(()=>toast('Opa sudah membawa <b>10 bola air</b>. Hampiri api di depan, lalu tekan <b>Hadapi</b>.',4200),30);}
+  if(id==='a2')U('');else if(id==='tk'){U('2');setTimeout(()=>toast('Opa sudah membawa <b>10 bola air</b>. Hampiri api di depan, lalu tekan <b>Padamkan</b>.',4200),30);}
   else if(id==='a3')U('5');else if(id==='kp')U('9');else if(id==='a4')U('10');
   else if(id==='p3'){gmToP3(now);}else if(id==='p3s'){r3SadarBoot(now);R3.view=0;}else if(id==='pl'){plStart(now,0);}
   else{prop.has=0;equip=null;if(id==='p2'){r2Boot(now);return;}gdBoot(now);if(id==='p1')setTimeout(()=>{if(A4.cut){A4.cut=null;a4CutOff(performance.now());}gdEnter();},60);}}
@@ -5547,6 +5547,48 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
  setInterval(zFix,1000);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)zRelease();});addEventListener('blur',zRelease);}
 
+/* ---------- Hasil uji main HP sampai tamat (7 Des, owner) ----------
+   1) Tas: di HP potret tombolnya dipindah ke bawah dunia (di atas tombol aksi) supaya tidak menutupi gelembung dialog;
+      disembunyikan saat adegan/naik balon/perjalanan pulang.
+   2) Papan bos (Injak/Api padam/Langkah) di HP potret turun ke baris kedua, tidak lagi menutupi Simpan & Pengaturan.
+   3) Perjalanan pulang: papan bos/peti sisa Area 4 tidak ikut tampil.
+   4) Penjaga anti-tumpang: kartu "Item baru" & spanduk bos Fase 2/3 bergeser bila tertabrak gelembung dialog/toast.
+   5) Fase 3: tombol kontrol disembunyikan selama pembukaan (ada tombol Lewati) supaya Lompat tidak menimpa Lewati. */
+document.head.insertAdjacentHTML('beforeend','<style>'+
+ '.z1-stage.z1-ride .z1-snd.z1-bagt,.z1-stage.pl .z1-snd.z1-bagt{visibility:hidden!important}'+
+ '.z1-stage.pl .z1-boss,.z1-stage.pl .z1-chest{display:none!important}'+
+ '@media (orientation:portrait){'+
+   '.z1-stage .z1-snd.z1-bagt{top:auto;bottom:calc(200px + env(safe-area-inset-bottom));width:48px;height:48px}'+
+   '.z1-stage .z1-boss{top:calc(max(10px,env(safe-area-inset-top)) + 36px)!important;max-width:calc(100% - 16px);box-sizing:border-box;font-size:12px}'+
+   '.z1-stage .z1-pdh{gap:6px}.z1-stage .z1-pdm i{width:40px}'+
+   '.z1-stage.z1-fight .z1-toast,.z1-stage.z1-a4 .z1-toast,.z1-stage.z1-pd .z1-toast{top:calc(max(10px,env(safe-area-inset-top)) + 70px)}}'+
+ '.z1-stage.r3.r3-sk .z1-jump,.z1-stage.r3.r3-sk .z1-act,.z1-stage.r3.r3-sk .z1-run,.z1-stage.r3.r3-sk .z1-stick{visibility:hidden!important}'+
+ '</style>');
+{const vis=e=>e&&e.offsetParent!==null&&getComputedStyle(e).visibility!=='hidden'&&+getComputedStyle(e).opacity>.05;
+ const hit=(a,b)=>a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2;
+ function dodge(m,obs){if(!m)return;const on=m.classList.contains('on')&&!m.classList.contains('fly');
+   if(!on){if(m.style.top){m.style.top='';m._dy=0;}return;}
+   const r=m.getBoundingClientRect(),dy=m._dy||0,home={left:r.left,right:r.right,top:r.top-dy,bottom:r.bottom-dy},h=r.height;
+   const os=obs.filter(vis).map(o=>o.getBoundingClientRect()).filter(o=>o.width&&hit(home,o));
+   if(!os.length){if(m.style.top){m.style.top='';m._dy=0;}return;}
+   const P=(m.offsetParent||stage).getBoundingClientRect(),lo=Math.max(...os.map(o=>o.bottom)),hi=Math.min(...os.map(o=>o.top));
+   const rb=document.getElementById('z1act'),ctl=rb&&vis(rb)?rb.getBoundingClientRect().top:P.bottom-60;
+   let c=null;if(lo+8+h<=Math.min(P.bottom-8,ctl+30))c=lo+8+h/2;else if(hi-8-h>=P.top+44)c=hi-8-h/2;
+   if(c==null){if(m.style.top){m.style.top='';m._dy=0;}return;}
+   const cy0=(home.top+home.bottom)/2;m._dy=c-cy0;m.style.top=(c-P.top).toFixed(0)+'px';}
+ setInterval(()=>{const says=[...document.querySelectorAll('.z1-say.on')],ts=[...document.querySelectorAll('.z1-toast')].filter(t=>t.classList.contains('on')||+getComputedStyle(t).opacity>.5);
+   dodge(document.getElementById('z1get'),says);
+   document.querySelectorAll('.r3-ban').forEach(b=>dodge(b,says.concat(ts)));
+   document.querySelectorAll('.r2-ban').forEach(b=>dodge(b,says.concat(ts)));
+   const sk=[...document.querySelectorAll('.z1-skip')].some(e=>!e.hidden&&vis(e));stage.classList.toggle('r3-sk',stage.classList.contains('r3')&&sk);},110);}
+/* Si Kapang di luar layar (HP potret sempit): penunjuk arah di tepi layar */
+document.head.insertAdjacentHTML('beforeend','<style>.z1-offarw{position:absolute;z-index:12;transform:translateY(-50%);display:flex;align-items:center;gap:4px;background:rgba(61,42,79,.9);color:#f3e9ff;border:2px solid #c9b8ef;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;line-height:1.2;white-space:nowrap;pointer-events:none;box-shadow:0 2px 0 rgba(20,8,30,.4);animation:z1offp .9s ease-in-out infinite alternate}'+
+ '.z1-offarw.l{left:6px}.z1-offarw.r{right:6px}.z1-offarw[hidden]{display:none}@keyframes z1offp{from{margin-left:0;margin-right:0}to{margin-left:3px;margin-right:3px}}</style>');
+{const ar=document.createElement('div');ar.className='z1-offarw';ar.hidden=true;stage.appendChild(ar);let lk='';
+ setInterval(()=>{let show=false;try{if(kpOn()&&KB.vis&&!(fight&&fight.ph==='hide')&&!kapDone){const L=KB.x+30<cam,Rr=KB.x-30>cam+VW;
+   if(L||Rr){show=true;const y=Math.round(CT+(KB.y-48+OY)*CK),k=(L?'l':'r');ar.style.top=Math.max(96,Math.min(stage.clientHeight-220,y))+'px';
+     if(lk!==k){lk=k;ar.className='z1-offarw '+k;ar.textContent=L?'◀ Si Kapang':'Si Kapang ▶';}}}}catch(_){}if(ar.hidden===show)ar.hidden=!show;},120);}
+
 /* ================= VERSI WEB omaopa.fun/prototipe (7 Des, owner) =================
    Pemain biasa: main normal seperti game sungguhan (tanpa Pilih bagian / Lihat adegan / tombol admin),
    tombol Simpan di HUD (kapan pun) + "Muat simpanan" di halaman utama (lanjut dari awal bagian yang tersimpan).
@@ -5680,6 +5722,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wbMaster(
 const ONPILL='<span class="gm-dot" aria-hidden="true"></span><b>…</b><small>main</small>';
 const onTP=document.createElement('button');onTP.type='button';onTP.className='gm-onl gm-onl-t';onTP.innerHTML=ONPILL;ttEl.appendChild(onTP);
 const onHP=document.createElement('button');onHP.type='button';onHP.className='gm-onl gm-onl-h';onHP.innerHTML=ONPILL;document.querySelector('.z1-tl').appendChild(onHP);
+/* pil online (Master) disembunyikan sementara bila menabrak papan bos di tengah atas (Injak/Api padam/Langkah) */
+setInterval(()=>{const bo=document.getElementById('z1boss');let hide=false;if(bo&&bo.offsetParent&&getComputedStyle(bo).display!=='none'&&onHP.offsetParent){const a=onHP.getBoundingClientRect(),b=bo.getBoundingClientRect();hide=b.width>0&&a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;}const v=hide?'hidden':'';if(onHP.style.visibility!==v)onHP.style.visibility=v;},300);
 [onTP,onHP].forEach(b=>{b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',e=>{e.stopPropagation();onOpen();});});
 /* panel rincian */
 const onEl=document.createElement('div');onEl.className='gm-onp';onEl.hidden=true;onEl.setAttribute('role','dialog');onEl.setAttribute('aria-modal','true');onEl.setAttribute('aria-label','Pemain online');
