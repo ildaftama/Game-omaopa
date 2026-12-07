@@ -19,8 +19,8 @@ window.ForecastMasterNotes=(()=>{
  const oname=id=>window.OUTLET_INTELLIGENCE?.outlets?.[id]?.name||id;
  const pname=p=>window.ForecastPlanner?.names?.[p]||`Produk ${+p+1}`;
  const CATS=[['umum','Umum'],['tim','Tim'],['outlet','Outlet'],['produk','Produk'],['data','Data']];
- const CAT_LABEL={umum:'Umum',tim:'Tim',outlet:'Outlet',produk:'Produk',data:'Data',omzet:'Omzet',lost:'Lost sales',waste:'Waste',sync:'Data ESB',belum:'Belum disimpan',late:'Ubah setelah hari H',kepatuhan:'Kepatuhan'};
- const st={filter:'need',showDone:false,open:new Set(),date:null,cat:'umum',msg:'',busy:false,text:''};
+ const CAT_LABEL={umum:'Umum',tim:'Tim',outlet:'Outlet',produk:'Produk',data:'Data',omzet:'Omzet',lost:'Lost sales',waste:'Waste',sync:'Data ESB',belum:'Belum disimpan',late:'Ubah setelah hari H',kepatuhan:'Kepatuhan',prodlost:'Tambah produksi'};
+ const st={filter:'need',showDone:false,open:new Set(),det:new Set(),days:new Set(),more:false,date:null,cat:'umum',msg:'',busy:false,text:''};
  let rows=null,err=null,stop=null,cleaned=false;
  const SEEN='forecast-mn-seen';
 
@@ -30,7 +30,8 @@ window.ForecastMasterNotes=(()=>{
   stop=API().listen((r,e)=>{rows=r;err=r?null:e;paint();badge();scheduleScan(1500);});
   if(!cleaned){cleaned=true;setTimeout(()=>API().cleanup?.().catch(()=>{}),20e3);}
  }
- const kindOf=n=>n.kind==='save'?'save':n.kind==='auto'?'auto':'manual';
+ const kindOf=n=>n.kind==='save'?'save':n.kind==='auto'?'auto':n.kind==='saranprod'?'snap':'manual';
+ const shown=()=>(rows||[]).filter(n=>n.kind!=='saranprod');
  // Ringkasan kepatuhan dari dokumen simpan (gabungan semua outlet yang disimpan akun itu untuk tanggal tsb).
  function saveSum(n){
   const d=n.data||{},o=d.outlets||{},list=Object.entries(o).map(([id,x])=>({id,...x}));let e=0,net=0,tot=0;for(const x of list){e+=x.e||0;net+=x.n||0;tot+=x.t||0;}
@@ -39,7 +40,7 @@ window.ForecastMasterNotes=(()=>{
   return {d,list,edited,e,net,tot,tDev,sev};
  }
  const sevOf=n=>kindOf(n)==='save'?saveSum(n).sev:(n.sev||'info');
- const groupOf=n=>{const k=kindOf(n);if(k==='manual')return 'manual';if(k==='save')return 'web';return ['belum','late'].includes(n.cat)?'web':'anomali';};
+ const groupOf=n=>{const k=kindOf(n);if(k==='manual')return 'manual';if(k==='save')return 'web';return ['belum','late','prodlost'].includes(n.cat)?'web':'anomali';};
 
  // ---------- deteksi anomali otomatis (browser Master) ----------
  let scanT=0,lastScan=0,scanning=false;
@@ -85,8 +86,45 @@ window.ForecastMasterNotes=(()=>{
   const byDate=new Map();for(const r of recs){if(r.deleted||r.revision<2||r.date<shift(t,-7)||r.date>t||r.outlet==='pabrik')continue;const sAt=ms(r.savedAt),h0=Date.parse(r.date+'T00:00:00+07:00');if(!(sAt>=h0))continue;if(!byDate.has(r.date))byDate.set(r.date,[]);byDate.get(r.date).push(r);}
   for(const [d,list] of byDate){const who=new Map();for(const r of list){const n=window.ForecastPlanCloud.staffName?.(r.savedBy)||'…';who.set(n,(who.get(n)||0)+1);}
    out.push({id:`a_${d}_late`,date:d,cat:'late',sev:'info',sig:list.map(r=>r.outlet+r.revision).sort().join(','),title:`Rencana ${list.length} outlet diubah setelah hari H`,text:`Oleh ${[...who].map(([n,c])=>`${n} (${c})`).join(', ')}: ${list.map(r=>oname(r.outlet)).join(', ')}. Rincian di Pengaturan › Log perubahan.`});}
+  // 7. Saran tambah produksi tidak dijalankan -> lost di outlet rute yang disarankan (owner 2026-12-07).
+  //    Potret saran (s_<tgl>_<uid>) ditulis di latar oleh browser tim/Master. Dihitung setelah tutup (hari ini >= 19.45)
+  //    atau dari dok lost harian (hari sebelumnya). Lost yang dihitung = setelah jam tiba kiriman tambahan, maks. pcs saran.
+  try{const S=window.ForecastStock,TL=window.ForecastTransferLog?.stock?.()||[],snapBy=new Map();
+   for(const n of rows||[])if(n.kind==='saranprod'&&n.data?.alloc&&n.date>=shift(t,-7)){const o=snapBy.get(n.date);if(!o||String(n.data.t0)<String(o.data.t0))snapBy.set(n.date,{...n,t1max:[o?.t1max,n.data.t1].filter(Boolean).sort().at(-1)||n.data.t1});else if(n.data.t1&&String(n.data.t1)>String(o.t1max||''))o.t1max=n.data.t1;}
+   const live=snapBy.has(t)&&hourNow()>=19.75?S?.compute?.():null,LD=window.ForecastLostDaily;
+   for(const [d,sn] of snapBy){
+    if(d===t&&!live?.ok)continue;if(d!==t&&(!LD?.days?.[d]||LD.src?.[d]==='dr'))continue;
+    const done=TL.find(x=>x.date===d&&x.to==='dikabari-produksi');if(done)continue;
+    const rowsL=[];let pcs=0,val=0;
+    for(const part of String(sn.data.alloc).split(';')){const [id,l,q,a]=part.split(':'),lab=+l,arr=+a,qq=+q;if(!id||!(qq>0))continue;
+     const p=S?.profile?.(id,lab,d);if(!p)continue;let lostA=0,price=0;
+     if(d===t){const it=live.outlets.find(o=>o.id===id)?.items.find(x=>x.lab===lab);if(it?.st==='habis'&&it.demand>0){lostA=it.demand*Math.max(0,1-S.cum(p,Math.max(it.at??arr,arr)));}price=it?.price||0;}
+     else{const c=LD.days[d]?.[id]?.[lab];if(c&&c[3]&&c[1]>0){const h=c[2]/100,rest=1-S.cum(p,h);lostA=rest>0?c[1]*Math.max(0,1-S.cum(p,Math.max(h,arr)))/rest:0;}}
+     price=window.ForecastPriceList?.byLab?.(id)?.[lab]?.end||price||0;
+     const n=Math.min(qq,lostA);if(n>=.5){rowsL.push({id,lab,n,v:n*price});pcs+=n;val+=n*price;}}
+    if(pcs<5)continue;
+    const un=String(sn.data.units||'').split(' ').filter(Boolean).map(u=>{const [l,k,z]=u.split('x').map(Number);return {l,k,z};}),angk=un.reduce((a,u)=>a+u.k,0);
+    const lb=l=>S?.LABELS?.[l]||pname(l),byO=new Map();for(const r of rowsL){const o=byO.get(r.id)||{n:0,v:0,it:[]};o.n+=r.n;o.v+=r.v;o.it.push(`${lb(r.lab)} ${Math.round(r.n)}`);byO.set(r.id,o);}
+    const top=[...byO].sort((a,b)=>b[1].v-a[1].v);
+    out.push({id:`a_${d}_prodlost`,date:d,cat:'prodlost',sev:'bad',sig:String(Math.round(pcs)),
+     title:`Saran tambah produksi tidak dijalankan — lost ±${nf(pcs)} pcs (${rp(val)})`,
+     text:`Web menyarankan tambah produksi ${angk} angkatan (${un.map(u=>`${lb(u.l)} ${u.k*u.z}`).join(', ')}) sejak ${String(sn.data.t0).replace(':','.')}${sn.t1max&&sn.t1max!==sn.data.t0?`–${String(sn.t1max).replace(':','.')}`:''}, batas mengabari tim produksi ${String(sn.data.batas||'-')}, perkiraan untung ±${rp(sn.data.ev||0)}. Tidak ada yang menandai "sudah dikabari". Di outlet rute ${(sn.data.routes||[]).join(', ')||'-'}, kue habis setelah jam tiba kiriman tambahan: lost ±${nf(pcs)} pcs (${rp(val)}). ${top.slice(0,8).map(([id,o])=>`${oname(id)}: ${o.it.join(', ')}`).join(' · ')}.`});}
+  }catch(e){console.warn('[catatan master] tambah produksi',e);}
   return out;
  }
+ // Potret saran tambah produksi di latar (owner 2026-12-07): semua browser penyusun rencana & Master, 10.30-17.00.
+ let snapAt=0;
+ function snapSaran(){
+  try{const R=window.ForecastRolePolicy,role=window.ForecastAuth?.role;if(!(R?.planner?.(role))||!API()?.saranSnap||!window.ForecastAddProd?.snapshot)return;
+   const h=hourNow();if(h<10.5||h>17||Date.now()-snapAt<4*60e3)return;snapAt=Date.now();
+   const S=window.ForecastStock,c=S?.compute?.();const sn=window.ForecastAddProd.snapshot(c);if(!sn)return;
+   const d=today(),key='forecast-mn-saran-'+d,tm=S.hm?S.hm(sn.now).replace('.',':'):new Date(Date.now()+7*36e5).toISOString().slice(11,16);let had=null;try{had=localStorage.getItem(key);}catch{}
+   if(!had){API().saranSnap(d,{t0:tm,t1:tm,batas:S.hm?S.hm(sn.batas):'',ev:sn.ev,routes:sn.routes,units:sn.units,alloc:sn.alloc},true);try{localStorage.setItem(key,tm);}catch{}}
+   else API().saranSnap(d,{t1:tm},false);
+  }catch(e){console.warn('[catatan master] potret saran',e);}
+ }
+ window.addEventListener('forecast-stock-live',()=>setTimeout(snapSaran,3000));
+ setInterval(snapSaran,5*60e3);
  async function scan(){
   if(scanning||!isMaster())return;if(!ready()){scheduleScan(15e3);return;}
   if(Date.now()-lastScan<10*60e3){scheduleScan(10*60e3-(Date.now()-lastScan)+500);return;}
@@ -103,11 +141,11 @@ window.ForecastMasterNotes=(()=>{
  // ---------- tampilan ----------
  function badge(){
   const b=document.querySelector('[data-focus="notes"]');if(!b)return;b.hidden=!isMaster();if(!rows)return;if(document.getElementById('mn-root')){try{localStorage.setItem(SEEN,String(Date.now()));}catch{}}
-  const seen=Number(localStorage.getItem(SEEN)||0),n=rows.filter(x=>!x.done&&kindOf(x)!=='manual'&&sevOf(x)!=='info'&&ms(x.at)>seen).length;
+  const seen=Number(localStorage.getItem(SEEN)||0),n=shown().filter(x=>!x.done&&kindOf(x)!=='manual'&&sevOf(x)!=='info'&&ms(x.at)>seen).length;
   let s=b.querySelector('.mn-count');if(!n){s?.remove();return;}if(!s){s=document.createElement('span');s.className='mn-count';b.appendChild(s);}s.textContent=n;
  }
  function visible(){
-  const list=(rows||[]).filter(n=>st.showDone||!n.done);
+  const list=shown().filter(n=>st.showDone||!n.done);
   if(st.filter==='need')return list.filter(n=>n.pin||(!n.done&&(kindOf(n)==='manual'||sevOf(n)!=='info')));
   if(st.filter==='all')return list;return list.filter(n=>groupOf(n)===st.filter);
  }
@@ -120,41 +158,49 @@ window.ForecastMasterNotes=(()=>{
   const det=on&&s.edited.length?`<ul class="mn-det">${s.edited.map(x=>`<li><b>${esc(oname(x.id))}</b><span>${(x.n>0?'+':x.n<0?'−':'')+nf(Math.abs(x.n||0))} pcs</span><small>${String(x.top||'').split(',').filter(Boolean).map(t=>{const [p,v]=t.split(':');return `${esc(pname(p))} ${+v>0?'+':'−'}${Math.abs(+v)}`;}).join(' · ')}</small></li>`).join('')}</ul>`:'';
   return {title:`${esc(n.byName||'Akun tim')} menyimpan rencana kirim ${esc(dShort(n.date))} — ${ok?'sesuai web':'<span class="mn-neg">tidak sesuai web</span>'}`,body:`<ul class="mn-lines">${lines.map(l=>`<li>${l}</li>`).join('')}</ul>${det}`,more:s.edited.length>0};
  }
+ // Daftar bertingkat (owner 2026-12-07 "jangan langsung terlihat semua"): per hari tertutup -> klik hari = judul catatan
+ // -> klik judul = isi & tombol.
  function card(n){
-  const k=kindOf(n),sev=sevOf(n),on=st.open.has(n.id);let title,body,more=false;
-  if(k==='save')({title,body,more}=saveCard(n,on));
+  const k=kindOf(n),sev=sevOf(n),on=st.open.has(n.id),det=st.det.has(n.id);let title,body,more=false;
+  if(k==='save')({title,body,more}=saveCard(n,det));
   else{title=esc(n.title||'');body=`<p class="mn-text">${esc(n.text||'')}</p>`;}
+  if(!title)title=esc(String(n.text||'').split('\n')[0].slice(0,90))+(String(n.text||'').length>90?'…':'');
   const tag=k==='manual'?`<span class="mn-tag man">${esc(CAT_LABEL[n.cat]||'Catatan')}</span>`:`<span class="mn-tag ${groupOf(n)}">${groupOf(n)==='web'?'Tidak sesuai web':'Anomali'}${n.cat&&k!=='save'?' · '+esc(CAT_LABEL[n.cat]||n.cat):''}</span>`;
   const who=k==='manual'?esc(n.byName||'Master'):k==='save'?'Sistem · saat simpan':'Sistem';
-  return `<li class="mn-item s-${sev} ${n.done?'done':''} ${n.pin?'pin':''}" data-mn-id="${esc(n.id)}">
-   <div class="mn-head">${tag}${n.pin?'<span class="mn-pin" title="Disematkan">📌</span>':''}<time>${who} · ${hm(n.at)}${atDay(n.at)!==n.date?' · '+esc(dShort(atDay(n.at))):''}</time></div>
-   ${title?`<h4>${title}</h4>`:''}${body}
-   <div class="mn-act">${more?`<button type="button" class="mn-b" data-mn-open>${on?'Tutup rincian':'Lihat rincian outlet'}</button>`:''}<button type="button" class="mn-b" data-mn-done>${n.done?'Buka lagi':'Tandai selesai'}</button><button type="button" class="mn-b" data-mn-pin>${n.pin?'Lepas sematan':'Sematkan'}</button>${k==='manual'?'<button type="button" class="mn-b mn-del" data-mn-del>Hapus</button>':''}</div></li>`;
+  return `<li class="mn-item s-${sev} ${n.done?'done':''} ${n.pin?'pin':''} ${on?'on':''}" data-mn-id="${esc(n.id)}">
+   <button type="button" class="mn-row1" data-mn-toggle aria-expanded="${on}">${tag}<span class="mn-t">${title}</span>${n.pin?'<span class="mn-pin" title="Disematkan">📌</span>':''}<span class="mn-chev" aria-hidden="true">${on?'▾':'▸'}</span></button>
+   ${on?`<div class="mn-body"><time>${who} · ${hm(n.at)}${atDay(n.at)!==n.date?' · '+esc(dShort(atDay(n.at))):''}</time>${body}
+   <div class="mn-act">${more?`<button type="button" class="mn-b" data-mn-open>${det?'Tutup rincian':'Lihat rincian outlet'}</button>`:''}<button type="button" class="mn-b" data-mn-done>${n.done?'Buka lagi':'Tandai selesai'}</button><button type="button" class="mn-b" data-mn-pin>${n.pin?'Lepas sematan':'Sematkan'}</button>${k==='manual'?'<button type="button" class="mn-b mn-del" data-mn-del>Hapus</button>':''}</div></div>`:''}</li>`;
  }
  function view(){
   if(!isMaster())return '<article class="workspace-card"><p class="fs-lock">🔒 Catatan hanya bisa dibuka akun Master.</p></article>';
   if(err)return `<article class="workspace-card"><p class="fs-use">Catatan belum bisa dimuat${err?.code==='permission-denied'?' — aturan Firestore untuk catatan belum dipublikasikan.':'. Periksa koneksi lalu muat ulang.'}</p></article>`;
   if(rows==null)return '<article class="workspace-card"><p class="fs-use">Memuat catatan…</p></article>';
-  const since=shift(today(),-7),recent=rows.filter(n=>n.date>=since),open=rows.filter(n=>!n.done);
-  const tiles=[['need','Perlu dilihat',open.filter(n=>n.pin||kindOf(n)==='manual'||sevOf(n)!=='info').length,'belum ditandai selesai'],['web','Tidak sesuai web',recent.filter(n=>groupOf(n)==='web'&&sevOf(n)!=='info').length,'7 hari terakhir'],['anomali','Anomali',recent.filter(n=>groupOf(n)==='anomali').length,'7 hari terakhir'],['manual','Catatan manual',rows.filter(n=>kindOf(n)==='manual').length,'semua']];
+  const all=shown(),since=shift(today(),-7),recent=all.filter(n=>n.date>=since),open=all.filter(n=>!n.done);
+  const tiles=[['need','Perlu dilihat',open.filter(n=>n.pin||kindOf(n)==='manual'||sevOf(n)!=='info').length,'belum ditandai selesai'],['web','Tidak sesuai web',recent.filter(n=>groupOf(n)==='web'&&sevOf(n)!=='info').length,'7 hari terakhir'],['anomali','Anomali',recent.filter(n=>groupOf(n)==='anomali').length,'7 hari terakhir'],['manual','Catatan manual',all.filter(n=>kindOf(n)==='manual').length,'semua']];
   const list=visible().slice().sort((a,b)=>(b.pin-a.pin)||b.date.localeCompare(a.date)||ms(b.at)-ms(a.at)),byDay=new Map();
   for(const n of list){const key=n.pin?'pin':n.date;if(!byDay.has(key))byDay.set(key,[]);byDay.get(key).push(n);}
-  const days=[...byDay].map(([d,l])=>`<section class="mn-day"><h3>${d==='pin'?'Disematkan':esc(dLong(d))}<small>${l.length}</small></h3><ul class="mn-list">${l.map(card).join('')}</ul></section>`).join('');
+  const groups=[...byDay],limit=st.more?groups.length:8;
+  const dots=l=>{const b=l.filter(n=>sevOf(n)==='bad').length,w=l.filter(n=>sevOf(n)==='warn').length;return `${b?`<i class="mn-dot bad"></i>${b}`:''}${w?`<i class="mn-dot warn"></i>${w}`:''}`;};
+  const days=groups.slice(0,limit).map(([d,l])=>{const on=d==='pin'||st.days.has(d);return `<section class="mn-day ${on?'on':''}"><button type="button" class="mn-dayh" data-mn-day="${esc(d)}" aria-expanded="${on}"><span class="mn-dl">${d==='pin'?'📌 Disematkan':esc(dLong(d))}</span><span class="mn-dc">${l.length} catatan</span><span class="mn-ds">${dots(l)}</span><span class="mn-chev" aria-hidden="true">${on?'▾':'▸'}</span></button>${on?`<ul class="mn-list">${l.map(card).join('')}</ul>`:''}</section>`;}).join('')+(groups.length>limit?`<button type="button" class="mn-moreb" data-mn-more>Tampilkan ${groups.length-limit} hari sebelumnya</button>`:'');
   return `<p class="mn-sub">🔒 Hanya terlihat oleh akun Master</p>
   <div class="mn-tiles">${tiles.map(([k,l,v,s])=>`<button type="button" class="mn-tile ${st.filter===k?'on':''}" data-mn-filter="${k}"><span>${l}</span><b>${nf(v)}</b><small>${s}</small></button>`).join('')}</div>
   <form class="mn-form workspace-card" data-mn-form><label class="mn-ta"><span>Catatan baru</span><textarea name="text" rows="2" maxlength="2000" placeholder="Tulis catatan untuk diri sendiri: keputusan, temuan, hal yang perlu dicek…" required>${esc(st.text)}</textarea></label>
    <div class="mn-row"><label>Tanggal<input type="date" name="date" value="${esc(st.date||today())}" required></label><label>Kategori<select name="cat">${CATS.map(([v,l])=>`<option value="${v}" ${st.cat===v?'selected':''}>${l}</option>`).join('')}</select></label><button type="submit" class="mn-save" ${st.busy?'disabled':''}>${st.busy?'Menyimpan…':'Simpan catatan'}</button><span class="mn-msg" role="status">${esc(st.msg)}</span></div></form>
   <div class="mn-bar"><div class="mn-chips">${[['need','Perlu dilihat'],['all','Semua'],['web','Tidak sesuai web'],['anomali','Anomali'],['manual','Manual']].map(([k,l])=>`<button type="button" class="mn-chip ${st.filter===k?'on':''}" data-mn-filter="${k}">${l}</button>`).join('')}</div><label class="mn-check"><input type="checkbox" data-mn-showdone ${st.showDone?'checked':''}> Tampilkan yang sudah selesai</label></div>
   ${days||`<article class="workspace-card mn-empty"><p>${st.filter==='need'?'Tidak ada yang perlu dilihat. Sistem akan mencatat otomatis bila ada anomali atau rencana yang tidak sesuai web.':'Belum ada catatan di bagian ini.'}</p></article>`}
-  <p class="mn-foot">Sistem memeriksa 7 hari terakhir setiap kali web dibuka akun Master: omzet meleset ≥10% dari prediksi, lost sales atau waste melonjak, data ESB telat, rencana belum disimpan, dan rencana diubah setelah hari H. Setiap simpan di Buat forecast target ikut dicatat: target vs saran web, ubahan manual per outlet, dan saran Malmil yang tidak dipakai. Catatan otomatis disimpan 180 hari, catatan manual 1 tahun.</p>`;
+  <p class="mn-foot">Sistem memeriksa 7 hari terakhir setiap kali web dibuka akun Master: omzet meleset ≥10% dari prediksi, lost sales atau waste melonjak, data ESB telat, rencana belum disimpan, dan rencana diubah setelah hari H. Setiap simpan di Buat forecast target ikut dicatat: target vs saran web, ubahan manual per outlet, dan saran Malmil yang tidak dipakai. Saran tambah produksi siang yang tidak dikabari ke tim produksi dicatat setelah outlet tutup bila menyebabkan lost di rute yang disarankan. Catatan otomatis disimpan 180 hari, catatan manual 1 tahun.</p>`;
  }
  function paint(){const el=document.getElementById('mn-root');if(!el)return;const a=document.activeElement,keep=a&&el.contains(a)&&a.name?{n:a.name,v:a.value,s:a.selectionStart}:null;el.innerHTML=view();if(keep){const x=el.querySelector(`[name="${keep.n}"]`);if(x){x.value=keep.v;x.focus();try{x.setSelectionRange(keep.s,keep.s);}catch{}}}}
  function render(){ensure();try{localStorage.setItem(SEEN,String(Date.now()));}catch{}setTimeout(badge,0);return `<div id="mn-root">${view()}</div>`;}
  document.addEventListener('click',async e=>{
   if(!e.target.closest?.('#mn-root'))return;
   const f=e.target.closest('[data-mn-filter]');if(f){st.filter=f.dataset.mnFilter;paint();return;}
+  const dh=e.target.closest('[data-mn-day]');if(dh){const d=dh.dataset.mnDay;if(d!=='pin'){st.days.has(d)?st.days.delete(d):st.days.add(d);paint();}return;}
+  if(e.target.closest('[data-mn-more]')){st.more=true;paint();return;}
   const it=e.target.closest('[data-mn-id]');if(!it)return;const id=it.dataset.mnId,n=(rows||[]).find(x=>x.id===id);if(!n)return;
-  if(e.target.closest('[data-mn-open]')){st.open.has(id)?st.open.delete(id):st.open.add(id);paint();return;}
+  if(e.target.closest('[data-mn-toggle]')){st.open.has(id)?st.open.delete(id):st.open.add(id);paint();return;}
+  if(e.target.closest('[data-mn-open]')){st.det.has(id)?st.det.delete(id):st.det.add(id);paint();return;}
   if(e.target.closest('[data-mn-done]')){API().patch(id,{done:!n.done}).catch(()=>alert('Belum tersimpan. Periksa koneksi.'));return;}
   if(e.target.closest('[data-mn-pin]')){API().patch(id,{pin:!n.pin}).catch(()=>alert('Belum tersimpan. Periksa koneksi.'));return;}
   if(e.target.closest('[data-mn-del]')&&confirm('Hapus catatan ini? Tidak bisa dikembalikan.')){API().remove(id).catch(()=>alert('Belum terhapus. Periksa koneksi.'));}

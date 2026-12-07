@@ -243,6 +243,8 @@ window.ForecastMasterNotesAPI={
  remove(id){return deleteDoc(doc(db,MN,id));},
  // Dipanggil setelah simpan rencana "Buat forecast target" oleh siapa pun yang menyimpan. Tidak bisa dibaca penyimpan.
  saveCheck(date,data){const u=auth.currentUser;if(!u||!/^\d{4}-\d{2}-\d{2}$/.test(date))return Promise.resolve();return setDoc(doc(db,MN,`k_${date}_${u.uid}`),{kind:'save',cat:'kepatuhan',date,title:'',text:'',sev:data?.sev||'info',data:data||{},done:false,pin:false,by:u.uid,byName:myName(),at:serverTimestamp(),expireAt:Timestamp.fromMillis(Date.now()+180*DAY)},{merge:true}).catch(()=>{});},
+ // Potret saran tambah produksi (owner 2026-12-07), ditulis browser penyusun rencana / Master di latar: s_<tgl>_<uid>.
+ saranSnap(date,data,first){const u=auth.currentUser;if(!u||!/^\d{4}-\d{2}-\d{2}$/.test(date))return Promise.resolve();return setDoc(doc(db,MN,`s_${date}_${u.uid}`),{kind:'saranprod',cat:'saranprod',date,title:'',text:'',sev:'info',data,...(first?{done:false,pin:false,expireAt:Timestamp.fromMillis(Date.now()+60*DAY)}:{}),by:u.uid,byName:myName(),at:serverTimestamp()},{merge:true}).catch(()=>{});},
  async cleanup(){if(!this.isMaster())return;const s=await getDocs(query(collection(db,MN),where('expireAt','<',Timestamp.now()),limit(200)));await Promise.all(s.docs.map(d=>deleteDoc(d.ref).catch(()=>{})));},
 };
 // Akun saya & ganti password (owner 2026-11-24). Akun ID memasukkan password lama dulu; akun lama

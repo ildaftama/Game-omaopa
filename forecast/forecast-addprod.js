@@ -517,5 +517,8 @@ window.ForecastAddProd=(()=>{
  });
  // Jumlah angkatan + pcs stok yang disarankan (untuk lencana tab), tanpa menggambar.
  function badge(c){try{const r=plan(c);last=r;return r.best?r.best.units.reduce((s,u)=>s+(u.src==='prod'?u.k:0),0)||1:0;}catch{return 0;}}
- return {view,plan,badge,cfg,DEF,DEF_ROUTES,OSRM,chiffonStock,waText:()=>waText(last)};
+ // Catatan Master (owner 2026-12-07): potret ringkas saran utama (tanpa rute/angka pilihan manual) untuk dicatat di latar.
+ function snapshot(c){try{if(!c?.ok)return null;const r=plan(c);const b=r.best;if(!b||b.ok===false||b.trial||r.forced||r.manual)return null;const prod=b.units.filter(u=>u.src==='prod');if(!prod.length)return null;
+  return {now:r.now,batas:r.infoBy??r.now,ready:r.ready,ev:Math.round(b.e.ev||0),routes:b.e.used||[],units:prod.map(u=>`${u.lab}x${u.k}x${u.size}`).join(' '),alloc:b.alloc.filter(a=>a.x.src==='prod').map(a=>`${a.x.id}:${a.x.lab}:${a.q}:${(+a.x.arr).toFixed(2)}`).join(';')};}catch{return null;}}
+ return {view,plan,badge,cfg,DEF,DEF_ROUTES,OSRM,chiffonStock,snapshot,waText:()=>waText(last)};
 })();
