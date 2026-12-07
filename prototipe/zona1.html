@@ -5464,7 +5464,7 @@ function gmToP3(now){if(R2.on){R2.on=0;try{r2Stop();}catch(_){}}stage.classList.
   prop.has=1;equip=null;r3Boot(now);}
 
 let CK=1,CL=0,CT=0,fitKey='';
-function vCap(){try{const sc=SCENES[scene];let c=Math.min(512,(sc&&sc.w)||320);if(CS)c=Math.min(c,ISW);return Math.max(320,c);}catch(_){return 320;}}
+function vCap(){try{const sc=SCENES[scene];let c=Math.min(640,(sc&&sc.w)||320);if(CS)c=Math.min(c,ISW);return Math.max(320,c);}catch(_){return 320;}}
 function fit(){const r=stage.getBoundingClientRect(),W=Math.max(1,r.width),H=Math.max(1,r.height),dpr=window.devicePixelRatio||1,dW=Math.round(W*dpr),dH=Math.round(H*dpr);
   const key=dW+'x'+dH;if(key===fitKey)return;fitKey=key;
   let k=Math.max(1,Math.floor(Math.min(dW,dH)/180));const VC=vCap();fit.vc=VC;if(Math.ceil(dW/k)>VC){const k2=Math.ceil(dW/VC);if(Math.ceil(dH/k2)>=180)k=k2;}
@@ -5713,6 +5713,15 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
    '.gm-iosc p{margin:8px 0 10px;font-size:12px;color:#7a5236}.gm-iosc .z1-invb{display:block;width:100%;margin:0}'+
    '.gm-ioss{display:inline-flex;align-items:center;gap:3px;font-weight:800;white-space:nowrap}.gm-ioss svg{width:15px;height:15px;color:#2f7bd8}'+
    '@media (orientation:landscape) and (max-height:480px){.gm-iosc{font-size:12.5px;padding:10px 14px 10px}.gm-iosc p{margin:5px 0 7px}}</style>');}}
+
+/* ---------- Android: layar penuh otomatis saat mulai main (owner 7 Des) ----------
+   Bilah alamat Chrome memakan tinggi layar -> layar game sangat lebar & tidak penuh.
+   Di HP sentuh yang mendukung Fullscreen API, tombol Main / Pilih bagian / Lanjutkan langsung masuk layar penuh.
+   (iPhone tidak mendukung -> pakai panduan Layar Utama di atas.) Pemain bisa keluar lewat Pengaturan > Layar penuh. */
+{const fsOK=!!(document.fullscreenEnabled&&document.documentElement.requestFullscreen),touch=matchMedia('(pointer:coarse)').matches;
+ const SA=matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
+ if(fsOK&&touch&&!SA)document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||document.fullscreenElement)return;
+   if(b.id==='ttPlay'||b.hasAttribute('data-bab')||/^\s*Lanjut/.test(b.textContent)){try{const p=document.documentElement.requestFullscreen({navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{});}catch(_){}}},true);}
 
 /* ================= ONLINE: penanda pemain + pantauan Master (7 Des, owner) =================
    - Setiap pemain web mengirim "detak" ke Firestore koleksi presence (dok g_xxx, game:true) tiap 40 dtk selama tab terlihat:
