@@ -5596,10 +5596,10 @@ document.head.insertAdjacentHTML('beforeend','<style>.z1-offarw{position:absolut
 /* lebar pandangan ikut ruangan (lihat patch_ujimain #6): hitung ulang saat batas lebar berubah karena pindah ruangan */
 {const _fr=frame;frame=function(){try{if(typeof vCap==='function'&&fit.vc!=null&&vCap()!==fit.vc){fitKey='';fit();}}catch(_){}return _fr.apply(this,arguments);};}
 /* Kontrol HP mendatar lebih besar (owner 7 Des, setelah layar penuh): dulu tombol 38px & joystick 70px -> terlalu kecil.
-   Kini 56px / 104px (layar sangat pendek 50px / 92px); Tas pindah ke kanan atas di layar pendek agar tidak menabrak tombol. */
+   Kini 68px / 124px, jarak antartombol lebih lega (layar sangat pendek 60px / 110px); Tas pindah ke kanan atas di layar pendek agar tidak menabrak tombol. */
 document.head.insertAdjacentHTML('beforeend','<style>'+
- '@media (orientation:landscape) and (max-height:480px){.z1 .z1-stage{--rb:56px;--sb:104px}}'+
- '@media (orientation:landscape) and (max-height:360px){.z1 .z1-stage{--rb:50px;--sb:92px}.z1-stage .z1-snd.z1-bagt{top:calc(max(10px,env(safe-area-inset-top)) + 44px)}}'+
+ '@media (orientation:landscape) and (max-height:480px){.z1 .z1-stage{--rb:68px;--sb:124px;--pb:calc(max(8px,env(safe-area-inset-bottom)) + 12px)}.z1 .z1-pad{width:calc(var(--rb)*3.35);height:calc(var(--rb)*3.35);right:max(12px,env(safe-area-inset-right))}.z1 .z1-stick{left:max(10px,env(safe-area-inset-left));bottom:var(--pb)}.z1 .z1-rb span{font-size:calc(var(--rb)*.19)}}'+
+ '@media (orientation:landscape) and (max-height:360px){.z1 .z1-stage{--rb:60px;--sb:110px}.z1-stage .z1-snd.z1-bagt{top:calc(max(10px,env(safe-area-inset-top)) + 44px)}}'+
  '</style>');
 
 /* ================= VERSI WEB omaopa.fun/prototipe (7 Des, owner) =================
@@ -5728,6 +5728,37 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
  const SA=matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
  if(fsOK&&touch&&!SA)document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||document.fullscreenElement)return;
    if(b.id==='ttPlay'||b.hasAttribute('data-bab')||/^\s*Lanjut/.test(b.textContent)){try{const p=document.documentElement.requestFullscreen({navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{});}catch(_){}}},true);}
+
+/* ---------- Ajakan layar penuh saat game dibuka (owner 7 Des) ----------
+   HP sentuh, belum layar penuh / belum dari Layar Utama -> kartu muncul di halaman awal (sekali per sesi).
+   Android: tombol "Layar penuh" langsung masuk layar penuh. iPhone: "Lihat caranya" membuka panduan Layar Utama. */
+{const touch=matchMedia('(pointer:coarse)').matches,SA=navigator.standalone===true||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
+ const fsOK=!!(document.fullscreenEnabled&&document.documentElement.requestFullscreen);
+ const iOS=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ let asked=false;try{asked=sessionStorage.getItem('z1fsAsk')==='1';}catch(_){}
+ if(touch&&!SA&&!asked&&(fsOK||iOS)){
+  const ic='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  const card=document.createElement('div');card.className='gm-fsp';card.hidden=true;card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');
+  card.innerHTML='<div class="gm-fsc"><i class="gm-fsi">'+ic+'</i><b>Main dengan layar penuh, yuk!</b>'+
+   '<p>'+(fsOK?'Bilah browser disembunyikan, jadi Opa, joystick, dan tombolnya tampil lebih besar.':'Di iPhone, pasang game ke <strong>Layar Utama</strong> supaya bilah Safari hilang dan game tampil penuh.')+
+   ' Putar HP ke posisi <strong>mendatar</strong> untuk pengalaman terbaik.</p>'+
+   '<div class="gm-fsb"><button type="button" class="z1-invb gm-fsyes">'+(fsOK?'Layar penuh':'Lihat caranya')+'</button><button type="button" class="gm-fsno">Nanti saja</button></div></div>';
+  (document.querySelector('.z1')||document.body).appendChild(card);
+  const done=()=>{card.hidden=true;try{sessionStorage.setItem('z1fsAsk','1');}catch(_){}};
+  card.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();
+    if(b.classList.contains('gm-fsyes')){if(fsOK){try{const p=document.documentElement.requestFullscreen({navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{});}catch(_){}}
+      else{const ib=document.querySelector('.gm-iosb');if(ib)ib.click();}}
+    done();});
+  setTimeout(()=>{if(!document.fullscreenElement&&(typeof TT==='undefined'||TT.on))card.hidden=false;},900);
+  document.head.insertAdjacentHTML('beforeend','<style>'+
+   '.gm-fsp{position:absolute;inset:0;z-index:125;display:grid;place-items:center;background:rgba(30,18,40,.55);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}.gm-fsp[hidden]{display:none}'+
+   '.gm-fsc{position:relative;width:min(86%,360px);box-sizing:border-box;background:#fffaf2;color:#3b2414;border:2px solid #5b3a1f;border-radius:18px;box-shadow:0 5px 0 #5b3a1f,0 14px 30px rgba(0,0,0,.35);padding:18px 18px 14px;text-align:center;animation:gmfsIn .35s cubic-bezier(.25,1.5,.5,1)}'+
+   '@keyframes gmfsIn{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}'+
+   '.gm-fsi{display:grid;place-items:center;width:46px;height:46px;margin:-42px auto 6px;border-radius:50%;background:#f7c51e;border:2px solid #5b3a1f;box-shadow:0 3px 0 #5b3a1f;color:#3b2414}.gm-fsi svg{width:24px;height:24px}'+
+   '.gm-fsc>b{display:block;font-size:17px;color:#b8582f;margin-bottom:5px}.gm-fsc p{margin:0 0 12px;font-size:13.5px;line-height:1.45}'+
+   '.gm-fsb{display:flex;flex-direction:column;gap:7px}.gm-fsb .z1-invb{display:block;width:100%;margin:0;font-size:15px;padding:9px 14px}'+
+   '.gm-fsno{border:0;background:none;color:#7a5236;font:inherit;font-size:13px;font-weight:700;padding:6px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}'+
+   '@media (orientation:landscape) and (max-height:480px){.gm-fsc{padding:14px 16px 10px;width:min(70%,380px)}.gm-fsc p{margin-bottom:9px;font-size:13px}.gm-fsb{flex-direction:row-reverse;align-items:center}.gm-fsb .z1-invb{flex:1}}</style>');}}
 
 /* ================= ONLINE: penanda pemain + pantauan Master (7 Des, owner) =================
    - Setiap pemain web mengirim "detak" ke Firestore koleksi presence (dok g_xxx, game:true) tiap 40 dtk selama tab terlihat:
