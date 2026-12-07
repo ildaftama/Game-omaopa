@@ -1,5 +1,9 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Cari Oma">
+<meta name="theme-color" content="#2a1d3a"><link rel="apple-touch-icon" href="art/icon-180.png"><link rel="icon" type="image/png" href="art/icon-192.png">
 <title>Cari Oma · Oma Opa</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#2a2230}</style><style>.z1-stage.z1-pd .z1-stick.jjt .z1-knob{background:#cdb2ee;border-color:#fffaf2;box-shadow:0 0 0 3px rgba(205,178,238,.45)}.z1-stage.z1-pd .z1-stick.fst .z1-knob{background:#ff9f6b;border-color:#fffaf2;box-shadow:0 0 0 3px rgba(255,120,80,.45)}.z1-stage.z1-pd .z1-stick::after{position:absolute;left:0;right:0;bottom:-4px;text-align:center;font-size:10.5px;font-weight:800;letter-spacing:.03em;text-shadow:0 1px 2px rgba(0,0,0,.7);pointer-events:none}.z1-stage.z1-pd .z1-stick.jjt::after{content:'jinjit'}.z1-stage.z1-pd .z1-stick.jjt::after{color:#e6d8ff}.z1-stage.z1-pd .z1-stick.fst::after{content:'terlalu cepat!';color:#ffc2a0}</style></head><body>
 <!--W--><style>.tt-menu{display:grid!important;grid-template-columns:1fr 1fr;width:min(330px,84vw)!important}.tt-menu .tt-btn.main{grid-column:1/-1}.tt-menu .tt-btn:not(.main){font-size:clamp(13px,2.1vh,15px);gap:6px;padding:0 6px}.gm-card{width:min(94%,520px)!important}.gm-in{margin:2px 0 6px;font-size:12.5px;line-height:1.4;color:#6e4222}.gm-z{margin:10px 0 6px;font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#9a6a3c;display:flex;align-items:center;gap:6px}.gm-z:after{content:'';flex:1;height:2px;border-radius:2px;background:#f0dfc2}.gm-g{display:grid;grid-template-columns:1fr 1fr;gap:7px}.gm-b{position:relative;display:flex;align-items:center;gap:8px;min-width:0;text-align:left;font:inherit;color:#3b2414;background:#fff3dc;border:2px solid #5b3a1f;border-radius:12px;padding:7px 8px;box-shadow:0 3px 0 #5b3a1f;cursor:pointer;-webkit-tap-highlight-color:transparent}.gm-b:hover{background:#ffeccb}.gm-b:active{transform:translateY(2px);box-shadow:0 1px 0 #5b3a1f}.gm-b:focus-visible{outline:3px solid #f58fc2;outline-offset:2px}.gm-b i{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#f7c51e;border:2px solid #5b3a1f;font-style:normal;font-weight:800;font-size:12.5px}.gm-b span{display:flex;flex-direction:column;min-width:0}.gm-b b{font-size:13px;line-height:1.2}.gm-b small{font-size:11px;line-height:1.25;color:#7a4c28}.gm-b.soon{background:#f1e6d4;border-style:dashed;box-shadow:none;color:#8a6a4c;cursor:default}.gm-b.soon i{background:#e8dcc6}.gm-b em{position:absolute;right:7px;top:-8px;font-style:normal;font-size:10px;font-weight:800;color:#fffaf2;background:#8a5bc4;border:2px solid #5b3a1f;border-radius:8px;padding:0 6px}.gm-b.nope{animation:gmno .35s}@keyframes gmno{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}@media (max-width:420px){.gm-g{grid-template-columns:1fr}}.gm-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.gm-btns .z1-pdbtn{margin:0}.z1-pdbtn.gm-alt{background:#fffaf2!important}</style><style>.z1-stage.z1-pd .z1-stick.jjt .z1-knob{background:#cdb2ee;border-color:#fffaf2;box-shadow:0 0 0 3px rgba(205,178,238,.45)}.z1-stage.z1-pd .z1-stick.fst .z1-knob{background:#ff9f6b;border-color:#fffaf2;box-shadow:0 0 0 3px rgba(255,120,80,.45)}.z1-stage.z1-pd .z1-stick::after{position:absolute;left:0;right:0;bottom:-4px;text-align:center;font-size:10.5px;font-weight:800;letter-spacing:.03em;text-shadow:0 1px 2px rgba(0,0,0,.7);pointer-events:none}.z1-stage.z1-pd .z1-stick.jjt::after{content:'jinjit'}.z1-stage.z1-pd .z1-stick.jjt::after{color:#e6d8ff}.z1-stage.z1-pd .z1-stick.fst::after{content:'terlalu cepat!';color:#ffc2a0}</style>
@@ -5460,7 +5464,7 @@ function gmToP3(now){if(R2.on){R2.on=0;try{r2Stop();}catch(_){}}stage.classList.
   prop.has=1;equip=null;r3Boot(now);}
 
 let CK=1,CL=0,CT=0,fitKey='';
-function vCap(){try{const sc=SCENES[scene];let c=Math.min(448,(sc&&sc.w)||320);if(CS)c=Math.min(c,ISW);return Math.max(320,c);}catch(_){return 320;}}
+function vCap(){try{const sc=SCENES[scene];let c=Math.min(512,(sc&&sc.w)||320);if(CS)c=Math.min(c,ISW);return Math.max(320,c);}catch(_){return 320;}}
 function fit(){const r=stage.getBoundingClientRect(),W=Math.max(1,r.width),H=Math.max(1,r.height),dpr=window.devicePixelRatio||1,dW=Math.round(W*dpr),dH=Math.round(H*dpr);
   const key=dW+'x'+dH;if(key===fitKey)return;fitKey=key;
   let k=Math.max(1,Math.floor(Math.min(dW,dH)/180));const VC=vCap();fit.vc=VC;if(Math.ceil(dW/k)>VC){const k2=Math.ceil(dW/VC);if(Math.ceil(dH/k2)>=180)k=k2;}
@@ -5681,6 +5685,35 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 {let j=null;try{j=sessionStorage.getItem('wbLoad');sessionStorage.removeItem('wbLoad');}catch(_){}
   if(j){const d=wbLoad();if(d)setTimeout(()=>{ttClose(1);wbGo(d);},80);}}
 
+/* ---------- Layar penuh di iPhone (owner 7 Des) ----------
+   Safari iPhone tidak mengizinkan halaman web menyembunyikan bilah alamat/tab (tombol Layar penuh biasa tidak muncul di iPhone).
+   Satu-satunya cara: pasang game ke Layar Utama -> dibuka dari ikon "Cari Oma" tanpa bilah Safari (lihat manifest di patch_web.py).
+   Baris "Layar penuh · Caranya" di Pengaturan menampilkan panduannya. */
+{const iOS=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const SA=navigator.standalone===true||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
+ const fsOK=!!(document.fullscreenEnabled&&document.documentElement.requestFullscreen);
+ if(iOS&&!SA&&!fsOK){
+  const ROW='<div class="tt-tg gm-ios"><span>Layar penuh<small>Di iPhone: pasang game di Layar Utama</small></span><button class="gm-iosb" type="button">Caranya</button></div>';
+  ['z1sFsR','ttFsRow'].forEach(id=>{const r=document.getElementById(id);if(r)r.insertAdjacentHTML('afterend',ROW);});
+  const SH='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const pan=document.createElement('div');pan.className='gm-iosp';pan.hidden=true;pan.setAttribute('role','dialog');pan.setAttribute('aria-modal','true');
+  pan.innerHTML='<div class="gm-iosc"><b>Main layar penuh di iPhone</b>'+
+   '<ol><li>Ketuk tombol <span class="gm-ioss">'+SH+'Bagikan</span> di bilah Safari.</li>'+
+   '<li>Pilih <strong>Tambahkan ke Layar Utama</strong>, lalu <strong>Tambah</strong>.</li>'+
+   '<li>Buka game dari ikon <strong>Cari Oma</strong> di Layar Utama. Bilah Safari hilang, game tampil penuh.</li></ol>'+
+   '<p>Catatan: simpanan permainan di Safari tidak ikut pindah ke ikon. Simpan di tempat yang sama dengan tempat kamu bermain.</p>'+
+   '<button class="z1-invb gm-iosok" type="button">Mengerti</button></div>';
+  (document.querySelector('.z1')||document.body).appendChild(pan);
+  document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.gm-iosb,.gm-iosok');if(!t)return;e.stopPropagation();pan.hidden=t.classList.contains('gm-iosok');},true);
+  document.head.insertAdjacentHTML('beforeend','<style>'+
+   '.gm-iosb{flex:none;border:2px solid #5b3a1f;background:#ffe39a;color:#3b2414;border-radius:999px;padding:5px 13px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;box-shadow:0 2px 0 #5b3a1f}'+
+   '.gm-iosp{position:absolute;inset:0;z-index:130;display:grid;place-items:center;background:rgba(40,24,12,.5)}.gm-iosp[hidden]{display:none}'+
+   '.gm-iosc{width:min(88%,360px);max-height:92%;overflow:auto;box-sizing:border-box;background:#fffaf2;color:#3b2414;border:2px solid #5b3a1f;border-radius:16px;box-shadow:0 4px 0 #5b3a1f;padding:14px 16px 12px;font-size:13.5px;line-height:1.45}'+
+   '.gm-iosc>b{display:block;font-size:16px;margin-bottom:6px;color:#b8582f}.gm-iosc ol{margin:0;padding-left:20px}.gm-iosc li{margin:3px 0}'+
+   '.gm-iosc p{margin:8px 0 10px;font-size:12px;color:#7a5236}.gm-iosc .z1-invb{display:block;width:100%;margin:0}'+
+   '.gm-ioss{display:inline-flex;align-items:center;gap:3px;font-weight:800;white-space:nowrap}.gm-ioss svg{width:15px;height:15px;color:#2f7bd8}'+
+   '@media (orientation:landscape) and (max-height:480px){.gm-iosc{font-size:12.5px;padding:10px 14px 10px}.gm-iosc p{margin:5px 0 7px}}</style>');}}
+
 /* ================= ONLINE: penanda pemain + pantauan Master (7 Des, owner) =================
    - Setiap pemain web mengirim "detak" ke Firestore koleksi presence (dok g_xxx, game:true) tiap 40 dtk selama tab terlihat:
      bagian cerita yang sedang dimainkan (wbCur / 'judul'), HP atau laptop. Dok dihapus saat halaman ditutup; sisa dok
@@ -5726,7 +5759,7 @@ const ONPILL='<span class="gm-dot" aria-hidden="true"></span><b>…</b><small>ma
 const onTP=document.createElement('button');onTP.type='button';onTP.className='gm-onl gm-onl-t';onTP.innerHTML=ONPILL;ttEl.appendChild(onTP);
 const onHP=document.createElement('button');onHP.type='button';onHP.className='gm-onl gm-onl-h';onHP.innerHTML=ONPILL;document.querySelector('.z1-tl').appendChild(onHP);
 /* pil online (Master) disembunyikan sementara bila menabrak papan bos di tengah atas (Injak/Api padam/Langkah) */
-setInterval(()=>{const bo=document.getElementById('z1boss');let hide=false;if(bo&&bo.offsetParent&&getComputedStyle(bo).display!=='none'&&onHP.offsetParent){const a=onHP.getBoundingClientRect(),b=bo.getBoundingClientRect();hide=b.width>0&&a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;}const v=hide?'hidden':'';if(onHP.style.visibility!==v)onHP.style.visibility=v;},300);
+setInterval(()=>{let hide=false;if(onHP.offsetParent){const a=onHP.getBoundingClientRect();document.querySelectorAll('#z1boss,.r2-hud,.r3-hud').forEach(bo=>{if(hide||!bo.offsetParent||getComputedStyle(bo).display==='none'||getComputedStyle(bo).visibility==='hidden')return;const b=bo.getBoundingClientRect();hide=b.width>0&&a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;});}const v=hide?'hidden':'';if(onHP.style.visibility!==v)onHP.style.visibility=v;},300);
 [onTP,onHP].forEach(b=>{b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',e=>{e.stopPropagation();onOpen();});});
 /* panel rincian */
 const onEl=document.createElement('div');onEl.className='gm-onp';onEl.hidden=true;onEl.setAttribute('role','dialog');onEl.setAttribute('aria-modal','true');onEl.setAttribute('aria-label','Pemain online');
