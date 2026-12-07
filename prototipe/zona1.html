@@ -5460,10 +5460,11 @@ function gmToP3(now){if(R2.on){R2.on=0;try{r2Stop();}catch(_){}}stage.classList.
   prop.has=1;equip=null;r3Boot(now);}
 
 let CK=1,CL=0,CT=0,fitKey='';
+function vCap(){try{const sc=SCENES[scene];let c=Math.min(448,(sc&&sc.w)||320);if(CS)c=Math.min(c,ISW);return Math.max(320,c);}catch(_){return 320;}}
 function fit(){const r=stage.getBoundingClientRect(),W=Math.max(1,r.width),H=Math.max(1,r.height),dpr=window.devicePixelRatio||1,dW=Math.round(W*dpr),dH=Math.round(H*dpr);
   const key=dW+'x'+dH;if(key===fitKey)return;fitKey=key;
-  let k=Math.max(1,Math.floor(Math.min(dW,dH)/180));if(Math.ceil(dW/k)>320){const k2=Math.ceil(dW/320);if(Math.ceil(dH/k2)>=180)k=k2;}
-  const vw=Math.min(320,Math.ceil(dW/k)),ht=Math.max(180,Math.ceil(dH/k)),ex=ht-180,bot=Math.min(140,Math.round(ex*0.42));VW=vw;VHT=ht;OYB=ex-bot;OY=OYB+Math.round(camY);
+  let k=Math.max(1,Math.floor(Math.min(dW,dH)/180));const VC=vCap();fit.vc=VC;if(Math.ceil(dW/k)>VC){const k2=Math.ceil(dW/VC);if(Math.ceil(dH/k2)>=180)k=k2;}
+  const vw=Math.min(VC,Math.ceil(dW/k)),ht=Math.max(180,Math.ceil(dH/k)),ex=ht-180,bot=Math.min(140,Math.round(ex*0.42));VW=vw;VHT=ht;OYB=ex-bot;OY=OYB+Math.round(camY);
   if(C.width!==VW||C.height!==VHT){C.width=VW;C.height=VHT;}
   CK=k/dpr;CL=Math.round((dW-VW*k)/2)/dpr;CT=Math.round((dH-VHT*k)/2)/dpr;C.style.width=VW*CK+'px';C.style.height=VHT*CK+'px';C.style.left=CL+'px';C.style.top=CT+'px';snapCam();}
 addEventListener('resize',fit);if(window.ResizeObserver)new ResizeObserver(fit).observe(stage);fit();
@@ -5588,6 +5589,8 @@ document.head.insertAdjacentHTML('beforeend','<style>.z1-offarw{position:absolut
  setInterval(()=>{let show=false;try{if(kpOn()&&KB.vis&&!(fight&&fight.ph==='hide')&&!kapDone){const L=KB.x+30<cam,Rr=KB.x-30>cam+VW;
    if(L||Rr){show=true;const y=Math.round(CT+(KB.y-48+OY)*CK),k=(L?'l':'r');ar.style.top=Math.max(96,Math.min(stage.clientHeight-220,y))+'px';
      if(lk!==k){lk=k;ar.className='z1-offarw '+k;ar.textContent=L?'◀ Si Kapang':'Si Kapang ▶';}}}}catch(_){}if(ar.hidden===show)ar.hidden=!show;},120);}
+/* lebar pandangan ikut ruangan (lihat patch_ujimain #6): hitung ulang saat batas lebar berubah karena pindah ruangan */
+{const _fr=frame;frame=function(){try{if(typeof vCap==='function'&&fit.vc!=null&&vCap()!==fit.vc){fitKey='';fit();}}catch(_){}return _fr.apply(this,arguments);};}
 
 /* ================= VERSI WEB omaopa.fun/prototipe (7 Des, owner) =================
    Pemain biasa: main normal seperti game sungguhan (tanpa Pilih bagian / Lihat adegan / tombol admin),
