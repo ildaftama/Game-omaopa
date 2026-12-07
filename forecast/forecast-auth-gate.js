@@ -231,6 +231,20 @@ window.ForecastLogAPI={
  },
  async cleanup(){if(!window.ForecastRolePolicy.accountAdmin(window.ForecastAuth?.role))return;const s=await getDocs(query(collection(db,'forecastChangeLog'),where('expireAt','<',Timestamp.now()),limit(200)));await Promise.all(s.docs.map(d=>deleteDoc(d.ref).catch(()=>{})));},
 };
+// Catatan Master (owner 2026-12-07): hanya Master yang membaca. Master menulis catatan manual; sistem mencatat
+// anomali (dari browser Master) dan kepatuhan simpan rencana (dari browser penyimpan, id k_<tgl>_<uid>, merge).
+const MN='forecastMasterNotes',mnClean=d=>({kind:String(d.kind||'manual').slice(0,10),cat:String(d.cat||'').slice(0,20),date:String(d.date||'').slice(0,10),title:String(d.title||'').slice(0,140),text:String(d.text||'').slice(0,2000),sev:['info','warn','bad'].includes(d.sev)?d.sev:'info',...(d.data&&typeof d.data==='object'?{data:d.data}:{})});
+window.ForecastMasterNotesAPI={
+ isMaster:()=>window.ForecastRolePolicy.accountAdmin(window.ForecastAuth?.role),
+ listen(cb){if(!this.isMaster())return ()=>{};return onSnapshot(query(collection(db,MN),orderBy('at','desc'),limit(400)),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}))),e=>cb(null,e));},
+ add(n){if(!auth.currentUser)return Promise.reject(Error('auth'));const ref=doc(collection(db,MN));return setDoc(ref,{...mnClean({...n,kind:'manual'}),done:false,pin:false,by:auth.currentUser.uid,byName:myName(),at:serverTimestamp(),expireAt:Timestamp.fromMillis(Date.now()+365*DAY)});},
+ putAuto(id,n){if(!auth.currentUser||!/^a_[\w-]{1,120}$/.test(id))return Promise.reject(Error('id'));return setDoc(doc(db,MN,id),{...mnClean({...n,kind:'auto'}),done:false,pin:false,by:auth.currentUser.uid,byName:'Sistem',at:serverTimestamp(),expireAt:Timestamp.fromMillis(Date.now()+180*DAY)});},
+ patch(id,p){const ok={};for(const k of ['done','pin'])if(typeof p[k]==='boolean')ok[k]=p[k];if('text' in p)ok.text=String(p.text).slice(0,2000);return updateDoc(doc(db,MN,id),ok);},
+ remove(id){return deleteDoc(doc(db,MN,id));},
+ // Dipanggil setelah simpan rencana "Buat forecast target" oleh siapa pun yang menyimpan. Tidak bisa dibaca penyimpan.
+ saveCheck(date,data){const u=auth.currentUser;if(!u||!/^\d{4}-\d{2}-\d{2}$/.test(date))return Promise.resolve();return setDoc(doc(db,MN,`k_${date}_${u.uid}`),{kind:'save',cat:'kepatuhan',date,title:'',text:'',sev:data?.sev||'info',data:data||{},done:false,pin:false,by:u.uid,byName:myName(),at:serverTimestamp(),expireAt:Timestamp.fromMillis(Date.now()+180*DAY)},{merge:true}).catch(()=>{});},
+ async cleanup(){if(!this.isMaster())return;const s=await getDocs(query(collection(db,MN),where('expireAt','<',Timestamp.now()),limit(200)));await Promise.all(s.docs.map(d=>deleteDoc(d.ref).catch(()=>{})));},
+};
 // Akun saya & ganti password (owner 2026-11-24). Akun ID memasukkan password lama dulu; akun lama
 // (nomor HP + PIN) tidak bisa diganti dari sini.
 const ROLE_NAME={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',super:'Admin Utama',admin:'Admin'};

@@ -66,8 +66,11 @@ window.ForecastTopdown=(()=>{
  }
  // Terapkan / batalkan saran hujan untuk satu outlet. Angka sebelum diturunkan disimpan supaya
  // "batal" mengembalikan persis seperti semula.
- function applyRain(id,pct){if(!draft.rain)draft.rain={};if(draft.rain[id])return;const base=draft.cells[id].map(String);draft.rain[id]={pct,base};draft.cells[id]=base.map(v=>String(Math.max(0,Math.round(qtyOf(v)*(1+pct/100)))));}
- function undoRain(id){const r=draft.rain?.[id];if(!r)return;draft.cells[id]=r.base.map(String);delete draft.rain[id];}
+ // Catatan Master (owner 2026-12-07): perubahan dari fitur web (hujan, Malmil, list habis, angkatan) dicatat terpisah
+ // supaya laporan kepatuhan hanya menghitung ubahan manual.
+ function wAdd(id,p,d){if(!d||!draft)return;draft.wadj=draft.wadj||{};const r=draft.wadj[id]=draft.wadj[id]||{};r[p]=(r[p]||0)+d;}
+ function applyRain(id,pct){if(!draft.rain)draft.rain={};if(draft.rain[id])return;const base=draft.cells[id].map(String);draft.cells[id]=base.map(v=>String(Math.max(0,Math.round(qtyOf(v)*(1+pct/100)))));const d=draft.cells[id].map((v,p)=>qtyOf(v)-qtyOf(base[p]));d.forEach((x,p)=>wAdd(id,p,x));draft.rain[id]={pct,base,d};}
+ function undoRain(id){const r=draft.rain?.[id];if(!r)return;draft.cells[id]=r.base.map(String);(r.d||[]).forEach((x,p)=>wAdd(id,p,-x));delete draft.rain[id];}
  function rainChip(id){
   const d=rainOf(id);if(!d)return '';const pr=Math.round(d.probability),cut=rainCut(pr),lab=rainPrefs().rainLabelProb??45,on=draft.rain?.[id];
   if(!cut&&!on)return '';
@@ -614,7 +617,7 @@ window.ForecastTopdown=(()=>{
   const t=e.target;
   if(t.id==='ft-date'&&/^\d{4}-\d{2}-\d{2}$/.test(t.value)){date=t.value;draft=null;message='';proposal=null;if(!saving)prog=null;return true;}
   if(t.id==='ft-target'){input(e);return true;}
-  if(t.id==='ft-per-outlet'){draft.perOutlet=t.checked;const edited=hasEdits();if(!edited){draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.mm={};message='Pembagian diperbarui.';}else message='Klik "Bagi otomatis" untuk menerapkan pengaturan ini.';persist();return true;}
+  if(t.id==='ft-per-outlet'){draft.perOutlet=t.checked;const edited=hasEdits();if(!edited){draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.mm={};draft.wadj={};message='Pembagian diperbarui.';}else message='Klik "Bagi otomatis" untuk menerapkan pengaturan ini.';persist();return true;}
   if(t.dataset.ftCell||t.dataset.ftXr||t.dataset.ftXo||t.dataset.ftOrd||t.dataset.ftNote!==undefined){input(e);return false;}
   return false;
  }
@@ -639,14 +642,14 @@ window.ForecastTopdown=(()=>{
   const oo=e.target.closest('[data-ft-open-outlet]');
   if(oo){window.ForecastWorkspace?.openOutlet?.(oo.dataset.ftOpenOutlet,date);return true;}
   if(e.target.closest('[data-ft-delete-all]')){const recs=compute().ids.map(record).filter(Boolean);window.ForecastWorkspace?.askDelete?.(recs,`${recs.length} rencana outlet tanggal ${dateLabel(date)}`);return true;}
-  if(e.target.closest('[data-ft-mm]')){if(locked())return true;const m=mmLeft();let n=0;if(m){draft.mm=draft.mm||{};for(const x of m.list){const cur=Number(draft.cells[x.id][x.p])||0;draft.cells[x.id][x.p]=String(cur+x.t);(draft.mm[x.id]=draft.mm[x.id]||{})[x.p]=x.t;n+=x.t;}}persist();message=`${nf(n)} pcs Malmil ditambahkan. Teliti angkanya, lalu klik simpan.`;return true;}
-  if(e.target.closest('[data-ft-boost]')){if(locked())return true;const day=window.ForecastStockBoost?.dates?.[date]||{};let n=0;for(const [id,row] of Object.entries(day)){const cells=draft.cells[id];if(!cells)continue;for(const [p,want] of Object.entries(row)){const cur=Number(cells[p])||0;if(Number(want)>cur){cells[p]=String(want);n+=Number(want)-cur;}}}persist();message=`${nf(n)} pcs ditambahkan. Teliti angkanya, lalu klik simpan.`;return true;}
+  if(e.target.closest('[data-ft-mm]')){if(locked())return true;const m=mmLeft();let n=0;if(m){draft.mm=draft.mm||{};for(const x of m.list){const cur=Number(draft.cells[x.id][x.p])||0;draft.cells[x.id][x.p]=String(cur+x.t);(draft.mm[x.id]=draft.mm[x.id]||{})[x.p]=x.t;wAdd(x.id,x.p,x.t);n+=x.t;}}persist();message=`${nf(n)} pcs Malmil ditambahkan. Teliti angkanya, lalu klik simpan.`;return true;}
+  if(e.target.closest('[data-ft-boost]')){if(locked())return true;const day=window.ForecastStockBoost?.dates?.[date]||{};let n=0;for(const [id,row] of Object.entries(day)){const cells=draft.cells[id];if(!cells)continue;for(const [p,want] of Object.entries(row)){const cur=Number(cells[p])||0;if(Number(want)>cur){cells[p]=String(want);wAdd(id,p,Number(want)-cur);n+=Number(want)-cur;}}}persist();message=`${nf(n)} pcs ditambahkan. Teliti angkanya, lalu klik simpan.`;return true;}
   if(e.target.closest('[data-ft-allocate]')){
    const tgt=document.getElementById('ft-target');if(tgt)draft.target=Number(String(tgt.value).replace(/\D/g,''))||0;
    if(!draft.target){message='Isi target omzet dulu.';return true;}
    const edited=hasEdits();
    if(edited&&!confirm('Angka reguler yang sudah diubah manual akan diganti hasil bagi otomatis. Pesanan, produk lain & catatan tidak berubah. Lanjutkan?'))return false;
-   draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.mm={};draft.rain={};persist();message=`Target ${rp(draft.target)} sudah dibagi ke ${compute().ids.length} outlet. Teliti angkanya, lalu simpan.`;return true;
+   draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.mm={};draft.rain={};draft.wadj={};persist();message=`Target ${rp(draft.target)} sudah dibagi ke ${compute().ids.length} outlet. Teliti angkanya, lalu simpan.`;return true;
   }
   const st=e.target.closest('[data-ft-prod-set]');
   if(st){const [pp,dir]=st.dataset.ftProdSet.split(':'),p=+pp,c=compute(),r=PD().plan(prodInputs(c),factoryOrders()?.qty,draft.prodOverride||{},prodOpts()).rows.find(x=>x.p===p);if(r&&r.dir!==dir){draft.prodOverride=draft.prodOverride||{};if(dir===r.auto)delete draft.prodOverride[p];else draft.prodOverride[p]=dir;persist();proposal=null;}return true;}
@@ -655,7 +658,7 @@ window.ForecastTopdown=(()=>{
   if(e.target.closest('[data-ft-prod-propose]')){const c=compute(),ins=prodInputs(c),pl=PD().plan(ins,factoryOrders()?.qty,draft.prodOverride||{},prodOpts());proposal={sig:prodSig(pl),map:PD().propose(pl.rows,ins)};return true;}
   if(e.target.closest('[data-ft-prod-cancel]')){proposal=null;return true;}
   if(e.target.closest('[data-ft-copy-wa]')){const ta=q('#ft-wa-text');if(ta){const v=ta.value;(navigator.clipboard?.writeText(v)||Promise.reject()).then(()=>say('Teks produksi disalin. Tempel di grup WA.'),()=>{ta.select();document.execCommand('copy');say('Teks produksi disalin.');});}return false;}
-  if(e.target.closest('[data-ft-prod-apply]')){if(proposal){const ids=new Set();for(const [p,pr] of proposal.map)for(const x of pr.list){const cur=qtyOf(draft.cells[x.id][p]);draft.cells[x.id][p]=String(Math.max(0,cur+x.delta));ids.add(x.id);}persist();message=`Penyesuaian angkatan diterapkan ke ${ids.size} outlet (kotak kuning). Teliti lalu simpan ke tim.`;proposal=null;}return true;}
+  if(e.target.closest('[data-ft-prod-apply]')){if(proposal){const ids=new Set();for(const [p,pr] of proposal.map)for(const x of pr.list){const cur=qtyOf(draft.cells[x.id][p]),nv=Math.max(0,cur+x.delta);draft.cells[x.id][p]=String(nv);wAdd(x.id,p,nv-cur);ids.add(x.id);}persist();message=`Penyesuaian angkatan diterapkan ke ${ids.size} outlet (kotak kuning). Teliti lalu simpan ke tim.`;proposal=null;}return true;}
   if(e.target.closest('[data-ft-prod-download]')){window.ForecastShipping?.exportProduction?.(date,false);return false;}
   if(e.target.closest('[data-ft-prod-share]')){window.ForecastShipping?.exportProduction?.(date,true);return false;}
   if(e.target.closest('[data-ft-save]')){if(locked()){message='Rencana tanggal ini terkunci karena hari H sudah dimulai (00.00 WIB). Hanya Master, Factory Manager, dan SPV Logistik yang bisa mengubah, menyimpan, atau menghapusnya, dan setiap perubahan dicatat di log.';return true;}requestSave();return true;}
@@ -734,8 +737,21 @@ window.ForecastTopdown=(()=>{
    if(!plan.active.some(Boolean))plan.active[2]=true;
    try{await cloud().save(plan,r?.revision||0);ok++;}catch(err){fail.push('Pabrik'+(/permission|insufficient/i.test(String(err.message))?' (aturan Firestore belum mengizinkan "pabrik")':''));failWhy=failWhy||String(err.message);}
   }
+  try{const done=todo.filter(id=>!fail.includes(name(id))&&!fail.some(f=>f.startsWith(name(id)+' ')));if(done.length)reportSave(c,done);}catch{}
   prog.done=ok;prog.fail=fail.length;prog.state=fail.length?'err':'ok';prog.at=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
   persist();saving=false;const facOk=facTodo&&!fail.some(f=>f.startsWith('Pabrik')),outOk=ok-(facOk?1:0);message=fail.length?`${outOk} outlet${facOk?' + pesanan pabrik':''} tersimpan. Gagal ${fail.length}: ${fail.join(', ')}. Penyebab: ${failWhy}`:`${[outOk?`${outOk} outlet`:'',facOk?'pesanan pabrik':''].filter(Boolean).join(' + ')} tersimpan ke tim. Rincian kirim sudah bisa diunduh.`;rerender();
+ }
+ // Catatan Master (owner 2026-12-07): ringkasan kepatuhan tiap kali rencana disimpan -- target vs saran web,
+ // ubahan manual dari hasil bagi otomatis per outlet, dan saran Malmil yang belum dipakai. Hanya Master yang membaca.
+ function reportSave(c,saved){
+  const api=window.ForecastMasterNotesAPI;if(!api?.saveCheck||!draft)return;
+  const sug=Math.round((c.pred?.pure||c.B||0)*(1+c.net.pct/100)),outlets={};let eAbs=0,eNet=0,tot=0;
+  for(const id of saved){const a=draft.auto?.[id];if(!a)continue;const w=draft.wadj?.[id]||{},top=[];let e=0,n=0,t=0;
+   draft.cells[id].forEach((v,p)=>{const q=qtyOf(v),ref=Math.max(0,qtyOf(a[p])+(w[p]||0)),d=q-ref;t+=q;if(d){e+=Math.abs(d);n+=d;top.push([p,d]);}});
+   outlets[id]={e,n,t,top:top.sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])).slice(0,4).map(([p,d])=>p+':'+d).join(',')};eAbs+=e;eNet+=n;tot+=t;}
+  const mm=mmLeft()?.pcs||0,tg=draft.target||0,tDev=sug>0?(tg/sug-1)*100:0;
+  const sev=Math.abs(tDev)>=8||eAbs>=Math.max(60,tot*.06)?'bad':Math.abs(tDev)>=3||eAbs>=Math.max(20,tot*.02)||mm>=10?'warn':'info';
+  api.saveCheck(date,{sev,target:tg,sug,pred:Math.round(c.pred?.pure||0),bufSug:c.net.pct,mm,last:Date.now(),outlets});
  }
  // Dipakai tab detail outlet: angka hasil bagi untuk outlet+tanggal ini (kalau belum ada rencana
  // tim), supaya detail outlet langsung berisi angka yang sama dengan halaman utama.

@@ -418,6 +418,20 @@ match /forecastChangeLog/{id} {
   allow update: if false;
   allow delete: if forecastMasterUser();
 }
+// Catatan Master (owner 2026-12-07): HANYA Master yang membaca. Master menulis catatan manual & anomali
+// otomatis; penyimpan rencana (forecastPlanner) hanya boleh membuat/menimpa dokumen kepatuhan miliknya
+// sendiri (id k_<tanggal>_<uid>, kind 'save') tanpa bisa membacanya.
+match /forecastMasterNotes/{id} {
+  allow read: if forecastMasterUser();
+  allow create, update: if request.resource.data.keys().hasOnly(['kind','cat','date','title','text','sev','data','done','pin','by','byName','at','expireAt'])
+    && request.resource.data.title is string && request.resource.data.title.size() <= 140
+    && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+    && request.resource.data.expireAt is timestamp
+    && (forecastMasterUser()
+      || (id.matches('^k_[0-9-]{10}_' + request.auth.uid + '$') && request.resource.data.kind == 'save'
+        && request.resource.data.by == request.auth.uid && forecastPlanner()));
+  allow delete: if forecastMasterUser();
+}
 // OPSIONAL -- hanya tambahkan kalau owner SETUJU akun sinkronisasi forecast (FIREBASE_SYNC_
 // EMAIL, sudah forecastManager() lewat staff/{uid}.super atau .master) boleh MEMBACA collection
 // "users" (database member: nama, telepon, tanggal lahir, umur, gender, homeOutlet, dll --
