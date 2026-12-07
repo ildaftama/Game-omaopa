@@ -102,7 +102,7 @@ window.ForecastMasterNotes=(()=>{
 
  // ---------- tampilan ----------
  function badge(){
-  const b=document.querySelector('[data-focus="notes"]');if(!b)return;b.hidden=!isMaster();if(!rows)return;
+  const b=document.querySelector('[data-focus="notes"]');if(!b)return;b.hidden=!isMaster();if(!rows)return;if(document.getElementById('mn-root')){try{localStorage.setItem(SEEN,String(Date.now()));}catch{}}
   const seen=Number(localStorage.getItem(SEEN)||0),n=rows.filter(x=>!x.done&&kindOf(x)!=='manual'&&sevOf(x)!=='info'&&ms(x.at)>seen).length;
   let s=b.querySelector('.mn-count');if(!n){s?.remove();return;}if(!s){s=document.createElement('span');s.className='mn-count';b.appendChild(s);}s.textContent=n;
  }
@@ -140,10 +140,10 @@ window.ForecastMasterNotes=(()=>{
   const list=visible().slice().sort((a,b)=>(b.pin-a.pin)||b.date.localeCompare(a.date)||ms(b.at)-ms(a.at)),byDay=new Map();
   for(const n of list){const key=n.pin?'pin':n.date;if(!byDay.has(key))byDay.set(key,[]);byDay.get(key).push(n);}
   const days=[...byDay].map(([d,l])=>`<section class="mn-day"><h3>${d==='pin'?'Disematkan':esc(dLong(d))}<small>${l.length}</small></h3><ul class="mn-list">${l.map(card).join('')}</ul></section>`).join('');
-  return `<div class="focus-intro"><h2>Catatan</h2><span>Hanya terlihat oleh akun Master</span></div>
+  return `<p class="mn-sub">🔒 Hanya terlihat oleh akun Master</p>
   <div class="mn-tiles">${tiles.map(([k,l,v,s])=>`<button type="button" class="mn-tile ${st.filter===k?'on':''}" data-mn-filter="${k}"><span>${l}</span><b>${nf(v)}</b><small>${s}</small></button>`).join('')}</div>
   <form class="mn-form workspace-card" data-mn-form><label class="mn-ta"><span>Catatan baru</span><textarea name="text" rows="2" maxlength="2000" placeholder="Tulis catatan untuk diri sendiri: keputusan, temuan, hal yang perlu dicek…" required>${esc(st.text)}</textarea></label>
-   <div class="mn-row"><label>Tanggal<input type="date" name="date" value="${esc(st.date||today())}" required></label><label>Kategori<select name="cat">${CATS.map(([v,l])=>`<option value="${v}" ${st.cat===v?'selected':''}>${l}</option>`).join('')}</select></label><button type="submit" class="button fp-primary" ${st.busy?'disabled':''}>${st.busy?'Menyimpan…':'Simpan catatan'}</button><span class="mn-msg" role="status">${esc(st.msg)}</span></div></form>
+   <div class="mn-row"><label>Tanggal<input type="date" name="date" value="${esc(st.date||today())}" required></label><label>Kategori<select name="cat">${CATS.map(([v,l])=>`<option value="${v}" ${st.cat===v?'selected':''}>${l}</option>`).join('')}</select></label><button type="submit" class="mn-save" ${st.busy?'disabled':''}>${st.busy?'Menyimpan…':'Simpan catatan'}</button><span class="mn-msg" role="status">${esc(st.msg)}</span></div></form>
   <div class="mn-bar"><div class="mn-chips">${[['need','Perlu dilihat'],['all','Semua'],['web','Tidak sesuai web'],['anomali','Anomali'],['manual','Manual']].map(([k,l])=>`<button type="button" class="mn-chip ${st.filter===k?'on':''}" data-mn-filter="${k}">${l}</button>`).join('')}</div><label class="mn-check"><input type="checkbox" data-mn-showdone ${st.showDone?'checked':''}> Tampilkan yang sudah selesai</label></div>
   ${days||`<article class="workspace-card mn-empty"><p>${st.filter==='need'?'Tidak ada yang perlu dilihat. Sistem akan mencatat otomatis bila ada anomali atau rencana yang tidak sesuai web.':'Belum ada catatan di bagian ini.'}</p></article>`}
   <p class="mn-foot">Sistem memeriksa 7 hari terakhir setiap kali web dibuka akun Master: omzet meleset ≥10% dari prediksi, lost sales atau waste melonjak, data ESB telat, rencana belum disimpan, dan rencana diubah setelah hari H. Setiap simpan di Buat forecast target ikut dicatat: target vs saran web, ubahan manual per outlet, dan saran Malmil yang tidak dipakai. Catatan otomatis disimpan 180 hari, catatan manual 1 tahun.</p>`;
