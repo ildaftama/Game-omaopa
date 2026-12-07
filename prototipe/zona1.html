@@ -5478,7 +5478,7 @@ scoreEl.before(hcEl);
 scoreEl.querySelector('svg').outerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6l1.9 4 4.4.5-3.3 3 .9 4.3L8 11.2l-3.9 2.2.9-4.3-3.3-3 4.4-.5z" fill="#ffd34d" stroke="#5b3a1f" stroke-width="1.3" stroke-linejoin="round"/><path d="M6.4 6.3l.9-1.7" stroke="#fff4b8" stroke-width="1.1" stroke-linecap="round"/></svg>';
 const hcNum=hcEl.querySelector('b');let hcLast=-1;
 function coinHud(bump){const v=coinBag();if(v===hcLast&&!bump)return;hcLast=v;hcNum.textContent=v;hcEl.setAttribute('aria-label','Koin '+v);if(bump){hcEl.classList.remove('bump');void hcEl.offsetWidth;hcEl.classList.add('bump');}}
-function addCoin(n,wx,wy){coinHud(1);if(wx!=null)FX.push({k:'sc',x:wx,y:wy,t:performance.now(),txt:'+'+n,c:'#ffe37a'});}
+function addCoin(n,wx,wy){coinHud(1);addScore(n);if(wx!=null)FX.push({k:'sc',x:wx,y:wy,t:performance.now(),txt:'+'+n,c:'#ffe37a'});}
 setInterval(()=>coinHud(0),400);coinHud(0);
 /* ---------- Pengaturan dalam game ---------- */
 const hsB=document.createElement('button');hsB.type='button';hsB.className='z1-snd z1-setb';hsB.id='z1setb';hsB.setAttribute('aria-label','Pengaturan');hsB.title='Pengaturan';
@@ -5486,6 +5486,7 @@ hsB.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 sndEl.before(hsB);
 const hsEl=document.createElement('div');hsEl.className='z1-inv';hsEl.id='z1set';hsEl.hidden=true;hsEl.setAttribute('role','dialog');hsEl.setAttribute('aria-modal','true');hsEl.setAttribute('aria-label','Pengaturan');
 hsEl.innerHTML='<div class="z1-invc z1-setc"><div class="z1-invh"><b>Pengaturan</b><button class="z1-invx" id="z1setx" type="button" aria-label="Tutup pengaturan">&#215;</button></div>'+
+  '<div class="z1-setsc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6l1.9 4 4.4.5-3.3 3 .9 4.3L8 11.2l-3.9 2.2.9-4.3-3.3-3 4.4-.5z" fill="#ffd34d" stroke="#5b3a1f" stroke-width="1.3" stroke-linejoin="round"/></svg><span>Skor kamu<small>Dari koin, ngobrol dengan warga, dan mengalahkan musuh</small></span><b id="z1setsc">0</b></div>'+
   '<div class="tt-tg"><span>Musik<small>Lagu latar petualangan</small></span><button class="tt-sw" id="z1sMus" type="button" role="switch" aria-checked="true" aria-label="Musik"></button></div>'+
   '<div class="tt-tg"><span>Suara<small>Efek suara langkah, koin, dan lainnya</small></span><button class="tt-sw" id="z1sSnd" type="button" role="switch" aria-checked="true" aria-label="Suara"></button></div>'+
   '<div class="tt-tg" id="z1sFsR"><span>Layar penuh<small>Sembunyikan bilah browser di HP</small></span><button class="tt-sw" id="z1sFs" type="button" role="switch" aria-checked="false" aria-label="Layar penuh"></button></div>'+
@@ -5495,7 +5496,7 @@ stage.appendChild(hsEl);
   if(home){home.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.5V19h11V9.5"/></svg><span>Ke halaman utama</span>';act.appendChild(home);}
   if(pro)hsEl.querySelector('.z1-setc').appendChild(pro);}
 const hsSw=id=>document.getElementById(id);
-function hsSync(){hsSw('z1sMus').setAttribute('aria-checked',MUS.on?'true':'false');hsSw('z1sSnd').setAttribute('aria-checked',SND.on?'true':'false');
+function hsSync(){hsSw('z1setsc').textContent=score.toLocaleString('id-ID');hsSw('z1sMus').setAttribute('aria-checked',MUS.on?'true':'false');hsSw('z1sSnd').setAttribute('aria-checked',SND.on?'true':'false');
   hsSw('z1sFs').setAttribute('aria-checked',document.fullscreenElement?'true':'false');hsSw('z1sFsR').hidden=!(document.fullscreenEnabled&&document.documentElement.requestFullscreen);}
 function hsOpen(){if(TT.on)return;poke();closeInv();invOpen=true;hsSync();hsEl.hidden=false;sfx('pop',{rate:1.15,vol:.6});setTimeout(()=>hsSw('z1setx').focus(),0);}
 {const _ci=closeInv;closeInv=function(){if(invOpen&&!hsEl.hidden)hsEl.hidden=true;_ci();};}
@@ -5506,10 +5507,15 @@ hsSw('z1sMus').addEventListener('click',e=>{e.stopPropagation();musEl.click();hs
 hsSw('z1sSnd').addEventListener('click',e=>{e.stopPropagation();sndEl.click();hsSync();});
 hsSw('z1sFs').addEventListener('click',e=>{e.stopPropagation();const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();if(p&&p.then)p.then(hsSync,hsSync);else setTimeout(hsSync,300);});
 document.addEventListener('fullscreenchange',()=>{if(!hsEl.hidden)hsSync();});
+/* skor disembunyikan dari layar & Tas, hanya terlihat di Pengaturan (owner 7 Des) */
+{const _ri=renderInv;renderInv=function(){_ri.apply(this,arguments);invS.textContent=invS.textContent.replace(/^Skor \d+ \S /,'');};}
 /* ---------- Tas: hanya inventori, tombol di kanan tengah ---------- */
 bagEl.insertAdjacentHTML('beforeend','<span>Tas</span>');
 document.head.insertAdjacentHTML('beforeend','<style>'+
- '.z1-stage .z1-snd.z1-mus,.z1-stage #z1snd{display:none!important}'+
+ '.z1-stage .z1-snd.z1-mus,.z1-stage #z1snd,.z1-stage #z1score{display:none!important}'+
+ '.z1-setsc{display:flex;align-items:center;gap:10px;margin:2px 0 8px;padding:10px 12px;border-radius:14px;background:linear-gradient(180deg,#fff3c9,#ffe39a);border:2px solid #e8c25c;box-shadow:inset 0 -2px 0 rgba(180,120,20,.18)}'+
+ '.z1-setsc svg{width:26px;height:26px;flex:none}.z1-setsc span{flex:1;font-weight:800;color:#5b3a1f;line-height:1.15}.z1-setsc small{display:block;font-weight:400;font-size:11.5px;color:#7a5236}'+
+ '.z1-setsc b{font-size:22px;font-weight:900;color:#5b3a1f;font-variant-numeric:tabular-nums}'+
  '.z1-stage .z1-snd.z1-setb{right:10px}.z1-stage .z1-chest{right:48px}.z1-stage .z1-tl{max-width:calc(100% - 118px)}'+
  '.z1-coin{display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}.z1-coin svg{width:14px;height:14px;display:block}.z1-coin.bump{animation:z1bump .45s}'+
  '.z1-stage .z1-snd.z1-bagt{top:41%;right:max(10px,env(safe-area-inset-right));width:52px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;'+
@@ -5520,7 +5526,7 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
  '.z1-setact{display:flex;flex-direction:column;gap:8px;margin-top:12px}'+
  '.z1-setact .z1-invb{display:flex!important;align-items:center;justify-content:center;gap:7px;width:100%;margin:0!important;box-sizing:border-box;padding:8px 14px;font-size:14px}'+
  '.z1-setact .z1-invb svg{width:17px;height:17px;flex:none}.z1-setact .z1-home{background:#f3e3c6}'+
- '@media (orientation:landscape) and (max-height:480px){.z1-stage .z1-snd.z1-bagt{top:37%;width:46px;height:46px}.z1-stage .z1-snd.z1-bagt svg{width:19px;height:19px}.z1-setc .tt-tg{padding:5px 2px}.z1-setact{margin-top:8px}}'+
+ '@media (orientation:landscape) and (max-height:480px){.z1-setsc{padding:6px 10px;margin:0 0 4px}.z1-setsc small{display:none}.z1-setsc b{font-size:19px}.z1-stage .z1-snd.z1-bagt{top:37%;width:46px;height:46px}.z1-stage .z1-snd.z1-bagt svg{width:19px;height:19px}.z1-setc .tt-tg{padding:5px 2px}.z1-setact{margin-top:8px}}'+
  '</style>');
 
 /* ================= VERSI WEB omaopa.fun/prototipe (7 Des, owner) =================
