@@ -5636,6 +5636,104 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 {let j=null;try{j=sessionStorage.getItem('wbLoad');sessionStorage.removeItem('wbLoad');}catch(_){}
   if(j){const d=wbLoad();if(d)setTimeout(()=>{ttClose(1);wbGo(d);},80);}}
 
+/* ================= ONLINE: penanda pemain + pantauan Master (7 Des, owner) =================
+   - Setiap pemain web mengirim "detak" ke Firestore koleksi presence (dok g_xxx, game:true) tiap 40 dtk selama tab terlihat:
+     bagian cerita yang sedang dimainkan (wbCur / 'judul'), HP atau laptop. Dok dihapus saat halaman ditutup; sisa dok
+     terhapus otomatis oleh TTL presence.lastSeen yang sudah ada. App Firebase terpisah ('z1on') tanpa login → ringan.
+   - Mode Master: pil hijau "N main" (halaman utama & HUD) + panel rincian per bagian, diperbarui tiap 15 dtk.
+     Membaca daftar presence butuh akun admin: memakai sesi login admin.html di browser yang sama (app Firebase bawaan).
+     Perangkat Master sendiri tidak ikut dihitung. */
+const ON={V:'12.14.0',cfg:{apiKey:'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg',authDomain:'oma-opa-game.firebaseapp.com',projectId:'oma-opa-game',
+  storageBucket:'oma-opa-game.firebasestorage.app',messagingSenderId:'737187594894',appId:'1:737187594894:web:07e8fdd4dbb2e5fa903fdf'},
+  WIN:120000,BEAT:40000,POLL:15000,id:null,pw:null,mr:null,user:undefined,data:null,err:'',busy:0,pollT:null};
+const onUrl=f=>'https://www.gstatic.com/firebasejs/'+ON.V+'/'+f;
+function onDev(){try{return matchMedia('(pointer:coarse)').matches?'hp':'laptop';}catch(_){return 'laptop';}}
+/* ---------- detak pemain ---------- */
+function onW(){if(!ON.pw)ON.pw=Promise.all([import(onUrl('firebase-app.js')),import(onUrl('firebase-firestore-lite.js'))]).then(([A,F])=>{
+  const app=A.getApps().find(a=>a.name==='z1on')||A.initializeApp(ON.cfg,'z1on');return {F,db:F.getFirestore(app)};});return ON.pw;}
+function onId(){if(ON.id)return ON.id;try{ON.id=sessionStorage.getItem('z1pres');}catch(_){}
+  if(!ON.id){ON.id='g_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{sessionStorage.setItem('z1pres',ON.id);}catch(_){}}return ON.id;}
+function onBab(){if(TT.on)return 'judul';try{return wbCur();}catch(_){return 'awal';}}
+let onLastBeat=0;
+function onBeat(force){if(document.hidden)return;const n=Date.now();if(!force&&n-onLastBeat<ON.BEAT-1500)return;onLastBeat=n;
+  onW().then(({F,db})=>F.setDoc(F.doc(db,'presence',onId()),{lastSeen:F.serverTimestamp(),member:false,uid:'',game:true,bab:onBab(),dev:onDev(),ms:wbMaster()},{merge:true})).catch(()=>{});}
+function onBye(){if(!ON.pw)return;onW().then(({F,db})=>F.deleteDoc(F.doc(db,'presence',onId()))).catch(()=>{});}
+setTimeout(()=>onBeat(1),2500);setInterval(()=>onBeat(0),5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)onBeat(1);});
+addEventListener('pagehide',onBye);
+/* bagian berganti -> kabari lebih cepat (maks 1x per 8 dtk) */
+{let lb='';setInterval(()=>{const b=onBab();if(b!==lb){lb=b;if(Date.now()-onLastBeat>8000)onBeat(1);}},3000);}
+/* ---------- pantauan Master ---------- */
+function onR(){if(!ON.mr)ON.mr=Promise.all([import(onUrl('firebase-app.js')),import(onUrl('firebase-auth.js')),import(onUrl('firebase-firestore-lite.js'))]).then(([A,U,F])=>{
+  const app=A.getApps().find(a=>a.name==='[DEFAULT]')||A.initializeApp(ON.cfg);const auth=U.getAuth(app);
+  U.onAuthStateChanged(auth,u=>{ON.user=u||null;onPoll(1);});return {F,db:F.getFirestore(app)};});return ON.mr;}
+function onPoll(force){if(!wbMaster()||document.hidden){onUI();return;}if(ON.busy&&!force)return;
+  onR().then(({F,db})=>{if(ON.user===undefined){onUI();return;}if(!ON.user){ON.err='login';ON.data=null;onUI();return;}ON.busy=1;
+    return F.getDocs(F.query(F.collection(db,'presence'),F.where('lastSeen','>=',new Date(Date.now()-ON.WIN)))).then(s=>{
+      const by={},dev={hp:0,laptop:0};let n=0;
+      s.forEach(d=>{const x=d.data();if(!x.game||x.ms)return;n++;by[x.bab||'awal']=(by[x.bab||'awal']||0)+1;dev[x.dev==='hp'?'hp':'laptop']++;});
+      ON.data={n,by,dev,t:new Date()};ON.err='';}).catch(e=>{ON.err=(e&&e.code)==='permission-denied'?'akses':'gagal';}).finally(()=>{ON.busy=0;onUI();});
+  }).catch(()=>{ON.err='gagal';onUI();});}
+function onTick(){if(ON.pollT)clearInterval(ON.pollT);ON.pollT=null;if(wbMaster()){onPoll(1);ON.pollT=setInterval(()=>onPoll(0),ON.POLL);}onUI();}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wbMaster())onPoll(1);});
+/* pil: di halaman utama (kiri atas) & di HUD (sebelah nama tempat) */
+const ONPILL='<span class="gm-dot" aria-hidden="true"></span><b>…</b><small>main</small>';
+const onTP=document.createElement('button');onTP.type='button';onTP.className='gm-onl gm-onl-t';onTP.innerHTML=ONPILL;ttEl.appendChild(onTP);
+const onHP=document.createElement('button');onHP.type='button';onHP.className='gm-onl gm-onl-h';onHP.innerHTML=ONPILL;document.querySelector('.z1-tl').appendChild(onHP);
+[onTP,onHP].forEach(b=>{b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',e=>{e.stopPropagation();onOpen();});});
+/* panel rincian */
+const onEl=document.createElement('div');onEl.className='gm-onp';onEl.hidden=true;onEl.setAttribute('role','dialog');onEl.setAttribute('aria-modal','true');onEl.setAttribute('aria-label','Pemain online');
+onEl.innerHTML='<div class="gm-onc"><div class="gm-onh"><b><span class="gm-dot"></span>Pemain online</b><button type="button" class="gm-onx" aria-label="Tutup">&#215;</button></div><div class="gm-onb"></div></div>';
+document.querySelector('.z1').appendChild(onEl);
+const onB=onEl.querySelector('.gm-onb');
+function onOpen(){if(!TT.on){closeInv();invOpen=true;}onEl.hidden=false;onPoll(1);onUI();}
+function onClose(){if(onEl.hidden)return;onEl.hidden=true;if(!TT.on){invOpen=false;try{stage.focus();}catch(_){}}}
+onEl.querySelector('.gm-onx').addEventListener('click',e=>{e.stopPropagation();onClose();});
+onEl.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target===onEl){e.preventDefault();onClose();}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!onEl.hidden){e.stopPropagation();onClose();}},true);
+{const _ci=closeInv;closeInv=function(){if(!onEl.hidden)onEl.hidden=true;_ci();};}
+const ONORD=['judul'].concat(GMBAB.map(b=>b.id));
+function onName(id){return id==='judul'?'Di halaman utama':(wbBabN(id)||id);}
+function onUI(){const m=wbMaster(),d=ON.data;
+  [onTP,onHP].forEach(b=>{b.hidden=!m;b.classList.toggle('off',!d);b.querySelector('b').textContent=d?d.n:(ON.err?'–':'…');
+    b.setAttribute('aria-label',d?d.n+' pemain sedang main':'Pemain online');b.title='Pemain online';});
+  if(!m&&!onEl.hidden)onClose();
+  if(onEl.hidden)return;
+  let h='';
+  if(ON.err==='login')h='<p class="gm-onm">Untuk melihat jumlah pemain, <b>login dulu di halaman Admin</b> dengan akun admin di browser ini, lalu kembali ke sini.</p><a class="gm-ona" href="../admin.html" target="_blank" rel="noopener">Buka halaman Admin</a>';
+  else if(ON.err==='akses')h='<p class="gm-onm">Akun yang sedang login di browser ini <b>bukan akun admin</b>, jadi daftar pemain tidak bisa dibaca.</p><a class="gm-ona" href="../admin.html" target="_blank" rel="noopener">Buka halaman Admin</a>';
+  else if(!d)h='<p class="gm-onm">'+(ON.err?'Gagal mengambil data. Cek koneksi internet, nanti dicoba lagi otomatis.':'Mengambil data…')+'</p>';
+  else{h='<div class="gm-onbig"><b>'+d.n+'</b><span>pemain sedang main<small>tidak termasuk perangkat Master ini</small></span></div>';
+    const ks=Object.keys(d.by).sort((a,b)=>ONORD.indexOf(a)-ONORD.indexOf(b));
+    if(ks.length){h+='<div class="gm-onl2">Per bagian</div><ul class="gm-onr">'+ks.map(k=>'<li><span>'+onName(k)+'</span><b>'+d.by[k]+'</b></li>').join('')+'</ul>';}
+    h+='<div class="gm-ondv"><span>HP <b>'+d.dev.hp+'</b></span><span>Laptop <b>'+d.dev.laptop+'</b></span></div>';
+    h+='<p class="gm-ont">Diperbarui otomatis tiap 15 detik · terakhir '+d.t.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+'</p>';}
+  onB.innerHTML=h;}
+{const _t=wbTitle;wbTitle=function(){_t();onTick();};}
+onTick();
+document.head.insertAdjacentHTML('beforeend','<style>'+
+ '.gm-onl{display:flex;align-items:center;gap:5px;height:27px;padding:0 10px 0 8px;border-radius:999px;border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:800;line-height:1;'+
+   'background:#1f7a4a;color:#f2fff6;box-shadow:0 2px 6px rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent;flex:none}'+
+ '.gm-onl[hidden]{display:none!important}.gm-onl b{font-variant-numeric:tabular-nums;font-size:13px}.gm-onl small{font-size:11px;font-weight:700;opacity:.9}'+
+ '.gm-onl.off{background:#5d6b62}.gm-onl:focus-visible{outline:2px solid #f7c51e;outline-offset:2px}'+
+ '.gm-dot{width:8px;height:8px;border-radius:50%;background:#5dff9c;box-shadow:0 0 0 0 rgba(93,255,156,.7);animation:gmPulse 1.8s infinite;flex:none;display:inline-block}'+
+ '.gm-onl.off .gm-dot{background:#c9d3cc;animation:none}@keyframes gmPulse{70%{box-shadow:0 0 0 7px rgba(93,255,156,0)}100%{box-shadow:0 0 0 0 rgba(93,255,156,0)}}'+
+ '.gm-onl-t{position:absolute;top:max(10px,env(safe-area-inset-top));left:10px;z-index:6;height:32px;border:2px solid rgba(255,250,242,.85)}'+
+ '.gm-onl-h small{display:none}.gm-onl-h{pointer-events:auto;position:relative;z-index:3;height:27px;padding:0 9px 0 7px;margin-left:2px}'+
+ '.gm-onp{position:absolute;inset:0;z-index:90;display:grid;place-items:center;background:rgba(40,24,12,.42);touch-action:none}.gm-onp[hidden]{display:none}'+
+ '.gm-onc{width:min(90%,330px);max-height:calc(100% - 20px);overflow:auto;box-sizing:border-box;background:#fffaf2;color:#3b2414;border:3px solid #5b3a1f;border-radius:18px;box-shadow:0 5px 0 #5b3a1f,0 14px 30px rgba(0,0,0,.35);padding:12px 14px 12px;font-family:system-ui,sans-serif}'+
+ '.gm-onh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.gm-onh b{display:flex;align-items:center;gap:7px;font-size:16px}'+
+ '.gm-onx{width:30px;height:30px;border-radius:50%;border:2px solid #5b3a1f;background:#fff3c9;color:#3b2414;font-size:18px;font-weight:800;line-height:1;cursor:pointer;padding:0}'+
+ '.gm-onbig{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:linear-gradient(180deg,#e3fbe9,#c8f1d4);border:2px solid #6cc48c}'+
+ '.gm-onbig>b{font-size:34px;font-weight:900;color:#1f7a4a;font-variant-numeric:tabular-nums;line-height:1}.gm-onbig span{font-weight:800;line-height:1.2}.gm-onbig small{display:block;font-weight:500;font-size:11.5px;color:#5f6f63}'+
+ '.gm-onl2{margin:11px 2px 4px;font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#8a5a2e}'+
+ '.gm-onr{list-style:none;margin:0;padding:0}.gm-onr li{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1.5px dashed #e3cfae;font-size:13.5px}.gm-onr li:last-child{border-bottom:0}.gm-onr b{font-variant-numeric:tabular-nums}'+
+ '.gm-ondv{display:flex;gap:8px;margin-top:10px}.gm-ondv span{flex:1;text-align:center;padding:6px;border-radius:10px;background:#f3e3c6;font-size:12.5px;font-weight:700}.gm-ondv b{font-size:14px;margin-left:3px}'+
+ '.gm-ont{margin:9px 0 0;font-size:11px;color:#8a6a4e;text-align:center}.gm-onm{margin:4px 0 10px;font-size:13.5px;line-height:1.45}'+
+ '.gm-ona{display:block;text-align:center;padding:9px 12px;border-radius:12px;background:linear-gradient(#ffe98f,#f7c51e);border:2px solid #5b3a1f;color:#3b2414;font-weight:800;text-decoration:none;font-size:14px}'+
+ '@media (orientation:landscape) and (max-height:480px){.gm-onbig{padding:7px 10px}.gm-onbig>b{font-size:28px}.gm-onr li{padding:4px 2px}}'+
+ '</style>');
+
 requestAnimationFrame(frame);
 })();
 </script>

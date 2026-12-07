@@ -1036,7 +1036,7 @@ function startPresence(){
 }
 async function getOnlineCount(){
   try{ const now=Date.now(); const snap=await getDocs(query(collection(db,'presence'), where('lastSeen','>=',new Date(now-90000)))); let total=0, members=0;   // hemat: hanya dok yang masih aktif, bukan seluruh koleksi (34 rb dok)
-    snap.forEach(d=>{ const x=d.data(); const ls=(x.lastSeen&&x.lastSeen.seconds)?x.lastSeen.seconds*1000:0; if(now-ls<=90000){ total++; if(x.member) members++; } });
+    snap.forEach(d=>{ const x=d.data(); if(x.game) return; /* pemain game prototipe dihitung terpisah (mode Master game) */ const ls=(x.lastSeen&&x.lastSeen.seconds)?x.lastSeen.seconds*1000:0; if(now-ls<=90000){ total++; if(x.member) members++; } });
     return { total:total, members:members };
   }catch(e){ return { total:0, members:0 }; }
 }
