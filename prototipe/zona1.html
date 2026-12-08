@@ -1727,7 +1727,7 @@ const HEARTP=['.XX.XX.','XXXXXXX','XXXXXXX','.XXXXX.','..XXX..','...X...'];
 function heartSvg(full,yl){let r='';HEARTP.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='X')return;const hl=full&&((x===1&&y===1)||(x===2&&y===1&&false));r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+(hl?(yl?'#fffbe0':'#fff3f0'):full?(y>=3?(yl?'#e0a21c':'#d9415a'):(yl?'#ffd23f':'#ff6b81')):(yl?'rgba(255,214,90,.3)':'rgba(255,255,255,.26)'))+'"/>';}));
   return '<svg class="z1-hrt'+(full?'':' e')+'" viewBox="0 0 7 6" width="16" height="14" shape-rendering="crispEdges" aria-hidden="true">'+r+'</svg>';}
 function hearts(n){const M=HMAX();let h='';for(let i=0;i<M;i++)h+=heartSvg(i<n,i>=4);return '<i role="img" aria-label="Hati '+n+' dari '+M+'">'+h+'</i>';}
-function hud(){if(!fight)return;const n=Math.max(0,HMAX()-fight.hits);if(fight.k==='kp'){bossEl.innerHTML='Injak '+fight.dmg+'/'+KMAX+' · Anak '+fight.kids.filter(k=>k.st!=='squish'&&k.st!=='happy').length+'/'+KKID+' · '+hearts(n);return;}if(fight.k==='tk'){bossEl.innerHTML='Api padam '+fight.dmg+'/10 · '+hearts(n);return;}bossEl.innerHTML='Jamur '+PLK.size+'/'+MUSH.length+' · '+hearts(n);}
+function hud(){if(!fight)return;const n=Math.max(0,HMAX()-fight.hits);if(fight.k==='kp'){bossEl.innerHTML='Injak '+fight.dmg+'/'+KMAX+' · Anak '+fight.kids.filter(k=>k.st!=='squish'&&k.st!=='happy').length+'/'+KKID+' · '+hearts(n);return;}if(fight.k==='tk'){bossEl.innerHTML='Api padam '+fight.dmg+'/7 · '+hearts(n);return;}bossEl.innerHTML='Jamur '+PLK.size+'/'+MUSH.length+' · '+hearts(n);}
 function hint(t){if(hintEl.textContent!==t)hintEl.textContent=t;hintEl.style.opacity=t?1:0;}
 function confetti(x,y,n,now){for(let k=0;k<n;k++){const a=Math.random()*6.28,v=50+Math.random()*90;FX.push({k:'c',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-70,t:now+Math.random()*120,c:['#f7c51e','#f58fc2','#4fc4b2','#ffffff','#f05d5e','#b996ec'][k%6]});}}
 function dust(x,n,now){for(let k=0;k<n;k++){const s=k%2?1:-1;FX.push({k:'pf',x:x+s*(30+Math.random()*30),y:BFL-3-Math.random()*4,t:now-k*25,c:'226,206,176'});}}
@@ -1806,7 +1806,7 @@ function nextCard(){if(say&&itemCard.q.length){itemCard.busy=1;clearTimeout(next
   setTimeout(()=>{const b=bagEl.getBoundingClientRect(),g=el.getBoundingClientRect();if(b.width&&getComputedStyle(bagEl).visibility!=='hidden'){const dx=b.left+b.width/2-(g.left+g.width/2),dy=b.top+b.height/2-(g.top+g.height/2);el.classList.add('fly');el.style.transform='translate(calc(-50% + '+dx.toFixed(0)+'px),calc(-50% + '+dy.toFixed(0)+'px)) scale(.12)';tone(880,1760,.12,.035,'sine');}else el.classList.remove('on');},2900);
   setTimeout(()=>{el.classList.remove('on','fly');el.style.transform='';bagEl.classList.add('new');bagEl.classList.remove('bump');void bagEl.offsetWidth;bagEl.classList.add('bump');ding(2217,.05,0,.18);setTimeout(nextCard,260);},3420);}
 function startTk(){const now=performance.now();fireOut=1;PADAM=null;if(equip!=='water'){equip='water';itemUI();}
-  fight={k:'tk',cn:0,chain:2,wv:0,nextW:0,ups:[],chim:-1e9,ph:'wake',t:now,wd:2100,face:'angry',hits:0,dmg:tkDmg,end:null,endT:0,winT:0,t0:now,lastHit:-1e9,n:0,last:'',mouth:0,mT:0,embers:[],coals:[],balls:[],rage:tkDmg>=5,combo:0,ouch:0,spat:0,ate:0,rh:0,waves:[],glow:[],stT:0};
+  tkDmg=0;fight={k:'tk',cn:0,chain:2,wv:0,nextW:0,ups:[],chim:-1e9,ph:'wake',t:now,wd:2100,face:'angry',hits:0,dmg:tkDmg,end:null,endT:0,winT:0,t0:now,lastHit:-1e9,n:0,last:'',mouth:0,mT:0,embers:[],coals:[],balls:[],rage:0,combo:0,ouch:0,spat:0,ate:0,rh:0,waves:[],glow:[],stT:0};
   resetFeet();if(opa.x>2064){TKHOP={x0:opa.x,t:now};opa.vy=-150;opa.air=true;opa.plat=null;for(let k=0;k<5;k++)FX.push({k:'pf',x:opa.x+(Math.random()*14-7),y:opa.fy-6,t:now+k*40,c:'214,190,150',s:.6});}opa.face=1;dirKey=0;stickEnd();aim=null;tkCd=0;stage.classList.add('z1-fight');hud();emote('shock',1200);shakeT=now;talkStop();sfx('growl',{rate:.6});
   toast('<b>Si Tungku mengamuk!</b> Hindari serangannya. Saat <b>pintu mulutnya terbuka</b>, tahan tombol <b>Lempar</b> (laptop: tahan Q), lalu lepas saat garis bidikan menyala kuning.',7000);
   hintSaved=hintEl.innerHTML;hint('Si Tungku bangun! Bersiap…');}
@@ -1853,10 +1853,10 @@ function tkOuch(now,kind){const f=fight;if(!f||f.end||now-f.lastHit<900||tkOuch.
   if(kind==='roll'){opa.vy=-110;opa.air=true;opa.plat=null;}hud();
   if(f.hits>=HMAX()){f.end='lose';f.endT=now+2400;f.embers=[];f.coals=[];emote('lose',2600);sfx('lose',{delay:.35});hint('');toast('<b>Aduh… Opa kepanasan!</b> ',2200);}}
 function tkStrike(now,b){const f=fight;f.dmg++;tkDmg=f.dmg;f.ouch=now+700;shakeT=now;splash(b.x,b.y,now,18);steam(TKM.x,TKM.y-8,now,8);hiss(.7,.07);sfx('bonk',{rate:.7});tone(330,140,.28,.05,'triangle',.06);addScore(10,TKM.x,TKM.y-34,'#9fe0f5');hud();
-  if(f.dmg>=10){f.end='win';f.winT=now;f.endT=now+2300;aim=null;hint('');hiss(1.6,.09,.1);sfx('chime',{delay:.25});return;}
-  if(f.dmg===5&&!f.rage){f.rage=1;f.ph='wake';f.t=now;f.wd=1700;f.mT=0;sfx('growl',{rate:.55,delay:.3});toast('<b>Si Tungku makin marah!</b> Serangannya jadi lebih cepat dan bisa beruntun. Tetap tenang, Opa!',4200);hint('Si Tungku makin marah!');return;}
+  if(f.dmg>=7){f.end='win';f.winT=now;f.endT=now+2300;aim=null;hint('');hiss(1.6,.09,.1);sfx('chime',{delay:.25});return;}
+  if(f.dmg===4&&!f.rage){f.rage=1;f.ph='wake';f.t=now;f.wd=1700;f.mT=0;sfx('growl',{rate:.55,delay:.3});toast('<b>Si Tungku makin marah!</b> Serangannya jadi lebih cepat dan bisa beruntun. Tetap tenang, Opa!',4200);hint('Si Tungku makin marah!');return;}
   if(f.ph==='suck'){tkRest(now);return;}
-  f.rh++;hint(['Kena!','Mantap!','Tepat sasaran!'][f.dmg%3]+' Api padam '+f.dmg+'/10');}
+  f.rh++;hint(['Kena!','Mantap!','Tepat sasaran!'][f.dmg%3]+' Api padam '+f.dmg+'/7');}
 function tkFizz(now,b,door){splash(b.x,b.y,now,8);steam(b.x,b.y,now,3,.9);hiss(.25,.035);if(door&&fight&&!fight.end)hint('Tss… pintunya tertutup! Tunggu sampai terbuka');}
 function hand(){return[opa.x+8,opa.fy-28];}
 function aimStart(src){if(!tkOn()||fight.end||aim)return;const now=performance.now();if(now<tkCd){tone(300,240,.05,.03,'square');return;}aim={t0:now,src,pid:src==='key'?null:curPid};opa.face=1;tone(420,520,.06,.025,'sine');}
@@ -2765,7 +2765,7 @@ const KOS={
       ['o','Brrr… uhuk! Tadi panas, sekarang dingin. Kumis Opa hampir jadi roti bakar…','wake'],
       ['n','Hati-hati, Opa! Hindari bara yang menggelinding. Tunggu pintu mulut Si Tungku terbuka, baru lempar bola airnya.'],
       ['o','Terima kasih, Mas Gandum. Sekali lagi!','happy']],
-    end:()=>'<b>Tenaga Opa pulih.</b> Api yang sudah padam tetap padam (<b>'+tkDmg+'/10</b>). Hadapi lagi <b>Si Tungku</b> kalau sudah siap.'},
+    end:()=>'<b>Tenaga Opa pulih.</b> Api Si Tungku menyala lagi seperti semula. Padamkan dari awal dengan <b>7 lemparan tepat</b>. Hadapi lagi <b>Si Tungku</b> kalau sudah siap.'},
   kp:{npc:'rumi',wake:1,at:()=>{opa.x=706;opa.face=1;},
     lines:[['n','Opa! Bangun, Opa! Opa kena spora Si Kapang, ya?',null,()=>{OKO.sh=performance.now()+1100;}],
       ['o','Uhuk… uhuk… Kepala Opa pusing sekali…','wake',()=>{KO.cough=performance.now()+3400;}],
