@@ -1348,3 +1348,6 @@ input,select,textarea{transition:border-color .2s,box-shadow .2s}
 .ft-evchip{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:2px;padding:0 6px;border-radius:999px;background:#e3edfa;color:#1d3a63;font-size:10px;font-weight:700;line-height:18px;white-space:nowrap}
 .ft-evchip:hover{background:#cfdef3}
 .ft-evchip:focus-visible{outline:2px solid #2c55a0}
+/* Draft langsung antar akun (owner 2026-12-08) */
+.ft-live-note{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#eef6f2;border:1px solid #cfe5d9;color:#235c43;font-size:12.5px;line-height:1.45}
+.ft-live-note i{flex:none;width:8px;height:8px;border-radius:50%;background:#23835a;box-shadow:0 0 0 3px rgba(35,131,90,.18)}

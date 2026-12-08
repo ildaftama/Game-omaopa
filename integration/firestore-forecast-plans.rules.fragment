@@ -448,3 +448,13 @@ match /forecastMasterNotes/{id} {
 //   allow read: if forecastManager();
 //   allow write: if false;
 // }
+// Draft langsung antar akun (owner 2026-12-08): isian tabel "Buat forecast" sebelum Simpan, satu dokumen
+// per tanggal kirim. Dibaca semua pelihat forecast, ditulis penyusun rencana. Bukan rencana resmi.
+match /forecastDraftLive/{date} {
+  allow read: if forecastViewer();
+  allow create, update: if forecastPlanner() && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    && request.resource.data.keys().hasOnly(['date','o','t','cid','by','byName','at','expireAt'])
+    && request.resource.data.date == date && request.resource.data.by == request.auth.uid
+    && request.resource.data.o is map && request.resource.data.t is map;
+  allow delete: if forecastMasterUser();
+}

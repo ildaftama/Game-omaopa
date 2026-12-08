@@ -33,8 +33,14 @@ window.ForecastPlanCloud={state:'loading',message:'Menyambungkan akun staf…',r
    const q=dbSDK.query(dbSDK.collection(db,'forecastPlans'),dbSDK.where('date','>=',range[0]),dbSDK.where('date','<=',range[1]),dbSDK.orderBy('date'));
    stop=dbSDK.onSnapshot(q,s=>{cloud.allRecords=s.docs.map(d=>({...d.data(),key:d.id})).filter(r=>r.schemaVersion===1&&window.ForecastPlanner.validPlan(r.plan)&&window.ForecastPlanner.validPlan(r.baseline));refilter();cloud.message='Penyimpanan tim tersambung.';cloud.readError=false;emit();},()=>{cloud.readError=true;cloud.message='Izin membaca rencana tim belum tersedia. Draft tetap aman di perangkat ini.';emit();});
   }
+  // Draft langsung antar akun (owner 2026-12-08): forecastDraftLive/<tanggal>, satu dokumen per tanggal kirim.
+  let liveStop=null,liveKey=null,liveCb=null;
+  cloud.liveWatch=(date,cb)=>{liveCb=cb;if(!['ready','readonly'].includes(cloud.state)||!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;if(liveKey===date&&liveStop)return true;
+   liveStop?.();liveKey=date;liveStop=dbSDK.onSnapshot(dbSDK.doc(db,'forecastDraftLive',date),s=>{if(s.metadata.hasPendingWrites)return;liveCb?.(date,s.exists()?s.data():null);},()=>{liveStop=null;liveKey=null;});return true;};
+  cloud.livePush=(date,{o,t,cid})=>{if(cloud.state!=='ready'||!auth.currentUser)return Promise.reject(Error('auth'));const who=window.ForecastWhoAmI?.()?.name||staffName||'Akun tim';
+   return dbSDK.setDoc(dbSDK.doc(db,'forecastDraftLive',date),{date,o,t,cid:String(cid).slice(0,20),by:auth.currentUser.uid,byName:String(who).slice(0,60),at:dbSDK.serverTimestamp(),expireAt:dbSDK.Timestamp.fromMillis(Date.now()+30*864e5)},{merge:true});};
   authSDK.onAuthStateChanged(auth,async u=>{
-   const current=++generation;stop?.();stopLog?.();cloud.records=[];cloud.allRecords=[];cloud.log=[];cloud.canManage=false;cloud.uid=null;cloud.state='loading';emit();
+   const current=++generation;stop?.();stopLog?.();liveStop?.();liveStop=null;liveKey=null;cloud.records=[];cloud.allRecords=[];cloud.log=[];cloud.canManage=false;cloud.uid=null;cloud.state='loading';emit();
    if(!u){cloud.state='signed-out';cloud.message='Masuk dengan akun staf untuk melihat dan menyimpan rencana tim.';emit();return;}
    try{const fu=String(u.email||'').endsWith('@'+policy.DOMAIN),s=await dbSDK.getDoc(dbSDK.doc(db,fu?'forecastUsers':'staff',u.uid));if(current!==generation)return;
     const role=fu?policy.fromUser(s.exists()?s.data():null):(s.exists()?s.data():null);

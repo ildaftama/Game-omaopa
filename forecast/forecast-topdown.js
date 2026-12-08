@@ -111,7 +111,70 @@ window.ForecastTopdown=(()=>{
  const dateLabel=d=>new Date(d+'T12:00:00+07:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  const wd=d=>new Date(d+'T12:00:00Z').getUTCDay();
  const median=a=>a.length?model.quantile(a,.5):null;
- function persist(){try{localStorage.setItem(draftKey(),JSON.stringify(draft));}catch{}}
+ function persistLocal(){try{localStorage.setItem(draftKey(),JSON.stringify(draft));}catch{}}
+ function persist(){persistLocal();liveCheck();}
+ // ---- Draft langsung antar akun (owner 2026-12-08) ----
+ // Dulu isian tabel sebelum Simpan hanya ada di browser pengisi, jadi Master / Factory Manager / SPV melihat 0.
+ // Kini tiap outlet (dan bagian atas: target, pesanan pabrik, angkatan) dikirim ke forecastDraftLive/<tanggal>
+ // ±1 dtk setelah diubah; akun lain menerima langsung. Satuan sinkron = satu outlet (string JSON), jadi dua orang
+ // yang mengisi outlet berbeda tidak saling menimpa. Rencana TERSIMPAN yang lebih baru (seen) selalu menang.
+ const CID=Math.random().toString(36).slice(2,10),LTOP=['target','perOutlet','fac','prodOverride','prodExtra','miniStock'];
+ const live={date:null,loaded:false,sync:{},rem:{},dirty:new Set(),timer:0,by:null,byName:'',at:0,cid:'',pend:false};
+ const rowOf=id=>JSON.stringify({c:draft.cells[id],ord:draft.orders[id],ex:draft.extra[id],n:draft.notes[id]??'',seen:draft.seen?.[id]||0,rain:draft.rain?.[id]||null,mm:draft.mm?.[id]||null,wadj:draft.wadj?.[id]||null,auto:draft.auto?.[id]||null});
+ const topOf=k=>JSON.stringify(draft[k]??null);
+ const liveKeys=()=>[...Object.keys(draft.cells||{}).map(id=>'o:'+id),...LTOP.map(k=>'t:'+k)];
+ const liveVal=k=>k.startsWith('o:')?rowOf(k.slice(2)):topOf(k.slice(2));
+ const canPush=()=>cloud().state==='ready'&&typeof cloud().livePush==='function';
+ function liveMark(k){if(draft)live.sync[k]=liveVal(k);}
+ function liveCheck(){
+  if(!draft||!live.loaded||live.date!==draft.date||!canPush())return;
+  for(const k of liveKeys())if(live.sync[k]!==liveVal(k))live.dirty.add(k);
+  if(live.dirty.size){clearTimeout(live.timer);live.timer=setTimeout(livePush,900);}
+ }
+ function livePush(){
+  if(!draft||!live.dirty.size||live.date!==draft.date||!canPush())return;
+  const o={},t={},keys=[...live.dirty];live.dirty.clear();
+  for(const k of keys){const v=liveVal(k);live.sync[k]=v;(k.startsWith('o:')?o:t)[k.slice(2)]=v;}
+  cloud().livePush(draft.date,{o,t,cid:CID}).catch(e=>{for(const k of keys)live.dirty.add(k);if(e?.code==='permission-denied'){live.loaded=false;return;}clearTimeout(live.timer);live.timer=setTimeout(livePush,5000);});
+ }
+ function applyRow(id,s){let r;try{r=JSON.parse(s);}catch{return false;}if(!r||!Array.isArray(r.c)||!draft.cells[id])return false;
+  if((r.seen||0)<(draft.seen?.[id]||0))return false;
+  draft.cells[id]=r.c.map(String);if(Array.isArray(r.ord))draft.orders[id]=r.ord.map(String);if(r.ex&&typeof r.ex==='object')draft.extra[id]=r.ex;draft.notes[id]=String(r.n??'');draft.seen[id]=r.seen||0;
+  for(const [f,v] of [['rain',r.rain],['mm',r.mm],['wadj',r.wadj],['auto',r.auto]]){if(v==null){if(draft[f])delete draft[f][id];}else{draft[f]=draft[f]||{};draft[f][id]=v;}}
+  return true;}
+ function onLive(d,doc){
+  if(!draft||d!==live.date||d!==draft.date||doc===undefined)return;
+  const first=!live.loaded;live.loaded=true;let changed=false;
+  const o=doc?.o||{},t=doc?.t||{};
+  if(doc&&doc.cid!==CID){live.by=doc.by||null;live.byName=String(doc.byName||'');live.at=doc.at?.toMillis?.()||Date.now();live.cid=doc.cid||'';}
+  for(const k of liveKeys()){
+   const isO=k.startsWith('o:'),f=k.slice(2),rv=(isO?o:t)[f];
+   if(rv==null){if(first){if(cloud().isForecaster&&canPush())live.dirty.add(k);else liveMark(k);}continue;}
+   if(live.dirty.has(k)||rv===live.rem[k])continue;
+   live.rem[k]=rv;
+   if(rv===liveVal(k)){live.sync[k]=rv;continue;}
+   if(isO){if(applyRow(f,rv))changed=true;}
+   else{try{const v=JSON.parse(rv);if(!(f==='fac'&&(v?.seen||0)<(draft.fac?.seen||0))){draft[f]=v;changed=true;}}catch{}}
+   liveMark(k);
+  }
+  if(changed){persistLocal();proposal=null;liveRender();}
+  if(live.dirty.size){clearTimeout(live.timer);live.timer=setTimeout(livePush,900);}
+  else if(first&&doc&&doc.cid!==CID)liveRender();
+ }
+ function liveEnsure(){
+  if(!draft)return;const c=cloud();if(typeof c.liveWatch!=='function')return;
+  if(live.date!==draft.date){clearTimeout(live.timer);Object.assign(live,{date:draft.date,loaded:false,sync:{},rem:{},dirty:new Set(),by:null,byName:'',at:0,cid:''});}
+  c.liveWatch(draft.date,onLive);
+ }
+ // Sedang mengetik di tabel -> jangan render ulang (fokus & kursor hilang); tunda sampai keluar dari kotak.
+ const typing=()=>{const a=document.activeElement;return !!(a&&a.closest?.('.ft-wrap,.fpd-wrap,#ft-prod')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));};
+ function liveRender(){if(typing()){live.pend=true;return;}live.pend=false;rerender();}
+ document.addEventListener('focusout',()=>{if(live.pend)setTimeout(()=>{if(live.pend&&!typing()){live.pend=false;rerender();}},400);});
+ function liveNote(){
+  if(!live.byName)return '';const ago=Date.now()-live.at;if(!(ago<6*3600e3))return '';
+  const hm=new Date(live.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'});
+  return `<p class="ft-live-note"><i></i>Tabel ini tersambung langsung — isian terakhir oleh <b>${esc(live.byName)}</b> pukul ${esc(hm)}${ago<120e3?' (sedang mengisi)':''}. Angka ikut berubah otomatis tanpa perlu Simpan.</p>`;
+ }
  function groups(ids){
   const G=window.ForecastShipping?.groups||[],seen=new Set(),out=[];
   for(const g of G){const list=g.outlets.map(([id])=>id).filter(id=>ids.includes(id));list.forEach(id=>seen.add(id));if(list.length)out.push({name:g.name,color:g.color,ids:list});}
@@ -327,8 +390,9 @@ window.ForecastTopdown=(()=>{
   // Rencana tim yang LEBIH BARU dari yang terakhir dilihat draft ini (disimpan dari halaman ini,
   // dari tab detail outlet, atau oleh rekan) selalu menang -- tabel ikut angka tim terbaru.
   let synced=false;for(const id of c.ids){const r=record(id);if(r&&(draft.seen[id]||0)<r.revision){seed(id,r);synced=true;}}
-  if(synced){ensureShape(c);persist();}
-  if(ensureFac())persist();
+  if(synced){ensureShape(c);for(const id of c.ids){const r=record(id);if(r&&draft.seen[id]===r.revision&&live.loaded&&!live.dirty.has('o:'+id))liveMark('o:'+id);}persistLocal();}
+  if(ensureFac()){if(live.loaded&&!live.dirty.has('t:fac'))liveMark('t:fac');persistLocal();}
+  liveEnsure();
   return c;
  }
  // Pembanding: reguler terjual hari yang sama minggu lalu (ESB 12 produk inti dikurangi pesanan
@@ -544,7 +608,7 @@ window.ForecastTopdown=(()=>{
      <div class="ft-kpi-fac" title="${fo?esc(fo.qty.map((q,p)=>q?`${model.names[p]} ${q}`:'').filter(Boolean).join(' · ')||'Tidak ada pesanan pabrik'):'Menunggu sinkron pesanan'}"><span>Pesanan pabrik</span><strong>${foN==null?'—':nf(foN)+' pcs'}</strong><small>${foN==null?'menunggu sinkron':`omzet ${rp(foV||0)} · tidak masuk total`}</small>${fo&&foN?`<small class="ft-fac-items">${fo.qty.map((q,p)=>q?`${esc(SHORT[p].join(' '))} <b>${q}</b>`:'').filter(Boolean).join(' · ')}</small>`:''}</div>
     </div>
    </div>
-   ${locked()?'<p class="fp-lock-note">🔒 Rencana tanggal ini terkunci karena hari H sudah dimulai (00.00 WIB). Hanya Master, Factory Manager, dan SPV Logistik yang bisa mengubah, menyimpan, atau menghapusnya, dan setiap perubahan dicatat di log.</p>':date<=today()?'<p class="fs-ship-note">Hari H sudah dimulai. Akun Anda masih bisa mengubah, tetapi setiap perubahan dicatat di log dan rencana yang disimpan sekarang tidak dihitung di akurasi.</p>':''}
+   ${liveNote()}${locked()?'<p class="fp-lock-note">🔒 Rencana tanggal ini terkunci karena hari H sudah dimulai (00.00 WIB). Hanya Master, Factory Manager, dan SPV Logistik yang bisa mengubah, menyimpan, atau menghapusnya, dan setiap perubahan dicatat di log.</p>':date<=today()?'<p class="fs-ship-note">Hari H sudah dimulai. Akun Anda masih bisa mengubah, tetapi setiap perubahan dicatat di log dan rencana yang disimpan sekarang tidak dihitung di akurasi.</p>':''}
    <div class="ft-bar">
     <div class="ft-area-tabs" role="tablist" aria-label="Pilih area">${[{name:AREA_ALL},...c.groups].map(g=>`<button type="button" role="tab" data-ft-area="${esc(g.name)}" aria-selected="${(draft.area||AREA_ALL)===g.name}">${g.name===AREA_ALL?'Semua area':esc(g.name)}</button>`).join('')}</div>
     <div class="ft-view" role="tablist" aria-label="Tabel yang ditampilkan">${[['reg','1 · Stok outlet',''],['ord','2 · Pesanan',t.orders?` <i>${nf(t.orders)}</i>`:''],['kir','3 · Total kirim','']].map(([k,l,n])=>`<button type="button" role="tab" data-ft-view="${k}" aria-selected="${(draft.view||'reg')===k}">${l}${n}</button>`).join('')}</div>
