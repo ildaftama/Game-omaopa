@@ -236,7 +236,9 @@ window.ForecastLogAPI={
 const MN='forecastMasterNotes',mnClean=d=>({kind:String(d.kind||'manual').slice(0,10),cat:String(d.cat||'').slice(0,20),date:String(d.date||'').slice(0,10),title:String(d.title||'').slice(0,140),text:String(d.text||'').slice(0,2000),sev:['info','warn','bad'].includes(d.sev)?d.sev:'info',...(d.data&&typeof d.data==='object'?{data:d.data}:{})});
 window.ForecastMasterNotesAPI={
  isMaster:()=>window.ForecastRolePolicy.accountAdmin(window.ForecastAuth?.role),
- listen(cb){if(!this.isMaster())return ()=>{};return onSnapshot(query(collection(db,MN),orderBy('at','desc'),limit(400)),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}))),e=>cb(null,e));},
+ // Owner 2026-12-08: Factory Manager, SPV Logistik & Tamu umum (Anisa) ikut melihat, tanpa bisa mengubah/menghapus.
+ canView:()=>!!window.ForecastRolePolicy.auditView(window.ForecastAuth?.role),
+ listen(cb){if(!this.canView())return ()=>{};return onSnapshot(query(collection(db,MN),orderBy('at','desc'),limit(400)),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}))),e=>cb(null,e));},
  add(n){if(!auth.currentUser)return Promise.reject(Error('auth'));const ref=doc(collection(db,MN));return setDoc(ref,{...mnClean({...n,kind:'manual'}),done:false,pin:false,by:auth.currentUser.uid,byName:myName(),at:serverTimestamp(),expireAt:Timestamp.fromMillis(Date.now()+365*DAY)});},
  putAuto(id,n){if(!auth.currentUser||!/^a_[\w-]{1,120}$/.test(id))return Promise.reject(Error('id'));return setDoc(doc(db,MN,id),{...mnClean({...n,kind:'auto'}),done:false,pin:false,by:auth.currentUser.uid,byName:'Sistem',at:serverTimestamp(),expireAt:Timestamp.fromMillis(Date.now()+180*DAY)});},
  patch(id,p){const ok={};for(const k of ['done','pin'])if(typeof p[k]==='boolean')ok[k]=p[k];if('text' in p)ok.text=String(p.text).slice(0,2000);return updateDoc(doc(db,MN,id),ok);},

@@ -423,7 +423,9 @@ match /forecastChangeLog/{id} {
 // sendiri (id k_<tanggal>_<uid>, kind 'save'; potret saran tambah produksi s_<tanggal>_<uid>, kind 'saranprod')
 // tanpa bisa membacanya.
 match /forecastMasterNotes/{id} {
-  allow read: if forecastMasterUser();
+  // Owner 2026-12-08: Factory Manager, SPV Logistik & Tamu umum ikut membaca; tulis/hapus tetap Master.
+  allow read: if forecastMasterUser() || forecastUserIn(['factory','spv'])
+    || (forecastUserIn(['guest']) && get(/databases/$(database)/documents/forecastUsers/$(request.auth.uid)).data.get('char','') in ['','guest']);
   allow create, update: if request.resource.data.keys().hasOnly(['kind','cat','date','title','text','sev','data','done','pin','by','byName','at','expireAt'])
     && request.resource.data.title is string && request.resource.data.title.size() <= 140
     && request.resource.data.text is string && request.resource.data.text.size() <= 2000

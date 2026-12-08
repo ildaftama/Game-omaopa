@@ -144,7 +144,7 @@ window.addEventListener('pcs-selection-changed',()=>{if(['pcs','orders'].include
 {const ap=document.getElementById('app-switch');if(ap)ap.hidden=!window.ForecastRolePolicy?.csUser?.(window.ForecastAuth?.role);}
 if(!window.ForecastRolePolicy?.auditView?.(window.ForecastAuth?.role)){const pf=document.querySelector('[data-focus="perf"]');if(pf)pf.hidden=true;}
 // Catatan (owner 2026-12-07): tab khusus Master.
-{const nt=document.querySelector('[data-focus="notes"]');if(nt)nt.hidden=!window.ForecastRolePolicy?.accountAdmin?.(window.ForecastAuth?.role);window.ForecastMasterNotes?.badge?.();}
+{const nt=document.querySelector('[data-focus="notes"]');if(nt)nt.hidden=!window.ForecastRolePolicy?.auditView?.(window.ForecastAuth?.role);window.ForecastMasterNotes?.badge?.();}
 window.addEventListener('forecast-perf-render',()=>{if(focus==='perf')schedule();});
 window.addEventListener('pcs-data-loaded',()=>{if(['pcs','orders','forecast','dashboard','wastelost','perf'].includes(focus))schedule();});
 window.addEventListener('forecast-operations-changed',()=>{if(['forecast','access','dashboard'].includes(focus))schedule();});
