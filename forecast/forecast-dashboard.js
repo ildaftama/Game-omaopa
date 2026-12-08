@@ -761,6 +761,8 @@ window.ForecastDashboard=(()=>{
      const base=f*calibUsed(d)*adj(d)*perf(d),c=capW(d);if(!(base>0)||!(c>0))continue;su+=a/base-1;sc+=c;n++;}
     const obs=sc>0?Math.max(0,Math.min(1,su/sc)):1,s=(n*obs+4)/(n+4);CAP_SCALE.set(k,s);return s;};
    capScaleFn=scaleAt;}
+  // Alat uji mundur (owner 2026-12-08, koreksi akhir pekan): tidak dipakai tampilan.
+  if(outletId==='__all__')window.__fdBT=ds=>ds.map(d=>{const f=frozenAt(d).pure;return {d,a:pureVal.get(d)??null,f,c:calib(d),cu:calibUsed(d),adj:adj(d),perf:perf(d),cap:lostCap(d)};});
   const forecastPureAt=date=>{const v=isPast(date)?frozenAt(date).pure:pureEngine.forecastAt(date);return v==null?null:v*calibUsed(date)*adj(date)*perf(date)*lostCap(date);};
   function forecastPesananAt(date){
    // Tanggal lewat yang sudah tercakup sheet PESANAN: outlet tanpa baris pesanan = 0, bukan
