@@ -170,6 +170,9 @@ window.ForecastTopdown=(()=>{
  const typing=()=>{const a=document.activeElement;return !!(a&&a.closest?.('.ft-wrap,.fpd-wrap,#ft-prod')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));};
  function liveRender(){if(typing()){live.pend=true;return;}live.pend=false;rerender();}
  document.addEventListener('focusout',()=>{if(live.pend)setTimeout(()=>{if(live.pend&&!typing()){live.pend=false;rerender();}},400);});
+ // Hemat read: sambungan langsung ditutup bila halaman Buat forecast / Rencana produksi tidak sedang terbuka
+ // (dicek tiap 30 dtk); dibuka lagi otomatis (1 read) saat halaman itu dibuka kembali.
+ setInterval(()=>{if(!live.loaded||document.querySelector('.ft-wrap'))return;if(live.dirty.size)livePush();cloud().liveUnwatch?.();live.loaded=false;},30e3);
  function liveNote(){
   if(!live.byName)return '';const ago=Date.now()-live.at;if(!(ago<6*3600e3))return '';
   const hm=new Date(live.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'});

@@ -37,6 +37,7 @@ window.ForecastPlanCloud={state:'loading',message:'Menyambungkan akun staf…',r
   let liveStop=null,liveKey=null,liveCb=null;
   cloud.liveWatch=(date,cb)=>{liveCb=cb;if(!['ready','readonly'].includes(cloud.state)||!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;if(liveKey===date&&liveStop)return true;
    liveStop?.();liveKey=date;liveStop=dbSDK.onSnapshot(dbSDK.doc(db,'forecastDraftLive',date),s=>{if(s.metadata.hasPendingWrites)return;liveCb?.(date,s.exists()?s.data():null);},()=>{liveStop=null;liveKey=null;});return true;};
+  cloud.liveUnwatch=()=>{liveStop?.();liveStop=null;liveKey=null;};
   cloud.livePush=(date,{o,t,cid})=>{if(cloud.state!=='ready'||!auth.currentUser)return Promise.reject(Error('auth'));const who=window.ForecastWhoAmI?.()?.name||staffName||'Akun tim';
    return dbSDK.setDoc(dbSDK.doc(db,'forecastDraftLive',date),{date,o,t,cid:String(cid).slice(0,20),by:auth.currentUser.uid,byName:String(who).slice(0,60),at:dbSDK.serverTimestamp(),expireAt:dbSDK.Timestamp.fromMillis(Date.now()+30*864e5)},{merge:true});};
   authSDK.onAuthStateChanged(auth,async u=>{
