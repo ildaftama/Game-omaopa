@@ -1162,10 +1162,11 @@ function sfxLoad(){const go=()=>{const S=window.Z1SFX;if(!S||!SND.ac)return;for(
   if(window.Z1SFX){go();return;}if(sfxLoad.t)return;sfxLoad.t=1;const sc=document.createElement('script');sc.src='sfx/sfx.js?v=3';sc.async=true;sc.onload=go;document.head.appendChild(sc);}
 function audioKick(){const A=SND.ac;try{const o=A.createBufferSource();o.buffer=A.createBuffer(1,1,22050);o.connect(A.destination);o.start(0);}catch(_){}}
 function audioInit(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback';}catch(_){}
-  if(SND.ac){if(SND.ac.state!=='running'&&!document.hidden){const r=SND.ac.resume();if(r&&r.catch)r.catch(()=>{});audioKick();}if(SND.ac.state==='running')sfxLoad();return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-  try{SND.ac=new AC();}catch(_){return;}SND.out=SND.ac.createGain();SND.out.gain.value=SND.on?1:0;SND.out.connect(SND.ac.destination);
+  if(SND.ac){if(SND.ac.state!=='running'&&!document.hidden&&!PZ.on){const r=SND.ac.resume();if(r&&r.catch)r.catch(()=>{});audioKick();}if(SND.ac.state==='running')sfxLoad();return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  try{SND.ac=new AC();}catch(_){return;}SND.mst=SND.ac.createGain();SND.mst.connect(SND.ac.destination);SND.out=SND.ac.createGain();SND.out.gain.value=SND.on?1:0;SND.out.connect(SND.mst);
   const o=SND.ac.createBufferSource();o.buffer=SND.ac.createBuffer(1,1,22050);o.connect(SND.out);o.start(0);sfxLoad();}
 ['pointerdown','pointerup','touchend','click','keydown'].forEach(k=>addEventListener(k,audioInit,true));
+const PZ={on:0,t0:0,off:0,q:[]};{const _pn=performance.now.bind(performance);PZ.raw=_pn;performance.now=()=>(PZ.on?PZ.t0:_pn())-PZ.off;const _raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=cb=>_raf(function w(ts){if(PZ.on){_raf(w);return;}cb(ts-PZ.off);});const _st=window.setTimeout.bind(window);PZ.st=_st;window.setTimeout=function(f,d,...a){if(typeof f!=='function')return _st(f,d,...a);return _st(function(){if(PZ.on){PZ.q.push(()=>f.apply(this,a));return;}f.apply(this,a);},d);};}addEventListener('keydown',e=>{if(!PZ.on)return;if(!e.repeat&&(e.key==='p'||e.key==='P'||e.key==='Escape'||e.key==='Enter'||e.key===' '))pzResume();e.preventDefault();e.stopImmediatePropagation();},true);
 const TT={on:!/x=/.test(location.hash),started:0,pan:null};
 addEventListener('keydown',e=>{if(!TT.on)return;e.stopImmediatePropagation();ttKey(e);},true);
 function sfx(k,o){o=o||{};const A=SND.ac,B=SND.buf[k];if(!A||!SND.on||!B||A.state!=='running')return;const t0=A.currentTime+(o.delay||0);
@@ -1202,7 +1203,7 @@ function musPack(file,gv){if(MUS.pk[file])return;MUS.pk[file]=1;const A=SND.ac;
   const go=()=>{const M=window[gv];if(!M)return;for(const k in M){const bin=atob(M[k]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
     try{const pr=A.decodeAudioData(u.buffer,b=>{const d=b.getChannelData(0),R=b.sampleRate;let s=0,e=d.length-1;while(s<R*.08&&Math.abs(d[s])<1e-4)s++;while(e>d.length-R*.08&&Math.abs(d[e])<1e-4)e--;const st=s/R;MUS.buf[k]={b,s:st,e:k==='boss'?Math.min(b.duration,st+30):(e+1)/R};},()=>{});if(pr&&pr.catch)pr.catch(()=>{});}catch(_){}}};
   if(window[gv]){go();return;}const sc=document.createElement('script');sc.src=file;sc.async=true;sc.onload=go;sc.onerror=()=>{MUS.pk[file]=0;};document.head.appendChild(sc);}
-function musLoad(){if(!MUS.g){const A=SND.ac;MUS.g=A.createGain();MUS.g.gain.value=MUS.on?(MUS.pl?3.4:2.4):0;MUS.lp=A.createBiquadFilter();MUS.lp.type='lowpass';MUS.lp.frequency.value=18000;MUS.lp.Q.value=.5;MUS.g.connect(MUS.lp);{const C=A.createDynamicsCompressor();C.threshold.value=-8;C.knee.value=6;C.ratio.value=8;C.attack.value=.005;C.release.value=.25;MUS.lp.connect(C);C.connect(SND.out);}musPack('sfx/music.js','Z1MUS');}
+function musLoad(){if(!MUS.g){const A=SND.ac;MUS.g=A.createGain();MUS.g.gain.value=MUS.on?(MUS.pl?3.4:2.4):0;MUS.lp=A.createBiquadFilter();MUS.lp.type='lowpass';MUS.lp.frequency.value=18000;MUS.lp.Q.value=.5;MUS.g.connect(MUS.lp);{const C=A.createDynamicsCompressor();C.threshold.value=-8;C.knee.value=6;C.ratio.value=8;C.attack.value=.005;C.release.value=.25;MUS.lp.connect(C);C.connect(SND.mst);}musPack('sfx/music.js','Z1MUS');}
   if(gateOpen||Z2S[scene])musPack('sfx/music2.js','Z1MUS2');if(Z3S[scene]||CS||(scene==='takhta'||scene==='gdi')){musPack('sfx/music3.js?v=1','Z1MUS3');}if(A4M[scene])musPack('sfx/music4.js?v=1','Z1MUS4');if((scene==='takhta'||scene==='gdi'))musPack('sfx/music5.js?v=1','Z1MUS5');if(Z3S[scene])sfxPack('sfx/kapang.js?v=1','Z1KP');}
 const A4M={jalan:1,akar:1};const Z3S={hutan:1,kapang:1,jalan:1,akar:1};
 function sfxPack(file,gv){sfxPack.pk=sfxPack.pk||{};if(sfxPack.pk[file])return;sfxPack.pk[file]=1;const go=()=>{const S=window[gv];if(!S||!SND.ac)return;for(const k in S){if(SND.buf[k])continue;const bin=atob(S[k]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
@@ -1222,7 +1223,7 @@ function musUI(){musEl.classList.toggle('off',!MUS.on);musEl.setAttribute('aria-
 musEl.addEventListener('pointerdown',e=>{e.stopPropagation();});
 musEl.addEventListener('click',e=>{e.stopPropagation();audioInit();MUS.on=!MUS.on;try{localStorage.setItem('z1mus',MUS.on?'1':'0');}catch(_){}if(MUS.g)MUS.g.gain.setTargetAtTime(MUS.on?(MUS.pl?3.4:2.4):0,SND.ac.currentTime,.08);musUI();});
 musUI();
-document.addEventListener('visibilitychange',()=>{if(!SND.ac)return;if(document.hidden)SND.ac.suspend();else SND.ac.resume();});
+document.addEventListener('visibilitychange',()=>{if(!SND.ac)return;if(document.hidden)SND.ac.suspend();else if(!PZ.on)SND.ac.resume();});
 function idleLock(){try{return !!((typeof CS!=='undefined'&&CS)||(typeof ride!=='undefined'&&ride)||(typeof KO!=='undefined'&&KO)||(typeof PRO!=='undefined'&&PRO)||(typeof PADAM!=='undefined'&&PADAM)||(typeof invOpen!=='undefined'&&invOpen)||(typeof A4!=='undefined'&&(A4.cut||A4.ko))||(typeof pdLock==='function'&&pdLock())||(typeof PD!=='undefined'&&(PD.view||PD.end||PD.hid))||(typeof R2!=='undefined'&&R2.on)||(typeof R3!=='undefined'&&R3.on)||(typeof VSC!=='undefined'&&VSC)||(typeof TT!=='undefined'&&TT.on));}catch(_){return false;}}
 function sfxAmb(now){musTick(now);if(!SND.ac||!SND.on)return;
   if(scene==='bawah'&&!bossDone&&!fight){if(now>SND.snz){SND.snz=now+3200;const d=Math.abs(opa.x-BX);sfx('snore',{vol:Math.max(.25,1-d/320),rate:.92});}}
@@ -5493,7 +5494,7 @@ const hsEl=document.createElement('div');hsEl.className='z1-inv';hsEl.id='z1set'
 hsEl.innerHTML='<div class="z1-invc z1-setc"><div class="z1-invh"><b>Pengaturan</b><button class="z1-invx" id="z1setx" type="button" aria-label="Tutup pengaturan">&#215;</button></div>'+
   '<div class="z1-setsc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6l1.9 4 4.4.5-3.3 3 .9 4.3L8 11.2l-3.9 2.2.9-4.3-3.3-3 4.4-.5z" fill="#ffd34d" stroke="#5b3a1f" stroke-width="1.3" stroke-linejoin="round"/></svg><span>Skor kamu<small>Dari koin, ngobrol dengan warga, dan mengalahkan musuh</small></span><b id="z1setsc">0</b></div>'+
   '<div class="tt-tg"><span>Musik<small>Lagu latar petualangan</small></span><button class="tt-sw" id="z1sMus" type="button" role="switch" aria-checked="true" aria-label="Musik"></button></div>'+
-  '<div class="tt-tg"><span>Suara<small>Efek suara langkah, koin, dan lainnya</small></span><button class="tt-sw" id="z1sSnd" type="button" role="switch" aria-checked="true" aria-label="Suara"></button></div>'+
+  '<div class="tt-tg"><span>Efek suara<small>Langkah, lompat, koin, suara tokoh</small></span><button class="tt-sw" id="z1sSnd" type="button" role="switch" aria-checked="true" aria-label="Efek suara"></button></div>'+
   '<div class="tt-tg" id="z1sFsR"><span>Layar penuh<small>Sembunyikan bilah browser di HP</small></span><button class="tt-sw" id="z1sFs" type="button" role="switch" aria-checked="false" aria-label="Layar penuh"></button></div>'+
   '<div class="z1-setact" id="z1setact"></div></div>';
 stage.appendChild(hsEl);
@@ -5653,6 +5654,55 @@ function permEat(m){closeInv();YEL[m.perm]=1;bagEl.classList.add('new');try{opaE
 /* keterangan menu: teks tebal tetap sebaris (dulu turun ke baris baru) */
 document.head.insertAdjacentHTML('beforeend','<style>.z1-mrow small b{display:inline;font-size:inherit;color:#b8582f}</style>');
 
+/* ================= JEDA (owner 8 Des) =================
+   Tombol jeda di kanan atas (sebelah Pengaturan) + tombol P di keyboard. Saat dijeda: waktu game berhenti total
+   (performance.now, requestAnimationFrame, setTimeout ditahan; lihat bagian awal di patch_jeda.py), suara berhenti
+   (AudioContext di-suspend), kontrol dilepas. Kartu jeda: Lanjut main, sakelar Musik & Efek suara terpisah.
+   Tidak bisa dijeda saat adegan/pingsan (adegan memakai urutan waktu sendiri). Pindah tab/aplikasi = jeda otomatis. */
+function pzCan(){try{return !TT.on&&!CS&&!KO&&!PRO&&!PADAM&&!(A4&&(A4.cut||A4.ko))&&!(R2&&R2.ko)&&!(R3&&R3.ko);}catch(_){return false;}}
+function pzRel(){try{stickEnd();}catch(_){}try{runHold=null;runEl.classList.remove('on');}catch(_){}try{jumpPid=null;jumpKey=0;}catch(_){}try{runKey=false;dirKey=0;}catch(_){}}
+const pzB=document.createElement('button');pzB.type='button';pzB.className='z1-snd z1-pzb';pzB.id='z1pzb';pzB.setAttribute('aria-label','Jeda');pzB.title='Jeda (P)';
+pzB.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.4" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.4" fill="currentColor"/></svg>';
+hsB.before(pzB);
+const pzEl=document.createElement('div');pzEl.className='z1-inv z1-pz';pzEl.id='z1pz';pzEl.hidden=true;pzEl.setAttribute('role','dialog');pzEl.setAttribute('aria-modal','true');pzEl.setAttribute('aria-label','Permainan dijeda');
+pzEl.innerHTML='<div class="z1-invc z1-pzc"><div class="z1-pzh"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#5b3a1f"/><rect x="7.6" y="6.8" width="3" height="10.4" rx="1" fill="#fff6e6"/><rect x="13.4" y="6.8" width="3" height="10.4" rx="1" fill="#fff6e6"/></svg><b>Permainan dijeda</b></div>'+
+  '<button class="z1-pzgo" id="z1pzgo" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.9l10.6-6.8a1 1 0 0 0 0-1.7L9.5 4.3A1 1 0 0 0 8 5.2z" fill="currentColor"/></svg><span>Lanjut main</span></button>'+
+  '<div class="tt-tg"><span>Musik<small>Lagu latar petualangan</small></span><button class="tt-sw" id="z1pMus" type="button" role="switch" aria-checked="true" aria-label="Musik"></button></div>'+
+  '<div class="tt-tg"><span>Efek suara<small>Langkah, lompat, koin, suara tokoh</small></span><button class="tt-sw" id="z1pSnd" type="button" role="switch" aria-checked="true" aria-label="Efek suara"></button></div>'+
+  '<p class="z1-pzk">Tekan <kbd>P</kbd> untuk jeda atau lanjut</p></div>';
+stage.appendChild(pzEl);
+const pzSw=id=>document.getElementById(id);
+function pzSync(){pzSw('z1pMus').setAttribute('aria-checked',MUS.on?'true':'false');pzSw('z1pSnd').setAttribute('aria-checked',SND.on?'true':'false');}
+function pzPause(){if(PZ.on||!pzCan())return;if(invOpen)closeInv();pzRel();PZ.on=1;PZ.t0=PZ.raw();
+  try{if(SND.ac&&SND.ac.state==='running')SND.ac.suspend();}catch(_){}try{talkStop();}catch(_){}
+  pzSync();pzEl.hidden=false;stage.classList.add('z1-paused');PZ.st(()=>{try{pzSw('z1pzgo').focus({preventScroll:true});}catch(_){}},0);}
+function pzResume(){if(!PZ.on)return;PZ.off+=PZ.raw()-PZ.t0;PZ.on=0;pzEl.hidden=true;stage.classList.remove('z1-paused');pzRel();
+  try{if(SND.ac&&!document.hidden){const r=SND.ac.resume();if(r&&r.catch)r.catch(()=>{});}}catch(_){}
+  const q=PZ.q.splice(0);for(const f of q){try{f();}catch(e){console.error(e);}}
+  try{sfx('pop',{rate:1.2,vol:.5});}catch(_){}}
+pzB.addEventListener('pointerdown',e=>e.stopPropagation());pzB.addEventListener('click',e=>{e.stopPropagation();pzPause();});
+pzEl.addEventListener('pointerdown',e=>{e.stopPropagation();});
+pzEl.addEventListener('click',e=>e.stopPropagation());
+pzSw('z1pzgo').addEventListener('click',e=>{e.stopPropagation();pzResume();});
+pzSw('z1pMus').addEventListener('click',e=>{e.stopPropagation();musEl.click();pzSync();});
+pzSw('z1pSnd').addEventListener('click',e=>{e.stopPropagation();sndEl.click();pzSync();});
+addEventListener('keydown',e=>{if(PZ.on||e.repeat)return;if((e.key==='p'||e.key==='P')&&!invOpen&&pzCan()){pzPause();e.preventDefault();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!PZ.on&&pzCan())pzPause();});
+setInterval(()=>{const h=!pzCan();if(pzB.hidden!==h&&!PZ.on)pzB.hidden=h;},300);
+document.head.insertAdjacentHTML('beforeend','<style>'+
+ '.z1-stage .z1-snd.z1-pzb{right:48px}.z1-stage .z1-chest{right:86px}.z1-stage .z1-tl{max-width:calc(100% - 156px)}.z1-snd.z1-pzb[hidden]{display:none}'+
+ '.z1-snd.z1-pzb svg{width:15px;height:15px}'+
+ '.z1-inv.z1-pz{z-index:40;background:rgba(28,16,8,.58);-webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px)}'+
+ '.z1-pzc{width:min(88%,320px);padding:14px 16px 12px}'+
+ '.z1-pzh{display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0 12px}.z1-pzh svg{width:26px;height:26px;flex:none}.z1-pzh b{font-size:18px;font-weight:900;color:#3b2414;letter-spacing:.2px}'+
+ '.z1-pzgo{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin:0 0 8px;border:0;border-radius:999px;background:linear-gradient(180deg,#7b4e2b,#5b3a1f);color:#fff6e6;font:inherit;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #2e1a0c,0 8px 16px rgba(46,26,12,.25);touch-action:manipulation}'+
+ '.z1-pzgo svg{width:20px;height:20px}.z1-pzgo:active{transform:translateY(2px);box-shadow:0 2px 0 #2e1a0c}.z1-pzgo:focus-visible{outline:3px solid #f7c51e;outline-offset:2px}'+
+ '.z1-pzc .tt-tg span{font-weight:800;color:#3b2414;line-height:1.2}.z1-pzc .tt-tg small{display:block;font-weight:400;font-size:11.5px;color:#7a5236}.z1-pzc .tt-tg:last-of-type{border-bottom:0}'+
+ '.z1-pzk{margin:8px 0 0;text-align:center;font-size:11.5px;color:#7a5236}.z1-pzk kbd{display:inline-block;min-width:16px;padding:0 5px;border:1.5px solid #5b3a1f;border-bottom-width:3px;border-radius:5px;background:#fff;font:inherit;font-weight:800;color:#3b2414}'+
+ '@media (hover:none),(pointer:coarse){.z1-pzk{display:none}}'+
+ '@media (orientation:landscape) and (max-height:480px){.z1-pzc{width:min(70%,340px);padding:10px 14px 8px}.z1-pzh{margin:0 0 8px}.z1-pzgo{min-height:44px;font-size:16px;margin-bottom:4px}.z1-pzc .tt-tg{padding:5px 2px}.z1-pzc .tt-tg small{display:none}}'+
+ '</style>');
+
 /* ================= VERSI WEB omaopa.fun/prototipe (7 Des, owner) =================
    Pemain biasa: main normal seperti game sungguhan (tanpa Pilih bagian / Lihat adegan / tombol admin),
    tombol Simpan di HUD (kapan pun) + "Muat simpanan" di halaman utama (lanjut dari awal bagian yang tersimpan).
@@ -5720,7 +5770,7 @@ function wbTitle(){const m=wbMaster();document.documentElement.classList.toggle(
 wbTitle();
 document.head.insertAdjacentHTML('beforeend','<style>'+
  'html:not(.gm-master) #gmBab,html:not(.gm-master) #gmVw{display:none!important}html.gm-master .z1-promob{display:block!important}'+
- '.z1-stage .z1-snd.z1-savb{right:48px}.z1-stage .z1-chest{right:86px}.z1-stage .z1-tl{max-width:calc(100% - 156px)}'+
+ '.z1-stage .z1-snd.z1-savb{right:86px}.z1-stage .z1-chest{right:124px}.z1-stage .z1-tl{max-width:calc(100% - 194px)}'+
  '.z1-savb.ok{animation:z1bump .45s}.z1-stage.pl .z1-savb,.z1-stage.r2 .z1-savb{visibility:hidden!important}'+
  '.tt-btn.wb-cont{grid-column:1/-1;background:#fff3c9}.tt-btn.wb-cont small{font-size:.72em;font-weight:700;color:#8a5a2e;margin-left:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
  '.tt-btn.wb-cont small::before{content:"· "}.tt-btn.wb-cont[hidden]{display:none!important}'+
