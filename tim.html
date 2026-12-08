@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=75"></script>
+<script type="module" src="core-hrd.js?v=76"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-versi.js?v=2" defer></script>
@@ -283,7 +283,7 @@
     document.getElementById('bgUlang').onclick=function(){ try{ sessionStorage.removeItem('versiTujuan'); }catch(e){} location.replace(location.pathname+'?r='+Date.now()+location.hash); };
     document.getElementById('bgKeluar').onclick=async function(){ try{ await O.signOut(); }catch(e){} location.replace(location.pathname); };
   }
-  setTimeout(function(){ if(bootSelesai) return; var m=document.getElementById('mainArea'); if(m && m.querySelector('form, .hris-tabs, #bgUlang, #outBtn')) return;
+  setTimeout(function(){ if(bootSelesai) return; var m=document.getElementById('mainArea'); var sdhMasuk=!!(window.OmaOpa&&window.OmaOpa.getUser&&window.OmaOpa.getUser()); if(m && m.querySelector(sdhMasuk?'.hris-tabs, #bgUlang, #outBtn':'form, .hris-tabs, #bgUlang, #outBtn')) return;
     bootGagal('Memuat terlalu lama', !window.OmaOpa||!window.OmaOpa.loginKaryawan?'File aplikasi belum termuat (koneksi lemah atau cache browser). Ketuk Muat ulang.':'Data akun belum selesai dimuat. Periksa sinyal, lalu ketuk Muat ulang.'); }, 25000);
   function boot(){ chain=chain.then(bootOnce).catch(function(e){ try{ (window.__timErr=window.__timErr||[]).push(String((e&&e.message)||e)); }catch(x){} bootGagal('Halaman gagal dimuat','Terjadi kesalahan saat membuka halaman. Ketuk Muat ulang; kalau masih gagal, kirim tangkapan layar ini ke HRD.'); }); }
   async function bootOnce(){
@@ -291,18 +291,22 @@
     if(!authWaitOver()){ if(bootKey!=='wait'){ bootKey='wait'; showTop(false); renderAuthWait(); } return; }
     var u=O.getUser();
     if(!u){ if(bootKey==='anon') return; bootKey='anon'; showTop(false); renderAuthGate(); return; }
-    var p=null; try{ p=await O.getKaryawanProfile(); }catch(e){}
+    // owner 8 Des 2026: langkah yang tidak wajib dibatasi waktunya supaya halaman tidak "memuat terus"
+    function batas(pr,ms,dflt){ return Promise.race([Promise.resolve(pr).catch(function(){ return dflt; }), new Promise(function(r){ setTimeout(function(){ r(dflt); }, ms); })]); }
+    var p=null; try{ p=await batas(O.getKaryawanProfile(),15000,null); }catch(e){}
     var st=!p?'none':p.active===false?'off':p.approvalStatus==='pending'?'pending':p.approvalStatus==='ditolak'?'rejected':'ok';
     var key=u.uid+'|'+st; if(key===bootKey) return; bootKey=key; profile=p; cache={ bulan:{}, cuti:null, lembur:null };
     if(st==='none') return renderState('info','user','Bukan akun tim','Akun yang sedang masuk bukan akun tim Oma Opa. Keluar lalu masuk atau daftar dengan nomor HP-mu.');
     if(st==='off') return renderState('bad','x','Akun dinonaktifkan','Akun atas nama '+(p.namaLengkap||'')+' sedang nonaktif. Hubungi HRD bila ini keliru.');
     if(st==='pending') return renderState('warn','clock','Menunggu persetujuan HRD','Halo '+(p.namaLengkap||'')+', pendaftaranmu di '+(p.outlet||'-')+' sedang diperiksa HRD. Cek lagi nanti — biasanya tidak lama.');
     if(st==='rejected') return renderState('bad','x','Pendaftaran ditolak','Pendaftaran atas nama '+(p.namaLengkap||'')+' ditolak HRD. Hubungi HRD untuk informasi lebih lanjut.');
-    try{ hrProfile=await O.getKaryawanHRProfile(); }catch(e){ hrProfile={}; } hrProfile=hrProfile||{};
-    try{ await O.muatAturanDataDiri(); }catch(e){}   // kolom data diri yang diwajibkan HRD
+    try{ hrProfile=await batas(O.getKaryawanHRProfile(),10000,{}); }catch(e){ hrProfile={}; } hrProfile=hrProfile||{};
+    try{ await batas(O.muatAturanDataDiri(),8000,null); }catch(e){}   // kolom data diri yang diwajibkan HRD
     if(window.HrisTema) HrisTema.sinkron(O);   // tema warna & warna slip dari Pengaturan HRD
-    try{ scope=await O.getMyOrgScope(); }catch(e){ scope=null; }
-    if(profile.fotoProfil){ try{ profile._fotoUrl=await O.getKaryawanProfilePhotoUrl(profile.fotoProfil); }catch(e){} }
+    try{ scope=await batas(O.getMyOrgScope(),10000,null); }catch(e){ scope=null; }
+    // foto profil tidak ditunggu: halaman tampil dulu, foto menyusul
+    if(profile.fotoProfil && !profile._fotoUrl){ var pf=profile; Promise.resolve(O.getKaryawanProfilePhotoUrl(pf.fotoProfil)).then(function(u){ if(!u || profile!==pf) return; pf._fotoUrl=u;
+      document.querySelectorAll('#pfAvatar,#heroAvatar,#sideAvatar').forEach(function(a){ a.innerHTML='<img src="'+u+'" alt="">'; }); }).catch(function(){}); }
     showTop(true); renderShell(); bootSelesai=true; refreshInbox(); hitungTimku(); muatInfo(); var ib=document.getElementById('infoBtn'); if(ib) ib.onclick=function(e){ e.stopPropagation(); bukaInfo(); };
     setTimeout(tawarDataDiri, 600);   // data diri belum lengkap → langsung diminta melengkapi
   }

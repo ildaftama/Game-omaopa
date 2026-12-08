@@ -955,7 +955,9 @@ async function uploadKaryawanProfilePhoto(blob){
 
 async function getKaryawanProfilePhotoUrl(path){
   if(!path) return '';
-  try{ const bytes = await getBytes(storageRef(storage, path)); return URL.createObjectURL(new Blob([bytes], {type:'image/jpeg'})); }
+  // owner 8 Des 2026: getBytes macet (unduhan alt=media diblokir CORS bucket, SDK mencoba ulang ±2 menit) -> /tim "memuat terus"
+  // bagi akun yang punya foto profil. URL unduhan cukup untuk <img> dan tidak butuh CORS. Dibatasi 8 detik.
+  try{ return await Promise.race([ getDownloadURL(storageRef(storage, path)), new Promise(r=>setTimeout(()=>r(''),8000)) ]); }
   catch(e){ return ''; }
 }
 
