@@ -1218,7 +1218,7 @@
       if(a.mode==='backup'){ p.backup=a.backupStatus==='disetujui'?'ok':a.backupStatus==='ditolak'?'tolak':(a.type==='masuk'?'menunggu':(p.backup||'')); p.backupAsal=a.outletAsal; p.backupDi=a.outlet; p.backupOleh=a.backupOlehNama||p.backupOleh; }
       if(a.type==='masuk' && a.mode==='backup' && a.backupStatus!=='disetujui'){ p.masukBackup=a; }   // belum terhitung masuk sebelum di-ACC
       else if(a.type==='masuk'){ if(!p.masuk) p.masuk=a; } else if(a.type==='keluar') p.keluar=a;
-      if(a.faceCheckFailed) p.cek=true; if(a.wajah && a.wajah.status==='tidak_cocok') p.wajahTidakCocok=true; if(a.wajah && a.wajah.status==='perlu_cek' && a.wajahCek==='menunggu') p.wajahPerluCek=true; if(a.wajah && a.wajah.status==='belum_terdaftar') p.wajahBelum=true; if(a.mode==='wfa'){ p.wfa=true; if(a.wfaStatus==='menunggu') p.wfaTunggu=true; else if(a.wfaStatus==='ditolak') p.wfaTolak=true; } else if(a.mode==='bebas') p.bebas=true; else if(a.jarak!=null && a.jarak>(a.radiusMaks||RADIUS_ABSEN)) p.jauh=true; });
+      if(a.faceCheckFailed) p.cek=true; if(a.wajah && a.wajah.status==='tidak_cocok') p.wajahTidakCocok=true; if(a.wajah && a.wajah.status==='perlu_cek' && a.wajahCek==='menunggu') p.wajahPerluCek=a.wajah.skor||70; if(a.wajah && a.wajah.status==='belum_terdaftar') p.wajahBelum=true; if(a.mode==='wfa'){ p.wfa=true; if(a.wfaStatus==='menunggu') p.wfaTunggu=true; else if(a.wfaStatus==='ditolak') p.wfaTolak=true; } else if(a.mode==='bebas') p.bebas=true; else if(a.jarak!=null && a.jarak>(a.radiusMaks||RADIUS_ABSEN)) p.jauh=true; });
     jadwal.forEach(function(j){ if(j.karyawanUid) person(j.karyawanUid); });
     var now=new Date(), nowMin=now.getHours()*60+now.getMinutes();
     var list=Object.keys(orang).map(function(u){ var p=orang[u];
@@ -1248,6 +1248,7 @@
       if(p.bebas) tags.push('<span class="pill info">bebas lokasi</span>');
       if(p.cek) tags.push('<span class="pill bad">cek wajah gagal</span>');
       if(p.wajahTidakCocok) tags.push('<span class="pill bad">wajah tidak cocok</span>');
+      if(p.wajahPerluCek) tags.push('<span class="pill warn">wajah '+p.wajahPerluCek+'% · perlu verifikasi</span>');
       if(p.wajahBelum) tags.push('<span class="pill neutral">wajah belum terdaftar</span>');
       if(p.jauh) tags.push('<span class="pill bad">di luar radius</span>');
       if(p.wfaTunggu) tags.push('<span class="pill warn">WFA · menunggu ACC atasan</span>'); else if(p.wfaTolak) tags.push('<span class="pill bad">WFA ditolak · tidak dihitung hadir</span>');
@@ -1355,15 +1356,23 @@
     function lokRingkas(l){ if(!l) return 'lokasi tidak tercatat'; return (l.teks||'luar outlet')+(l.dekat&&l.jarakM!=null?' (±'+(l.jarakM>=1000?String(Math.round(l.jarakM/100)/10).replace('.',',')+' km':l.jarakM+' m')+' dari '+l.dekat+')':''); }
     function baris(a,label){ if(!a) return '<div class="info-row"><span>'+label+'</span><b class="muted">Belum absen</b></div>';
       return '<div class="info-row"><span>'+label+'</span><b>'+jamOf(a.ts)+' · '+(a.mode==='wfa'?'WFA'+(a.wfaStatus==='menunggu'?' (menunggu ACC)':a.wfaStatus==='ditolak'?' (ditolak)':'')+' · '+esc(lokRingkas(a.lokasiRingkas)):esc(a.outlet||'-'))+(a.mode==='wfa'?'':a.mode==='bebas'?' · bebas lokasi'+(a.jarak!=null?' ('+(a.jarak>=1000?(a.jarak/1000).toFixed(1)+' km':Math.round(a.jarak)+' m')+' dari outlet terdekat)':''):(a.jarak!=null?' · '+Math.round(a.jarak)+' m dari titik':''))+(a.faceCheckFailed?' · <span class="pill bad">cek wajah gagal</span>':'')+(a.wajah&&a.wajah.status==='cocok'?' · <span class="pill ok">wajah cocok '+esc(a.wajah.skor)+'%</span>':a.wajah&&a.wajah.status==='tidak_cocok'?' · <span class="pill bad">wajah tidak cocok '+esc(a.wajah.skor)+'%</span>':a.wajah&&a.wajah.status==='belum_terdaftar'?' · <span class="pill neutral">wajah belum terdaftar</span>':'')+(a.diverifikasiServer&&!a.kedip?' · <span class="pill warn">tanpa kedip</span>':'')+'</b></div>'; }
+    // absen dengan kemiripan wajah 70–74% yang menunggu verifikasi HRD (owner 9 Des 2026)
+    var cwTunggu=(p.semua||[p.masuk,p.keluar]).filter(function(a){ return a && a.wajahCek==='menunggu'; });
+    if(!boleh('verifikasiWajah')) cwTunggu=[];
     var d=openDialog({ head:avatar(p.nama,'lg'), title:p.nama, sub:esc(p.divisi)+' · '+hariLabel(tanggal), focus:false,
       body:'<div class="info-list">'+(p.jadwal?'<div class="info-row"><span>Jadwal</span><b>'+esc(p.jadwal.jamMulai)+'–'+esc(p.jadwal.jamSelesai)+(p.telat>0?' · <span class="pill warn">telat '+p.telat+' menit</span>':'')+'</b></div>':'<div class="info-row"><span>Jadwal</span><b class="muted">Tidak ada jadwal</b></div>')
         +baris(p.masuk,'Masuk')+baris(p.keluar,'Keluar')+'</div>'
+        +(cwTunggu.length?'<div class="alert warn" style="display:block;margin:12px 0 0"><b>Wajah perlu diverifikasi</b> · kemiripan '+cwTunggu.map(function(a){ return (a.type==='keluar'?'pulang ':'masuk ')+((a.wajah&&a.wajah.skor)||'-')+'%'; }).join(', ')+'. Bandingkan dengan wajah terdaftar, lalu pilih Sesuai atau Bukan orangnya.</div>':'')
         +'<div class="absen-foto" id="aFoto"></div>',
-      foot:(boleh('hapusAbsensi')&&(p.masuk||p.keluar)?'<button class="btn quiet sm danger-text" id="aDel">'+ico('trash')+'Hapus absen ini</button>':'')+(p.k?'<button class="btn quiet sm" id="aProf">Buka data karyawan</button>':'')+'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>' });
+      foot:(cwTunggu.length?'<button class="btn sm primary" id="aCw">'+ico('check')+'Verifikasi wajah</button>':'')+(boleh('hapusAbsensi')&&(p.masuk||p.keluar)?'<button class="btn quiet sm danger-text" id="aDel">'+ico('trash')+'Hapus absen ini</button>':'')+(p.k?'<button class="btn quiet sm" id="aProf">Buka data karyawan</button>':'')+'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>' });
     var del=d.q('#aDel'); if(del) del.onclick=async function(){ var ids=(p.semua||[p.masuk,p.keluar]).filter(Boolean).map(function(a){ return a.id; });
       if(!(await confirmDialog({ title:'Hapus absen '+p.nama+'?', text:'Semua catatan absen '+p.nama+' pada '+hariLabel(tanggal)+' ('+ids.length+' catatan) beserta fotonya akan dihapus permanen. Terlambat dan kehadirannya di profil ikut terhapus.', ok:'Hapus', tone:'danger' }))) return;
       try{ var r=await O.hapusAbsensi({ ids:ids }); d.close(); toast(r.absen+' catatan absen dihapus.'); if(state.tab==='absensi') renderHRDApp(); }catch(e){ toast(errMsg(e),true); } };
     d.q('[data-cancel]').onclick=d.close;
+    var cwb=d.q('#aCw'); if(cwb) cwb.onclick=async function(){ cwb.disabled=true; var ids={}; cwTunggu.forEach(function(a){ ids[a.id]=1; });
+      try{ var r=await O.daftarCekWajahAbsen(); var it=((r&&r.items)||[]).filter(function(x){ return ids[x.id]; });
+        d.close(); if(it.length) openCekWajah(it, function(){ if(state.tab==='absensi') renderHRDApp(); }); else { toast('Absen ini sudah diverifikasi.'); if(state.tab==='absensi') renderHRDApp(); } }
+      catch(e){ cwb.disabled=false; toast(errMsg(e),true); } };
     var pb=d.q('#aProf'); if(pb) pb.onclick=function(){ d.close(); openKaryawanEdit(p.k); };
     var shots=[p.masuk,p.keluar].filter(function(a){ return a&&a.photoPath; });
     if(shots.length && O.getKaryawanProfilePhotoUrl){
