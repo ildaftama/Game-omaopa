@@ -39,6 +39,14 @@ export function mergeWaste(prev, pulled, from, to, today) {
   return {kind: 'esb-waste', updatedAt: new Date().toISOString(), from: Object.keys(days).sort()[0] || from, pulledTo: to, days};
 }
 
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// ESB membatasi laju (HTTP 429): satu per satu, jeda kecil, dan tunggu makin lama kalau tetap ditolak.
+async function call(client, path, params) {
+  for (let i = 0; ; i++) {
+    try { const r = await client.api(path, params); await sleep(250); return r; }
+    catch (e) { if (!/HTTP 429/.test(e?.message || '') || i >= 7) throw e; await sleep(Math.min(60000, 5000 * 2 ** i)); }
+  }
+}
 async function pool(items, size, fn) {
   let i = 0; const run = async () => { while (i < items.length) { const k = i++; await fn(items[k]); } };
   await Promise.all(Array.from({length: Math.min(size, items.length)}, run));
@@ -57,12 +65,12 @@ async function main() {
     for (const b of config.branches) {
       const nums = [];
       for (let page = 1; page <= 200; page++) {
-        const r = await client.api('inventory/item-journal', {page, limit: 100, dateFrom: from, dateTo: to, branchID: b.branchID});
+        const r = await call(client, 'inventory/item-journal', {page, limit: 100, dateFrom: from, dateTo: to, branchID: b.branchID});
         const data = Array.isArray(r.data) ? r.data : [];
         for (const x of data) if (x?.itemJournalNum && !BAD_STATUS.test(x.statusName || '')) nums.push(String(x.itemJournalNum));
         if (data.length < 100) break;
       }
-      await pool(nums, 4, async num => { const j = await client.api('inventory/item-journal/' + encodeURIComponent(num)); lines += addJournal(pulled, b.id, j); journals++; });
+      await pool(nums, 1, async num => { const j = await call(client, 'inventory/item-journal/' + encodeURIComponent(num)); lines += addJournal(pulled, b.id, j); journals++; });
       okOutlets++;
     }
   } finally { client.close(); }
