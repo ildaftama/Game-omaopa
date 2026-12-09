@@ -147,6 +147,7 @@ if(!window.ForecastRolePolicy?.auditView?.(window.ForecastAuth?.role)){const pf=
 {const nt=document.querySelector('[data-focus="notes"]');if(nt)nt.hidden=!window.ForecastRolePolicy?.auditView?.(window.ForecastAuth?.role);window.ForecastMasterNotes?.badge?.();}
 window.addEventListener('forecast-perf-render',()=>{if(focus==='perf')schedule();});
 window.addEventListener('pcs-data-loaded',()=>{if(['pcs','orders','forecast','dashboard','wastelost','perf','recap'].includes(focus))schedule();});
+window.addEventListener('forecast-waste-source',()=>{if(['dashboard','wastelost','perf'].includes(focus)&&!document.activeElement?.matches?.('input,select,textarea'))schedule();});
 window.addEventListener('forecast-operations-changed',()=>{if(['forecast','access','dashboard'].includes(focus))schedule();});
 window.addEventListener('forecast-plans-changed',()=>{if(focus==='access'||focus==='dashboard'||focus==='perf'||(focus==='forecast'&&window.ForecastWorkspace.cloudChanged()))schedule();});
 // Pengaturan tim termuat / diubah rekan (owner 2026-11-24): semua halaman ikut digambar ulang

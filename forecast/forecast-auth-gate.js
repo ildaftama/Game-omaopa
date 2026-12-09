@@ -241,6 +241,8 @@ window.ForecastDailyRecapAPI={
  // Owner 2026-12-09: hanya Forecaster yang mengisi, akun lain melihat saja.
  canEdit:()=>!!window.ForecastRolePolicy.forecasterOnly(window.ForecastAuth?.role),
  listen(date,cb){if(!this.canView()||!/^\d{4}-\d{2}-\d{2}$/.test(date))return ()=>{};return onSnapshot(doc(db,'forecastDailyRecap',date),s=>cb(s.exists()?s.data({serverTimestamps:'estimate'}):null),e=>cb(null,e));},
+ // Banyak tanggal sekaligus (sumber waste web, owner 2026-12-09): satu query, ±60 dokumen.
+ listenRange(from,cb){if(!this.canView())return ()=>{};return onSnapshot(query(collection(db,'forecastDailyRecap'),where('date','>=',from)),s=>{const o={};s.docs.forEach(d=>{o[d.id]=d.data({serverTimestamps:'estimate'});});cb(o);},()=>cb(null));},
  put(date,o){const u=auth.currentUser;if(!u||!this.canEdit()||!/^\d{4}-\d{2}-\d{2}$/.test(date))return Promise.reject(Error('auth'));return setDoc(doc(db,'forecastDailyRecap',date),{date,o,by:u.uid,byName:myName(),at:serverTimestamp()},{merge:true});},
 };
 window.ForecastMasterNotesAPI={
