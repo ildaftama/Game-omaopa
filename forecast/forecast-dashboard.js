@@ -575,7 +575,7 @@ window.ForecastDashboard=(()=>{
  // per hari (6 Nov-3 Des) Min 33,5% Sen 30,3% Sel 32,5% Rab 36,7% Kam 30,6% Jum 30,0% Sab 32,3% -> +1,8-2,2%.
  // Seluruh lost (+30%) ditolak: kirim rata ke semua produk hanya ±40% yang laku & laba turun.
  // Target "Bagi otomatis" di Buat forecast TIDAK ikut naik (tambahan ini dikirim lewat tombol saran Malmil).
- const LOST_CAP_FROM='2026-12-05',LOST_CAP=[.0199,.0180,.0193,.0218,.0182,.0179,.0192];
+ const LOCK_FROM='2026-12-09',LOST_CAP_FROM='2026-12-05',LOST_CAP=[.0199,.0180,.0193,.0218,.0182,.0179,.0192];
  // Belajar harian (owner 2026-12-04 "pantau setiap hari & langsung belajar"): skala 0..1 dari 7 hari terakhir
  // sejak LOST_CAP_FROM -- berapa bagian tambahan yang BENAR-BENAR terwujud di omzet real (real / prediksi tanpa
  // tambahan - 1, dibagi tambahan). Tidak terwujud -> tambahan menyusut sendiri ke 0; terwujud -> tetap penuh.
@@ -716,23 +716,30 @@ window.ForecastDashboard=(()=>{
   const fsig=outletId+'|'+pureSeries.length+'|'+(pureSeries.at(-1)?.date||'')+'|'+pesananSeries.length+'|'+(pureSeries.at(-1)?.value||0)+'|'+(window.PcsPanels?.data?.()?.orders?.updatedAt||'');
   if(FROZEN_SIG.get(outletId)!==fsig){FROZEN_SIG.set(outletId,fsig);FROZEN_ALL.set(outletId,new Map());}
   const frozen=FROZEN_ALL.get(outletId);
+  // KUNCI H-1 (owner 2026-12-09: "prediksi tgl 9 yang digunakan forecast di tgl 8 malam harus sudah di lock"):
+  // forecaster menyimpan rencana tanggal D pada sore/malam D-1 (±18.00-20.00 WIB), saat data terakhir yang lengkap
+  // adalah D-2. Mulai LOCK_FROM, prediksi D (besok, hari ini, dan sesudah lewat) dihitung PERSIS dengan data s.d. D-2
+  // -- mesin, kalibrasi, penyesuaian performa & skala tambahan lost -- jadi angkanya sama dengan yang dipakai
+  // forecaster dan tidak bergeser lagi saat data D-1 masuk. Data baru hanya mengubah lusa dan seterusnya.
+  const cutOf=date=>date>=LOCK_FROM?planner.shift(date,-1):date;
   function frozenAt(date){
    if(!frozen.has(date)){
-    const pe=buildEngine(pureSeries.filter(r=>r.date<date),planner),se=buildEngine(pesananSeries.filter(r=>r.date<date),planner);
+    const cut=cutOf(date),pe=buildEngine(pureSeries.filter(r=>r.date<cut),planner),se=buildEngine(pesananSeries.filter(r=>r.date<cut),planner);
     const pure=pe.forecastAt(date),known=knownPesananAt(date),pes=known!=null?known:se.forecastAt(date);
     frozen.set(date,{pure,pes});
    }
    return frozen.get(date);
   }
   const isPast=date=>lastActual&&date<=lastActual;
+  const lockMax=planner.shift(today(),1),isLock=date=>date>=LOCK_FROM&&date<=lockMax;
   const outletAdjust=isGroup?null:makeOutletAdjust(outletId,planner);
   // Tanggal lewat: faktor dihitung dengan data s.d. H-1 (ikut dibekukan seperti prediksinya).
-  const adj=date=>outletAdjust&&lastActual?outletAdjust(date,isPast(date)?planner.shift(date,-1):lastActual):1;
+  const adj=date=>outletAdjust&&lastActual?outletAdjust(date,isLock(date)?planner.shift(date,-2):isPast(date)?planner.shift(date,-1):lastActual):1;
   // Penyesuaian performa tim (lihat perfAdjust): tanggal lewat memakai data sebelum tanggal itu,
   // tanggal mendatang memakai data s.d. kemarin.
   // Aturan tegas berlaku untuk tanggal >= PERF_V2_FROM; tanggal sebelumnya tetap aturan lama supaya
   // prediksi yang sudah tampil tidak berubah.
-  const perf=date=>{if(date<PERF_FROM)return 1;try{const a=perfAdjust(isPast(date)?date:today());return 1+(date<PERF_V2_FROM?a.pctV1:date>=PERF_NO_CUT_FROM?Math.max(0,a.pct):a.pct)/100;}catch{return 1;}};
+  const perf=date=>{if(date<PERF_FROM)return 1;try{const a=perfAdjust(isLock(date)?planner.shift(date,-1):isPast(date)?date:today());return 1+(date<PERF_V2_FROM?a.pctV1:date>=PERF_NO_CUT_FROM?Math.max(0,a.pct):a.pct)/100;}catch{return 1;}};
   // ---- Kalibrasi bias terkini (owner 2026-11-13: "prediksi cenderung di atas real") ----
   // Uji mundur Agu-Nov 2026 (prediksi versi H-1 vs real, omzet reguler jaringan): mesin pola
   // tahun lalu x pertumbuhan makin sering KELEBIHAN sejak Okt (bias Okt +3,3%, Nov +3,5%,
@@ -745,7 +752,7 @@ window.ForecastDashboard=(()=>{
   const CALIB_FROM='2026-11-14',pureVal=new Map(pureSeries.map(r=>[r.date,r.value])),calibCache=new Map();
   function calib(date){
    if(date<CALIB_FROM||!lastActual)return 1;
-   const end=date<=lastActual?date:planner.shift(lastActual,1);if(calibCache.has(date+'|'+end))return calibCache.get(date+'|'+end);
+   const end=isLock(date)?planner.shift(date,-1):date<=lastActual?date:planner.shift(lastActual,1);if(calibCache.has(date+'|'+end))return calibCache.get(date+'|'+end);
    const wd=new Date(date+'T12:00:00Z').getUTCDay();let gA=0,gF=0,gn=0,wA=0,wF=0,wn=0;
    for(let k=1;k<=84;k++){const d=planner.shift(end,-k),a=pureVal.get(d);if(a==null)continue;const f0=frozenAt(d).pure;if(f0==null||!(f0>0))continue;const f=f0*lostCapFull(d);   // real vs prediksi termasuk tambahan lost penuh, supaya tidak terhitung dua kali
     if(k<=28){gA+=a;gF+=f;gn++;}if(new Date(d+'T12:00:00Z').getUTCDay()===wd){wA+=a;wF+=f;wn++;}}
@@ -756,21 +763,21 @@ window.ForecastDashboard=(()=>{
   const OPT_FROM='2026-11-25',calibUsed=date=>{const k=calib(date);return date>=OPT_FROM&&window.ForecastSettings?.get?.().display?.optimistic!==false?Math.max(1,k):k;};
   // Skala tambahan lost (lihat capScale): dihitung dari tampilan jaringan (semua outlet), dipakai semua tampilan.
   if(outletId==='__all__'){const scaleAt=date=>{
-    const asOf=isPast(date)?date:(lastActual?planner.shift(lastActual,1):date),k=asOf+'|'+lastActual;if(CAP_SCALE.has(k))return CAP_SCALE.get(k);
+    const asOf=isLock(date)?planner.shift(date,-1):isPast(date)?date:(lastActual?planner.shift(lastActual,1):date),k=asOf+'|'+lastActual;if(CAP_SCALE.has(k))return CAP_SCALE.get(k);
     let su=0,sc=0,n=0;for(let i=1;i<=40&&n<7;i++){const d=planner.shift(asOf,-i);if(d<LOST_CAP_FROM)break;const a=pureVal.get(d),f=frozenAt(d).pure;if(a==null||!(f>0))continue;
      const base=f*calibUsed(d)*adj(d)*perf(d),c=capW(d);if(!(base>0)||!(c>0))continue;su+=a/base-1;sc+=c;n++;}
     const obs=sc>0?Math.max(0,Math.min(1,su/sc)):1,s=(n*obs+4)/(n+4);CAP_SCALE.set(k,s);return s;};
    capScaleFn=scaleAt;}
   // Alat uji mundur (owner 2026-12-08, koreksi akhir pekan): tidak dipakai tampilan.
   if(outletId==='__all__')window.__fdBT=ds=>ds.map(d=>{const f=frozenAt(d).pure;return {d,a:pureVal.get(d)??null,f,c:calib(d),cu:calibUsed(d),adj:adj(d),perf:perf(d),cap:lostCap(d)};});
-  const forecastPureAt=date=>{const v=isPast(date)?frozenAt(date).pure:pureEngine.forecastAt(date);return v==null?null:v*calibUsed(date)*adj(date)*perf(date)*lostCap(date);};
+  const forecastPureAt=date=>{const v=isPast(date)||isLock(date)?frozenAt(date).pure:pureEngine.forecastAt(date);return v==null?null:v*calibUsed(date)*adj(date)*perf(date)*lostCap(date);};
   function forecastPesananAt(date){
    // Tanggal lewat yang sudah tercakup sheet PESANAN: outlet tanpa baris pesanan = 0, bukan
    // "tidak diketahui". Sebelumnya jatuh ke tebakan pola tahun lalu -- per outlet itu menyalin
    // pesanan besar tahun lalu (Muntilan 1-9 Nov: tebakan 6,2 jt vs pesanan real 2,7 jt).
    if(isPast(date)){const k=knownPesananAt(date);if(k!=null)return k;if(coveredSet.has(date)&&!blockedSet.has(date))return 0;const v=frozenAt(date).pes;return v==null?null:v*adj(date);}
    const known=knownPesananAt(date);if(known!=null)return known;
-   const v=pesananEngine.forecastAt(date);return v==null?null:v*adj(date);
+   const v=isLock(date)?frozenAt(date).pes:pesananEngine.forecastAt(date);return v==null?null:v*adj(date);
   }
   function forecastTotalAt(date){
    const r=forecastPureAt(date),p=forecastPesananAt(date);
