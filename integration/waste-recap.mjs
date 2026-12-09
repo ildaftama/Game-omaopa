@@ -39,7 +39,7 @@ const MONTH_TAB_TIMEOUT_MS = 360000, RECAP_BUDGET_MS = 480000, WASTE_TAB_TIMEOUT
 // Beda perilaku yang penting: Sheets API MENOLAK nama tab yang tidak ada (error), sedangkan
 // gviz diam-diam mengembalikan sheet pertama -- validasi bulan di bawah tetap dipakai untuk
 // keduanya.
-async function fetchSheetRows(sheetId, tabName, timeoutMs = 30000) {
+export async function fetchSheetRows(sheetId, tabName, timeoutMs = 30000) {
  const key = process.env.GOOGLE_SHEETS_API_KEY;
  if (key) {
   const range = encodeURIComponent(`'${tabName.replace(/'/g, "''")}'`);

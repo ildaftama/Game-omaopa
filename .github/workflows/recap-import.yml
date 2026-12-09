@@ -1,0 +1,34 @@
+name: Impor Rekap Harian dari sheet
+# Sheet "REKAP HARIAN FORECAST 2026" (tab WASTE + menit lost sales) -> tab Rekap Harian web.
+# Hanya mengisi sel yang belum ada di web; isian Forecaster tidak pernah ditimpa. Masa transisi saja.
+on:
+  schedule:
+    - cron: '0 3 * * *'   # 10.00 WIB
+    - cron: '0 11 * * *'  # 18.00 WIB
+  push:
+    branches: [main]
+    paths:
+      - integration/recap-import.mjs
+      - .github/workflows/recap-import.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: recap-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Impor isian sheet Rekap Harian (Desember) ke web
+        env:
+          GOOGLE_SHEETS_API_KEY: ${{ secrets.GOOGLE_SHEETS_API_KEY }}
+          FIREBASE_SYNC_EMAIL: ${{ secrets.FIREBASE_SYNC_EMAIL }}
+          FIREBASE_SYNC_PASSWORD: ${{ secrets.FIREBASE_SYNC_PASSWORD }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+        run: node integration/recap-import.mjs

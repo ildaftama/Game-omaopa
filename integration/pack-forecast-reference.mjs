@@ -108,6 +108,26 @@ export async function writeBundle(collectionPath, keyPrefix, kindManifest, kindC
   await request(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents:commit`, { method: 'POST', headers: { Authorization: 'Bearer ' + idToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes }) });
   return keys;
 }
+// Daftar dokumen satu koleksi (dipakai impor Rekap Harian). Kembali [{id, data}].
+export async function listDocs(collectionPath, idToken) {
+  const out = []; let token = '';
+  for (let i = 0; i < 50; i++) {
+    const d = await request(docUrl(collectionPath) + '?pageSize=300' + (token ? '&pageToken=' + encodeURIComponent(token) : ''), { headers: { Authorization: 'Bearer ' + idToken } });
+    for (const x of d.documents || []) out.push({ id: x.name.split('/').pop(), data: Object.fromEntries(Object.entries(x.fields || {}).map(([k, v]) => [k, unfield(v)])) });
+    if (!d.nextPageToken) break; token = d.nextPageToken;
+  }
+  return out;
+}
+// Tulis sebagian field dokumen (merge) lewat :commit. fields = {jalurField: nilai}; serverTime = jalur yang diisi waktu server.
+export async function commitPartial(docs, idToken) {
+  const q = p => p.split('.').map(k => /^[A-Za-z_][A-Za-z_0-9]*$/.test(k) ? k : '`' + k.replace(/`/g, '\`') + '`').join('.');
+  const writes = docs.map(({ path, fields, serverTime = [] }) => {
+    const nested = {};
+    for (const [p, v] of Object.entries(fields)) { const ks = p.split('.'); let o = nested; ks.slice(0, -1).forEach(k => { o = o[k] ||= {}; }); o[ks.at(-1)] = v; }
+    return { update: { name: resourceName(path), fields: Object.fromEntries(Object.entries(nested).map(([k, v]) => [k, field(v)])) }, updateMask: { fieldPaths: Object.keys(fields).map(q) }, updateTransforms: serverTime.map(f => ({ fieldPath: q(f), setToServerValue: 'REQUEST_TIME' })) };
+  });
+  for (let i = 0; i < writes.length; i += 400) await request(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents:commit`, { method: 'POST', headers: { Authorization: 'Bearer ' + idToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: writes.slice(i, i + 400) }) });
+}
 // Omzet hari berjalan per jam (owner 2026-11-23): SATU dokumen kecil dengan kunci tetap yang selalu
 // ditimpa, jadi tidak menambah potongan baru di Firestore dan tidak menyentuh bundle besar.
 export const LIVE_INTRADAY_KEY = 'reference_0000000000000000_0';
