@@ -20,6 +20,11 @@ window.ForecastDailyRecap=(()=>{
   ['mchol','Mcho Less Sugar','Malmil Choco Less Sugar',1],['sl150','Sweet Layer Coklat 150ml','Sweet Layer 150 ml',3],['sl300','Sweet Layer Coklat 300ml','Sweet Layer 300 ml',3],
   ['slt','Sweet Layer Tiramisu','Sweet Layer Tiramisu',3]];
  const cellKeys=c=>c[3]===1?[c[0]]:[1,2,3].map(i=>c[0]+i);
+ // Warna kolom = warna produk di rencana forecast (Pengaturan › Produk), dilembutkan di CSS lewat color-mix.
+ const COLOR_SRC={ochis:[0],ocho:[1],mchis:[2],mcho:[3],mini:[4],ck:[7],cek:[8],cb:[9],clek:[10],clk:[11],ckr:'Chiffon Kurma',rs:'Roti Sosis',ra:'Roti Abon',rcm:'Roti Coklat',rck:'Roti Coklat Keju',rcp:'Roti Pisang Coklat',rv:'Roti Vanilla',mchisl:'Malmil Cheese Less Sugar',mchol:'Malmil Choco Less Sugar',sl150:'Choco Kecil',sl300:'Choco',slt:'Tiramisu'};
+ function colorOf(key){const P=window.ForecastProducts,src=COLOR_SRC[key];try{
+  if(Array.isArray(src)){const c=P?.core?.()?.[src[0]];return c?.bg||c?.dot||'#e8ecf2';}
+  const low=s=>String(s||'').toLowerCase(),x=P?.extra?.()?.find(e=>low(e.name||e.label)===low(src));return x?.bg||P?.defaultExtraBg?.(src)||'#e2dcf0';}catch{return '#e8ecf2';}}
  const ALL_KEYS=[...COLS.flatMap(cellKeys),'lost'];
  const norm=s=>String(s||'').toLowerCase().replace(/cisfon/g,'chiffon').replace(/roti manis/g,'roti').replace(/coklat meses/g,'coklat').replace(/[^a-z0-9]/g,'');
  let retryAt=0,date=shift(today(),-1),doc=null,stop=null,watchDate=null,pend={},timer=null,err='',saving=false;
@@ -60,16 +65,16 @@ window.ForecastDailyRecap=(()=>{
   stop=api.listen(date,(d,e)=>{if(e){err='Rekap belum bisa dibaca ('+(e.code||'galat')+'), dicoba lagi…';stop=null;retryAt=Date.now()+15000;setTimeout(()=>{if(document.getElementById('dr-root'))paint();},15200);}else{doc=d;err='';}paint();});
  }
  function table(){
-  const rows=outlets(),auto=autoFor(),hpp=hppMap(),edit=canEdit();
-  const head1=`<tr><th class="dr-sticky" rowspan="2">Outlet</th>${COLS.map(c=>`<th colspan="${c[3]}" title="${esc(c[2])}">${esc(c[1])}</th>`).join('')}<th rowspan="2">Lost sales<br><small>(menit)</small></th><th rowspan="2">Nominal</th><th rowspan="2">Area</th></tr>`;
-  const head2=`<tr>${COLS.map(c=>c[3]===1?'<th class="dr-sub"></th>':'<th class="dr-sub">h-1</th><th class="dr-sub">h-2</th><th class="dr-sub">h-3</th>').join('')}</tr>`;
+  const rows=outlets(),auto=autoFor(),hpp=hppMap(),edit=canEdit(),pc=Object.fromEntries(COLS.map(c=>[c[0],colorOf(c[0])]));
+  const head1=`<tr><th class="dr-sticky" rowspan="2">Outlet</th>${COLS.map(c=>`<th class="dr-g dr-ge" colspan="${c[3]}" style="--pc:${colorOf(c[0])}" title="${esc(c[2])}">${esc(c[1])}</th>`).join('')}<th rowspan="2">Lost sales<br><small>(menit)</small></th><th rowspan="2">Nominal</th><th rowspan="2">Area</th></tr>`;
+  const head2=`<tr>${COLS.map(c=>{const st=` style="--pc:${colorOf(c[0])}"`;return c[3]===1?`<th class="dr-sub dr-g dr-ge"${st}></th>`:`<th class="dr-sub dr-g"${st}>h-1</th><th class="dr-sub"${st}>h-2</th><th class="dr-sub dr-ge"${st}>h-3</th>`;}).join('')}</tr>`;
   let tot=0,filled=0;const colTot={};
   const body=rows.map(o=>{let nom=0;const a=auto[o.id]||{};
    const cells=COLS.map(c=>cellKeys(c).map((k,i)=>{const v=valOf(o.id,k),ph=i===0?(a[norm(c[2])]||''):'';if(v)nom+=v*(hpp[c[0]]||0);if(v!=null)filled++;colTot[k]=(colTot[k]||0)+(v||0);
-    return `<td><input class="dr-in" inputmode="numeric" data-o="${esc(o.id)}" data-k="${k}" value="${v??''}" placeholder="${ph}" ${edit?'':'disabled'} aria-label="${esc(o.name+' '+c[1]+(c[3]>1?' h-'+(i+1):''))}"></td>`;}).join('')).join('');
+    const n=cellKeys(c).length,cls=(i===0?' dr-g':'')+(i===n-1?' dr-ge':'');return `<td class="dr-c${cls}" style="--pc:${pc[c[0]]}"><input class="dr-in" inputmode="numeric" data-o="${esc(o.id)}" data-k="${k}" value="${v??''}" placeholder="${ph}" ${edit?'':'disabled'} aria-label="${esc(o.name+' '+c[1]+(c[3]>1?' h-'+(i+1):''))}"></td>`;}).join('')).join('');
    const lv=valOf(o.id,'lost');tot+=nom;
    return `<tr><th class="dr-sticky">${esc(o.name)}</th>${cells}<td><input class="dr-in dr-lost" inputmode="numeric" data-o="${esc(o.id)}" data-k="lost" value="${lv??''}" ${edit?'':'disabled'} aria-label="${esc(o.name)} lost sales menit"></td><td class="dr-nom">${nom?rp(nom):'—'}</td><td class="dr-area">${esc(o.area)}</td></tr>`;}).join('');
-  const foot=`<tr class="dr-total"><th class="dr-sticky">Total</th>${COLS.map(c=>cellKeys(c).map(k=>`<td>${colTot[k]||''}</td>`).join('')).join('')}<td></td><td class="dr-nom">${tot?rp(tot):'—'}</td><td></td></tr>`;
+  const foot=`<tr class="dr-total"><th class="dr-sticky">Total</th>${COLS.map(c=>cellKeys(c).map((k,i,a)=>`<td class="dr-c${i===0?' dr-g':''}${i===a.length-1?' dr-ge':''}" style="--pc:${pc[c[0]]}">${colTot[k]||''}</td>`).join('')).join('')}<td></td><td class="dr-nom">${tot?rp(tot):'—'}</td><td></td></tr>`;
   return {html:`<div class="dr-scroll"><table class="dr-table"><thead>${head1}${head2}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>`,tot,filled};
  }
  function view(){

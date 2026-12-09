@@ -28,3 +28,13 @@
 .dr-total td,.dr-total th{background:#f6f8fb!important;font-weight:700;padding:5px 4px;position:sticky;bottom:0}
 .dr-total .dr-sticky{z-index:2}
 @media (max-width:700px){.dr-status{margin-left:0;width:100%}.dr-scroll{max-height:calc(100vh - 300px)}.dr-table .dr-sticky{min-width:92px;font-size:12px;padding:4px 6px}}
+/* Warna & batas per produk (owner 2026-12-09): kolom ikut warna produk rencana forecast, dilembutkan. */
+.dr-table thead th.dr-g,.dr-table thead th.dr-sub{background:color-mix(in srgb,var(--pc,#e8ecf2) 55%,#fff)}
+.dr-table td.dr-c{background:color-mix(in srgb,var(--pc,#e8ecf2) 22%,#fff)}
+.dr-table tbody tr:nth-child(even) td.dr-c{background:color-mix(in srgb,var(--pc,#e8ecf2) 32%,#fff)}
+.dr-table tbody tr:hover td.dr-c{background:color-mix(in srgb,var(--pc,#e8ecf2) 45%,#fff)}
+.dr-table .dr-g{border-left:2px solid #8f9bb0}
+.dr-table .dr-ge{border-right:2px solid #8f9bb0}
+.dr-table .dr-total td.dr-c{background:color-mix(in srgb,var(--pc,#e8ecf2) 40%,#fff)!important}
+.dr-table tbody th.dr-sticky{border-right:2px solid #8f9bb0}
+.dr-table tbody tr:nth-child(even) th.dr-sticky{background:#f6f8fb}
