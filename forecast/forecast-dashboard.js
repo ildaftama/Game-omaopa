@@ -771,7 +771,16 @@ window.ForecastDashboard=(()=>{
   // Alat uji mundur (owner 2026-12-08, koreksi akhir pekan): tidak dipakai tampilan.
   if(outletId==='__all__')window.__fdBT=ds=>ds.map(d=>{const f=frozenAt(d).pure;return {d,a:pureVal.get(d)??null,f,c:calib(d),cu:calibUsed(d),adj:adj(d),perf:perf(d),cap:lostCap(d)};});
   const forecastPureAt=date=>{const v=isPast(date)||isLock(date)?frozenAt(date).pure:pureEngine.forecastAt(date);return v==null?null:v*calibUsed(date)*adj(date)*perf(date)*lostCap(date);};
+  // Pesanan ikut dikunci (owner 2026-12-09, mulai tanggal 9 Des saja; 10 Des dibiarkan): nilai pesanan yang tercatat
+  // di rencana tim saat forecaster menyimpan (baseline, harga rencana), bukan pesanan yang masuk sesudahnya.
+  const PES_LOCK_DATES=new Set(['2026-12-09']);
+  function planOrdersAt(date){
+   if(!cloud||!['ready','readonly'].includes(cloud.state))return null;let sum=0,n=0;
+   for(const r0 of cloud.records||[]){if(r0.date!==date||r0.outlet==='pabrik'||!list.includes(r0.outlet))continue;const b=finalRec(r0).baseline;n++;for(let p=0;p<12;p++)if(b.active[p]&&Number.isFinite(b.prices[p]?.value))sum+=(b.orders[p]||0)*b.prices[p].value;}
+   return n?sum:null;
+  }
   function forecastPesananAt(date){
+   if(PES_LOCK_DATES.has(date)){const v=planOrdersAt(date);if(v!=null)return v;}
    // Tanggal lewat yang sudah tercakup sheet PESANAN: outlet tanpa baris pesanan = 0, bukan
    // "tidak diketahui". Sebelumnya jatuh ke tebakan pola tahun lalu -- per outlet itu menyalin
    // pesanan besar tahun lalu (Muntilan 1-9 Nov: tebakan 6,2 jt vs pesanan real 2,7 jt).
