@@ -1218,7 +1218,7 @@
       if(a.mode==='backup'){ p.backup=a.backupStatus==='disetujui'?'ok':a.backupStatus==='ditolak'?'tolak':(a.type==='masuk'?'menunggu':(p.backup||'')); p.backupAsal=a.outletAsal; p.backupDi=a.outlet; p.backupOleh=a.backupOlehNama||p.backupOleh; }
       if(a.type==='masuk' && a.mode==='backup' && a.backupStatus!=='disetujui'){ p.masukBackup=a; }   // belum terhitung masuk sebelum di-ACC
       else if(a.type==='masuk'){ if(!p.masuk) p.masuk=a; } else if(a.type==='keluar') p.keluar=a;
-      if(a.faceCheckFailed) p.cek=true; if(a.wajah && a.wajah.status==='tidak_cocok') p.wajahTidakCocok=true; if(a.wajah && a.wajah.status==='perlu_cek' && a.wajahCek==='menunggu') p.wajahPerluCek=a.wajah.skor||70; if(a.wajah && a.wajah.status==='belum_terdaftar') p.wajahBelum=true; if(a.mode==='wfa'){ p.wfa=true; if(a.wfaStatus==='menunggu') p.wfaTunggu=true; else if(a.wfaStatus==='ditolak') p.wfaTolak=true; } else if(a.mode==='bebas') p.bebas=true; else if(a.jarak!=null && a.jarak>(a.radiusMaks||RADIUS_ABSEN)) p.jauh=true; });
+      if(a.faceCheckFailed) p.cek=true; if(a.wajah && a.wajah.status==='tidak_cocok') p.wajahTidakCocok=true; if(a.wajahCek==='menunggu') p.wajahPerluCek=(a.wajah&&a.wajah.skor)||70; if(a.wajah && a.wajah.status==='belum_terdaftar') p.wajahBelum=true; if(a.mode==='wfa'){ p.wfa=true; if(a.wfaStatus==='menunggu') p.wfaTunggu=true; else if(a.wfaStatus==='ditolak') p.wfaTolak=true; } else if(a.mode==='bebas') p.bebas=true; else if(a.jarak!=null && a.jarak>(a.radiusMaks||RADIUS_ABSEN)) p.jauh=true; });
     jadwal.forEach(function(j){ if(j.karyawanUid) person(j.karyawanUid); });
     var now=new Date(), nowMin=now.getHours()*60+now.getMinutes();
     var list=Object.keys(orang).map(function(u){ var p=orang[u];
