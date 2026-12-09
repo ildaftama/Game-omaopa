@@ -6077,6 +6077,15 @@ const DLS={npc:null,opa:null,cap:null},DLH=new WeakMap();
 {const _dc=drawChar;drawChar=function(o,p){if(!DL.on)return _dc.apply(this,arguments);
   DLS.cap=o===SPEC.opa?'opa':(DL.p&&o===DL.p.o?'npc':null);try{return _dc.apply(this,arguments);}finally{DLS.cap=null;}};}
 {const _db=drawBoss;drawBoss=function(){if(!DL.on||!DL.p||DL.p.type!=='gump'||!bossDone)return _db.apply(this,arguments);DLS.cap='npc';try{return _db.apply(this,arguments);}finally{DLS.cap=null;}};}
+/* Bang Jali berkostum jamur: tudung digambar terpisah sesudah badannya -> potret = gabungan badan + tudung */
+const DLJ=new WeakMap();
+if(typeof a4JaliCap==='function'){const _jc=a4JaliCap;a4JaliCap=function(n,p,pos,G){const r=_jc.apply(this,arguments);
+  if(G||!pos||!DL.on||n!==DL.p)return r;const sp=DLS.npc;if(!sp||sp.width<40)return r;
+  const PT=14,dy=PT-9-(p.b||0)+(p.hd||0),cx=p.face<0?0:1,key=(p.face<0?'l':'r')+dy;let m=DLJ.get(sp);if(!m){m={};DLJ.set(sp,m);}
+  let cv=m[key];if(!cv){cv=document.createElement('canvas');cv.width=sp.width+2;cv.height=sp.height+PT;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;
+    g.drawImage(sp,1,PT);const c=a4CapCv();if(p.face<0){g.save();g.translate(c.width,0);g.scale(-1,1);g.drawImage(c,-cx,dy);g.restore();}else g.drawImage(c,cx,dy);
+    DLH.set(cv,{x:cx+24-30,y:dy+2,w:60,h:52});m[key]=cv;}
+  DLS.npc=cv;return r;};}
 {const _dw=drawWork;drawWork=function(n){if(!DL.on||n!==DL.p)return _dw.apply(this,arguments);DLS.cap='npc';try{return _dw.apply(this,arguments);}finally{DLS.cap=null;}};}
 /* letak kepala di sprite: baris teratas yang berisi piksel, tengah kepala dari 12 baris pertama */
 function dlgHead(img,whole){let h=DLH.get(img);if(h!==undefined)return h;h=null;
