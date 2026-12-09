@@ -1391,10 +1391,10 @@ function shakeTree(id){const t=TREES[id],now=performance.now();if(t.done)return;
 const menuEl=document.getElementById('z1menu'),mList=document.getElementById('z1mlist'),mS=document.getElementById('z1menus');
 const COINSVG='<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="#f7c51e" stroke="#5b3a1f" stroke-width="1.6"/><circle cx="8" cy="8" r="4" fill="none" stroke="#d39b06" stroke-width="1.2"/></svg>';
 const WMENU=[{id:'ball',name:'Bola Air Ajaib',p:150,desc:'Bisa memadamkan api apa saja! Hanya 1 per pelanggan.',ico:()=>ballCv(6.4),star:1}];
-const MENU=[{id:'bolu',name:'Bolu Ogura Sepotong',p:15,hp:2,desc:'Lembut seperti awan. Bekal: <b>+2 hati</b>.',ico:boluIcon,eat:'Opa makan <b>bolu ogura</b>. Lembut seperti awan… mirip buatan Oma.'},
-  {id:'susu',name:'Susu Cokelat',p:10,hp:1,desc:'Manis dan hangat. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#8a5530'),eat:'Opa minum <b>susu cokelat</b>. Manis dan hangat!'},
-  {id:'kopi',name:'Kopi Susu',p:10,hp:1,desc:'Hangat dan manis. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#b8783f'),eat:'Opa menyeruput <b>kopi susu</b>. Opa jadi semangat lagi!'},
-  {id:'teh',name:'Teh Manis',p:8,hp:1,desc:'Seperti buatan Oma di rumah. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#e0913f'),eat:'Opa minum <b>teh manis</b>. Seperti buatan Oma di rumah…'},{id:'sweet',name:'Sweet Layer Chocolate',p:300,perm:'sw',y:1,star:1,desc:'Dessert box cokelat berlapis. Langsung dimakan: <b>+1 hati kuning permanen</b>. Hanya 1.',ico:()=>sweetIcon()}];
+const MENU=[{id:'bolu',name:'Bolu Ogura Sepotong',p:45,hp:2,desc:'Lembut seperti awan. Bekal: <b>+2 hati</b>.',ico:boluIcon,eat:'Opa makan <b>bolu ogura</b>. Lembut seperti awan… mirip buatan Oma.'},
+  {id:'susu',name:'Susu Cokelat',p:30,hp:1,desc:'Manis dan hangat. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#8a5530'),eat:'Opa minum <b>susu cokelat</b>. Manis dan hangat!'},
+  {id:'kopi',name:'Kopi Susu',p:30,hp:1,desc:'Hangat dan manis. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#b8783f'),eat:'Opa menyeruput <b>kopi susu</b>. Opa jadi semangat lagi!'},
+  {id:'teh',name:'Teh Manis',p:24,hp:1,desc:'Seperti buatan Oma di rumah. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#e0913f'),eat:'Opa minum <b>teh manis</b>. Seperti buatan Oma di rumah…'},{id:'sweet',name:'Sweet Layer Chocolate',p:300,perm:'sw',y:1,star:1,desc:'Dessert box cokelat berlapis. Langsung dimakan: <b>+1 hati kuning permanen</b>. Hanya 1.',ico:()=>sweetIcon()}];
 var BEKAL={bolu:0,susu:0,kopi:0,teh:0},menuK='kedai';const BKN=()=>FOODK.reduce((a,k)=>a+(BEKAL[k]||0),0);
 function renderMenu(){mList.innerHTML='';const c=coinBag();(menuK==='warung'?WMENU:menuK==='ogura'?OMENU:MENU.filter(m=>!m.gift)).forEach(m=>{const row=document.createElement('div');row.className='z1-mrow'+(m.star?' star':'');row.appendChild(m.ico());
   const d=document.createElement('div');d.innerHTML='<b>'+m.name+'</b><small>'+m.desc+(m.hp&&BEKAL[m.id]?' · Di Tas: '+BEKAL[m.id]:'')+'</small>';row.appendChild(d);
@@ -6169,6 +6169,111 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
  '@media (orientation:portrait){.z1-dlgc{width:100%;gap:6px 10px;padding:10px 12px}.z1-dlgt{font-size:15px}.z1-dlgo{gap:5px;margin-top:2px}'+
    '.z1-dlgb{min-height:34px;padding:5px 10px 5px 7px;gap:8px;border-radius:10px;font-size:13.5px;line-height:1.25;box-shadow:0 1.5px 0 #e3cfae}.z1-dlgb i{width:20px;height:20px;font-size:11px}}'+
  '</style>');
+
+/* ================= DIALOG IKUT KEMAJUAN OPA (owner 9 Des) =================
+   Tahap cerita (DTS): 0 awal · 1 Si Gumpal tenang (Oma ke Lembah Oven) · 2 Si Tungku padam (Oma dibawa pasukan jamur
+   ke Hutan Jamur) · 3 surat Oma diterima (Oma di Istana Raja Jamur) · 4 Si Kapang tenang (Kabut Ungu menipis).
+   Tahap 0-1 memakai isi lama di dlg_isi.js. Kampung & Lembah Oven: set j (tahap 2) dan s (tahap 3+).
+   Hutan Jamur: w (cemas: Si Kapang tidur di dahan Pohon Raksasa) -> f (Opa sudah punya kipas ajaib) -> d (Si Kapang tenang).
+   Tiap kali tahap berganti, sapaan & topik Oma warga itu terasa baru lagi (tanda "sudah ditanyakan" dihapus).
+   Warga Hutan Jamur juga berkomentar sendiri (balon bicara) saat Opa lewat: cemas sebelum kipas, kagum setelah kipas. */
+const DTS=()=>kapDone?4:LET.got?3:tkDone?2:bossDone?1:0;
+const DKP=(a,b)=>()=>kapDone?b:a,DPH=(a,b)=>()=>prop.has?b:a;
+const DQJ='Ternyata Oma dibawa pasukan jamur ke Hutan Jamur.',DQS='Oma kirim surat lewat burung pipit. Dia ditahan di Istana Raja Jamur, tapi katanya baik-baik saja.';
+const DTA={
+/* ---------- Area 1: Kampung Adonan ---------- */
+warung:{j:{hi:'Opa! Bagaimana, sudah ada kabar soal Oma?',q:'Pak, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Pasukan jamur?! Ya ampun, Opa…'),'Pantas tadi pagi Oma mencari tepung yang paling halus. Rupanya sampai ke kincir Lembah Oven.','Kalau butuh apa-apa untuk di jalan, mampir saja ke sini.'],r:'Terima kasih, Pak. Opa susul Oma ke hutan.'},
+  s:{hi:'Opa! Ada kabar dari Oma?',q:'Ada, Pak. '+DQS,a:['Syukurlah Oma masih sempat menulis surat.',DKP(DSD('Tapi istana itu di balik Kabut Ungu, kan? Kata orang, kabutnya bikin pusing.'),'Katanya Kabut Ungu sudah menipis? Berarti jalan ke istana terbuka, Opa!')],r:DKP('Opa akan cari jalan menembus kabut itu.','Iya, Pak. Opa jemput Oma sekarang.')}},
+barista:{j:{hi:'Opa! Sudah ada kabar soal Oma?',q:'Mbak, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Hah, pasukan jamur? Aduh, Oma…'),'Pantas teh hangatnya tadi tidak dihabiskan. Oma kelihatan terburu-buru.','Bawa bekal yang cukup, Opa. Hutan Jamur jauh sekali.'],r:'Iya, Mbak. Opa siapkan bekal.'},
+  s:{hi:'Opa! Bagaimana, Oma sudah ketemu?',q:'Belum, Mbak. Tapi '+DQS,a:['Lewat burung pipit? Oma memang ada-ada saja.',DKP('Semoga Oma diperlakukan dengan baik di istana itu.','Saya dengar kabut di hutan sudah menipis. Sebentar lagi Opa sampai, ya!'),'Beli bekal dulu, Opa. Jalan ke istana pasti panjang.'],r:'Pasti, Mbak.'}},
+tamu:{j:{hi:'Opa, ngopi dulu? Kelihatannya capek sekali.',q:'Pak, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DSD('Pasukan jamur… Saya kira itu cuma dongeng, Opa.'),'Kata kakek saya dulu, jamur-jamur di hutan itu luluh pada orang yang sabar.'],r:'Sabar… Opa ingat, Pak.'},
+  s:{hi:'Opa! Saya dengar Opa sudah sampai ke Hutan Jamur. Hebat!',q:'Pak, '+DQS,a:['Istana Raja Jamur? Dalam dongeng kakek saya, rajanya suka sekali kue.','Mungkin itu sebabnya Oma dibawa ke sana. Bolu ogura Oma kan paling enak.'],r:'Bisa jadi, Pak. Opa jemput dia.'}},
+gump:{j:{hi:'Opa kembali! Oma sudah ketemu?',q:'Belum, Gumpal. Oma dibawa pasukan jamur ke Hutan Jamur.',a:[DPK('Pasukan jamur? Pasti mereka yang menyebar spora itu!'),DSD('Spora merekalah yang membuatku mengamuk, Opa. Jangan sampai Opa kena juga.')],r:'Opa akan hati-hati.'},
+  s:{hi:'Opa! Badanku masih ringan, lho.',q:'Gumpal, Oma kirim surat. Dia ada di Istana Raja Jamur.',a:['Syukurlah Oma baik-baik saja!','Kalau Oma pulang, bilang aku minta maaf, ya. Aku janji tidak mengamuk lagi.'],r:'Pasti Opa sampaikan.'}},
+roti:{j:{hi:()=>flourDone?'Opa! Tepungnya halus sekali. Terima kasih!':'Opa sudah kembali dari Lembah Oven?',q:'Pak, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Ya ampun! Pasukan jamur sampai berani membawa orang?'),'Oma pasti sempat mencoba menolong mereka. Dia tidak pernah tega melihat siapa pun kesusahan.'],r:'Iya, itu Oma sekali.'},
+  s:{hi:'Opa! Ada kabar dari Oma?',q:'Ada, Pak. '+DQS,a:['Syukurlah! Surat dari istana… seperti di dongeng saja.','Cepat jemput, Opa. Nanti saya panggangkan roti paling besar untuk menyambut Oma.'],r:'Baik, Pak. Opa tagih janjinya.'}},
+buah:{j:{hi:'Opa! Kok masih sendirian?',q:'Bu, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Aduh! Pasukan jamur?'),'Pembeli saya tadi ada yang dari Lembah Oven. Katanya oven besar di sana sempat mengamuk gara-gara spora jamur.'],r:['Si Tungku sudah tenang lagi, Bu. Sekarang Opa menyusul ke hutan.',DNW('Wah, Opa hebat! Hati-hati, ya.')]},
+  s:{hi:'Opa! Mau mangga lagi?',q:'Bu, '+DQS,a:['Istana? Wah, Oma jadi tamu kehormatan, ya?',DSD('Eh, maaf, Opa. Saya bercanda karena ikut cemas.'),'Semoga Oma cepat pulang.'],r:'Tidak apa-apa, Bu. Opa juga berharap begitu.'}},
+sayur:{j:{hi:'Opa! Kelihatan capek. Mau wortel?',q:'Pak, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Pasukan jamur?!'),'Pantas kebun saya kemarin penuh jamur ungu. Sudah saya cabuti, besoknya tumbuh lagi.'],r:'Jamur ungu… Opa akan hati-hati.'},
+  s:{hi:'Opa! Bagaimana perjalanannya?',q:'Pak, '+DQS,a:[DKP('Istananya di balik kabut ungu itu, kan? Jamur ungu di kebun saya juga belum hilang.','Kabutnya sudah menipis? Pantas jamur ungu di kebun saya mulai layu!'),'Cepat jemput Oma, Opa.'],r:'Iya, Pak.'}},
+bunga:{j:{hi:'Opa! Mawar untuk Oma masih saya simpan.',q:'Bu, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Ya ampun… Oma yang lembut begitu?'),'Mawarnya tetap saya simpan, Opa. Saya rendam di air supaya segar sampai Oma pulang.'],r:'Terima kasih, Bu.'},
+  s:{hi:'Opa! Mawarnya masih segar, lho.',q:'Bu, '+DQS,a:['Syukurlah, Opa!','Mawar yang paling merah tetap saya simpan. Nanti Opa sendiri yang memberikannya, ya.'],r:'Janji, Bu.'}},
+telur:{j:{hi:'Opa! Bagaimana, Oma ketemu di Lembah Oven?',q:'Belum, Mbok. Oma dibawa pasukan jamur ke Hutan Jamur.',a:[DPK('Astaga! Tiga kerat telurnya ikut dibawa juga?'),DSD('Ah, maaf, Opa. Mbok jadi bingung karena panik. Yang penting Oma selamat.')],r:'Iya, Mbok. Opa susul dia.'},
+  s:{hi:'Opa! Ada kabar baru?',q:'Ada, Mbok. '+DQS,a:['Di istana? Jangan-jangan Raja Jamur ingin dibuatkan bolu ogura.','Bolu Oma memang terkenal sampai ke mana-mana. Cepat jemput, Opa.'],r:'Baik, Mbok.'}},
+ibu:{j:{hi:'Opa! Dari tadi saya kepikiran Oma terus.',q:'Bu Sari, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Ya ampun… pasukan jamur?'),'Hati-hati, Opa. Jangan lupa makan dan istirahat di jalan.'],r:'Iya, Bu.'},
+  s:{hi:'Opa! Sudah ada kabar?',q:'Sudah, Bu. '+DQS,a:['Syukurlah, Oma masih bisa menulis surat.','Nanti kalau Oma pulang, kami belanja bareng lagi ke pasar.'],r:'Pasti dia senang, Bu.'}},
+pemuda:{j:{hi:'Opa! Sudah ke Lembah Oven? Jauh, kan?',q:'Dimas, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Hutan Jamur? Itu di seberang jurang, Opa!'),'Lari pun tidak bisa ke sana. Katanya cuma bisa lewat udara.'],r:()=>balloonGot?'Pak Bara sudah meminjamkan balon udaranya.':'Opa akan cari caranya.'},
+  s:{hi:DPH('Opa! Gimana Hutan Jamur?','Opa! Itu kipas ajaib, ya? Keren!'),q:'Dimas, '+DQS,a:['Istana Raja Jamur? Wah, Opa jadi pahlawan, nih!',DPH('Semangat, Opa! Peti di genteng Nenek Sumi masih menunggu kipas ajaib, lho.','Pakai kipas itu buat terbang, Opa. Peti di genteng Nenek Sumi juga bisa diambil sekarang!')],r:'Doakan Opa, Dimas.'}},
+pos:{j:{hi:'Opa! Ada kabar dari Lembah Oven?',q:'Pak Pos, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Hutan Jamur? Saya saja belum pernah mengantar surat ke sana, Opa!'),'Jalannya cuma lewat udara, menyeberang jurang. Hati-hati.'],r:'Opa akan hati-hati.'},
+  s:{hi:'Opa! Katanya ada burung pipit membawa surat untuk Opa?',q:'Benar, Pak. Surat dari Oma. Dia ada di Istana Raja Jamur.',a:['Wah, saya kalah cepat dari burung pipit. Hehe.','Surat untuk Oma di tas saya masih menunggu, Opa. Cepat bawa dia pulang.'],r:'Pasti, Pak.'}},
+kuli:{j:{hi:'Opa! Karungnya sudah saya taruh lagi di gudang.',q:'Mas Joko, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Pasukan jamur? Waduh…'),'Kalau butuh tenaga untuk angkat-angkat, panggil saya, Opa. Saya ikut bantu.'],r:'Terima kasih, Mas. Opa berangkat sendiri saja.'},
+  s:{hi:'Opa! Ada kabar dari Oma?',q:'Oma kirim surat, Mas. Dia ada di Istana Raja Jamur.',a:['Syukurlah!','Kalau Oma pulang, karung tepung terbaik saya antar langsung ke rumah. Gratis!'],r:'Oma pasti senang.'}},
+kakek:{j:{hi:'Opa! Duduk dulu. Mukamu pucat.',q:'Darmo, Oma dibawa pasukan jamur ke Hutan Jamur.',a:[DSD('Hutan Jamur… Itu tempat di dongeng waktu kita kecil, kan?'),'Ternyata benar ada. Pergilah, Opa. Dulu kau yang paling berani menyeberang sungai.'],r:'Itu dulu, Darmo. Tapi untuk Oma, Opa berani.'},
+  s:{hi:'Opa! Kudengar kau sudah sampai ke Hutan Jamur.',q:'Oma kirim surat, Darmo. Dia ada di Istana Raja Jamur.',a:['Istana? Hah, Oma memang selalu diperlakukan seperti ratu.','Bawa dia pulang, Opa. Bangku ini sepi tanpa kalian berdua.'],r:'Sebentar lagi, Darmo.'}},
+anak1:{j:{hi:'Opa! Oma mana?',q:'Budi, Oma dibawa pasukan jamur ke Hutan Jamur.',a:[DPK('Pasukan jamur?! Jamurnya jahat, ya, Opa?'),'Opa kalahkan mereka, ya! Terus bawa Oma pulang!'],r:'Opa usahakan, Budi.'},
+  s:{hi:DPH('Opa! Oma sudah ketemu?','Opa! Itu kipas apa? Bisa buat terbang, ya?'),q:'Budi, Oma kirim surat. Dia ada di istana.',a:['Istana? Oma jadi putri, ya?','Pokoknya cepat jemput! Aku sudah kangen bolu ogura Oma.'],r:'Iya, Budi. Sabar, ya.'}},
+anak2:{j:{hi:'Opa! Kupu-kupu kuningnya terbang ke arah gerbang, lho.',q:'Ani, Oma dibawa pasukan jamur ke Hutan Jamur.',a:[DPK('Jamur bisa jalan?! Seram…'),'Opa jangan takut, ya. Ani doakan dari sini.'],r:'Terima kasih, Ani.'},
+  s:{hi:'Opa! Ani menggambar Oma, lho.',q:'Ani, Oma kirim surat. Dia baik-baik saja.',a:['Hore! Nanti gambarnya Ani kasih ke Oma kalau sudah pulang.'],r:'Oma pasti suka.'}},
+nelayan:{j:{hi:'(berbisik) Opa… sudah dapat kabar?',q:'(berbisik) Ujang, Oma dibawa pasukan jamur ke Hutan Jamur.',a:['(berbisik) Pasukan jamur? Pantas ikan-ikan di sini gelisah dari tadi.','(berbisik) Hati-hati, Opa.'],r:'(berbisik) Terima kasih, Ujang.'},
+  s:{hi:'(berbisik) Opa, ikannya sudah mau makan umpan lagi.',q:'(berbisik) Ujang, Oma kirim surat. Dia ada di Istana Raja Jamur.',a:['(berbisik) Syukurlah… Nanti saya pancingkan ikan paling besar untuk menyambut Oma.'],r:'(berbisik) Oma pasti senang.'}},
+ina:{j:{hi:'Opa! Saya dengar Opa sampai ke Lembah Oven.',q:'Bu Ina, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Aduh… Pantas adonan roti saya kemarin naik-turun sendiri. Mungkin kena spora juga.'),'Hati-hati, Opa. Jangan terburu-buru. Adonan saja tahu kalau kita buru-buru.'],r:'Opa ingat nasihat Oma itu.'},
+  s:{hi:DPH('Opa! Ada kabar?','Opa! Itu kipas ajaib dari Hutan Jamur, ya?'),q:'Bu Ina, '+DQS,a:['Syukurlah Oma baik-baik saja.',DPH('Roti sobek untuk pesta penyambutan Oma sudah saya siapkan, lho.','Sekalian, Opa, peti di genteng itu sekarang bisa diambil pakai kipas.')],r:'Terima kasih, Bu.'}},
+ucok:{j:{hi:'Opa! Kocokan saya makin kaku, nih.',q:'Pak Ucok, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Pasukan jamur? Waduh, kocokan saya sampai kempis dengarnya.'),'Cepat jemput Oma, Opa. Saya belum sempat pamer kocokan.'],r:'Simpan dulu kocokannya, Pak.'},
+  s:{hi:'Opa! Kocokan putih telur saya sudah sempurna!',q:'Pak Ucok, '+DQS,a:['Syukurlah! Berarti sebentar lagi Oma bisa lihat kocokan saya.'],r:'Oma pasti bangga.'}},
+bambang:{j:{hi:'Opa! Gumpalan di gudang itu benar-benar sudah jinak, ya?',q:'Pak Bambang, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Waduh… habis adonan raksasa, sekarang pasukan jamur?'),'Opa memang hebat. Saya yakin Opa bisa membawa Oma pulang.'],r:'Doakan, Pak.'},
+  s:{hi:'Opa! Kulit pastel saya makin tipis, lho.',q:'Pak Bambang, '+DQS,a:['Istana Raja Jamur? Jauh sekali, Opa!','Nanti kalau Oma pulang, saya buatkan pastel paling tipis sekampung.'],r:'Kami tunggu, Pak.'}},
+lala:{j:{hi:'Opa! Mixer saya sudah tenang, tapi saya masih deg-degan.',q:'Mbak Lala, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Pasukan jamur? Jangan-jangan yang menggeram di bawah tanah itu ulah mereka juga!'),'Hati-hati, Opa.'],r:'Iya, Mbak.'},
+  s:{hi:'Opa! Adonan bolu saya mengembang sempurna hari ini.',q:'Mbak Lala, '+DQS,a:['Syukurlah!','Nanti saya buatkan bolu penyambutan untuk Oma. Tapi tetap kalah enak dari bolu ogura Oma, sih.'],r:'Hehe. Terima kasih, Mbak.'}},
+jaga:{j:{hi:'Opa! Sudah ketemu Oma di Lembah Oven?',q:'Pak Yanto, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DSD('Ya ampun… Kalau saja tadi pagi saya tidak lari, mungkin Oma tidak sampai ke sana.'),'Gudang ini saya jaga baik-baik, Opa. Tepung terbaik saya simpan untuk Oma.'],r:'Bukan salah Bapak. Opa yang akan menjemputnya.'},
+  s:{hi:'Opa! Ada kabar dari Oma?',q:'Ada, Pak. '+DQS,a:['Syukurlah Oma selamat. Hati saya jadi lebih tenang.','Cepat jemput, Opa. Gudang ini sepi tanpa Oma yang memilih-milih tepung.'],r:'Sebentar lagi, Pak.'}},
+rina:{j:{hi:'Opa! Tepung ayakan saya makin halus.',q:'Teh Rina, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Pasukan jamur? Aduh, Opa…'),'Pantas tepung di gudang kemarin ada bintik ungu. Ternyata spora jamur.'],r:'Opa akan hati-hati.'},
+  s:{hi:'Opa! Sudah ada kabar?',q:'Sudah, Teh. '+DQS,a:['Syukurlah! Tepung ayakan paling halus saya simpan untuk Oma.'],r:'Terima kasih, Teh.'}},
+nenek:{j:{hi:'Eh, Opa. Mukanya kok sedih?',q:'Nek, '+DQJ[0].toLowerCase()+DQJ.slice(1),a:[DPK('Ya ampun… Hutan Jamur?'),'Almarhum suami Nenek pernah ke sana. Katanya di sana ada kipas ajaib yang bisa membuat orang terbang.','Siapa tahu berguna, Opa.'],r:'Kipas ajaib… Opa ingat, Nek.'},
+  s:{hi:DPH('Eh, Opa. Ada kabar?','Opa! Itu… kipas ajaib? Persis cerita almarhum suami Nenek!'),q:'Nek, '+DQS,a:['Syukurlah, Oma masih ingat menulis surat untuk Opa.',DPH('Bawa Oma pulang, ya, Opa. Nenek kangen ngobrol sama dia.','Pakai kipasnya untuk mengambil peti di genteng Nenek, ya, Opa. Hati-hati di atas.')],r:'Pasti, Nek.'}},
+/* ---------- Area 2: Lembah Oven ---------- */
+ogura:{j:{hi:'Opa! Si Tungku sudah ramah lagi. Lembah jadi sejuk!',q:'Mbak, Opa mau menyusul Oma ke Hutan Jamur.',a:['Hati-hati, Opa. Katanya jamur di sana besar-besar.','Kalau butuh tenaga, ogura saya selalu ada.'],r:'Terima kasih, Mbak.'},
+  s:{hi:'Opa! Sudah dari Hutan Jamur?',q:'Sudah, Mbak. '+DQS,a:['Syukurlah Oma selamat!',DKP(DSD('Tapi Kabut Ungu di hutan itu bikin orang pusing. Hati-hati, Opa.'),'Kabutnya sudah menipis? Berarti jalan ke istana terbuka, Opa!')],r:'Iya, Mbak.'}},
+bara:{j:{hi:'Opa! Lembah sejuk lagi berkat Opa.',q:'Pak Bara, Si Tungku sudah tenang. Bagaimana Opa bisa ke Hutan Jamur?',a:['Terima kasih, Opa! Lembah kami selamat.','Balon udara saya bisa membawa Opa menyeberang jurang.'],r:'Terima kasih, Pak.'},
+  s:{hi:'Opa! Sudah kembali dari hutan?',q:'Pak Bara, '+DQS,a:['Syukurlah! Balon saya siap mengantar Opa kapan saja.'],r:'Terima kasih, Pak.'}},
+loyang:{j:{hi:'Opa! Rumah kami tidak panas lagi. Terima kasih!',q:'Bu, Opa mau menyusul Oma ke Hutan Jamur.',a:['Loyang dari Si Tungku dibawa, kan, Opa? Kue yang dipanggang di sana tidak pernah gosong.','Semoga berguna untuk Oma.'],r:'Opa bawa, Bu.'},
+  s:{hi:'Opa! Sudah ketemu nenek itu?',q:'Belum, Bu. Tapi '+DQS,a:['Syukurlah. Waktu lewat sini, dia memang kelihatan tenang sekali.','Cepat jemput, Opa.'],r:'Iya, Bu.'}},
+gandum:{j:{q:'Mas Gandum, Si Tungku sudah tenang. Opa mau menyusul Oma ke hutan.',a:['Syukurlah, Opa! Kincir saya bisa berputar lagi.','Waktu dibawa, Oma sempat menitip pesan: "Tepungnya diayak dua kali, ya."',DSD('Oma masih memikirkan kue di saat seperti itu.')],r:'Itu memang Oma.'},
+  s:{q:'Mas, '+DQS,a:['Syukurlah! Saya lega sekali, Opa.','Sekarung tepung terbaik saya simpan untuk Oma.'],r:'Terima kasih, Mas.'}},
+anak3:{j:{hi:'Opa! Oven besarnya sudah tidak marah!',q:'Tono, Opa mau menyusul nenek itu ke Hutan Jamur.',a:['Naik balon Pak Bara, ya? Aku mau ikut!',DSD('Eh, tapi kata Ibu tidak boleh. Hati-hati, Opa!')],r:'Lain kali, Tono.'},
+  s:{hi:'Opa! Hutan Jamur seperti apa?',q:'Tono, nenek itu kirim surat. Dia baik-baik saja.',a:['Hore! Neneknya memang baik. Waktu itu dia melambai ke aku.'],r:'Sebentar lagi Opa bawa dia pulang.'}},
+anak4:{j:{hi:'Opa! Kata Ibu, aku sudah boleh main dekat oven lagi!',q:'Rani, Opa mau menyusul nenek itu ke Hutan Jamur.',a:['Hati-hati sama asap ungu, Opa! Jangan dihirup.'],r:'Opa ingat, Rani.'},
+  s:{hi:'Opa! Kincirnya berputar lagi, lho.',q:'Rani, nenek itu kirim surat. Dia baik-baik saja.',a:['Syukurlah! Rani tidak takut lagi sekarang.'],r:'Anak pintar.'}},
+/* ---------- Area 3: Hutan Jamur ---------- */
+madu:{w:{hi:()=>dlgGot('madu')?'Opa… madunya sudah dicoba? Maaf, saya sedang cemas.':'Selamat datang di Desa Jamur, Opa. Maaf, desa kami sedang tidak tenang.',q:'Bu, kenapa warga di sini kelihatan cemas?',
+    a:[DSD('Opa lihat jamur besar di dahan Pohon Raksasa, di tengah hutan itu?'),'Namanya Si Kapang. Sejak dia tidur di sana, napasnya jadi Kabut Ungu yang menutup jalan ke Istana Raja Jamur.',DPK('Lebah-lebah saya sampai tidak berani keluar sarang!')],r:'Jamur besar di dahan itu… Opa harus ke sana.'},
+  f:{hi:'Opa! Itu kipas ajaib buatan Paman Montir, ya?',q:'Iya, Bu. Dengan kipas ini Opa bisa terbang ke dahan Si Kapang.',a:[DPK('Opa mau naik ke dahan itu? Tinggi sekali, Opa!'),'Hati-hati, ya. Kalau Si Kapang bangun, anak-anak jamurnya ikut menyerang.','Kalau tenaga Opa berkurang, makan bekal dari Tas.'],r:'Terima kasih, Bu. Doakan Opa.'},
+  d:{hi:'Opa! Lebah-lebah saya sudah berani keluar lagi!',q:'Bu, Si Kapang sudah tenang.',a:['Terima kasih, Opa! Kabut Ungu di ujung timur sudah menipis.','Jalan ke Istana Raja Jamur mulai kelihatan. Semoga Oma cepat ketemu.'],r:'Opa berangkat sekarang.'}},
+rumi:{w:{hi:'Halo, Opa. Aku Kak Rumi, pemetik jamur. Hari ini aku tidak berani memetik jauh-jauh.',q:'Kak Rumi, kenapa tidak berani?',
+    a:[DPK('Jamur raksasa di dahan pohon tengah itu, Opa! Si Kapang, penjaga hutan.'),'Dia tidur sambil mengembuskan spora ungu. Kalau bangun, anak-anak jamurnya ikut menyerang.','Supaya kabutnya hilang, injak tudungnya dan anak-anaknya sampai dia tenang. Tapi dahannya tinggi sekali.'],r:'Injak tudungnya… Opa ingat.'},
+  f:{hi:'Opa! Kipas ajaib Paman Montir! Akhirnya jadi juga!',q:'Kak Rumi, ada tips sebelum Opa terbang ke dahan Si Kapang?',a:['Terbang ke dahannya, lalu injak tudungnya dari atas, Opa.','Anak-anak jamurnya juga diinjak. Dan ingat, jamur berbintik jangan dimakan!'],r:'Siap, Kak.'},
+  d:{hi:'Opa! Hutan terasa segar lagi. Aku bisa memetik jamur dengan tenang.',q:'Kak Rumi, Si Kapang sudah tenang. Apa lagi yang harus Opa tahu?',a:['Hebat, Opa! Kabutnya pasti menipis sekarang.','Istana Raja Jamur ada di balik kabut itu. Penjaganya jamur-jamur mini yang galak, hati-hati.'],r:'Terima kasih, Kak. Opa lanjut.'}},
+tiko:{w:{hi:'Opa datang naik balon? Keren! Tapi… Opa lihat jamur besar di pohon itu?',q:'Jamur besar itu kenapa, Tiko?',a:[DPK('Itu Si Kapang, Opa! Kalau mendengkur, keluar asap ungu dari tudungnya.'),'Ibu melarang aku main ke pohon tengah lagi.',DSD('Padahal di sana tempat main paling seru…')],r:'Nanti Opa bereskan, Tiko.'},
+  f:{hi:'Opa bisa terbang?! Itu kipas ajaib, ya?',q:'Iya, Tiko. Opa mau terbang ke dahan Si Kapang.',a:[DPK('Wah, Opa berani banget!'),'Kalau sudah di atas, lihat juga peti di atas jamur raksasa, ya!'],r:'Opa periksa nanti.'},
+  d:{hi:'Opa! Asap ungunya hilang! Aku boleh main di pohon tengah lagi!',q:'Tiko, kamu tahu jalan ke Kabut Ungu?',a:['Ke timur terus, Opa. Kabutnya sudah tipis sekarang.','Tadi siang aku lihat barisan jamur lewat sana membawa nenek-nenek.'],r:['Nenek itu istri Opa. Opa jemput sekarang.',DNW('Semangat, Opa!')]}}
+};
+const DTZ={};
+Object.keys(DTA).forEach(id=>{const D=DLG[id];if(!D)return;const T=DTA[id];
+  const L=T.w?[[()=>kapDone,T.d],[()=>!!prop.has,T.f],[()=>true,T.w]]:[[()=>DTS()>=3,T.s],[()=>DTS()===2,T.j]];
+  const pick=()=>{for(let i=0;i<L.length;i++)if(L[i][1]&&L[i][0]())return [i,L[i][1]];return [-1,null];};
+  const o0=D.oma||{},h0=D.hi;DTZ[id]=()=>pick()[0];
+  D.hi=()=>{const o=pick()[1];return dlgTxt(o&&o.hi!=null?o.hi:h0);};
+  D.oma={q:()=>{const o=pick()[1];return dlgTxt(o&&o.q?o.q:o0.q);},a:()=>{const o=pick()[1];return dlgTxt(o&&o.a?o.a:o0.a);},r:()=>{const o=pick()[1];return dlgTxt(o&&o.r?o.r:o0.r);}};});
+/* topik "dahannya tinggi" hanya sebelum Opa punya kipas */
+if(DLG.rumi&&DLG.rumi.ex&&DLG.rumi.ex[0])DLG.rumi.ex[0].when=()=>!prop.has&&!kapDone;
+/* tahap berganti -> sapaan & topik Oma terasa baru lagi */
+{const _o=dlgOpen;dlgOpen=function(p){try{if(p&&DTZ[p.id]){const k=DTZ[p.id]();if(p.dlgSt!==k){if(p.dlgSt!=null){p.dlgMet=0;const u=DL.used&&DL.used[p.id];if(u)delete u.oma;}p.dlgSt=k;}}}catch(_){}return _o.apply(this,arguments);};}
+/* ---------- warga Hutan Jamur berkomentar sendiri saat Opa lewat ---------- */
+const DTB={madu:['Jamur besar di dahan pohon itu bikin saya cemas, Opa…','Wah, Opa membawa kipas ajaib Paman Montir!'],
+  rumi:['Jangan dekat-dekat pohon tengah, Opa. Si Kapang tidur di sana.','Opa bisa terbang sekarang? Hati-hati di dahan Si Kapang!'],
+  tiko:['Opa, lihat! Ada jamur raksasa tidur di dahan pohon!','Opa punya kipas ajaib! Keren banget!']};
+setInterval(()=>{try{if(scene!=='hutan'||kapDone||say||DL.on||invOpen||ride||fight||CS||KO||!LET.got||(LETEL&&!LETEL.hidden&&LETEL.offsetParent))return;
+  const k=prop.has?1:0,f=k?'dtF':'dtW';
+  for(const n of SCENES.hutan.npcs){const B=DTB[n.id];if(!B||n[f]||Math.abs(n.x-opa.x)>120)continue;n[f]=1;if(k)n.dtW=1;n.face=Math.sign(opa.x-n.x)||1;speak(n,B[k]);break;}}catch(_){}},700);
 
 /* ================= KONTROL TIDAK BISA MACET + CATATAN TEKNIS (owner 8 Des) =================
    Masalah: joystick hanya bebas lagi kalau HP mengirim sinyal "jari diangkat". Di HP sungguhan sinyal itu kadang hilang

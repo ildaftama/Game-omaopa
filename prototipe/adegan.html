@@ -1412,10 +1412,10 @@ function shakeTree(id){const t=TREES[id],now=performance.now();if(t.done)return;
 const menuEl=document.getElementById('z1menu'),mList=document.getElementById('z1mlist'),mS=document.getElementById('z1menus');
 const COINSVG='<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="#f7c51e" stroke="#5b3a1f" stroke-width="1.6"/><circle cx="8" cy="8" r="4" fill="none" stroke="#d39b06" stroke-width="1.2"/></svg>';
 const WMENU=[{id:'ball',name:'Bola Air Ajaib',p:150,desc:'Bisa memadamkan api apa saja! Hanya 1 per pelanggan.',ico:()=>ballCv(6.4),star:1}];
-const MENU=[{id:'bolu',name:'Bolu Ogura Sepotong',p:15,hp:2,desc:'Lembut seperti awan. Bekal: <b>+2 hati</b>.',ico:boluIcon,eat:'Opa makan <b>bolu ogura</b>. Lembut seperti awan… mirip buatan Oma.'},
-  {id:'susu',name:'Susu Cokelat',p:10,hp:1,desc:'Manis dan hangat. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#8a5530'),eat:'Opa minum <b>susu cokelat</b>. Manis dan hangat!'},
-  {id:'kopi',name:'Kopi Susu',p:10,hp:1,desc:'Hangat dan manis. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#b8783f'),eat:'Opa menyeruput <b>kopi susu</b>. Opa jadi semangat lagi!'},
-  {id:'teh',name:'Teh Manis',p:8,hp:1,desc:'Seperti buatan Oma di rumah. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#e0913f'),eat:'Opa minum <b>teh manis</b>. Seperti buatan Oma di rumah…'}];
+const MENU=[{id:'bolu',name:'Bolu Ogura Sepotong',p:45,hp:2,desc:'Lembut seperti awan. Bekal: <b>+2 hati</b>.',ico:boluIcon,eat:'Opa makan <b>bolu ogura</b>. Lembut seperti awan… mirip buatan Oma.'},
+  {id:'susu',name:'Susu Cokelat',p:30,hp:1,desc:'Manis dan hangat. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#8a5530'),eat:'Opa minum <b>susu cokelat</b>. Manis dan hangat!'},
+  {id:'kopi',name:'Kopi Susu',p:30,hp:1,desc:'Hangat dan manis. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#b8783f'),eat:'Opa menyeruput <b>kopi susu</b>. Opa jadi semangat lagi!'},
+  {id:'teh',name:'Teh Manis',p:24,hp:1,desc:'Seperti buatan Oma di rumah. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#e0913f'),eat:'Opa minum <b>teh manis</b>. Seperti buatan Oma di rumah…'}];
 var BEKAL={bolu:0,susu:0,kopi:0,teh:0},menuK='kedai';const BKN=()=>BEKAL.bolu+BEKAL.susu+BEKAL.kopi+BEKAL.teh;
 function renderMenu(){mList.innerHTML='';const c=coinBag();(menuK==='warung'?WMENU:MENU).forEach(m=>{const row=document.createElement('div');row.className='z1-mrow'+(m.star?' star':'');row.appendChild(m.ico());
   const d=document.createElement('div');d.innerHTML='<b>'+m.name+'</b><small>'+m.desc+(m.hp&&BEKAL[m.id]?' · Di Tas: '+BEKAL[m.id]:'')+'</small>';row.appendChild(d);
