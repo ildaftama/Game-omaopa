@@ -1749,7 +1749,11 @@ exports.absenWajah = onCall(async (req) => {
     // menunggu verifikasi HRD (tab Absensi); ≥ 75% → cocok.
     const sk = W().skor(j);
     wajah = { status: sk < WAJAH_GAGAL ? 'tidak_cocok' : sk < WAJAH_CEK ? 'perlu_cek' : 'cocok', skor: sk, jarak: Math.round(j * 1000) / 1000 };
-    if (wajah.status === 'tidak_cocok') return { ok: false, alasan: 'wajah_tidak_cocok', skor: sk, minimal: WAJAH_GAGAL };
+    if (wajah.status === 'tidak_cocok') {
+      // halaman /tim versi lama masih punya tombol "Kirim untuk dicek HRD": beri pesan error yang jelas, bukan hasil kosong
+      if (d.kirimUntukDicek) throw new HttpsError('failed-precondition', 'Wajah belum cocok (kemiripan ' + sk + '%, minimal ' + WAJAH_GAGAL + '%). Absen belum tercatat. Muat ulang halaman lalu coba lagi.');
+      return { ok: false, alasan: 'wajah_tidak_cocok', skor: sk, minimal: WAJAH_GAGAL };
+    }
   }
 
   // b. lokasi
