@@ -234,6 +234,14 @@ window.ForecastLogAPI={
 // Catatan Master (owner 2026-12-07): hanya Master yang membaca. Master menulis catatan manual; sistem mencatat
 // anomali (dari browser Master) dan kepatuhan simpan rencana (dari browser penyimpan, id k_<tgl>_<uid>, merge).
 const MN='forecastMasterNotes',mnClean=d=>({kind:String(d.kind||'manual').slice(0,10),cat:String(d.cat||'').slice(0,20),date:String(d.date||'').slice(0,10),title:String(d.title||'').slice(0,140),text:String(d.text||'').slice(0,2000),sev:['info','warn','bad'].includes(d.sev)?d.sev:'info',...(d.data&&typeof d.data==='object'?{data:d.data}:{})});
+// Rekap Harian (owner 2026-12-09): isian waste & lost sales (menit) pengganti sheet Rekap Harian. Semua pelihat membaca,
+// penyusun rencana (Master/Factory/SPV/Forecaster) mengisi. Satu dokumen per tanggal waste, digabung per sel (merge).
+window.ForecastDailyRecapAPI={
+ canView:()=>!!window.ForecastRolePolicy.viewer(window.ForecastAuth?.role),
+ canEdit:()=>!!window.ForecastRolePolicy.planner(window.ForecastAuth?.role),
+ listen(date,cb){if(!this.canView()||!/^\d{4}-\d{2}-\d{2}$/.test(date))return ()=>{};return onSnapshot(doc(db,'forecastDailyRecap',date),s=>cb(s.exists()?s.data({serverTimestamps:'estimate'}):null),e=>cb(null,e));},
+ put(date,o){const u=auth.currentUser;if(!u||!this.canEdit()||!/^\d{4}-\d{2}-\d{2}$/.test(date))return Promise.reject(Error('auth'));return setDoc(doc(db,'forecastDailyRecap',date),{date,o,by:u.uid,byName:myName(),at:serverTimestamp()},{merge:true});},
+};
 window.ForecastMasterNotesAPI={
  isMaster:()=>window.ForecastRolePolicy.accountAdmin(window.ForecastAuth?.role),
  // Owner 2026-12-08: Factory Manager, SPV Logistik & Tamu umum (Anisa) ikut melihat, tanpa bisa mengubah/menghapus.

@@ -450,6 +450,15 @@ match /forecastMasterNotes/{id} {
 // }
 // Draft langsung antar akun (owner 2026-12-08): isian tabel "Buat forecast" sebelum Simpan, satu dokumen
 // per tanggal kirim. Dibaca semua pelihat forecast, ditulis penyusun rencana. Bukan rencana resmi.
+// Rekap Harian (owner 2026-12-09): isian waste & lost sales (menit) pengganti sheet Rekap Harian.
+match /forecastDailyRecap/{date} {
+  allow read: if forecastViewer();
+  allow create, update: if forecastPlanner() && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    && request.resource.data.keys().hasOnly(['date','o','by','byName','at'])
+    && request.resource.data.date == date && request.resource.data.by == request.auth.uid
+    && request.resource.data.o is map;
+  allow delete: if forecastMasterUser();
+}
 match /forecastDraftLive/{date} {
   allow read: if forecastViewer();
   allow create, update: if forecastPlanner() && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')

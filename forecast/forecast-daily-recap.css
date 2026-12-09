@@ -1,0 +1,30 @@
+/* Rekap Harian (owner 2026-12-09) */
+.dr-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:4px 0 8px}
+.dr-bar label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted,#5b6475)}
+.dr-bar input[type=date]{font:inherit;font-size:13px;padding:5px 8px;border:1px solid #cfd6e3;border-radius:8px;background:#fff;color:#1d2433}
+.dr-bar b{font-size:14px;color:#1d2433}
+.dr-nav{width:30px;height:30px;border:1px solid #cfd6e3;border-radius:8px;background:#fff;color:#1d2433;font-size:17px;line-height:1;cursor:pointer}
+.dr-nav:hover{background:#f1f4f9}
+.dr-fill{border:1px solid #1f3a5f;background:#1f3a5f;color:#fff;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.dr-fill:hover{background:#2a4d7a}
+.dr-status{margin-left:auto;font-size:12px;color:#5b6475}
+.dr-note{font-size:12.5px;line-height:1.5;color:#5b6475;background:#f6f8fb;border:1px solid #e3e8f0;border-radius:10px;padding:8px 12px;margin:0 0 10px}
+.dr-scroll{overflow:auto;max-height:calc(100vh - 260px);border:1px solid #e3e8f0;border-radius:10px;background:#fff}
+.dr-table{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+.dr-table th,.dr-table td{border-bottom:1px solid #eef1f6;border-right:1px solid #eef1f6;padding:0;text-align:center;white-space:nowrap}
+.dr-table thead th{position:sticky;top:0;background:#f1f4f9;color:#1d2433;font-weight:600;padding:6px 6px;z-index:2;font-size:12px}
+.dr-table thead tr:nth-child(2) th{top:29px;z-index:2}
+.dr-table th.dr-sub{font-weight:500;color:#5b6475;font-size:11px;padding:3px 4px}
+.dr-table .dr-sticky{position:sticky;left:0;background:#fff;text-align:left;padding:4px 10px;font-weight:600;z-index:1;min-width:120px}
+.dr-table thead .dr-sticky{background:#f1f4f9;z-index:3}
+.dr-table tbody tr:hover td,.dr-table tbody tr:hover .dr-sticky{background:#f8fafd}
+.dr-in{width:44px;height:28px;border:0;background:transparent;text-align:center;font:inherit;font-size:13px;color:#1d2433;padding:0}
+.dr-in::placeholder{color:#b3bccb}
+.dr-in:focus{outline:2px solid #1f3a5f;outline-offset:-2px;background:#eef4ff}
+.dr-in:disabled{color:#1d2433;-webkit-text-fill-color:#1d2433;opacity:1}
+.dr-lost{width:56px}
+.dr-nom{padding:4px 10px!important;text-align:right!important;font-variant-numeric:tabular-nums;color:#1d2433}
+.dr-area{padding:4px 10px!important;color:#5b6475;font-size:12px}
+.dr-total td,.dr-total th{background:#f6f8fb!important;font-weight:700;padding:5px 4px;position:sticky;bottom:0}
+.dr-total .dr-sticky{z-index:2}
+@media (max-width:700px){.dr-status{margin-left:0;width:100%}.dr-scroll{max-height:calc(100vh - 300px)}.dr-table .dr-sticky{min-width:92px;font-size:12px;padding:4px 6px}}
