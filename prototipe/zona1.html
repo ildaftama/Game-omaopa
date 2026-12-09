@@ -6224,6 +6224,20 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
  '.z1-erls{max-height:120px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#5b3a1f;background:#f6eedf;border-radius:8px;padding:6px 8px}'+
  '.z1-era{display:flex;gap:6px;margin-top:6px}.z1-era .z1-invb{flex:1;margin:0!important;padding:6px 8px;font-size:12.5px}'+
  '</style>');
+/* ================= PETUNJUK BAWAH TIDAK MENUTUP LANTAI (owner 9 Des) =================
+   Dulu letaknya tetap dari bawah layar (CSS), jadi di sebagian HP jatuh tepat di lantai tempat Opa & bara Si Tungku lewat.
+   Sekarang: di bawah garis lantai bila masih muat di atas tombol; kalau tidak muat (HP mendatar/laptop), pindah ke atas,
+   di bawah papan bos / HUD. */
+function hintPlace(){if(!hintEl||!hintEl.offsetParent)return;
+  try{const sr=stage.getBoundingClientRect(),h=hintEl.offsetHeight||28,gy=CT+(GY+OY)*CK;
+    let ctl=sr.height;stage.querySelectorAll('.z1-pad button,.z1-stick').forEach(e=>{if(!e.offsetParent||e.hidden||getComputedStyle(e).visibility==='hidden'||getComputedStyle(e).display==='none')return;const r=e.getBoundingClientRect();if(r.height)ctl=Math.min(ctl,r.top-sr.top);});
+    let top=Math.round(gy+12);
+    /* saat melawan bos: selalu di atas (langit kosong), lantai & area bara tetap bersih */
+    const boss=!!fight||stage.classList.contains('z1-fight');
+    if(boss||top+h>ctl-8){let hb=0;['#z1boss','.z1-tl','.r2-hud','.r3-hud','#z1toast.on'].forEach(q=>{const e=stage.querySelector(q);if(!e||!e.offsetParent||getComputedStyle(e).display==='none'||getComputedStyle(e).opacity==='0')return;const r=e.getBoundingClientRect();if(r.height)hb=Math.max(hb,r.bottom-sr.top);});
+      top=Math.round(hb+10);}
+    const v=top+'px';if(hintEl.style.top!==v){hintEl.style.top=v;hintEl.style.bottom='auto';}}catch(_){}}
+setInterval(hintPlace,250);addEventListener('resize',()=>setTimeout(hintPlace,60));
 
 /* ================= VERSI WEB omaopa.fun/prototipe (7 Des, owner) =================
    Pemain biasa: main normal seperti game sungguhan (tanpa Pilih bagian / Lihat adegan / tombol admin),
