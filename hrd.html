@@ -1278,7 +1278,7 @@
       {id:'tidak', n:tidak.length, title:'Tidak hadir', note:'terjadwal tapi tidak absen masuk', tone:'bad', items:tidak},
       {id:'belum', n:belumMulai.length, title:'Belum mulai', note:'jadwalnya belum tiba', tone:'', items:belumMulai},
       {id:'izin', n:izinJadwal.length, title:'Cuti, sakit, izin', note:'tercatat di sheet jadwal', tone:'info', items:izinJadwal.map(function(j){ var p=person(j.karyawanUid); p.ketJadwal=j.keterangan; return p; })},
-      {id:'dicek', n:dicek.length, title:'Perlu dicek', note:'wajah perlu diverifikasi (kemiripan 70–74%) atau absen di luar radius lokasi', tone:'warn', items:dicek}
+      {id:'dicek', n:dicek.length, title:'Perlu dicek', note:'wajah perlu diverifikasi (kemiripan di bawah 75%) atau absen di luar radius lokasi', tone:'warn', items:dicek}
     ].filter(function(g){ return g.n>0 || g.id==='hadir'; });
     var main=mountDrill(document.getElementById('aMain'), { title:'Kehadiran',
       html:function(){ if(!list.length) return empty('clock','Belum ada absensi','Tidak ada absen masuk maupun jadwal pada '+fmtTgl(tanggal)+'.');
@@ -1304,7 +1304,7 @@
     box=document.getElementById('aCekWajah'); if(!box) return;
     var items=(r&&r.items)||[]; setCount('absensi', items.length);
     if(!items.length){ box.innerHTML=''; return; }
-    box.innerHTML='<div class="alert warn cw-banner"><div class="grow"><b>'+items.length+' absen menunggu verifikasi wajah</b><div class="hint" style="margin-top:2px">Kemiripan wajahnya '+r.ambang.gagal+'–'+(r.ambang.cek-1)+'%: absen tetap tercatat, pastikan orangnya sama.</div></div><button class="btn sm primary" id="cwBuka">Periksa</button></div>';
+    box.innerHTML='<div class="alert warn cw-banner"><div class="grow"><b>'+items.length+' absen menunggu verifikasi wajah</b><div class="hint" style="margin-top:2px">Kemiripan wajahnya di bawah '+r.ambang.cek+'%: absen tetap tercatat, pastikan orangnya sama.</div></div><button class="btn sm primary" id="cwBuka">Periksa</button></div>';
     document.getElementById('cwBuka').onclick=function(){ openCekWajah(items, sesudah); };
   }
   function openCekWajah(items, sesudah){
