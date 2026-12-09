@@ -6248,7 +6248,7 @@ function wbCur(){
   return bossDone?'a2':'awal';}
 function wbSnap(){const co={};for(const k in COINS){const a=[];COINS[k].forEach((c,i)=>{if(c.got)a.push(i);});if(a.length)co[k]=a;}
   return {v:1,bab:wbCur(),score,co,sp:coinSpent,bt:bought?1:0,bk:Object.assign({},BEKAL),op:Object.keys(opened),yl:Object.assign({},YEL),t:Date.now()};}
-function wbLoad(){let d=null;try{d=JSON.parse(localStorage.getItem(WB.key)||'null');}catch(_){}return d&&d.v===1&&GMBAB.some(b=>b.id===d.bab)?d:null;}
+function wbLoad(){let d=null;try{d=JSON.parse(localStorage.getItem(WB.key)||'null');}catch(_){}return d&&(d.v===1||d.v===2)&&GMBAB.some(b=>b.id===d.bab)?d:null;}
 function wbBabN(id){const B=GMBAB.find(b=>b.id===id);return B?B.n:'';}
 function wbSave(){if(TT.on)return;const d=wbSnap();try{localStorage.setItem(WB.key,JSON.stringify(d));}catch(_){toast('Gagal menyimpan. Penyimpanan browser penuh atau diblokir.',3200);return;}
   sfx('chime',{vol:.6});wbSvB.classList.remove('ok');void wbSvB.offsetWidth;wbSvB.classList.add('ok');
@@ -6567,6 +6567,76 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
  '.gm-ctr{border:0;background:none;padding:0;font:inherit;color:#b8582f;font-weight:700;text-decoration:underline;cursor:pointer}'+
  '.gm-ctlink{display:block;width:100%;margin-top:10px;padding:8px 10px;border-radius:11px;border:1.5px dashed #c9a77c;background:#fffaf2;color:#8a5a2b;font:inherit;font-size:13px;font-weight:800;cursor:pointer}'+
  '</style>');
+
+/* ================= SIMPAN PERSIS DI TITIK TERAKHIR (owner 9 Des) =================
+   Simpanan lama hanya mencatat bagian cerita -> dimuat dari awal bagian. Sekarang di bagian jelajah
+   (Kampung Adonan, Lembah Oven, Hutan Jamur, Jalan Istana) ikut tersimpan: ruangan + posisi Opa, misi & bendera cerita,
+   isi Tas/bekal/hadiah, obrolan warga, peti/bola air/sekrup/jejak, keadaan Area 4 (bahan, hati, titik aman).
+   Saat Simpan ditekan di tengah adegan/pertarungan/naik balon, yang dipakai = titik aman terakhir (direkam otomatis tiap
+   1,5 dtk selama jalan-jalan bebas). Bagian bos/istana (Si Tungku, Si Kapang, gudang istana, Paduka, pulang) tetap
+   dimulai dari awal bagiannya seperti sebelumnya. Muat selalu lewat halaman baru (keadaan bersih) lalu dipulihkan. */
+const SVX={EX:['awal','a2','a3','a4'],last:null,lastT:0,
+  /* angka yang berupa waktu (performance.now) tidak disimpan */
+  TK:/^(t|t0|t1|t2|T|tT|talk|pause|until|next|last|lt|at|jT|wT|openT|spT|landT|flapF|gateT|inv|blink|bt|ht0|hurt|cd)$/,
+  SKIP:{o:1,fall:1,en:1,shots:1,fly:1,cut:1,ko:1,eat:1,kids:1,dep:1,a4to:1,a4mv:1,a4push:1,on:1,gl:1,base:0}};
+const SVV={waterN:[()=>waterN,v=>waterN=v],waterTot:[()=>waterTot,v=>waterTot=v],hasFlour:[()=>hasFlour,v=>hasFlour=v],flourDone:[()=>flourDone,v=>flourDone=v],
+  gudangWarned:[()=>gudangWarned,v=>gudangWarned=v],bossDone:[()=>bossDone,v=>bossDone=v],haveSpoon:[()=>haveSpoon,v=>haveSpoon=v],boluTaken:[()=>boluTaken,v=>boluTaken=v],
+  tkDone:[()=>tkDone,v=>tkDone=v],balloonGot:[()=>balloonGot,v=>balloonGot=v],kapDone:[()=>kapDone,v=>kapDone=v],fireOut:[()=>fireOut,v=>fireOut=v],
+  gateOpen:[()=>gateOpen,v=>gateOpen=v],equip:[()=>equip,v=>equip=v],hintSaved:[()=>hintSaved,v=>hintSaved=v]};
+function svScn(){const o={};for(const k in SCENES){const S=SCENES[k];if(S&&(S.npcs||S.items))o[k]={npcs:S.npcs||[],items:S.items||[]};}return o;}
+function svRoots(){return {SCENES:svScn(),BALLS,TREES,BEKAL,YEL,prop,SCREW,JEJAK,LET,CSEEN,A4,HINT8,DLU:DL.used,GO:go,EH:enterHutan};}
+function svPlain(v){if(!v||typeof v!=='object')return false;const p=Object.getPrototypeOf(v);return p===Object.prototype||p===null||Array.isArray(v);}
+function svTake(v,k,d){if(v==null)return v;const ty=typeof v;
+  if(ty==='number'){if(!isFinite(v)||SVX.TK.test(k)||Math.abs(v)>=2e4)return undefined;return v;}
+  if(ty==='string'||ty==='boolean')return v;
+  if(ty==='function'){/* bendera di fungsi (go.z1, enterHutan.f) */const o={};let n=0;for(const q of Object.keys(v)){const x=v[q];if(typeof x==='number'||typeof x==='boolean'){o[q]=x;n++;}}return n?o:undefined;}
+  if(!svPlain(v)||d>6)return undefined;
+  if(Array.isArray(v))return v.map(x=>{const r=svTake(x,'',d+1);return r===undefined?null:r;});
+  const o={};for(const q of Object.keys(v)){if(SVX.SKIP[q])continue;const r=svTake(v[q],q,d+1);if(r!==undefined)o[q]=r;}return o;}
+function svPut(t,s,d){if(!t||!s||d>6)return;
+  for(const k of Object.keys(s)){const a=s[k];let b;try{b=t[k];}catch(_){continue;}
+    if(a===null){if(b==null||typeof b!=='object')t[k]=null;continue;}
+    if(typeof a!=='object'){if(typeof b!=='function'&&!(b&&typeof b==='object'))t[k]=a;continue;}
+    if(Array.isArray(a)){
+      if(!Array.isArray(b)){if(b==null)t[k]=JSON.parse(JSON.stringify(a));continue;}
+      if(a.every(x=>x==null||typeof x!=='object')){if(b.every(x=>x==null||typeof x!=='object')){b.length=0;a.forEach(x=>b.push(x));}continue;}
+      const byId=a.some(x=>x&&x.id!=null);
+      a.forEach((x,i)=>{if(!x||typeof x!=='object')return;const y=byId&&x.id!=null?b.find(z=>z&&z.id===x.id):b[i];if(y&&typeof y==='object')svPut(y,x,d+1);});continue;}
+    if(b&&(typeof b==='object'||typeof b==='function'))svPut(b,a,d+1);else if(b==null)t[k]=JSON.parse(JSON.stringify(a));}}
+/* jalan-jalan bebas = boleh dicatat persis */
+function svSafe(){try{return TT.started&&!TT.on&&!fight&&!ride&&!CS&&!PRO&&!PADAM&&!KO&&!A4.cut&&!A4.ko&&!R2.on&&!R3.on&&!(typeof PL!=='undefined'&&PL.on)
+  &&!prop.fly&&performance.now()-hurtT>2500&&!(scene==='kapang'||scene==='takhta'||scene==='gdi')&&SVX.EX.indexOf(wbCur())>=0&&opa.fy>-400;}catch(_){return false;}}
+function svSnap(){const r=svRoots(),D={};for(const k in r)D[k]=svTake(r[k],k,0);const V={};for(const k in SVV)V[k]=SVV[k][0]();
+  return {sc:scene,x:Math.round(opa.x),fy:Math.round(opa.fy),face:opa.face,air:opa.air||opa.plat?1:0,V,D,hd:[...heard],bab:wbCur(),sv:Date.now()};}
+setInterval(()=>{if(svSafe()&&!document.hidden){try{SVX.last=svSnap();SVX.lastT=Date.now();}catch(_){}}},1500);
+/* simpanan v2 = v1 + ex (titik persis) */
+{const _s=wbSnap;wbSnap=function(){const d=_s();d.v=2;let ex=null;try{ex=svSafe()?svSnap():SVX.last;}catch(_){ex=SVX.last;}
+  if(ex&&ex.bab===d.bab&&SVX.EX.indexOf(d.bab)>=0)d.ex=ex;return d;};}
+const SVN={opa:'Rumah Opa',out:'Kampung Adonan',rumah:'rumah warga',warung:'Warung',kedai:'Kedai Kopi',gudang:'Gudang Tepung',bawah:'ruang bawah tanah',
+  lembah:'Lembah Oven',sumur:'sumur tua',hutan:'Hutan Jamur',jalan:'Jalan Istana',akar:'Lorong Akar'};
+function svApply(E){for(const k in E.V||{}){try{SVV[k][1](E.V[k]);}catch(_){}}
+  try{const P=E.D&&E.D.prop;if(P&&P.has&&!prop.has){prop.has=1;propRoof();}}catch(_){}
+  const r=svRoots();for(const k in E.D||{}){try{if(r[k]&&E.D[k])svPut(r[k],E.D[k],0);}catch(_){}}
+  (E.hd||[]).forEach(k=>heard.add(k));
+  try{fireLbl();}catch(_){}try{waterHints();}catch(_){}try{if(typeof montirSet==='function')montirSet();}catch(_){}
+  try{itemUI();}catch(_){}try{chestHUD();}catch(_){}try{coinHud(1);}catch(_){}}
+function svPlace(E){const now=performance.now(),sc=E.sc;try{closeInv();talkStop();sayEl.classList.remove('on','more');say=null;stickEnd();dirKey=0;}catch(_){}
+  if(sc==='jalan'||sc==='akar'){a4Go(sc,E.x,E.face);/* jangan langsung diserang saat baru dimuat */A4.inv=now+3000;A4.en=A4.en.filter(e=>Math.abs(e.x-E.x)>150);}
+  else{if(sc==='hutan'&&scene!=='hutan')enterHutan();
+    stage.classList.remove('z1-a4');try{A4.hide=0;}catch(_){}
+    scene=sc;camY=0;OY=OYB;fadeT=now;opa.x=E.x;opa.face=E.face||1;}
+  atHutan=(sc==='hutan'||sc==='jalan'||sc==='akar')?1:0;
+  if(E.air||E.fy<GY-2){opa.fy=E.fy-2;opa.jy=0;opa.vy=0;opa.air=true;opa.plat=null;}else resetFeet();
+  snapCam();try{chestHUD();}catch(_){}try{a4Hud();}catch(_){}}
+{const _g=wbGo;wbGo=function(d){const E=d.ex;if(!E||SVX.EX.indexOf(d.bab)<0||!SCENES[E.sc])return _g(d);
+  if(d.bab==='awal'){ttClose(1);closeInv();try{proNpcOff();}catch(_){}}else gmRun(d.bab);
+  setTimeout(()=>{wbRestore(d);svApply(E);svPlace(E);if(d.bab==='awal')proNpcOff();
+    setTimeout(()=>toast('Melanjutkan dari titik terakhir di <b>'+(SVN[E.sc]||wbBabN(d.bab))+'</b>.',3200),700);},450);};}
+/* pesan Simpan: sebut tempatnya bila tersimpan persis */
+{const _w=wbSave;wbSave=function(){if(TT.on)return;const d=wbSnap();try{localStorage.setItem(WB.key,JSON.stringify(d));}catch(_){toast('Gagal menyimpan. Penyimpanan browser penuh atau diblokir.',3200);return;}
+  sfx('chime',{vol:.6});wbSvB.classList.remove('ok');void wbSvB.offsetWidth;wbSvB.classList.add('ok');
+  const at=d.ex?(svSafe()?'di <b>'+(SVN[d.ex.sc]||wbBabN(d.bab))+'</b>':'di titik aman terakhir (<b>'+(SVN[d.ex.sc]||wbBabN(d.bab))+'</b>)'):'dari awal bagian <b>'+wbBabN(d.bab)+'</b>';
+  toast('<b>Tersimpan!</b> Lanjutkan '+at+' lewat <b>Muat simpanan</b> di halaman utama.',3800);wbTitle();};}
 
 /* ================= TUKAR POIN MEMBER → KOIN (owner 7 Des) =================
    Kurs 1 poin = 2 koin. Tempat: Pak Warung (Area 1, baris di menu warung) & Bang Jali (Area 4, Jalan ke Istana).
