@@ -2361,7 +2361,6 @@ function hutBuild(){const W=HW,cv=document.createElement('canvas');cv.width=W;cv
   house(2290,'#e2574c','#f39a8e','#b8402f',5,1);
   f(K,2382,132,58,3);f('#c48a5c',2383,133,56,1);f(K,2386,135,3,15);f(K,2433,135,3,15);f('#8a5530',2387,136,1,14);f('#8a5530',2434,136,1,14);
   f('#b0a395',2392,128,10,4);f(K,2392,127,10,1);f('#e2574c',2406,129,3,3);f('#c9cdd8',2412,126,1,6);f('#7fcbe8',2416,127,7,5);f(K,2416,126,7,1);f('#5b3a1f',2426,129,8,3);
-  [[2322,121,-.4],[2338,121,.4]].forEach(([x,y,a],i)=>{for(let r=2;r<=8;r++)for(let t=-6;t<=6;t++){const an=-Math.PI/2+a+t*.11,px_=Math.round(x+Math.cos(an)*r),py_=Math.round(y+Math.sin(an)*r);f(r>=8||Math.abs(t)===6?K:t%2?'#f27aa1':'#ffd0e0',px_,py_,1,1);}f('#8a5530',x,y,1,5);});
   [[2470,140,'#a8693a'],[2486,143,'#c48a5c'],[2462,132,'#8a5530']].forEach(([x,y,c])=>{f(K,x-1,y-1,14,150-y+1);f(c,x,y,12,150-y);f('#5b3a1f',x,y+3,12,1);});
   /* tanah */
   f('#3f7f3f',0,150,W,1);f('#8fcf6c',0,151,W,2);f('#5ea84e',0,153,W,1);f('#a8693a',0,154,W,HUTH-HOFF-154);
@@ -2392,6 +2391,7 @@ function drawHutan(now,cx){if(!HUTC)HUTC=hutBuild();if(!FARH)FARH=farBuild();
   ctx.setTransform(1,0,0,1,0,OY);
   {const fy=Math.round(176+camY*.6-FARH.height),fx=-(Math.round(cx*.3)%FARH.width);for(let x=fx;x<VW;x+=FARH.width)ctx.drawImage(FARH,x,fy);}
   const y0=Math.max(0,HOFF-OY),y1=Math.min(HUTH,VHT-OY+HOFF);if(y1>y0)ctx.drawImage(HUTC,cx,y0,VW,y1-y0,0,y0-HOFF,VW,y1-y0);
+  if(!prop.has&&2300-cx<VW&&2360-cx>0)[[2322,121,-.4],[2338,121,.4]].forEach(([x,y,a])=>{x-=cx;for(let r=2;r<=8;r++)for(let t=-6;t<=6;t++){const an=-Math.PI/2+a+t*.11;ctx.fillStyle=r>=8||Math.abs(t)===6?'#5b3a1f':t%2?'#f27aa1':'#ffd0e0';ctx.fillRect(Math.round(x+Math.cos(an)*r),Math.round(y+Math.sin(an)*r),1,1);}ctx.fillStyle='#8a5530';ctx.fillRect(x,y,1,5);});
   if(!ride){const bx=HBX-cx;if(bx>-60&&bx<VW+60){balloonBack(bx,GY,now,1,.1);ctx.drawImage(BASKC(),bx-15,GY-14);}}
   {const gx=HTX-cx;if(gx>-20&&gx<VW+20)glow(gx,140,14,.08+.05*Math.sin(now/600));}
   {const sx=2520-cx;if(sx<VW+40){for(let i=0;i<12;i++){const ph=now/1700+i*1.3,x=sx+18+((i*23)%60)+Math.sin(ph)*6,y=150-((i*37)%150)+Math.cos(ph*.8)*5;disc(Math.round(x),Math.round(y),9+(i%4)*3,'rgba(168,110,222,'+(.2+.08*Math.sin(ph*1.6)).toFixed(3)+')');}
