@@ -1,6 +1,6 @@
 name: Impor Rekap Harian dari sheet
 # Sheet "REKAP HARIAN FORECAST 2026" (tab WASTE + menit lost sales) -> tab Rekap Harian web.
-# Hanya mengisi sel yang belum ada di web; isian Forecaster tidak pernah ditimpa. Masa transisi saja.
+# Hanya mengisi sel yang belum ada di web; isian Forecaster tidak pernah ditimpa. Masa transisi saja (aturan aktif 9 Des).
 on:
   schedule:
     - cron: '0 3 * * *'   # 10.00 WIB
