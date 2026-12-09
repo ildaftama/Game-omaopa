@@ -651,7 +651,7 @@ const ROOMS={};
   for(let i=0;i<10;i++)obj(G,190+i*9,26,5,14,t=>{t.rect(0,0,5,14,['K','Y','F','U','M'][i%5]);t.rect(0,4,5,1,'W');});rect(G,186,24,96,1,'E');
   obj(G,292,70,26,80,t=>{t.rect(0,0,26,80,'L');t.rect(2,2,22,54,'V');for(let y=10;y<56;y+=14)for(let x=4;x<22;x+=5){t.rect(x,y,3,9,['K','F','Y','U'][(x+y)%4]);}t.rect(2,58,22,1,'n');});
   obj(G,174,122,22,28,t=>{t.ell(11,17,10,10,'X');t.rect(5,2,12,8,'X');t.rect(4,8,14,2,'x');t.rect(3,16,16,4,'C');t.rect(3,19,16,1,'c');t.pts([[6,24],[15,23],[8,12]],'x');});
-  obj(F,196,118,90,32,t=>{t.rect(0,8,90,4,'O');t.rect(0,11,90,1,'o');t.rect(1,12,88,20,'B');for(let x=10;x<88;x+=12)t.rect(x,12,1,20,'b');t.rect(60,0,16,8,'n');t.rect(62,2,12,3,'v');t.rect(10,1,10,7,'V');t.ell(15,5,3,2,'M');t.px(14,4,'Y');});
+  obj(F,196,118,90,32,t=>{t.rect(0,8,90,4,'O');t.rect(0,11,90,1,'o');t.rect(1,12,88,20,'B');for(let x=10;x<88;x+=12)t.rect(x,12,1,20,'b');t.rect(60,0,16,8,'n');t.rect(62,2,12,3,'v');t.rect(10,1,10,7,'V');t.ell(15,5,3,2,'A');t.px(17,6,'a');t.px(14,4,'W');});
   R.items.push({x:206,label:'Beli',menu:'warung'});R.npcs.push({id:'warung',x:240,type:'stand',g:138,face:-1,name:'Pak Warung',lines:['Mau beli apa, Opa? Ada teh, kerupuk… dan satu <b>bola air ajaib</b>, lho! Lihat di etalase.','Oma kemarin beli mentega dan susu banyak sekali. Katanya pesanan bolu ogura lagi ramai.']});ROOMS.warung=R;}
 {const R=room(320,.16);const G=R.B,F=R.F;rect(G,0,0,320,GY,'Q');rect(G,0,96,320,44,'O');for(let x=0;x<320;x+=8)rect(G,x,96,1,44,'o');rect(G,0,96,320,2,'B');rect(G,0,140,320,10,'B');floorPlanks(G,320,'o','B');exitDoor(R);
   obj(G,206,34,70,44,t=>{t.rect(0,0,70,44,'O');t.rect(2,2,66,40,'E');txt(t,'KOPI',8,6,'W');for(let y=16;y<40;y+=6){t.rect(8,y,30,1,'L');t.rect(50,y,10,1,'r');}});
@@ -930,13 +930,13 @@ function drawTV(now,cx){const x=261-cx,y=99,ch=((now/4200)|0)%3;ctx.fillStyle=['
   ctx.fillStyle='rgba(255,255,255,.07)';ctx.fillRect(x,y+((now/40)|0)%22,38,1);
   for(let i=0;i<3;i++){const a=((now/1300)+i/3)%1;ctx.fillStyle='rgba(255,255,255,'+(0.55-0.55*a).toFixed(2)+')';ctx.fillRect(Math.round(226-cx+Math.sin(a*6+i)*1.5),Math.round(125-a*9),1,1);}}
 let EATA=null;
-function opaEat(k,hp){const t0=performance.now();EATA={k,hp:hp||1,t0};const bolu=k==='bolu';
+function opaEat(k,hp){const t0=performance.now();EATA={k,hp:hp||1,t0};const bolu=!(MENU.find(x=>x.id===k)||{}).drink;
   [240,620,1000].forEach((d,i)=>setTimeout(()=>{if(!EATA||EATA.t0!==t0)return;const f=opa.face;
     if(bolu){tone(560+i*70,420,.07,.05,'square');for(let q=0;q<4;q++)FX.push({k:'pf',x:opa.x+f*(9+Math.random()*4),y:opa.fy-31+Math.random()*4,t:performance.now()-q*30,c:'247,220,140',s:.35});}
     else{tone(330-i*20,250,.08,.05,'sine');FX.push({k:'pf',x:opa.x+f*7,y:opa.fy-40,t:performance.now(),c:'255,255,255',s:.3});}},d));}
 function eatHeart(x,y,a){x=Math.round(x);y=Math.round(y);ctx.globalAlpha=a;ctx.fillStyle='#3b2414';ctx.fillRect(x-3,y-1,3,3);ctx.fillRect(x+1,y-1,3,3);ctx.fillRect(x-3,y,7,3);ctx.fillRect(x-2,y+3,5,1);ctx.fillRect(x-1,y+4,3,1);
   ctx.fillStyle='#ff6f91';ctx.fillRect(x-2,y,2,2);ctx.fillRect(x+1,y,2,2);ctx.fillRect(x-2,y+1,5,2);ctx.fillRect(x-1,y+3,3,1);ctx.fillStyle='#ffd0dc';ctx.fillRect(x-2,y,1,1);ctx.globalAlpha=1;}
-function opaEatDraw(now,gnd){if(!EATA)return;const a=now-EATA.t0;if(a>1900||ride){EATA=null;return;}const f=opa.face,sx=Math.round(opa.x-cam),bolu=EATA.k==='bolu';
+function opaEatDraw(now,gnd){if(!EATA)return;const a=now-EATA.t0;if(a>1900||ride){EATA=null;return;}const f=opa.face,sx=Math.round(opa.x-cam),bolu=!(MENU.find(x=>x.id===EATA.k)||{}).drink;
   if(a<1250){const r=Math.min(1,a/220),hx=sx+f*Math.round(11-4*r),hy=Math.round(gnd-16-(bolu?5:6)*r),bob=a>220&&a<1150?((a/190)|0)%2:0;
     const lv=bolu?(a<300?1:a<680?.7:a<1060?.4:.15):Math.max(.1,1-(a-220)/950);
     a4Food(EATA.k,hx,hy+bob,lv);ctx.fillStyle='#3b2414';ctx.fillRect(hx-3,hy+bob,6,3);ctx.fillStyle='#f6c9a4';ctx.fillRect(hx-2,hy+bob,4,2);
@@ -970,14 +970,14 @@ function drawBalls(now,cx){const L=BALLS[scene];if(!L)return;for(const b of L){i
   if(!fl){disc(sx,by,7,'rgba(127,203,232,.2)');ctx.fillStyle='rgba(30,60,90,.18)';ctx.fillRect(Math.round(sx-3),b.y-1,7,1);}
   ctx.drawImage(BALLSPR,Math.round(sx-BALLSPR.width/2),Math.round(by-BALLSPR.height/2));if(!fl&&Math.sin(now/210+b.x)>.85)plus(sx+5,by-5,'#ffffff');}}
 let WN=.6,WFORCE=null;function windAt(now){if(WFORCE!=null)return WFORCE;return .5+.28*Math.sin(now/5200)+.4*Math.max(0,Math.sin(now/1900))*Math.max(0,Math.sin(now/4300+1));}
-function drawZ2Back(now,cx){WN=windAt(now);disc(246,40,14,'#fff3cf');disc(246,40,9,'#fffbe8');clouds.forEach(([x,y,s])=>{const sx=((x-cx*0.1+now*(0.003+0.004*WN))%720+720)%720-60;ctx.globalAlpha=.75;cloud(sx,y,s,'#fff4e8');ctx.globalAlpha=1;});
+function drawZ2Back(now,cx){WN=windAt(now);disc(246,40,14,'#fff3cf');disc(246,40,9,'#fffbe8');
   if(scene==='lembah')drawPipit(now);
   const fx=Math.round(-cx*0.3);ctx.drawImage(far2,fx,0);FARSM.forEach(([x,y,k],j)=>{const sx=x+fx;if(sx<-20||sx>VW+20)return;for(let i=0;i<3;i++){const a=((now/2600)+i/3+j*.17)%1;disc(sx+a*(3+8*WN),y-a*14*k,Math.round(1+a*2*k),'rgba(250,240,232,'+(0.55*(1-a)).toFixed(2)+')');}});
   const mx=Math.round(-cx*0.6);ctx.drawImage(mid2,mx,0);MIDSM.forEach(([x,y],j)=>{const sx=x+mx;if(sx<-24||sx>VW+24)return;for(let i=0;i<4;i++){const a=((now/2300)+i/4+j*.21)%1;disc(sx+a*(4+12*WN),y-a*20,Math.round(1+a*3),'rgba(248,240,232,'+(0.6*(1-a)).toFixed(2)+')');}});}
 function drawTree(t,now,cx){const sx=t.x-38-cx;if(sx>VW+4||sx<-80)return;const a=now-(t.sh||-1e9),sw=a<650?3*Math.sin(a/45)*(1-a/650):0;
-  const ws=(Math.sin(now/850+t.x*.01)*.6+.5)*WN*2.2;let y0=48,o0=Math.round((sw+ws)*(106-48)/58);for(let y=49;y<=152;y++){const o=y<152?(y<106?Math.round((sw+ws)*(106-y)/58):0):NaN;if(o!==o0){ctx.drawImage(TREEC,0,y0,76,y-y0,sx+o0,y0,76,y-y0);y0=y;o0=o;}}
+  const ws=(Math.sin(now/850+t.x*.01)*.6+.5)*WN*3.8;let y0=48,o0=Math.round((sw+ws)*(106-48)/58);for(let y=49;y<=152;y++){const o=y<152?(y<106?Math.round((sw+ws)*(106-y)/58):0):NaN;if(o!==o0){ctx.drawImage(TREEC,0,y0,76,y-y0,sx+o0,y0,76,y-y0);y0=y;o0=o;}}
   if(!t.done&&Math.sin(now/260+t.x)>.82)plus(t.x-cx+[-14,10][((now/2000+t.x)|0)%2],74+((t.x/7)|0)%10,t.loot==='ball'?'#bfeaf7':'#ffe37a',1);}
-let MILLA=0,MILLT=0;function drawMill(now,cx){const dtm=Math.min(.05,Math.max(0,(now-MILLT)/1000));MILLT=now;MILLA+=dtm*(.45+1.1*WN);const hx=1500-cx,hy=44;if(hx<-40||hx>VW+40)return;const th=MILLA;
+let MILLA=0,MILLT=0;function drawMill(now,cx){const dtm=Math.min(.05,Math.max(0,(now-MILLT)/1000));MILLT=now;MILLA+=dtm*(.7+5.6*WN*WN);const hx=1500-cx,hy=44;if(hx<-40||hx>VW+40)return;const th=MILLA;
   for(let k=0;k<4;k++){const a=th+k*Math.PI/2,c=Math.cos(a),sn=Math.sin(a);for(let j=3;j<=23;j+=.5){const x=hx+c*j,y=hy+sn*j;ctx.fillStyle='#6e4222';ctx.fillRect(Math.round(x),Math.round(y),1,1);if(j>=7)for(let w=1;w<=4;w+=.5){ctx.fillStyle=w>=4?'#c48a5c':'#fff6e6';ctx.fillRect(Math.round(x-sn*w),Math.round(y+c*w),1,1);}}}
   disc(hx,hy,3,'#5b3a1f');disc(hx,hy,1,'#f7c51e');}
 function drawVent(now,cx){const x=VENT.x-cx;if(x<-30||x>VW+30)return;const ph=now%VENT.per;
@@ -1239,8 +1239,8 @@ function go(t){camY=0;OY=OYB;const prev=scene;sfx('door',{rate:t==='bawah'||prev
   if(t==='out')opa.x=DOORS[prev];else if(t==='gudang'&&prev==='bawah')opa.x=221;else if(t==='bawah')opa.x=52;else if(t==='lembah')opa.x=prev==='sumur'?1724:60;else opa.x=46;
   opa.fy=GY;opa.jy=0;cam=0;snapCam();if(t==='bawah'){if(bossDone)toast('Ruang bawah tanah sekarang tenang. Si Gumpal sudah kembali jadi adonan yang baik.');else{toast('Gelap dan dingin… Suara "grrr… blup…" terdengar makin dekat. Adonan yang mengamuk pasti di sekitar sini.');emote('shock',1300);}}if(t==='out'&&prev==='opa'&&!go.z1){go.z1=1;toast('<b>Zona 1 · Kampung Adonan.</b> Ngobrol dengan warga, kumpulkan koin, dan temukan 5 peti.',5200);}if(t==='gudang'&&prev==='out')toast('Gudang tepung. Dari pintu kayu di lantai terdengar "grrr… blup… blup…"');if(t==='lembah'&&prev==='out'&&!go.z2){go.z2=1;toast('<b>Zona 2 · Lembah Oven.</b> Udaranya hangat dan wangi roti… tapi di ujung lembah ada asap tebal. Tanya warga ada apa.',5600);}if(t==='sumur'&&!go.sm){go.sm=1;toast('Dalam sumur tua. Gelap dan lembap… ada yang berkilau biru di sana.',4200);}}
 function snapCam(){const w=SCENES[scene].w;cam=Math.round(Math.max(0,Math.min(w-VW,opa.x-Math.round(VW*0.4))));}
-function interact(){if(scene==='gdi'&&GD.ask)return;if(scene==='gdi'&&near&&near.gd){gdAsk();return;}if(scene==='takhta'){pdAct();return;}if(A4.cut||A4.ko||PRO||PADAM||KO||!near||fight)return;const n=near;poke();
-  if(n.npc){const p=n.npc;if(p.id==='montir'&&!(say&&say.n===p&&say.ci!=null))montirSet();if(p.id==='dagang'&&!(say&&say.n===p&&say.ci!=null)&&a4Talk(p))return;if(p.id==='roti'&&hasFlour&&!flourDone){deliverFlour(p);return;}if(say&&say.n===p&&say.ci!=null){nextLine();return;}talkTo(p,0);return;}
+function interact(){if(DL.on){dlgTap();return;}if(scene==='gdi'&&GD.ask)return;if(scene==='gdi'&&near&&near.gd){gdAsk();return;}if(scene==='takhta'){pdAct();return;}if(A4.cut||A4.ko||PRO||PADAM||KO||!near||fight)return;const n=near;poke();
+  if(n.npc){const p=n.npc;if(p.id==='montir'&&!(say&&say.n===p&&say.ci!=null))montirSet();if(p.id==='dagang'&&!(say&&say.n===p&&say.ci!=null)&&a4Talk(p))return;if(p.id==='roti'&&hasFlour&&!flourDone){deliverFlour(p);return;}if(say&&say.n===p&&say.ci!=null&&!say.dl){nextLine();return;}if(dlgOpen(p))return;talkTo(p,0);return;}
   if(n.pre){startFight();return;}if(n.bahan){a4Take(n);return;}if(n.a4back){a4Back();return;}if(n.a4gate){a4GateLook();return;}if(n.a4in){a4In();return;}if(n.a4cart){a4CartLook();return;}if(n.a4hole){a4Hole();return;}if(n.a4up){a4Up();return;}if(n.a4short){a4Short();return;}if(n.a4kids){a4KidsTalk();return;}if(n.kabut){kabutGo();return;}if(n.kpl){kpLook();return;}if(n.menu){openMenu(n.menu);return;}if(n.tree){shakeTree(n.tree);return;}if(n.fire){if(fireOut)startTk();else if(waterN>=10)padamGo();else fireMsg();return;}if(n.jalan){sfxTick();emote('think',1600);toast('<b>Jurang yang dalam!</b> Jalan ke Hutan Jamur terputus. Di seberang sana terlihat jamur-jamur raksasa… '+(balloonGot?'Naik <b>balon udara</b> di Gerbang Lembah untuk menyeberang!':'Tanya <b>Pak Bara</b> di Gerbang Lembah.'),5200);return;}if(n.tkTalk){if(say&&say.n===TKN&&say.ci!=null&&say.ci<TKN.lines.length-1){nextLine();return;}tkTalk(0);return;}if(n.balloon){if(balloonGot){rideStart('go');return;}sfxTick();emote('think',1400);toast('<b>Balon udara</b> milik Pak Bara, masih kempis dan terlipat rapi di keranjangnya. Di sebelahnya ada pompa tangan.'+(tkDone?' Coba bicara dengan <b>Pak Bara</b>.':''),4600);return;}
   if(n.spoon){haveSpoon=1;emote('win',2400);itemCard(spoonIcon(),'Sendok Kayu Oma','Ada ukiran "OMA" di gagangnya. Bentuknya mirip kunci sesuatu…');toast('<b>Sendok Kayu Oma didapat!</b> Ada ukiran "OMA" di gagangnya. Bentuknya mirip lubang kunci di suatu tempat… Peti emas di pojok juga muncul! Sendok disimpan di <b>Tas</b>.',6500);bagEl.classList.add('new');return;}
   if(n.gate&&gateOpen){toast('<b>Gerbang Lembah Oven</b> sudah terbuka. Jalan ke <b>Area 2</b> sedang disiapkan…',4200);emote('happy',1400);return;}if(n.gate&&haveSpoon){toast(equip==='spoon'?'Berdiri <b>tepat di tengah pintu</b>, lalu tekan tombol <b>Sendok</b>.':'Lubang kuncinya berbentuk sendok… Buka <b>Tas</b>, pakai <b>Sendok Kayu Oma</b>, lalu tekan tombol Sendok tepat di tengah pintu.',5200);emote('think',1400);return;}
@@ -1300,11 +1300,11 @@ function invItems(){const L=[{id:'coins',name:'Kantung Koin',ico:bagIcon(),n:coi
   if(balloonGot)L.push({id:'balloon',name:'Balon Udara',ico:balloonIcon(),desc:()=>'Balon udara Pak Bara, parkir di <b>Gerbang Lembah</b>. Naik ke keranjangnya untuk terbang ke <b>Hutan Jamur</b>, lalu naik lagi untuk pulang.'});
   if(SCREWN()&&!prop.has)L.push({id:'screw',name:'Sekrup Kecil',ico:screwIcon(),n:SCREWN(),desc:()=>'Sekrup engsel milik <b>Paman Montir</b> di bengkel ujung hutan. Terkumpul <b>'+SCREWN()+'/3</b>.'+(SCREWN()>=3?' Semuanya sudah ketemu, antarkan ke Paman Montir!':'')});
   if(prop.has)L.push({id:'prop',name:'Kipas Ajaib',ico:propIcon(),desc:()=>'Sepasang kipas lipat buatan Paman Montir. Saat di udara, <b>tekan tombol lompat berkali-kali</b> untuk mengepak dan terbang. Setiap kepakan memakai energi (terlihat di atas kepala Opa). <b>Tahan</b> tombol lompat untuk melayang turun pelan-pelan. Tenaga pulih saat berdiri di tanah atau dahan. Bisa dipakai di luar ruangan.'});
-  MENU.forEach(m=>{if(BEKAL[m.id]>0)L.push({id:m.id,name:m.name,ico:m.ico(),n:BEKAL[m.id],eq:1,desc:()=>m.desc+' <b>Pakai</b>, lalu tekan tombol <b>'+(m.id==='bolu'?'Makan':'Minum')+'</b> di kiri (laptop: <b>Q</b>) saat tenaga Opa berkurang.'});});
+  MENU.forEach(m=>{if(BEKAL[m.id]>0)L.push({id:m.id,name:m.name,ico:m.ico(),n:BEKAL[m.id],eq:1,desc:()=>m.desc+' <b>Pakai</b>, lalu tekan tombol <b>'+(m.drink?'Minum':'Makan')+'</b> di kiri (laptop: <b>Q</b>) saat tenaga Opa berkurang.'});});
   if(A4N())L.push({id:'bahan',name:'Bahan Kue',ico:a4Ico(A4.got.tepung?'tepung':A4.got.telur?'telur':A4.got.susu?'susu':'mentega'),n:A4N()+'/4',desc:()=>A4B.filter(b=>A4.got[b[0]]).map(b=>'<b>'+b[1]+'</b>: '+b[2]).join('<br>')+(A4.open?'<br>Semua bahan sudah dimuat ke gerobak <b>Bang Jali</b>.':A4N()<4?'<br>Milik <b>Bang Jali</b>. Kumpulkan semuanya: telur, tepung, susu, mentega.':'<br>Lengkap! Bawa ke <b>Bang Jali</b>.')});
   if(LET.got)L.push({id:'surat',name:'Surat Oma',ico:letterIcon(),desc:()=>LETTXT+'<p>Peluk dari jauh, <b>Oma</b></p>'});
   if(JEJN())L.push({id:'jejak',name:'Jejak Oma',ico:jejakIcon(JEJAK.j3?'j3':JEJAK.j1?'j1':'j2'),n:JEJN()+'/3',desc:()=>['j1','j2','j3'].filter(k=>JEJAK[k]).map(k=>'<b>'+JEJ[k][0]+'</b>: '+JEJ[k][1]).join('<br>')});
-  if(tkDone)L.push({id:'loyang',name:'Loyang Oma',ico:loyangIcon(),desc:()=>'Loyang bulat milik Oma, ada gambar hati kecil di sisinya. Tertinggal di dalam oven Si Tungku. Simpan baik-baik, Oma pasti membutuhkannya.'});
+  if(tkDone)L.push({id:'loyang',name:'Loyang Ajaib',ico:loyangIcon(),desc:()=>'Loyang bulat dari dalam oven Si Tungku, ada gambar hati kecil di sisinya. Kue yang dipanggang di loyang ini tidak pernah gosong. Simpan baik-baik, nanti pasti bisa membantu Oma.'});
   return L;}
 function renderInv(){const L=invItems();if(!L.some(i=>i.id===invSel))invSel=L[0].id;invG.innerHTML='';
   for(let k=0;k<Math.max(8,Math.ceil(L.length/4)*4);k++){const it=L[k],b=document.createElement('button');b.type='button';b.className='z1-slot'+(it?'':' empty');
@@ -1324,7 +1324,7 @@ const FOODK=['bolu','susu','teh','kopi'],isFood=k=>FOODK.indexOf(k)>=0;
 function itemKey(){return (equip||'-')+(isFood(equip)?BEKAL[equip]:'');}
 function itemUI(){if(isFood(equip)&&!(BEKAL[equip]>0))equip=FOODK.find(k=>BEKAL[k]>0)||null;
   const eq=equip==='spoon',wt=equip==='water',fd=isFood(equip),m=fd&&MENU.find(x=>x.id===equip);
-  if(fd){const c=m.ico(),sp=document.createElement('span'),n=document.createElement('i');c.style.cssText='width:52%;height:auto;image-rendering:pixelated;position:static;pointer-events:none';sp.textContent=equip==='bolu'?'Makan':'Minum';n.textContent=BEKAL[equip];itemEl.replaceChildren(c,sp,n);}
+  if(fd){const c=m.ico(),sp=document.createElement('span'),n=document.createElement('i');c.style.cssText='width:52%;height:auto;image-rendering:pixelated;position:static;pointer-events:none';sp.textContent=m.drink?'Minum':'Makan';n.textContent=BEKAL[equip];itemEl.replaceChildren(c,sp,n);}
   else itemEl.innerHTML=eq?ITEMSVG.spoon:wt?ITEMSVG.ball:ITEMSVG.none;
   itemEl.classList.toggle('eq',eq);itemEl.classList.toggle('wt',wt);itemEl.classList.toggle('fd',fd);itemEl.classList.toggle('none',!equip);itemEl.disabled=!equip;if(!wt)itemEl.classList.remove('cd','aim');
   itemEl.setAttribute('aria-label',eq?'Pakai Sendok Kayu Oma':wt?'Tahan untuk membidik, lepas untuk melempar bola air':fd?(equip==='bolu'?'Makan ':'Minum ')+m.name+' (sisa '+BEKAL[equip]+')':'Belum ada item yang dipakai. Pilih item di Tas.');itemEl.dataset.ik=itemKey();}
@@ -1395,8 +1395,8 @@ const MENU=[{id:'bolu',name:'Bolu Ogura Sepotong',p:15,hp:2,desc:'Lembut seperti
   {id:'susu',name:'Susu Cokelat',p:10,hp:1,desc:'Manis dan hangat. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#8a5530'),eat:'Opa minum <b>susu cokelat</b>. Manis dan hangat!'},
   {id:'kopi',name:'Kopi Susu',p:10,hp:1,desc:'Hangat dan manis. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#b8783f'),eat:'Opa menyeruput <b>kopi susu</b>. Opa jadi semangat lagi!'},
   {id:'teh',name:'Teh Manis',p:8,hp:1,desc:'Seperti buatan Oma di rumah. Bekal: <b>+1 hati</b>.',ico:()=>cupIcon('#e0913f'),eat:'Opa minum <b>teh manis</b>. Seperti buatan Oma di rumah…'},{id:'sweet',name:'Sweet Layer Chocolate',p:300,perm:'sw',y:1,star:1,desc:'Dessert box cokelat berlapis. Langsung dimakan: <b>+1 hati kuning permanen</b>. Hanya 1.',ico:()=>sweetIcon()}];
-var BEKAL={bolu:0,susu:0,kopi:0,teh:0},menuK='kedai';const BKN=()=>BEKAL.bolu+BEKAL.susu+BEKAL.kopi+BEKAL.teh;
-function renderMenu(){mList.innerHTML='';const c=coinBag();(menuK==='warung'?WMENU:menuK==='ogura'?OMENU:MENU).forEach(m=>{const row=document.createElement('div');row.className='z1-mrow'+(m.star?' star':'');row.appendChild(m.ico());
+var BEKAL={bolu:0,susu:0,kopi:0,teh:0},menuK='kedai';const BKN=()=>FOODK.reduce((a,k)=>a+(BEKAL[k]||0),0);
+function renderMenu(){mList.innerHTML='';const c=coinBag();(menuK==='warung'?WMENU:menuK==='ogura'?OMENU:MENU.filter(m=>!m.gift)).forEach(m=>{const row=document.createElement('div');row.className='z1-mrow'+(m.star?' star':'');row.appendChild(m.ico());
   const d=document.createElement('div');d.innerHTML='<b>'+m.name+'</b><small>'+m.desc+(m.hp&&BEKAL[m.id]?' · Di Tas: '+BEKAL[m.id]:'')+'</small>';row.appendChild(d);
   const b=document.createElement('button');b.type='button';b.className='z1-buy';const sold=(m.id==='ball'&&bought)||!!(m.perm&&YEL[m.perm]);b.disabled=sold||c<m.p;b.innerHTML=sold?'Terjual':COINSVG+m.p;
   b.setAttribute('aria-label',sold?m.name+' sudah dibeli':'Pesan '+m.name+', '+m.p+' koin');b.addEventListener('click',e=>{e.stopPropagation();buy(m);});row.appendChild(b);mList.appendChild(row);});
@@ -1418,7 +1418,7 @@ addEventListener('keyup',e=>{const k=e.key;if((k==='ArrowLeft'||k==='a'||k==='A'
 const stickEl=document.getElementById('z1stick'),knobEl=document.getElementById('z1knob'),sbaseEl=stickEl.firstElementChild;let stickPid=null,stickMag=1;
 function stickSet(e){const r=sbaseEl.getBoundingClientRect(),R=r.width*.36;let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const m=Math.hypot(dx,dy);if(m>R){dx*=R/m;dy*=R/m;}knobEl.style.transform='translate('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px)';const ax=dx/R,aa=Math.abs(ax);const tz=(scene==='takhta'||scene==='gdi')&&!R3.on;dirTouch=aa<(tz?.12:.2)?0:Math.sign(ax);stickMag=tz?(aa<.64?.48:1):Math.min(1,.5+.5*(aa-.2)/.55);stickEl.classList.toggle('jjt',tz&&dirTouch!==0&&aa<.64);stickEl.classList.toggle('fst',tz&&aa>=.64);stickEl.classList.toggle('l',dirTouch<0);stickEl.classList.toggle('r',dirTouch>0);}
 function stickEnd(){stickPid=null;dirTouch=0;knobEl.style.transform='';stickEl.style.left=stickEl.style.top=stickEl.style.bottom='';stickEl.classList.remove('on','l','r','jjt','fst');}
-function stickStart(e){if(stickPid!=null)return;stickPid=e.pointerId;const r=stage.getBoundingClientRect(),w=stickEl.offsetWidth,h=stickEl.offsetHeight;const x=Math.max(0,Math.min(r.width-w,e.clientX-r.left-w/2)),y=Math.max(0,Math.min(r.height-h,e.clientY-r.top-h/2));stickEl.style.left=x+'px';stickEl.style.top=y+'px';stickEl.style.bottom='auto';try{stickEl.setPointerCapture(e.pointerId);}catch(_){}stickEl.classList.add('on');stickSet(e);hintEl.style.opacity=0;}
+function stickStart(e){if(stickPid!=null){if(stickPid===e.pointerId)return;ktTake();}stickPid=e.pointerId;const r=stage.getBoundingClientRect(),w=stickEl.offsetWidth,h=stickEl.offsetHeight;const x=Math.max(0,Math.min(r.width-w,e.clientX-r.left-w/2)),y=Math.max(0,Math.min(r.height-h,e.clientY-r.top-h/2));stickEl.style.left=x+'px';stickEl.style.top=y+'px';stickEl.style.bottom='auto';try{stickEl.setPointerCapture(e.pointerId);}catch(_){}stickEl.classList.add('on');stickSet(e);hintEl.style.opacity=0;}
 stickEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();poke();stickStart(e);});
 stickEl.addEventListener('pointermove',e=>{if(e.pointerId===stickPid)stickSet(e);});
 ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>stickEl.addEventListener(ev,e=>{if(e.pointerId===stickPid)stickEnd();}));
@@ -1523,7 +1523,7 @@ function drawNPCs(S,now,dt,pal,filter){S.npcs.forEach(n=>{if(n.type==='cat')retu
 const zf=(a,b)=>n=>n.x>=a&&n.x<=b;
 const EXB=document.createElement('canvas'),exb=EXB.getContext('2d');
 function extendBand(LB){if(VHT>OY+180||(OY>0&&scene!=='out')){ctx.setTransform(1,0,0,1,0,0);if(EXB.width!==VW||EXB.height!==25){EXB.width=VW;EXB.height=25;EXB.k='';}const ek=LB?(VW+'|'+cam+'|'+OY+'|'+scene+'|'+(LB===(LAY[scene]||{}).BN?'n':'d')):'';if(!LB||EXB.k!==ek){EXB.k=ek;exb.clearRect(0,0,VW,25);if(LB){exb.drawImage(LB,cam,156,VW,24,0,0,VW,24);exb.drawImage(LB,cam,10,VW,1,0,24,VW,1);}else{exb.drawImage(C,0,OY+156,VW,24,0,0,VW,24);exb.drawImage(C,0,OY+10,VW,1,0,24,VW,1);}}for(let y=OY+180;y<VHT;y+=24)ctx.drawImage(EXB,0,0,VW,24,0,y,VW,24);if(scene!=='out'&&!SCENES[scene].sky&&OY>0){ctx.drawImage(EXB,0,24,VW,1,0,0,VW,OY);ctx.fillStyle='rgba(30,18,10,.18)';ctx.fillRect(0,0,VW,OY);ctx.fillStyle='rgba(30,18,10,.35)';ctx.fillRect(0,OY-2,VW,2);}ctx.setTransform(1,0,0,1,0,OY);}}
-const surf=(p,x)=>p.yf?p.yf(x):p.y;let OYB=0,camY=0;
+const surf=(p,x)=>p.yf?p.yf(x):p.y;let OYB=0,camY=0,DLIFT=0;
 function frame(now){requestAnimationFrame(frame);if(TT.on){frame.l=now;musTick(now);return;}if(CS){csFrame(now);return;}csAuto(now);const dt=Math.min(0.05,(now-(frame.l||now))/1000);frame.l=now;planeTick(now);if(ride){rideTick(now,dt);if(ride&&ride.sky){rideSky(now,dt);return;}}
   const S=SCENES[scene],L=LAY[scene];const d=pdLock()?(R3.on&&R3.wd?R3.wd:PD.end?PD.end.dir:0):A4.cut?A4.cut.dir:A4.ko?0:PRO?PRO.dir:PADAM?PADAM.dir:KO||invOpen||fight&&(fight.end||fight.hold)?0:(dirKey||dirTouch);opa.moving=!!d||!!(ride&&ride.walk);if(d&&!ride)wanderTick(now,d,Math.abs((runHold!=null||runKey?104:56)*(dirKey||PADAM||R3.wd?1:stickMag)*dt));hint8Tick(now);if(d||opa.air||say||fight||ride||idleLock())idleT=now;if(fight)fightTick(now,dt);sfxAmb(now);if(d){const rn=runHold!=null||runKey,sp=(PRO||A4.cut||PD.end&&scene==='takhta'?0:rn?104:56)*(dirKey||PADAM||R3.wd?((scene==='takhta'||scene==='gdi')&&!rn&&!PADAM&&!R3.on?.55:1):stickMag)*(prop.on?1.6:prop.tired&&!opa.air?.75:1);opa.face=d;opa.x+=d*sp*dt;opa.dist+=sp*dt;if(rn&&sp>70&&!opa.air&&now>dustT){dustT=now+120;FX.push({k:'pf',x:opa.x-d*7,y:opa.fy-1,t:now,c:'214,190,150',s:.45});if(((opa.dist/9)|0)%2)tone(110,70,.035,.03,'sine');}}
   {const G0=ground(opa.x),PL=S.plats||[];
@@ -1532,7 +1532,7 @@ function frame(now){requestAnimationFrame(frame);if(TT.on){frame.l=now;musTick(n
      if(opa.vy>0){let L=null;for(const p of PL){if(kpOn()&&kpThru(p))continue;const y=surf(p,opa.x);if(opa.x>=p.x0&&opa.x<=p.x1&&py<=y+(p.yf?5:0.6)&&opa.fy>=y&&(!L||y<surf(L,opa.x)))L=p;}
        if(L){opa.fy=surf(L,opa.x);opa.air=false;sfxLand(opa.vy);opa.vy=0;opa.plat=L;opa.land=now;}else if(opa.fy>=G0){opa.fy=G0;opa.air=false;sfxLand(opa.vy);opa.vy=0;opa.plat=null;opa.land=now;}}}
    opa.jy=opa.fy-G0;propIdle(now,dt);
-   const cyT=R3.on&&scene==='takhta'?0:ride&&ride.cy!=null?Math.max(0,ride.cy-OYB):(scene==='kapang'||kpOn())?kpCamY():scene==='hutan'?Math.max(0,Math.min(480-OYB,Math.round(VHT*.56)-(OYB+opa.fy))):Math.max(0,(prop.has&&(scene==='out'||scene==='lembah'||scene==='jalan'||scene==='akar')?Math.max(66,Math.round(VHT*.46)):66)-(OYB+opa.fy));camY+=(cyT-camY)*Math.min(1,dt*5);if(Math.abs(cyT-camY)<0.3)camY=cyT;OY=OYB+Math.round(camY);}
+   const cyT=R3.on&&scene==='takhta'?0:ride&&ride.cy!=null?Math.max(0,ride.cy-OYB):(scene==='kapang'||kpOn())?kpCamY():scene==='hutan'?Math.max(0,Math.min(480-OYB,Math.round(VHT*.56)-(OYB+opa.fy))):Math.max(0,(prop.has&&(scene==='out'||scene==='lembah'||scene==='jalan'||scene==='akar')?Math.max(66,Math.round(VHT*.46)):66)-(OYB+opa.fy));camY+=(cyT-camY)*Math.min(1,dt*5);if(Math.abs(cyT-camY)<0.3)camY=cyT;OY=OYB+Math.round(camY)-DLIFT;}
   const TF=tkOn(),maxX=scene==='out'?3858:scene==='lembah'?(TF?TKMAX:tkDone?S.w-16:fireOut?2158:2128):scene==='bawah'&&!bossDone&&!fight?262:scene==='hutan'?2538:scene==='takhta'?PDMAX:scene==='gdi'?GDMAX:scene==='jalan'?(A4.open||A4.cut?A4GX:A4WALL):S.w-16;if(!ride){opa.x=Math.max(TF?tkMin():kpOn()?KA0:R3.on&&scene==='takhta'?R3.x0:18,Math.min(kpOn()?KA1:R3.on&&scene==='takhta'?R3.x1:maxX,opa.x));coinTick(now);if(BALLS[scene])z2Tick(now);}
   let cb=opa.x-Math.round(VW*0.4);if(scene==='takhta'&&PD.camX!=null)cb=Math.round(PD.camX-VW/2);if(A4.cut&&A4.cut.fx!=null){cb=Math.round(A4.cut.fx-VW/2);OKO.cb=cb;OKO.cbt=now;}if(PRO&&PRO.fx!=null){cb=Math.round(PRO.fx-VW/2);OKO.cb=cb;OKO.cbt=now;}if(PADAM){const u=Math.min(1,(now-PADAM.c0)/900),e=u*u*(3-2*u),tg=Math.round((opa.x+TKX)/2-VW/2);cb=Math.round(cb+(tg-cb)*e);OKO.cb=cb;OKO.cbt=now;}else if(KO&&KO.at){const m=koNpc(KO.sp.npc);if(m){cb=Math.round((m.x+koBody(now).cx)/2-VW/2);OKO.cb=cb;OKO.cbt=now;}}else if(OKO.cbt&&now-OKO.cbt<800){const u=(now-OKO.cbt)/800,e=u*u*(3-2*u);cb=Math.round(OKO.cb+(cb-OKO.cb)*e);}if(scene==='lembah'&&opa.x>1880&&!PADAM){const k=Math.min(1,(opa.x-1880)/180),lt=Math.min(S.w-VW,opa.x-26);if(lt>cb)cb+=(lt-cb)*k;}if(ride){const q=Math.min(1,Math.abs(ride.bx-BLX)/150);cb=Math.round(ride.bx-VW*(ride.ph==='flyback'||ride.ph==='down'?.45+.17*q:.45-.09*q));}
   const tgt=Math.max(0,Math.min(S.w-VW,(scene==='kapang'||kpOn())?kpCamX():fight?(TF?Math.max(tkMin()-12,Math.min(S.w-VW,opa.x-34)):Math.round((opa.x+GB.x)/2-VW/2)):cb));cam=Math.round(tgt)+(now-shakeT<320?Math.round(Math.sin(now/18)*2):0);const cx=cam;
@@ -1885,9 +1885,9 @@ function tkFinish(now){const f=fight;fight=null;stage.classList.remove('z1-fight
   MUS.hold=now+(f.end==='win'?4600:2600);
   if(f.end==='win'){tkDone=1;equip=null;itemUI();waterN=0;fireLbl();flashT=now;const dur=now-f.t0,wb=60+10*Math.max(0,3-f.hits)+(dur<90000?10:0);confetti(TKX-40,GY-80,30,now);sfx('pop',{rate:.7});
     setTimeout(()=>{const t=performance.now();winEl.innerHTML='Yeee! Apinya padam!<small>Si Tungku jadi oven yang ramah lagi</small>';sfx('win');winEl.classList.add('on');emote('win',3000);confetti(TKX-90,GY-100,24,t);confetti(opa.x,GY-90,24,t);},700);
-    setTimeout(()=>{winEl.classList.remove('on');addScore(wb,TKX-30,GY-110,'#ffe37a');sfx('chime',{vol:.7});toast('<b>Bonus menang: +'+wb+' skor!</b> Si Tungku tersenyum dan mengembalikan <b>Loyang Oma</b> yang tertinggal di dalam ovennya, lengkap dengan sepotong bolu ogura hangat.',5600);},3700);
+    setTimeout(()=>{winEl.classList.remove('on');addScore(wb,TKX-30,GY-110,'#ffe37a');sfx('chime',{vol:.7});toast('<b>Bonus menang: +'+wb+' skor!</b> Si Tungku tersenyum dan memberikan <b>Loyang Ajaib</b> dari dalam ovennya, lengkap dengan sepotong bolu ogura hangat.',5600);},3700);
     setTimeout(()=>{boluFly=performance.now();sfx('jump',{rate:1.3,vol:.7});},4700);
-    setTimeout(()=>itemCard(loyangIcon(),'Loyang Oma','Loyang bulat milik Oma, tertinggal di dalam oven Si Tungku. Di dalamnya masih ada <b>sepotong bolu ogura</b> hangat, disimpan sebagai <b>bekal</b> di Tas.'),5200);
+    setTimeout(()=>itemCard(loyangIcon(),'Loyang Ajaib','Loyang dari dalam oven Si Tungku. Kue yang dipanggang di loyang ini tidak pernah gosong, nanti pasti bisa membantu Oma. Di dalamnya ada <b>sepotong bolu ogura</b> hangat, disimpan sebagai <b>bekal</b> di Tas.'),5200);
     setTimeout(()=>{if(scene==='lembah'&&!ride&&!fight)tkTalk(0);},9000);}
   else koGo('tk');}
 /* ================= BALON UDARA PAK BARA ================= */
@@ -1897,8 +1897,8 @@ const skipEl=document.createElement('button');skipEl.type='button';skipEl.classN
 const hutEl=document.createElement('div');hutEl.className='z1-hut';hutEl.hidden=true;hutEl.innerHTML='<div class="z1-hutc"><small>Zona 3</small><b>Hutan Jamur</b><p>Opa mendarat di tepi Hutan Jamur. Jamurnya besar-besar sekali… Petualangan di sini sedang disiapkan. Nantikan, ya!</p><button type="button" class="z1-invb" id="z1hutb">Pulang naik balon</button></div>';stage.appendChild(hutEl);
 tapBtn(skipEl,rideSkip);tapBtn(hutEl.querySelector('#z1hutb'),()=>{if(ride&&ride.ph==='hutan')rideBack();});
 const TKN={id:'tungku',type:'tk',x:TKX-40,name:'Si Tungku',lines:[]};
-function tkLines(){TKN.lines=balloonGot?['Opa sudah punya balon udara Pak Bara? Asyik! Hutan Jamur ada di seberang jurang, di balik punggungku.','Kalau bertemu Oma, kembalikan loyangnya, ya! Bilang juga bolu oguranya matang sempurna.']
-  :['Terima kasih, Opa! Maaf tadi aku marah-marah… asap ungu itu membuat kepalaku pusing.','Oma meninggalkan loyangnya di dalam ovenku. Tolong bawakan untuk Oma, ya. Bolu di dalamnya boleh Opa makan kalau lapar!','Kemarin Oma lewat sini membawa loyang bulat besar, lalu pergi ke Hutan Jamur di seberang jurang.','Jalan ke sana terputus jurang yang dalam. Temui Pak Bara di Gerbang Lembah, dia punya cara untuk menyeberang!'];}
+function tkLines(){TKN.lines=balloonGot?['Opa sudah punya balon udara Pak Bara? Asyik! Hutan Jamur ada di seberang jurang, di balik punggungku.','Kalau bertemu Oma, berikan loyang ajaibku, ya. Pasti berguna untuknya.']
+  :['Terima kasih, Opa! Maaf tadi aku marah-marah… asap ungu itu membuat kepalaku pusing.','Ini loyang ajaibku. Kue yang dipanggang di sini tidak pernah gosong. Bawa untuk Oma, ya. Bolu di dalamnya boleh Opa makan kalau lapar!','Tadi siang pasukan jamur membawa seorang nenek ke Hutan Jamur, di seberang jurang. Spora merekalah yang masuk ke cerobongku.','Jalan ke sana terputus jurang yang dalam. Temui Pak Bara di Gerbang Lembah, dia punya cara untuk menyeberang!'];}
 function tkTalk(i){TKN.x=Math.min(TKX-40,opa.x+90);tkLines();talkTo(TKN,i);}
 function baraLine(i){const b=SCENES.lembah.npcs.find(z=>z.id==='bara');if(!tkDone||balloonGot||i!==b.lines.length-1)return;
   balloonGot=1;fireLbl();rideStart('first');
@@ -2110,7 +2110,7 @@ const CSCRIPT={
   {who:'oma',t:'Paduka, kalau ingin bolu ogura, biar Oma buatkan. Untuk Paduka dan semua anak jamur.',f:C=>{C.oma.st='happy';C.oma.mouth='c';C.oma.clasp=1;C.raja.m='smug';}},
   {who:'raja',t:'Aku tidak mau dibuatkan! Aku mau resepnya. Hanya istanaku yang boleh punya bolu ogura!',f:C=>{C.raja.m='angry';C.raja.arm='up';C.raja.jT=C.now;C.oma.st='wide';C.oma.mouth='o';C.oma.clasp=0;}},
   {who:'raja',t:'Tulis ulang resepnya. Sekarang juga!',f:C=>{C.raja.arm='rest';C.stomp(C.now);}},
-  {who:'oma',t:'Tidak mau. Bolu ogura dibuat untuk dibagi, bukan untuk dikurung.',f:C=>{C.raja.m='smug';C.oma.st='half';C.oma.mouth='c';C.oma.cross=1;}},
+  {who:'oma',t:'Tidak mau. Bolu ogura dibuat untuk dibagi, bukan untuk dikuasai sendiri.',f:C=>{C.raja.m='smug';C.oma.st='half';C.oma.mouth='c';C.oma.cross=1;}},
   {who:'raja',t:'Hmph! Kalau begitu, Oma tetap di situ sampai mau menulisnya!',f:C=>{C.raja.m='angry';C.stomp(C.now);}},
   {d:1500,f:C=>{C.raja.m='smug';C.kidIn(0,ISTH-58);C.oma.st='open';},until:C=>C.kids[0].arr},
   {who:'kid',t:'Lapor, Paduka! Si Gumpal di Kampung Adonan sudah sembuh. Sporanya hilang semua!',f:C=>{C.raja.face=-1;}},
@@ -3375,7 +3375,7 @@ function a4Take(){}
 function a4Lines(){if(!A4.q)return['Opa! Syukurlah ada yang lewat. Saya Bang Jali, pengantar bahan kue ke istana.',
     'Gerbang istana hanya dibuka untuk gerobak kiriman saya. Tapi tadi, waktu saya beristirahat, semua bahan kuenya dicuri jamur-jamur kecil!',
     'Telur, tepung, susu, mentega… semuanya dibawa kabur. Lihat, ada ceceran tepung di jalan, menuju pohon besar di timur.',
-    'Opa mau masuk istana, ya? Tadi pagi saya lihat seorang nenek dibawa ke sana. Kalau Opa bisa mengambil bahannya kembali, saya bantu Opa masuk!',
+    'Opa mau masuk istana, ya? Tadi sore saya lihat seorang nenek dibawa ke sana. Kalau Opa bisa mengambil bahannya kembali, saya bantu Opa masuk!',
     'Oh ya, jalan ini berbahaya. Bawa bekal dari Kedai Kopi di Kampung Adonan. Kalau tenaga Opa berkurang, makan saja supaya pulih.'];
   if(A4.q===2)return['Pencurinya anak-anak jamur yang kelaparan? Kasihan sekali…','Mereka minta makan dan minum? Kedai Kopi di Kampung Adonan menjual bolu ogura, susu cokelat, teh, dan kopi. Bisa dibungkus, Opa!'];
   return['Ikuti ceceran tepung ke timur, Opa. Pencurinya pasti bersembunyi di dalam pohon besar itu.','Kostum jamur ini? Wajib, Opa! Jamur jahat mengira saya teman, jadi kiriman sampai ke Paduka Raja dengan aman.','Hati-hati dengan jamur mini yang jahat. Mereka bawa tombak dan pedang, dan suka melompat menerjang!'];}
@@ -3889,7 +3889,7 @@ function pdEndSteps(){const O=PD.oma,E=PD.end;return [
   {f:n=>{opa.face=1;},s:['opa','Saya datang menjemput Oma, Paduka!']},
   {f:n=>{PD.t=n;shakeT=n;sfx('growl',{vol:.7,rate:.85});pdSpore(n,34);},s:['raja','Tidak ada yang boleh pergi sebelum resep bolu ogura itu jadi milikku! GRRR!']},
   {f:n=>{O.face=Math.sign(opa.x-O.x)||1;opa.face=-O.face;},s:['oma','Opa, Paduka belum pernah makan bolu ogura yang dibuat dengan sabar. Pantas dia marah-marah terus.']},
-  {s:['oma','Oma buatkan bolu ogura untuknya sekarang. Opa bawa Loyang Oma, kan?']},
+  {s:['oma','Oma buatkan bolu ogura untuknya sekarang. Opa bawa Loyang Ajaib dari Si Tungku, kan?']},
   {f:n=>{E.loy={t:n};sfx('chime',{rate:1.1,vol:.45});},s:['opa','Ada, Oma! Ini dari Si Tungku.']},
   {f:n=>{O.face=-1;},s:['oma','Oven Paduka ada di sana. Lindungi Oma selama bolunya dipanggang, ya, Opa!']},
   {f:n=>{emote('happy',1400);opa.face=Math.sign(O.x-opa.x)||1;},s:['opa','Serahkan pada Opa! Tidak ada yang boleh mengganggu Oma!']},
@@ -5703,6 +5703,519 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
  '@media (orientation:landscape) and (max-height:480px){.z1-pzc{width:min(70%,340px);padding:10px 14px 8px}.z1-pzh{margin:0 0 8px}.z1-pzgo{min-height:44px;font-size:16px;margin-bottom:4px}.z1-pzc .tt-tg{padding:5px 2px}.z1-pzc .tt-tg small{display:none}}'+
  '</style>');
 
+/* ================= PEMBERIAN WARGA -> TAS (owner 9 Des) =================
+   "Kalau ada warga yang menawarkan sesuatu dan Opa mau, barangnya muncul di Tas." Gratis, sekali per warga.
+   Barang pemberian = bekal (masuk MENU dengan gift:1 supaya ikut sistem Tas / Pakai / Makan yang sudah ada,
+   tapi TIDAK tampil di daftar jual Kedai Kopi). Penanda sudah diberi disimpan di BEKAL['g_'+id] (ikut Simpan).
+   Minuman ditandai drink:1 -> tombol "Minum"; selain itu "Makan". */
+function gCv(w,h,paint){return icoCanvas(g=>{const f=(c,x,y,ww,hh)=>{g.fillStyle=c;g.fillRect(x,y,ww||1,hh||1);};paint(f);},w,h);}
+const GIFTS=[
+  {id:'mangga',name:'Mangga Harum Manis',hp:1,desc:'Pemberian Bu Buah, manis dan segar. Bekal: <b>+1 hati</b>.',eat:'Opa makan <b>mangga</b>. Manis dan segar!',
+   ico:()=>gCv(18,16,f=>{f('#5b3a1f',4,3,10,1);f('#5b3a1f',2,4,14,1);f('#5b3a1f',1,5,16,7);f('#5b3a1f',2,12,14,2);f('#5b3a1f',4,14,10,1);
+     f('#f7a531',2,5,14,7);f('#f7a531',3,4,12,1);f('#f7a531',3,12,12,2);f('#ffd25e',4,5,6,3);f('#fff1b8',5,5,2,1);f('#e0782a',11,9,5,3);f('#e0782a',6,12,8,1);f('#e8a33a',13,6,2,2);
+     f('#5b3a1f',8,0,1,4);f('#5ea84e',9,0,5,2);f('#8fcf6c',10,0,3,1);f('#3f7f3f',13,1,1,1);})},
+  {id:'roti',name:'Roti Hangat',hp:1,desc:'Pemberian Pak Roti, baru keluar oven. Bekal: <b>+1 hati</b>.',eat:'Opa makan <b>roti hangat</b>. Empuk sekali!',
+   ico:()=>gCv(20,14,f=>{f('#5b3a1f',3,1,14,1);f('#5b3a1f',1,2,18,1);f('#5b3a1f',0,3,20,9);f('#5b3a1f',1,12,18,1);
+     f('#d58c3d',1,3,18,9);f('#d58c3d',3,2,14,1);f('#eaa95b',2,3,16,3);f('#f7d08a',3,3,5,1);f('#b46c2c',1,10,18,2);
+     f('#8a5530',5,4,1,4);f('#8a5530',10,4,1,4);f('#8a5530',15,4,1,4);f('#fff1d6',6,4,1,1);f('#fff1d6',11,4,1,1);})},
+  {id:'wortel',name:'Wortel Segar',hp:1,desc:'Pemberian Pak Sayur, baru dipetik subuh tadi. Bekal: <b>+1 hati</b>.',eat:'Opa mengunyah <b>wortel</b>. Kriuk… segar!',
+   ico:()=>gCv(16,18,f=>{f('#3f7f3f',5,0,2,4);f('#5ea84e',7,0,2,5);f('#8fcf6c',9,1,2,4);f('#5b3a1f',4,4,8,1);f('#5b3a1f',3,5,10,4);f('#5b3a1f',4,9,8,4);f('#5b3a1f',5,13,6,3);f('#5b3a1f',6,16,4,1);
+     f('#f08a2c',4,5,8,4);f('#f08a2c',5,9,6,4);f('#f08a2c',6,13,4,3);f('#ffb35e',5,5,2,6);f('#c9621c',6,8,3,1);f('#c9621c',7,11,3,1);f('#c9621c',7,14,2,1);})},
+  {id:'madu',name:'Madu Hutan',hp:2,desc:'Pemberian Bu Madu, sebotol kecil madu hutan. Bekal: <b>+2 hati</b>.',eat:'Opa mencicipi <b>madu hutan</b>. Manisnya bikin semangat!',
+   ico:()=>gCv(16,18,f=>{f('#5b3a1f',5,0,6,1);f('#5b3a1f',4,1,8,3);f('#b8582f',5,1,6,2);f('#e0913f',5,1,6,1);f('#5b3a1f',3,4,10,1);f('#5b3a1f',2,5,12,12);f('#5b3a1f',3,17,10,1);
+     f('#f7b52c',3,5,10,12);f('#ffd86a',4,6,3,7);f('#fff3b0',4,6,1,3);f('#d98a12',3,14,10,3);f('#fffaf2',6,9,5,4);f('#e0913f',7,10,3,2);})}];
+GIFTS.forEach(g=>{if(!MENU.some(m=>m.id===g.id))MENU.push(Object.assign({gift:1,p:0},g));if(BEKAL[g.id]==null)BEKAL[g.id]=0;if(FOODK.indexOf(g.id)<0)FOODK.push(g.id);try{if(KPEO.indexOf(g.id)<0)KPEO.push(g.id);}catch(_){}});
+MENU.forEach(m=>{if(m.id==='susu'||m.id==='kopi'||m.id==='teh')m.drink=1;});
+/* barang di tangan saat dimakan: bolu & minuman pakai gambar lama, pemberian pakai ikonnya sendiri */
+{const _af=a4Food,GC={};a4Food=function(k,x,y,lv){const g=GIFTS.find(z=>z.id===k);if(!g)return _af.apply(this,arguments);
+  const c=GC[k]||(GC[k]=g.ico()),w=Math.max(2,Math.round(9*(lv==null?1:lv))),h=Math.round(9*c.height/c.width);
+  ctx.drawImage(c,0,0,Math.round(c.width*w/9),c.height,Math.round(x-4),Math.round(y-h+2),w,h);};}
+/* beri barang dari warga: kartu "Item baru", masuk Tas */
+function dlgGive(id,from,desc){const g=GIFTS.find(z=>z.id===id),m=MENU.find(z=>z.id===id);if(!m||BEKAL['g_'+(from||id)])return;
+  BEKAL[id]=(BEKAL[id]||0)+1;BEKAL['g_'+(from||id)]=1;bagEl.classList.add('new');try{itemUI();}catch(_){}try{if(typeof a4Hud==='function')a4Hud();}catch(_){}
+  sfx('chime',{vol:.6});tone(880,1320,.08,.05,'triangle');
+  itemCard(m.ico(),m.name,(desc||(g?g.desc:m.desc))+' Disimpan di <b>Tas</b> sebagai bekal. Dimakan saat tenaga Opa berkurang.');}
+const dlgGot=k=>!!BEKAL['g_'+k];
+
+/* ================= ISI MODE DIALOG (owner 8-9 Des) =================
+   Revisi 9 Des (owner): kalimat natural, warga ikut panik saat tahu Oma belum pulang, nyambung dengan catatan Oma di
+   prolog ("Oma pergi sebentar cari bahan kue", berangkat PAGI INI).
+   Rute Oma pagi ini (petunjuk paling jelas di toko bahan kue):
+     Pak Warung (mentega + susu; tepung habis -> disarankan ke gudang tepung) -> Mbok Telur (telur; tanya jalan ke gudang)
+     -> Kedai Kopi (teh + daftar belanja) -> Gudang Tepung (Pak Yanto mengantar ke ruang bawah tanah, lantai bergetar,
+     Pak Yanto lari; waktu ia berani mengintip lagi, Oma sudah tidak ada).
+   Si Gumpal: Oma mencoba menenangkannya (sendok kayu tertinggal), lalu pergi cari tepung ke kincir Lembah Oven.
+   Lembah Oven (sore): Oma minta tepung ke Mas Gandum tadi siang, lalu PASUKAN JAMUR datang dan membawanya ke Hutan Jamur.
+     Spora mereka masuk ke cerobong Si Tungku -> mengamuk. Warga panik, memperingatkan Opa, dan minta tolong soal oven.
+     Loyang di oven Si Tungku = Loyang Ajaib, nanti membantu Oma.
+   Area 3: Opa sudah membaca surat Oma -> tidak bertanya soal Oma lagi; obrolan soal cara ke istana, Si Kapang, Kabut Ungu.
+   Area 4: soal masuk istana bersama Bang Jali.
+   Format: g (sapaan Opa), hi (balasan warga), again, oma {q,a,r} (topik utama, tidak harus soal Oma),
+   ex [{q,a,r, after, when, give:id (barang pemberian -> Tas), gk, gd, shop:'warung'|'kedai'|'ogura'|'jali'}], bye.
+   r boleh array; DNW(t,m) di dalam r = warga menanggapi balik. DPK = panik, DSD = cemas. */
+const NPCL={};Object.values(SCENES).forEach(S=>(S.npcs||[]).forEach(n=>{if(!NPCL[n.id])NPCL[n.id]=(n.base||n.lines||[]).slice();}));
+const DGD=(a,b)=>()=>bossDone?b:a,DTK=(a,b)=>()=>tkDone?b:a;
+const DPK=t=>({t,m:'panic'}),DSD=t=>({t,m:'sad'}),DNW=(t,m)=>({t,m:m||'',n:1});
+const DLG={
+/* ---------- Area 1: Kampung Adonan (pagi) ---------- */
+warung:{hi:()=>bought?'Pagi lagi, Opa! Bola air ajaibnya sudah terpakai?':'Pagi, Opa! Mau belanja apa hari ini?',
+  oma:{q:DGD('Pak, tadi pagi Oma belanja di sini? Sampai sekarang dia belum pulang.','Pak, ternyata Oma pergi ke Lembah Oven.'),
+    a:DGD([DPK('Lho, Oma belum pulang? Waduh…'),'Tadi pagi-pagi sekali Oma belanja di sini, Opa. Beli mentega dan susu.','Oma juga cari tepung terigu, tapi stok saya habis. Jadi saya sarankan ambil di gudang tepung, di ujung kampung.'],
+      ['Lembah Oven? Jauh juga, Opa.','Tadi pagi Oma cuma belanja mentega dan susu di sini. Tidak bilang mau pergi sejauh itu.']),
+    r:DGD('Gudang tepung… Berarti Oma ke sana. Terima kasih, Pak!','Opa juga kaget. Opa susul ke sana.')},
+  ex:[{q:'Opa mau belanja, Pak.',a:[()=>bought?'Silakan, Opa! Ini daftar barangnya.':'Silakan, Opa! Ada bola air ajaib di etalase, bisa memadamkan api apa saja.'],shop:'warung'}],
+  bye:'Hati-hati, Opa. Kabari saya kalau Oma sudah ketemu!'},
+barista:{nm:'Mbak',hi:'Selamat pagi, Opa! Mau pesan apa?',
+  oma:{q:DGD('Mbak, tadi Oma mampir ke sini? Dari pagi dia belum pulang.','Mbak, ternyata Oma pergi ke Lembah Oven.'),
+    a:DGD([DPK('Hah, belum pulang? Aduh, Opa…'),'Tadi Oma mampir sebentar, pesan teh hangat sambil menulis daftar belanja.','Waktu bayar, Oma tanya, "Pak Yanto sudah buka gudang tepung belum, ya?"'],
+      ['Lembah Oven? Pantas tidak kelihatan lagi.','Semoga Oma bawa bekal yang cukup, ya, Opa.']),
+    r:DGD('Gudang tepung lagi. Pasti Oma ke sana.','Opa yang bawa bekal. Opa susul dia.')},
+  ex:[{q:'Opa mau beli bekal untuk di jalan, Mbak.',a:['Boleh, Opa! Semua menu bisa dibungkus. Kalau tenaga Opa habis di jalan, makan saja, pasti pulih lagi.'],shop:'kedai'}],
+  bye:'Semangat, Opa! Semoga Oma cepat ketemu.'},
+tamu:{nm:'Pak',hi:'Pagi, Opa. Ngopi dulu?',
+  oma:{q:DGD('Maaf, Pak. Bapak lihat Oma pagi ini? Dia belum pulang.','Pak, ternyata Oma pergi ke Lembah Oven.'),
+    a:DGD(['Oma yang jago bolu ogura itu? Tadi duduk di meja sebelah, sibuk menulis.','Coba tanya Mbak Barista, Opa. Dia yang melayani Oma.'],['Wah, jauh juga. Semoga cepat ketemu, Opa.']),
+    r:DGD('Baik, terima kasih, Pak.','Terima kasih, Pak.')},
+  ex:[{q:'Bapak tahu soal gudang tepung?',a:DGD(['Gudang di ujung kampung itu punya ruang bawah tanah, Opa. Tempat menyimpan karung tepung terbaik.',DPK('Tapi sejak tadi pagi lantainya bergetar. Saya tidak berani lewat situ.')],['Katanya adonan di ruang bawah tanahnya sudah tenang. Opa yang membereskan, ya?']),r:DGD('Bergetar… Opa harus lihat ke sana.','Hehe, kebetulan saja, Pak.')}],
+  bye:'Hati-hati di jalan, Opa.'},
+gump:{nm:'Gumpal',g:'Gumpal, kamu sudah tenang sekarang?',hi:'Sudah, Opa! Badanku ringan lagi, selembut bolu ogura.',again:'Ada apa lagi, Opa?',
+  oma:{q:'Gumpal, kamu lihat Oma?',a:['Lihat, Opa. Oma sempat turun ke sini waktu aku mulai kena spora.','Oma berusaha menenangkan aku, sampai sendok kayunya tertinggal.',DSD('Maaf, Opa… aku malah membuat Oma takut. Katanya Oma mau cari tepung ke kincir di Lembah Oven.')],r:'Bukan salahmu, Gumpal. Opa susul Oma ke Lembah Oven.'},
+  ex:[{q:'Kenapa kamu sampai mengamuk?',a:['Spora jamur aneh, Opa. Badanku jadi bengkak dan rasanya marah terus.','Sekarang sudah ringan lagi. Oh ya, peti emas di sini untuk Opa, tanda terima kasihku!'],r:'Terima kasih, Gumpal. Syukurlah kamu sudah sembuh.'}],
+  bye:'Hati-hati, Opa. Jangan sampai kena spora, ya!'},
+roti:{hi:()=>dlgGot('roti')?'Pagi lagi, Opa! Rotinya enak?':'Pagi, Opa! Rotinya baru keluar oven, masih hangat.',
+  oma:{q:DGD('Pak Roti, lihat Oma? Dari pagi dia belum pulang.','Pak, ternyata Oma pergi ke Lembah Oven.'),
+    a:DGD([DPK('Belum pulang? Waduh, tumben sekali.'),'Saya tidak lihat, Opa. Tapi kalau belanja bahan kue, Oma biasanya ke Pak Warung dulu, lalu ke Mbok Telur.'],['Lembah Oven? Kebetulan, kincir Mas Gandum ada di sana.','Tepungnya paling halus se-lembah. Pantas Oma ke sana.']),
+    r:DGD('Baik, Opa tanya mereka.','Semoga Oma baik-baik saja di sana.')},
+  ex:[{when:()=>!dlgGot('roti'),q:'Wah, wangi sekali rotinya.',a:['Bawa satu, Opa. Gratis, buat bekal di jalan!','Oh ya, tepung saya habis. Kalau Opa ke Lembah Oven, tolong bawakan sekarung dari kincir Mas Gandum, ya. Nanti saya kasih hadiah istimewa!'],give:'roti',r:'Terima kasih, Pak. Opa ingat pesannya.'},
+    {when:()=>dlgGot('roti')&&!flourDone,q:'Soal tepung tadi, Pak…',a:['Sebenarnya ada, Opa. Tepung saya habis.','Kalau Opa ke Lembah Oven, tolong bawakan sekarung tepung dari kincir Mas Gandum. Nanti saya kasih hadiah istimewa!'],r:'Baik, Pak. Opa ingat.'},
+    {when:()=>!!flourDone,q:'Tepungnya cukup, Pak?',a:['Cukup sekali! Tepung Mas Gandum memang paling halus. Terima kasih lagi, Opa.'],r:'Sama-sama, Pak.'}],
+  bye:'Hati-hati di jalan, Opa!'},
+buah:{nm:'Bu',hi:()=>dlgGot('mangga')?'Pagi lagi, Opa! Mangganya manis, kan?':'Pagi, Opa! Mangganya lagi manis-manisnya. Mau coba?',
+  oma:{q:DGD('Bu, lihat Oma lewat sini? Dia belum pulang dari belanja.','Bu, Oma ternyata pergi ke Lembah Oven.'),
+    a:DGD([DPK('Aduh, belum pulang?'),'Saya tidak lihat, Opa. Tapi pembeli tadi ramai membicarakan gudang tepung.',DPK('Katanya ada adonan yang mengembang sendiri sampai ke ruang bawah tanah!')],['Syukurlah, bukan terjebak di gudang.','Pembeli di sini semua membicarakan Opa, lho. Katanya Opa menenangkan adonan raksasa!']),
+    r:DGD('Semoga Oma tidak terjebak di sana…','Terima kasih, Bu. Sekarang Opa harus menyusul Oma.')},
+  ex:[{when:()=>!dlgGot('mangga'),q:'Boleh, Bu. Opa mau coba mangganya.',a:['Ambil saja, Opa, gratis! Buat bekal di jalan.'],give:'mangga',r:'Terima kasih banyak, Bu.'}],
+  bye:'Semoga cepat ketemu Oma, ya, Opa!'},
+sayur:{nm:'Pak',hi:()=>dlgGot('wortel')?'Pagi lagi, Opa! Wortelnya renyah?':'Pagi, Opa! Wortelnya baru dipetik subuh tadi.',
+  oma:{q:DGD('Pak, lihat Oma? Dia pergi belanja dari pagi, belum pulang.','Pak, ternyata Oma pergi ke Lembah Oven.'),
+    a:DGD(['Wah, saya sibuk menata sayur sejak subuh, Opa. Tidak sempat lihat.','Coba tanya di Kedai Kopi. Di sana semua orang ngobrol, pasti ada yang lihat.'],['Jauh juga, ya. Hati-hati di jalan, Opa.']),
+    r:DGD('Kedai Kopi… Baik, Pak.','Iya, Pak.')},
+  ex:[{when:()=>!dlgGot('wortel'),q:'Wortelnya kelihatan segar sekali, Pak.',a:['Ambil satu, Opa, gratis! Dimakan mentah juga enak, bikin mata terang.'],give:'wortel',r:'Wah, terima kasih, Pak.'}],
+  bye:'Hati-hati, Opa!'},
+bunga:{nm:'Bu',hi:'Pagi, Opa! Mawarnya lagi mekar semua.',
+  oma:{q:'Bu, Oma sudah mampir beli mawar hari ini?',
+    a:DGD(['Belum, Opa. Padahal biasanya Oma mampir tiap pagi.',DSD('Tumben sekali… Oma tidak apa-apa, kan?')],['Belum, Opa. Katanya Oma pergi ke Lembah Oven, ya? Pantas tidak mampir.']),
+    r:DGD(['Oma pergi cari bahan kue dari pagi, tapi belum pulang.',DNW('Ya ampun… Semoga Oma tidak kenapa-kenapa, Opa.','panic')],'Iya. Opa mau menyusulnya.')},
+  ex:[{after:'oma',q:'Tolong simpankan setangkai untuk Oma, ya.',a:['Pasti, Opa! Saya simpankan yang paling merah.','Ambil nanti, sepulang Opa bersama Oma, ya.'],r:'Janji. Opa pulang membawa Oma.'}],
+  bye:'Saya tunggu, ya, Opa!'},
+telur:{nm:'Mbok',hi:'Pagi, Opa! Telur kampung, baru dari kandang.',
+  oma:{q:DGD('Mbok, tadi pagi Oma beli telur di sini? Dia belum pulang.','Mbok, ternyata dari gudang Oma pergi ke Lembah Oven.'),
+    a:DGD(['Iya, Opa, pagi-pagi sekali. Oma borong tiga kerat telur, katanya mau membuat bolu ogura yang besar.',DPK('Belum pulang? Waduh… Tadi Oma tanya jalan ke gudang tepung.'),'Saya tunjukkan: lurus terus ke ujung kampung, gudang yang atapnya paling besar.'],
+      ['Ke Lembah Oven? Pasti mau cari tepung di kincir Mas Gandum.','Semoga Oma cepat pulang, ya, Opa.']),
+    r:DGD('Berarti Oma ke gudang tepung. Opa ke sana sekarang!','Terima kasih, Mbok.')},
+  bye:'Hati-hati, Opa!'},
+ibu:{hi:'Pagi, Opa! Sehat?',
+  oma:{q:DGD('Bu Sari, Oma kelihatan di pasar? Dia belum pulang.','Bu, ternyata Oma pergi ke Lembah Oven.'),
+    a:DGD([DSD('Belum, Opa. Biasanya kami belanja bareng, tapi hari ini Oma tidak mengajak.'),DPK('Belum pulang dari pagi? Aduh, saya jadi ikut cemas.')],['Ke Lembah Oven? Pantas tidak kelihatan di pasar.','Semoga cepat ketemu, Opa.']),
+    r:DGD('Opa juga. Opa cari terus.','Terima kasih, Bu.')},
+  ex:[{q:'Pasarnya ramai, ya, Bu?',a:['Ramai sekali, Opa! Saya sampai lupa mau beli apa. Hihi.'],r:'Opa juga sering begitu.'}],
+  bye:'Sehat-sehat, Opa. Semoga Oma cepat ketemu.'},
+pemuda:{g:'Halo, Dimas! Rajin sekali olahraga.',hi:'Halo, Opa! Dua putaran lagi, nih.',
+  oma:{q:DGD('Dimas, kamu lihat Oma waktu lari pagi?','Dimas, ternyata Oma pergi ke Lembah Oven.'),
+    a:DGD(['Lihat, Opa! Tadi Oma jalan cepat ke ujung kampung, bawa keranjang penuh belanjaan.','Arahnya ke gudang tepung.'],['Lembah Oven? Kalau lari, mungkin setengah hari baru sampai, Opa!']),
+    r:DGD(['Masalahnya, sampai sekarang Oma belum pulang.',DNW('Hah? Belum pulang? Waduh… gudang itu kan bergetar dari tadi!','panic'),'Opa susul ke sana sekarang.'],'Opa jalan saja, pelan-pelan tapi pasti.')},
+  ex:[{q:'Peti di genteng rumah Nenek Sumi bisa diambil?',a:()=>prop.has?['Opa sudah punya kipas ajaib? Keren! Terbang saja ke gentengnya, Opa!']:['Tinggi banget, Opa. Lompat setinggi apa pun tidak sampai.','Kata kakak kelasku, di Hutan Jamur ada paman tukang servis yang bisa membuat kipas ajaib. Yang memegangnya bisa terbang!'],r:()=>prop.has?'Ayo, Opa coba.':'Kipas ajaib… Opa ingat itu.'}],
+  bye:'Semangat, Opa!'},
+pos:{hi:DGD('Opa! Bagaimana, sudah ketemu Oma?','Opa! Katanya gudang sudah tenang. Hebat!'),
+  oma:{q:DGD('Belum, Pak. Di mana tepatnya Bapak lihat Oma tadi?','Kata Gumpal, Oma pergi ke Lembah Oven.'),
+    a:DGD(['Di depan gudang tepung, Opa, di ujung kampung. Oma membawa keranjang besar.',DPK('Waktu itu lantai gudangnya sudah mulai bergetar. Saya sempat teriak, tapi Oma tetap masuk.')],['Lembah Oven… Saya sering antar surat ke sana.','Jalannya lewat gerbang kampung, lalu menanjak. Hati-hati, Opa.']),
+    r:DGD('Oma memang keras kepala kalau soal tepung.','Terima kasih, Pak Pos.')},
+  ex:[{q:'Ada surat untuk rumah kami, Pak?',a:['Ada, Opa, untuk Oma. Nanti saja saya titipkan, setelah Oma ketemu.'],r:'Baik. Biar Opa sampaikan langsung.'}],
+  bye:'Siap, Opa! Hati-hati.'},
+kuli:{nm:'Mas Joko',hi:'Pagi, Opa! Aduh, berat… karung ini mau dibawa ke gudang.',
+  oma:{q:DGD('Mas Joko, lihat Oma? Dia belum pulang dari pagi.','Mas, ternyata Oma sudah keluar dari gudang. Dia pergi ke Lembah Oven.'),
+    a:DGD(['Lihat, Opa. Tadi pagi Oma masuk ke gudang tepung.',DPK('Saya tidak sempat lihat dia keluar. Lalu lantai gudangnya bergetar hebat…')],['Syukurlah! Saya sempat takut sekali, Opa.','Pantas saya tidak lihat. Pasti lewat pintu belakang.']),
+    r:DGD('Opa harus lihat ke gudang itu.','Opa juga lega.')},
+  ex:[{q:'Ada yang aneh di gudang, Mas?',a:DGD([DPK('Ada, Opa! Dari bawah lantainya terdengar "blup… blup…", seperti adonan yang terus mengembang.'),'Saya sampai tidak berani menaruh karung di dalam.'],['Sudah sepi, Opa. Karungnya bisa saya taruh lagi. Terima kasih, ya!']),r:DGD('Biar Opa yang lihat.','Sama-sama, Mas.')}],
+  bye:'Hati-hati, Opa. Saya lanjut angkat karung.'},
+kakek:{nm:'Darmo',g:'Darmo! Masih betah di bangku ini?',hi:'Eh, Opa. Duduk sini, ngobrol sebentar.',
+  oma:{q:DGD('Darmo, kamu lihat Oma lewat? Dia belum pulang dari belanja.','Darmo, ternyata Oma pergi ke Lembah Oven.'),
+    a:DGD(['Tadi pagi lewat depan bangku ini. Langkahnya cepat sekali, keranjangnya penuh.','Saya panggil, dia cuma melambai, "Nanti, ya, Darmo! Mau ke gudang tepung!"'],['Lembah Oven? Dulu kita ke sana waktu muda, ingat? Jalannya menanjak.','Bawa bekal, Opa. Umur kita sudah tidak muda lagi.']),
+    r:DGD(['Gudang tepung lagi…',DNW('Hati-hati, Opa. Kata orang, sejak pagi ada yang aneh di gudang itu.','sad')],'Iya, Darmo. Opa bawa bekal.')},
+  ex:[{q:'Ada kabar apa di koran, Darmo?',a:DGD(['Harga cabai naik lagi. Hadeh.','Tapi orang kampung lebih ramai membicarakan adonan hidup di bawah gudang tepung.','Persis dongeng waktu kita kecil: adonan bisa hidup kalau kena spora jamur aneh.'],['Harga cabai naik lagi. Hadeh.','Tapi yang paling ramai, kabar Opa menenangkan adonan hidup di gudang. Hebat kau!']),r:DGD('Spora jamur… Opa harus hati-hati.','Hehe, tidak seberapa.')},
+    {after:'oma',q:'Ingat dulu kita sering duduk di sini bertiga?',a:['Ingat, dong. Kau, Oma, dan saya, makan bolu ogura di bangku ini.','Cepat bawa Oma pulang. Saya kangen bolunya.'],r:'Pasti, Darmo.'}],
+  bye:'Pergilah, Opa. Jemput istrimu.'},
+anak1:{g:'Halo, Budi!',hi:'Opa! Main kejar-kejaran, yuk!',
+  oma:{q:DGD('Budi, kamu lihat Oma?','Budi, Oma ternyata pergi ke Lembah Oven.'),
+    a:DGD(['Nggak, Opa… Memangnya Oma ke mana?'],['Jauh banget! Opa jangan lupa bawa Oma pulang, ya!']),
+    r:DGD(['Oma pergi belanja dari pagi, tapi belum pulang.',DNW('Hah?! Terus nanti siapa yang bikinin aku bolu ogura? Opa harus cari Oma sampai ketemu!','panic'),'Iya, Budi. Opa janji.'],'Janji.')},
+  ex:[{q:'Main kejar-kejarannya nanti, ya.',a:['Yaaah… Janji, ya, Opa!'],r:'Janji.'}],
+  bye:'Dadah, Opa!'},
+anak2:{g:'Halo, Ani!',hi:'Opa! Opa lihat kupu-kupu kuning tadi?',
+  oma:{q:DGD('Ani, kamu lihat Oma?','Ani, jejak adonan di gudang masih ada?'),
+    a:DGD(['Nggak, Opa. Tapi aku lihat sesuatu di gudang…',DPK('Ada jejak adonan lengket keluar dari pintu di lantai gudang! Pasti ada yang hidup di bawah sana!')],['Sudah hilang, Opa! Opa yang membereskan, ya?']),
+    r:DGD('Jangan dekat-dekat gudang dulu, ya, Ani.','Hehe, rahasia.')},
+  bye:'Iya, Opa!'},
+nelayan:{nm:'Ujang',g:'Pagi, Ujang. Dapat ikan?',hi:'Sst… pelan-pelan, Opa. Nanti ikannya kabur.',
+  oma:{q:DGD('(berbisik) Ujang, kamu lihat Oma? Dia belum pulang.','(berbisik) Ujang, Oma ternyata ke Lembah Oven.'),
+    a:DGD(['(berbisik) Tadi pagi ada yang menyeberang jembatan bawa keranjang besar. Mirip Oma.','Jalannya ke arah gudang tepung. Saya tidak berani panggil, takut ikannya kabur.'],['(berbisik) Wah. Semoga cepat ketemu, Opa.']),
+    r:DGD('(berbisik) Terima kasih, Ujang.','(berbisik) Iya.')},
+  bye:'Sst… hati-hati, Opa.'},
+ina:{hi:'Pagi, Opa! Maaf, tangan saya penuh tepung. Pesanan roti sobek lagi banyak.',
+  oma:{q:DGD('Bu Ina, Oma mampir ke dapur Ibu? Dia belum pulang dari belanja.','Bu Ina, ternyata Oma pergi ke Lembah Oven.'),
+    a:DGD([DPK('Belum pulang? Aduh… Tidak mampir ke sini, Opa.'),'Tapi tadi Oma lewat depan, buru-buru sekali. Katanya tepung di warung habis, jadi mau ambil di gudang.'],['Lembah Oven? Pasti mau cari tepung di kincir.','Oma pernah bilang, adonan itu tahu kalau kita buru-buru. Semoga Oma ingat nasihatnya sendiri.']),
+    r:DGD('Terima kasih, Bu. Opa ke gudang tepung.','Semoga, Bu.')},
+  ex:[{q:'Peti emas di genteng itu punya siapa?',a:()=>prop.has?['Itu kipas ajaib, ya, Opa? Wah, sekarang petinya bisa diambil!']:['Entah, Opa. Kemarin Nenek Sumi mau naik mengambilnya, eh tangganya patah.','Pembeli roti saya pernah cerita, di Hutan Jamur ada kipas ajaib yang bisa membuat orang terbang. Kalau Opa punya, pasti sampai.'],r:()=>prop.has?'Biar Opa terbang ke sana.':'Kipas ajaib dari Hutan Jamur… Opa catat.'}],
+  bye:'Hati-hati, Opa!'},
+ucok:{hi:'Pagi, Opa! Kocok terus sampai mengembang… ini untuk bolu ogura.',
+  oma:{q:DGD('Pak Ucok, lihat Oma? Dia belum pulang dari belanja.','Pak Ucok, Oma ternyata ke Lembah Oven.'),
+    a:DGD([DSD('Belum lihat, Opa. Padahal saya mau pamer kocokan putih telur saya.'),'Kalau Oma belanja bahan kue, biasanya mampir ke Mbok Telur. Coba tanya dia, Opa.'],['Wah. Nanti kalau Oma pulang, saya pamer kocokan saya, ya!']),
+    r:DGD('Baik, Pak. Terima kasih.','Oma pasti bangga.')},
+  ex:[{q:'Siapa yang mengajari Bapak mengocok?',a:['Oma, Opa! Rahasia bolu ogura yang lembut ada di kocokan putih telurnya.'],r:'Pantas kocokannya rapi sekali.'}],
+  bye:'Kocok terus… eh, hati-hati, Opa!'},
+bambang:{hi:'Pagi, Opa! Lagi menggilas kulit pastel. Harus tipis, tapi jangan sampai sobek.',
+  oma:{q:DGD('Pak Bambang, Oma lewat sini? Dia belum pulang dari pagi.','Pak, ternyata Oma pergi ke Lembah Oven.'),
+    a:DGD(['Tidak lihat, Opa.',DPK('Waduh… semoga Oma tidak ke gudang tepung. Katanya ada gumpalan adonan raksasa di ruang bawah tanahnya!')],['Syukurlah bukan terjebak di gudang.','Gumpalan adonan itu sudah jinak, kan? Kata orang, berkat Opa!']),
+    r:DGD('Justru ke sana Oma pergi. Opa harus cepat.','Iya, Pak. Tapi Oma belum ketemu.')},
+  ex:[{q:'Wah, kulit pastelnya tipis sekali!',a:['Hehe. Tahun lalu saya juara lomba menggilas adonan sekampung.'],r:'Pantas! Hebat, Pak.'}],
+  bye:'Semangat, Opa!'},
+lala:{hi:'Maaf, Opa, mixernya berisik! Apa? Oh, selamat pagi!',
+  oma:{q:DGD('Mbak Lala, lihat Oma? Dia belum pulang.','Mbak, Oma ternyata pergi ke Lembah Oven.'),
+    a:DGD(['Oma? Tidak lihat, Opa.',DPK('Tapi aduh, pagi ini aneh sekali. Mixer saya bergoyang sendiri, seperti ada yang menggeram dari bawah tanah!')],['Oh, syukurlah. Mixer saya juga sudah tenang lagi. Opa yang membereskan, ya?']),
+    r:DGD('Dari bawah tanah… Opa makin cemas.','Sedikit, Mbak. Sekarang Opa menyusul Oma.')},
+  ex:[{q:'Adonan apa yang sedang dibuat?',a:['Adonan bolu, Opa. Harus ringan seperti awan. Sebentar lagi masuk oven.'],r:'Wanginya sudah tercium.'}],
+  bye:'Hati-hati, Opa!'},
+jaga:{hi:DGD('Opa! Mau ke gudang? Hati-hati, di dalam sedang tidak aman.','Opa! Gudang sudah tenang. Terima kasih banyak!'),
+  oma:{q:DGD('Pak Yanto, Oma masuk ke gudang? Dia belum pulang dari pagi.','Pak Yanto, kata Gumpal, Oma pergi ke Lembah Oven.'),
+    a:DGD(['Iya, Opa. Tadi pagi Oma datang mencari tepung terbaik untuk bolu ogura.','Saya antar ke ruang bawah tanah, tempat karung-karung terbaik disimpan.',DPK('Lalu lantainya bergetar, ada suara "grrr… blup…". Saya lari ke atas, Opa.'),DSD('Waktu saya berani mengintip lagi, Oma sudah tidak kelihatan. Saya tidak tahu dia ke mana…')],
+      ['Ke Lembah Oven? Syukurlah tidak terjebak di bawah sana, Opa.',DSD('Saya masih merasa bersalah sudah lari meninggalkan Oma.'),'Jalannya lewat gerbang kampung, sekarang sudah terbuka. Cepat susul, Opa!']),
+    r:DGD('Mungkin ada petunjuk di bawah sana. Opa turun sekarang.','Sudah, Pak. Opa susul Oma sekarang.')},
+  ex:[{when:()=>!bossDone,q:'Lewat mana Opa bisa turun, Pak?',a:[DPK('Opa mau turun? Saya tidak berani menemani…'),'Pintunya ada di lantai gudang. Hati-hati, Opa.'],r:'Biar Opa yang turun.'}],
+  bye:'Hati-hati, Opa! Saya jaga di sini.'},
+rina:{hi:'Pagi, Opa! Lagi mengayak tepung, biar tidak menggumpal.',
+  oma:{q:DGD('Teh Rina, lihat Oma? Dia belum pulang dari belanja.','Teh, Oma ternyata pergi ke Lembah Oven.'),
+    a:DGD(['Tidak lihat, Opa. Tapi tadi pagi pintu gudang tepung terbuka sedikit.','Biasanya selalu dikunci rapat. Mungkin Oma yang masuk?'],['Syukurlah, Opa. Tadi saya takut sekali waktu lantai gudang bergetar.']),
+    r:DGD('Bisa jadi. Oma memang mau mengambil tepung.','Sekarang sudah aman.')},
+  ex:[{when:()=>!bossDone,q:'Ada kejadian aneh pagi ini?',a:[DPK('Ada, Opa! Lantai gudang bergetar. Katanya ada adonan raksasa mengamuk di ruang bawah tanah.')],r:'Opa harus cepat.'}],
+  bye:'Hati-hati, Opa!'},
+nenek:{nm:'Nenek',hi:()=>dlgGot('nenek')?'Eh, Opa. Tehnya sudah diminum?':'Eh, Opa. Pagi-pagi sudah jalan-jalan?',
+  oma:{q:DGD('Nek, tadi Oma mampir ke sini? Dia belum pulang dari pagi.','Nek, Oma ternyata ke Lembah Oven.'),
+    a:DGD(['Mampir, Opa, pagi-pagi sekali. Oma tanya, Nenek punya tepung atau tidak.',DPK('Belum pulang? Ya ampun… Tepung Nenek juga habis, jadi Oma bilang mau ke gudang tepung.')],['Pasti mau cari tepung di kincir. Tepung di sana paling halus.','Bawa Oma pulang, ya, Opa. Nenek kangen ngobrol sama dia.']),
+    r:DGD('Terima kasih, Nek. Opa susul.','Pasti, Nek.')},
+  ex:[{q:'Nek, peti emas di genteng itu punya siapa?',a:()=>prop.has?['Opa bawa kipas ajaib? Wah, ambil saja petinya, Opa. Hati-hati di atas genteng, ya.']:['Entah siapa yang menaruhnya, Opa. Tangga Nenek patah kemarin, tukangnya baru datang minggu depan.','Dulu almarhum suami Nenek cerita, di Hutan Jamur ada kipas ajaib. Siapa yang memegangnya bisa terbang.',dlgGot('nenek')?'Kalau Opa menemukannya, ambil saja petinya, ya.':'Kalau Opa menemukannya, ambil saja petinya. Ini, bawa teh hangat Nenek untuk di jalan.'],
+    give:'teh',gk:'nenek',gd:'Teh hangat buatan Nenek Sumi, dituang ke botol. Bekal: <b>+1 hati</b>.',r:()=>prop.has?'Terima kasih, Nek.':dlgGot('nenek')?'Kipas ajaib… Opa ingat, Nek.':'Kipas ajaib… Terima kasih tehnya, Nek.'}],
+  bye:'Hati-hati, Opa. Jaga kesehatan.'},
+/* ---------- Area 2: Lembah Oven (sore). Oma dibawa pasukan jamur tadi siang ---------- */
+ogura:{nm:'Mbak Sekar',hi:'Sore, Opa… Maaf, lembah sedang kacau. Tapi ogura saya masih hangat kalau Opa butuh tenaga.',
+  oma:{q:'Mbak, ada seorang nenek lewat sini? Itu istri saya. Katanya dia mau cari tepung.',
+    a:['Nenek yang ramah itu? Iya, Opa. Tadi siang dia mampir sebentar di lapak saya.','Dia tanya jalan ke kincir Mas Gandum, katanya mau cari tepung.',DPK('Tidak lama kemudian orang-orang berteriak. Pasukan jamur datang ke dekat kincir!')],
+    r:['Pasukan jamur?! Oma…',DNW('Tanya Mas Gandum di kincir, Opa. Dia yang paling dekat waktu itu.','sad')]},
+  ex:[{q:'Opa mau beli oguranya, Mbak.',a:['Boleh, Opa! Sekali makan, Opa dapat dua hati kuning untuk selamanya. Ini lapaknya.'],shop:'ogura'}],
+  bye:'Hati-hati, Opa! Jangan dekat-dekat jamur ungu, ya.'},
+bara:{quest:1,hi:'Opa! Untung Opa datang.',
+  oma:{q:'Pak Bara, apa yang terjadi di lembah ini?',a:[DPK('Tadi siang pasukan jamur datang, Opa! Mereka meniupkan spora ungu ke cerobong Si Tungku.'),'Si Tungku langsung mengamuk. Apinya menutup jalan ke Hutan Jamur.',DSD('Lalu mereka membawa seorang nenek menyeberang jurang. Saya tidak bisa berbuat apa-apa…')],
+    r:['Nenek itu istri saya, Pak.',DNW('Ya ampun… Kalau begitu Opa harus cepat. Tolong bantu saya padamkan Si Tungku dulu, baru jalannya terbuka.','panic')]},
+  kq:'Tolong ulangi petunjuknya, Pak.',
+  bye:'Hati-hati, Opa!'},
+loyang:{hi:'Sore, Opa. Lelah, ya, jalan dari kampung?',
+  oma:{q:'Lumayan, Bu. Opa sedang mencari Oma, istri saya. Ibu lihat dia?',
+    a:[DPK('Nenek yang dibawa pasukan jamur itu? Ya ampun, Opa…'),'Tadi siang mereka lewat depan rumah saya. Nenek itu dipapah jamur-jamur kecil ke arah jurang, menuju Hutan Jamur.',DSD('Dia sempat menoleh dan bilang, "Tenang, saya baik-baik saja." Kasihan sekali.')],
+    r:'Itu memang Oma. Selalu menenangkan orang lain…'},
+  ex:[{q:'Kenapa oven besar itu mengamuk, Bu?',a:DTK([DPK('Spora ungu dari pasukan jamur masuk ke cerobong Si Tungku. Sejak itu apinya tidak bisa padam!'),'Rumah-rumah kami jadi panas sekali. Tolong, Opa, kalau bisa tenangkan dia.',DSD('Tapi hati-hati dengan sporanya. Bikin batuk dan pusing.')],['Sekarang Si Tungku sudah ramah lagi. Terima kasih, Opa!']),r:DTK('Opa coba, Bu.','Syukurlah.')}],
+  bye:'Semoga cepat bertemu Oma, Opa.'},
+gandum:{quest:1,nw:[0],hi:'Halo, Opa!',
+  oma:{q:'Mas Gandum, tadi siang ada nenek mampir ke kincir? Itu istri saya.',
+    a:['Nenek yang ramah itu? Iya, Opa. Dia minta tepung paling halus. Katanya tepung di gudang kampung tidak bisa diambil.',DPK('Waktu saya sedang menimbang tepungnya, pasukan jamur datang. Mereka langsung membawa nenek itu!'),DSD('Saya mau menolong, tapi sporanya bikin saya batuk-batuk. Maaf, Opa…')],
+    r:['Bukan salahmu, Mas. Mereka membawa Oma ke mana?',DNW('Ke seberang jurang, ke Hutan Jamur. Tapi jalannya tertutup api Si Tungku.','sad')]},
+  kq:'Soal tepung untuk Pak Roti, bagaimana tadi?',
+  ex:[{q:'Ada yang berkilau di balkon kincir, Mas?',a:['Iya, Opa, berkilau biru. Naik saja lewat papan bergaris merah-putih.'],r:'Opa coba naik.'}],
+  bye:'Hati-hati, Opa!'},
+anak3:{g:'Halo, Tono!',hi:'Halo, Opa!',
+  oma:{q:'Tono, kamu lihat nenek yang dibawa pasukan jamur?',a:[DPK('Lihat, Opa! Jamurnya banyak sekali, jalannya berbaris!'),'Aku sembunyi di balik pohon. Neneknya malah melambai ke aku, seperti bilang jangan takut.'],
+    r:['Itu Oma, istri Opa.',DNW('Opa harus selamatkan dia! Tapi hati-hati, jamurnya banyak!','panic')]},
+  ex:[{q:'Tono tahu di mana ada bola air?',a:['Coba goyang pohon-pohon besar itu, Opa! Kadang ada yang jatuh dari atas.','Aku juga pernah lihat bola air nyangkut di daun. Berkilau biru!'],r:'Terima kasih, Tono. Opa coba.'}],
+  bye:'Dadah, Opa! Hati-hati!'},
+anak4:{g:'Halo, Rani!',hi:'Halo, Opa!',
+  oma:{q:'Rani, kamu lihat apa yang terjadi tadi siang?',a:[DPK('Jamur-jamur kecil meniup asap ungu ke cerobong oven besar, Opa! Terus apinya jadi besar sekali!'),DSD('Aku takut… Ibu bilang jangan main dekat oven dulu.')],r:'Ibumu benar, Rani. Biar Opa yang urus.'},
+  ex:[{q:'Ada tempat rahasia di sini, Rani?',a:['Uap di lubang besi itu bisa melempar orang tinggi sekali! Berdiri di atasnya, tunggu uapnya menyembur.','Sumur tua di sana juga ada tangganya. Naik ke pinggirnya dulu, terus turun.'],r:'Petunjuk bagus. Terima kasih, Rani.'}],
+  bye:'Hati-hati, Opa!'},
+/* ---------- Area 3: Hutan Jamur (Opa sudah membaca surat Oma: ditawan di istana) ---------- */
+madu:{hi:()=>dlgGot('madu')?'Opa! Madunya sudah dicoba?':'Selamat datang di Desa Jamur, Opa! Mau coba madu hutan?',
+  oma:{q:'Bu, bagaimana caranya ke Istana Raja Jamur?',
+    a:()=>kapDone?['Kabut Ungu di ujung timur sudah menipis, Opa. Jalannya mulai kelihatan.','Lebah-lebah saya juga sudah berani keluar sarang lagi!']:['Istananya di balik Kabut Ungu, di ujung timur hutan.',DPK('Tapi tidak ada yang berani lewat, Opa. Kabutnya bikin batuk dan pusing!'),'Kabutnya dari napas Si Kapang. Selama dia masih tidur mendengkur, kabutnya tidak akan hilang.'],
+    r:()=>kapDone?'Kalau begitu Opa berangkat sekarang.':'Si Kapang… Opa harus menghadapinya.'},
+  ex:[{when:()=>!dlgGot('madu'),q:'Boleh, Bu. Opa coba madunya.',a:['Ini, sebotol kecil untuk bekal. Gratis, Opa!','Madu hutan bikin tenaga cepat pulih.'],give:'madu',r:'Terima kasih banyak, Bu.'}],
+  bye:'Hati-hati, Opa. Lebah-lebah saya ikut mendoakan.'},
+rumi:{hi:'Halo, Opa! Aku Kak Rumi, pemetik jamur. Jamur yang berbintik jangan dimakan, ya!',
+  oma:{q:()=>kapDone?'Kak Rumi, Si Kapang sudah tenang. Apa lagi yang harus Opa tahu?':'Kak Rumi, bagaimana cara menghilangkan Kabut Ungu?',
+    a:()=>kapDone?['Hebat, Opa! Kabutnya pasti menipis sekarang.','Istana Raja Jamur ada di balik kabut itu. Penjaganya jamur-jamur mini yang galak, hati-hati.']:['Kabutnya keluar dari napas Si Kapang, jamur raksasa penjaga hutan. Dia tidur di dahan Pohon Raksasa.',DPK('Kalau dia bangun, anak-anak jamurnya ikut menyerang!'),'Injak tudungnya dan anak-anaknya. Kalau dia sudah tenang, kabutnya pasti menipis.'],
+    r:()=>kapDone?'Terima kasih, Kak. Opa lanjut.':'Injak tudungnya… Opa ingat.'},
+  ex:[{when:()=>!kapDone,q:'Dahannya tinggi sekali. Bagaimana Opa naik ke sana?',a:['Lompat biasa tidak akan sampai, Opa.','Coba ke bengkel Paman Montir di ujung timur. Dia pintar membuat alat aneh-aneh.'],r:'Baik, Opa ke sana.'},
+    {q:'Ada barang yang ditemukan di hutan?',a:['Semak-semak di sini suka menyimpan barang yang jatuh, Opa.','Coba periksa semak-semaknya. Siapa tahu ada yang berguna.'],r:'Opa periksa nanti.'}],
+  bye:'Hati-hati, Opa! Ingat, jamur berbintik jangan dimakan.'},
+tiko:{g:'Halo, Tiko!',hi:'Opa datang naik balon? Keren banget!',
+  oma:{q:'Tiko, kamu tahu jalan ke Kabut Ungu?',a:['Ke timur terus, Opa. Tadi siang aku lihat barisan jamur lewat sana membawa nenek-nenek.',DPK('Aku langsung lari pulang. Takut!')],
+    r:['Nenek itu istri Opa. Opa mau menjemputnya.',DNW('Wah, Opa berani banget! Hati-hati, ya!','panic')]},
+  ex:[{q:'Ada yang aneh di hutan, Tiko?',a:['Waktu aku main di jalan setapak, ada bunyi "klotak-klotak" dari dalam batang kayu tumbang.','Terus aku pernah lihat peti di atas jamur raksasa! Tapi aku tidak bisa terbang…'],r:'Nanti Opa periksa.'}],
+  bye:'Dadah, Opa! Hati-hati!'},
+montir:{quest:1,nm:'Paman',hi:'Halo, Opa!',
+  oma:{q:()=>prop.has?'Paman, bagaimana cara mengalahkan Si Kapang?':'Paman, bisa bantu Opa menembus Kabut Ungu?',
+    a:[()=>kapDone?'Kabutnya sudah menipis sejak jamur besar itu kalah. Jalan ke istana terbuka, Opa!':'Kabut itu dari napas jamur besar yang tidur di dahan Pohon Raksasa. Kalau dia dikalahkan, kabutnya pasti menipis.',()=>prop.has?'Terbanglah ke dahannya dengan kipas ajaib, lalu injak tudungnya dari atas!':'Dahannya tinggi sekali. Karena itu Opa butuh kipas ajaib saya!'],
+    r:'Terima kasih, Paman. Opa tidak akan menyerah.'},
+  kq:'Tolong ulangi penjelasannya, Paman.',
+  bye:'Hati-hati, Opa!'},
+/* ---------- Area 4: Jalan ke Istana (malam) ---------- */
+dagang:{quest:1,nm:'Bang',hi:'Opa!',
+  oma:{q:'Bang, bagaimana caranya Opa masuk ke istana?',a:['Gerbang istana hanya dibuka untuk gerobak kiriman bahan kue saya, Opa.','Kalau bahan kuenya lengkap lagi, Opa ikut saya masuk. Pakai kostum jamur, biar penjaga mengira kita teman.'],r:'Baik, Bang. Opa bantu cari bahan kuenya.'},
+  kq:'Apa yang harus Opa lakukan, Bang?',
+  ex:[{q:'Jamur-jamur di jalan ini berbahaya, Bang?',a:[DPK('Jamur mini yang jahat bawa tombak dan pedang, Opa! Mereka suka melompat menerjang.'),'Lompati atau hindari mereka. Kalau tenaga berkurang, makan bekal.'],r:'Opa akan hati-hati.'},
+    {when:()=>typeof TK!=='undefined',q:'Opa mau tukar poin member, Bang.',a:['Boleh, Opa! Poin member jadi koin. Ini tempatnya.'],shop:'jali'}],
+  bye:'Hati-hati, Opa!'}
+};
+
+/* ================= MODE DIALOG (owner 8 Des) =================
+   Bicara dengan warga membuka panel dialog di bawah layar: potret hidup (diambil dari layar game, mulut ikut bergerak),
+   nama pembicara, teks mengetik, lalu PILIHAN ucapan Opa. Opa aktif bertanya soal Oma dan menanggapi jawaban warga.
+   - Warga bermisi (Pak Bara, Mas Gandum, Paman Montir, Bang Jali) dan warga yang punya kabar baru: kabarnya diputar dulu
+     otomatis (onLine misi tetap jalan: tepung, kipas, balon), baru muncul pilihan.
+   - Topik "kabar" = kalimat warga yang biasa (p.lines, ikut berubah sesuai kemajuan), dikurangi kalimat yang sudah dipakai
+     di topik Oma. Poin ngobrol tetap (talkPts).
+   - Isi dialog: DLG di dlg_isi.js. Warga tanpa isi (mis. Si Belang) tetap memakai balon bicara lama. */
+const DL={on:0,p:null,q:[],cur:null,typ:0,shown:0,tT:0,menu:0,used:{},pend:null,heard:0};
+const dlgEl=document.createElement('div');dlgEl.className='z1-dlg';dlgEl.id='z1dlg';dlgEl.hidden=true;dlgEl.setAttribute('role','dialog');dlgEl.setAttribute('aria-label','Percakapan');
+dlgEl.innerHTML='<div class="z1-dlgc"><div class="z1-dlgp"><canvas width="44" height="38"></canvas></div>'+
+  '<div class="z1-dlgm"><span class="z1-dlgn"></span><p class="z1-dlgt" aria-live="polite"></p><span class="z1-dlgnx" aria-hidden="true"></span></div>'+
+  '<div class="z1-dlgo" role="group" aria-label="Pilih ucapan Opa"></div></div>';
+stage.appendChild(dlgEl);
+const dlgC=dlgEl.querySelector('.z1-dlgc'),dlgCv=dlgEl.querySelector('canvas'),dlgCx=dlgCv.getContext('2d'),dlgN=dlgEl.querySelector('.z1-dlgn'),dlgT=dlgEl.querySelector('.z1-dlgt'),dlgO=dlgEl.querySelector('.z1-dlgo');
+const DLOPA={name:'Opa',type:'opa'};
+function dlgFor(p){return p&&DLG[p.id]&&!A4.cut&&!PRO&&!PADAM&&!KO&&!fight&&!ride&&!CS;}
+const dlgTxt=v=>typeof v==='function'?v():v;
+function dlgArea(){const sc=scene;if(A4M[sc])return 4;if(Z3S[sc])return 3;if(Z2S[sc])return 2;return 1;}
+function dlgShort(p){return (DLG[p.id]&&DLG[p.id].nm)||p.name;}
+function dlgGreet(p){const n=dlgShort(p),a=dlgArea(),D=DLG[p.id];if(D.g)return dlgTxt(D.g);
+  return a===1?'Pagi, '+n+'!':a===2?'Sore, '+n+'!':'Permisi, '+n+'.';}
+/* kalimat kabar: p.lines dikurangi yang sudah dipakai topik Oma / sapaan */
+function dlgNews(p){const D=DLG[p.id];if(!D.quest)return p.off&&p.lines&&p.lines[0]?[0]:[];
+  const ex=new Set([...(dlgArr(D.oma&&D.oma.a)),dlgTxt(D.hi)||''].map(dlgTxt));const r=[];(p.lines||[]).forEach((t,i)=>{if(t&&t!=='…'&&!ex.has(t)&&(!D.nw||D.nw.includes(i)))r.push(i);});return r;}
+function dlgArr(v){v=dlgTxt(v);return Array.isArray(v)?v:v?[v]:[];}
+/* r: tanggapan Opa; boleh array, item {n:1} = warga menanggapi balik */
+function dlgR(r){dlgArr(r).forEach(x=>DL.q.push(x&&x.n?{t:x.t,m:x.m}:{o:1,t:x}));}
+const dlgL=t=>t&&typeof t==='object'?{t:t.t,m:t.m}:{t};
+function dlgKey(p){return (p.lines||[]).join('|');}
+function dlgQuest(p){const D=DLG[p.id];return !!(D.quest||p.off);}
+/* ---------- buka / tutup ---------- */
+function dlgOpen(p){if(!dlgFor(p))return false;closeInv();poke();DL.on=1;DL.p=p;DL.lastO=0;DL.liftT=0;DL.sc0=scene;DL.q=[];DL.cur=null;DL.menu=0;DL.used=DL.used||{};DL.pend=null;invOpen=true;dirKey=0;try{stickEnd();}catch(_){}
+  try{runHold=null;runEl.classList.remove('on');}catch(_){}
+  opa.face=Math.sign(p.x-opa.x)||1;p.face=Math.sign(opa.x-p.x)||-1;
+  DLS.npc=DLS.opa=null;const D=DLG[p.id],first=!p.dlgMet;p.dlgMet=1;
+  if(first)DL.q.push({o:1,t:dlgGreet(p)});
+  if(dlgQuest(p)&&p.dlgK!==dlgKey(p)){const hi=dlgTxt(D.hi);if(first&&hi&&!(p.lines||[]).includes(hi))DL.q.push({t:hi});dlgNews(p).forEach(i=>DL.q.push({t:p.lines[i],i}));p.dlgK=dlgKey(p);if(p.id==='dagang')DL.pend='a4';}
+  else DL.q.push({t:first?(dlgTxt(D.hi)||'Ada apa, Opa?'):dlgTxt(D.again||'Ya, Opa? Ada yang mau ditanyakan lagi?')});
+  dlgEl.hidden=false;stage.classList.add('z1-dlgon');sfx('pop',{rate:1.2,vol:.5});dlgNext();dlgLoop();return true;}
+function dlgEnd(){if(!DL.on)return;const p=DL.p;dlgLeave();DL.on=0;dlgEl.hidden=true;stage.classList.remove('z1-dlgon');talkStop();if(p)p.talk=0;if(say&&say.dl)say=null;
+  dlgO.innerHTML='';DL.cur=null;DL.q=[];DL.liftT=0;requestAnimationFrame(dlgLiftStep);if(DL.pend==='a4'&&p)try{a4After(p);}catch(_){}DL.pend=null;DL.p=null;}
+{const _ci=closeInv;closeInv=function(){if(DL.on){dlgEnd();invOpen=true;}_ci.apply(this,arguments);};}
+/* ---------- baris demi baris ---------- */
+function dlgLeave(){const c=DL.cur;DL.cur=null;if(!c||c.left)return;c.left=1;if(c.i!=null&&DL.p&&DL.p.onLine)try{DL.p.onLine(c.i);}catch(e){console.error(e);}}
+const DLMAX=84;
+function dlgSplit(t,M){const S=t.match(/[^.!?…]+(?:[.!?…]+["”']?|$)\s*/g)||[t],out=[];let cur='';
+  S.forEach(x=>{x=x.trim();if(!x)return;if(cur&&(cur+' '+x).length>M){out.push(cur);cur=x;}else cur=cur?cur+' '+x:x;});if(cur)out.push(cur);
+  return out.flatMap(x=>{if(x.length<=M*1.25)return [x];const m=x.length/2;let best=-1;
+    [/, /g,/; /g,/ — /g].forEach(r=>{let q;while((q=r.exec(x))){const i=q.index+1;if(best<0||Math.abs(i-m)<Math.abs(best-m))best=i;}});
+    return best<0?[x]:[x.slice(0,best).trim(),x.slice(best).trim()];});}
+function dlgNext(){dlgLeave();if(!DL.on)return;
+  if(ride||CS||KO||A4.cut||fight){dlgEnd();return;}
+  const c=DL.q.shift();if(!c){dlgMenu();return;}if(c.fn){try{c.fn();}catch(e){console.error(e);}if(c.stop)return;dlgNext();return;}DL.cur=c;DL.lastO=!!c.o;DL.menu=0;dlgO.innerHTML='';dlgC.classList.remove('menu');
+  const p=DL.p,sp=c.o?DLOPA:p;let t=dlgTxt(c.t);
+  /* kalimat panjang dipecah per kalimat (owner 9 Des): kotak chat tetap ringkas, tiap potongan ditekan lanjut */
+  if(!c.sp&&t&&t.length>DLMAX){const parts=dlgSplit(t,DLMAX);if(parts.length>1){const k=c.i!=null?c.i:c.o?-1:(p.lines||[]).indexOf(t);
+    DL.q.unshift(...parts.slice(1).map((x,j,a)=>Object.assign({},c,{t:x,sp:1,pi:-1,i:j===a.length-1?c.i:undefined})));
+    c.sp=1;c.pi=k;c.i=undefined;t=parts[0];}}
+  c.tx=t;dlgC.classList.toggle('opa',!!c.o);dlgN.textContent=c.o?'Opa':p.name;
+  DL.typ=1;DL.shown=0;DL.tT=performance.now();dlgT.textContent='';dlgC.classList.remove('done');
+  if(c.o){talkBlips({name:'Opa Kakek'},t);opa.tk=performance.now()+Math.min(4200,900+t.length*40);if(say&&say.dl)say=null;}
+  else{talkBlips(p,t);p.talk=performance.now()+Math.min(5200,1600+t.length*45);say={n:p,until:1e15,sc:scene,mood:c.m!=null?c.m:lineMood(t),tu:performance.now()+Math.min(5200,1600+t.length*45),dl:1};
+    lineEmo(t);if(c.pi!==undefined){if(c.pi>=0)talkPts(p,c.pi);}else if(c.i!=null)talkPts(p,c.i);else{const k=(p.lines||[]).indexOf(t);if(k>=0)talkPts(p,k);}}}
+function dlgTap(){if(!DL.on)return;if(DL.menu)return;if(DL.typ){DL.typ=0;dlgT.textContent=DL.cur?DL.cur.tx:'';dlgC.classList.add('done');return;}sfxTick();dlgNext();}
+/* ---------- pilihan Opa ---------- */
+function dlgChoices(p){const D=DLG[p.id],u=DL.used[p.id]=DL.used[p.id]||{},A=[];
+  if(D.oma)A.push({k:'oma',l:dlgTxt(D.oma.q)});
+  /* maksimal 3 pilihan (owner 9 Des): 1 soal Oma, 1 topik lain, 1 pamit. Topik lain: toko kalau ada; kalau tidak,
+     topik pertama yang belum ditanyakan (warga bermisi: ulangi pesan dulu); semua sudah -> topik pertama */
+  const M=[];if(D.quest&&D.kq!==0&&dlgNews(p).length)M.push({k:'kabar',l:dlgTxt(D.kq)||'Tolong ulangi pesannya, ya.'});
+  (D.ex||[]).forEach((x,j)=>{if((!x.when||x.when())&&(!x.after||u[x.after]))M.push({k:'ex'+j,l:dlgTxt(x.q),shop:!!x.shop});});
+  const mid=M.find(m=>m.shop)||M.find(m=>!u[m.k])||M[0];if(mid)A.push(mid);
+  A.push({k:'bye',l:dlgTxt(D.byeq)||'Opa lanjut dulu, ya.',bye:1});A.forEach(a=>a.u=!!u[a.k]);return A;}
+const DLARM=450;
+function dlgMenu(){const p=DL.p;if(!p){dlgEnd();return;}DL.menu=1;DL.cur=null;dlgC.classList.add('menu','done');dlgC.classList.toggle('opa',!!DL.lastO);if(say&&say.dl)say=null;
+  const A=dlgChoices(p);dlgO.innerHTML='';
+  /* jeda singkat: ketukan cepat untuk lewati chat tidak langsung memilih ucapan (owner 9 Des, HP) */
+  DL.menuT=performance.now();dlgO.classList.add('arm');clearTimeout(dlgMenu.w);dlgMenu.w=setTimeout(()=>dlgO.classList.remove('arm'),DLARM);
+  A.forEach((a,j)=>{const b=document.createElement('button');b.type='button';b.className='z1-dlgb'+(a.u?' used':'')+(a.bye?' bye':'');
+    b.innerHTML='<i>'+(j+1)+'</i><span></span>';b.querySelector('span').textContent=a.l;b.setAttribute('aria-label',a.l+(a.u?' (sudah ditanyakan)':''));
+    b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',e=>{e.stopPropagation();if(performance.now()-DL.menuT<DLARM)return;dlgPick(a);});dlgO.appendChild(b);});
+  DL.ch=A;}
+function dlgPick(a){const p=DL.p,D=DLG[p.id];if(!DL.menu)return;DL.menu=0;sfx('pop',{rate:1.35,vol:.45});(DL.used[p.id]=DL.used[p.id]||{})[a.k]=1;DL.q=[];
+  DL.q.push({o:1,t:a.l});
+  if(!a.bye&&a.k!=='kabar')dlgPts(p);
+  if(a.k==='oma'){const o=D.oma;dlgArr(o.a).forEach(t=>DL.q.push(dlgL(t)));dlgR(o.r);}
+  else if(a.k==='kabar'){dlgNews(p).forEach(i=>DL.q.push({t:p.lines[i],i}));p.dlgK=dlgKey(p);if(p.id==='dagang')DL.pend='a4';if(D.kr)DL.q.push({o:1,t:D.kr});}
+  else if(a.bye){DL.q.push({t:dlgTxt(D.bye)||'Hati-hati di jalan, Opa!',bye:1});}
+  else{const x=D.ex[+a.k.slice(2)];dlgArr(x.a).forEach(t=>DL.q.push(dlgL(t)));
+    if(x.give)DL.q.push({fn:()=>dlgGive(x.give,x.gk||x.give,x.gd)});dlgR(x.r);
+    if(x.shop)DL.q.push({fn:()=>{closeInv();openMenu(x.shop);},stop:1});}
+  dlgNext();}
+/* poin ngobrol: dibagi rata ke topik yang ditanyakan (total sama dengan cara lama) */
+function dlgPts(p){const L=TALKPTS[p.id]||[],off=p.off||0,rem=[];L.forEach((v,i)=>{if(v&&!heard.has(p.id+':'+i))rem.push(i);});if(!rem.length)return;
+  const left=Math.max(1,(DL.ch||[]).filter(a=>!a.bye&&a.k!=='kabar'&&!a.u).length);rem.slice(0,Math.ceil(rem.length/left)).forEach(i=>{try{talkPts(p,i+off);}catch(_){}});}
+/* sesudah baris pamit selesai -> tutup */
+{const _n=dlgNext;dlgNext=function(){if(DL.on&&DL.cur&&DL.cur.bye&&!DL.typ){dlgLeave();closeInv();return;}_n();};}
+/* ---------- tangkap sprite tokoh yang sedang bicara (untuk potret) ---------- */
+const DLS={npc:null,opa:null,cap:null},DLH=new WeakMap();
+{const _di=ctx.drawImage;ctx.drawImage=function(img){if(DLS.cap&&img&&img.width>=40&&img.height>=40){DLS[DLS.cap]=img;DLS.cap=null;}return _di.apply(this,arguments);};}
+{const _dc=drawChar;drawChar=function(o,p){if(!DL.on)return _dc.apply(this,arguments);
+  DLS.cap=o===SPEC.opa?'opa':(DL.p&&o===DL.p.o?'npc':null);try{return _dc.apply(this,arguments);}finally{DLS.cap=null;}};}
+{const _db=drawBoss;drawBoss=function(){if(!DL.on||!DL.p||DL.p.type!=='gump'||!bossDone)return _db.apply(this,arguments);DLS.cap='npc';try{return _db.apply(this,arguments);}finally{DLS.cap=null;}};}
+{const _dw=drawWork;drawWork=function(n){if(!DL.on||n!==DL.p)return _dw.apply(this,arguments);DLS.cap='npc';try{return _dw.apply(this,arguments);}finally{DLS.cap=null;}};}
+/* letak kepala di sprite: baris teratas yang berisi piksel, tengah kepala dari 12 baris pertama */
+function dlgHead(img,whole){let h=DLH.get(img);if(h!==undefined)return h;h=null;
+  try{const w=img.width,H=img.height,d=img.getContext('2d').getImageData(0,0,w,H).data;let top=-1;
+    for(let y=0;y<H&&top<0;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>40){top=y;break;}
+    if(top>=0){let a=w,b=-1;for(let y=top;y<Math.min(H,top+12);y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>40){if(x<a)a=x;if(x>b)b=x;}
+      h={x:Math.round((a+b)/2)-22,y:top-4,w:44,h:38};
+      if(whole){let L=w,Rr=-1;for(let y=top;y<H;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>40){if(x<L)L=x;if(x>Rr)Rr=x;}
+        const ww=Math.round((Rr-L+1)*.74),hh=Math.round(ww*38/44);h={x:Math.round((L+Rr)/2-ww/2),y:Math.max(0,top-2),w:ww,h:hh};}
+      else if(b-a>40){let L=w,Rr=-1,Bt=top;for(let y=top;y<H;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>40){if(x<L)L=x;if(x>Rr)Rr=x;Bt=y;}
+        const ww=Math.max(44,Rr-L+7,Math.ceil((Bt-top+7)*44/38)),hh=Math.round(ww*38/44);h={x:Math.round((L+Rr)/2-ww/2),y:Math.round((top+Bt)/2-hh/2),w:ww,h:hh};}}}catch(_){h=null;}
+  DLH.set(img,h);return h;}
+/* ---------- tiap frame: ketik, potret hidup ---------- */
+function dlgLoop(){if(!DL.on)return;requestAnimationFrame(dlgLoop);const now=performance.now(),c=DL.cur;
+  {const q=DL.p;if(q&&q.type==='walk'){q.pause=Math.max(q.pause||0,now+700);q.face=Math.sign(opa.x-q.x)||1;}}
+  if(c&&DL.typ){const n=Math.min(c.tx.length,Math.floor((now-DL.tT)/1000*46));if(n!==DL.shown){DL.shown=n;dlgT.textContent=c.tx.slice(0,n);}if(n>=c.tx.length){DL.typ=0;dlgC.classList.add('done');}}
+  const who=(c?c.o:DL.menu&&DL.lastO)?'opa':'npc';dlgCx.clearRect(0,0,44,38);
+  /* potret = sprite tokoh itu sendiri (tidak ikut tertumpuk Opa/benda lain); cadangan: potong dari layar */
+  const sp=DLS[who],hb=sp&&dlgHead(sp,who==='npc'&&DL.p&&DL.p.type==='gump');
+  if(hb){dlgCx.imageSmoothingEnabled=hb.w>44;dlgCx.imageSmoothingQuality='high';dlgCx.drawImage(sp,hb.x,hb.y,hb.w,hb.h,0,0,44,38);}
+  else{let x,y;if(who==='opa'){x=opa.x-cam-22;y=Math.round(opa.fy)+OY-54;}else{const p=DL.p;x=Math.round(p.x-cam)-22;y=headTop(p)+OY-4;}
+    try{dlgCx.drawImage(C,Math.round(x),Math.round(y),44,38,0,0,44,38);}catch(_){}}
+  dlgLiftCalc();
+  if(DL.p&&(ride||CS||KO||A4.cut||fight||scene!==DL.sc0&&DL.sc0))dlgEnd();}
+/* HP portrait: angkat dunia supaya Opa & lawan bicara (sampai kaki) di atas panel, kepala tetap di bawah HUD.
+   Hanya naik selama satu percakapan (tidak naik-turun saat pilihan muncul), turun pelan setelah selesai. */
+const DLQ=matchMedia('(orientation:portrait)');
+function dlgLiftCalc(){let t=0;
+  if(DLQ.matches&&DL.p&&!dlgEl.hidden){try{const sr=stage.getBoundingClientRect(),pt=dlgC.getBoundingClientRect().top-sr.top,base=OY+DLIFT,p=DL.p;
+    const feet=Math.max(opa.fy,headTop(p)+50),head=Math.min(opa.fy-56,headTop(p)-4);
+    const need=Math.ceil((CT+(feet+base+5)*CK-pt)/CK),cap=Math.floor((CT+(head+base)*CK-70)/CK);
+    t=Math.max(0,Math.min(need,cap));}catch(_){t=0;}}
+  DL.liftT=DL.on?Math.max(DL.liftT||0,t):0;dlgLiftStep();}
+function dlgLiftStep(){const g=DL.on?DL.liftT||0:0,d=g-DLIFT;if(!d)return;DLIFT=Math.abs(d)<=1?g:DLIFT+(Math.round(d*.22)||Math.sign(d));
+  if(!DL.on&&DLIFT)requestAnimationFrame(dlgLiftStep);}
+/* ---------- input ---------- */
+dlgEl.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target.closest('.z1-dlgb'))return;e.preventDefault();dlgTap();});
+stage.addEventListener('pointerdown',e=>{if(!DL.on||e.target.closest('button')||e.target.closest('.z1-inv')||e.target.closest('.z1-dlg'))return;e.stopPropagation();e.preventDefault();dlgTap();},true);
+addEventListener('keydown',e=>{if(!DL.on||PZ.on)return;const k=e.key;
+  if(k==='Escape'||k==='i'||k==='I'||k==='p'||k==='P')return;
+  if(DL.menu&&/^[1-9]$/.test(k)){const a=DL.ch&&DL.ch[+k-1];if(a){dlgPick(a);}e.preventDefault();e.stopImmediatePropagation();return;}
+  if(k==='Enter'||k===' '||k==='e'||k==='E'||k==='ArrowRight'||k==='ArrowDown'){if(!e.repeat){if(DL.menu){const b=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.z1-dlgb');if(b){b.click();}else{const f=dlgO.querySelector('.z1-dlgb');if(f)f.focus();}}else dlgTap();}}
+  e.preventDefault();e.stopImmediatePropagation();},true);
+/* mulut Opa ikut bergerak saat Opa bicara (bila gambar Opa memakai opa.tk) */
+document.head.insertAdjacentHTML('beforeend','<style>'+
+ '.z1-stage.z1-dlgon .z1-pad,.z1-stage.z1-dlgon .z1-stick,.z1-stage.z1-dlgon .z1-bagt,.z1-stage.z1-dlgon .z1-hint,.z1-stage.z1-dlgon .z1-say{visibility:hidden!important}'+
+ '.z1-dlg{position:absolute;left:0;right:0;bottom:0;z-index:14;display:flex;justify-content:center;padding:0 max(10px,env(safe-area-inset-right)) calc(max(10px,env(safe-area-inset-bottom)) + 2px) max(10px,env(safe-area-inset-left));pointer-events:none}'+
+ '.z1-dlg[hidden]{display:none}'+
+ '.z1-dlgc{pointer-events:auto;position:relative;width:min(100%,720px);box-sizing:border-box;display:grid;grid-template-columns:auto 1fr;grid-template-areas:"p m" "o o";gap:8px 12px;align-items:start;'+
+   'background:#fffaf2;color:#3b2414;border:2.5px solid #5b3a1f;border-radius:18px;box-shadow:0 4px 0 #5b3a1f,0 16px 34px rgba(20,10,4,.35);padding:12px 14px 12px;cursor:pointer;animation:z1dlgin .22s ease-out}'+
+ '@keyframes z1dlgin{from{transform:translateY(14px);opacity:0}}'+
+ '.z1-dlgp{grid-area:p;width:64px;height:56px;border-radius:12px;overflow:hidden;border:2.5px solid #5b3a1f;background:linear-gradient(180deg,#bfe3ef,#e9f4df);box-shadow:inset 0 -6px 0 rgba(0,0,0,.06)}'+
+ '.z1-dlgc.opa .z1-dlgp{background:linear-gradient(180deg,#ffe2b8,#fff2dc)}'+
+ '.z1-stage .z1-dlgp canvas{position:static;display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}'+
+ '.z1-dlgm{grid-area:m;position:relative;min-width:0;min-height:56px}'+
+ '.z1-dlgn{display:inline-block;margin:0 0 3px;padding:2px 10px;border-radius:999px;background:#b8582f;color:#fff6e6;font-size:12px;font-weight:800;letter-spacing:.2px}'+
+ '.z1-dlgc.opa .z1-dlgn{background:#3f6f5b}'+
+ '.z1-dlgt{margin:0;font-size:15px;line-height:1.45;min-height:2.9em;padding-right:16px}'+
+ '.z1-dlgnx{position:absolute;right:0;bottom:0;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid #b8582f;opacity:0}'+
+ '.z1-dlgc.done:not(.menu) .z1-dlgnx{opacity:1;animation:z1dlgnx .9s ease-in-out infinite}@keyframes z1dlgnx{50%{transform:translateY(3px)}}'+
+ '.z1-dlgo{grid-area:o;display:grid;gap:6px}.z1-dlgo:empty{display:none}'+
+ '.z1-dlgc.menu{cursor:default}'+
+ '.z1-dlgb{display:flex;align-items:center;gap:9px;width:100%;box-sizing:border-box;min-height:40px;padding:7px 12px 7px 8px;border:2px solid #e3cfae;border-radius:12px;background:#fff;color:#3b2414;font:inherit;font-size:14px;font-weight:700;line-height:1.3;text-align:left;cursor:pointer;box-shadow:0 2px 0 #e3cfae;touch-action:manipulation;animation:z1dlgin .2s ease-out both}'+
+ '.z1-dlgb i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:999px;background:#5b3a1f;color:#fff6e6;font-style:normal;font-size:12px;font-weight:900}'+
+ '.z1-dlgb:hover,.z1-dlgb:focus-visible{border-color:#b8582f;outline:none;background:#fff7ec}.z1-dlgb:active{transform:translateY(1px);box-shadow:0 1px 0 #e3cfae}'+
+ '.z1-dlgb.used{color:#8a6a4f;font-weight:600}.z1-dlgb.used i{background:#c9b291}'+
+ '.z1-dlgb.bye{background:#f6eedf}'+
+ '.z1-dlgb:nth-child(2){animation-delay:.04s}.z1-dlgb:nth-child(3){animation-delay:.08s}.z1-dlgb:nth-child(4){animation-delay:.12s}.z1-dlgb:nth-child(5){animation-delay:.16s}'+
+ '@media (orientation:landscape) and (max-height:520px){'+
+   '.z1-dlg{bottom:auto;top:0;align-items:flex-start;padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}'+
+   '.z1-dlgc{width:min(100%,880px);max-height:62vh;overflow:auto;grid-template-columns:auto minmax(0,1fr) minmax(0,1.75fr);grid-template-areas:"p m o";padding:7px 10px;gap:4px 10px;border-radius:14px;border-width:2px;box-shadow:0 3px 0 #5b3a1f,0 10px 22px rgba(20,10,4,.3);animation-name:z1dlgtop}'+
+   '@keyframes z1dlgtop{from{transform:translateY(-10px);opacity:0}}'+
+   '.z1-dlgc:not(.menu){grid-template-columns:auto minmax(0,1fr);grid-template-areas:"p m"}'+
+   '.z1-dlgp{width:46px;height:40px;border-radius:9px;border-width:2px}.z1-dlgm{min-height:40px}'+
+   '.z1-dlgn{font-size:10.5px;padding:1px 8px;margin-bottom:2px}.z1-dlgt{font-size:13px;line-height:1.35;min-height:0}'+
+   '.z1-dlgo{grid-template-columns:1fr 1fr;gap:4px;align-self:center}'+
+   '.z1-dlgb{min-height:28px;padding:3px 7px 3px 5px;gap:6px;border-width:1.5px;border-radius:9px;font-size:11.5px;line-height:1.2;box-shadow:0 1.5px 0 #e3cfae;animation-name:none}'+
+   '.z1-dlgb i{width:17px;height:17px;font-size:10px}'+
+   '.z1-dlgc.menu .z1-dlgnx{display:none}}'+
+ '.z1-dlgo.arm .z1-dlgb{pointer-events:none}'+
+ '@media (orientation:portrait){.z1-dlgc{width:100%;gap:6px 10px;padding:10px 12px}.z1-dlgt{font-size:15px}.z1-dlgo{gap:5px;margin-top:2px}'+
+   '.z1-dlgb{min-height:34px;padding:5px 10px 5px 7px;gap:8px;border-radius:10px;font-size:13.5px;line-height:1.25;box-shadow:0 1.5px 0 #e3cfae}.z1-dlgb i{width:20px;height:20px;font-size:11px}}'+
+ '</style>');
+
+/* ================= KONTROL TIDAK BISA MACET + CATATAN TEKNIS (owner 8 Des) =================
+   Masalah: joystick hanya bebas lagi kalau HP mengirim sinyal "jari diangkat". Di HP sungguhan sinyal itu kadang hilang
+   (jari keluar tepi layar, notifikasi, telapak tangan, sentuhan dibatalkan sistem) -> joystick/Lari nyangkut.
+   1) Sentuhan baru di kiri selalu mengambil alih joystick (patch stickStart di patch_kontrol.py).
+   2) Jaring pengaman: begitu tidak ada jari di layar, semua kontrol dilepas (joystick, Lari, Lompat, cabut jamur).
+   3) Catatan teknis: error, loop berhenti, jeda panjang, dan joystick yang sempat nyangkut dicatat di HP (localStorage z1err),
+      bisa dilihat di Pengaturan > Catatan teknis (hanya muncul kalau ada isinya). */
+function ktRelease(){try{if(stickPid!=null)stickEnd();}catch(_){}try{if(runHold!=null){runHold=null;runEl.classList.remove('on');}}catch(_){}
+  try{jumpPid=null;}catch(_){}try{if(fight&&fight.hold)fightUp();}catch(_){}}
+const KTA=new Set();addEventListener('pointerdown',e=>KTA.add(e.pointerId),true);
+addEventListener('touchend',e=>{if(!e.touches||e.touches.length===0){KTA.clear();ktRelease();}},true);
+addEventListener('touchcancel',e=>{if(!e.touches||e.touches.length===0){KTA.clear();ktRelease();}},true);
+['pointerup','pointercancel'].forEach(k=>addEventListener(k,e=>{KTA.delete(e.pointerId);try{if(e.pointerId===stickPid)stickEnd();if(e.pointerId===runHold){runHold=null;runEl.classList.remove('on');}}catch(_){}},true));
+/* dipanggil stickStart saat joystick masih dipegang jari lain: kalau jari lama sudah tidak ada di layar = sempat nyangkut */
+function ktTake(){if(!KTA.has(stickPid))try{erLog('kontrol','joystick sempat nyangkut (jari lama hilang), diambil alih sentuhan baru');}catch(_){}stickEnd();}
+/* ---------- catatan teknis ---------- */
+const ERL={a:[],fc:0,lt:Date.now(),lf:-1,still:0};
+try{ERL.a=JSON.parse(localStorage.getItem('z1err')||'[]')||[];}catch(_){ERL.a=[];}
+function erSnap(){const g=f=>{try{return f();}catch(_){return '?';}};
+  return {sc:g(()=>scene),x:g(()=>Math.round(opa.x)),cs:g(()=>!!CS),ko:g(()=>!!KO),inv:g(()=>invOpen),fi:g(()=>fight?fight.k+(fight.end?':'+fight.end:''):''),
+    st:g(()=>stickPid),rn:g(()=>runHold),pz:g(()=>PZ.on),r2:g(()=>R2.on),r3:g(()=>R3.on),a4:g(()=>!!(A4.cut||A4.ko)),pro:g(()=>!!PRO),ride:g(()=>!!ride),dlg:g(()=>DL.on),vis:document.visibilityState};}
+function erLog(k,m){m=String(m||'').slice(0,300);const L=ERL.a[ERL.a.length-1];
+  if(L&&L.k===k&&L.m===m&&Date.now()-L.t<600000){L.n=(L.n||1)+1;L.t2=Date.now();}
+  else ERL.a.push({k,m,t:Date.now(),s:erSnap(),ua:(navigator.userAgent||'').replace(/\s+/g,' ').slice(0,140)});
+  ERL.a=ERL.a.slice(-25);try{localStorage.setItem('z1err',JSON.stringify(ERL.a));}catch(_){}try{erUI();}catch(_){}}
+addEventListener('error',e=>{if(e&&e.message)erLog('error',e.message+(e.lineno?' @'+e.lineno+':'+(e.colno||''):''));});
+addEventListener('unhandledrejection',e=>{const r=e&&e.reason;erLog('promise',r&&(r.message||r)||'');});
+{const _r=window.requestAnimationFrame;window.requestAnimationFrame=cb=>_r(t=>{ERL.fc++;cb(t);});}
+setInterval(()=>{const now=Date.now(),gap=now-ERL.lt;ERL.lt=now;if(document.hidden){ERL.still=0;ERL.lf=ERL.fc;return;}
+  let pz=0;try{pz=PZ.on;}catch(_){}
+  /* jeda > 60 dtk atau saat game dijeda = HP/aplikasi tidur (WebView tetap melapor "visible"), bukan game beku (owner 9 Des) */
+  if(gap>4000&&gap<60000&&!pz&&!ERL.pz)erLog('lag','layar sempat beku '+(gap/1000).toFixed(1)+' dtk');ERL.pz=pz;
+  if(!pz&&ERL.fc===ERL.lf){if(++ERL.still===4)erLog('hang','gambar berhenti bergerak (loop tidak jalan)');}else ERL.still=0;ERL.lf=ERL.fc;},1000);
+/* tampilan di Pengaturan */
+{const c=hsEl.querySelector('.z1-setc');const w=document.createElement('div');w.className='z1-erw';w.hidden=true;
+  w.innerHTML='<button type="button" class="z1-erb" id="z1erb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><span>Catatan teknis</span><b id="z1ern">0</b></button>'+
+   '<div class="z1-erl" id="z1erl" hidden><div class="z1-erls" id="z1erls"></div><div class="z1-era"><button type="button" class="z1-invb" id="z1erc">Salin catatan</button><button type="button" class="z1-invb" id="z1erx">Hapus</button></div></div>';
+  c.appendChild(w);ERL.w=w;
+  const fmt=d=>{const t=new Date(d.t),p=n=>String(n).padStart(2,'0');return p(t.getDate())+'/'+p(t.getMonth()+1)+' '+p(t.getHours())+':'+p(t.getMinutes());};
+  ERL.txt=()=>ERL.a.map(d=>fmt(d)+' ['+d.k+(d.n>1?' x'+d.n:'')+'] '+d.m+' | '+JSON.stringify(d.s)+' | '+d.ua).join('\n');
+  document.getElementById('z1erb').addEventListener('click',e=>{e.stopPropagation();const l=document.getElementById('z1erl');l.hidden=!l.hidden;erUI();});
+  document.getElementById('z1erc').addEventListener('click',e=>{e.stopPropagation();const t=ERL.txt();const ok=()=>toast('Catatan teknis disalin. Tempel dan kirim ke tim, ya.',3000);
+    try{navigator.clipboard.writeText(t).then(ok,()=>{prompt('Salin catatan ini:',t);});}catch(_){prompt('Salin catatan ini:',t);}});
+  document.getElementById('z1erx').addEventListener('click',e=>{e.stopPropagation();ERL.a=[];try{localStorage.removeItem('z1err');}catch(_){}erUI();});}
+function erUI(){if(!ERL.w)return;const n=ERL.a.length;ERL.w.hidden=!n;document.getElementById('z1ern').textContent=n;
+  const ls=document.getElementById('z1erls');if(ls&&!document.getElementById('z1erl').hidden)ls.textContent=ERL.txt();}
+erUI();
+document.head.insertAdjacentHTML('beforeend','<style>'+
+ '.z1-erw{margin-top:10px;border-top:1.5px dashed #e3cfae;padding-top:8px}'+
+ '.z1-erb{display:flex;align-items:center;gap:7px;width:100%;padding:6px 4px;border:0;background:none;font:inherit;font-size:13px;font-weight:700;color:#8a5a2b;cursor:pointer;text-align:left}'+
+ '.z1-erb svg{width:16px;height:16px;flex:none}.z1-erb span{flex:1}.z1-erb b{min-width:20px;padding:1px 7px;border-radius:999px;background:#f3d9b5;color:#5b3a1f;font-size:12px;text-align:center}'+
+ '.z1-erls{max-height:120px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#5b3a1f;background:#f6eedf;border-radius:8px;padding:6px 8px}'+
+ '.z1-era{display:flex;gap:6px;margin-top:6px}.z1-era .z1-invb{flex:1;margin:0!important;padding:6px 8px;font-size:12.5px}'+
+ '</style>');
+
 /* ================= VERSI WEB omaopa.fun/prototipe (7 Des, owner) =================
    Pemain biasa: main normal seperti game sungguhan (tanpa Pilih bagian / Lihat adegan / tombol admin),
    tombol Simpan di HUD (kapan pun) + "Muat simpanan" di halaman utama (lanjut dari awal bagian yang tersimpan).
@@ -5769,7 +6282,7 @@ function wbTitle(){const m=wbMaster();document.documentElement.classList.toggle(
 {const _o=ttOpen;ttOpen=function(){_o();wbTitle();};}
 wbTitle();
 document.head.insertAdjacentHTML('beforeend','<style>'+
- 'html:not(.gm-master) #gmBab,html:not(.gm-master) #gmVw{display:none!important}html.gm-master .z1-promob{display:block!important}'+
+ 'html:not(.gm-master) #gmBab,html:not(.gm-master) #gmVw,html:not(.gm-master) .z1-erw{display:none!important}html.gm-master .z1-promob{display:block!important}'+
  '.z1-stage .z1-snd.z1-savb{right:86px}.z1-stage .z1-chest{right:124px}.z1-stage .z1-tl{max-width:calc(100% - 194px)}'+
  '.z1-savb.ok{animation:z1bump .45s}.z1-stage.pl .z1-savb,.z1-stage.r2 .z1-savb{visibility:hidden!important}'+
  '.tt-btn.wb-cont{grid-column:1/-1;background:#fff3c9}.tt-btn.wb-cont small{font-size:.72em;font-weight:700;color:#8a5a2e;margin-left:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
@@ -5959,6 +6472,91 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
  '.gm-ont{margin:9px 0 0;font-size:11px;color:#8a6a4e;text-align:center}.gm-onm{margin:4px 0 10px;font-size:13.5px;line-height:1.45}'+
  '.gm-ona{display:block;text-align:center;padding:9px 12px;border-radius:12px;background:linear-gradient(#ffe98f,#f7c51e);border:2px solid #5b3a1f;color:#3b2414;font-weight:800;text-decoration:none;font-size:14px}'+
  '@media (orientation:landscape) and (max-height:480px){.gm-onbig{padding:7px 10px}.gm-onbig>b{font-size:28px}.gm-onr li{padding:4px 2px}}'+
+ '</style>');
+
+/* ================= CATATAN TEKNIS SEMUA PEMAIN (owner 9 Des) =================
+   - Tiap catatan teknis (kontrol.js: error, layar beku, joystick nyangkut) di HP/laptop pemain juga dikirim ke Firestore
+     koleksi gameLogs lewat app 'z1on' (tanpa login, sama seperti detak pemain online). Maks 20 kiriman per halaman,
+     catatan yang sama tidak dikirim dua kali. Catatan lama di perangkat (sebelum fitur ini) ikut terkirim sekali.
+   - Mode Master: tombol "Catatan semua pemain" di Pengaturan dan di panel Pemain online -> daftar 100 catatan terbaru,
+     dikelompokkan per jenis, bisa Salin / Hapus semua. Membaca & menghapus butuh login admin (sesi admin.html, app bawaan).
+   - Rules Firestore: Game-omaopa-work/integration/firestore-gamelogs.rules.fragment (dipasang owner di Firebase Console). */
+const CTN={sent:0,MAX:20,seen:new Set(),data:null,err:'',busy:0,del:0};
+function ctPid(){let p='';try{p=localStorage.getItem('z1dev')||'';}catch(_){}
+  if(!p){p='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);try{localStorage.setItem('z1dev',p);}catch(_){}}return p.slice(0,24);}
+function ctVer(){try{return (new URLSearchParams(location.search).get('v')||'').slice(0,8);}catch(_){return '';}}
+function ctSend(d){if(!d||d.up)return;const key=d.k+'|'+d.m;if(CTN.seen.has(key)||CTN.sent>=CTN.MAX)return;CTN.seen.add(key);CTN.sent++;d.up=1;
+  try{localStorage.setItem('z1err',JSON.stringify(ERL.a));}catch(_){}
+  let s='';try{s=JSON.stringify(d.s||{}).slice(0,600);}catch(_){}
+  let bab='';try{bab=String(onBab()).slice(0,20);}catch(_){}
+  onW().then(({F,db})=>F.addDoc(F.collection(db,'gameLogs'),{t:F.serverTimestamp(),at:Math.round(d.t||Date.now()),k:String(d.k||'').slice(0,12),m:String(d.m||'').slice(0,300),
+    s,ua:String(d.ua||'').slice(0,160),dev:onDev(),pid:ctPid(),bab,v:ctVer(),ms:!!wbMaster()})).catch(()=>{d.up=0;});}
+/* kirim catatan baru + sisa catatan lama di perangkat ini */
+{const _e=erLog;erLog=function(k,m){_e(k,m);const L=ERL.a[ERL.a.length-1];if(L&&L.k===k)ctSend(L);};}
+setTimeout(()=>{(ERL.a||[]).forEach(ctSend);},6000);
+/* ---------- tampilan Master ---------- */
+const ctEl=document.createElement('div');ctEl.className='gm-onp gm-ctp';ctEl.hidden=true;ctEl.setAttribute('role','dialog');ctEl.setAttribute('aria-modal','true');ctEl.setAttribute('aria-label','Catatan teknis semua pemain');
+ctEl.innerHTML='<div class="gm-onc gm-ctc"><div class="gm-onh"><b>Catatan teknis pemain</b><button type="button" class="gm-onx" aria-label="Tutup">&#215;</button></div><div class="gm-ctb"></div></div>';
+document.querySelector('.z1').appendChild(ctEl);
+const ctB=ctEl.querySelector('.gm-ctb');
+function ctOpen(){if(!wbMaster())return;try{onEl.hidden=true;}catch(_){}if(!TT.on){closeInv();invOpen=true;}ctEl.hidden=false;CTN.del=0;ctLoad();ctUI();}
+function ctClose(){if(ctEl.hidden)return;ctEl.hidden=true;if(!TT.on){invOpen=false;try{stage.focus();}catch(_){}}}
+ctEl.querySelector('.gm-onx').addEventListener('click',e=>{e.stopPropagation();ctClose();});
+ctEl.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target===ctEl){e.preventDefault();ctClose();}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!ctEl.hidden){e.stopPropagation();ctClose();}},true);
+{const _ci=closeInv;closeInv=function(){if(!ctEl.hidden)ctEl.hidden=true;_ci();};}
+function ctLoad(){if(CTN.busy)return;CTN.busy=1;CTN.err='';
+  onR().then(async({F,db})=>{for(let i=0;i<20&&ON.user===undefined;i++)await new Promise(r=>PZ.st(r,150));
+    if(!ON.user){CTN.err='login';return;}
+    const s=await F.getDocs(F.query(F.collection(db,'gameLogs'),F.orderBy('t','desc'),F.limit(100)));
+    CTN.data=[];s.forEach(d=>{const x=d.data();CTN.data.push(Object.assign({id:d.id,ts:x.t&&x.t.seconds?x.t.seconds*1000:(x.at||0)},x));});CTN.loaded=new Date();})
+  .catch(e=>{CTN.err=(e&&e.code)==='permission-denied'?'akses':'gagal';}).finally(()=>{CTN.busy=0;ctUI();});}
+const CTK={error:'Error',promise:'Error',lag:'Layar tersendat',hang:'Gambar berhenti',kontrol:'Kontrol nyangkut'};
+const ctEsc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function ctUa(ua){ua=ua||'';const a=(ua.match(/Android [\d.]+|iPhone OS [\d_]+|iPad|Windows NT [\d.]+|Mac OS X [\d_]+/)||[''])[0].replace('iPhone OS','iOS').replace(/_/g,'.').replace('Windows NT 10.0','Windows');
+  const m=ua.match(/Edg\/\d+/)||ua.match(/Firefox\/\d+/)||ua.match(/Chrome\/\d+/)||ua.match(/Version\/\d+/),b=m?m[0].replace('Version','Safari').replace('Edg','Edge').replace('/',' '):'';return [a,b,/; wv\)/.test(ua)?'dalam aplikasi':''].filter(Boolean).join(' · ');}
+function ctTxt(){return (CTN.data||[]).map(d=>{const t=new Date(d.ts),p=n=>String(n).padStart(2,'0');
+  return p(t.getDate())+'/'+p(t.getMonth()+1)+' '+p(t.getHours())+':'+p(t.getMinutes())+' ['+d.k+'] '+d.m+' | '+(d.bab||'')+' | '+d.dev+' '+ctUa(d.ua)+' | '+d.pid+(d.v?' | v'+d.v:'')+' | '+d.s;}).join('\n');}
+function ctUI(){if(ctEl.hidden)return;let h='';
+  if(CTN.err==='login')h='<p class="gm-onm">Untuk membaca catatan pemain, <b>login dulu di halaman Admin</b> dengan akun admin di browser ini, lalu kembali ke sini.</p><a class="gm-ona" href="../admin.html" target="_blank" rel="noopener">Buka halaman Admin</a>';
+  else if(CTN.err==='akses')h='<p class="gm-onm">Belum bisa dibaca: akun ini bukan admin, atau <b>rules Firestore untuk catatan pemain belum dipasang</b>.</p>';
+  else if(CTN.err)h='<p class="gm-onm">Gagal mengambil data. Cek koneksi internet, lalu buka lagi.</p>';
+  else if(!CTN.data)h='<p class="gm-onm">Mengambil catatan…</p>';
+  else if(!CTN.data.length)h='<div class="gm-ctok"><b>Belum ada catatan</b><span>Semua pemain lancar, tidak ada error yang terkirim.</span></div>';
+  else{const D=CTN.data,pl=new Set(D.map(d=>d.pid)).size,by={};D.forEach(d=>{const k=CTK[d.k]||d.k;by[k]=(by[k]||0)+1;});
+    h='<div class="gm-onbig"><b>'+D.length+'</b><span>catatan terbaru<small>dari '+pl+' perangkat'+(D.length>=100?' · 100 terakhir':'')+'</small></span></div>';
+    h+='<div class="gm-ctg">'+Object.keys(by).map(k=>'<span>'+ctEsc(k)+' <b>'+by[k]+'</b></span>').join('')+'</div>';
+    h+='<ul class="gm-ctl">'+D.slice(0,60).map(d=>{const t=new Date(d.ts);
+      return '<li><div class="gm-cth"><em class="k-'+ctEsc(d.k)+'">'+ctEsc(CTK[d.k]||d.k)+'</em><time>'+t.toLocaleDateString('id-ID',{day:'2-digit',month:'short'})+' '+t.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'</time></div>'+
+        '<p>'+ctEsc(d.m)+'</p><small>'+ctEsc((d.dev==='hp'?'HP':'Laptop')+' · '+ctUa(d.ua)+(d.bab?' · '+(wbBabN(d.bab)||d.bab):'')+(d.ms?' · perangkat Master':''))+'</small></li>';}).join('')+'</ul>';
+    h+='<div class="gm-cta"><button type="button" class="gm-ctbn" data-a="copy">Salin semua</button><button type="button" class="gm-ctbn del'+(CTN.del?' sure':'')+'" data-a="del">'+(CTN.del?'Yakin hapus '+D.length+'?':'Hapus semua')+'</button></div>';
+    h+='<p class="gm-ont">Diambil '+CTN.loaded.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+' · <button type="button" class="gm-ctr" data-a="re">Muat ulang</button></p>';}
+  ctB.innerHTML=h;}
+ctB.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.stopPropagation();const a=b.dataset.a;
+  if(a==='re'){CTN.del=0;ctLoad();ctUI();}
+  else if(a==='copy'){const t=ctTxt(),ok=()=>toast('Catatan pemain disalin.',2500);try{navigator.clipboard.writeText(t).then(ok,()=>prompt('Salin catatan ini:',t));}catch(_){prompt('Salin catatan ini:',t);}}
+  else if(a==='del'){if(!CTN.del){CTN.del=1;ctUI();return;}const ids=(CTN.data||[]).map(d=>d.id);CTN.del=0;
+    onR().then(({F,db})=>Promise.all(ids.map(id=>F.deleteDoc(F.doc(db,'gameLogs',id))))).then(()=>{toast('Catatan pemain dihapus.',2500);ctLoad();},()=>{toast('Gagal menghapus. Cek akses admin.',3000);ctUI();});}});
+/* tombol pembuka (hanya mode Master): di Pengaturan dan di panel Pemain online */
+{const c=hsEl.querySelector('.z1-setc'),b=document.createElement('button');b.type='button';b.className='z1-erb gm-ctopen';
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Catatan teknis semua pemain</span>';
+  b.addEventListener('click',e=>{e.stopPropagation();ctOpen();});c.appendChild(b);}
+{const _u=onUI;onUI=function(){_u();if(onEl.hidden||!wbMaster())return;const b=document.createElement('button');b.type='button';b.className='gm-ctlink';b.textContent='Lihat catatan teknis pemain';
+  b.addEventListener('click',e=>{e.stopPropagation();ctOpen();});onB.appendChild(b);};}
+document.head.insertAdjacentHTML('beforeend','<style>'+
+ 'html:not(.gm-master) .gm-ctopen{display:none!important}.gm-ctopen{border-top:1.5px dashed #e3cfae!important;margin-top:8px;padding-top:10px!important}'+
+ '.gm-ctc{width:min(92%,420px)}'+
+ '.gm-ctok{display:grid;gap:3px;text-align:center;padding:14px 6px;border-radius:12px;background:#eef8ef;color:#21573a}.gm-ctok b{font-size:15px}.gm-ctok span{font-size:12.5px}'+
+ '.gm-ctg{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.gm-ctg span{padding:3px 9px;border-radius:999px;background:#f3e6d2;font-size:12px;font-weight:700}.gm-ctg b{color:#b8582f}'+
+ '.gm-ctl{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:46vh;overflow:auto}'+
+ '.gm-ctl li{padding:7px 9px;border-radius:10px;background:#fff;border:1.5px solid #ecdcc2}'+
+ '.gm-cth{display:flex;justify-content:space-between;align-items:center;gap:8px}.gm-cth em{font-style:normal;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:#f3d9b5;color:#5b3a1f}'+
+ '.gm-cth em.k-error,.gm-cth em.k-promise{background:#fbd5cf;color:#8f2d1c}.gm-cth em.k-kontrol{background:#dbe8f7;color:#244a75}.gm-cth time{font-size:11px;color:#8a6a4e;font-variant-numeric:tabular-nums}'+
+ '.gm-ctl p{margin:4px 0 2px;font-size:12.5px;line-height:1.35;word-break:break-word}.gm-ctl small{font-size:11px;color:#8a6a4e}'+
+ '.gm-cta{display:flex;gap:6px;margin-top:9px}.gm-ctbn{flex:1;padding:8px;border-radius:11px;border:2px solid #5b3a1f;background:#fff3c9;color:#3b2414;font:inherit;font-size:13px;font-weight:800;cursor:pointer}'+
+ '.gm-ctbn.del{background:#fff}.gm-ctbn.del.sure{background:#c7442e;color:#fff;border-color:#8f2d1c}'+
+ '.gm-ctr{border:0;background:none;padding:0;font:inherit;color:#b8582f;font-weight:700;text-decoration:underline;cursor:pointer}'+
+ '.gm-ctlink{display:block;width:100%;margin-top:10px;padding:8px 10px;border-radius:11px;border:1.5px dashed #c9a77c;background:#fffaf2;color:#8a5a2b;font:inherit;font-size:13px;font-weight:800;cursor:pointer}'+
  '</style>');
 
 /* ================= TUKAR POIN MEMBER → KOIN (owner 7 Des) =================

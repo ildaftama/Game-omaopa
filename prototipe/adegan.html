@@ -2132,7 +2132,7 @@ const CSCRIPT={
   {who:'oma',t:'Paduka, kalau ingin bolu ogura, biar Oma buatkan. Untuk Paduka dan semua anak jamur.',f:C=>{C.oma.st='happy';C.oma.mouth='c';C.oma.clasp=1;C.raja.m='smug';}},
   {who:'raja',t:'Aku tidak mau dibuatkan! Aku mau resepnya. Hanya istanaku yang boleh punya bolu ogura!',f:C=>{C.raja.m='angry';C.raja.arm='up';C.raja.jT=C.now;C.oma.st='wide';C.oma.mouth='o';C.oma.clasp=0;}},
   {who:'raja',t:'Tulis ulang resepnya. Sekarang juga!',f:C=>{C.raja.arm='rest';C.stomp(C.now);}},
-  {who:'oma',t:'Tidak mau. Bolu ogura dibuat untuk dibagi, bukan untuk dikurung.',f:C=>{C.raja.m='smug';C.oma.st='half';C.oma.mouth='c';C.oma.cross=1;}},
+  {who:'oma',t:'Tidak mau. Bolu ogura dibuat untuk dibagi, bukan untuk dikuasai sendiri.',f:C=>{C.raja.m='smug';C.oma.st='half';C.oma.mouth='c';C.oma.cross=1;}},
   {who:'raja',t:'Hmph! Kalau begitu, Oma tetap di situ sampai mau menulisnya!',f:C=>{C.raja.m='angry';C.stomp(C.now);}},
   {d:1500,f:C=>{C.raja.m='smug';C.kidIn(0,ISTH-58);C.oma.st='open';},until:C=>C.kids[0].arr},
   {who:'kid',t:'Lapor, Paduka! Si Gumpal di Kampung Adonan sudah sembuh. Sporanya hilang semua!',f:C=>{C.raja.face=-1;}},

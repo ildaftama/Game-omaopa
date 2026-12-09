@@ -1,0 +1,15 @@
+// Catatan teknis game "Cari Oma" (owner 9 Des 2026).
+// Tempel DI DALAM  match /databases/{database}/documents { ... }  pada rules yang sudah ada, lalu Publish.
+// Jangan mengganti rules lain. Pemain (tanpa login) hanya boleh MENAMBAH catatan berukuran kecil;
+// hanya akun staff admin/super/master (fungsi isAdmin/isStaff/sd dari rules utama) yang boleh membaca dan menghapus.
+match /gameLogs/{id} {
+  allow create: if request.resource.data.keys().hasOnly(['t','at','k','m','s','ua','dev','pid','bab','v','ms'])
+    && request.resource.data.t == request.time
+    && request.resource.data.k is string && request.resource.data.k.size() <= 12
+    && request.resource.data.m is string && request.resource.data.m.size() <= 300
+    && request.resource.data.s is string && request.resource.data.s.size() <= 600
+    && request.resource.data.ua is string && request.resource.data.ua.size() <= 160
+    && request.resource.data.pid is string && request.resource.data.pid.size() <= 24;
+  allow read, delete: if isAdmin() || (isStaff() && sd().get('master', false) == true);
+  allow update: if false;
+}
