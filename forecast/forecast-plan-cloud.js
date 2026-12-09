@@ -77,7 +77,7 @@ window.ForecastPlanCloud={state:'loading',message:'Menyambungkan akun staf…',r
      if(!noLog&&plan.date<=wibToday()){const who=window.ForecastWhoAmI?.()||{name:staffName||'Akun tim',role:''},ch=planDiff(previous&&!previous.deleted?previous.plan:null,plan);
       tx.set(dbSDK.doc(db,'forecastChangeLog',plan.date+'_'+plan.outlet+'_r'+revision),{type:'plan',key:plan.date+'_'+plan.outlet,date:plan.date,outlet:plan.outlet,revision,summary:previous&&!previous.deleted?`${ch.length} perubahan setelah hari H`:'Rencana dibuat setelah hari H',changes:ch,by:uid,byName:String(who.name).slice(0,60),role:String(who.role).slice(0,20),at:stamp,expireAt:dbSDK.Timestamp.fromMillis(Date.now()+90*864e5)});}
      return revision;
-    });return revision;
+    });try{window.ForecastPredCapture?.(plan.date);}catch{}return revision;
    }catch(e){if(!noLog&&e?.code==='permission-denied'&&plan.date<=wibToday())return cloud.save(plan,expectedRevision,true);console.error('[forecast save]',plan.date,plan.outlet,e?.code,e?.message);const why=` (kode: ${e?.code||e?.message||'tidak diketahui'})`;if(e.message==='CONFLICT')throw Error('Rencana ini baru diubah rekan tim. Buka rencana tim terbaru sebelum menyimpan lagi. Draft Anda tetap tersimpan.');if(e.code==='permission-denied')throw Error('Izin menyimpan ditolak aturan Firestore'+why+'. Draft tetap tersimpan di perangkat ini.');throw Error('Rencana belum tersimpan ke tim'+why+'. Draft tetap tersimpan di perangkat ini.');}
   };
   // Riwayat: nama staf dari uid (dibaca sekali per uid, disimpan di memori) & semua versi satu

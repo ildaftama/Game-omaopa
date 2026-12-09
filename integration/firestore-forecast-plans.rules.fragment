@@ -461,6 +461,16 @@ match /forecastDailyRecap/{date} {
     && request.resource.data.o is map;
   allow delete: if forecastMasterUser();
 }
+// Prediksi beku saat rencana disimpan (owner 2026-12-09): bisa ditimpa sampai 00.00 WIB hari H, lalu permanen.
+match /forecastPredLock/{date} {
+  allow read: if forecastViewer();
+  allow create, update: if forecastPlanner() && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    && request.resource.data.keys().hasOnly(['date','pure','pes','total','by','byName','at'])
+    && request.resource.data.date == date && request.resource.data.by == request.auth.uid
+    && request.resource.data.pure is number && request.resource.data.pes is number && request.resource.data.total is number
+    && request.time < timestamp.date(int(date[0:4]), int(date[5:7]), int(date[8:10])) - duration.value(7, 'h');
+  allow delete: if forecastMasterUser();
+}
 match /forecastDraftLive/{date} {
   allow read: if forecastViewer();
   allow create, update: if forecastPlanner() && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')

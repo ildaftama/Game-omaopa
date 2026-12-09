@@ -575,6 +575,13 @@ window.ForecastDashboard=(()=>{
  // per hari (6 Nov-3 Des) Min 33,5% Sen 30,3% Sel 32,5% Rab 36,7% Kam 30,6% Jum 30,0% Sab 32,3% -> +1,8-2,2%.
  // Seluruh lost (+30%) ditolak: kirim rata ke semua produk hanya ±40% yang laku & laba turun.
  // Target "Bagi otomatis" di Buat forecast TIDAK ikut naik (tambahan ini dikirim lewat tombol saran Malmil).
+ // Beku saat rencana disimpan (owner 2026-12-09): mulai SNAP_FROM, prediksi jaringan tanggal D = angka yang tersimpan di
+ // forecastPredLock/D saat forecaster terakhir menekan Simpan sebelum 00.00 hari H. Tanpa simpanan -> aturan data s.d. D-2.
+ const SNAP_FROM='2026-12-11';let PIN={},pinStop=null;
+ function pinWatch(){if(pinStop||!window.ForecastPredLockAPI||!window.ForecastAuth?.role)return;pinStop=window.ForecastPredLockAPI.listen(SNAP_FROM,o=>{if(!o)return;PIN=o;window.dispatchEvent(new Event('forecast-pred-lock'));});}
+ const capT=new Map();
+ window.ForecastPredCapture=date=>{if(!(date>=SNAP_FROM)||date<=today()||!window.ForecastPredLockAPI)return;clearTimeout(capT.get(date));capT.set(date,setTimeout(()=>{capT.delete(date);
+  try{const r=predict(date,true);if(!r||!Number.isFinite(r.pure)||!Number.isFinite(r.total))return;window.ForecastPredLockAPI.put(date,{pure:Math.round(r.pure),pes:Math.round(r.total-r.pure),total:Math.round(r.total)}).catch(e=>console.warn('pred-lock',e?.code||e));}catch(e){console.warn('pred-lock',e);}},4000));};
  const LOCK_FROM='2026-12-09',LOST_CAP_FROM='2026-12-05',LOST_CAP=[.0199,.0180,.0193,.0218,.0182,.0179,.0192];
  // Belajar harian (owner 2026-12-04 "pantau setiap hari & langsung belajar"): skala 0..1 dari 7 hari terakhir
  // sejak LOST_CAP_FROM -- berapa bagian tambahan yang BENAR-BENAR terwujud di omzet real (real / prediksi tanpa
@@ -616,7 +623,7 @@ window.ForecastDashboard=(()=>{
  }
  // Owner 2026-11-27 (audit performa): hasil berat disimpan sampai data/rencana/pengaturan berubah.
  let dashVer=0;const memo=new Map();
- for(const ev of ['pcs-data-loaded','forecast-operations-changed','forecast-plans-changed','forecast-sources-loaded','forecast-settings-changed','forecast-intraday','forecast-data-refreshed','forecast-lost-daily','forecast-waste-source'])window.addEventListener(ev,()=>{dashVer++;memo.clear();});
+ for(const ev of ['pcs-data-loaded','forecast-operations-changed','forecast-plans-changed','forecast-sources-loaded','forecast-settings-changed','forecast-intraday','forecast-data-refreshed','forecast-lost-daily','forecast-waste-source','forecast-pred-lock'])window.addEventListener(ev,()=>{dashVer++;memo.clear();});
  const cached=(name,key,f)=>{const k=[name,key,dashVer,settingsSig,new Date().toISOString().slice(0,13)].join('|');if(memo.has(k))return memo.get(k);const v=f();if(memo.size>60)memo.clear();memo.set(k,v);return v;};
  function revenueTrend(outletId){return cached('rev',outletId,()=>revenueTrendRaw(outletId));}
  // Owner 2026-12-02: rencana tim dinilai/ditampilkan dari VERSI FINAL (simpanan terakhir sebelum 00.00 hari H),
@@ -811,7 +818,9 @@ window.ForecastDashboard=(()=>{
    return date=>byPlanDate.has(date)?byPlanDate.get(date):null;
   })();
   const t=today(),ym=t.slice(0,7),ymNext=addMonth(ym),dates=[...monthDates(ym),...monthDates(ymNext)];
-  const rowsGross=dates.map(date=>({date,actualPure:actualPureByDate.has(date)?actualPureByDate.get(date):null,actualTotal:actualAt(date),actualPesanan:actualPesananByDate.has(date)?actualPesananByDate.get(date):null,forecastPure:forecastPureAt(date),forecastTotal:forecastTotalAt(date),plan:planAt(date)}));
+  pinWatch();
+  const rowsRaw=dates.map(date=>({date,actualPure:actualPureByDate.has(date)?actualPureByDate.get(date):null,actualTotal:actualAt(date),actualPesanan:actualPesananByDate.has(date)?actualPesananByDate.get(date):null,forecastPure:forecastPureAt(date),forecastTotal:forecastTotalAt(date),plan:planAt(date)}));
+  const rowsGross=outletId==='__all__'?rowsRaw.map(r=>{const k=PIN[r.date];return k&&r.date>=SNAP_FROM&&Number.isFinite(k.pure)&&Number.isFinite(k.total)?{...r,forecastPure:k.pure,forecastTotal:k.total,pinned:k.at?.toMillis?.()||true}:r;}):rowsRaw;
   // ---- Omzet = NET SALES ESB (owner 2026-11-25: "omzet itu ada di net sales, patokannya sana") ----
   // Mesin prediksi tetap belajar dari PCS x harga (net sales ESB baru tersimpan sejak ~22 Okt 2026,
   // riwayat 2025 untuk pola tahun lalu hanya ada PCS x harga) dan predict() untuk pembagian target
@@ -841,7 +850,7 @@ window.ForecastDashboard=(()=>{
    for(let k=1;k<=84;k++){const d=planner.shift(end,-k);if(new Date(d+'T12:00:00Z').getUTCDay()!==wd)continue;const a=pureVal.get(d),f=frozenAt(d).pure;if(a==null||f==null||!(a>0))continue;A+=a;F+=f;n++;if(f>a)over++;}
    return n?{wd,n,over,biasPct:(F/A-1)*100,calibPct:(calib(date)-1)*100}:null;
   }
-  return {weekdayBias,rows,rowsGross,netRatio,ym,ymNext,today:t,lastActual,hasHistory:totalSeries.length>=14,hasPlan:rows.some(r=>r.plan!=null),pesananUpliftPct,yoyGrowth:pureEngine.yoyGrowth,trendNow,trendDriver,trendContext};
+  return {weekdayBias,rows,rowsGross,rowsRaw,netRatio,ym,ymNext,today:t,lastActual,hasHistory:totalSeries.length>=14,hasPlan:rows.some(r=>r.plan!=null),pesananUpliftPct,yoyGrowth:pureEngine.yoyGrowth,trendNow,trendDriver,trendContext};
  }
 
  // actualTotal/forecastTotal/plan = garis utama (tebal, warna pekat, selalu tampil default).
@@ -1514,6 +1523,7 @@ window.ForecastDashboard=(()=>{
   const why=[];
   if(E?.stock&&E.w<1)why.push(`masih awal hari: estimasi = ${Math.round(E.w*100)}% laju jual hari ini + ${100-Math.round(E.w*100)}% prediksi sistem (data hari ini makin dominan sampai ±40% permintaan sehari terlewati)`);
   if(E?.stock&&(E.bulkP>0||E.ordV>0))why.push(`${E.ordV>0?`pesanan hari ini ${moneyBig(E.ordV)}`:''}${E.ordV>0&&E.bulkP>0?' dan ':''}${E.bulkP>0?`borongan terdeteksi ±${E.bulkP} pcs (${moneyBig(E.bulkV)}, ${E.bulkO} outlet)`:''} <b>tidak dihitung sebagai traffic alami</b> saat menghitung laju jual sisa hari`);
+  {const dd=window.ForecastStock?.dadakan?.(it.date)||[];const v=dd.reduce((a,x)=>a+x.rp,0),n=dd.reduce((a,x)=>a+x.pcs,0);if(n)why.push(`<b>pesanan dadakan</b> (masuk setelah rencana disimpan) ${v?moneyBig(v)+' · ':''}${n} pcs di ${dd.length} outlet: kue diambil dari stok reguler, prediksi tetap beku · rincian di tab Stok &amp; Transfer`);}
   if(E?.stock&&E.pend>=50000)why.push(`pesanan hari ini yang <b>belum diambil</b> (belum masuk ESB) ${moneyBig(E.pend)} sudah ditambahkan ke estimasi`);
   if(E?.stock&&E.want-E.rem>=Math.max(300000,E.want*.15))why.push(`sisa stok hanya cukup untuk <b>${moneyBig(E.rem)}</b> dari perkiraan permintaan ${moneyBig(E.want)} sampai tutup${E.out?` (${E.outO} dari ${ids.length} outlet sudah kehabisan sebagian varian; total ${E.out} varian habis)`:''}`);
   if(E&&!E.final&&E.pace!=null&&(E.stock||E.share>=.15)){const d=Math.round((E.pace-1)*100);if(Math.abs(d)>=5)why.push(`laju jual s.d. ${esc(jam)} ${d<0?'<b>'+Math.abs(d)+'% lebih lambat</b>':'<b>'+d+'% lebih cepat</b>'} dari pola biasanya`);}
@@ -1667,7 +1677,7 @@ window.ForecastDashboard=(()=>{
   return `<article class="workspace-card fd-brief"><div class="fd-brief-head"><span class="micro-label">RINGKASAN${outletId==='__all__'?' · SEMUA OUTLET':''}</span><button type="button" class="button fp-primary" data-go="forecast" data-fp-mode="topdown">Buat forecast →</button></div><div class="fd-kpis">${kpis}</div>${outletId==='__all__'?att:''}</article>`;
  }
  function insight(date){try{return revenueTrend('__all__')?.weekdayBias?.(date)||null;}catch{return null;}}
- function predict(date){try{const r=revenueTrend('__all__')?.rowsGross.find(x=>x.date===date);return r?{pure:r.forecastPure,total:r.forecastTotal,cap:r.forecastPure!=null?r.forecastPure-r.forecastPure/lostCap(date):0}:null;}catch{return null;}}
+ function predict(date,raw){try{const t=revenueTrend('__all__'),r=(raw?t?.rowsRaw:t?.rowsGross)?.find(x=>x.date===date);return r?{pinned:r.pinned||null,pure:r.forecastPure,total:r.forecastTotal,cap:r.forecastPure!=null?r.forecastPure-r.forecastPure/lostCap(date):0}:null;}catch{return null;}}
  // Dipakai saran buffer "Forecast dari omzet": waste (sheet WASTE, nominal / omzet ESB) dan
  // menit habis stok (sheet rekap) untuk N TANGGAL TERAKHIR YANG SUDAH DIISI tim (bukan N hari
  // kalender -- sheet sering telat 1-3 hari), jaringan & per outlet. Sama aturannya dengan kartu

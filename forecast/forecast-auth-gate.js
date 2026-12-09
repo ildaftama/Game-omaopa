@@ -236,6 +236,12 @@ window.ForecastLogAPI={
 const MN='forecastMasterNotes',mnClean=d=>({kind:String(d.kind||'manual').slice(0,10),cat:String(d.cat||'').slice(0,20),date:String(d.date||'').slice(0,10),title:String(d.title||'').slice(0,140),text:String(d.text||'').slice(0,2000),sev:['info','warn','bad'].includes(d.sev)?d.sev:'info',...(d.data&&typeof d.data==='object'?{data:d.data}:{})});
 // Rekap Harian (owner 2026-12-09): isian waste & lost sales (menit) pengganti sheet Rekap Harian. Semua pelihat membaca,
 // hanya Forecaster yang mengisi. Satu dokumen per tanggal waste, digabung per sel (merge).
+// Prediksi beku saat forecaster menyimpan rencana (owner 2026-12-09): forecastPredLock/<tanggal>, satu dokumen per
+// tanggal, ditimpa tiap simpan sampai 00.00 WIB hari H (dijaga rules), sesudah itu permanen.
+window.ForecastPredLockAPI={
+ listen(from,cb){if(!window.ForecastRolePolicy.viewer(window.ForecastAuth?.role))return ()=>{};return onSnapshot(query(collection(db,'forecastPredLock'),where('date','>=',from)),s=>{const o={};s.docs.forEach(d=>{o[d.id]=d.data();});cb(o);},()=>cb(null));},
+ put(date,v){const u=auth.currentUser;if(!u)return Promise.reject(Error('belum masuk'));return setDoc(doc(db,'forecastPredLock',date),{date,pure:v.pure,pes:v.pes,total:v.total,by:u.uid,byName:myName(),at:serverTimestamp()});},
+};
 window.ForecastDailyRecapAPI={
  canView:()=>!!window.ForecastRolePolicy.viewer(window.ForecastAuth?.role),
  // Owner 2026-12-09: hanya Forecaster yang mengisi, akun lain melihat saja.

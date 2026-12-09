@@ -520,3 +520,15 @@
 @media (max-width:720px){.st-hnav>b{flex:1 1 100%;margin:0}.st-hsums{grid-template-columns:1fr 1fr}}
 @media (min-width:721px){.st-hsums{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:720px){.st-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.st-seg button{min-width:0;white-space:normal;text-align:center;line-height:1.2;flex-wrap:wrap}.st-seg button:last-child:nth-child(odd){grid-column:1/-1}}
+/* Pesanan dadakan (owner 2026-12-09) */
+.st-dad{margin:0 0 12px;padding:12px 14px;border:1px solid #f1b8b2;border-left:4px solid #d64535;border-radius:10px;background:#fff6f5}
+.st-dad-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:6px}
+.st-dad-h b{color:#a3322b;font-size:14px}.st-dad-h span{font-size:12.5px;color:#5b4a48}
+.st-dad ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.st-dad li{display:grid;grid-template-columns:minmax(110px,170px) 1fr auto;gap:10px;align-items:baseline;padding:5px 0;border-top:1px dashed #f0cfcb;font-size:13px}
+.st-dad li:first-child{border-top:0}
+.st-dad-o{font-weight:700;color:#2b3443}.st-dad-o i{font-style:normal;font-size:10.5px;font-weight:700;color:#8a5a07;background:#fff3dc;border-radius:8px;padding:1px 6px;margin-left:4px}
+.st-dad-i{color:#3d4757}.st-dad-i b{color:#a3322b}.st-dad-n{font-weight:700;color:#a3322b;white-space:nowrap}
+.st-dad>small{display:block;margin-top:6px;color:#7a6865;font-size:11.5px}
+.st-dadc{color:#a3322b;font-weight:700}
+@media (max-width:640px){.st-dad li{grid-template-columns:1fr auto}.st-dad-i{grid-column:1/-1;order:3;font-size:12.5px}}

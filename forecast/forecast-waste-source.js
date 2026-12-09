@@ -66,5 +66,5 @@ window.ForecastWasteSource=(()=>{
   manualStop=api.listenRange(shift(today(),-MANUAL_DAYS),docs=>{manual=docs||{};kick();});}
  for(const ev of ['forecast-data-refreshed','forecast-sources-loaded','forecast-esb-waste','forecast-lost-daily','pcs-data-loaded'])window.addEventListener(ev,()=>{if(ev==='forecast-data-refreshed')sheet=null;watchManual();kick();});
  setTimeout(()=>{watchManual();kick();},0);
- return {LOST_K,rebuild:()=>{sheet=null;build();},stop(){manualStop?.();manualStop=null;}};
+ return {LOST_K,manual:()=>manualStop?manual:null,rebuild:()=>{sheet=null;build();},stop(){manualStop?.();manualStop=null;}};
 })();
