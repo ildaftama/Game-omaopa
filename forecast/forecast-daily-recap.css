@@ -1,6 +1,6 @@
 /* Rekap Harian (owner 2026-12-09) */
 .dr-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:4px 0 8px}
-.dr-bar label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted,#5b6475)}
+.dr-bar label{white-space:nowrap;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted,#5b6475)}
 .dr-bar input[type=date]{font:inherit;font-size:13px;padding:5px 8px;border:1px solid #cfd6e3;border-radius:8px;background:#fff;color:#1d2433}
 .dr-bar b{font-size:14px;color:#1d2433}
 .dr-nav{width:30px;height:30px;border:1px solid #cfd6e3;border-radius:8px;background:#fff;color:#1d2433;font-size:17px;line-height:1;cursor:pointer}

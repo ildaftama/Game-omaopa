@@ -22,7 +22,7 @@ window.ForecastDailyRecap=(()=>{
  const cellKeys=c=>c[3]===1?[c[0]]:[1,2,3].map(i=>c[0]+i);
  const ALL_KEYS=[...COLS.flatMap(cellKeys),'lost'];
  const norm=s=>String(s||'').toLowerCase().replace(/cisfon/g,'chiffon').replace(/roti manis/g,'roti').replace(/coklat meses/g,'coklat').replace(/[^a-z0-9]/g,'');
- let date=shift(today(),-1),doc=null,stop=null,watchDate=null,pend={},timer=null,err='',saving=false;
+ let retryAt=0,date=shift(today(),-1),doc=null,stop=null,watchDate=null,pend={},timer=null,err='',saving=false;
 
  const outletName=id=>window.OUTLET_INTELLIGENCE?.outlets?.[id]?.name||id;
  function outlets(){
@@ -54,10 +54,10 @@ window.ForecastDailyRecap=(()=>{
  const canEdit=()=>!!API()?.canEdit?.();
 
  function ensure(){
-  if(watchDate===date&&stop)return;
+  if(watchDate===date&&stop)return;if(watchDate===date&&retryAt>Date.now())return;
   stop?.();stop=null;doc=null;watchDate=date;
   const api=API();if(!api?.canView?.())return;
-  stop=api.listen(date,(d,e)=>{if(e){err='Rekap belum bisa dibaca ('+(e.code||'galat')+').';}else{doc=d;err='';}paint();});
+  stop=api.listen(date,(d,e)=>{if(e){err='Rekap belum bisa dibaca ('+(e.code||'galat')+'), dicoba lagi…';stop=null;retryAt=Date.now()+15000;setTimeout(()=>{if(document.getElementById('dr-root'))paint();},15200);}else{doc=d;err='';}paint();});
  }
  function table(){
   const rows=outlets(),auto=autoFor(),hpp=hppMap(),edit=canEdit();
