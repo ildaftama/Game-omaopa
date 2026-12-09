@@ -39,5 +39,16 @@ export function createEsbClient({username,password,fetcher=fetch,pause=ms=>new P
   }
   throw Error('Batas halaman laporan terlampaui.');
  }
- return{report,pages,close(){token=null;username=null;password=null;}};
+ // GET biasa (bukan laporan) untuk endpoint baca-saja tertentu, mis. inventory/item-journal (waste).
+ const APIS=/^inventory\/item-journal(\/[A-Za-z0-9]+)?$/;
+ async function api(path,params={}){
+  if(!APIS.test(path))throw Error('Endpoint ESB tidak didukung.');
+  const q=new URLSearchParams(params).toString(),full=path+(q?'?'+q:'');
+  if(!token)await login();
+  let response=await request(full,{headers:{Authorization:'Bearer '+token}});
+  if(response.status===401){token=null;await login();response=await request(full,{headers:{Authorization:'Bearer '+token}});}
+  if(!response.ok)throw Error('Permintaan ESB gagal (HTTP '+response.status+').');
+  const body=await response.json();if(body.result==null)throw Error('Hasil ESB tidak tersedia.');return body.result;
+ }
+ return{report,pages,api,close(){token=null;username=null;password=null;}};
 }

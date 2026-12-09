@@ -1,0 +1,41 @@
+name: Waste ESB harian
+# Jurnal "Waste Cake" ESB -> satu dokumen kecil di Firestore (pengganti tab WASTE sheet Rekap).
+# Waste diposting ESB besok pagi, jadi ditarik siang & sore; tiap tarikan mengulang 10 hari terakhir.
+on:
+  schedule:
+    - cron: '0 4 * * *'   # 11.00 WIB
+    - cron: '0 9 * * *'   # 16.00 WIB
+  push:
+    branches: [main]
+    paths:
+      - integration/esb-waste.mjs
+      - .github/workflows/esb-waste.yml
+  workflow_dispatch:
+    inputs:
+      date_from:
+        description: Awal tanggal jurnal (YYYY-MM-DD, opsional)
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: esb-waste
+  cancel-in-progress: false
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tarik jurnal waste ESB dan simpan
+        env:
+          ESB_USERNAME: ${{ secrets.ESB_USERNAME }}
+          ESB_PASSWORD: ${{ secrets.ESB_PASSWORD }}
+          FIREBASE_SYNC_EMAIL: ${{ secrets.FIREBASE_SYNC_EMAIL }}
+          FIREBASE_SYNC_PASSWORD: ${{ secrets.FIREBASE_SYNC_PASSWORD }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          ESB_WASTE_FROM: ${{ inputs.date_from }}
+        run: node integration/esb-waste.mjs
