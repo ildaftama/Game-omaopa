@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=76"></script>
+<script type="module" src="core-hrd.js?v=77"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-versi.js?v=2" defer></script>
@@ -744,9 +744,8 @@
       step('Mencocokkan wajah & lokasi…');
       var r=await O.absenWajah(data);
       if(!r.ok && r.alasan==='wajah_tidak_cocok'){
-        out.innerHTML='<div class="alert bad"><div><b>Wajah belum cocok</b> (kemiripan '+esc(r.skor)+'%). Coba lagi di tempat yang lebih terang dan lihat lurus ke kamera. Kalau tetap gagal, kirim untuk dicek HRD.</div></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="abUlang">Coba lagi</button><button class="btn sm quiet" id="abKirim">Kirim untuk dicek HRD</button></div>';
+        out.innerHTML='<div class="alert bad"><div><b>Wajah belum cocok</b> (kemiripan '+esc(r.skor)+'%, minimal '+esc(r.minimal||70)+'%). Absen belum tercatat. Coba lagi di tempat yang lebih terang, lepas masker/kacamata gelap, dan lihat lurus ke kamera. Kalau terus gagal, minta HRD memperbarui foto wajahmu.</div></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="abUlang">Coba lagi</button></div>';
         document.getElementById('abUlang').onclick=function(){ busy=false; absenServer(type); };
-        document.getElementById('abKirim').onclick=async function(){ this.disabled=true; step('Mengirim…'); try{ data.kirimUntukDicek=true; var r2=await O.absenWajah(data); hasilOk(r2,true); }catch(e){ out.innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; } };
         return;
       }
       if(!r.ok && r.alasan==='di_luar_radius' && r.bisaWfa){ tawarWfaSusul(r); return; }
@@ -789,7 +788,7 @@
     }
     function hasilOk(r,dicek){
       if(r.wfa) r.outlet=(r.lokasi&&r.lokasi.teks?r.lokasi.teks:(r.outlet||'luar outlet'))+' (WFA)';
-      var w=r.wajah||{}, ket=w.status==='cocok'?' · wajah cocok '+w.skor+'%':w.status==='tidak_cocok'?' · dikirim untuk dicek HRD':w.status==='belum_terdaftar'?' · wajah belum terdaftar':'';
+      var w=r.wajah||{}, ket=w.status==='cocok'?' · wajah cocok '+w.skor+'%':w.status==='perlu_cek'?' · wajah '+w.skor+'%, akan diverifikasi HRD':w.status==='tidak_cocok'?' · dikirim untuk dicek HRD':w.status==='belum_terdaftar'?' · wajah belum terdaftar':'';
       if(r.backup){ out.innerHTML='<div class="alert warn">Absen '+(type==='masuk'?'masuk':'keluar')+' <b>backup di '+esc(r.outlet)+'</b> tercatat pukul '+esc(r.jam)+' · '+r.jarak+' m dari titik.'+(type==='masuk'?' Terhitung masuk setelah di-ACC SPV / manajer — mereka sudah diberi tahu.':'')+'</div>'; toast('Absen backup tercatat.'); cache.bulan={}; refreshToday(); drawRingkas(); return; }
       out.innerHTML='<div class="alert '+(dicek?'warn':'ok')+'">Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat pukul '+esc(r.jam)+(r.bebas?(' · '+esc(r.outlet)):(r.jarak!=null?' · '+r.jarak+' m dari '+esc(r.outlet):''))+ket+'.</div>';
       if(r.wfaStatus==='menunggu'){ var alW=out.querySelector('.alert'); if(alW){ alW.className='alert warn'; alW.insertAdjacentHTML('beforeend',' <b>Menunggu ACC atasan</b> — paling lambat 1×24 jam, lewat itu diputuskan HRD. Kalau ditolak, absen ini tidak dihitung hadir.'); } }

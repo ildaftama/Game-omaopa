@@ -313,6 +313,8 @@ async function daftarWajah(fotos, setuju){ return panggil('daftarWajah', { fotos
 async function statusWajahSaya(){ try{ return await panggil('statusWajahSaya'); }catch(e){ return { status:'tidak_tersedia', error:e.message }; } }
 async function absenWajah(data){ return panggil('absenWajah', data); }
 async function daftarWajahHRD(status, tanpaFoto){ return panggil('daftarWajahHRD', { status:status||'menunggu', tanpaFoto:!!tanpaFoto }); }
+async function daftarCekWajahAbsen(){ return panggil('daftarCekWajahAbsen', {}); }
+async function putuskanCekWajahAbsen(id, sesuai){ return panggil('putuskanCekWajahAbsen', { id, sesuai:!!sesuai }); }
 async function putuskanWajah(uid, setuju, catatan){ return panggil('putuskanWajah', { uid, setuju:!!setuju, catatan:catatan||'' }); }
 async function peranSaya(){ try{ return await panggil('peranSaya'); }catch(e){ return null; } }
 async function daftarPeranAkses(){ return panggil('daftarPeranAkses'); }
@@ -407,7 +409,7 @@ async function listAbsensiHari(tanggal){
     getDocs(query(collection(db,'attendance'), where('createdAt','>=',start), where('createdAt','<=',end))),
     getDocs(query(collection(db,'jadwal'), where('tanggal','==',tanggal))).catch(()=>({docs:[]}))
   ]);
-  const absen=aSnap.docs.map(d=>{ const x=d.data(); return { id:d.id, wajah:x.wajah||null, kedip:x.kedip===true, diverifikasiServer:x.diverifikasiServer===true, karyawanUid:x.karyawanUid||'', outlet:x.outlet||'', type:x.type||'', mode:x.mode||'normal', outletAsal:x.outletAsal||'', backupStatus:x.backupStatus||'', backupOlehNama:x.backupOlehNama||'', radiusMaks:(typeof x.radiusMaks==='number'?x.radiusMaks:null),
+  const absen=aSnap.docs.map(d=>{ const x=d.data(); return { id:d.id, wajah:x.wajah||null, wajahCek:x.wajahCek||'', kedip:x.kedip===true, diverifikasiServer:x.diverifikasiServer===true, karyawanUid:x.karyawanUid||'', outlet:x.outlet||'', type:x.type||'', mode:x.mode||'normal', outletAsal:x.outletAsal||'', backupStatus:x.backupStatus||'', backupOlehNama:x.backupOlehNama||'', radiusMaks:(typeof x.radiusMaks==='number'?x.radiusMaks:null),
     jarak:(typeof x.jarak==='number'?x.jarak:null), faceCheckFailed:x.faceCheckFailed===true, photoPath:x.photoPath||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }; });
   const jadwal=jSnap.docs.map(d=>{ const x=d.data(); return { karyawanUid:x.karyawanUid||'', jamMulai:x.jamMulai||'', jamSelesai:x.jamSelesai||'', outlet:x.outlet||'', divisi:x.divisi||'', libur:x.libur===true, keterangan:x.keterangan||'', tugas:x.tugas||'' }; });
   return { absen, jadwal };
@@ -830,7 +832,8 @@ async function hitungMenungguHRD(){
     hitung(query(collection(db,'karyawan'), where('approvalStatus','==','pending'))),
     belumVal('cuti'), belumVal('lembur')
   ]);
-  return { cuti, lembur, pendaftar:daftar, cutiBelumValidasi:cutiVal, lemburBelumValidasi:lemburVal };
+  const wajahAbsen=await hitung(query(collection(db,'attendance'), where('wajahCek','==','menunggu')));
+  return { cuti, lembur, pendaftar:daftar, cutiBelumValidasi:cutiVal, lemburBelumValidasi:lemburVal, wajahAbsen };
 }
 // ---- pantauan real-time untuk halaman HRD: dipanggil sekali, memanggil cb(jenis, info) tiap ada perubahan ----
 // jenis: 'cuti' | 'lembur' | 'pendaftar' (jumlah yang menunggu) dan 'absen' (absen hari ini) / 'cutiSemua' (pengajuan apa pun berubah)
@@ -1545,6 +1548,7 @@ async function listMyPayslips(){
 // Gabungkan ke window.OmaOpa yang udah ada (dibikin duluan sama core-omaopa.js)
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
+  daftarCekWajahAbsen, putuskanCekWajahAbsen,
   getKaryawanHRProfile, getKaryawanHRById, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, jadwalSemuaHRD, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, ubahPeran, hapusPeran, riwayatPeran, pulihkanPeran, kirimPengingatDataDiri, slipKaryawan, muatTampilan, simpanTampilan, retensiAmbil, simpanRetensi, retensiJalankan, dataRingkasan, dataWajah, dataAbsen, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, ajukanLembur, hapusJadwalWeb, pengumumanTim, kirimPengumumanTim, hapusPengumumanTim, performaTim, pengecualianDaftar, pengecualianSimpan, pengecualianBatal, saranSP, abaikanSaranSP, aturanDisiplin, simpanAturanDisiplin, gradingSemua, trenKehadiran, aturanGradingAmbil, simpanAturanGrading, aturanCuti, cekCuti, simpanAturanCuti, payrollAturanAmbil, simpanPayrollAturan, gajiKaryawanDaftar, simpanGajiKaryawan, imporPayrollSheet, hitungPayroll, payrollDaftar, payrollRekap, imporSalarySummary, izinAturan, simpanAturanIzin, cekIzin, ajukanIzin, izinSaya, batalkanIzin, izinHRD, validasiIzinHRD, putuskanIzinHRD, izinTim, putuskanIzinBanyak, pantauDenyut, payrollInputSimpan, simpanGrading, nilaiGrading, hapusNilaiGrading, jadwalTim, simpanJadwalTim, isiDataDiriDariSheet, hapusAkunKaryawan, dataDiriKurang, muatAturanDataDiri, dataDiriWajib, simpanAturanDataDiri, getRadiusBawaan, saveRadiusBawaan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,

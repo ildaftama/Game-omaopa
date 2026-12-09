@@ -1664,6 +1664,40 @@ exports.bacaFoto = onCall(async (req) => {
 });
 
 // ---------------------------------------------------------------- 4. absen dengan pencocokan wajah + cek lokasi di server
+// ---------------------------------------------------------------- verifikasi wajah absen (owner 9 Des 2026)
+const WAJAH_GAGAL = 70, WAJAH_CEK = 75;
+exports.daftarCekWajahAbsen = onCall(async (req) => {
+  await pastikanIzin(req, 'verifikasiWajah');
+  const snap = await db.collection('attendance').where('wajahCek', '==', 'menunggu').limit(100).get();
+  const uids = [...new Set(snap.docs.map((x) => x.get('karyawanUid')).filter(Boolean))];
+  const [kws, wjs] = await Promise.all([uids.length ? db.getAll(...uids.map((u) => db.doc('karyawan/' + u))) : [], uids.length ? db.getAll(...uids.map((u) => db.doc('karyawanWajah/' + u))) : []]);
+  const kw = {}, wj = {}; kws.forEach((x) => { if (x.exists) kw[x.id] = x.data(); }); wjs.forEach((x) => { if (x.exists) wj[x.id] = x.data(); });
+  const items = snap.docs.map((x) => { const v = x.data(), k = kw[v.karyawanUid] || {}, w = wj[v.karyawanUid] || {};
+    return { id: x.id, uid: v.karyawanUid, nama: k.namaLengkap || '', outlet: v.outlet || k.outlet || '', divisi: k.divisi || '', type: v.type, mode: v.mode || 'normal',
+      ts: v.createdAt ? v.createdAt.toMillis() : 0, skor: v.wajah ? v.wajah.skor : null, photoPath: v.photoPath || '', fotoDaftar: (w.fotoPaths || [])[0] || '' }; })
+    .sort((a, b) => b.ts - a.ts);
+  return { items, ambang: { gagal: WAJAH_GAGAL, cek: WAJAH_CEK } };
+});
+exports.putuskanCekWajahAbsen = onCall(async (req) => {
+  const hrd = await pastikanIzin(req, 'verifikasiWajah');
+  const d = req.data || {}, ref = db.doc('attendance/' + String(d.id || '')), s = await ref.get();
+  if (!s.exists) throw new HttpsError('not-found', 'Catatan absen tidak ditemukan (mungkin sudah dihapus).');
+  const v = s.data();
+  if (v.wajahCek !== 'menunggu') return { ok: true, sudah: v.wajahCek || '' };
+  const jam = v.createdAt ? jamJkt(v.createdAt.toDate()) : '', tgl = v.createdAt ? tanggalJkt(v.createdAt.toDate()) : '', jenis = v.type === 'keluar' ? 'pulang' : 'masuk';
+  if (d.sesuai) {
+    await ref.set({ wajahCek: 'sesuai', wajahCekOleh: hrd, wajahCekPada: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  } else {
+    // bukan orangnya: absen dibatalkan (dihapus), salinan datanya disimpan di log supaya bisa dipulihkan bila keliru
+    await db.collection('logHapusAbsensi').add({ oleh: hrd, jumlah: 1, alasan: 'wajah_tidak_sesuai', ids: [s.id], salinan: v, pada: admin.firestore.FieldValue.serverTimestamp() });
+    await ref.delete();
+    await db.collection('karyawanNotif').add({ karyawanUid: v.karyawanUid, isRead: false, createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      title: 'Absen dibatalkan HRD', body: 'Absen ' + jenis + ' ' + tgl + ' pukul ' + jam + ' dibatalkan karena wajah pada foto tidak sesuai dengan wajah terdaftar. Hubungi HRD bila ini keliru.' });
+  }
+  await denyut('absen');
+  return { ok: true };
+});
+
 exports.absenWajah = onCall(async (req) => {
   const uid = butuhLogin(req);
   const d = req.data || {}, type = d.type;
@@ -1711,10 +1745,11 @@ exports.absenWajah = onCall(async (req) => {
   if (wj && wj.status === 'disetujui' && Array.isArray(wj.sidik)) {
     const pembanding = [wj.sidik].concat((wj.contoh || []).map((c) => c.v).filter(Array.isArray));
     const j = Math.min.apply(null, pembanding.map((s) => W().jarak(r.sidik, s)));
-    wajah = { status: j < W().AMBANG ? 'cocok' : 'tidak_cocok', skor: W().skor(j), jarak: Math.round(j * 1000) / 1000 };
-    if (wajah.status === 'tidak_cocok' && !d.kirimUntukDicek) {
-      return { ok: false, alasan: 'wajah_tidak_cocok', skor: wajah.skor };
-    }
+    // owner 9 Des 2026: kemiripan < 70% → absen gagal (tidak bisa dikirim untuk dicek); 70–74% → absen tercatat tapi
+    // menunggu verifikasi HRD (tab Absensi); ≥ 75% → cocok.
+    const sk = W().skor(j);
+    wajah = { status: sk < WAJAH_GAGAL ? 'tidak_cocok' : sk < WAJAH_CEK ? 'perlu_cek' : 'cocok', skor: sk, jarak: Math.round(j * 1000) / 1000 };
+    if (wajah.status === 'tidak_cocok') return { ok: false, alasan: 'wajah_tidak_cocok', skor: sk, minimal: WAJAH_GAGAL };
   }
 
   // b. lokasi
@@ -1776,13 +1811,14 @@ exports.absenWajah = onCall(async (req) => {
   const now = new Date(), tgl = tanggalJkt(now);
   const retensi = await aturanRetensi();   // owner 1 Des 2026: "langsung dihapus" → foto absen tidak disimpan
   // WFA: selfie WAJIB tersimpan (bukti untuk atasan) — bila HRD memilih "langsung dihapus", foto ikut terhapus di pembersihan berikutnya
-  const photoPath = retensi.fotoAbsenBulan === 0 && !wfa ? '' : await simpanFoto('absensi/' + uid + '/' + tgl + '_' + type + '_' + now.getTime() + '.jpg', buf);
+  const perluCekWajah = wajah.status === 'perlu_cek';
+  const photoPath = retensi.fotoAbsenBulan === 0 && !wfa && !perluCekWajah ? '' : await simpanFoto('absensi/' + uid + '/' + tgl + '_' + type + '_' + now.getTime() + '.jpg', buf);
   await db.collection('attendance').add({
     karyawanUid: uid, outlet, type, mode: backup ? 'backup' : wfa ? 'wfa' : bebas ? 'bebas' : 'normal', ...(wfa ? { wfaIzin: wfa.id, wfaStatus } : {}), ...(lokasiRingkas ? { lokasiRingkas } : {}),
     ...(backup ? { outletAsal: backup.asal, backupStatus: type === 'masuk' ? 'menunggu' : 'ikut_masuk' } : {}),
     lokasi: { lat, lng, akurasi: typeof d.akurasi === 'number' ? d.akurasi : null },
     jarak: jarakM == null ? null : Math.round(jarakM), radiusMaks, photoPath, faceCheckFailed: false,
-    wajah, kedip: d.kedip === true, diverifikasiServer: true,
+    wajah, kedip: d.kedip === true, diverifikasiServer: true, ...(perluCekWajah ? { wajahCek: 'menunggu' } : {}),
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
   });
 
