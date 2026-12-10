@@ -214,17 +214,17 @@ window.ForecastWasteLost=(()=>{
  // setengah lost harian (uji 25 Nov-3 Des: menambah setengah selisih di outlet yang sering habis paling aman,
  // seluruh lost justru jadi waste). Per outlet hanya yang lost-nya >= 0,5 pcs/hari dan waste produk itu <= 10%.
  const REC_LOST=10,REC_GAIN=.5,REC_OUTLET_WASTE=10;let recCache=null;
- function addRecs(){
-  const L=limits(),key=[window.STOCK_DAILY?.updatedAt,Object.keys(window.STOCK_DAILY?.days||{}).length,Object.keys(window.ForecastLostDaily?.days||{}).length,Object.keys(recapItems()).length,today(),L.waste].join('|');if(recCache?.key===key)return recCache.value;
-  const c=collect({all:true,dates:a=>a.filter(d=>d<today()).sort().slice(-HEALTH_DAYS)}),n=c.ds.length||1,out=[];
+ function addRecs(fresh){
+  const L=limits(),key=[window.STOCK_DAILY?.updatedAt,Object.keys(window.STOCK_DAILY?.days||{}).length,Object.keys(window.ForecastLostDaily?.days||{}).length,Object.keys(recapItems()).length,today(),L.waste].join('|');if(!fresh&&recCache?.key===key)return recCache.value;
+  const c=collect({all:true,dates:a=>a.filter(d=>d<today()).sort().slice(-HEALTH_DAYS)}),n=c.ds.length||1,out=[],dbg=[];
   for(const [l,p] of Object.entries(c.prod)){
    const wr=p.omzet>0?p.nom/p.omzet*100:p.sold+p.pcs>0?p.pcs/(p.sold+p.pcs)*100:null,lp=lostPct(p);
-   if(wr==null||wr>L.waste||lp==null||lp<REC_LOST||!(p.high>0))continue;
+   dbg.push([l,wr,lp,p.high,c.rows.length,c.rows.reduce((m,r)=>Math.max(m,r.items[l]?.high||0),0)]);if(wr==null||wr>L.waste||lp==null||lp<REC_LOST||!(p.high>0))continue;
    const outlets=c.rows.map(r=>{const x=r.items[l];if(!x||!(x.high>0))return null;const per=x.high/n,ws=x.sold+x.pcs>0?x.pcs/(x.sold+x.pcs)*100:0;return per>=.5&&ws<=REC_OUTLET_WASTE?{id:r.id,lostDay:per,add:Math.max(1,Math.round(per*REC_GAIN)),ws}:null;}).filter(Boolean).sort((a,b)=>b.lostDay-a.lostDay);
    if(!outlets.length)continue;
    out.push({label:l,wastePct:wr,lostPct:lp,lostPcs:p.high,lostRp:p.highRp,lostDay:p.high/n,add:outlets.reduce((s,o)=>s+o.add,0),outlets});
   }
-  const value={from:c.ds[0],to:c.ds.at(-1),items:out.sort((a,b)=>b.lostRp-a.lostRp)};if(c.ds.length)recCache={key,value};return value;
+  const value={dbg:fresh?dbg:undefined,from:c.ds[0],to:c.ds.at(-1),items:out.sort((a,b)=>b.lostRp-a.lostRp)};if(c.ds.length)recCache={key,value};return value;
  }
  function recHtml(){
   try{const r=addRecs();if(!r.items.length)return '';
