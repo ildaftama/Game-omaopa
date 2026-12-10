@@ -215,7 +215,7 @@ window.ForecastWasteLost=(()=>{
  // seluruh lost justru jadi waste). Per outlet hanya yang lost-nya >= 0,5 pcs/hari dan waste produk itu <= 10%.
  const REC_LOST=10,REC_GAIN=.5,REC_OUTLET_WASTE=10;let recCache=null;
  function addRecs(){
-  const L=limits(),key=[window.STOCK_DAILY?.updatedAt,window.ForecastLostDaily?.updatedAt,window.DAILY_RECAP_SUMMARY?.updatedAt,today(),L.waste].join('|');if(recCache?.key===key)return recCache.value;
+  const L=limits(),key=[window.STOCK_DAILY?.updatedAt,Object.keys(window.STOCK_DAILY?.days||{}).length,Object.keys(window.ForecastLostDaily?.days||{}).length,Object.keys(recapItems()).length,today(),L.waste].join('|');if(recCache?.key===key)return recCache.value;
   const c=collect({all:true,dates:a=>a.filter(d=>d<today()).sort().slice(-HEALTH_DAYS)}),n=c.ds.length||1,out=[];
   for(const [l,p] of Object.entries(c.prod)){
    const wr=p.omzet>0?p.nom/p.omzet*100:p.sold+p.pcs>0?p.pcs/(p.sold+p.pcs)*100:null,lp=lostPct(p);
