@@ -461,6 +461,28 @@ match /forecastDailyRecap/{date} {
     && request.resource.data.o is map;
   allow delete: if forecastMasterUser();
 }
+// Pemberitahuan urgent (owner 2026-12-10): Master memasang, semua akun Forecast membaca & menandai dibaca.
+match /forecastUrgent/{id} {
+  allow read: if forecastCommunity();
+  allow create: if forecastMasterUser()
+    && request.resource.data.keys().hasOnly(['title','text','link','at','by','byName','expireAt'])
+    && request.resource.data.title is string && request.resource.data.title.size() <= 80
+    && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1500
+    && request.resource.data.link is string && request.resource.data.link.size() <= 30
+    && request.resource.data.at == request.time && request.resource.data.by == request.auth.uid
+    && request.resource.data.expireAt is timestamp;
+  allow update: if false;
+  allow delete: if forecastMasterUser();
+  match /reads/{uid} {
+    allow read: if forecastCommunity();
+    allow create, update: if request.auth != null && request.auth.uid == uid && forecastCommunity()
+      && request.resource.data.keys().hasOnly(['name','role','at'])
+      && request.resource.data.name is string && request.resource.data.name.size() <= 60
+      && request.resource.data.role is string && request.resource.data.role.size() <= 20
+      && request.resource.data.at == request.time;
+    allow delete: if forecastMasterUser();
+  }
+}
 // Prediksi beku saat rencana disimpan (owner 2026-12-09): bisa ditimpa sampai 00.00 WIB hari H, lalu permanen.
 match /forecastPredLock/{date} {
   allow read: if forecastViewer();

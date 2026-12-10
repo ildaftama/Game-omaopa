@@ -236,6 +236,19 @@ window.ForecastLogAPI={
 const MN='forecastMasterNotes',mnClean=d=>({kind:String(d.kind||'manual').slice(0,10),cat:String(d.cat||'').slice(0,20),date:String(d.date||'').slice(0,10),title:String(d.title||'').slice(0,140),text:String(d.text||'').slice(0,2000),sev:['info','warn','bad'].includes(d.sev)?d.sev:'info',...(d.data&&typeof d.data==='object'?{data:d.data}:{})});
 // Rekap Harian (owner 2026-12-09): isian waste & lost sales (menit) pengganti sheet Rekap Harian. Semua pelihat membaca,
 // hanya Forecaster yang mengisi. Satu dokumen per tanggal waste, digabung per sel (merge).
+// Pemberitahuan urgent (owner 2026-12-10): Master memasang dari Pengaturan; pop-up muncul saat web dibuka, di-refresh
+// dan tiap beberapa menit sampai akun itu menandai sudah dibaca (forecastUrgent/<id>/reads/<uid>).
+const urgCol=collection(db,'forecastUrgent');
+window.ForecastUrgentAPI={
+ uid:()=>auth.currentUser?.uid||null,
+ isMaster:()=>window.ForecastRolePolicy.accountAdmin(window.ForecastAuth?.role),
+ listen(cb){return onSnapshot(query(urgCol,where('expireAt','>',Timestamp.now())),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}))),()=>cb(null));},
+ post(n){const u=auth.currentUser;const text=String(n.text||'').trim().slice(0,1500);if(!u||!text)return Promise.reject(Error('kosong'));return setDoc(doc(urgCol),{title:String(n.title||'').trim().slice(0,80),text,link:String(n.link||'').slice(0,30),at:serverTimestamp(),by:u.uid,byName:myName(),expireAt:Timestamp.fromMillis(Date.now()+Math.max(1,Math.min(30,n.days||7))*DAY)});},
+ remove(id){return deleteDoc(doc(db,'forecastUrgent',id));},
+ listenReads(id,cb){return onSnapshot(collection(db,'forecastUrgent',id,'reads'),s=>cb(s.docs.map(d=>({uid:d.id,...d.data({serverTimestamps:'estimate'})}))),()=>cb(null));},
+ myRead(id){const u=auth.currentUser;if(!u)return Promise.resolve(false);return getDoc(doc(db,'forecastUrgent',id,'reads',u.uid)).then(s=>s.exists(),()=>false);},
+ markRead(id){const u=auth.currentUser;if(!u)return Promise.reject(Error('belum masuk'));const w=window.ForecastWhoAmI?.()||{};return setDoc(doc(db,'forecastUrgent',id,'reads',u.uid),{name:String(w.name||myName()||'Akun').slice(0,60),role:String(w.role||'').slice(0,20),at:serverTimestamp()});},
+};
 // Prediksi beku saat forecaster menyimpan rencana (owner 2026-12-09): forecastPredLock/<tanggal>, satu dokumen per
 // tanggal, ditimpa tiap simpan sampai 00.00 WIB hari H (dijaga rules), sesudah itu permanen.
 window.ForecastPredLockAPI={
