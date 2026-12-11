@@ -53,9 +53,11 @@ window.ForecastDemandAdd=(()=>{
  function factoryOrders(date){const C=window.ForecastPlanCloud;let best=null;
   for(const r of (C?.allRecords||C?.records||[]))if(!r.deleted&&r.date===date&&r.outlet==='pabrik'&&(!best||(r.revision||0)>(best.revision||0)))best=r;
   return (best?.plan?.orders||[]).map(Number);}
+ // pesanan outlet per tanggal (sheet PESANAN); perkiraan dasar = rata-rata kiriman reguler 7 hari + pesanan hari itu
+ function outletOrders(d,p){let t=0;try{for(const r of (window.PcsPanels?.data?.()?.orders?.days||[]))if(r.date===d){const v=r.qty?.[p];t+=Number.isInteger(v)?v:(r.knownQty?.[p]||0);}}catch{}return t;}
  function baseEstimate(date,p){const S=window.STOCK_DAILY,lab=PLAN_LAB[p];let n=0,t=0;
-  for(let k=2;k<=15&&n<7;k++){const day=S?.days?.[sh(date,-k)];if(!day)continue;let s=0;for(const c of Object.values(day))s+=c?.[lab]?.[1]||0;if(s>0){n++;t+=s;}}
-  return n?Math.round(t/n):null;}
+  for(let k=2;k<=15&&n<7;k++){const d=sh(date,-k),day=S?.days?.[d];if(!day)continue;let s=0;for(const c of Object.values(day))s+=c?.[lab]?.[1]||0;if(s>0){n++;t+=Math.max(0,s-outletOrders(d,p));}}
+  return n?Math.round(t/n)+outletOrders(date,p):null;}
  function capChiffon(v){const F=window.ForecastFactoryProd?.days?.[v.date];if(!F)return v;
   const fac=factoryOrders(v.date),exact=bases[v.date],info={};let list=v.list;
   for(const p of CHIFFON){const stock=F[p]?.pcs;if(!(stock>0))continue;
