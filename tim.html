@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
-<link rel="stylesheet" href="tim-layout.css?v=48">
+<link rel="stylesheet" href="tim-layout.css?v=49">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 <style>
   .bell{position:relative}
@@ -135,7 +135,7 @@
   function toast(msg,bad){ var t=document.getElementById('toast'); t.textContent=msg; t.className='hris-toast'+(bad?' bad':''); t.hidden=false; clearTimeout(t._tm); t._tm=setTimeout(function(){ t.hidden=true; },3200); }
   function errMsg(e,fb){ return (e&&e.message)||fb||'Terjadi kesalahan. Coba lagi.'; }
   function masaKerja(s){ var x=toDate(s); if(!x) return ''; var n=new Date(), bl=(n.getFullYear()-x.getFullYear())*12+(n.getMonth()-x.getMonth()); if(n.getDate()<x.getDate()) bl--; if(bl<1) return 'kurang dari 1 bulan'; var t=Math.floor(bl/12), b=bl%12; return [t?t+' tahun':'', b?b+' bulan':''].filter(Boolean).join(' '); }
-  var IC={ pesan:'<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>', pin:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', kamera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', check:'<path d="M20 6 9 17l-5-5"/>', izin:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>', keluar:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>', alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>', clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>', x:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>', user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  var IC={ grid:'<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>', tutup:'<path d="M18 6 6 18M6 6l12 12"/>', calcheck:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/>', notes:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 11v6M9 14h6"/>', pesan:'<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>', pin:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', kamera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', check:'<path d="M20 6 9 17l-5-5"/>', izin:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>', keluar:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>', alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>', clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>', x:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>', user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     leaf:'<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/>', wallet:'<path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>',
     cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>', mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>', users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     star:'<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>', file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>', plus:'<path d="M12 5v14M5 12h14"/>', home:'<path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/>', chart:'<path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/>', briefcase:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>', search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>' };
@@ -329,19 +329,34 @@
   // ---------------------------------------------------------------- shell
   function orgLabel(){ var l=O.computeOrgLabel?O.computeOrgLabel(hrProfile||{},profile.outlet):''; return (!l||l==='-')?'Tim Oma Opa':l; }
   function teamLink(){ return null; }   // /tim berdiri sendiri, tanpa pintasan ke web lain
-  var TAB_ICO={ beranda:'home', timku:'users', buatjadwal:'plus', performatim:'star', izintim:'izin', hadir:'clock', performa:'chart', pengajuan:'leaf', izin:'izin', surat:'file', aspirasi:'pesan', gaji:'wallet', profil:'user' };
+  var TAB_ICO={ beranda:'home', timku:'users', buatjadwal:'plus', performatim:'star', izintim:'izin', hadir:'clock', performa:'chart', pengajuan:'calcheck', izin:'notes', surat:'mail', aspirasi:'pesan', gaji:'wallet', profil:'user' };
+  // menu berkelompok (12 Des 2026): laptop atasan = menu samping berkelompok; HP = bilah bawah 4 menu + tombol Menu (panel semua menu)
+  var MENU_TIM=[['','',['beranda']],['tim','Tim',['timku','buatjadwal','performatim','izintim']],['kinerja','Kehadiran & kinerja',['hadir','performa']],['aju','Pengajuan',['pengajuan','izin','surat','aspirasi']],['akun','Gaji & akun',['gaji','profil']]];
+  var LABEL_BAR={ beranda:'Beranda', timku:'Tim saya', hadir:'Kehadiran', pengajuan:'Cuti', gaji:'Slip gaji' };
+  function menuTimHtml(boleh){ var lbl={}; TABS.forEach(function(t){ lbl[t[0]]=t[1]; });
+    var btn=function(id){ return '<button class="hris-tab tm-it'+(id===activeTab?' active':'')+'" data-tab="'+id+'">'+ico(TAB_ICO[id]||'file')+'<span class="tm-l">'+esc(lbl[id]||id)+'</span></button>'; };
+    return MENU_TIM.map(function(g){ var it=g[2].filter(boleh); if(!it.length) return ''; return '<div class="tm-g" data-g="'+(g[0]||'utama')+'">'+(g[1]?'<div class="tm-gl">'+esc(g[1])+'</div>':'')+'<div class="tm-its">'+it.map(btn).join('')+'</div></div>'; }).join(''); }
+  function barTimHtml(){ var ids=['beranda', adalahAtasan()?'timku':'hadir', 'pengajuan', 'gaji'];
+    return '<nav class="tm-bar" id="tmBar" aria-label="Menu cepat">'+ids.map(function(id){ return '<button class="tm-bb'+(id===activeTab?' active':'')+'" data-tab="'+id+'"><span class="tm-bi">'+ico(TAB_ICO[id])+'</span><span class="tm-bl">'+LABEL_BAR[id]+'</span></button>'; }).join('')
+      +'<button class="tm-bb" id="tmMenuBtn" type="button" aria-haspopup="true" aria-controls="timMenu"><span class="tm-bi">'+ico('grid')+'<span class="count" id="tmMenuC"></span></span><span class="tm-bl">Menu</span></button></nav>'; }
+  function timMenuBuka(buka){ document.body.classList.toggle('tm-buka', !!buka); }
+  function timMenuHitung(){ var n=0; ['timku','izintim'].forEach(function(id){ var b=main.querySelector('#timMenu [data-tab="'+id+'"] .count'); var bar=main.querySelector('#tmBar [data-tab="'+id+'"]'); if(b && !bar) n+=parseInt(b.textContent,10)||0; }); var c=document.getElementById('tmMenuC'); if(c) c.textContent=n?String(n):''; }
   function renderShell(){
     document.body.classList.toggle('tim-lebar', adalahAtasan());   // SPV & manajer: tata letak web (menu samping) di layar laptop
     var first=String(profile.namaLengkap||'').trim().split(/\s+/)[0]||'';
     main.innerHTML='<div class="hello"><div><span class="eyebrow">Tim Oma Opa · '+HARI[new Date().getDay()]+', '+new Date().getDate()+' '+BULAN[new Date().getMonth()]+'</span><h1>Halo, '+esc(first)+' 👋</h1><p>'+esc(orgLabel())+' · '+esc(profile.outlet||'-')+'</p></div>'+avatarHtml('xl','heroAvatar')+'</div>'
-      +'<nav class="hris-tabs" style="width:100%"><div class="side-me">'+avatarHtml('','sideAvatar')+'<div><b>'+esc(profile.namaLengkap||'')+'</b><small>'+esc(orgLabel())+'</small></div></div>'+TABS.filter(function(t){ return (t[0]!=='timku'&&t[0]!=='buatjadwal'&&t[0]!=='performatim'&&t[0]!=='izintim') || adalahAtasan(); }).map(function(t){ return '<button class="hris-tab'+(t[0]===activeTab?' active':'')+'" data-tab="'+t[0]+'">'+ico(TAB_ICO[t[0]]||'file')+'<span>'+t[1]+'</span></button>'; }).join('')+'</nav><div id="tabBody"></div>'
-      ;
+      +'<nav class="hris-tabs tim-menu" id="timMenu" aria-label="Menu"><div class="side-me">'+avatarHtml('','sideAvatar')+'<div><b>'+esc(profile.namaLengkap||'')+'</b><small>'+esc(orgLabel())+'</small></div></div>'
+        +'<div class="tm-top"><b>Menu</b><button class="tm-x" type="button" id="tmX" aria-label="Tutup menu">'+ico('tutup')+'</button></div>'
+        +menuTimHtml(function(id){ return (id!=='timku'&&id!=='buatjadwal'&&id!=='performatim'&&id!=='izintim') || adalahAtasan(); })+'</nav><div class="tm-bd" id="tmBd"></div><div id="tabBody"></div>'+barTimHtml();
+    document.body.classList.add('tm-ada-bar');
     main.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick=function(){ setTab(b.getAttribute('data-tab')); }; }); pasangBadgeTimku(); pasangBadgeIzin();
+    document.getElementById('tmMenuBtn').onclick=function(){ timMenuBuka(!document.body.classList.contains('tm-buka')); }; ['tmX','tmBd'].forEach(function(id){ document.getElementById(id).onclick=function(){ timMenuBuka(false); }; });
     document.getElementById('heroAvatar').onclick=function(){ setTab('profil'); };
     drawTab(); mulaiDenyut();
   }
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape' && document.body.classList.contains('tm-buka')) timMenuBuka(false); });
   var bukaBuatOtomatis=false;
-  function setTab(t,after){ if(t==='buatjadwal'){ timkuMode='jadwal'; bukaBuatOtomatis=true; t='timku'; } activeTab=t; history.replaceState(null,'','#'+t); main.querySelectorAll('[data-tab]').forEach(function(b){ b.classList.toggle('active',b.getAttribute('data-tab')===t); var a=main.querySelector('.hris-tab.active'); if(a&&a.scrollIntoView) a.scrollIntoView({block:'nearest',inline:'center'}); }); drawTab(after); window.scrollTo({top:0,behavior:'smooth'}); }
+  function setTab(t,after){ if(t==='buatjadwal'){ timkuMode='jadwal'; bukaBuatOtomatis=true; t='timku'; } activeTab=t; history.replaceState(null,'','#'+t); timMenuBuka(false); main.querySelectorAll('[data-tab]').forEach(function(b){ b.classList.toggle('active',b.getAttribute('data-tab')===t); }); var mb=document.getElementById('tmMenuBtn'); if(mb) mb.classList.toggle('active', !main.querySelector('#tmBar [data-tab].active')); drawTab(after); window.scrollTo({top:0,behavior:'smooth'}); }
   // judul halaman per tab (tampilan web): Beranda tetap menyapa, tab lain menampilkan judul & keterangan
   var JUDUL_TAB={ surat:['Surat','Ajukan paklaring, surat keterangan kerja, dan surat lainnya ke HRD.'], aspirasi:['Aspirasi','Saran, keluhan, dan ide untuk Oma Opa — langsung dibaca HRD.'], timku:['Tim saya','Persetujuan, monitoring absen, dan jadwal timmu.'], performatim:['Performa tim','Siapa yang sering terlambat, tidak hadir, kena SP, dan bagaimana KPI-nya.'], hadir:['Kehadiran','Rekap absen, keterlambatan, dan lembur per bulan.'], performa:['Performa','Skor KPI, disiplin kerja, dan catatan dari HRD.'],
     pengajuan:['Cuti & lembur','Ajukan cuti atau lembur dan pantau statusnya.'], izintim:['Persetujuan izin','Izin anggota timmu: setujui atau tolak, lalu lihat riwayatnya.'], izin:['Izin','Sakit, izin, pulang lebih awal, dan datang terlambat.'], gaji:['Slip gaji','Slip gaji yang sudah difinalisasi HRD.'], profil:['Profil','Data kepegawaian, kontrak, data diri, dan keamanan akun.'] };
@@ -2361,7 +2376,7 @@
     busy=true; try{ await O.batalkanPengajuan({ jenis:jenis, id:id, alasan:al.trim() }); busy=false; toast((jenis==='lembur'?'Lembur':'Izin')+' dibatalkan, karyawan sudah diberi tahu.'); if(selesai) selesai(); }
     catch(e){ busy=false; toast(errMsg(e),true); } }
   var izinMenunggu=0;
-  function pasangBadgeIzin(){ var b=main.querySelector('[data-tab="izintim"]'); if(!b) return; var c=b.querySelector('.count'); if(!c){ c=document.createElement('span'); c.className='count'; b.appendChild(c); } c.textContent=izinMenunggu?String(izinMenunggu):''; }
+  function pasangBadgeIzin(){ pasangBadge('izintim', izinMenunggu); }
   // ---------------------------------------------------------------- Slip gaji
   // slip gaji visual (owner 1 Des 2026): pilih periode → slip lengkap + cetak / simpan PDF
   function statusKerja(hr){ var j=String((hr||{}).kontrakJenis||''); return /tetap/i.test(j)?'Karyawan tetap':/kontrak/i.test(j)?'Karyawan kontrak':/training/i.test(j)?'Training':''; }
@@ -2588,7 +2603,8 @@
   async function hitungTimku(){ try{ var r=await O.timSaya(); if(r&&r.atasan&&!adalahAtasan()){ atasanServer=true; renderShell(); } var n=r&&r.atasan?(r.cuti.length+r.lembur.length+((r.backup||[]).length)+((r.izin||[]).length)+((r.tukarJam||[]).length)+((r.tukarShift||[]).length)):0;
       if(r&&r.atasan){ try{ var ev=await O.ekSaya(); n+=((ev&&ev.daftar)||[]).filter(function(x){ return x.status==='menunggu'; }).length; }catch(e){} } timkuMenunggu=n; pasangBadgeTimku(); izinMenunggu=r&&r.atasan?((r.izin||[]).length):0; pasangBadgeIzin(); }catch(e){} }
   var timkuMenunggu=0;
-  function pasangBadgeTimku(){ var b=main.querySelector('[data-tab="timku"]'); if(!b) return; var c=b.querySelector('.count'); if(!c){ c=document.createElement('span'); c.className='count'; b.appendChild(c); } c.textContent=timkuMenunggu?String(timkuMenunggu):''; }
+  function pasangBadge(id, n){ main.querySelectorAll('[data-tab="'+id+'"]').forEach(function(b){ var w=b.querySelector('.tm-bi')||b, c=w.querySelector(':scope>.count'); if(!c){ c=document.createElement('span'); c.className='count'; w.appendChild(c); } c.textContent=n?String(n):''; }); timMenuHitung(); }
+  function pasangBadgeTimku(){ pasangBadge('timku', timkuMenunggu); }
   setInterval(function(){ if(!document.hidden && typeof inbox!=='undefined' && document.getElementById('inboxCount')) refreshInbox(); },60000);
   function drawLatestMsg(){ var box=document.getElementById('latestMsg'); if(!box) return; var l=inbox.slice(0,2);
     box.innerHTML=l.length? msgRows(l) : empty('mail','Belum ada pesan','Kabar dari HRD dan atasan akan muncul di sini.'); wireMsgs(box); }
