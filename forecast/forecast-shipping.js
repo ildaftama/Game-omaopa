@@ -108,7 +108,8 @@ window.ForecastShipping=(()=>{
   const soft=headSoft||tint(accent,.88),ink=shade(accent,.35),totBg=tint(accent,.95);
   const text=(t,tx,ty,{size=13,weight=400,color='#1f2d3a',align='left'}={})=>{x.font=`${weight} ${size}px ${F}`;x.fillStyle=color;x.textAlign=align;x.textBaseline='middle';const ls=String(t).split('\n'),lh=size+3;ls.forEach((l,i)=>x.fillText(l,tx,ty-(ls.length-1)*lh/2+i*lh));};
   const rect=(rx,ry,w,h,c)=>{x.fillStyle=c;x.fillRect(rx,ry,w,h);};
-  const GRID='rgba(30,45,60,0.34)';const hline=(ry,c=GRID,w=1)=>{x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.moveTo(PAD,ry+.5);x.lineTo(PAD+TWD,ry+.5);x.stroke();};
+  // Garis tabel tebal & gelap (owner 2026-12-11: supaya mudah dibaca tim packing, seperti sheet lama). Hanya di gambar.
+  const GRID='#2e3a46',GW=1.5;const hline=(ry,c=GRID,w=GW)=>{x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.moveTo(PAD,ry+.5);x.lineTo(PAD+TWD,ry+.5);x.stroke();};
   rect(0,0,W,H,'#ffffff');rect(0,0,W,6,accent);
   text('OMA OPA CAKERY',PAD,PAD+6,{size:11,weight:700,color:'#8592a0'});
   text(title,PAD,PAD+32,{size:21,weight:700,color:'#1c2b38'});
@@ -119,7 +120,7 @@ window.ForecastShipping=(()=>{
   colLabels.forEach((l,i)=>text(l,cx(i),y+HH/2,{size:12,weight:700,color:ink,align:'center'}));
   if(subLabels)subLabels.forEach((l,i)=>text(l,cx(i),y+HH+SH/2-2,{size:11,color:'#6b7a88',align:'center'}));
   if(showTotal)text(totalLabel||'TOTAL',tx,y+headH/2,{size:12,weight:700,color:ink,align:'center'});
-  y+=headH;hline(y-1,accent,2);
+  y+=headH;hline(y-1,GRID,2.5);
   let zebra=0;
   for(const s of sections){
    if(s.title){rect(PAD,y,TWD,CH,'#f1f4f7');text(s.title.toUpperCase(),PAD+14,y+CH/2,{size:10.5,weight:700,color:'#66768a'});y+=CH;hline(y);zebra=0;}
@@ -134,9 +135,10 @@ window.ForecastShipping=(()=>{
     y+=RH;hline(y);
    }
   }
-  x.strokeStyle='rgba(30,45,60,0.5)';x.lineWidth=1;x.strokeRect(PAD+.5,PAD+HEAD+.5,TWD-1,y-PAD-HEAD-1);
-  x.strokeStyle=GRID;for(let i=0;i<=cols;i++){if(i===0||i===cols&&!showTotal)continue;const vx=PAD+LW+i*CW+.5;x.beginPath();x.moveTo(vx,PAD+HEAD);x.lineTo(vx,y);x.stroke();}
-  x.strokeStyle='#dbe1e7';const vx0=PAD+LW+.5;x.beginPath();x.moveTo(vx0,PAD+HEAD);x.lineTo(vx0,y);x.stroke();
+  x.strokeStyle=GRID;x.lineWidth=GW;for(let i=0;i<=cols;i++){if(i===0||i===cols&&!showTotal)continue;const vx=PAD+LW+i*CW+.5;x.beginPath();x.moveTo(vx,PAD+HEAD);x.lineTo(vx,y);x.stroke();}
+  x.strokeStyle=GRID;x.lineWidth=2.5;const vx0=PAD+LW+.5;x.beginPath();x.moveTo(vx0,PAD+HEAD);x.lineTo(vx0,y);x.stroke();
+  if(showTotal){const vt=PAD+LW+CW*cols+.5;x.beginPath();x.moveTo(vt,PAD+HEAD);x.lineTo(vt,y);x.stroke();}
+  x.lineWidth=2.5;x.strokeRect(PAD+1,PAD+HEAD+1,TWD-2,y-PAD-HEAD-2);
   const stamp=new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   text(`Dibuat dari Forecast Oma Opa · ${stamp} WIB`,PAD,y+FOOT/2+2,{size:10.5,color:'#97a3ae'});
   return cv;
