@@ -1497,23 +1497,24 @@ exports.ajukanLembur = onCall(async (req) => {
   const tanggal = /^\d{4}-\d{2}-\d{2}$/.test(d.tanggal || '') ? d.tanggal : tanggalJkt(new Date());
   const alasan = String(d.alasan || '').trim().slice(0, 300); if (alasan.length < 3) throw new HttpsError('invalid-argument', 'Tulis alasan / pekerjaan lemburnya.');
   const rencana = /^([01]\d|2[0-3]):[0-5]\d$/.test(d.rencanaSelesai || '') ? d.rencanaSelesai : '';
+  const rencanaMulai = /^([01]\d|2[0-3]):[0-5]\d$/.test(d.rencanaMulai || '') ? d.rencanaMulai : '';   // feedback HRD 11 Des
   const hariIni = tanggalJkt(new Date()), batasLalu = tanggalJkt(new Date(Date.now() - 3 * 864e5));
   if (tanggal < batasLalu) throw new HttpsError('failed-precondition', 'Lembur hanya bisa diajukan paling lambat 3 hari setelahnya.');
   const [kwS, hrS, jS] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get(), db.doc('jadwal/' + uid + '_' + tanggal).get()]);
   if (!kwS.exists) throw new HttpsError('permission-denied', 'Akun karyawan tidak ditemukan.');
   const kw = kwS.data(), hr = hrS.exists ? hrS.data() : {}, jd = jS.exists ? jS.data() : {};
   const ref = db.doc('lembur/' + uid + '_' + tanggal), ada = await ref.get();
-  if (ada.exists && ada.get('status') !== 'ditolak') throw new HttpsError('already-exists', 'Lembur tanggal ini sudah diajukan.');
+  if (ada.exists && !['ditolak', 'dibatalkan'].includes(ada.get('status'))) throw new HttpsError('already-exists', 'Lembur tanggal ini sudah diajukan.');
   // kalau sudah absen keluar hari itu, langsung hitung durasinya
   let keluar = '', durasi = 0;
   const mulai = new Date(tanggal + 'T00:00:00+07:00'), akhir = new Date(new Date(tanggal + 'T00:00:00+07:00').getTime() + 36 * 3600e3);
   const as = await db.collection('attendance').where('karyawanUid', '==', uid).get();
   as.forEach((x) => { const v = x.data(); const t = v.createdAt && v.createdAt.toDate(); if (v.type === 'keluar' && t && t >= mulai && t < akhir) { const jj = jamJkt(t); if (!keluar || t > keluar.t) keluar = { t, jj }; } });
   if (keluar && jd.jamSelesai) durasi = Math.max(0, menitLembur(jd.jamSelesai, keluar.jj));
-  await ref.set({ karyawanUid: uid, tanggal, pengajuan: true, alasan, rencanaSelesai: rencana, jamSelesaiJadwal: jd.jamSelesai || '', jamKeluarAktual: keluar ? keluar.jj : '',
+  await ref.set({ karyawanUid: uid, tanggal, pengajuan: true, alasan, rencanaMulai, rencanaSelesai: rencana, jamSelesaiJadwal: jd.jamSelesai || '', jamKeluarAktual: keluar ? keluar.jj : '',
     durasiLemburMenit: durasi, divisi: hr.divisi || kw.divisi || '', subDivisi: hr.subDivisi || kw.subDivisi || '', outlet: kw.outlet || '',
     status: 'pending', validatedByHRD: false, createdAt: admin.firestore.FieldValue.serverTimestamp() });
-  try { await kirimKeAtasan(uid, 'Pengajuan lembur', (kw.namaLengkap || 'Karyawan') + ' mengajukan lembur ' + tanggal + (rencana ? ' sampai ' + rencana : '') + ': ' + alasan + '. Buka tab Tim saya untuk menyetujui atau menolak.'); } catch (e) { /* notif gagal tidak menggagalkan pengajuan */ }
+  try { await kirimKeAtasan(uid, 'Pengajuan lembur', (kw.namaLengkap || 'Karyawan') + ' mengajukan lembur ' + tanggal + (rencanaMulai && rencana ? ' jam ' + rencanaMulai + '–' + rencana : rencana ? ' sampai ' + rencana : '') + ': ' + alasan + '. Buka tab Tim saya untuk menyetujui atau menolak.'); } catch (e) { /* notif gagal tidak menggagalkan pengajuan */ }
   await denyut('lembur');
   return { ok: true, id: ref.id, durasi, sudahKeluar: !!keluar, hariIni: tanggal === hariIni };
 });
@@ -1721,6 +1722,16 @@ exports.absenWajah = onCall(async (req) => {
   { const sama = absenHariIni.filter((v) => v.type === type);
     if (sama.length) { const j = jamJkt(sama[0].createdAt.toDate());
       throw new HttpsError('already-exists', type === 'masuk' ? 'Kamu sudah absen masuk hari ini pukul ' + j + '. Absen masuk hanya bisa sekali sehari.' : 'Kamu sudah absen pulang hari ini pukul ' + j + '. Absen pulang hanya bisa sekali sehari.'); } }
+
+  // 0d. feedback HRD 11 Des: absen pulang hanya bila sudah absen masuk (hari ini, atau shift malam yang masuk ≤18 jam lalu)
+  if (type === 'keluar' && !sudahMasuk) {
+    let adaMasuk = false;
+    try { const sn = await db.collection('attendance').where('karyawanUid', '==', uid).where('createdAt', '>=', new Date(Date.now() - 18 * 3600e3)).get();
+      const L = sn.docs.map((x) => x.data()).filter((v) => v.createdAt && !(v.mode === 'backup' && v.backupStatus === 'ditolak')).sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
+      const m = L.filter((v) => v.type === 'masuk').pop(); adaMasuk = !!m && !L.some((v) => v.type === 'keluar' && v.createdAt.toMillis() > m.createdAt.toMillis()); }
+    catch (e) { adaMasuk = true; }   // indeks belum siap: jangan sampai menghalangi absen
+    if (!adaMasuk) throw new HttpsError('failed-precondition', 'Kamu belum absen masuk hari ini. Absen masuk dulu, baru absen pulang.');
+  }
 
   // 0. data diri wajib lengkap sebelum bisa absen (pemilik 30 Nov); pulang tetap boleh bila hari ini sudah masuk
   let kurang = dataDiriKurang(hr, kw, await aturanDataDiriWajib());
@@ -1994,6 +2005,13 @@ exports.slipKaryawan = onCall(async (req) => {
     gajiPokok: v.gajiPokok || 0, lemburNominal: v.lemburNominal || 0, bonus: v.bonus || 0, potonganAbsen: v.potonganAbsen || 0, komponenTambahan: v.komponenTambahan || [], komponenPotongan: v.komponenPotongan || [] }; })
     .filter((x) => x.periode).sort((a, b) => String(b.periode).localeCompare(String(a.periode)));
   return { items };
+});
+// feedback HRD 11 Des: slip gaji milik sendiri (final) dibaca lewat server — baca langsung ke koleksi payroll ditolak aturan akses
+function jsonAman(v) { if (v && typeof v.toMillis === 'function') return v.toMillis(); if (Array.isArray(v)) return v.map(jsonAman);
+  if (v && typeof v === 'object') { const o = {}; Object.keys(v).forEach((k) => { o[k] = jsonAman(v[k]); }); return o; } return v; }
+exports.slipSaya = onCall(async (req) => {
+  const uid = butuhLogin(req), s = await db.collection('payroll').where('karyawanUid', '==', uid).where('status', '==', 'final').get();
+  return { items: s.docs.map((x) => Object.assign({ id: x.id }, jsonAman(x.data()))) };
 });
 exports.payrollAturanAmbil = onCall(async (req) => { await pastikanPayroll(req); return { aturan: await aturanPayroll(), bawaan: PAYROLL_BAWAAN, cara: CARA_PAYROLL }; });
 exports.simpanPayrollAturan = onCall(async (req) => {
@@ -2284,16 +2302,14 @@ exports.kabarkan = onCall(async (req) => { butuhLogin(req); const t = String((re
 // satuan 'hari' = tidak masuk seharian (jadwal hari itu jadi libur berketerangan Sakit/Izin); 'jam' = sebagian hari (pulang awal / datang terlambat).
 const KAT_IZIN = ['sakit', 'pulang', 'datang', 'darurat', 'lainnya', 'wfa'];
 const IZIN_BAWAAN = [
-  { id: 'sakit', nama: 'Izin Sakit', kategori: 'sakit', satuan: 'hari', maksHari: 3, maksPerBulan: 0, minPengajuanHari: 0, bolehMundurHari: 2, dokumen: 'Surat keterangan dokter (SKD)', buktiSetelahHari: 1, dibayar: true, persetujuan: 'atasan',
-    syarat: 'Kabari atasan sebelum jam masuk. Sakit 1 hari cukup foto/keterangan; lebih dari 1 hari wajib surat keterangan dokter. Lebih dari 3 hari ajukan lewat cuti sakit.' },
-  { id: 'pulang', nama: 'Pulang Lebih Awal', kategori: 'pulang', satuan: 'jam', maksHari: 0, maksPerBulan: 2, minPengajuanHari: 0, bolehMundurHari: 0, dokumen: '', buktiSetelahHari: 0, dibayar: true, persetujuan: 'atasan',
-    syarat: 'Ajukan sebelum pulang, isi jam pulang dan alasannya. Pastikan pekerjaan sudah diserahkan ke rekan. Maksimal 2× sebulan.' },
-  { id: 'datang', nama: 'Datang Terlambat', kategori: 'datang', satuan: 'jam', maksHari: 0, maksPerBulan: 2, minPengajuanHari: 0, bolehMundurHari: 0, dokumen: '', buktiSetelahHari: 0, dibayar: true, persetujuan: 'atasan',
-    syarat: 'Ajukan sebelum jam masuk dan isi perkiraan jam datang. Bila disetujui, keterlambatan sampai jam itu tidak dihitung telat. Maksimal 2× sebulan.' },
-  { id: 'darurat', nama: 'Izin Darurat', kategori: 'darurat', satuan: 'hari', maksHari: 1, maksPerBulan: 0, minPengajuanHari: 0, bolehMundurHari: 1, dokumen: '', buktiSetelahHari: 0, dibayar: false, persetujuan: 'atasan',
-    syarat: 'Untuk keadaan mendesak: keluarga sakit atau kecelakaan, bencana, urusan mendadak yang tidak bisa ditunda. Maksimal 1 hari; bila lebih, ajukan cuti.' },
-  { id: 'lainnya', nama: 'Izin Lainnya', kategori: 'lainnya', satuan: 'hari', maksHari: 1, maksPerBulan: 1, minPengajuanHari: 1, bolehMundurHari: 0, dokumen: '', buktiSetelahHari: 0, dibayar: false, persetujuan: 'atasan',
-    syarat: 'Keperluan pribadi yang sudah direncanakan (mis. urus dokumen, acara keluarga). Ajukan paling lambat sehari sebelumnya.' },
+  { id: 'sakit', nama: 'Sakit', kategori: 'sakit', satuan: 'hari', maksHari: 0, maksPerBulan: 0, minPengajuanHari: 0, bolehMundurHari: 2, dokumen: 'Surat keterangan dokter (SKD)', buktiSetelahHari: 0, dibayar: true, persetujuan: 'atasan',
+    syarat: 'Kabari atasan sebelum jam masuk. Wajib melampirkan surat keterangan dokter (SKD) sejak hari pertama.' },
+  { id: 'pulang', nama: 'Pulang Lebih Awal', kategori: 'pulang', satuan: 'jam', maksHari: 0, maksPerBulan: 0, minPengajuanHari: 0, bolehMundurHari: 0, dokumen: '', buktiSetelahHari: 0, dibayar: true, persetujuan: 'atasan',
+    syarat: 'Ajukan sebelum pulang, isi jam pulang dan alasannya. Pastikan pekerjaan sudah diserahkan ke rekan.' },
+  { id: 'datang', nama: 'Datang Terlambat', kategori: 'datang', satuan: 'jam', maksHari: 0, maksPerBulan: 0, minPengajuanHari: 0, bolehMundurHari: 0, dokumen: '', buktiSetelahHari: 0, dibayar: true, persetujuan: 'atasan',
+    syarat: 'Ajukan sebelum jam masuk dan isi perkiraan jam datang. Bila disetujui, keterlambatan sampai jam itu tidak dihitung telat.' },
+  { id: 'izin', nama: 'Izin', kategori: 'lainnya', satuan: 'hari', maksHari: 1, maksPerBulan: 0, minPengajuanHari: 0, bolehMundurHari: 1, dokumen: '', buktiSetelahHari: 0, dibayar: false, persetujuan: 'atasan',
+    syarat: 'Untuk keperluan mendesak (keluarga sakit, kecelakaan, bencana) atau keperluan pribadi (urus dokumen, acara keluarga). Maksimal 1 hari; bila lebih, ajukan cuti.' },
   // owner 1 Des 2026: WFA lewat pengajuan (tanpa foto bukti), wajib di-ACC atasan di /tim; baru tampil di HRD setelah disetujui
   { id: 'wfa', nama: 'Kerja dari Luar Lokasi (WFA)', kategori: 'wfa', satuan: 'hari', maksHari: 5, maksPerBulan: 0, minPengajuanHari: 0, bolehMundurHari: 0, dokumen: '', buktiSetelahHari: 0, dibayar: true, persetujuan: 'atasan',
     syarat: 'Untuk dinas luar, meeting, atau kerja dari tempat lain. Tanpa foto bukti. Setelah disetujui atasan, absen tetap memakai kamera wajah tapi bebas radius lokasi pada tanggal itu.' },
@@ -2402,6 +2418,48 @@ exports.batalkanIzin = onCall(async (req) => {
   if (!s.exists || s.get('karyawanUid') !== uid) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
   if (s.get('status') !== 'pending') throw new HttpsError('failed-precondition', 'Hanya pengajuan yang belum diputuskan yang bisa dibatalkan.');
   await ref.set({ status: 'dibatalkan', dibatalkanPada: admin.firestore.FieldValue.serverTimestamp() }, { merge: true }); await denyut('izin'); return { ok: true };
+});
+// feedback HRD 11 Des: batalkan pengajuan izin / lembur.
+//  - karyawan sendiri: selama belum diputuskan (pending)
+//  - atasan (anggota timnya) atau HRD (izin setujuiCuti): yang sudah disetujui → status 'dibatalkan', jadwal libur dari izin dipulihkan, karyawan diberi tahu
+exports.batalkanPengajuan = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, kol = d.jenis === 'lembur' ? 'lembur' : d.jenis === 'izin' ? 'izin' : '';
+  if (!kol) throw new HttpsError('invalid-argument', 'Jenis pengajuan tidak valid.');
+  const ref = db.doc(kol + '/' + String(d.id || '')), s = await ref.get();
+  if (!s.exists) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
+  const x = s.data(), now = admin.firestore.FieldValue.serverTimestamp(), del = admin.firestore.FieldValue.delete();
+  const label = kol === 'lembur' ? 'Lembur ' + (x.tanggal || '') : (x.jenisNama || 'Izin') + ' ' + (x.tanggalMulai || '') + (x.tanggalSelesai && x.tanggalSelesai !== x.tanggalMulai ? ' s/d ' + x.tanggalSelesai : '') + (x.jam ? ' jam ' + x.jam : '');
+  if (x.karyawanUid === uid && x.status === 'pending') {
+    await ref.set({ status: 'dibatalkan', dibatalkanPada: now, dibatalkanOleh: uid, dibatalkanOlehNama: 'Karyawan' }, { merge: true });
+    await denyut(kol); return { ok: true };
+  }
+  if (x.status !== 'approved') throw new HttpsError('failed-precondition', x.status === 'pending' ? 'Pengajuan ini belum diputuskan: setujui atau tolak saja.' : 'Pengajuan ini sudah ' + (x.status === 'ditolak' ? 'ditolak' : 'dibatalkan') + '.');
+  const p = await peranPengguna(req); let boleh = !!(p.izin && p.izin.setujuiCuti), peran = 'HRD';
+  if (!boleh) { const { anggota } = await timDari(uid); boleh = anggota.some((a) => a.uid === x.karyawanUid); peran = 'Atasan'; }
+  if (!boleh) throw new HttpsError('permission-denied', 'Karyawan ini bukan anggota timmu.');
+  const alasan = String(d.alasan || '').trim().slice(0, 300); if (alasan.length < 3) throw new HttpsError('invalid-argument', 'Tulis alasan pembatalannya.');
+  const nama = await namaPengguna(uid);
+  await ref.set({ status: 'dibatalkan', statusSebelum: 'approved', alasanBatal: alasan, dibatalkanPada: now, dibatalkanOleh: uid, dibatalkanOlehNama: nama, dibatalkanOlehPeran: peran }, { merge: true });
+  // izin harian yang sudah mengubah jadwal → kembalikan jadwal hari-hari itu
+  let pulih = 0;
+  if (kol === 'izin' && x.satuan === 'hari' && x.kategori !== 'wfa') {
+    const a = String(x.tanggalMulai || ''), b = String(x.tanggalSelesai || a), batch = db.batch();
+    for (let t = new Date(a + 'T12:00:00Z'); YMD.test(a) && t <= new Date(b + 'T12:00:00Z') && pulih < 62; t.setUTCDate(t.getUTCDate() + 1)) {
+      const jr = db.doc('jadwal/' + x.karyawanUid + '_' + t.toISOString().slice(0, 10)), js = await jr.get();
+      if (!js.exists || !js.get('cuti') || js.get('cuti').id !== ref.id) continue;
+      const v = js.get('versiSheet');
+      if (v) batch.set(jr, Object.assign({}, v, { source: 'sheet', cuti: del, sheetHashSaatEdit: del, versiSheet: del, webOleh: del, webOlehNama: del, webPada: del, updatedAt: now }), { merge: true });
+      else batch.delete(jr);
+      pulih++;
+    }
+    if (pulih) await batch.commit();
+  }
+  if (kol === 'izin' && x.kategori === 'wfa') { try { const as = await db.collection('attendance').where('wfaIzin', '==', ref.id).get(); const bt = db.batch(); as.forEach((a) => bt.set(a.ref, { wfaStatus: 'ditolak' }, { merge: true })); if (!as.empty) await bt.commit(); } catch (e) { console.error('batal wfa', e); } }
+  await db.collection('karyawanNotif').add({ karyawanUid: x.karyawanUid, isRead: false, createdAt: now, link: kol === 'lembur' ? 'pengajuan' : 'izin',
+    title: (kol === 'lembur' ? 'Lembur' : (x.jenisNama || 'Izin')) + ' dibatalkan',
+    body: label + ' yang sudah disetujui dibatalkan ' + nama + ' (' + peran + '). Alasan: ' + alasan + (pulih ? ' Jadwalmu di tanggal itu dikembalikan seperti semula.' : '') });
+  await denyut(kol, ...(pulih ? ['jadwal'] : []));
+  return { ok: true, pulih };
 });
 // keputusan izin (atasan lewat putuskanTim, HRD lewat putuskanIzinHRD)
 async function putuskanIzin(id, setuju, catatan, olehUid, cekTim) {
@@ -2527,7 +2585,10 @@ exports.izinTim = onCall(async (req) => {
   const [sR, sP] = await Promise.all([db.collection('izin').where('tanggalMulai', '>=', dari).where('tanggalMulai', '<=', sampai).get(), db.collection('izin').where('status', '==', 'pending').get()]);
   const peta = {}; [sR, sP].forEach((sn) => sn.forEach((x) => { if (ids.has(x.get('karyawanUid'))) peta[x.id] = ringkasIzin(x.data(), x.id); }));
   const items = Object.keys(peta).map((k) => { const x = peta[k], a = info[x.uid] || {}; return Object.assign(x, { posisi: a.posisi || '', outlet: x.outlet || a.outlet || '', subDivisi: x.subDivisi || a.subDivisi || '', divisi: x.divisi || a.divisi || '' }); }).sort((a, b) => b.ts - a.ts);
-  return { atasan: true, items, dari, sampai, hariIni: tanggalJkt(new Date()), jumlahAnggota: anggota.length };
+  const b30 = tanggalJkt(new Date(Date.now() - 30 * 864e5)), sl = await db.collection('lembur').where('status', '==', 'approved').get();
+  const lembur = sl.docs.filter((x) => ids.has(x.get('karyawanUid')) && String(x.get('tanggal') || '') >= b30).map((x) => { const v = x.data(); return { id: x.id, uid: v.karyawanUid, nama: (info[v.karyawanUid] || {}).nama || '', tanggal: v.tanggal || '',
+    rencanaMulai: v.rencanaMulai || '', rencanaSelesai: v.rencanaSelesai || '', durasi: v.durasiLemburMenit || 0, alasan: v.alasan || '' }; }).sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+  return { atasan: true, items, lembur, dari, sampai, hariIni: tanggalJkt(new Date()), jumlahAnggota: anggota.length };
 });
 exports.putuskanIzinBanyak = onCall({ timeoutSeconds: 120 }, async (req) => {
   const uid = butuhLogin(req), d = req.data || {}, ids = (Array.isArray(d.ids) ? d.ids : []).map(String).slice(0, 50); if (!ids.length) throw new HttpsError('invalid-argument', 'Pilih pengajuan.');
