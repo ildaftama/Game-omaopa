@@ -19,7 +19,7 @@ window.ForecastMasterNotes=(()=>{
  const oname=id=>window.OUTLET_INTELLIGENCE?.outlets?.[id]?.name||id;
  const pname=p=>window.ForecastPlanner?.names?.[p]||`Produk ${+p+1}`;
  const CATS=[['umum','Umum'],['tim','Tim'],['outlet','Outlet'],['produk','Produk'],['data','Data']];
- const CAT_LABEL={umum:'Umum',tim:'Tim',outlet:'Outlet',produk:'Produk',data:'Data',omzet:'Omzet',lost:'Lost sales',waste:'Waste',sync:'Data ESB',belum:'Belum disimpan',late:'Ubah setelah hari H',kepatuhan:'Kepatuhan',prodlost:'Tambah produksi'};
+ const CAT_LABEL={umum:'Umum',tim:'Tim',outlet:'Outlet',produk:'Produk',data:'Data',omzet:'Omzet',lost:'Lost sales',waste:'Waste',sync:'Data ESB',belum:'Belum disimpan',late:'Ubah setelah hari H',kepatuhan:'Kepatuhan',prodlost:'Tambah produksi',tfmiss:'Transfer tidak dijalankan'};
  const st={filter:'need',showDone:false,open:new Set(),det:new Set(),days:new Set(),more:false,date:null,cat:'umum',msg:'',busy:false,text:''};
  let rows=null,err=null,stop=null,cleaned=false;
  const SEEN='forecast-mn-seen';
@@ -30,8 +30,8 @@ window.ForecastMasterNotes=(()=>{
   stop=API().listen((r,e)=>{rows=r;err=r?null:e;paint();badge();scheduleScan(1500);});
   if(isMaster()&&!cleaned){cleaned=true;setTimeout(()=>API().cleanup?.().catch(()=>{}),20e3);}
  }
- const kindOf=n=>n.kind==='save'?'save':n.kind==='auto'?'auto':n.kind==='saranprod'?'snap':'manual';
- const shown=()=>(rows||[]).filter(n=>n.kind!=='saranprod');
+ const kindOf=n=>n.kind==='save'?'save':n.kind==='auto'?'auto':n.kind==='saranprod'||n.kind==='sarantf'?'snap':'manual';
+ const shown=()=>(rows||[]).filter(n=>n.kind!=='saranprod'&&n.kind!=='sarantf');
  // Ringkasan kepatuhan dari dokumen simpan (gabungan semua outlet yang disimpan akun itu untuk tanggal tsb).
  function saveSum(n){
   const d=n.data||{},o=d.outlets||{},list=Object.entries(o).map(([id,x])=>({id,...x}));let e=0,net=0,tot=0;for(const x of list){e+=x.e||0;net+=x.n||0;tot+=x.t||0;}
@@ -44,7 +44,7 @@ window.ForecastMasterNotes=(()=>{
  const sevOf=n=>kindOf(n)==='save'?(prov(n)?'info':saveSum(n).sev):(n.sev||'info');
  // Dikelompokkan per hari KEJADIAN (bukan tanggal rencana), tidak pernah di masa depan.
  const dayOf=n=>{const a=n.at?atDay(n.at):n.date;return kindOf(n)==='save'||n.date>today()?(a<n.date?a:n.date):n.date;};
- const groupOf=n=>{const k=kindOf(n);if(k==='manual')return 'manual';if(k==='save')return 'web';return ['belum','late','prodlost'].includes(n.cat)?'web':'anomali';};
+ const groupOf=n=>{const k=kindOf(n);if(k==='manual')return 'manual';if(k==='save')return 'web';return ['belum','late','prodlost','tfmiss'].includes(n.cat)?'web':'anomali';};
 
  // ---------- deteksi anomali otomatis (browser Master) ----------
  let scanT=0,lastScan=0,scanning=false;
@@ -114,8 +114,41 @@ window.ForecastMasterNotes=(()=>{
      title:`Saran tambah produksi tidak dijalankan — lost ±${nf(pcs)} pcs (${rp(val)})`,
      text:`Web menyarankan tambah produksi ${angk} angkatan (${un.map(u=>`${lb(u.l)} ${u.k*u.z}`).join(', ')}) sejak ${String(sn.data.t0).replace(':','.')}${sn.t1max&&sn.t1max!==sn.data.t0?`–${String(sn.t1max).replace(':','.')}`:''}, batas mengabari tim produksi ${String(sn.data.batas||'-')}, perkiraan untung ±${rp(sn.data.ev||0)}. Tidak ada yang menandai "sudah dikabari". Di outlet rute ${(sn.data.routes||[]).join(', ')||'-'}, kue habis setelah jam tiba kiriman tambahan: lost ±${nf(pcs)} pcs (${rp(val)}). ${top.slice(0,8).map(([id,o])=>`${oname(id)}: ${o.it.join(', ')}`).join(' · ')}.`});}
   }catch(e){console.warn('[catatan master] tambah produksi',e);}
+  // Transfer yang disarankan web (untung bersih > TF_MIN) tetapi tidak dicatat dalam TF_GRACE menit (owner 2026-12-11).
+  try{const TLs=window.ForecastTransferLog?.list?.();if(TLs){const byD=new Map();
+   for(const n of rows||[])if(n.kind==='sarantf'&&n.date>=shift(t,-7)&&n.data?.trips){const m=byD.get(n.date)||new Map();
+    for(const [k,v] of Object.entries(n.data.trips)){const o=m.get(k);if(!o)m.set(k,{...v});else{if(String(v.t0)<String(o.t0))o.t0=v.t0;if(String(v.t1)>String(o.t1))o.t1=v.t1;if((v.ev||0)>(o.ev||0)){o.ev=v.ev;o.it=v.it;}}}byD.set(n.date,m);}
+   const mins=s0=>{const [h,m]=String(s0||'0:0').split(':').map(Number);return h*60+(m||0);},nowM=Math.round(hourNow()*60);
+   for(const [d,m] of byD){const miss=[];
+    for(const [k,v] of m){if(!((v.ev||0)>=TF_MIN))continue;const [from,to]=k.split('>');if(d===t&&nowM<mins(v.t0)+TF_GRACE)continue;
+     const done=TLs.some(x=>x.date===d&&x.from===from&&x.to===to&&mins(x.time)>=mins(v.t0)-30);if(!done)miss.push({from,to,...v});}
+    if(!miss.length){out.push({id:`a_${d}_tfmiss`,empty:true});continue;}
+    miss.sort((a,b)=>(b.ev||0)-(a.ev||0));const tot=miss.reduce((s0,x)=>s0+(x.ev||0),0);
+    out.push({id:`a_${d}_tfmiss`,date:d,cat:'tfmiss',sev:tot>=TF_MIN*3?'bad':'warn',sig:miss.map(x=>x.from+x.to+Math.round((x.ev||0)/1e3)).join('|'),
+     title:`${miss.length} rekomendasi transfer tidak dijalankan — potensi untung ±${rp(tot)}`,
+     text:miss.map(x=>`${oname(x.from)} → ${oname(x.to)} (${x.it||'-'}): untung ±${rp(x.ev||0)}, disarankan ${String(x.t0).replace(':','.')}${x.t1&&x.t1!==x.t0?`–${String(x.t1).replace(':','.')}`:''}, tidak ada catatan transfer dalam ${TF_GRACE} menit.`).join('\n')});
+   }}
+  }catch(e){console.warn('[catatan master] transfer',e);}
   return out;
  }
+ // Potret rekomendasi transfer di latar (owner 2026-12-11): browser penyusun rencana & Master, 09.00-19.30,
+ // hanya rute dengan perkiraan untung bersih >= TF_MIN. Dicek di Catatan setelah TF_GRACE menit tanpa catatan transfer.
+ const TF_MIN=55000,TF_GRACE=60;let tfAt=0;
+ function snapTf(){
+  try{const R=window.ForecastRolePolicy,role=window.ForecastAuth?.role;if(!(R?.planner?.(role))||!API()?.tfSnap)return;
+   const h=hourNow();if(h<9||h>19.5||Date.now()-tfAt<4*60e3)return;
+   const S=window.ForecastStock,c=S?.compute?.();if(!c?.ok)return;tfAt=Date.now();
+   const res=S.transfers(c),big=(res?.trips||[]).filter(x=>(x.ev||0)>=TF_MIN);if(!big.length)return;
+   const d=today(),key='forecast-mn-tf-'+d,tm=new Date(Date.now()+7*36e5).toISOString().slice(11,16);let mem={};try{mem=JSON.parse(localStorage.getItem(key)||'{}');}catch{}
+   const first=!Object.keys(mem).length,trips={};
+   for(const x of big){const k=x.from+'>'+x.to,o=mem[k]||{t0:tm,ev:0};o.t1=tm;if(x.ev>=o.ev){o.ev=Math.round(x.ev);o.it=x.items.map(i=>`${S.LABELS[i.lab]} ${i.qty}`).join(', ');o.arr=S.hm?S.hm(x.arr):'';}mem[k]=o;}
+   for(const [k,o] of Object.entries(mem))trips[k]=o;
+   try{localStorage.setItem(key,JSON.stringify(mem));}catch{}
+   API().tfSnap(d,trips,first);
+  }catch(e){console.warn('[catatan master] potret transfer',e);}
+ }
+ window.addEventListener('forecast-stock-live',()=>setTimeout(snapTf,4000));
+ setInterval(snapTf,5*60e3);
  // Potret saran tambah produksi di latar (owner 2026-12-07): semua browser penyusun rencana & Master, 10.30-17.00.
  let snapAt=0;
  function snapSaran(){

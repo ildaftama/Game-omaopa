@@ -435,6 +435,16 @@ match /forecastMasterNotes/{id} {
         && request.resource.data.by == request.auth.uid && forecastPlanner()));
   allow delete: if forecastMasterUser();
 }
+// Potret rekomendasi transfer (owner 2026-12-11): penyusun rencana menulis t_<tgl>_<uid> (kind 'sarantf') untuk
+// dicek di tab Catatan: transfer bernilai besar yang tidak dijalankan.
+match /forecastMasterNotes/{id} {
+  allow create, update: if id.matches('^t_[0-9-]{10}_' + request.auth.uid + '$')
+    && request.resource.data.keys().hasOnly(['kind','cat','date','title','text','sev','data','done','pin','by','byName','at','expireAt'])
+    && request.resource.data.kind == 'sarantf' && request.resource.data.by == request.auth.uid
+    && request.resource.data.title is string && request.resource.data.title.size() <= 140
+    && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+    && forecastPlanner();
+}
 // OPSIONAL -- hanya tambahkan kalau owner SETUJU akun sinkronisasi forecast (FIREBASE_SYNC_
 // EMAIL, sudah forecastManager() lewat staff/{uid}.super atau .master) boleh MEMBACA collection
 // "users" (database member: nama, telepon, tanggal lahir, umur, gender, homeOutlet, dll --
