@@ -702,10 +702,14 @@ window.ForecastDashboard=(()=>{
   // belum ada pesanannya sama sekali.
   const coveredSet=new Set(panels.orders.coveredDates||[]),blockedSet=new Set(panels.orders.blockedDates||[]);
   const ordersByKey=new Map(panels.orders.days.map(r=>[r.date+'|'+r.id,r]));
+  // Owner 2026-12-11: pesanan tercatat SEMUA 12 produk inti (termasuk Chiffon Lite & Mini) ikut prediksi, mulai tanggal
+  // yang belum dikunci saat itu (13 Des). Tanggal sebelumnya tetap 7 produk supaya prediksi yang sudah tampil tidak berubah.
+  const ALL_PES_FROM='2026-12-13',ALL_P=[...Array(12).keys()];
+  for(const p of ALL_P)if(!(p in pesananPrice))pesananPrice[p]=avgPrice(p);
   function knownPesananAt(date){
    if(!coveredSet.has(date)||blockedSet.has(date))return null;
    let sum=0,any=false;
-   for(const id of list){const o=ordersByKey.get(date+'|'+id);if(!o)continue;for(const p of PESANAN_PRODUCTS){const q=o.qty?.[p];if(Number.isSafeInteger(q)&&q>=0){sum+=q*(pesananPrice[p]||0);any=true;}}}
+   for(const id of list){const o=ordersByKey.get(date+'|'+id);if(!o)continue;for(const p of (date>=ALL_PES_FROM?ALL_P:PESANAN_PRODUCTS)){const q=o.qty?.[p];if(Number.isSafeInteger(q)&&q>=0){sum+=q*(pesananPrice[p]||0);any=true;}}}
    return any?sum:null;
   }
 
