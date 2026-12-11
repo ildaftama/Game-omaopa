@@ -1492,6 +1492,156 @@ exports.paHapus = onCall(async (req) => {
   if (!/^[\w-]{3,80}_\d{4}-Q[1-4]$/.test(id)) throw new HttpsError('invalid-argument', 'Data tidak valid.');
   await db.doc('penilaianPA/' + id).delete(); await denyut('pa'); return { ok: true };
 });
+// ---------------------------------------------------------------- Karir & Pengembangan (feedback HRD #22 & #24, 11 Des 2026)
+// 1) Hasil psikotes: laporan Google Doc HRD ("LAPORAN HASIL PSIKOTES", Nama : …, HASIL IST/PAPI/KRAEPELIN/DISC/PERSONALITY,
+//    ANALISA KESESUAIAN …, KESIMPULAN AKHIR HR). HRD menempel tautan dok ATAU folder (dibaca berjenjang), nama dicocokkan ke akun.
+//    Disimpan di psikotesKaryawan/{uid}_{docId}; karyawan melihat gambaran umum, tipe & kesimpulan (bila tampil ≠ false).
+// 2) Riwayat training: trainingKaryawan/{auto} — dari sheet penilaian training (Nama + Total Nilai/Nilai Akhir) atau input manual.
+const BULAN_ID = { JAN: 1, JANUARI: 1, FEB: 2, FEBRUARI: 2, MAR: 3, MARET: 3, APR: 4, APRIL: 4, MEI: 5, MAY: 5, JUN: 6, JUNI: 6, JUL: 7, JULI: 7, AGU: 8, AGUSTUS: 8, AGS: 8, AUG: 8, SEP: 9, SEPT: 9, SEPTEMBER: 9, OKT: 10, OKTOBER: 10, OCT: 10, NOV: 11, NOVEMBER: 11, DES: 12, DESEMBER: 12, DEC: 12 };
+function tglDariTeks(s) { const m = String(s || '').toUpperCase().match(/(\d{1,2})\s+([A-Z]{3,9})\s+(\d{4})/); if (!m || !BULAN_ID[m[2]]) return ''; return m[3] + '-' + String(BULAN_ID[m[2]]).padStart(2, '0') + '-' + m[1].padStart(2, '0'); }
+const ambilTeks = async (u) => { const r = await fetch(u); if (!r.ok) throw new HttpsError('unavailable', 'Tidak bisa dibuka (' + r.status + '). Pastikan aksesnya "siapa saja yang punya link".'); return r.text(); };
+// isi folder Drive publik (embeddedfolderview) → dok Google Docs, berjenjang
+async function isiFolderDrive(id, jalur, keluar, seen, dalam) {
+  if (seen.has(id) || dalam > 5 || seen.size > 80) return; seen.add(id);
+  const h = await ambilTeks('https://drive.google.com/embeddedfolderview?id=' + id), re = /<a href="([^"]+)"[^>]*>[\s\S]*?flip-entry-title">([^<]*)/g; let m; const sub = [];
+  while ((m = re.exec(h))) { const u = m[1], t = m[2].replace(/&amp;/g, '&').trim(), f = u.match(/folders\/([\w-]+)/), d = u.match(/document\/d\/([\w-]+)/);
+    if (f) sub.push([f[1], jalur.concat(t)]); else if (d) keluar.push({ id: d[1], judul: t, jalur: jalur.join(' / ') }); }
+  for (const [f, j] of sub) await isiFolderDrive(f, j, keluar, seen, dalam + 1);
+}
+// laporan psikotes (teks) → ringkasan terstruktur
+function bacaPsikotes(teks) {
+  const L = String(teks || '').replace(/^﻿/, '').split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim());
+  const iNama = L.findIndex((l) => /^Nama\s*:/i.test(l)); if (iNama < 0) return null;
+  const nama = L[iNama].replace(/^Nama\s*:\s*/i, '').trim(); if (!nama || !L.some((l) => /^\d+\.\s*HASIL\s/i.test(l))) return null;
+  const jenis = ((L.find((l) => /^Jenis Pemeriksaan\s*:/i.test(l)) || '').split(':')[1] || '').trim();
+  const bagian = []; let cur = null;
+  for (const l of L.slice(iNama + 1)) {
+    if (!l) continue;
+    if (/^\d+\.\s+[A-Z][A-Z0-9 &/().,-]{4,}$/.test(l) && !/^\d+\.\s+REKAP/i.test(l)) { cur = { judul: l.replace(/^\d+\.\s+/, '').replace(/\s+/g, ' ').slice(0, 80), baris: [] }; bagian.push(cur); continue; }
+    if (cur) cur.baris.push(l.slice(0, 600));
+  }
+  const setelah = (b, kunci) => { const i = b.baris.findIndex((x) => kunci.test(x)); if (i < 0) return ''; const o = [];
+    for (const x of b.baris.slice(i + 1)) { if (/^(Kelebihan|Kekurangan|ASPEK|RISIKO|Risiko|REKOMENDASI)/i.test(x)) break; o.push(x); } return o.join(' ').slice(0, 900); };
+  const tes = [], rekomendasi = []; let tipeDisc = '', tipeKepribadian = '', kesimpulan = '';
+  for (const b of bagian) {
+    const J = b.judul.toUpperCase();
+    if (J.startsWith('HASIL ')) { const g = setelah(b, /^Gambaran Umum/i) || b.baris.slice(0, 2).join(' ').slice(0, 600); tes.push({ judul: b.judul.replace(/^HASIL\s+/i, '').replace(/\bKOSTI[CK]+\b/i, 'KOSTICK').replace(/KRAPELIN/i, 'KRAEPELIN').slice(0, 60), gambaran: g });
+      const isi = b.baris.join(' '), bersih = (x) => x.replace(/\*/g, '').trim();
+      if (/DISC/.test(J)) { const tp = isi.match(/dominasi tipe\s*:?\s*([^.]{3,80})/i); if (tp) tipeDisc = bersih(tp[1]); }
+      else if (/PERSONAL/.test(J)) { const tp = isi.match(/tipe(?: kepribadian)?\s*:\s*([^.]{3,80})/i); if (tp) tipeKepribadian = bersih(tp[1]); } }
+    else if (J.startsWith('ANALISA KESESUAIAN') || J.startsWith('HASIL FOCUS')) { const i = b.baris.findIndex((x) => /^REKOMENDASI/i.test(x)); let v = i >= 0 ? (b.baris[i].split(':')[1] || '').trim() : '';
+      if (!v && i >= 0) v = b.baris.slice(i + 1).find((x) => /[A-Z]{4}/.test(x) && x === x.toUpperCase()) || '';
+      if (v) rekomendasi.push({ judul: b.judul.replace(/^ANALISA KESESUAIAN\s*/i, '').replace(/^SEBAGAI\s*/i, '') || b.judul, nilai: v.replace(/\*/g, '').slice(0, 80) }); }
+    else if (J.startsWith('KESIMPULAN')) kesimpulan = b.baris.join('\n').slice(0, 3000);
+  }
+  return { nama: nama.slice(0, 80), jenis: jenis.slice(0, 80), tes: tes.slice(0, 8), tipeDisc: tipeDisc.slice(0, 80), tipeKepribadian: tipeKepribadian.slice(0, 80), rekomendasi: rekomendasi.slice(0, 6), kesimpulan,
+    bagian: bagian.slice(0, 20).map((b) => ({ judul: b.judul, teks: b.baris.join('\n').slice(0, 6000) })) };
+}
+// sheet penilaian training: header "Nama …" (1–2 baris) + kolom Total Nilai / Nilai Akhir / Skor; kolom setelahnya = catatan
+function bacaTabTraining(rows, tab) {
+  const isNama = (c) => /^NAMA( LENGKAP| KARYAWAN| PESERTA)?$/.test(String(c).replace(/\s+/g, ' ').trim().toUpperCase());
+  const r0 = rows.slice(0, 15).findIndex((r) => r.some(isNama)); if (r0 < 0) return null;
+  const A = rows[r0].map((c) => String(c).replace(/\s+/g, ' ').trim()), c0 = A.findIndex(isNama), B = (rows[r0 + 1] || []).map((c) => String(c).replace(/\s+/g, ' ').trim());
+  const dua = !B[c0] && B.filter(Boolean).length >= 2, H = A.map((a, i) => (dua && B[i]) ? B[i] : a), G = []; let g = '';
+  A.forEach((a, i) => { if (a) g = a; G[i] = g; });
+  const U = H.map((h) => h.toUpperCase()), iTot = U.findIndex((h, i) => i > c0 && /^(TOTAL NILAI|NILAI AKHIR|TOTAL|NILAI TOTAL|SKOR|NILAI)$/.test(h)); if (iTot < 0) return null;
+  const komp = [], cat = [];
+  for (let i = c0 + 1; i < H.length; i++) { if (!H[i] || i === iTot) continue; if (i < iTot) komp.push(i); else if (/CATATAN/i.test(G[i]) || /CATATAN|KETERANGAN/i.test(H[i])) cat.push(i); }
+  const out = [];
+  rows.slice(r0 + (dua ? 2 : 1)).forEach((r, k) => { const nama = String(r[c0] || '').replace(/\s+/g, ' ').trim(); if (!nama || !/[a-z]/i.test(nama) || nama.length < 3) return;
+    const nilai = angkaSheet(r[iTot]); if (String(r[iTot] || '').trim() === '' || !(nilai >= 0 && nilai <= 100)) return;
+    out.push({ tab, baris: r0 + (dua ? 2 : 1) + k + 1, nama: nama.slice(0, 80), nilai: Math.round(nilai * 10) / 10,
+      rincian: komp.map((i) => ({ nama: H[i].slice(0, 60), nilai: angkaSheet(r[i]) })).filter((x, j) => String(r[komp[j]] || '').trim() !== '').slice(0, 10),
+      catatan: cat.map((i) => { const v = String(r[i] || '').trim(); return v && v !== '-' ? (cat.length > 1 ? H[i] + ': ' : '') + v : ''; }).filter(Boolean).join('\n').slice(0, 800) }); });
+  return { tab, kolomNilai: H[iTot], n: out.length, rows: out };
+}
+const hasilTraining = (n, batas) => (n == null || n === '' ? 'Ikut' : Number(n) >= batas ? 'Lulus' : 'Belum lulus');
+exports.karirPratinjauPsikotes = onCall({ timeoutSeconds: 300, memory: '512MiB' }, async (req) => {
+  await pastikanIzin(req, 'ubahKaryawan'); const urls = (Array.isArray(req.data && req.data.urls) ? req.data.urls : []).map((u) => String(u || '').trim()).filter(Boolean).slice(0, 10);
+  if (!urls.length) throw new HttpsError('invalid-argument', 'Tempel tautan dokumen atau folder hasil psikotes.');
+  const dok = [], galat = [], seen = new Set();
+  for (const u of urls) { const f = u.match(/folders\/([\w-]{15,})/), d = u.match(/document\/d\/([\w-]{20,})/);
+    try { if (f) await isiFolderDrive(f[1], [], dok, seen, 0); else if (d) dok.push({ id: d[1], judul: '', jalur: '' }); else galat.push(u.slice(0, 80) + ': bukan tautan Google Doc/folder'); }
+    catch (e) { galat.push(u.slice(0, 80) + ': ' + e.message); } }
+  const unik = [...new Map(dok.map((x) => [x.id, x])).values()].slice(0, 120), rows = []; let dibaca = 0, dilewati = 0;
+  for (let i = 0; i < unik.length; i += 8) await Promise.all(unik.slice(i, i + 8).map(async (x) => {
+    try { const p = bacaPsikotes(await ambilTeks('https://docs.google.com/document/d/' + x.id + '/export?format=txt')); dibaca++;
+      if (!p) { dilewati++; return; } rows.push({ ...p, docId: x.id, judul: x.judul.slice(0, 120), jalur: x.jalur.slice(0, 200), tanggal: tglDariTeks(x.jalur) || tglDariTeks(x.judul) }); }
+    catch (e) { galat.push((x.judul || x.id) + ': ' + e.message); } }));
+  const akun = await akunAktifPA(); cocokkanNamaPA(rows, akun);
+  const ada = new Set((await db.collection('psikotesKaryawan').select().get()).docs.map((x) => x.id));
+  rows.forEach((r) => { r.sudah = !!(r.uid && ada.has(r.uid + '_' + r.docId)); });
+  // satu orang bisa punya 2 salinan laporan (folder pribadi + folder rekap): pakai yang terpanjang
+  const per = {}; rows.forEach((r) => { const k = r.uid || ('?' + namaKunci(r.nama)); const t = r.bagian.reduce((s, b) => s + b.teks.length, 0); if (!per[k] || t > per[k].t) per[k] = { r, t }; });
+  const akhir = Object.values(per).map((x) => x.r).sort((a, b) => (b.uid ? 1 : 0) - (a.uid ? 1 : 0) || a.nama.localeCompare(b.nama));
+  return { rows: akhir, dibaca, dilewati, galat: galat.slice(0, 20), akun: akun.map((a) => ({ uid: a.uid, nama: a.nama, sub: [a.divisi, a.subDivisi, a.outlet].filter(Boolean).join(' · ') })) };
+});
+exports.karirSimpanPsikotes = onCall({ timeoutSeconds: 120 }, async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), rows = (Array.isArray(req.data && req.data.rows) ? req.data.rows : []).slice(0, 150); if (!rows.length) throw new HttpsError('invalid-argument', 'Tidak ada laporan dipilih.');
+  const olehNama = await namaPengguna(oleh), pada = admin.firestore.FieldValue.serverTimestamp(), T = (v, n) => String(v == null ? '' : v).slice(0, n).trim();
+  const ids = [...new Set(rows.map((r) => String(r.uid || '')).filter((u) => /^[\w-]{3,80}$/.test(u)))], kw = {};
+  if (ids.length) (await db.getAll(...ids.map((u) => db.doc('karyawan/' + u)))).forEach((x) => { if (x.exists) kw[x.id] = x.data(); });
+  const batch = db.batch(); let n = 0;
+  for (const r of rows) { const uid = String(r.uid || ''), docId = String(r.docId || ''); if (!kw[uid] || !/^[\w-]{20,80}$/.test(docId)) continue;
+    batch.set(db.doc('psikotesKaryawan/' + uid + '_' + docId), { uid, nama: kw[uid].namaLengkap || '', namaLaporan: T(r.nama, 80), docId, judul: T(r.judul, 120), jalur: T(r.jalur, 200),
+      tanggal: /^\d{4}-\d{2}-\d{2}$/.test(r.tanggal || '') ? r.tanggal : '', jenis: T(r.jenis, 80), tipeDisc: T(r.tipeDisc, 80), tipeKepribadian: T(r.tipeKepribadian, 80),
+      tes: (r.tes || []).slice(0, 8).map((x) => ({ judul: T(x.judul, 60), gambaran: T(x.gambaran, 900) })), rekomendasi: (r.rekomendasi || []).slice(0, 6).map((x) => ({ judul: T(x.judul, 80), nilai: T(x.nilai, 80) })),
+      kesimpulan: T(r.kesimpulan, 3000), bagian: (r.bagian || []).slice(0, 20).map((b) => ({ judul: T(b.judul, 80), teks: T(b.teks, 6000) })), tampil: r.tampil !== false, oleh, olehNama, pada }); n++; }
+  if (n) await batch.commit(); await denyut('karir'); return { ok: true, n };
+});
+exports.karirPratinjauTraining = onCall({ timeoutSeconds: 120 }, async (req) => {
+  await pastikanIzin(req, 'ubahKaryawan'); const id = idSheetDariUrl(req.data && req.data.url); if (!id) throw new HttpsError('invalid-argument', 'Tempel tautan Google Sheet penilaian training.');
+  const t = await tabSheet(id), tabs = [];
+  for (const [nm, gid] of Object.entries(t.tab)) { const x = bacaTabTraining(await csvTab(id, gid), nm); if (x && x.n) tabs.push(x); }
+  const akun = await akunAktifPA(); tabs.forEach((x) => cocokkanNamaPA(x.rows, akun));
+  return { id, judul: t.judul, tabs, tanggal: tglDariTeks(t.judul), akun: akun.map((a) => ({ uid: a.uid, nama: a.nama, sub: [a.divisi, a.subDivisi, a.outlet].filter(Boolean).join(' · ') })) };
+});
+exports.karirSimpanTraining = onCall({ timeoutSeconds: 120 }, async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {}, T = (v, n) => String(v == null ? '' : v).slice(0, n).trim();
+  const training = T(d.training, 100), tanggal = String(d.tanggal || ''), batas = Math.max(0, Math.min(100, Number(d.batas) || 70));
+  if (!training) throw new HttpsError('invalid-argument', 'Isi nama training.'); if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new HttpsError('invalid-argument', 'Isi tanggal training.');
+  const rows = (Array.isArray(d.rows) ? d.rows : []).slice(0, 300); if (!rows.length) throw new HttpsError('invalid-argument', 'Pilih minimal satu peserta.');
+  const ids = [...new Set(rows.map((r) => String(r.uid || '')).filter((u) => /^[\w-]{3,80}$/.test(u)))], kw = {};
+  for (let i = 0; i < ids.length; i += 300) (await db.getAll(...ids.slice(i, i + 300).map((u) => db.doc('karyawan/' + u)))).forEach((x) => { if (x.exists) kw[x.id] = x.data(); });
+  const sesi = (tanggal + '_' + training.toLowerCase().replace(/[^a-z0-9]+/g, '-')).slice(0, 90), olehNama = await namaPengguna(oleh), pada = admin.firestore.FieldValue.serverTimestamp(), s = d.sumber || {};
+  let batch = db.batch(), n = 0, dalam = 0;
+  for (const r of rows) { const uid = String(r.uid || ''); if (!kw[uid]) continue;
+    const nilai = r.nilai === '' || r.nilai == null || !isFinite(Number(r.nilai)) ? null : Math.max(0, Math.min(100, Math.round(Number(r.nilai) * 10) / 10));
+    const hasil = ['Lulus', 'Belum lulus', 'Ikut', 'Tidak hadir'].includes(r.hasil) ? r.hasil : hasilTraining(nilai, batas);
+    batch.set(db.doc('trainingKaryawan/' + sesi + '__' + uid), { uid, nama: kw[uid].namaLengkap || '', training, tanggal, sesi, penyelenggara: T(d.penyelenggara, 80), batas, nilai, hasil,
+      rincian: (r.rincian || []).slice(0, 10).map((k) => ({ nama: T(k.nama, 60), nilai: Number(k.nilai) || 0 })), catatan: T(r.catatan, 800),
+      sumber: { sheetId: T(s.sheetId, 80), judul: T(s.judul, 120), tab: T(s.tab, 60), baris: Number(r.baris) || 0, namaSheet: T(r.namaSheet, 80) }, oleh, olehNama, pada });
+    n++; if (++dalam >= 400) { await batch.commit(); batch = db.batch(); dalam = 0; } }
+  if (dalam) await batch.commit(); await denyut('karir'); return { ok: true, n, sesi };
+});
+exports.karirDaftar = onCall({ timeoutSeconds: 60 }, async (req) => {
+  await pastikanIzin(req, 'lihatKaryawan');
+  const [sp, st, akun] = await Promise.all([db.collection('psikotesKaryawan').select('uid', 'nama', 'tanggal', 'tipeDisc', 'tipeKepribadian', 'rekomendasi', 'tampil', 'judul').get(), db.collection('trainingKaryawan').get(), akunAktifPA()]);
+  return { akun, psikotes: sp.docs.map((x) => ({ id: x.id, ...x.data() })),
+    training: st.docs.map((x) => { const v = x.data(); return { id: x.id, uid: v.uid, nama: v.nama, training: v.training, tanggal: v.tanggal, sesi: v.sesi, penyelenggara: v.penyelenggara || '', batas: v.batas, nilai: v.nilai, hasil: v.hasil, rincian: v.rincian || [], catatan: v.catatan || '', sumber: v.sumber || {} }; }) };
+});
+exports.karirDetail = onCall(async (req) => {
+  await pastikanIzin(req, 'lihatKaryawan'); const uid = String((req.data && req.data.uid) || ''); if (!/^[\w-]{3,80}$/.test(uid)) throw new HttpsError('invalid-argument', 'Data tidak valid.');
+  const sp = await db.collection('psikotesKaryawan').where('uid', '==', uid).get();
+  return { psikotes: sp.docs.map((x) => { const v = x.data(); delete v.pada; return { id: x.id, ...v }; }).sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal))) };
+});
+exports.karirUbah = onCall(async (req) => {
+  await pastikanIzin(req, 'ubahKaryawan'); const d = req.data || {}, id = String(d.id || '');
+  if (d.jenis === 'psikotes') { if (!/^[\w-]{3,80}_[\w-]{20,80}$/.test(id)) throw new HttpsError('invalid-argument', 'Data tidak valid.'); const ref = db.doc('psikotesKaryawan/' + id);
+    if (d.hapus) await ref.delete(); else await ref.update({ tampil: !!d.tampil }); }
+  else if (d.jenis === 'training') { if (!/^[\w-]{3,200}$/.test(id)) throw new HttpsError('invalid-argument', 'Data tidak valid.'); const ref = db.doc('trainingKaryawan/' + id);
+    if (d.hapus) await ref.delete(); else { const nilai = d.nilai === '' || d.nilai == null ? null : Math.max(0, Math.min(100, Number(d.nilai)));
+      await ref.update({ nilai, hasil: ['Lulus', 'Belum lulus', 'Ikut', 'Tidak hadir'].includes(d.hasil) ? d.hasil : 'Ikut', catatan: String(d.catatan || '').slice(0, 800) }); } }
+  else if (d.jenis === 'sesi') { const sesi = String(d.sesi || ''); if (!sesi) throw new HttpsError('invalid-argument', 'Data tidak valid.');
+    const s = await db.collection('trainingKaryawan').where('sesi', '==', sesi).get(); const b = db.batch(); s.docs.forEach((x) => b.delete(x.ref)); await b.commit(); }
+  else throw new HttpsError('invalid-argument', 'Jenis tidak dikenal.');
+  await denyut('karir'); return { ok: true };
+});
+exports.karirSaya = onCall(async (req) => {
+  const uid = butuhLogin(req), [sp, st] = await Promise.all([db.collection('psikotesKaryawan').where('uid', '==', uid).get(), db.collection('trainingKaryawan').where('uid', '==', uid).get()]);
+  return { psikotes: sp.docs.map((x) => x.data()).filter((v) => v.tampil !== false).map((v) => ({ tanggal: v.tanggal || '', jenis: v.jenis || '', tipeDisc: v.tipeDisc || '', tipeKepribadian: v.tipeKepribadian || '', tes: v.tes || [], kesimpulan: v.kesimpulan || '' })).sort((a, b) => b.tanggal.localeCompare(a.tanggal)),
+    training: st.docs.map((x) => { const v = x.data(); return { training: v.training, tanggal: v.tanggal, penyelenggara: v.penyelenggara || '', nilai: v.nilai, hasil: v.hasil, rincian: v.rincian || [] }; }).sort((a, b) => b.tanggal.localeCompare(a.tanggal)) };
+});
 exports.tandaiCekCuti = onCall(async (req) => {
   const oleh = await pastikanIzin(req, 'setujuiCuti'), d = req.data || {}, tahun = tahunDari(d), kunci = String(d.kunci || '');
   if (!/^[\w:#.-]{3,120}$/.test(kunci)) throw new HttpsError('invalid-argument', 'Kunci tidak valid.');

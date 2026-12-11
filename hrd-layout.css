@@ -1043,3 +1043,26 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .pi-list input[type=checkbox]{margin-top:4px;width:18px;height:18px;flex:none}
 .pi-sel{margin-top:6px;width:100%;max-width:420px;font-size:13px;padding:6px 8px}
 #paPer{min-width:150px}
+
+/* Karir & Pengembangan (11 Des 2026) */
+.kr-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.kr-psi{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.kr-psi-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.kr-rek{margin-top:10px;display:grid;gap:6px}
+.kr-rek>div{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13.5px}
+.kr-tes{margin-top:12px;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.kr-tes>div{background:var(--bg-2,#f6f8fb);border-radius:10px;padding:10px 12px}
+.kr-tes b{font-size:12px;letter-spacing:.04em;color:var(--sub-2)}
+.kr-tes p,.kr-kes p{margin:4px 0 0;font-size:13.5px;line-height:1.5}
+.kr-kes{margin-top:12px}
+.kr-kes p,.kr-lap p{white-space:pre-line}
+.kr-lap{margin-top:10px}
+.kr-lap summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--accent)}
+.kr-lap h5{margin:14px 0 4px;font-size:13px}
+.kr-lap p{margin:0;font-size:13px;line-height:1.5;color:var(--ink-2)}
+.kr-psi-f{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.kr-cek{display:flex;gap:8px;align-items:center;font-size:13.5px;margin:0;cursor:pointer}
+.kr-cek input{width:18px;height:18px}
+.kr-nilai{width:84px;flex:none;padding:6px 8px;font-size:13px}
+.kr-tr .hris-row{align-items:flex-start}
+@media (max-width:560px){.kr-psi{padding:12px}.kr-psi-h{flex-direction:column}.kr-psi-f{flex-direction:column;align-items:flex-start}}

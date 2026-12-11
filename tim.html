@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=82"></script>
+<script type="module" src="core-hrd.js?v=83"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-versi.js?v=2" defer></script>
@@ -1693,6 +1693,7 @@
     var dendaTahun=denda.filter(function(x){ return String(x.tanggal).slice(0,4)===yr; });
     body.innerHTML='<div class="card"><div class="card-head"><div><h3>Skor KPI</h3><p>Dinilai atasan dan HRD setiap periode.</p></div></div><div id="kpiBox"></div></div>'
       +'<div class="card"><div class="card-head"><div><h3>Performance Appraisal</h3><p>Penilaian kinerja per kuartal dari HRD, skala 1–5.</p></div></div><div id="paBox">'+sk(2)+'</div></div>'
+      +'<div class="card"><div class="card-head"><div><h3>Karir & Pengembangan</h3><p>Hasil psikotes dan training yang pernah kamu ikuti.</p></div></div><div id="krBox">'+sk(2)+'</div></div>'
       +'<div class="card"><div class="card-head"><div><h3>Disiplin kerja</h3><p>Dihitung otomatis dari absenmu bulan ini.</p></div></div><div id="disBox">'+sk(2)+'</div></div>'
       +'<div class="card drill-card" id="catCard"><div class="card-head"><div><h3>Catatan HRD</h3><p>Surat peringatan dan denda.</p></div></div><div id="catBox"></div></div>';
     // KPI
@@ -1716,6 +1717,20 @@
           rinci:function(){ push({ title:'PA '+lbl(a.periode), html:function(){ return a.kriteria.map(function(k){ return meter(k.nama,+k.nilai||0,5,tPA(+k.nilai||0),esc(ang(k.nilai))+' / 5'); }).join(''); } }); },
           riwayat:function(){ push({ title:'Riwayat PA', html:function(){ return it.map(function(p){ return meter(lbl(p.periode),+p.skor||0,5,tPA(+p.skor||0),esc(ang(p.skor))+' · '+esc(String(p.keterangan||'').split(/\s[–-]\s/)[0])); }).join(''); } }); } }); } });
     }).catch(function(){ var box=document.getElementById('paBox'); if(box) box.innerHTML=empty('star','Belum bisa memuat PA','Coba buka lagi nanti.'); });
+    // Karir & Pengembangan (feedback HRD #22/#24): ringkasan psikotes + riwayat training
+    O.karirSaya().then(function(r){ var box=document.getElementById('krBox'); if(!box) return; var P=(r&&r.psikotes)||[], T=(r&&r.training)||[];
+      if(!P.length&&!T.length){ box.innerHTML=empty('leaf','Belum ada data','Hasil psikotes dan training yang kamu ikuti akan muncul di sini.'); return; }
+      var tgl=function(s){ var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?(+m[3])+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][+m[2]-1]+' '+m[1]:''; }, ang=function(v){ return v==null?'–':String(v).replace('.',','); };
+      var p=P[0], lulus=T.filter(function(t){ return t.hasil==='Lulus'; }).length;
+      mountDrill(box,{ title:'Karir & Pengembangan',
+        html:function(){ return '<div class="sum-list">'+(p?sumRow('psi','<span style="font-size:14px">'+esc(String(p.tipeKepribadian||'DISC').split(' (')[0].slice(0,10))+'</span>','Hasil psikotes',(p.tanggal?tgl(p.tanggal)+' · ':'')+(p.tipeDisc?'DISC '+p.tipeDisc.replace(/\s*\([A-Z]\)/g,''):p.jenis||''),'info'):'')
+          +(T.length?sumRow('tr',T.length,'Riwayat training',lulus+' lulus'+(T[0]?' · terakhir '+tgl(T[0].tanggal):''),''):'')+'</div>'; },
+        bind:function(el,push){ bindSums(el,{
+          psi:function(){ push({ title:'Hasil psikotes', html:function(){ return (p.tipeDisc||p.tipeKepribadian?'<p style="margin:0 0 12px">'+(p.tipeDisc?'<b>DISC:</b> '+esc(p.tipeDisc)+'<br>':'')+(p.tipeKepribadian?'<b>Kepribadian:</b> '+esc(p.tipeKepribadian):'')+'</p>':'')
+              +(p.tes||[]).map(function(x){ return '<div style="margin-bottom:12px"><b style="font-size:12.5px;letter-spacing:.04em">'+esc(x.judul)+'</b><p style="margin:4px 0 0;line-height:1.5">'+esc(x.gambaran)+'</p></div>'; }).join('')
+              +(p.kesimpulan?'<div style="margin-top:6px"><b>Kesimpulan</b><p style="margin:4px 0 0;line-height:1.5;white-space:pre-line">'+esc(p.kesimpulan)+'</p></div>':''); } }); },
+          tr:function(){ push({ title:'Riwayat training', html:function(){ return T.map(function(t){ return t.nilai!=null?meter(t.training+' · '+tgl(t.tanggal),+t.nilai,100,t.hasil==='Lulus'?'ok':t.hasil==='Belum lulus'?'bad':'',ang(t.nilai)+' · '+esc(t.hasil||'')):'<div class="meter"><div class="m-top"><span>'+esc(t.training+' · '+tgl(t.tanggal))+'</span><b>'+esc(t.hasil||'Ikut')+'</b></div></div>'; }).join(''); } }); } }); } });
+    }).catch(function(){ var box=document.getElementById('krBox'); if(box) box.innerHTML=empty('leaf','Belum bisa memuat','Coba buka lagi nanti.'); });
     // disiplin otomatis
     bulanData(ym).then(function(b){ var box=document.getElementById('disBox'); if(!box) return;
       if(!b.terjadwal && !b.hadir.length){ box.innerHTML=empty('clock','Belum ada data bulan ini','Indikator muncul setelah ada jadwal dan absen.'); return; }
