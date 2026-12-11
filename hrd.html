@@ -2139,8 +2139,8 @@
       var D=L.filter(function(x){ return (!q||x.nama.toLowerCase().indexOf(q)>=0) && (!fd||x.divisi===fd) && (!fs||(fs==='habis'?(!x.belumBerhak&&!x.sisa):st(x)===fs)); });
       var box=document.getElementById('jcList'), foot=document.getElementById('jcFoot');
       box.innerHTML=D.length?D.map(function(x){ var pct=x.total?Math.round(100*(x.terpakai+x.menunggu)/x.total):0;
-        return '<div class="hris-row clickable" data-jc="'+esc(x.uid)+'" tabindex="0">'+avatar(x.nama)+'<div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+esc([x.divisi,x.outlet].filter(Boolean).join(' · '))+(x.masuk?' · masuk '+esc(fmtTgl(x.masuk)):'')+'</div></div>'
-          +'<div class="meta">'+pill(x)+'<span class="jc-saldo"><b>'+(x.belumBerhak?'–':x.sisa)+'</b><small>'+(x.belumBerhak?'':'/ '+x.total+' hari')+'</small><i style="--p:'+Math.min(100,pct)+'%"></i></span></div></div>'; }).join('')
+        return '<div class="hris-row clickable" data-jc="'+esc(x.uid)+'" tabindex="0">'+avatar(x.nama)+'<div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+esc([x.divisi,x.outlet].filter(Boolean).join(' · '))+(x.masuk?' · masuk '+esc(fmtTgl(x.masuk)):'')+'</div>'+(pill(x)?'<div style="margin-top:5px">'+pill(x)+'</div>':'')+'</div>'
+          +'<div class="meta"><span class="jc-saldo"><b>'+(x.belumBerhak?'–':x.sisa)+'</b><small>'+(x.belumBerhak?'':'/ '+x.total+' hari')+'</small><i style="--p:'+Math.min(100,pct)+'%"></i></span></div></div>'; }).join('')
         :empty('leaf','Tidak ada karyawan','Ubah filter atau kata kunci.');
       foot.hidden=false; foot.innerHTML='<span>'+D.length+' karyawan</span>';
       box.querySelectorAll('[data-jc]').forEach(function(rw){ function buka(){ var x=L.filter(function(z){ return z.uid===rw.getAttribute('data-jc'); })[0]; if(x) detailJatah(x); } rw.onclick=buka; rw.onkeydown=function(e){ if(e.key==='Enter') buka(); }; }); }
