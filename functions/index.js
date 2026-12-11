@@ -3724,6 +3724,7 @@ function orangSlip(uid, kwv, h0, I) {   // identitas slip: dari data karyawan we
 // ---- kehadiran payroll penuh dari absen web (HRD #30, 11 Des 2026): tanpa upload sheet report
 // masuk = hari hadir + hari yang dikecualikan HRD (dianggap hadir); jam kerja kasir = jam jadwal tiap hari hadir dikurangi pulang lebih awal
 // (+8 jam sakit hari pertama, 5 jam hari berikutnya, 8 jam cuti — Tatib Outlet); telat dipisah ≤20 / >20 menit (izin datang tidak dihitung);
+// telat > 4 jam = hampir pasti lupa absen masuk (absen pertama baru sore) → tidak dipotong otomatis, ditandai telatCek untuk dicek HRD;
 // shift malam = hadir dengan jadwal mulai 18.00–03.59; libur kalender kerja Office di hari kerja = dibayar (UT/UM, #39);
 // KPI (nominal bulan lalu / bulan sama) & denda di periode itu masuk otomatis ke Bonus Kinerja & Denda Lainnya.
 const menitJam = (a, b) => { const x = menitDari(a), y = menitDari(b); if (x == null || y == null) return 0; let d = y - x; if (d <= 0) d += 1440; return d; };
@@ -3742,7 +3743,7 @@ async function kehadiranPayrollWeb(anggota, dari, sampai, A, periode) {
     let jamSakit = 0; sakitT.forEach((t, i) => { const kemarin = new Date(new Date(t + 'T12:00:00Z').getTime() - 864e5).toISOString().slice(0, 10); jamSakit += i && sakitT[i - 1] === kemarin ? 5 : 8; });
     const tl = o.telatList || [], h = o.hr || {}, kp = (h.kpi || []).find((x) => x.periode === kpiPer), kpiN = kp ? Math.round(Number(kp.nominal) || 0) : 0, denda = Math.round(o.dendaTotal || 0);
     const kh = { masuk: (o.hadirList || []).length + (o.kecList || []).length, jamKerja: r2(menit / 60 + jamSakit + cutiN * 8), cuti: cutiN, izin: izinN, sakit: sakitT.length, sakitPenambah: 0,
-      alpa: (o.tidakList || []).length, terlambat: tl.filter((x) => x.m <= 20).length, terlambatLebih: tl.filter((x) => x.m > 20).length, shiftMalam: malam, lemburJam: r2((o.lemburMenit || 0) / 60),
+      alpa: (o.tidakList || []).length, terlambat: tl.filter((x) => x.m <= 20).length, terlambatLebih: tl.filter((x) => x.m > 20 && x.m <= 240).length, telatCek: tl.filter((x) => x.m > 240).length, shiftMalam: malam, lemburJam: r2((o.lemburMenit || 0) / 60),
       liburDibayar: o.liburDibayar || 0, sumber: 'web', belumDinilai: o.belumDihitung || 0, dikecualikan: (o.kecList || []).length, tanpaPulang, tanpaJadwal: o.tanpaJadwal || 0, mulaiAbsen: o.mulaiAbsen || '' };
     const otomatis = {}, otoKet = {};
     if (kpiN) { otomatis.bonus_kinerja = kpiN; otoKet.bonus_kinerja = 'KPI ' + NB[+kpiPer.slice(5) - 1] + ' ' + kpiPer.slice(0, 4) + ' · skor ' + (Number(kp.skor) || 0); }
@@ -3786,7 +3787,7 @@ exports.hitungPayroll = onCall({ timeoutSeconds: 300, memory: '1GiB' }, async (r
       Object.keys(W.inputs).forEach((id) => { const I = W.inputs[id], a = I._a, g = A.grup[I.grup] ? I.grup : 'office';
         const h = hitungSlip(A.grup[g], I.gaji, I.kehadiran, I.manual, { smg: areaOutlet(a.outlet) === 3, otomatis: I.otomatis, otoKet: I.otoKet }, I.ubah), L = lamaDoc[id] || null, k = I.kehadiran;
         const t = (Tg[g] = Tg[g] || { n: 0, kotor: 0, potongan: 0, bersih: 0, lama: 0, nLama: 0 }); t.n++; t.kotor += h.kotor; t.potongan += h.potongan; t.bersih += h.bersih; if (L) { t.lama += L.totalGaji || 0; t.nLama++; }
-        baris.push({ id, nama: a.nama, grup: g, outlet: a.outlet, divisi: a.subDivisi || a.divisi, masuk: k.masuk, jamKerja: k.jamKerja, alpa: k.alpa, terlambat: k.terlambat, terlambatLebih: k.terlambatLebih, shiftMalam: k.shiftMalam, lemburJam: k.lemburJam, belumDinilai: k.belumDinilai, tanpaPulang: k.tanpaPulang, liburDibayar: k.liburDibayar, mulaiAbsen: k.mulaiAbsen,
+        baris.push({ id, nama: a.nama, grup: g, outlet: a.outlet, divisi: a.subDivisi || a.divisi, masuk: k.masuk, jamKerja: k.jamKerja, alpa: k.alpa, terlambat: k.terlambat, terlambatLebih: k.terlambatLebih, telatCek: k.telatCek || 0, shiftMalam: k.shiftMalam, lemburJam: k.lemburJam, belumDinilai: k.belumDinilai, tanpaPulang: k.tanpaPulang, liburDibayar: k.liburDibayar, mulaiAbsen: k.mulaiAbsen,
           kotor: h.kotor, potongan: h.potongan, bersih: h.bersih, lama: L ? { bersih: L.totalGaji || 0, masuk: (L.kehadiran || {}).masuk || 0, jamKerja: (L.kehadiran || {}).jamKerja || 0, sumber: (L.kehadiran || {}).sumber || '', status: L.status || 'draft' } : null }); });
       baris.sort((x, y) => x.nama.localeCompare(y.nama));
       return { ok: true, pratinjau: true, periode, dari: R.dari, sampai: R.sampai, perGrup: Tg, baris, tanpaGaji: W.tanpaGaji, belumAbsen: W.belumAbsen, pakaiSheet: W.pakaiSheet };

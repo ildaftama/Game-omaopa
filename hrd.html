@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=9">
-<link rel="stylesheet" href="hrd-layout.css?v=78">
+<link rel="stylesheet" href="hrd-layout.css?v=79">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
@@ -3823,6 +3823,7 @@
     else if(r.pakaiSheet) w.push('<b>'+r.pakaiSheet+' karyawan</b> belum absen web; slip mereka tetap memakai data impor sheet.');
     if(belum.length) w.push('<b>'+belum.length+' karyawan</b> baru mulai absen web di tengah periode. Hari sebelum itu tidak terhitung hadir: cek atau isi manual di slip.');
     if(tp) w.push('<b>'+tp+' hari</b> tanpa absen pulang: jam kerja kasir hari itu dihitung penuh sesuai jadwal.');
+    var tc=B.reduce(function(t,x){ return t+(x.telatCek||0); },0); if(tc) w.push('<b>'+tc+' absen masuk</b> tercatat lebih dari 4 jam setelah jadwal (kemungkinan lupa absen masuk). Tidak dipotong otomatis; cek di slip masing-masing.');
     if((r.tanpaGaji||[]).length) w.push('<b>'+r.tanpaGaji.length+' karyawan</b> belum punya gaji pokok di Data gaji karyawan, jadi tidak dibuatkan slip: '+r.tanpaGaji.slice(0,12).map(function(x){ return esc(x.nama); }).join(', ')+(r.tanpaGaji.length>12?', …':'')+'.');
     return '<div class="ph-hasil">'+g+(w.length?'<ul class="ph-warn">'+w.map(function(x){ return '<li>'+ico('alert')+'<span>'+x+'</span></li>'; }).join('')+'</ul>':'')
       +'<div class="ph-top"><b>Rincian pratinjau</b><select id="phF"><option value="">Semua ('+B.length+')</option><option value="belum">Mulai absen web di tengah periode ('+belum.length+')</option><option value="beda">Beda dari slip sekarang</option>'+PY_GRUP.map(function(gr){ return '<option value="'+gr[0]+'">'+gr[1]+'</option>'; }).join('')+'</select></div>'
@@ -3834,7 +3835,7 @@
     function gambar(){ var v=f.value, L=B.filter(function(x){ return !v || (v==='belum'?x.belumDinilai:v==='beda'?x.lama&&Math.abs(x.lama.bersih-x.bersih)>2:x.grup===v); });
       h.querySelector('#phRows').innerHTML=L.length?L.map(function(x){ var jam=x.grup==='outlet', sel=x.lama?x.bersih-x.lama.bersih:null;
         return '<tr><td><div class="py-nm"><b>'+esc(x.nama)+(x.belumDinilai?' <i class="py-warn" title="Mulai absen web '+esc(x.mulaiAbsen?fmtTgl(x.mulaiAbsen):'-')+'; '+x.belumDinilai+' hari sebelumnya belum terhitung">!</i>':'')+'</b><small>'+esc([pyNamaGrup(x.grup), x.outlet||x.divisi].filter(Boolean).join(' · '))+'</small></div></td>'
-          +'<td class="r">'+(jam?jamLbl(x.jamKerja)+' <small class="py-sat">jam</small>':x.masuk+' <small class="py-sat">hari</small>')+(x.liburDibayar?'<small class="py-sat"> +'+x.liburDibayar+' libur</small>':'')+'</td><td class="r">'+(x.terlambat||x.terlambatLebih?x.terlambat+' / '+x.terlambatLebih:'<span class="py-nol">–</span>')+'</td><td class="r">'+(x.alpa||'<span class="py-nol">–</span>')+'</td><td class="r">'+(x.lemburJam?jamLbl(x.lemburJam)+' <small class="py-sat">jam</small>':'<span class="py-nol">–</span>')+'</td>'
+          +'<td class="r">'+(jam?jamLbl(x.jamKerja)+' <small class="py-sat">jam</small>':x.masuk+' <small class="py-sat">hari</small>')+(x.liburDibayar?'<small class="py-sat"> +'+x.liburDibayar+' libur</small>':'')+'</td><td class="r">'+(x.terlambat||x.terlambatLebih?x.terlambat+' / '+x.terlambatLebih:'<span class="py-nol">–</span>')+(x.telatCek?'<small class="py-sat" title="Absen masuk lebih dari 4 jam setelah jadwal: tidak dipotong otomatis"> +'+x.telatCek+' cek</small>':'')+'</td><td class="r">'+(x.alpa||'<span class="py-nol">–</span>')+'</td><td class="r">'+(x.lemburJam?jamLbl(x.lemburJam)+' <small class="py-sat">jam</small>':'<span class="py-nol">–</span>')+'</td>'
           +'<td class="r"><b class="py-net">'+rpAngka(x.bersih)+'</b></td><td class="r">'+(x.lama?rpAngka(x.lama.bersih)+(Math.abs(sel)>2?'<small class="ph-sel '+(sel>0?'naik':'turun')+'">'+(sel>0?'+':'−')+rpAngka(Math.abs(sel))+'</small>':''):'<span class="py-nol">belum ada</span>')+'</td></tr>'; }).join('')
         :'<tr><td colspan="7" class="py-nol" style="padding:20px;text-align:center">Tidak ada.</td></tr>'; }
     f.onchange=gambar; gambar();
@@ -3954,7 +3955,7 @@
     var sumber={ sheet:'dari sheet payroll', web:'dari absen web', manual:'diubah manual' }[kh.sumber]||'';
     var duaT=kh.sumber!=='sheet' || kh.terlambatLebih;
     var kh1=(grup==='outlet'?[['jamKerja','Jam kerja','jam']]:[['masuk','Masuk','hari']]).concat([['cuti','Cuti','hari'],['sakit','Sakit','hari'],['izin','Izin','hari'],['alpa','Alpa','hari']]).concat(duaT?[['terlambat','Telat ≤20 mnt','kali'],['terlambatLebih','Telat >20 mnt','kali']]:[['terlambat','Terlambat','kali']]).concat(grup==='pabrik'?[['shiftMalam','Shift malam','shift']]:[]).concat(grup==='office'&&(kh.sumber!=='sheet')?[['liburDibayar','Libur dibayar','hari']]:[]).concat([['lemburJam','Lembur','jam']]);
-    var webInfo=kh.sumber==='web'||s.web?[kh.belumDinilai?kh.belumDinilai+' hari sebelum mulai absen web ('+(kh.mulaiAbsen?fmtTgl(kh.mulaiAbsen):'-')+') belum terhitung':'', kh.tanpaPulang?kh.tanpaPulang+' hari tanpa absen pulang (jam dihitung penuh)':'', kh.dikecualikan?kh.dikecualikan+' hari dikecualikan HRD (dianggap hadir)':'', kh.liburDibayar?kh.liburDibayar+' hari tanggal merah dibayar':''].filter(Boolean):[];
+    var webInfo=kh.sumber==='web'||s.web?[kh.belumDinilai?kh.belumDinilai+' hari sebelum mulai absen web ('+(kh.mulaiAbsen?fmtTgl(kh.mulaiAbsen):'-')+') belum terhitung':'', kh.tanpaPulang?kh.tanpaPulang+' hari tanpa absen pulang (jam dihitung penuh)':'', kh.dikecualikan?kh.dikecualikan+' hari dikecualikan HRD (dianggap hadir)':'', kh.liburDibayar?kh.liburDibayar+' hari tanggal merah dibayar':'', kh.telatCek?kh.telatCek+' absen masuk lebih dari 4 jam setelah jadwal (kemungkinan lupa absen masuk): tidak dipotong otomatis, cek lalu tambahkan bila memang telat':''].filter(Boolean):[];
     var dsp=function(k,v){ return (k==='lemburJam'||k==='jamKerja')?jamLbl(v):(v||0); };
     function baris(x){ var ub=/^(diubah manual|disesuaikan)/.test(String(x.ket||'')), ket=ub?String(x.ket).replace(/^(diubah manual|disesuaikan)\s*/,'').replace(/^\(rumus: (.*)\)$/,'rumus web: $1'):x.ket;
       return '<div class="sl-row"><span><b>'+esc(x.nama)+(ub?' <i class="sl-ub" title="Nilai disamakan dengan file payroll atau diubah HRD">disesuaikan</i>':'')+'</b>'+(ket?'<small>'+esc(String(ket).replace(/(\d+)\.(\d{1,2}) (jam|shift|hari|kali)/g,'$1,$2 $3'))+'</small>':'')+'</span><em>'+rpAngka(x.nilai)+'</em></div>'; }
