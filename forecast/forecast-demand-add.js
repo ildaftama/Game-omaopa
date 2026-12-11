@@ -63,11 +63,13 @@ window.ForecastDemandAdd=(()=>{
   for(const p of CHIFFON){const stock=F[p]?.pcs;if(!(stock>0))continue;
    // base = pembagian dasar outlet (+ pesanan outlet); pesanan pabrik dikurangkan terpisah
    const base=exact?(exact[p]||0):(baseEstimate(v.date,p)??0);
-   let left=Math.max(0,Math.floor(stock-(fac[p]||0)-base)),want=0,used=0;const cap=left;
+   // Buat forecast mengirim dasar yang SUDAH termasuk pesanan pabrik di draf (bisa belum tersimpan)
+   const facP=exact?(exact.fac?.[p]||0):(fac[p]||0);
+   let left=Math.max(0,Math.floor(stock-facP-base)),want=0,used=0;const cap=left;
    const mine=list.filter(x=>x.p===p).sort((a,b)=>b.lostPerDay-a.lostPerDay),keep=new Map();
    for(const x of mine){want+=x.add;const a=Math.min(x.add,left);left-=a;used+=a;if(a>0)keep.set(x,{...x,add:a});}
    list=list.flatMap(x=>x.p!==p?[x]:keep.has(x)?[keep.get(x)]:[]);
-   info[p]={stock,base,fac:fac[p]||0,cap,want,used,exact:!!exact};}
+   info[p]={stock,base,fac:facP,cap,want,used,exact:!!exact};}
   return {...v,list,pcs:list.reduce((s,x)=>s+x.add,0),chiffon:info};}
  // Perkiraan tambahan omzet (bukan nilai kirim): pcs x harga x bagian yang diperkirakan terjual.
  function expectRevenue(date,outletId,priceOf){const r=forDate(date);if(!r)return 0;let s=0;

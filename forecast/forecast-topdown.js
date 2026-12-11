@@ -355,6 +355,7 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
  function applyDemandAdd(cells){const DA=window.ForecastDemandAdd;if(!DA)return 0;
   // pembagian dasar Chiffon (+ pesanan outlet) -> batas tambahan dari stok pabrik
   const base={};for(const id in cells){const ord=draft?.date===date&&draft.orders?.[id]?draft.orders[id]:orderQty(id);for(const p of [7,8,10,11])base[p]=(base[p]||0)+(Number(cells[id][p])||0)+qtyOf(ord?.[p]);}
+  try{const f=factoryOrders(date)?.qty||[];base.fac={};for(const p of [7,8,10,11])base.fac[p]=Math.round(Number(f[p])||0);}catch{}
   DA.setBase?.(date,base);
   const r=DA.forDate?.(date);if(!r)return 0;let n=0;
   for(const x of r.list){if(!cells[x.id])continue;cells[x.id][x.p]=(Number(cells[x.id][x.p])||0)+x.add;n+=x.add;}return n;}
