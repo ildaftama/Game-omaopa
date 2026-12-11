@@ -1104,3 +1104,15 @@ details.grp>.grp-body>.hris-row{border-bottom:1px solid var(--line)}
 
 /* SP & Teguran: di HP status surat turun ke bawah nama */
 @media (max-width:640px){#srList .hris-row{flex-wrap:wrap}#srList .hris-row .grow{min-width:calc(100% - 60px)}#srList .hris-row .meta{width:100%;text-align:left!important;display:flex;align-items:center;gap:8px;padding-left:48px}#srList .hris-row .meta .sub{margin-top:0!important}}
+/* Pengajuan surat & Aspirasi (11 Des 2026) */
+.psh-aksi{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
+.psh-aksi .spacer{flex:1}
+.asp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.asp-card{display:flex;flex-direction:column;gap:10px;text-align:left;cursor:pointer;font:inherit;color:inherit;padding:16px 18px;transition:border-color .15s,box-shadow .15s}
+.asp-card:hover{border-color:var(--accent);box-shadow:var(--shadow-2,0 4px 14px rgba(20,30,50,.08))}
+.asp-card.baru{border-left:3px solid #c98a1b}
+.asp-h{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.asp-isi{margin:0;font-size:13.5px;line-height:1.55;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
+.asp-f{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--sub);margin-top:auto}
+.asp-tgh{font-size:12px;font-weight:600;color:#2f7a4f}
+@media (max-width:640px){.asp-grid{grid-template-columns:1fr}.psh-aksi .btn{flex:1 1 auto}.psh-aksi .spacer{display:none}}

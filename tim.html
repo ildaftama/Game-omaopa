@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
-<link rel="stylesheet" href="tim-layout.css?v=44">
+<link rel="stylesheet" href="tim-layout.css?v=45">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 <style>
   .bell{position:relative}
@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=86"></script>
+<script type="module" src="core-hrd.js?v=87"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="idp-vis.js?v=7"></script>
 <script src="slip-gaji.js?v=4"></script>
@@ -103,8 +103,8 @@
 <script>
 (function(){
   var main=document.getElementById('mainArea'), O=null, busy=false;
-  var authMode='login', profile=null, hrProfile=null, scope=null, inbox=[];
-  var TABS=[['beranda','Beranda'],['timku','Tim saya'],['buatjadwal','Buat jadwal'],['performatim','Performa tim'],['izintim','Persetujuan izin'],['hadir','Kehadiran'],['performa','Performa'],['pengajuan','Cuti & lembur'],['izin','Izin'],['gaji','Slip gaji'],['profil','Profil']];
+  var uidSaya='', authMode='login', profile=null, hrProfile=null, scope=null, inbox=[];
+  var TABS=[['beranda','Beranda'],['timku','Tim saya'],['buatjadwal','Buat jadwal'],['performatim','Performa tim'],['izintim','Persetujuan izin'],['hadir','Kehadiran'],['performa','Performa'],['pengajuan','Cuti & lembur'],['izin','Izin'],['surat','Surat'],['aspirasi','Aspirasi'],['gaji','Slip gaji'],['profil','Profil']];
   var TAB_IDS=TABS.map(function(t){ return t[0]; });
   var activeTab=(function(){ var h=(location.hash||'').slice(1); return TAB_IDS.indexOf(h)>=0?h:'beranda'; })();
   var RADIUS_METERS=75, faceDetectorPromise=null, pendingType=null;
@@ -135,7 +135,7 @@
   function toast(msg,bad){ var t=document.getElementById('toast'); t.textContent=msg; t.className='hris-toast'+(bad?' bad':''); t.hidden=false; clearTimeout(t._tm); t._tm=setTimeout(function(){ t.hidden=true; },3200); }
   function errMsg(e,fb){ return (e&&e.message)||fb||'Terjadi kesalahan. Coba lagi.'; }
   function masaKerja(s){ var x=toDate(s); if(!x) return ''; var n=new Date(), bl=(n.getFullYear()-x.getFullYear())*12+(n.getMonth()-x.getMonth()); if(n.getDate()<x.getDate()) bl--; if(bl<1) return 'kurang dari 1 bulan'; var t=Math.floor(bl/12), b=bl%12; return [t?t+' tahun':'', b?b+' bulan':''].filter(Boolean).join(' '); }
-  var IC={ pin:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', kamera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', check:'<path d="M20 6 9 17l-5-5"/>', izin:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>', keluar:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>', alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>', clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>', x:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>', user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  var IC={ pesan:'<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>', pin:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', kamera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', check:'<path d="M20 6 9 17l-5-5"/>', izin:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>', keluar:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>', alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>', clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>', x:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>', user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     leaf:'<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/>', wallet:'<path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>',
     cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>', mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>', users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     star:'<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>', file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>', plus:'<path d="M12 5v14M5 12h14"/>', home:'<path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/>', chart:'<path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/>', briefcase:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>', search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>' };
@@ -302,7 +302,7 @@
     function batas(pr,ms,dflt){ return Promise.race([Promise.resolve(pr).catch(function(){ return dflt; }), new Promise(function(r){ setTimeout(function(){ r(dflt); }, ms); })]); }
     var p=null; try{ p=await batas(O.getKaryawanProfile(),15000,null); }catch(e){}
     var st=!p?'none':p.active===false?'off':p.approvalStatus==='pending'?'pending':p.approvalStatus==='ditolak'?'rejected':'ok';
-    var key=u.uid+'|'+st; if(key===bootKey) return; bootKey=key; profile=p; cache={ bulan:{}, cuti:null, lembur:null };
+    var key=u.uid+'|'+st; if(key===bootKey) return; bootKey=key; uidSaya=u.uid; profile=p; cache={ bulan:{}, cuti:null, lembur:null };
     if(st==='none') return renderState('info','user','Bukan akun tim','Akun yang sedang masuk bukan akun tim Oma Opa. Keluar lalu masuk atau daftar dengan nomor HP-mu.');
     if(st==='off') return renderState('bad','x','Akun dinonaktifkan','Akun atas nama '+(p.namaLengkap||'')+' sedang nonaktif. Hubungi HRD bila ini keliru.');
     if(st==='pending') return renderState('warn','clock','Menunggu persetujuan HRD','Halo '+(p.namaLengkap||'')+', pendaftaranmu di '+(p.outlet||'-')+' sedang diperiksa HRD. Cek lagi nanti — biasanya tidak lama.');
@@ -328,7 +328,7 @@
   // ---------------------------------------------------------------- shell
   function orgLabel(){ var l=O.computeOrgLabel?O.computeOrgLabel(hrProfile||{},profile.outlet):''; return (!l||l==='-')?'Tim Oma Opa':l; }
   function teamLink(){ return null; }   // /tim berdiri sendiri, tanpa pintasan ke web lain
-  var TAB_ICO={ beranda:'home', timku:'users', buatjadwal:'plus', performatim:'star', izintim:'izin', hadir:'clock', performa:'chart', pengajuan:'leaf', izin:'izin', gaji:'wallet', profil:'user' };
+  var TAB_ICO={ beranda:'home', timku:'users', buatjadwal:'plus', performatim:'star', izintim:'izin', hadir:'clock', performa:'chart', pengajuan:'leaf', izin:'izin', surat:'file', aspirasi:'pesan', gaji:'wallet', profil:'user' };
   function renderShell(){
     document.body.classList.toggle('tim-lebar', adalahAtasan());   // SPV & manajer: tata letak web (menu samping) di layar laptop
     var first=String(profile.namaLengkap||'').trim().split(/\s+/)[0]||'';
@@ -342,7 +342,7 @@
   var bukaBuatOtomatis=false;
   function setTab(t,after){ if(t==='buatjadwal'){ timkuMode='jadwal'; bukaBuatOtomatis=true; t='timku'; } activeTab=t; history.replaceState(null,'','#'+t); main.querySelectorAll('[data-tab]').forEach(function(b){ b.classList.toggle('active',b.getAttribute('data-tab')===t); var a=main.querySelector('.hris-tab.active'); if(a&&a.scrollIntoView) a.scrollIntoView({block:'nearest',inline:'center'}); }); drawTab(after); window.scrollTo({top:0,behavior:'smooth'}); }
   // judul halaman per tab (tampilan web): Beranda tetap menyapa, tab lain menampilkan judul & keterangan
-  var JUDUL_TAB={ timku:['Tim saya','Persetujuan, monitoring absen, dan jadwal timmu.'], performatim:['Performa tim','Siapa yang sering terlambat, tidak hadir, kena SP, dan bagaimana KPI-nya.'], hadir:['Kehadiran','Rekap absen, keterlambatan, dan lembur per bulan.'], performa:['Performa','Skor KPI, disiplin kerja, dan catatan dari HRD.'],
+  var JUDUL_TAB={ surat:['Surat','Ajukan paklaring, surat keterangan kerja, dan surat lainnya ke HRD.'], aspirasi:['Aspirasi','Saran, keluhan, dan ide untuk Oma Opa — langsung dibaca HRD.'], timku:['Tim saya','Persetujuan, monitoring absen, dan jadwal timmu.'], performatim:['Performa tim','Siapa yang sering terlambat, tidak hadir, kena SP, dan bagaimana KPI-nya.'], hadir:['Kehadiran','Rekap absen, keterlambatan, dan lembur per bulan.'], performa:['Performa','Skor KPI, disiplin kerja, dan catatan dari HRD.'],
     pengajuan:['Cuti & lembur','Ajukan cuti atau lembur dan pantau statusnya.'], izintim:['Persetujuan izin','Izin anggota timmu: setujui atau tolak, lalu lihat riwayatnya.'], izin:['Izin','Sakit, izin, pulang lebih awal, dan datang terlambat.'], gaji:['Slip gaji','Slip gaji yang sudah difinalisasi HRD.'], profil:['Profil','Data kepegawaian, kontrak, data diri, dan keamanan akun.'] };
   function judulHalaman(){ var h=document.querySelector('#mainArea>.hello'); if(!h) return; var j=JUDUL_TAB[activeTab], d=new Date(), first=String(profile.namaLengkap||'').trim().split(/\s+/)[0]||'';
     h.querySelector('h1').innerHTML=j?esc(j[0]):'Halo, '+esc(first)+' 👋'; h.querySelector('p').textContent=j?j[1]:(orgLabel()+' · '+(profile.outlet||'-')); }
@@ -350,7 +350,7 @@
     if(activeTab==='buatjadwal'){ timkuMode='jadwal'; bukaBuatOtomatis=true; activeTab='timku'; }
     if((activeTab==='timku'||activeTab==='performatim'||activeTab==='izintim') && !adalahAtasan()) activeTab='beranda';
     judulHalaman(); b.className=(activeTab==='profil'||activeTab==='performa')?'two-col':'';
-    ({ timku:renderTimkuShell, performatim:renderPerformaTim, izintim:renderIzinAtasan, hadir:renderHadir, performa:renderPerforma, pengajuan:renderPengajuan, izin:renderIzinTim, gaji:renderGaji, profil:renderProfil }[activeTab]||renderBeranda)(b, after); }
+    ({ timku:renderTimkuShell, performatim:renderPerformaTim, izintim:renderIzinAtasan, hadir:renderHadir, performa:renderPerforma, pengajuan:renderPengajuan, izin:renderIzinTim, surat:renderSuratTim, aspirasi:renderAspirasi, gaji:renderGaji, profil:renderProfil }[activeTab]||renderBeranda)(b, after); }
 
   // ---------------------------------------------------------------- Beranda
   async function renderBeranda(body){
@@ -1916,6 +1916,89 @@
     if(j.dokumen) c.push(j.dokumen+(j.buktiSetelahHari?' bila > '+j.buktiSetelahHari+' hari':''));
     if(!j.dibayar) c.push('Tidak dibayar'); if(j.persetujuan==='otomatis') c.push('Langsung disetujui');
     return c; }
+  // ---------------------------------------------------------------- Pengajuan surat (feedback HRD #32) — pengganti Google Form "PENGAJUAN SURAT"
+  var PS_ST={ menunggu:['Menunggu HRD','warn'], diproses:['Diproses HRD','info'], selesai:['Selesai','ok'], tinjau:['Perlu ditinjau','warn'], batal:['Dibatalkan','neutral'] };
+  function psPill(s){ var x=PS_ST[s]||[s,'neutral']; return '<span class="pill '+x[1]+'">'+esc(x[0])+'</span>'; }
+  function psWaktu(ts){ return ts?new Date(ts).toLocaleDateString('id-ID',{ day:'numeric', month:'short' })+' '+new Date(ts).toLocaleTimeString('id-ID',{ hour:'2-digit', minute:'2-digit' }):''; }
+  function psLangkah(x){ var last={}; (x.riwayat||[]).forEach(function(r){ last[r.status]=r; });
+    var akhir=x.status==='selesai'?['ok','Selesai'+(x.berkas?' · siap diunduh':x.output==='hard'?' · ambil hard file':''),psWaktu((last.selesai||{}).pada)]:x.status==='tinjau'?['bad','Perlu ditinjau kembali',psWaktu((last.tinjau||{}).pada)]:x.status==='batal'?['bad','Dibatalkan',psWaktu((last.batal||{}).pada)]:['now','Surat dibuat HRD',''];
+    var proses=x.status==='menunggu'?['now','Menunggu HRD','']:['ok','Diterima HRD',psWaktu(((last.diproses||last.selesai||last.tinjau||last.batal)||{}).pada)];
+    var L=[['ok','Diajukan',psWaktu(x.ts)],proses]; if(x.status!=='menunggu') L.push(akhir);
+    return '<ol class="cu-steps">'+L.map(function(s){ return '<li class="'+s[0]+'"><i></i><span>'+esc(s[1])+(s[2]?'<small>'+esc(s[2])+'</small>':'')+'</span></li>'; }).join('')+'</ol>'; }
+  async function renderSuratTim(body){
+    body.innerHTML='<div class="kpis" id="psK">'+kpi('Sedang diproses','–','')+kpi('Selesai','–','')+'</div>'
+      +'<div class="card"><div class="card-head"><div><h3>Ajukan surat</h3><p>Paklaring, surat keterangan kerja, dan surat lainnya. HRD membuatkan suratnya, lalu kamu bisa mengunduhnya di sini.</p></div></div><div id="psAju">'+sk(1)+'</div></div>'
+      +'<div class="card"><div class="card-head"><div><h3>Pengajuan & surat</h3><p>Status pengajuanmu dan surat yang sudah jadi.</p></div></div><div id="psList">'+sk(2)+'</div></div>';
+    var r; try{ r=await O.psSaya(); }catch(e){ var el=document.getElementById('psAju'); if(el) el.innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
+    if(!document.getElementById('psAju')) return;
+    var L=r.list||[], aktif=L.filter(function(x){ return x.status==='menunggu'||x.status==='diproses'||x.status==='tinjau'; });
+    document.getElementById('psK').innerHTML=kpi('Sedang diproses',aktif.length,'pengajuan',aktif.length?'warn':'')+kpi('Selesai',L.filter(function(x){ return x.status==='selesai'; }).length,'surat','ok');
+    var tim=(r.anggota||[]).length;
+    document.getElementById('psAju').innerHTML='<div class="iz-pilih"><button type="button" class="iz-p" data-ps="diri"><span class="iz-p-ic">'+ico('file')+'</span><span class="iz-p-b"><b>Untuk diri sendiri</b><span class="iz-p-c"><i>Paklaring</i><i>Keterangan masih bekerja</i><i>Lainnya</i></span></span><em>Ajukan ›</em></button>'
+      +(tim?'<button type="button" class="iz-p" data-ps="tim"><span class="iz-p-ic">'+ico('users')+'</span><span class="iz-p-b"><b>Untuk anggota tim</b><span class="iz-p-c"><i>SP / ST</i><i>Mutasi / promosi</i><i>Paklaring</i></span><small>'+tim+' orang di timmu</small></span><em>Ajukan ›</em></button>':'')+'</div>';
+    document.querySelectorAll('[data-ps]').forEach(function(b){ b.onclick=function(){ bukaFormSurat(r, b.getAttribute('data-ps'), function(){ renderSuratTim(body); }); }; });
+    var me=uidSaya;
+    function baris(x){ var untukLain=!x.diriSendiri, milikku=x.pengajuUid===me||!x.untukUid||x.untukUid!==me;
+      return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.kategoriNama)+' '+psPill(x.status)+'</div>'
+        +'<div class="sub">'+(untukLain?(x.pengajuUid===me?'Untuk '+esc(x.untukNama):'Diajukan '+esc(x.pengajuNama)+' untukmu')+' · ':'')+(x.tanggalTerbit?'terbit '+fmtTgl(x.tanggalTerbit)+' · ':'')+(x.output==='hard'?'hard file':'soft file')+'</div>'
+        +'<div class="sub">“'+esc(String(x.perihal).slice(0,160))+'”</div>'+psLangkah(x)
+        +(x.catatanHrd?'<div class="sub" style="margin-top:6px">Catatan HRD: '+esc(x.catatanHrd)+'</div>':'')
+        +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+(x.berkas?'<button class="btn sm" data-psdl="'+esc(x.id)+'">'+ico('file')+'Unduh surat</button>':'')
+        +(x.status==='menunggu'&&x.pengajuUid===me?'<button class="btn sm quiet danger-text" data-psbatal="'+esc(x.id)+'">Batalkan</button>':'')+'</div></div></div>'; }
+    var box=document.getElementById('psList');
+    box.innerHTML=L.length?L.slice(0,40).map(baris).join(''):empty('file','Belum ada pengajuan surat','Pengajuan dan surat yang sudah jadi akan tampil di sini.');
+    box.querySelectorAll('[data-psdl]').forEach(function(b){ b.onclick=async function(){ b.disabled=true; try{ SuratHR.unduhBase64(await O.psBerkas(b.getAttribute('data-psdl'))); }catch(e){ toast(errMsg(e),true); } b.disabled=false; }; });
+    box.querySelectorAll('[data-psbatal]').forEach(function(b){ b.onclick=async function(){ if(busy||!window.confirm('Batalkan pengajuan surat ini?')) return; busy=true; b.disabled=true;
+      try{ await O.psBatal(b.getAttribute('data-psbatal')); busy=false; toast('Pengajuan dibatalkan.'); renderSuratTim(body); }catch(e){ busy=false; b.disabled=false; toast(errMsg(e),true); } }; });
+  }
+  function bukaFormSurat(r, mode, selesai){
+    var tim=mode==='tim', K=(r.kategori||[]).filter(function(k){ return tim||k.untuk==='semua'; }), besok=new Date(Date.now()+3*864e5);
+    var d=openDialog({ title:tim?'Ajukan surat untuk anggota tim':'Ajukan surat', sub:'Pengajuan masuk ke HRD. Kamu akan mendapat notifikasi saat suratnya jadi.',
+      body:(tim?'<label style="margin-top:0">Anggota tim</label><select id="psU"><option value="">Pilih nama…</option>'+r.anggota.map(function(a){ return '<option value="'+esc(a.uid)+'">'+esc(a.nama)+(a.sub?' — '+esc(a.sub):'')+'</option>'; }).join('')+'</select>':'')
+        +'<label'+(tim?'':' style="margin-top:0"')+'>Jenis surat</label><select id="psKat">'+K.map(function(k){ return '<option value="'+k.id+'">'+esc(k.nama)+'</option>'; }).join('')+'</select>'
+        +'<div id="psLainW" hidden><label>Nama surat</label><input id="psLain" maxlength="80" placeholder="mis. Surat rekomendasi"></div><div class="hint" id="psHint"></div>'
+        +'<label>Perihal / keperluan</label><textarea id="psPer" rows="3" maxlength="800" placeholder="'+(tim?'mis. Terlambat 4 kali bulan ini / Mutasi dari outlet A ke outlet B':'mis. Untuk melamar beasiswa / pengajuan KPR')+'"></textarea>'
+        +'<div class="field-row"><div><label>Dibutuhkan tanggal</label><input type="date" id="psTgl" value="'+ymd(besok)+'"></div><div><label>Bentuk surat</label><select id="psOut"><option value="soft">Soft file (PDF)</option><option value="hard">Hard file (cetak)</option></select></div></div>'
+        +'<label>Catatan untuk HRD <span class="muted" style="font-weight:500">(opsional)</span></label><input id="psCat" maxlength="400" placeholder="'+(tim?'mis. Sudah koordinasi dengan manager area':'')+'">'
+        +'<div class="alert bad" id="psErr" hidden style="margin-top:12px"></div>',
+      foot:'<button class="btn quiet" data-batal>Batal</button><button class="btn primary" id="psOk">Kirim pengajuan</button>' });
+    d.q('[data-batal]').onclick=d.close;
+    var kat=d.q('#psKat'); function hint(){ var v=kat.value; d.q('#psLainW').hidden=v!=='lain';
+      d.q('#psHint').textContent=/^(sp\d|st)$/.test(v)?'Setelah HRD menerbitkan, karyawan & kamu langsung mendapat notifikasi dan suratnya masuk ke akun karyawan.':v==='perjanjian'?'Surat perjanjian ditandatangani kedua pihak; HRD mengunggah berkas yang sudah ditandatangani.':''; }
+    kat.onchange=hint; hint();
+    d.q('#psOk').onclick=async function(){ var bt=this, err=d.q('#psErr'); err.hidden=true;
+      var x={ kategori:kat.value, namaLain:d.q('#psLain').value, perihal:d.q('#psPer').value.trim(), tanggalTerbit:d.q('#psTgl').value, output:d.q('#psOut').value, catatan:d.q('#psCat').value.trim() };
+      if(tim){ x.untukUid=d.q('#psU').value; if(!x.untukUid){ err.textContent='Pilih anggota tim.'; err.hidden=false; return; } }
+      if(!x.perihal){ err.textContent='Isi perihal / keperluan surat.'; err.hidden=false; return; }
+      bt.disabled=true; bt.textContent='Mengirim…';
+      try{ await O.psAjukan(x); d.close(); toast('Pengajuan surat terkirim ke HRD.'); selesai&&selesai(); }catch(e){ bt.disabled=false; bt.textContent='Kirim pengajuan'; err.textContent=errMsg(e); err.hidden=false; } };
+  }
+  // ---------------------------------------------------------------- Aspirasi karyawan (feedback HRD #23)
+  var ASP_ST={ baru:['Terkirim','info'], dibaca:['Dibaca HRD','info'], ditindaklanjuti:['Ditindaklanjuti','warn'], selesai:['Selesai','ok'] };
+  async function renderAspirasi(body){
+    body.innerHTML='<div class="card"><div class="card-head"><div><h3>Sampaikan aspirasi</h3><p>Saran, keluhan, atau ide untuk Oma Opa. Langsung dibaca HRD — boleh tanpa nama.</p></div></div><div id="aspForm">'+sk(1)+'</div></div>'
+      +'<div class="card"><div class="card-head"><div><h3>Aspirasi saya</h3><p>Status dan tanggapan dari HRD.</p></div></div><div id="aspList">'+sk(2)+'</div></div>';
+    var r; try{ r=await O.aspSaya(); }catch(e){ var el=document.getElementById('aspForm'); if(el) el.innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
+    if(!document.getElementById('aspForm')) return;
+    var K=r.kategori||{}, pilih='';
+    document.getElementById('aspForm').innerHTML='<div class="asp-kat" id="aspKat">'+Object.keys(K).map(function(k){ return '<button type="button" class="chip" data-k="'+k+'">'+esc(K[k])+'</button>'; }).join('')+'</div>'
+      +'<textarea id="aspIsi" rows="4" maxlength="2000" placeholder="Tulis aspirasimu di sini…" style="margin-top:12px"></textarea>'
+      +'<div class="asp-foot"><label class="switch"><input type="checkbox" id="aspAnon"><span class="track"></span>Kirim tanpa nama</label><button class="btn primary" id="aspKirim">Kirim aspirasi</button></div>'
+      +'<div class="hint" id="aspHint">Namamu akan terlihat oleh HRD.</div>';
+    var kb=document.querySelectorAll('#aspKat [data-k]'); kb.forEach(function(b){ b.onclick=function(){ pilih=b.getAttribute('data-k'); kb.forEach(function(z){ z.classList.toggle('on',z===b); }); }; });
+    document.getElementById('aspAnon').onchange=function(){ document.getElementById('aspHint').textContent=this.checked?'HRD tidak bisa melihat siapa pengirimnya. Tanggapan HRD tetap muncul di bawah untukmu.':'Namamu akan terlihat oleh HRD.'; };
+    document.getElementById('aspKirim').onclick=async function(){ var bt=this, isi=document.getElementById('aspIsi').value.trim();
+      if(!pilih){ toast('Pilih topik aspirasi dulu.',true); return; } if(isi.length<5){ toast('Tulis aspirasimu dulu.',true); return; }
+      bt.disabled=true; bt.textContent='Mengirim…';
+      try{ await O.aspKirim({ kategori:pilih, isi:isi, anonim:document.getElementById('aspAnon').checked }); toast('Terima kasih! Aspirasimu sudah terkirim ke HRD.'); renderAspirasi(body); }
+      catch(e){ bt.disabled=false; bt.textContent='Kirim aspirasi'; toast(errMsg(e),true); } };
+    var L=r.list||[], box=document.getElementById('aspList');
+    box.innerHTML=L.length?L.map(function(x){ var s=ASP_ST[x.status]||[x.status,''];
+      return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.kategoriNama)+' <span class="pill '+s[1]+'">'+esc(s[0])+'</span>'+(x.anonim?' <span class="pill neutral">tanpa nama</span>':'')+'</div>'
+        +'<div class="sub">'+psWaktu(x.ts)+'</div><div class="sub" style="white-space:pre-line;color:var(--ink-2)">'+esc(x.isi)+'</div>'
+        +(x.tanggapan?'<div class="asp-tg"><b>Tanggapan HRD</b><p>'+esc(x.tanggapan)+'</p><small>'+psWaktu(x.tanggapanTs)+'</small></div>':'')+'</div></div>'; }).join('')
+      :empty('mail','Belum ada aspirasi','Aspirasi yang kamu kirim dan tanggapan HRD akan tampil di sini.');
+  }
   async function renderIzinTim(body){
     body.innerHTML='<div class="kpis" id="izK">'+kpi('Izin bulan ini','–','')+kpi('Menunggu','–','')+'</div><div class="card"><div class="card-head"><div><h3>Ajukan izin</h3><p>Pilih jenis izin. Aturannya ditentukan HRD.</p></div></div><div id="izJenis">'+sk(2)+'</div></div>'
       +'<div class="card"><div class="card-head"><div><h3>Status pengajuan</h3><p>Yang sedang diproses dan yang diputuskan 30 hari terakhir.</p></div></div><div id="izStatus">'+sk(2)+'</div></div>'
@@ -1988,7 +2071,7 @@
     periksa();
   }
   // ---------- pembaruan otomatis tanpa refresh: denyut server → tab yang relevan dimuat ulang diam-diam ----------
-  var TOPIK_TAB={ surat:['performa','performatim','beranda'], izin:['izin','izintim','timku','beranda'], izinAturan:['izin'], cuti:['pengajuan','timku'], cutiAturan:['pengajuan'], lembur:['pengajuan','timku','hadir'], jadwal:['beranda','timku','hadir'], absen:['timku'], dataDiri:['beranda','profil'] };
+  var TOPIK_TAB={ pengajuanSurat:['surat'], aspirasi:['aspirasi'], surat:['performa','performatim','beranda'], izin:['izin','izintim','timku','beranda'], izinAturan:['izin'], cuti:['pengajuan','timku'], cutiAturan:['pengajuan'], lembur:['pengajuan','timku','hadir'], jadwal:['beranda','timku','hadir'], absen:['timku'], dataDiri:['beranda','profil'] };
   var denyutMulai=false, segarTunda={}, segarTimer=null;
   function mulaiDenyut(){ if(denyutMulai || !O.pantauDenyut) return; denyutMulai=true;
     O.pantauDenyut(function(topik){ var tabs={};
@@ -2230,6 +2313,7 @@
     if(m&&!m.isRead){ m.isRead=true; try{ O.markKaryawanNotifRead(m.id); }catch(e){} var d=r.querySelector('.dot'); if(d) d.style.opacity=0; updateBell(); }
     if(m&&m.link==='timku'&&adalahAtasan()){ var bd=document.querySelector('.hris-backdrop [data-x]'); if(bd) bd.click(); setTab('timku'); }
     else if(m&&(m.link==='performa'||(m.link==='performatim'&&adalahAtasan()))){ var bd4=document.querySelector('.hris-backdrop [data-x]'); if(bd4) bd4.click(); setTab(m.link); }
+    else if(m&&(m.link==='surat'||m.link==='aspirasi')){ var bd5=document.querySelector('.hris-backdrop [data-x]'); if(bd5) bd5.click(); setTab(m.link); }
     else if(m&&m.link==='izin'){ var bd2=document.querySelector('.hris-backdrop [data-x]'); if(bd2) bd2.click(); setTab('izin'); }
     else if(m&&m.link==='profil'){ var bd3=document.querySelector('.hris-backdrop [data-x]'); if(bd3) bd3.click(); setTab('profil'); setTimeout(function(){ var c=document.getElementById('ddCard'); if(c){ c.open=true; c.scrollIntoView({behavior:'smooth',block:'start'}); } },400); } }; }); }
   // ---------------------------------------------------------------- Pengumuman & pembaruan sistem (topbar)

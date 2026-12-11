@@ -1162,6 +1162,127 @@ exports.suratAturan = onCall(async (req) => {
   else await pastikanIzin(req, 'lihatKaryawan');
   return aturanSurat();
 });
+// ---------------------------------------------------------------- Pengajuan surat (feedback HRD #32, 11 Des 2026) — menggantikan Google Form "PENGAJUAN SURAT"
+// Karyawan mengajukan surat untuk diri sendiri; atasan juga bisa untuk anggota timnya (SP/ST/perjanjian/mutasi/promosi, dst).
+// HRD memproses: unggah surat jadi (PDF/JPG/PNG) → pengaju & penerima bisa unduh; SP/ST/perjanjian diterbitkan lewat modul Surat HR.
+const KAT_SURAT = {
+  paklaring: { nama: 'Surat Pengalaman Kerja (Paklaring)', untuk: 'semua' },
+  ketKerja: { nama: 'Surat Keterangan Masih Bekerja', untuk: 'semua' },
+  resign: { nama: 'Surat Persetujuan Pengunduran Diri', untuk: 'semua' },
+  sp1: { nama: 'Surat Peringatan 1', untuk: 'tim', disiplin: true }, sp2: { nama: 'Surat Peringatan 2', untuk: 'tim', disiplin: true }, sp3: { nama: 'Surat Peringatan 3', untuk: 'tim', disiplin: true },
+  st: { nama: 'Surat Teguran', untuk: 'tim', disiplin: true }, perjanjian: { nama: 'Surat Perjanjian', untuk: 'tim', disiplin: true },
+  mutasi: { nama: 'SK Mutasi', untuk: 'tim' }, promosi: { nama: 'SK Promosi', untuk: 'tim' },
+  lain: { nama: 'Surat lainnya', untuk: 'semua' },
+};
+const PS_STATUS = ['menunggu', 'diproses', 'selesai', 'tinjau', 'batal'];
+async function infoKaryawan(uid) { const [k, h] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get()]); if (!k.exists) return null;
+  const x = k.data(), y = h.exists ? h.data() : {}; return { uid, nama: x.namaLengkap || '', divisi: y.divisi || x.divisi || '', subDivisi: y.subDivisi || x.subDivisi || '', outlet: x.outlet || '', posisi: x.posisi || y.posisi || '', nip: x.nomorPegawai || '' }; }
+function ringkasPS(id, x, untukPenerima) {
+  return { id, kategori: x.kategori, kategoriNama: x.kategoriNama, perihal: x.perihal || '', tanggalTerbit: x.tanggalTerbit || '', output: x.output || 'soft', catatan: x.catatan || '',
+    pengajuUid: x.pengajuUid, pengajuNama: x.pengajuNama || '', pengajuJabatan: x.pengajuJabatan || '', untukUid: x.untukUid, untukNama: x.untukNama || '', untukDivisi: x.untukDivisi || '', untukOutlet: x.untukOutlet || '', diriSendiri: x.pengajuUid === x.untukUid,
+    status: x.status, catatanHrd: x.catatanHrd || '', ts: x.ts || 0, selesaiTs: x.selesaiTs || 0, berkas: x.berkas ? { nama: x.berkas.nama, tipe: x.berkas.tipe, ukuran: x.berkas.ukuran } : null, suratRef: untukPenerima ? null : (x.suratRef || null),
+    riwayat: (x.riwayat || []).map((r) => ({ status: r.status, olehNama: r.olehNama || '', pada: r.pada || 0, catatan: r.catatan || '' })) };
+}
+exports.psAjukan = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, T = (v, n) => String(v == null ? '' : v).trim().slice(0, n), kat = KAT_SURAT[d.kategori];
+  if (!kat) throw new HttpsError('invalid-argument', 'Pilih jenis surat.');
+  const untuk = /^[\w-]{3,80}$/.test(d.untukUid || '') ? d.untukUid : uid, perihal = T(d.perihal, 800);
+  if (!perihal) throw new HttpsError('invalid-argument', 'Isi perihal / keperluan surat.');
+  if (untuk !== uid) { const { anggota } = await timDari(uid); if (!anggota.some((a) => a.uid === untuk)) throw new HttpsError('permission-denied', 'Kamu hanya bisa mengajukan surat untuk anggota timmu.'); }
+  else if (kat.untuk === 'tim') throw new HttpsError('invalid-argument', 'Jenis surat ini diajukan oleh atasan untuk anggota tim.');
+  const [p, u] = await Promise.all([infoKaryawan(uid), untuk === uid ? null : infoKaryawan(untuk)]), pe = u || p;
+  if (!p || !pe) throw new HttpsError('not-found', 'Data karyawan tidak ditemukan.');
+  const now = Date.now(), doc = { kategori: d.kategori, kategoriNama: d.kategori === 'lain' && T(d.namaLain, 80) ? T(d.namaLain, 80) : kat.nama, disiplin: !!kat.disiplin, perihal,
+    tanggalTerbit: TGL.test(d.tanggalTerbit || '') ? d.tanggalTerbit : '', output: d.output === 'hard' ? 'hard' : 'soft', catatan: T(d.catatan, 400),
+    pengajuUid: uid, pengajuNama: p.nama, pengajuJabatan: [p.posisi || p.subDivisi, p.outlet].filter(Boolean).join(' · '), untukUid: pe.uid, untukNama: pe.nama, untukDivisi: pe.divisi, untukOutlet: pe.outlet,
+    status: 'menunggu', ts: now, riwayat: [{ status: 'menunggu', oleh: uid, olehNama: p.nama, pada: now }] };
+  const ref = await db.collection('pengajuanSurat').add(doc); await denyut('pengajuanSurat'); return { ok: true, id: ref.id };
+});
+exports.psSaya = onCall(async (req) => {
+  const uid = butuhLogin(req), [a, b, t] = await Promise.all([db.collection('pengajuanSurat').where('pengajuUid', '==', uid).get(), db.collection('pengajuanSurat').where('untukUid', '==', uid).get(), timDari(uid)]);
+  const L = {}; a.forEach((x) => { L[x.id] = ringkasPS(x.id, x.data(), false); });
+  b.forEach((x) => { const v = x.data(); if (L[x.id] || v.disiplin || v.status !== 'selesai') return; L[x.id] = ringkasPS(x.id, v, true); }); // penerima hanya melihat surat non-disiplin yang sudah jadi
+  return { list: Object.values(L).sort((p, q) => q.ts - p.ts), kategori: Object.entries(KAT_SURAT).map(([id, k]) => ({ id, nama: k.nama, untuk: k.untuk })),
+    anggota: (t.anggota || []).map((x) => ({ uid: x.uid, nama: x.nama, sub: [x.posisi || x.subDivisi, x.outlet].filter(Boolean).join(' · ') })).sort((p, q) => String(p.nama).localeCompare(String(q.nama))) };
+});
+exports.psBatal = onCall(async (req) => {
+  const uid = butuhLogin(req), id = String((req.data || {}).id || ''), ref = db.doc('pengajuanSurat/' + id), s = await ref.get();
+  if (!s.exists || s.get('pengajuUid') !== uid) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
+  if (s.get('status') !== 'menunggu') throw new HttpsError('failed-precondition', 'Pengajuan sudah diproses HRD, tidak bisa dibatalkan.');
+  await ref.update({ status: 'batal', riwayat: admin.firestore.FieldValue.arrayUnion({ status: 'batal', oleh: uid, olehNama: s.get('pengajuNama') || '', pada: Date.now(), catatan: 'Dibatalkan pengaju' }) });
+  await denyut('pengajuanSurat'); return { ok: true };
+});
+exports.psHrdDaftar = onCall(async (req) => {
+  await pastikanIzin(req, 'lihatKaryawan'); const s = await db.collection('pengajuanSurat').orderBy('ts', 'desc').limit(400).get();
+  return { list: s.docs.map((x) => ringkasPS(x.id, x.data(), false)), kategori: Object.entries(KAT_SURAT).map(([id, k]) => ({ id, nama: k.nama, disiplin: !!k.disiplin })) };
+});
+exports.psHrdUbah = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {}, id = String(d.id || ''), ref = db.doc('pengajuanSurat/' + id), s = await ref.get();
+  if (!s.exists) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
+  const x = s.data(), up = {}, olehNama = await namaPengguna(oleh), catatan = String(d.catatan || '').trim().slice(0, 500);
+  if (d.berkas) { const b = d.berkas, tipe = String(b.tipe || ''), nama = String(b.nama || 'surat').replace(/[^\w.\- ]/g, '').slice(0, 80) || 'surat';
+    if (!/^(application\/pdf|image\/(jpeg|png))$/.test(tipe)) throw new HttpsError('invalid-argument', 'Berkas harus PDF, JPG, atau PNG.');
+    const buf = Buffer.from(String(b.data || ''), 'base64'); if (!buf.length || buf.length > 6 * 1024 * 1024) throw new HttpsError('invalid-argument', 'Ukuran berkas maksimal 6 MB.');
+    const path = 'pengajuanSurat/' + id + '.' + (tipe === 'application/pdf' ? 'pdf' : tipe === 'image/png' ? 'png' : 'jpg');
+    if (x.berkas && x.berkas.path && x.berkas.path !== path) await hapusBerkas(x.berkas.path);
+    await bucket().file(path).save(buf, { contentType: tipe, resumable: false, metadata: { cacheControl: 'private, max-age=0' } });
+    up.berkas = { path, nama, tipe, ukuran: buf.length, pada: Date.now() }; }
+  if (d.suratRef && /^[\w-]{3,80}$/.test(d.suratRef.uid || '') && /^[\w-]{3,40}$/.test(d.suratRef.id || '')) up.suratRef = { uid: d.suratRef.uid, id: d.suratRef.id };
+  const st = PS_STATUS.includes(d.status) ? d.status : null;
+  if (st && st !== x.status) { up.status = st; if (st === 'selesai') up.selesaiTs = Date.now(); up.riwayat = admin.firestore.FieldValue.arrayUnion({ status: st, oleh, olehNama, pada: Date.now(), catatan }); }
+  if (catatan) up.catatanHrd = catatan;
+  if (!Object.keys(up).length) return { ok: true };
+  await ref.update(up);
+  // kabari pengaju (dan penerima untuk surat non-disiplin yang selesai)
+  if (up.status && up.status !== 'diproses') { const lbl = { selesai: 'sudah selesai', tinjau: 'perlu ditinjau kembali', batal: 'dibatalkan HRD', menunggu: 'dikembalikan ke antrean' }[up.status];
+    const now = admin.firestore.FieldValue.serverTimestamp(), b = db.batch(), siap = up.status === 'selesai' && (up.berkas || x.berkas) ? ' Berkasnya bisa diunduh di menu Surat.' : '';
+    b.set(db.collection('karyawanNotif').doc(), { karyawanUid: x.pengajuUid, isRead: false, createdAt: now, link: 'surat', title: 'Pengajuan ' + x.kategoriNama + ' ' + lbl,
+      body: (x.pengajuUid !== x.untukUid ? 'Untuk ' + x.untukNama + '. ' : '') + (catatan ? 'Catatan HRD: ' + catatan + '.' : '') + siap });
+    if (up.status === 'selesai' && !x.disiplin && x.untukUid !== x.pengajuUid) b.set(db.collection('karyawanNotif').doc(), { karyawanUid: x.untukUid, isRead: false, createdAt: now, link: 'surat', title: x.kategoriNama + ' untukmu sudah jadi', body: (siap || 'Hubungi HRD untuk mengambil surat.').trim() });
+    await b.commit(); }
+  await denyut('pengajuanSurat'); return { ok: true };
+});
+exports.psBerkas = onCall({ memory: '512MiB' }, async (req) => {
+  const uid = butuhLogin(req), s = await db.doc('pengajuanSurat/' + String((req.data || {}).id || '')).get();
+  if (!s.exists) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.'); const x = s.data();
+  const pemilik = x.pengajuUid === uid || (x.untukUid === uid && !x.disiplin && x.status === 'selesai'); if (!pemilik) await pastikanIzin(req, 'lihatKaryawan');
+  if (!x.berkas || !x.berkas.path) throw new HttpsError('not-found', 'Berkas belum diunggah HRD.');
+  const [buf] = await bucket().file(x.berkas.path).download(); return { nama: x.berkas.nama, tipe: x.berkas.tipe, data: buf.toString('base64') };
+});
+// ---------------------------------------------------------------- Aspirasi karyawan (feedback HRD #23)
+// Boleh anonim: HRD tidak pernah menerima uid/nama pengirim anonim (hanya disimpan supaya pengirim bisa melihat tanggapan).
+const KAT_ASP = { lingkungan: 'Lingkungan & suasana kerja', fasilitas: 'Fasilitas & peralatan', kebijakan: 'Kebijakan, SOP & jadwal', kesejahteraan: 'Gaji & kesejahteraan', rekan: 'Atasan & rekan kerja', ide: 'Ide & usulan perbaikan', lain: 'Lainnya' };
+const ASP_STATUS = ['baru', 'dibaca', 'ditindaklanjuti', 'selesai'];
+function ringkasAsp(id, x, hrd) { const o = { id, kategori: x.kategori, kategoriNama: KAT_ASP[x.kategori] || 'Lainnya', isi: x.isi || '', anonim: !!x.anonim, status: x.status, ts: x.ts || 0,
+  tanggapan: x.tanggapan || '', tanggapanOleh: x.tanggapanOleh || '', tanggapanTs: x.tanggapanTs || 0 };
+  if (hrd) { o.nama = x.anonim ? '' : (x.nama || ''); o.divisi = x.anonim ? '' : (x.divisi || ''); o.outlet = x.anonim ? '' : (x.outlet || ''); } return o; }
+exports.aspKirim = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, isi = String(d.isi || '').trim().slice(0, 2000);
+  if (isi.length < 5) throw new HttpsError('invalid-argument', 'Tulis aspirasimu dulu.');
+  const kat = KAT_ASP[d.kategori] ? d.kategori : 'lain', anonim = d.anonim === true, p = anonim ? null : await infoKaryawan(uid);
+  const baru = (await db.collection('aspirasi').where('uid', '==', uid).get()).docs.filter((x) => (x.get('ts') || 0) > Date.now() - 6e4); if (baru.length >= 3) throw new HttpsError('resource-exhausted', 'Tunggu sebentar sebelum mengirim lagi.');
+  await db.collection('aspirasi').add({ uid, anonim, nama: p ? p.nama : '', divisi: p ? p.divisi : '', outlet: p ? p.outlet : '', kategori: kat, isi, status: 'baru', ts: Date.now() });
+  await denyut('aspirasi'); return { ok: true };
+});
+exports.aspSaya = onCall(async (req) => { const uid = butuhLogin(req), s = await db.collection('aspirasi').where('uid', '==', uid).get();
+  return { list: s.docs.map((x) => ringkasAsp(x.id, x.data(), false)).sort((p, q) => q.ts - p.ts), kategori: KAT_ASP }; });
+exports.aspHrdDaftar = onCall(async (req) => { await pastikanIzin(req, 'lihatKaryawan'); const s = await db.collection('aspirasi').orderBy('ts', 'desc').limit(500).get();
+  return { list: s.docs.map((x) => ringkasAsp(x.id, x.data(), true)), kategori: KAT_ASP }; });
+exports.aspHrdUbah = onCall(async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {}, ref = db.doc('aspirasi/' + String(d.id || '')), s = await ref.get();
+  if (!s.exists) throw new HttpsError('not-found', 'Aspirasi tidak ditemukan.'); const x = s.data(), up = {};
+  if (ASP_STATUS.includes(d.status)) up.status = d.status;
+  const tg = typeof d.tanggapan === 'string' ? d.tanggapan.trim().slice(0, 1500) : null;
+  if (tg !== null && tg !== (x.tanggapan || '')) { up.tanggapan = tg; up.tanggapanOleh = 'HRD'; up.tanggapanTs = Date.now(); if (!up.status && x.status === 'baru') up.status = 'dibaca'; }
+  if (!Object.keys(up).length) return { ok: true };
+  await ref.update(up);
+  if (up.tanggapan) await db.collection('karyawanNotif').add({ karyawanUid: x.uid, isRead: false, createdAt: admin.firestore.FieldValue.serverTimestamp(), link: 'aspirasi', title: 'HRD menanggapi aspirasimu', body: up.tanggapan.slice(0, 180) });
+  await denyut('aspirasi'); return { ok: true };
+});
+// jumlah untuk tanda di menu HRD
+exports.psHitung = onCall(async (req) => { await pastikanIzin(req, 'lihatKaryawan');
+  const [a, b] = await Promise.all([db.collection('pengajuanSurat').where('status', '==', 'menunggu').count().get(), db.collection('aspirasi').where('status', '==', 'baru').count().get()]);
+  return { surat: a.data().count, aspirasi: b.data().count }; });
 exports.performaTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {};
   const hariIni = tanggalJkt(new Date()), bulan = /^\d{4}-\d{2}$/.test(d.bulan || '') ? d.bulan : hariIni.slice(0, 7);
@@ -2966,7 +3087,7 @@ exports.payrollInputSimpan = onCall(async (req) => {
 
 // ================================================================ DENYUT (pembaruan otomatis tanpa refresh)
 // Tiap perubahan penting menaikkan settings/denyut.<topik>; /tim & /hrd mendengarkan dokumen ini dan memuat ulang tab yang relevan.
-const TOPIK_DENYUT = ['izin', 'izinAturan', 'cuti', 'cutiAturan', 'lembur', 'jadwal', 'absen', 'payroll', 'karyawan', 'peran', 'dataDiri', 'tampilan', 'surat'];
+const TOPIK_DENYUT = ['izin', 'izinAturan', 'cuti', 'cutiAturan', 'lembur', 'jadwal', 'absen', 'payroll', 'karyawan', 'peran', 'dataDiri', 'tampilan', 'surat', 'pengajuanSurat', 'aspirasi'];
 function denyut(...topik) {
   const d = { pada: admin.firestore.FieldValue.serverTimestamp() }, t = Date.now(); topik.filter((x) => TOPIK_DENYUT.includes(x)).forEach((x) => { d[x] = t; });
   return db.doc('settings/denyut').set(d, { merge: true }).catch((e) => console.error('denyut', e.message));

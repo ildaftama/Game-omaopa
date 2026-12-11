@@ -640,3 +640,13 @@ body.tim-lebar #mainArea>.hris-tabs{top:16px}
 .wfa-pop input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:13.5px;background:#fff}
 .wfa-pop-dialog #abWfaKirim svg{width:15px;height:15px}
 @media (max-width:640px){ .wfa-pop-dialog .dialog-foot{flex-wrap:wrap} .wfa-pop-dialog #abWfaKirim{flex:1 1 100%;justify-content:center;order:3} .wfa-pop-dialog .spacer{display:none} }
+/* Aspirasi karyawan (11 Des 2026) */
+.asp-kat{display:flex;flex-wrap:wrap;gap:8px}
+.asp-kat button{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:7px 13px;font:600 12.5px/1.2 inherit;color:var(--ink-2);cursor:pointer;transition:background .15s,border-color .15s}
+.asp-kat button:hover{border-color:var(--accent)}
+.asp-kat button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#aspIsi{width:100%;resize:vertical}
+.asp-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.asp-tg{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);border-left:3px solid var(--accent)}
+.asp-tg b{font-size:12.5px;color:var(--ink)}.asp-tg p{margin:4px 0;white-space:pre-line;font-size:13px;color:var(--ink-2)}.asp-tg small{color:var(--sub);font-size:11.5px}
+@media (max-width:640px){.asp-foot .btn{width:100%}}
