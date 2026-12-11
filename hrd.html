@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=8">
-<link rel="stylesheet" href="hrd-layout.css?v=63">
+<link rel="stylesheet" href="hrd-layout.css?v=64">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=80"></script>
+<script type="module" src="core-hrd.js?v=81"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-import.js?v=2"></script>
@@ -263,6 +263,7 @@
     {id:'grading', label:'Grading', title:'Grading karyawan', desc:'Level Trainee → Junior → Staff → Senior per karyawan (kecuali manajer & GM), penilaian, dan saran naik / turun level.'},
     {id:'absensi', label:'Absensi', title:'Absensi', desc:'Siapa yang hadir, terlambat, dan tidak hadir. Pilih tanggal untuk melihat hari lain.'},
     {id:'izin', label:'Cuti & Lembur', title:'Cuti & Lembur', desc:'Pengajuan diputuskan atasan masing-masing. HRD memantau dan memvalidasi yang sudah disetujui.'},
+    {id:'cekcuti', label:'Cek data cuti', title:'Cek data cuti', desc:'Tab sementara: data cuti yang belum cocok antara web, form pengajuan cuti, dan sheet saldo HRD. Dihapus setelah semuanya beres.'},
     {id:'izinkar', label:'Izin', title:'Izin', desc:'Izin sakit, pulang lebih awal, datang terlambat, darurat, dan lainnya. Diputuskan atasan di /tim; HRD memantau dan memvalidasi.'},
     {id:'payroll', label:'Payroll', title:'Payroll', desc:'Hitung gaji dari kehadiran dan lembur, periksa per karyawan, lalu finalisasi tiap bulan.'},
     {id:'data', label:'Data', title:'Data', desc:'Database verifikasi wajah dan absen untuk dicek ulang, serta lama penyimpanan foto.'},
@@ -276,6 +277,7 @@
     ['grading','','Grading karyawan'],
     ['absensi','harian','Absensi · harian'],['absensi','jadwal','Absensi · jadwal seluruh divisi'],['absensi','log','Absensi · log harian'],['absensi','sp','Absensi · saran SP'],
     ['izin','cuti','Cuti & Lembur · cuti'],['izin','lembur','Cuti & Lembur · lembur'],
+    ['cekcuti','','Cek data cuti'],
     ['izinkar','validasi','Izin · validasi'],['izinkar','ringkas','Izin · ringkasan per jenis'],
     ['payroll','slip','Payroll · slip gaji'],['payroll','salary','Payroll · pencocokan Salary Summary'],['payroll','sebaran','Payroll · sebaran gaji'],['payroll','gaji','Payroll · data gaji karyawan'],
     ['pengaturan','grade','Pengaturan · grading'],['pengaturan','jc','Pengaturan · jenis cuti'],['pengaturan','izinj','Pengaturan · jenis izin'],['pengaturan','payroll','Pengaturan · payroll'],
@@ -307,7 +309,7 @@
   function renderHRDApp(){
     main.classList.remove('gate-mode'); main.classList.add('hrd-app');
     var TAMPIL=TABS.filter(tabTerlihat), t=TAMPIL.filter(function(x){return x.id===state.tab;})[0]||TAMPIL[0];
-    var TAB_ICO={ ringkasan:'home', karyawan:'users', kelengkapan:'check', grading:'tag', absensi:'clock', izin:'cal', izinkar:'clock', payroll:'wallet', data:'inbox', pengaturan:'gear' };
+    var TAB_ICO={ ringkasan:'home', karyawan:'users', kelengkapan:'check', grading:'tag', absensi:'clock', izin:'cal', cekcuti:'check', izinkar:'clock', payroll:'wallet', data:'inbox', pengaturan:'gear' };
     main.innerHTML='<div class="page-head"><div><span class="eyebrow">Oma Opa Cakery · HRD</span><h1>'+esc(t.title)+'</h1><p>'+esc(t.desc)+'</p></div><div class="page-actions" id="pageActions"></div></div>'
       +'<nav class="hris-tabs" role="tablist">'+TAMPIL.map(function(x){ return '<button class="hris-tab'+(x.id===t.id?' active':'')+'" role="tab" aria-selected="'+(x.id===t.id)+'" data-tab="'+x.id+'">'+ico(TAB_ICO[x.id]||'file','ico tab-ico')+'<span class="tab-lbl">'+esc(x.label)+'</span><span class="count" id="cnt-'+x.id+'">'+(state.counts[x.id]||'')+'</span></button>'; }).join('')+'</nav>'
       +'<div id="tabBody"></div>';
@@ -320,6 +322,7 @@
     else if(t.id==='grading') renderGrading(body,act);
     else if(t.id==='absensi') renderAbsensi(body,act);
     else if(t.id==='izin') renderIzin(body,act);
+    else if(t.id==='cekcuti') renderCekCuti(body,act);
     else if(t.id==='izinkar') renderIzinKar(body,act);
     else if(t.id==='payroll') renderPayroll(body,act);
     else if(t.id==='data') renderData(body,act);
@@ -2170,6 +2173,47 @@
     document.getElementById('jcTh').onchange=function(){ state.jatahTahun=this.value; renderJatahCuti(body); };
     gambar();
   }
+  // ---- TAB SEMENTARA "Cek data cuti" (owner 11 Des 2026). Hapus: entri TABS/TAUTAN_HRD/IZIN_TAB/TAB_ICO 'cekcuti', fungsi ini,
+  //      dan cekDataCuti/tandaiCekCuti di functions + core-hrd.js setelah HRD menyatakan semua data cuti cocok.
+  var cekCutiCache={};
+  async function renderCekCuti(body,act,paksa){
+    var thIni=new Date().getFullYear(), th=state.cekCutiTahun||String(thIni);
+    act.innerHTML='<select id="ccTh" class="btn">'+[thIni-1,thIni,thIni+1].map(function(y){ return '<option'+(String(y)===th?' selected':'')+'>'+y+'</option>'; }).join('')+'</select><button class="btn" id="ccMuat">'+ico('undo')+'Muat ulang</button>';
+    body.innerHTML='<div class="kpis" id="ccK">'+kpi({label:'Perlu dicek',value:'–'})+kpi({label:'Sudah ditandai',value:'–'})+kpi({label:'Bagian beres',value:'–'})+'</div>'
+      +'<div class="card" style="margin-bottom:16px"><div class="alert info" style="display:block;margin:0"><b>Cara pakai.</b> Tiap bagian berisi data yang belum cocok. Perbaiki di tempat asalnya (data karyawan di web, form pengajuan cuti, atau sheet saldo HRD), lalu klik <b>Muat ulang</b>. Yang memang sudah benar (mis. karyawan sudah keluar) klik <b>Sudah dicek</b>. Setelah semua bagian beres, tab ini dihapus.</div>'
+      +'<details class="disc" style="margin-top:12px"><summary><span class="d-ico">'+ico('search')+'</span><span><b>Cara cek cuti di web</b><small>Untuk HRD dan karyawan</small></span><span class="chev">›</span></summary><div class="d-body"><ol style="margin:0;padding-left:20px;line-height:1.7">'
+      +'<li><b>Saldo semua karyawan:</b> menu <b>Cuti &amp; Lembur</b> › tombol <b>Jatah cuti</b> (kanan atas). Klik nama untuk melihat jatah, terpakai, sisa, dan daftar tanggal cutinya (pengajuan web, form HRD, atau jadwal sheet).</li>'
+      +'<li><b>Pengajuan yang menunggu / perlu validasi:</b> menu <b>Cuti &amp; Lembur</b> › <b>Cuti</b>, pilih status.</li>'
+      +'<li><b>Karyawan sendiri:</b> buka <b>omaopa.fun/tim</b> › tab <b>Cuti</b>. Kartu "Sisa cuti tahunan" menampilkan sisa, terpakai, dan yang menunggu.</li>'
+      +'<li><b>Form pengajuan cuti HRD</b> ikut terbaca otomatis (paling lambat 10 menit), dicocokkan lewat NIP = nomor pegawai di data karyawan.</li></ol></div></details></div>'
+      +'<div id="ccIsi">'+'<div class="card">'+skRows(5)+'</div></div>';
+    document.getElementById('ccTh').onchange=function(){ state.cekCutiTahun=this.value; renderCekCuti(body,act); };
+    document.getElementById('ccMuat').onclick=function(){ delete cekCutiCache[th]; delete jatahCache[th]; renderCekCuti(body,act,true); };
+    var r=!paksa&&cekCutiCache[th]; if(!r){ try{ r=await O.cekDataCuti(th); cekCutiCache[th]=r; }catch(e){ var b0=document.getElementById('ccIsi'); if(b0) b0.innerHTML='<div class="alert bad" style="display:block">'+esc(errMsg(e))+'</div>'; return; } }
+    if(!document.getElementById('ccIsi')) return;
+    function gambar(){
+      var K=r.kategori||[], buka=0, ditandai=0, beres=0;
+      K.forEach(function(k){ var b=k.rows.filter(function(x){ return !x.tanda; }).length; buka+=b; ditandai+=k.rows.length-b; if(!b) beres++; });
+      document.getElementById('ccK').innerHTML=kpi({label:'Perlu dicek', value:buka, note:'baris belum beres', tone:buka?'warn':'ok'})+kpi({label:'Sudah ditandai', value:ditandai, note:'dicek HRD'})+kpi({label:'Bagian beres', value:beres+'/'+K.length, tone:beres===K.length?'ok':''});
+      setCount('cekcuti', buka);
+      var warn=(r.galatSheet?'<div class="alert warn" style="display:block;margin-bottom:12px">Sheet saldo HRD: '+esc(r.galatSheet)+' Bagian pembanding sheet dilewati.</div>':'')+(r.formOk===false?'<div class="alert warn" style="display:block;margin-bottom:12px">Form pengajuan cuti tidak terbaca.</div>':'');
+      var semua=!buka?'<div class="alert ok" style="display:block;margin-bottom:12px"><b>Semua data cuti '+esc(th)+' sudah cocok atau sudah dicek.</b> Tab ini siap dihapus.</div>':'';
+      var TONE={ bad:'bad', warn:'warn', info:'info' };
+      document.getElementById('ccIsi').innerHTML=warn+semua+'<div class="card">'+K.map(function(k){ var b=k.rows.filter(function(x){ return !x.tanda; });
+        return '<details class="disc cc-kat" data-k="'+esc(k.id)+'"'+(state.ccBuka===k.id?' open':'')+'><summary><span class="d-ico">'+ico(b.length?'alert':'check')+'</span><span><b>'+esc(k.judul)+' <span class="pill '+(b.length?TONE[k.tone]||'neutral':'ok')+'">'+(b.length?b.length:'beres')+'</span></b><small>'+esc(k.ket)+'</small></span><span class="chev">›</span></summary>'
+          +'<div class="d-body">'+(k.rows.length?'<div class="list">'+k.rows.slice().sort(function(p,q){ return (p.tanda?1:0)-(q.tanda?1:0); }).map(function(x){
+            return '<div class="hris-row'+(x.tanda?' cc-done':'')+'">'+avatar(x.nama)+'<div class="grow"><div class="nm">'+esc(x.nama)+(x.nip&&x.nip.indexOf('#')<0?' <small class="muted">NIP '+esc(x.nip)+'</small>':'')+'</div><div class="sub">'+esc(x.detail||'')+'</div>'
+              +(x.tanda?'<div style="margin-top:5px"><span class="pill ok">sudah dicek'+(x.tanda.olehNama?' · '+esc(x.tanda.olehNama):'')+'</span></div>':'')+'</div>'
+              +'<div class="meta">'+(boleh('setujuiCuti')?'<button class="btn sm'+(x.tanda?' quiet':'')+'" data-cc="'+esc(x.kunci)+'"'+(x.tanda?' data-batal="1"':'')+'>'+(x.tanda?'Batal':'Sudah dicek')+'</button>':'')+'</div></div>'; }).join('')+'</div>'
+            :'<p class="muted" style="margin:0">Tidak ada yang perlu dicek.</p>')+'</div></details>'; }).join('')+'</div>';
+      document.querySelectorAll('.cc-kat').forEach(function(dt){ dt.ontoggle=function(){ if(dt.open) state.ccBuka=dt.getAttribute('data-k'); else if(state.ccBuka===dt.getAttribute('data-k')) state.ccBuka=''; }; });
+      document.querySelectorAll('[data-cc]').forEach(function(bt){ bt.onclick=async function(e){ e.preventDefault(); var kunci=bt.getAttribute('data-cc'), batal=!!bt.getAttribute('data-batal'); bt.disabled=true;
+        try{ await O.tandaiCekCuti({ tahun:th, kunci:kunci, batal:batal });
+          (r.kategori||[]).forEach(function(k){ k.rows.forEach(function(x){ if(x.kunci===kunci) x.tanda=batal?null:{ olehNama:'kamu' }; }); }); gambar(); }
+        catch(err){ bt.disabled=false; toast(errMsg(err),true); } }; });
+    }
+    gambar();
+  }
   async function loadIzin(more){
     var box=document.getElementById('izList'), foot=document.getElementById('izFoot'); if(!box) return;
     if(!more){ izinCursor=null; izinAccum=[]; box.innerHTML=skRows(5); }
@@ -2863,7 +2907,7 @@
   // ---------- Peran & otoritas ----------
   // state.izin = otoritas pengguna yang sedang masuk (dari server). Tombol & tab disembunyikan bila tidak berwenang;
   // tindakan penting tetap diperiksa ulang di server.
-  var IZIN_TAB={ karyawan:'lihatKaryawan', kelengkapan:'lihatKaryawan', grading:'lihatKaryawan', absensi:'lihatAbsensi', izin:'setujuiCuti', izinkar:'setujuiCuti', payroll:'kelolaPayroll' };
+  var IZIN_TAB={ karyawan:'lihatKaryawan', kelengkapan:'lihatKaryawan', grading:'lihatKaryawan', absensi:'lihatAbsensi', izin:'setujuiCuti', cekcuti:'setujuiCuti', izinkar:'setujuiCuti', payroll:'kelolaPayroll' };
   function puncak(){ return state.isMaster || state.peranId==='gm'; }
   function boleh(k){ return puncak() || !!(state.izin && state.izin[k]); }
   // Payroll dikunci sementara: Master, GM, Manajer HRD, atau peran khusus "Payroll" (sama dengan pemeriksaan di server)

@@ -1020,3 +1020,8 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .jc-saldo i{display:block;width:86px;height:4px;border-radius:4px;background:var(--line,#e5e7eb);position:relative;overflow:hidden}
 .jc-saldo i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--p,0%);background:var(--warn,#d97706);border-radius:4px}
 @media (max-width:560px){.jc-saldo{min-width:64px}.jc-saldo i{width:64px}}
+
+/* tab sementara Cek data cuti (11 Des 2026) */
+.cc-done{opacity:.6}
+.cc-kat summary .pill{margin-left:6px;vertical-align:1px}
+#ccTh{min-width:90px}
