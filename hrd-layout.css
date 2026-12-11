@@ -1174,3 +1174,25 @@ details.grp>.grp-body>.hris-row{border-bottom:1px solid var(--line)}
 #tvOrang .list{margin:0 18px 16px}
 #tvOrang h4{margin:12px 18px 6px}
 @media (max-width:640px){.tv-chart{height:160px;gap:3px;padding:6px 10px 4px}.tv-v{display:none}.kk-aksi .btn{flex:1 1 auto}.ek-a{grid-template-columns:1fr 1fr 24px}.kk-b{grid-template-columns:minmax(90px,45%) 1fr 26px}}
+
+/* ---- Kalender kerja, aset, WFA, onboarding (11 Des 2026) ---- */
+.kl-tgl{width:46px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 0;border-radius:10px;background:var(--accent-soft);color:var(--accent)}
+.kl-tgl b{font-family:var(--font-head);font-size:18px;line-height:1}
+.kl-tgl span{font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.kl-lewat{opacity:.6}
+.kl-grup{display:grid;gap:8px;margin-top:6px}
+.kl-g{display:grid;grid-template-columns:80px 1fr;align-items:center;gap:6px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.kl-g b{font-size:14px;color:var(--ink)}
+.kl-g select{margin:0}
+.kl-jam{grid-column:2;display:flex;align-items:center;gap:8px}
+.kl-jam input{margin:0;flex:1;min-width:0}
+.as-ico{width:36px;height:36px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.as-ico .ico{width:18px;height:18px}
+.wf-pills{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.ob-m{display:flex;gap:6px}
+.ob-t{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:#fff;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.ob-t span{font-weight:500;color:var(--ink-2)}
+.ob-t.ok{color:var(--ok);border-color:#bfe3cf;background:var(--ok-soft)}
+.ob-t.no{color:var(--bad);border-color:#f1c9c1;background:#fff}
+.ob-t:disabled{cursor:default}
+@media (max-width:640px){.ob-m{flex-direction:column;align-items:flex-end}.wf-pills .pill{font-size:11px}.kl-g{grid-template-columns:1fr}.kl-jam{grid-column:1}}

@@ -124,24 +124,30 @@
   }
   // pengumuman untuk semua karyawan (/tim): HRD ke atas; "sebagai System" hanya GM & Master
   function bukaPeng(){
-    var j=jendela(kepala('📣 Pengumuman untuk semua karyawan','Tampil di tombol 📣 Pengumuman di halaman /tim.')
+    var SAS={ office:'Office', pabrik:'Pabrik', outlet:'Outlet' };
+    var j=jendela(kepala('📣 Pengumuman untuk karyawan','Tampil di tombol 📣 Pengumuman di halaman /tim.')
       +'<div class="hc-mbody satu"><div class="hc-mform">'
       +'<label class="hc-f"><span>Judul</span><input name="judul" maxlength="120" placeholder="mis. Libur nasional 25 Desember"></label>'
       +'<label class="hc-f"><span>Isi pengumuman</span><textarea name="teks" rows="6" maxlength="2000" placeholder="Tulis isi pengumuman…"></textarea><small class="hc-hitung">0/2000</small></label>'
+      +'<div class="hc-f"><span>Dikirim ke</span><div class="hc-sas"><label><input type="checkbox" name="sasSemua" checked><span>Semua karyawan</span></label>'+Object.keys(SAS).map(function(k){ return '<label><input type="checkbox" name="sas" value="'+k+'"><span>'+SAS[k]+'</span></label>'; }).join('')+'</div><small class="hc-sasinfo">Office = selain Pabrik (Production/Logistics) dan Outlet (Outlet Operations).</small></div>'
       +(puncak()?'<label class="hc-cek"><input type="checkbox" name="sys"><span>Kirim sebagai System <small>bukan atas nama Anda</small></span></label>':'<p class="hc-mnote">Dikirim atas nama Anda.</p>')
       +'<div class="hc-pdaftar"><span class="hc-mlbl">Sudah terkirim</span><div class="hc-plist2"><small>Memuat…</small></div></div></div></div>'
       +'<p class="hc-merr" role="status"></p><footer class="hc-mfoot"><span class="hc-mspacer"></span><button type="button" class="hc-mbtn" data-mtutup>Tutup</button><button type="submit" class="hc-mbtn pri">Kirim</button></footer>',
       { sebelumTutup:function(f){ if((f.judul.value.trim()||f.teks.value.trim()) && !window.confirm('Pengumuman belum dikirim. Tutup dan buang tulisannya?')) return false; } });
     var f=j.f, msg=j.m.querySelector('.hc-merr');
     f.addEventListener('input',function(){ f.querySelector('.hc-hitung').textContent=f.teks.value.length+'/2000'; });
-    async function daftar(){ var box=f.querySelector('.hc-plist2'), l=[]; try{ l=await C.O.pengumumanTim(); }catch(e){}
-      box.innerHTML=l.length?l.slice(0,8).map(function(x){ return '<div class="hc-prow2"><div><b>'+esc(x.judul)+'</b><span>'+(x.system?'System':esc(x.oleh||'HRD'))+' · '+new Date(x.at).toLocaleDateString('id-ID',{ day:'numeric', month:'short' })+'</span></div>'+(!x.system||puncak()?'<button type="button" data-phapus="'+esc(x.id)+'">Hapus</button>':'')+'</div>'; }).join(''):'<small>Belum ada pengumuman.</small>';
+    function sasaran(){ return [].slice.call(f.querySelectorAll('[name=sas]:checked')).map(function(c){ return c.value; }); }
+    f.sasSemua.onchange=function(){ if(f.sasSemua.checked) f.querySelectorAll('[name=sas]').forEach(function(c){ c.checked=false; }); else if(!sasaran().length) f.sasSemua.checked=true; };
+    f.querySelectorAll('[name=sas]').forEach(function(c){ c.onchange=function(){ var n=sasaran().length; f.sasSemua.checked=!n||n===3; if(n===3) f.querySelectorAll('[name=sas]').forEach(function(z){ z.checked=false; }); }; });
+    async function daftar(){ var box=f.querySelector('.hc-plist2'), l=[]; try{ l=await C.O.pengumumanTim(true); }catch(e){ try{ l=await C.O.pengumumanTim(); }catch(e2){} }
+      box.innerHTML=l.length?l.slice(0,8).map(function(x){ return '<div class="hc-prow2"><div><b>'+esc(x.judul)+'</b><span>'+(x.system?'System':esc(x.oleh||'HRD'))+' · '+((x.sasaran||[]).length?(x.sasaran||[]).map(function(g){ return SAS[g]||g; }).join(', '):'semua')+' · '+new Date(x.at).toLocaleDateString('id-ID',{ day:'numeric', month:'short' })+'</span></div>'+(!x.system||puncak()?'<button type="button" data-phapus="'+esc(x.id)+'">Hapus</button>':'')+'</div>'; }).join(''):'<small>Belum ada pengumuman.</small>';
       box.querySelectorAll('[data-phapus]').forEach(function(b){ b.onclick=async function(){ if(!window.confirm('Hapus pengumuman ini dari /tim?')) return; b.disabled=true; try{ await C.O.hapusPengumumanTim(b.getAttribute('data-phapus')); daftar(); }catch(e){ b.disabled=false; msg.textContent=(e&&e.message)||'Gagal menghapus.'; } }; }); }
     daftar();
     f.onsubmit=async function(e){ e.preventDefault(); var b=f.querySelector('[type=submit]'); if(b.disabled) return;
       if(!f.teks.value.trim()){ msg.textContent='Isi pengumuman masih kosong.'; f.teks.focus(); return; }
       b.disabled=true; b.textContent='Mengirim…'; msg.textContent='';
-      try{ await C.O.kirimPengumumanTim({ judul:f.judul.value, teks:f.teks.value, system:!!(f.sys&&f.sys.checked) }); f.judul.value=''; f.teks.value=''; f.querySelector('.hc-hitung').textContent='0/2000'; if(C.toast) C.toast('Pengumuman terkirim ke semua karyawan.'); daftar(); }
+      var sas=sasaran();
+      try{ await C.O.kirimPengumumanTim({ judul:f.judul.value, teks:f.teks.value, system:!!(f.sys&&f.sys.checked), sasaran:sas }); f.judul.value=''; f.teks.value=''; f.querySelector('.hc-hitung').textContent='0/2000'; if(C.toast) C.toast('Pengumuman terkirim ke '+(sas.length?'karyawan '+sas.map(function(g){ return SAS[g]; }).join(', '):'semua karyawan')+'.'); daftar(); }
       catch(x){ msg.textContent=(x&&x.message)||'Pengumuman belum terkirim.'; }
       b.disabled=false; b.textContent='Kirim'; };
     setTimeout(function(){ f.judul.focus(); },0);

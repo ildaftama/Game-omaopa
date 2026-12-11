@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
-<link rel="stylesheet" href="tim-layout.css?v=47">
+<link rel="stylesheet" href="tim-layout.css?v=48">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 <style>
   .bell{position:relative}
@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=90"></script>
+<script type="module" src="core-hrd.js?v=91"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="idp-vis.js?v=7"></script>
 <script src="slip-gaji.js?v=4"></script>
@@ -932,8 +932,9 @@
     if(!ptBulan) ptBulan=ymdLokal(new Date()).slice(0,7);
     var bulanIni=ymdLokal(new Date()).slice(0,7);
     body.innerHTML='<div class="pt-wrap"><div class="card pt-bar"><div class="jt-nav"><button class="btn sm icon" id="ptPrev" aria-label="Bulan sebelumnya">‹</button><b>'+ptBlnLbl(ptBulan)+'</b><button class="btn sm icon" id="ptNext" aria-label="Bulan berikutnya"'+(ptBulan>=bulanIni?' disabled':'')+'>›</button></div>'
-      +'<select id="ptKel" class="pt-sel" aria-label="Kelompok"><option value="">Semua anggota</option></select><span class="pt-note" id="ptNote"></span></div><div id="ptIsi"></div></div>';
+      +'<select id="ptKel" class="pt-sel" aria-label="Kelompok"><option value="">Semua anggota</option></select><span class="pt-note" id="ptNote"></span><button type="button" class="btn sm" id="ptOb">✓ Onboarding tim</button></div><div id="ptIsi"></div></div>';
     document.getElementById('ptPrev').onclick=function(){ ptBulan=ptGeser(ptBulan,-1); renderPerformaTim(body); };
+    document.getElementById('ptOb').onclick=bukaOnboardingTim;
     document.getElementById('ptNext').onclick=function(){ if(ptBulan<bulanIni){ ptBulan=ptGeser(ptBulan,1); renderPerformaTim(body); } };
     var r=ptCache[ptBulan];
     if(!r || (ptBulan===bulanIni && Date.now()-r._at>5*60e3)){
@@ -1809,6 +1810,7 @@
     body.innerHTML='<div class="card"><div class="card-head"><div><h3>Skor KPI</h3><p>Dinilai atasan dan HRD setiap periode.</p></div></div><div id="kpiBox"></div></div>'
       +'<div class="card"><div class="card-head"><div><h3>Performance Appraisal</h3><p>Penilaian kinerja per kuartal dari HRD, skala 1–5.</p></div></div><div id="paBox">'+sk(2)+'</div></div>'
       +'<div class="card"><div class="card-head"><div><h3>Karir & Pengembangan</h3><p>Hasil psikotes dan training yang pernah kamu ikuti.</p></div></div><div id="krBox">'+sk(2)+'</div></div>'
+      +'<div class="card"><div class="card-head"><div><h3>Onboarding</h3><p>Pengenalan perusahaan (HRD) dan pengenalan divisi (atasanmu).</p></div></div><div class="ob-box" id="obBox">'+sk(1)+'</div></div>'
       +'<div class="card"><div class="card-head"><div><h3>Disiplin kerja</h3><p>Dihitung otomatis dari absenmu bulan ini.</p></div></div><div id="disBox">'+sk(2)+'</div></div>'
       +'<div class="card drill-card" id="catCard"><div class="card-head"><div><h3>Catatan HRD</h3><p>Surat peringatan dan denda.</p></div></div><div id="catBox"></div></div>';
     // KPI
@@ -1822,6 +1824,7 @@
         rinci:function(){ push({ title:'Rincian '+periodeLabel(k.periode), html:function(){ return k.rincian.map(function(r){ return meter(r.nama+(r.bobot?' · bobot '+r.bobot+'%':''),+r.skor||0,100,toneSkor(+r.skor||0),esc(r.skor)); }).join(''); } }); },
         riwayat:function(){ push({ title:'Riwayat skor', html:function(){ return riwayat.map(function(r){ return meter(periodeLabel(r.periode),+r.skor||0,100,toneSkor(+r.skor||0),esc(r.skor)); }).join(''); } }); } }); } });
     // Performance Appraisal per kuartal (feedback HRD #24): skor terbaru → rincian kriteria / riwayat
+    O.onboardingSaya().then(function(r){ var box=document.getElementById('obBox'); if(box) box.innerHTML=obTanda(r.perusahaan,'Onboarding perusahaan')+obTanda(r.divisi,'Onboarding divisi'); }).catch(function(){ var box=document.getElementById('obBox'); if(box) box.closest('.card').remove(); });
     O.paSaya().then(function(r){ var box=document.getElementById('paBox'); if(!box) return; var it=(r&&r.items)||[];
       if(!it.length){ box.innerHTML=empty('star','Belum ada penilaian','Nilai PA muncul di sini setelah HRD menilai kinerjamu tiap kuartal.'); return; }
       var a=it[0], tPA=function(s){ return s>=4.5?'ok':s>=3.5?'':s>=2.5?'warn':'bad'; }, lbl=function(p){ var m=String(p).match(/^(\d{4})-Q([1-4])$/); return m?'Kuartal '+m[2]+' · '+m[1]:p; }, ang=function(v){ return String(v).replace('.',','); };
@@ -2416,7 +2419,8 @@
       +'<label style="margin-top:0">Password sekarang</label><input type="password" id="gpLama" autocomplete="current-password">'
       +'<div class="field-row"><div><label>Password baru</label><input type="password" id="gpBaru" autocomplete="new-password"></div><div><label>Ulangi password baru</label><input type="password" id="gpUlang" autocomplete="new-password"></div></div>'
       +'<div class="hint">Minimal 8 karakter, berisi huruf dan angka.</div><button class="btn primary" id="gpSimpan" style="margin-top:14px">Simpan password</button></div></details>'
-      +'<div class="card" id="wfaCard" hidden><div class="card-head"><div><h3>Laporan kerja WFA</h3><p>Kirim laporan setiap selesai kerja dari luar lokasi.</p></div></div><div id="wfaList"></div></div>';
+      +'<div class="card" id="wfaCard" hidden><div class="card-head"><div><h3>Laporan kerja WFA</h3><p>Kirim laporan setiap selesai kerja dari luar lokasi.</p></div></div><div id="wfaList"></div></div>'
+      +'<div class="card" id="asetCard" hidden><div class="card-head"><div><h3>Aset perusahaan yang kamu pegang</h3><p>Dicatat HRD saat serah terima.</p></div></div><div class="info-list" id="asetList"></div></div>';
     var rk=document.getElementById('rkSum');
     if(rk){ var kb=document.getElementById('kontrakBox'), base=kb.innerHTML;
       var dr=mountDrill(kb,{ title:'Kontrak kerja', html:function(){ return base; }, bind:function(el,push){ bindSums(el,{ rk:function(){ push({ title:'Riwayat kontrak', html:function(){ return p.riwayatKontrak.slice().reverse().map(function(c){ return '<div class="info-row"><span>Kontrak ke-'+esc(c.ke)+'</span><b>'+fmtRange(c.mulai,c.selesai)+'</b></div>'; }).join(''); } }); } }); } }); }
@@ -2437,7 +2441,7 @@
       this.disabled=false; busy=false; };
     document.getElementById('gpSimpan').onclick=function(){ simpanPassword(this, document.getElementById('gpLama'), document.getElementById('gpBaru'), document.getElementById('gpUlang')); };
     if(after==='password'){ var dp=document.getElementById('gpLama'); if(dp){ dp.closest('details').open=true; setTimeout(function(){ dp.scrollIntoView({behavior:'smooth',block:'center'}); dp.focus(); },80); } }
-    loadWfa();
+    loadWfa(); loadAsetSaya();
   }
   async function simpanPassword(btn, lama, baru, ulang){
     if(busy) return; if(baru.value!==ulang.value){ toast('Password baru dan ulangannya belum sama.',true); return; }
@@ -2446,20 +2450,52 @@
     catch(e){ toast(errMsg(e,'Gagal mengganti password.'),true); }
     btn.disabled=false; busy=false;
   }
+  // ---------------------------------------------------------------- Laporan kerja WFA (HRD #37, 11 Des 2026) & aset yang dipegang (#31)
   async function loadWfa(){
-    var list=[]; try{ list=await O.listMyWfaLaporan(); }catch(e){}
-    var card=document.getElementById('wfaCard'), box=document.getElementById('wfaList'); if(!card||!list.length) return;
-    card.hidden=false; var tpl=''; try{ tpl=await O.getWfaTemplateUrl(); }catch(e){}
-    box.innerHTML=list.map(function(r){
-      if(r.status==='submitted') return '<div class="info-row"><span>WFA '+fmtTgl(r.tanggalWfa)+'</span><span class="pill ok">Terkirim</span></div>';
-      return '<div class="form-section"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>WFA '+fmtTgl(r.tanggalWfa)+'</b><span class="pill warn">Perlu lapor</span></div>'
-        +(tpl?'<a class="btn sm" href="'+esc(tpl)+'" target="_blank" rel="noopener" style="margin-top:10px">Unduh template laporan</a>':'<div class="alert warn">Template laporan belum diunggah HRD.</div>')
-        +'<label>File laporan (.xlsx)</label><input type="file" accept=".xlsx" data-f="'+esc(r.id)+'"><label>Email atasan</label><input type="email" placeholder="atasan@email.com" data-e="'+esc(r.id)+'">'
-        +'<button class="btn primary" data-s="'+esc(r.id)+'" style="margin-top:12px">Kirim laporan</button></div>';
-    }).join('');
-    box.querySelectorAll('[data-s]').forEach(function(b){ b.onclick=async function(){ var id=b.getAttribute('data-s'), f=box.querySelector('[data-f="'+id+'"]').files[0], em=box.querySelector('[data-e="'+id+'"]').value.trim();
-      if(!f){ toast('Pilih file laporan dulu.',true); return; } if(!em){ toast('Isi email atasan dulu.',true); return; } if(busy) return; busy=true; b.disabled=true; b.textContent='Mengirim…';
-      try{ await O.submitWfaLaporan(id,f,em); toast('Laporan terkirim.'); busy=false; loadWfa(); }catch(e){ toast(errMsg(e,'Gagal mengirim.'),true); b.disabled=false; b.textContent='Kirim laporan'; busy=false; } }; });
+    var r={ daftar:[] }; try{ r=await O.wfaLaporanSaya(); }catch(e){}
+    var card=document.getElementById('wfaCard'), box=document.getElementById('wfaList'); if(!card) return;
+    var L=r.daftar||[]; if(!L.length){ card.hidden=true; return; } card.hidden=false;
+    var tpl=''; try{ tpl=await O.getWfaTemplateUrl(); }catch(e){}
+    var perlu=L.filter(function(x){ return !x.laporan || x.laporan.status==='perlu_lapor' || x.laporan.status==='revisi'; });
+    box.innerHTML='<div class="list">'+L.map(function(x){ var l=x.laporan, st=!l||l.status==='perlu_lapor'?['Perlu lapor','warn']:l.status==='revisi'?['Perlu revisi','bad']:l.status==='disetujui'?['Disetujui HRD','ok']:['Terkirim','info'];
+        return '<div class="hris-row"><div class="grow"><div class="nm">WFA '+fmtTgl(x.tanggal)+'</div><div class="sub">masuk '+jam(x.masuk)+(x.keluar?' · pulang '+jam(x.keluar):'')+(l&&l.status==='revisi'&&l.catatanHRD?' · HRD: “'+esc(l.catatanHRD)+'”':'')+'</div></div>'
+          +'<div class="meta" style="text-align:right"><span class="pill '+st[1]+'">'+st[0]+'</span>'+(l&&l.status==='disetujui'?'':'<div style="margin-top:6px"><button class="btn sm'+(st[1]==='warn'||st[1]==='bad'?' primary':'')+'" data-wl="'+x.tanggal+'">'+(l&&l.ringkasan?'Ubah laporan':'Isi laporan')+'</button></div>')+'</div></div>'; }).join('')+'</div>'
+      +(perlu.length?'<p class="hint" style="margin:10px 0 0">'+perlu.length+' hari WFA belum dilaporkan. Laporan dicek HRD.</p>':'');
+    box.querySelectorAll('[data-wl]').forEach(function(b){ b.onclick=function(){ var x=L.filter(function(z){ return z.tanggal===b.getAttribute('data-wl'); })[0]; bukaLaporanWfa(x, tpl); }; });
+  }
+  function bukaLaporanWfa(x, tpl){
+    var l=x.laporan||{};
+    var d=openDialog({ title:'Laporan kerja WFA · '+fmtTgl(x.tanggal), sub:'Ceritakan singkat apa saja yang kamu kerjakan hari itu.',
+      body:(l.status==='revisi'&&l.catatanHRD?'<div class="alert warn" style="display:block">HRD minta perbaikan: '+esc(l.catatanHRD)+'</div>':'')
+        +'<label>Ringkasan pekerjaan</label><textarea id="wlR" rows="6" maxlength="3000" placeholder="mis. 09.00–12.00 rekap stok outlet area 2; 13.00–15.00 rapat online dengan tim marketing; 15.00–17.00 menyusun laporan mingguan">'+esc(l.ringkasan||'')+'</textarea>'
+        +'<label>Berkas laporan (opsional, .xlsx)</label><input type="file" id="wlF" accept=".xlsx">'+(tpl?'<p class="hint"><a href="'+esc(tpl)+'" target="_blank" rel="noopener">Unduh template laporan HRD</a></p>':'')+(l.fileUrl?'<p class="hint">Berkas sebelumnya sudah terlampir.</p>':'')
+        +'<div class="alert bad" id="wlMsg"></div>',
+      foot:'<span class="spacer"></span><button class="btn" id="wlBatal">Batal</button><button class="btn primary" id="wlOk">Kirim laporan</button>' });
+    d.q('#wlBatal').onclick=d.close;
+    d.q('#wlOk').onclick=async function(){ if(busy) return; var b=this, msg=d.q('#wlMsg'), t=d.q('#wlR').value.trim(), f=d.q('#wlF').files[0]; msg.textContent='';
+      if(t.length<20){ msg.textContent='Tulis ringkasan pekerjaanmu (min. 20 huruf).'; return; }
+      busy=true; b.disabled=true; b.textContent='Mengirim…';
+      try{ var url=l.fileUrl||''; if(f) url=await O.uploadWfaLaporanFile(f, x.tanggal); await O.wfaLaporanKirim(x.tanggal, t, url); busy=false; d.close(); toast('Laporan WFA terkirim ke HRD.'); loadWfa(); }
+      catch(e){ busy=false; b.disabled=false; b.textContent='Kirim laporan'; msg.textContent=errMsg(e); } };
+  }
+  async function loadAsetSaya(){
+    var card=document.getElementById('asetCard'), box=document.getElementById('asetList'); if(!card) return;
+    var r={ daftar:[] }; try{ r=await O.asetSaya(); }catch(e){ return; } var L=r.daftar||[]; if(!L.length){ card.hidden=true; return; } card.hidden=false;
+    box.innerHTML=L.map(function(a){ return '<div class="info-row"><span>'+esc(a.nama)+(a.jumlah>1?' ×'+a.jumlah:'')+(a.kode?' <small class="muted">'+esc(a.kode)+'</small>':'')+'</span><b>sejak '+fmtTgl(a.sejak)+'</b></div>'; }).join('')
+      +'<p class="hint" style="margin:10px 0 0">Tercatat dipinjamkan perusahaan kepadamu. Kembalikan ke atasan / HRD saat tidak dipakai lagi atau saat berhenti bekerja. Ada yang tidak sesuai? Hubungi HRD.</p>';
+  }
+  // ---------------------------------------------------------------- Onboarding (HRD #40)
+  function obTanda(o, label){ return '<div class="ob-item '+(o&&o.selesai?'ok':'no')+'"><span class="ob-ic">'+(o&&o.selesai?'✓':'✗')+'</span><div><b>'+label+'</b><small>'+(o&&o.selesai?'Selesai '+fmtTgl(o.tanggal)+(o.olehNama?' · '+esc(o.olehNama):''):'Belum')+'</small></div></div>'; }
+  async function bukaOnboardingTim(){
+    var d=openDialog({ title:'Onboarding tim', sub:'Centang onboarding divisi untuk anggota yang sudah menjalaninya. Onboarding perusahaan dicentang HRD.', body:sk(3) });
+    var r; try{ r=await O.onboardingTim(); }catch(e){ d.q('.dialog-body').innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
+    var L=r.daftar||[];
+    function gambar(){ d.q('.dialog-body').innerHTML=L.length?'<div class="list">'+L.map(function(a){ return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(a.nama)+'</div><div class="sub">'+esc(a.outlet||a.subDivisi||a.divisi||'')+' · perusahaan '+(a.perusahaan.selesai?'✓':'✗')+'</div></div>'
+        +'<label class="switch"><input type="checkbox" data-ob="'+esc(a.uid)+'"'+(a.divisi.selesai?' checked':'')+'><span class="track"></span>Divisi</label></div>'; }).join('')+'</div>':empty('users','Belum ada anggota','—');
+      d.el.querySelectorAll('[data-ob]').forEach(function(c){ c.onchange=async function(){ var a=L.filter(function(z){ return z.uid===c.getAttribute('data-ob'); })[0]; c.disabled=true;
+        try{ await O.onboardingSet({ uid:a.uid, jenis:'divisi', selesai:c.checked }); a.divisi={ selesai:c.checked, tanggal:ymd(new Date()), olehNama:'' }; toast('Onboarding divisi '+a.nama.split(' ')[0]+(c.checked?' ditandai selesai.':' dibatalkan.')); }
+        catch(e){ c.checked=!c.checked; toast(errMsg(e),true); } c.disabled=false; }; }); }
+    gambar();
   }
 
   // ---------------------------------------------------------------- Masuk & daftar

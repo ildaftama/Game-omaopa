@@ -870,7 +870,7 @@ const hapusAkunKaryawan=(uid)=>panggil('hapusAkunKaryawan', { uid });
 const isiDataDiriDariSheet=()=>panggil('isiDataDiriDariSheet', {});
 const jadwalTim=(dari,sampai,absen)=>panggil('jadwalTim', { dari, sampai, absen:!!absen });
 const simpanJadwalTim=(items)=>panggil('simpanJadwalTim', { items });
-const pengumumanTim=()=>panggil('pengumumanTim', {});
+const pengumumanTim=(semua)=>panggil('pengumumanTim', semua?{ semua:true }:{});
 const kirimPengumumanTim=(d)=>panggil('kirimPengumumanTim', d||{});
 const hapusPengumumanTim=(id)=>panggil('hapusPengumumanTim', { id });
 const performaTim=(bulan)=>panggil('performaTim', { bulan });
@@ -945,6 +945,26 @@ const ekIsi=(d)=>panggil('ekIsi', d||{});
 const ekHRD=()=>panggil('ekHRD', {});
 const ekBatal=(id)=>panggil('ekBatal', { id });
 const exitSaya=()=>panggil('exitSaya', {});
+// Lain-lain HRD 11 Des 2026: kalender kerja, aset, WFA, onboarding
+const kalenderDaftar=(tahun)=>panggil('kalenderDaftar', { tahun });
+const kalenderSimpan=(d)=>panggil('kalenderSimpan', d||{});
+const kalenderHapus=(tanggal)=>panggil('kalenderHapus', { tanggal });
+const kalenderSaya=()=>panggil('kalenderSaya', {});
+const asetDaftar=()=>panggil('asetDaftar', {});
+const asetSimpan=(d)=>panggil('asetSimpan', d||{});
+const asetSerah=(id,uid,tanggal,catatan)=>panggil('asetSerah', { id, uid, tanggal, catatan });
+const asetKembali=(id,tanggal,kondisi,catatan)=>panggil('asetKembali', { id, tanggal, kondisi, catatan });
+const asetHapus=(id)=>panggil('asetHapus', { id });
+const asetSaya=()=>panggil('asetSaya', {});
+const asetKaryawan=(uid)=>panggil('asetKaryawan', { uid });
+const wfaDashboard=(dari,sampai)=>panggil('wfaDashboard', { dari, sampai });
+const wfaLaporanNilai=(id,status,catatan)=>panggil('wfaLaporanNilai', { id, status, catatan });
+const wfaLaporanSaya=()=>panggil('wfaLaporanSaya', {});
+const wfaLaporanKirim=(tanggal,ringkasan,fileUrl)=>panggil('wfaLaporanKirim', { tanggal, ringkasan, fileUrl });
+const onboardingSet=(d)=>panggil('onboardingSet', d||{});
+const onboardingDaftar=()=>panggil('onboardingDaftar', {});
+const onboardingTim=()=>panggil('onboardingTim', {});
+const onboardingSaya=()=>panggil('onboardingSaya', {});
 const exitKirim=(jawaban,aset)=>panggil('exitKirim', { jawaban, aset });
 const exitHRD=(dari,sampai)=>panggil('exitHRD', { dari, sampai });
 const exitAset=(id,idx,kembali)=>panggil('exitAset', { id, idx, kembali });
@@ -1618,6 +1638,7 @@ async function listMyPayslips(){
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
   daftarCekWajahAbsen, putuskanCekWajahAbsen,
+  kalenderDaftar, kalenderSimpan, kalenderHapus, kalenderSaya, asetDaftar, asetSimpan, asetSerah, asetKembali, asetHapus, asetSaya, asetKaryawan, wfaDashboard, wfaLaporanNilai, wfaLaporanSaya, wfaLaporanKirim, onboardingSet, onboardingDaftar, onboardingTim, onboardingSaya,
   kontrakSimpan, kontrakMonitor, ekAjukan, ekSaya, ekIsi, ekHRD, ekBatal, exitSaya, exitKirim, exitHRD, exitAset, keluarDaftar, keluarUbah, keluarBpjs, turnover,
   getKaryawanHRProfile, getKaryawanHRById, suratSimpan, suratUbah, suratBerkas, suratMonitoring, suratAturan, suratImpor, psAjukan, psSaya, psBatal, psBerkas, psHrdDaftar, psHrdUbah, psHitung, aspKirim, aspSaya, aspHrdDaftar, aspHrdUbah, dkPratinjau, dkSimpan, dkDaftar, dkBatalUpload, tukarSaya, tsRekan, tjAjukan, tsAjukan, tsJawab, tukarBatal, tukarHRD, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, jadwalSemuaHRD, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, ubahPeran, hapusPeran, riwayatPeran, pulihkanPeran, kirimPengingatDataDiri, slipKaryawan, muatTampilan, simpanTampilan, retensiAmbil, simpanRetensi, retensiJalankan, dataRingkasan, dataWajah, dataAbsen, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, ajukanLembur, hapusJadwalWeb, pengumumanTim, kirimPengumumanTim, hapusPengumumanTim, performaTim, pengecualianDaftar, pengecualianSimpan, pengecualianBatal, saranSP, abaikanSaranSP, aturanDisiplin, simpanAturanDisiplin, gradingSemua, trenKehadiran, aturanGradingAmbil, simpanAturanGrading, aturanCuti, cekCuti, simpanAturanCuti, payrollAturanAmbil, simpanPayrollAturan, gajiKaryawanDaftar, simpanGajiKaryawan, imporPayrollSheet, hitungPayroll, payrollDaftar, payrollRekap, imporSalarySummary, izinAturan, simpanAturanIzin, batalkanPengajuan, jatahCutiHRD, simpanPenyesuaianCuti, cekDataCuti, tandaiCekCuti, paPratinjau, paSimpan, paDaftar, paRiwayat, paSaya, paHapus, karirPratinjauPsikotes, karirSimpanPsikotes, karirPratinjauTraining, karirSimpanTraining, karirDaftar, karirDetail, karirUbah, karirSaya, karirPratinjauIdp, karirSimpanIdp, cekIzin, ajukanIzin, izinSaya, batalkanIzin, izinHRD, validasiIzinHRD, putuskanIzinHRD, izinTim, putuskanIzinBanyak, pantauDenyut, payrollInputSimpan, simpanGrading, nilaiGrading, hapusNilaiGrading, jadwalTim, simpanJadwalTim, isiDataDiriDariSheet, hapusAkunKaryawan, dataDiriKurang, muatAturanDataDiri, dataDiriWajib, simpanAturanDataDiri, getRadiusBawaan, saveRadiusBawaan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,

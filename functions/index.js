@@ -1794,6 +1794,213 @@ exports.turnover = onCall({ memory: '512MiB', timeoutSeconds: 120 }, async (req)
   return { tahun: th, hariIni, bulan, totalKeluar, persenTahun: rataHc ? Math.round(totalKeluar / rataHc * 1000) / 10 : 0, rataHeadcount: Math.round(rataHc), aktifSekarang: L.filter((x) => x.aktif).length, tanpaTanggal: tanpaTgl, terjadwal };
 });
 
+// ================================================================ Lain-lain HRD (#31 aset, #37 WFA, #38 pengumuman & kalender kerja, #39 upah tanggal merah, #40 onboarding) — 11 Des 2026
+const GRUP_KERJA = ['office', 'pabrik', 'outlet'];
+const GRUP_KERJA_NAMA = { office: 'Office', pabrik: 'Pabrik', outlet: 'Outlet' };
+// kelompok kerja untuk pengumuman & kalender: Pabrik (Production/Logistics), Outlet (Outlet Operations), sisanya Office
+function grupKerja(kw, hr) {
+  const d = (hr && hr.divisi) || (kw && kw.divisi) || '';
+  if (['Production', 'Logistics', 'Operasional Pabrik'].includes(d)) return 'pabrik';
+  if (d === 'Outlet Operations') return 'outlet';
+  return 'office';
+}
+async function grupKerjaUid(uid) { const [k, h] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get()]); if (!k.exists) return ''; return grupKerja(k.data(), h.exists ? h.data() : {}); }
+const rapikanSasaran = (s) => [...new Set((Array.isArray(s) ? s : []).filter((x) => GRUP_KERJA.includes(x)))];
+
+// ---- kalender kerja: hari libur / jam kerja khusus per kelompok (#38, #39)
+// kalenderKerja/{tanggal}: { tanggal, nama, aturan: { office:{mode:'libur'|'jam', jamMulai, jamSelesai}, pabrik:{...}, outlet:{...} }, dibayar, versi }
+// diterapkan ke dokumen jadwal tanggal itu (source 'web', sheetHashSaatEdit = sidik sel sheet → sinkron sheet tidak menimpa selama selnya tidak berubah).
+// Satu dokumen jadwal hanya diterapkan sekali per versi: kalau sesudahnya sel sheet diubah (sheet menang), kalender tidak memaksa lagi.
+function ringkasKalender(id, v) { return { tanggal: id, nama: v.nama || '', aturan: v.aturan || {}, dibayar: v.dibayar !== false, catatan: v.catatan || '', olehNama: v.olehNama || '', pada: v.pada || 0, diterapkan: v.diterapkan || null }; }
+async function terapkanKalender(tanggal) {
+  const [sk, sj, [snapK, snapH]] = await Promise.all([db.doc('kalenderKerja/' + tanggal).get(), db.collection('jadwal').where('tanggal', '==', tanggal).get(), karyawanAktifCache()]);
+  const hrMap = {}; snapH.forEach((x) => { hrMap[x.id] = x.data(); }); const kwMap = {}; snapK.forEach((x) => { kwMap[x.id] = x.data(); });
+  const K = sk.exists ? sk.data() : null, versi = K ? String(K.versi || '') : '', hasil = { libur: 0, jam: 0, pulih: 0 };
+  let b = db.batch(), n = 0; const tulis = async (ref, data) => { b.set(ref, data, { merge: true }); if (++n >= 400) { await b.commit(); b = db.batch(); n = 0; } };
+  const hapus = admin.firestore.FieldValue.delete();
+  for (const doc of sj.docs) {
+    const j = doc.data(), uid = j.karyawanUid || doc.id.split('_')[0], kw = kwMap[uid];
+    const g = j.sumber === 'Office' ? 'office' : kw ? grupKerja(kw, hrMap[uid] || {}) : '';
+    const a = K && g && K.aturan && K.aturan[g] && K.aturan[g].mode ? K.aturan[g] : null, sudah = j.kalender || null;
+    if (!a) {   // kalender dihapus / kelompok ini tidak lagi kena → pulihkan yang dulu diubah kalender
+      if (sudah && !sudah.asal) { await tulis(doc.ref, { kalender: hapus }); continue; }
+      if (sudah && sudah.asal) {
+        const masihKalender = j.source === 'web' && j.libur === !!sudah.hasil.libur && (j.jamMulai || '') === (sudah.hasil.jamMulai || '') && (j.jamSelesai || '') === (sudah.hasil.jamSelesai || '');
+        await tulis(doc.ref, masihKalender ? Object.assign({}, sudah.asal, { kalender: hapus, updatedAt: admin.firestore.FieldValue.serverTimestamp() }) : { kalender: hapus });
+        if (masihKalender) hasil.pulih++;
+      }
+      continue;
+    }
+    if (sudah && sudah.versi === versi) continue;   // sudah pernah diterapkan untuk versi ini
+    const asal = sudah && sudah.asal ? sudah.asal : { jamMulai: j.jamMulai || '', jamSelesai: j.jamSelesai || '', libur: !!j.libur, keterangan: j.keterangan || '', source: j.source || 'sheet', sheetHashSaatEdit: j.sheetHashSaatEdit || '' };
+    if (j.libur && !(sudah && sudah.asal)) { await tulis(doc.ref, { kalender: { versi, nama: K.nama, asal: null, hasil: { libur: true } } }); continue; }   // memang libur: tidak diubah
+    const hasilJ = a.mode === 'libur' ? { libur: true, jamMulai: '', jamSelesai: '' } : { libur: false, jamMulai: a.jamMulai, jamSelesai: a.jamSelesai };
+    await tulis(doc.ref, Object.assign({}, hasilJ, { keterangan: (a.mode === 'libur' ? 'Libur: ' : 'Jam khusus: ') + K.nama, source: 'web', sheetHashSaatEdit: j.source === 'sheet' ? capJadwal(j) : (j.sheetHashSaatEdit || ''),
+      kalender: { versi, nama: K.nama, dibayar: a.mode === 'libur' && g === 'office' && K.dibayar !== false, asal, hasil: hasilJ }, updatedAt: admin.firestore.FieldValue.serverTimestamp() }));
+    hasil[a.mode === 'libur' ? 'libur' : 'jam']++;
+  }
+  if (n) await b.commit();
+  if (K) await sk.ref.set({ diterapkan: { pada: Date.now(), libur: hasil.libur, jam: hasil.jam } }, { merge: true });
+  return hasil;
+}
+exports.kalenderDaftar = onCall(async (req) => {
+  await pastikanIzin(req, 'lihatKaryawan'); const d = req.data || {}, th = /^\d{4}$/.test(String(d.tahun || '')) ? String(d.tahun) : tanggalJkt(new Date()).slice(0, 4);
+  const s = await db.collection('kalenderKerja').where(admin.firestore.FieldPath.documentId(), '>=', th + '-01-01').where(admin.firestore.FieldPath.documentId(), '<=', th + '-12-31').get();
+  return { tahun: +th, hariIni: tanggalJkt(new Date()), daftar: s.docs.map((x) => ringkasKalender(x.id, x.data())).sort((a, b) => a.tanggal.localeCompare(b.tanggal)) };
+});
+exports.kalenderSimpan = onCall({ timeoutSeconds: 120 }, async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {}, tanggal = String(d.tanggal || ''), nama = String(d.nama || '').trim().slice(0, 80);
+  if (!YMD.test(tanggal)) throw new HttpsError('invalid-argument', 'Tanggal tidak valid.');
+  if (!nama) throw new HttpsError('invalid-argument', 'Isi nama hari libur / acaranya.');
+  const aturan = {}; GRUP_KERJA.forEach((g) => { const a = (d.aturan || {})[g] || {}; if (a.mode === 'libur') aturan[g] = { mode: 'libur' };
+    else if (a.mode === 'jam') { if (!JAM.test(a.jamMulai || '') || !JAM.test(a.jamSelesai || '')) throw new HttpsError('invalid-argument', 'Isi jam mulai & selesai untuk ' + GRUP_KERJA_NAMA[g] + '.'); aturan[g] = { mode: 'jam', jamMulai: a.jamMulai, jamSelesai: a.jamSelesai }; } });
+  if (!Object.keys(aturan).length) throw new HttpsError('invalid-argument', 'Pilih minimal satu kelompok yang libur atau berganti jam kerja.');
+  const lama = d.tanggalLama && d.tanggalLama !== tanggal && YMD.test(d.tanggalLama) ? d.tanggalLama : '';
+  if (lama) { await db.doc('kalenderKerja/' + lama).delete(); await terapkanKalender(lama); }
+  await db.doc('kalenderKerja/' + tanggal).set({ tanggal, nama, aturan, dibayar: d.dibayar !== false, catatan: String(d.catatan || '').trim().slice(0, 300), oleh, olehNama: await namaPengguna(oleh), pada: Date.now(), versi: String(Date.now()) });
+  const h = await terapkanKalender(tanggal); await denyut('jadwal');
+  return { ok: true, diterapkan: h };
+});
+exports.kalenderHapus = onCall({ timeoutSeconds: 120 }, async (req) => {
+  await pastikanIzin(req, 'ubahKaryawan'); const tanggal = String((req.data || {}).tanggal || ''); if (!YMD.test(tanggal)) throw new HttpsError('invalid-argument', 'Tanggal tidak valid.');
+  await db.doc('kalenderKerja/' + tanggal).delete(); const h = await terapkanKalender(tanggal); await denyut('jadwal'); return { ok: true, dipulihkan: h.pulih };
+});
+// kalender untuk karyawan (/tim): hari libur & jam khusus yang mengenai kelompoknya, 60 hari ke depan
+exports.kalenderSaya = onCall(async (req) => {
+  const uid = butuhLogin(req), g = await grupKerjaUid(uid), hariIni = tanggalJkt(new Date()), sampai = tanggalJkt(new Date(Date.now() + 90 * 864e5));
+  const s = await db.collection('kalenderKerja').where(admin.firestore.FieldPath.documentId(), '>=', hariIni).where(admin.firestore.FieldPath.documentId(), '<=', sampai).get();
+  return { grup: g, daftar: s.docs.map((x) => ringkasKalender(x.id, x.data())).filter((x) => x.aturan[g]).map((x) => ({ tanggal: x.tanggal, nama: x.nama, aturan: x.aturan[g], dibayar: x.dibayar && g === 'office' && x.aturan[g].mode === 'libur' })) };
+});
+// tiap pagi: terapkan lagi kalender 0–62 hari ke depan untuk jadwal yang baru masuk dari sheet
+exports.kalenderHarian = onSchedule({ schedule: '30 0 * * *', timeZone: 'Asia/Jakarta', timeoutSeconds: 300 }, async () => {
+  const hariIni = tanggalJkt(new Date()), sampai = tanggalJkt(new Date(Date.now() + 62 * 864e5));
+  const s = await db.collection('kalenderKerja').where(admin.firestore.FieldPath.documentId(), '>=', hariIni).where(admin.firestore.FieldPath.documentId(), '<=', sampai).get();
+  for (const x of s.docs) { try { await terapkanKalender(x.id); } catch (e) { console.error('kalender', x.id, e.message); } }
+  console.log('kalenderHarian', s.size);
+});
+
+// ---- aset perusahaan (#31)
+const KONDISI_ASET = ['Baik', 'Perlu perbaikan', 'Rusak', 'Hilang'];
+function ringkasAset(id, v) { return { id, nama: v.nama || '', kategori: v.kategori || '', kode: v.kode || '', keterangan: v.keterangan || '', kondisi: v.kondisi || 'Baik', jumlah: v.jumlah || 1, lokasi: v.lokasi || '',
+  pemegang: v.pemegang || null, riwayat: (v.riwayat || []).slice(-30), dibuat: v.dibuat || 0, diubah: v.diubah || 0 }; }
+exports.asetDaftar = onCall(async (req) => {
+  await pastikanIzin(req, 'lihatKaryawan'); const s = await db.collection('aset').get();
+  return { daftar: s.docs.map((x) => ringkasAset(x.id, x.data())).sort((a, b) => a.kategori.localeCompare(b.kategori) || a.nama.localeCompare(b.nama)), kondisi: KONDISI_ASET };
+});
+exports.asetSimpan = onCall(async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {}, nama = String(d.nama || '').trim().slice(0, 120);
+  if (!nama) throw new HttpsError('invalid-argument', 'Isi nama aset.');
+  const data = { nama, kategori: String(d.kategori || '').trim().slice(0, 60) || 'Lainnya', kode: String(d.kode || '').trim().slice(0, 60), keterangan: String(d.keterangan || '').trim().slice(0, 300),
+    kondisi: KONDISI_ASET.includes(d.kondisi) ? d.kondisi : 'Baik', jumlah: Math.max(1, Math.min(999, Math.round(Number(d.jumlah) || 1))), lokasi: String(d.lokasi || '').trim().slice(0, 80), diubah: Date.now() };
+  if (d.id) { const ref = db.doc('aset/' + String(d.id).slice(0, 40)); if (!(await ref.get()).exists) throw new HttpsError('not-found', 'Aset tidak ditemukan.'); await ref.set(data, { merge: true }); return { ok: true, id: ref.id }; }
+  const ref = await db.collection('aset').add(Object.assign(data, { pemegang: null, riwayat: [], dibuat: Date.now(), dibuatOleh: oleh }));
+  if (d.serahUid) await serahAset(ref.id, String(d.serahUid), d.serahTanggal, '', oleh);
+  return { ok: true, id: ref.id };
+});
+async function serahAset(id, uid, tanggal, catatan, oleh) {
+  const inf = await infoKaryawan(uid); if (!inf) throw new HttpsError('not-found', 'Karyawan tidak ditemukan.'); const olehNama = await namaPengguna(oleh), tgl = YMD.test(tanggal || '') ? tanggal : tanggalJkt(new Date());
+  await db.runTransaction(async (t) => { const ref = db.doc('aset/' + id), s = await t.get(ref); if (!s.exists) throw new HttpsError('not-found', 'Aset tidak ditemukan.'); const v = s.data(), riw = (v.riwayat || []).slice(-60);
+    if (v.pemegang && v.pemegang.uid === uid) return;
+    if (v.pemegang) riw.push({ uid: v.pemegang.uid, nama: v.pemegang.nama, dari: v.pemegang.sejak, sampai: tgl, catatan: 'Dipindah ke ' + inf.nama, oleh: olehNama });
+    t.update(ref, { pemegang: { uid, nama: inf.nama, divisi: inf.divisi, outlet: inf.outlet, sejak: tgl, catatan: String(catatan || '').slice(0, 200), oleh: olehNama }, riwayat: riw, diubah: Date.now() }); });
+}
+exports.asetSerah = onCall(async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {}; if (!/^[\w-]{3,80}$/.test(String(d.uid || ''))) throw new HttpsError('invalid-argument', 'Pilih karyawan.');
+  await serahAset(String(d.id || '').slice(0, 40), String(d.uid), d.tanggal, d.catatan, oleh); await denyut('karyawan'); return { ok: true };
+});
+exports.asetKembali = onCall(async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {}, olehNama = await namaPengguna(oleh), tgl = YMD.test(d.tanggal || '') ? d.tanggal : tanggalJkt(new Date());
+  await db.runTransaction(async (t) => { const ref = db.doc('aset/' + String(d.id || '').slice(0, 40)), s = await t.get(ref); if (!s.exists) throw new HttpsError('not-found', 'Aset tidak ditemukan.'); const v = s.data();
+    if (!v.pemegang) return; const riw = (v.riwayat || []).slice(-60); riw.push({ uid: v.pemegang.uid, nama: v.pemegang.nama, dari: v.pemegang.sejak, sampai: tgl, catatan: String(d.catatan || 'Dikembalikan').slice(0, 200), oleh: olehNama });
+    t.update(ref, { pemegang: null, riwayat: riw, kondisi: KONDISI_ASET.includes(d.kondisi) ? d.kondisi : v.kondisi || 'Baik', diubah: Date.now() }); });
+  await denyut('karyawan'); return { ok: true };
+});
+exports.asetHapus = onCall(async (req) => { await pastikanIzin(req, 'ubahKaryawan'); await db.doc('aset/' + String((req.data || {}).id || '').slice(0, 40)).delete(); return { ok: true }; });
+async function asetDipegang(uid) { const s = await db.collection('aset').where('pemegang.uid', '==', uid).get(); return s.docs.map((x) => { const v = x.data(); return { id: x.id, nama: v.nama, kategori: v.kategori || '', kode: v.kode || '', jumlah: v.jumlah || 1, kondisi: v.kondisi || 'Baik', sejak: (v.pemegang || {}).sejak || '' }; }); }
+exports.asetSaya = onCall(async (req) => ({ daftar: await asetDipegang(butuhLogin(req)) }));
+exports.asetKaryawan = onCall(async (req) => { await pastikanIzin(req, 'lihatKaryawan'); return { daftar: await asetDipegang(String((req.data || {}).uid || '').slice(0, 80)) }; });
+
+// ---- WFA: dashboard HRD + laporan kerja (#37)
+function ringkasLaporanWfa(x) { const v = x.data(); return { id: x.id, uid: v.karyawanUid, tanggal: v.tanggalWfa || '', status: v.status || 'perlu_lapor', ringkasan: v.ringkasan || '', fileUrl: v.fileUrl || '',
+  catatanHRD: v.catatanHRD || '', dinilaiOleh: v.dinilaiOlehNama || '', dinilaiPada: v.dinilaiPada || 0, dikirim: v.dikirimPada || (v.submittedAt && v.submittedAt.toMillis ? v.submittedAt.toMillis() : 0) }; }
+async function hariWfa(dari, sampai, uidSaja) {
+  const sIz = uidSaja ? await db.collection('izin').where('karyawanUid', '==', uidSaja).get() : await db.collection('izin').where('tanggalMulai', '>=', dari).where('tanggalMulai', '<=', sampai).get();
+  const iz = sIz.docs.filter((x) => x.get('kategori') === 'wfa' && (x.get('tanggalMulai') || '') >= dari && (x.get('tanggalMulai') || '') <= sampai);
+  const ids = iz.map((x) => x.id), absen = {};
+  for (let i = 0; i < ids.length; i += 30) { const s = await db.collection('attendance').where('wfaIzin', 'in', ids.slice(i, i + 30)).get();
+    s.forEach((a) => { const v = a.data(), ts = v.createdAt ? v.createdAt.toMillis() : 0, t = tanggalJkt(new Date(ts)), k = v.karyawanUid + '_' + t, o = absen[k] = absen[k] || {};
+      if (v.type === 'masuk' && (!o.masuk || ts < o.masuk)) { o.masuk = ts; o.lokasi = v.lokasiRingkas ? (v.lokasiRingkas.teks || '') + (v.lokasiRingkas.dekat ? ' · ' + v.lokasiRingkas.jarakM + ' m dari ' + v.lokasiRingkas.dekat : '') : ''; o.status = v.wfaStatus || ''; }
+      if (v.type === 'keluar' && (!o.keluar || ts > o.keluar)) o.keluar = ts; }); }
+  const hari = [];
+  iz.forEach((x) => { const v = ringkasIzin(x.data(), x.id); let t = v.tanggalMulai; const akhir = v.tanggalSelesai && v.tanggalSelesai >= t ? v.tanggalSelesai : t;
+    for (let i = 0; i < 31 && t <= akhir; i++) { if (t >= dari && t <= sampai) hari.push({ id: v.uid + '_' + t, uid: v.uid, tanggal: t, nama: v.nama, outlet: v.outlet, divisi: v.divisi, subDivisi: v.subDivisi, izin: v, absen: absen[v.uid + '_' + t] || null });
+      const dd = new Date(t + 'T12:00:00Z'); dd.setUTCDate(dd.getUTCDate() + 1); t = dd.toISOString().slice(0, 10); } });
+  return hari;
+}
+exports.wfaDashboard = onCall({ timeoutSeconds: 120 }, async (req) => {
+  await pastikanIzin(req, 'setujuiCuti'); const d = req.data || {}, hariIni = tanggalJkt(new Date());
+  const sampai = YMD.test(d.sampai || '') ? d.sampai : hariIni, dari = YMD.test(d.dari || '') ? d.dari : tanggalJkt(new Date(Date.now() - 30 * 864e5));
+  const [hari, sl] = await Promise.all([hariWfa(dari, sampai), db.collection('wfaLaporan').where('tanggalWfa', '>=', dari).where('tanggalWfa', '<=', sampai).get()]);
+  const lap = {}; sl.forEach((x) => { const r = ringkasLaporanWfa(x), k = r.uid + '_' + r.tanggal; if (!lap[k] || r.status !== 'perlu_lapor') lap[k] = r; });
+  hari.forEach((h) => { h.laporan = lap[h.id] || null; });
+  hari.sort((a, b) => b.tanggal.localeCompare(a.tanggal) || a.nama.localeCompare(b.nama));
+  return { dari, sampai, hariIni, daftar: hari };
+});
+exports.wfaLaporanNilai = onCall(async (req) => {
+  const oleh = await pastikanIzin(req, 'setujuiCuti'), d = req.data || {}, setuju = d.status === 'disetujui', catatan = String(d.catatan || '').trim().slice(0, 300);
+  if (!setuju && catatan.length < 5) throw new HttpsError('invalid-argument', 'Tulis apa yang perlu diperbaiki (min. 5 huruf).');
+  const ref = db.doc('wfaLaporan/' + String(d.id || '').slice(0, 80)), s = await ref.get(); if (!s.exists) throw new HttpsError('not-found', 'Laporan tidak ditemukan.');
+  const olehNama = await namaPengguna(oleh); await ref.set({ status: setuju ? 'disetujui' : 'revisi', catatanHRD: catatan, dinilaiOleh: oleh, dinilaiOlehNama: olehNama, dinilaiPada: Date.now() }, { merge: true });
+  if (!setuju) await db.collection('karyawanNotif').add({ karyawanUid: s.get('karyawanUid'), isRead: false, createdAt: admin.firestore.FieldValue.serverTimestamp(), title: 'Laporan WFA perlu diperbaiki',
+    body: 'Laporan WFA ' + tglPanjang(s.get('tanggalWfa')) + ': ' + catatan, link: 'profil' });
+  await denyut('izin'); return { ok: true };
+});
+// karyawan: hari WFA 45 hari terakhir + laporannya
+exports.wfaLaporanSaya = onCall(async (req) => {
+  const uid = butuhLogin(req), hariIni = tanggalJkt(new Date()), dari = tanggalJkt(new Date(Date.now() - 45 * 864e5));
+  const [hari, sl] = await Promise.all([hariWfa(dari, hariIni, uid), db.collection('wfaLaporan').where('karyawanUid', '==', uid).get()]);
+  const lap = {}; sl.forEach((x) => { const r = ringkasLaporanWfa(x), k = r.tanggal; if (!lap[k] || r.status !== 'perlu_lapor') lap[k] = r; });
+  return { daftar: hari.filter((h) => h.izin.status !== 'ditolak' && h.absen && h.absen.masuk && h.tanggal <= hariIni).map((h) => ({ tanggal: h.tanggal, masuk: h.absen.masuk, keluar: h.absen.keluar || 0, laporan: lap[h.tanggal] || null }))
+    .sort((a, b) => b.tanggal.localeCompare(a.tanggal)) };
+});
+exports.wfaLaporanKirim = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, tanggal = String(d.tanggal || ''), ringkasan = String(d.ringkasan || '').trim().slice(0, 3000);
+  if (!YMD.test(tanggal)) throw new HttpsError('invalid-argument', 'Tanggal tidak valid.');
+  if (ringkasan.length < 20) throw new HttpsError('invalid-argument', 'Tulis ringkasan pekerjaanmu hari itu (min. 20 huruf).');
+  const fileUrl = String(d.fileUrl || ''); if (fileUrl && !fileUrl.startsWith('https://firebasestorage.googleapis.com/') || fileUrl && fileUrl.indexOf('wfa-laporan%2F' + uid + '%2F') < 0) throw new HttpsError('invalid-argument', 'Berkas tidak valid.');
+  const ref = db.doc('wfaLaporan/' + uid + '_' + tanggal), s = await ref.get(); if (s.exists && s.get('status') === 'disetujui') throw new HttpsError('failed-precondition', 'Laporan ini sudah disetujui HRD.');
+  await ref.set({ karyawanUid: uid, tanggalWfa: tanggal, ringkasan, ...(fileUrl ? { fileUrl } : {}), status: 'submitted', dikirimPada: Date.now(), createdAt: s.exists ? s.get('createdAt') || admin.firestore.FieldValue.serverTimestamp() : admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  await denyut('izin'); return { ok: true };
+});
+
+// ---- onboarding perusahaan (HRD) & onboarding divisi (atasan) (#40)
+const JENIS_ONB = { perusahaan: 'Onboarding perusahaan', divisi: 'Onboarding divisi' };
+async function petaOnboarding(uids) { const out = {}; for (let i = 0; i < uids.length; i += 300) { const refs = uids.slice(i, i + 300).map((u) => db.doc('onboarding/' + u)); if (!refs.length) continue; const s = await db.getAll(...refs); s.forEach((x) => { if (x.exists) out[x.id] = x.data(); }); } return out; }
+const ringkasOnb = (v) => { const r = (x) => (x && x.selesai ? { selesai: true, tanggal: x.tanggal || '', olehNama: x.olehNama || '' } : { selesai: false }); return { perusahaan: r((v || {}).perusahaan), divisi: r((v || {}).divisi) }; };
+exports.onboardingSet = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, jenis = JENIS_ONB[d.jenis] ? d.jenis : '', target = (Array.isArray(d.uids) ? d.uids : [d.uid]).map(String).filter((u) => /^[\w-]{3,80}$/.test(u)).slice(0, 300);
+  if (!jenis || !target.length) throw new HttpsError('invalid-argument', 'Data onboarding tidak lengkap.');
+  const p = await peranPengguna(req), hrd = !!p.izin.ubahKaryawan;
+  if (jenis === 'perusahaan' && !hrd) throw new HttpsError('permission-denied', 'Onboarding perusahaan hanya bisa dicentang HRD.');
+  if (!hrd) { const { anggota } = await timDari(uid), ok = new Set(anggota.map((a) => a.uid)); if (target.some((u) => !ok.has(u))) throw new HttpsError('permission-denied', 'Hanya atasan langsung atau HRD yang bisa mencentang onboarding divisi.'); }
+  const nama = await namaPengguna(uid), tgl = YMD.test(d.tanggal || '') ? d.tanggal : tanggalJkt(new Date()), b = db.batch();
+  target.forEach((u) => b.set(db.doc('onboarding/' + u), { [jenis]: d.selesai === false ? { selesai: false, olehUid: uid, olehNama: nama, pada: Date.now() } : { selesai: true, tanggal: tgl, olehUid: uid, olehNama: nama, pada: Date.now() } }, { merge: true }));
+  await b.commit(); await denyut('karyawan'); return { ok: true, n: target.length };
+});
+exports.onboardingDaftar = onCall(async (req) => {
+  await pastikanIzin(req, 'lihatKaryawan'); const [snapK, snapH] = await karyawanAktifCache(), hrMap = {}; snapH.forEach((x) => { hrMap[x.id] = x.data(); });
+  const L = []; snapK.forEach((x) => { const v = x.data(), h = hrMap[x.id] || {}; if (v.active === false || v.isDummy) return; L.push({ uid: x.id, nama: v.namaLengkap || '', outlet: v.outlet || '', divisi: h.divisi || v.divisi || '', subDivisi: h.subDivisi || v.subDivisi || '', posisi: v.posisi || '' }); });
+  const [peta, hr2] = await Promise.all([petaOnboarding(L.map((x) => x.uid)), db.collection('karyawanHR').select('tanggalMasuk').get()]); const masuk = {}; hr2.forEach((x) => { masuk[x.id] = x.get('tanggalMasuk') || ''; });
+  L.forEach((x) => { Object.assign(x, ringkasOnb(peta[x.uid])); x.tanggalMasuk = masuk[x.uid] || ''; });
+  return { daftar: L.sort((a, b) => b.tanggalMasuk.localeCompare(a.tanggalMasuk) || a.nama.localeCompare(b.nama)) };
+});
+exports.onboardingTim = onCall(async (req) => {
+  const uid = butuhLogin(req), { lingkup, anggota } = await timDari(uid); if (lingkup.kosong) return { atasan: false, daftar: [] };
+  const peta = await petaOnboarding(anggota.map((a) => a.uid));
+  return { atasan: true, daftar: anggota.map((a) => Object.assign({ uid: a.uid, nama: a.nama, outlet: a.outlet, divisi: a.divisi, subDivisi: a.subDivisi, posisi: a.posisi }, ringkasOnb(peta[a.uid]))).sort((a, b) => a.nama.localeCompare(b.nama)) };
+});
+exports.onboardingSaya = onCall(async (req) => { const uid = butuhLogin(req), s = await db.doc('onboarding/' + uid).get(); return ringkasOnb(s.exists ? s.data() : {}); });
+
 exports.performaTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {};
   const hariIni = tanggalJkt(new Date()), bulan = /^\d{4}-\d{2}$/.test(d.bulan || '') ? d.bulan : hariIni.slice(0, 7);
@@ -2926,7 +3133,8 @@ exports.kirimPengumumanTim = onCall(async (req) => {
   const teks = String(d.teks || '').trim().slice(0, 2000), judul = String(d.judul || '').trim().slice(0, 120);
   if (!teks) throw new HttpsError('invalid-argument', 'Isi pengumuman masih kosong.');
   const system = !!d.system; if (system && p.peran !== 'master' && p.peran !== 'gm') throw new HttpsError('permission-denied', 'Hanya GM / Master yang bisa mengirim sebagai System.');
-  const ref = await db.collection('pengumumanTim').add({ judul: judul || 'Pengumuman', teks, system, oleh: system ? 'System' : p.namaTampil, olehUid: p.uid, at: admin.firestore.Timestamp.now() });
+  const sasaran = rapikanSasaran(d.sasaran);   // HRD #38: kosong = semua karyawan; atau Office / Pabrik / Outlet
+  const ref = await db.collection('pengumumanTim').add({ judul: judul || 'Pengumuman', teks, system, sasaran, oleh: system ? 'System' : p.namaTampil, olehUid: p.uid, at: admin.firestore.Timestamp.now() });
   return { ok: true, id: ref.id };
 });
 exports.hapusPengumumanTim = onCall(async (req) => {
@@ -2937,9 +3145,10 @@ exports.hapusPengumumanTim = onCall(async (req) => {
 });
 // daftar pengumuman untuk semua karyawan (/tim)
 exports.pengumumanTim = onCall(async (req) => {
-  butuhLogin(req);
-  const s = await db.collection('pengumumanTim').orderBy('at', 'desc').limit(20).get();
-  return s.docs.map((x) => { const v = x.data(); return { id: x.id, judul: v.judul || '', teks: v.teks || '', system: !!v.system, oleh: v.oleh || '', at: v.at ? v.at.toMillis() : 0 }; });
+  const uid = butuhLogin(req), semua = !!(req.data || {}).semua; if (semua) await pastikanIzin(req, 'aksesHrd');
+  const [s, g] = await Promise.all([db.collection('pengumumanTim').orderBy('at', 'desc').limit(40).get(), semua ? '' : grupKerjaUid(uid)]);
+  return s.docs.map((x) => { const v = x.data(); return { id: x.id, judul: v.judul || '', teks: v.teks || '', system: !!v.system, sasaran: v.sasaran || [], oleh: v.oleh || '', at: v.at ? v.at.toMillis() : 0 }; })
+    .filter((x) => semua || !g || !x.sasaran.length || x.sasaran.includes(g)).slice(0, 20);
 });
 exports.chatHapus = onCall(async (req) => {
   const p = await pengirimChat(req), id = String((req.data && req.data.id) || '');
