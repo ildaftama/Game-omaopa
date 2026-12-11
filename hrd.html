@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=9">
-<link rel="stylesheet" href="hrd-layout.css?v=82">
+<link rel="stylesheet" href="hrd-layout.css?v=83">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
@@ -331,7 +331,8 @@
     if(t==='kelengkapan' && sub==='wajah') setTimeout(function(){ if(state.tab==='kelengkapan') openVerifikasiWajah(); },700);
     return true; }
   function goTab(id, opts){ state.tab=id; if(opts&&opts.kStatus) state.kStatus=opts.kStatus; if(opts&&opts.izinMode) state.izinMode=opts.izinMode; history.replaceState(null,'','#'+id); renderHRDApp(); window.scrollTo({top:0,behavior:'smooth'}); }
-  function setCount(id,n,more){ var v=n?(n+(more?'+':'')):''; state.counts[id]=v; var el=document.getElementById('cnt-'+id); if(el) el.textContent=v; menuHitung(); }
+  function denyutkan(el){ if(!el) return; el.classList.remove('baru'); void el.offsetWidth; el.classList.add('baru'); }
+  function setCount(id,n,more){ var v=n?(n+(more?'+':'')):'', lama=angkaCount(state.counts[id]); state.counts[id]=v; var el=document.getElementById('cnt-'+id); if(el){ el.textContent=v; if(angkaCount(v)>lama) denyutkan(el); } menuHitung(); }
   // ---- menu HRD berkelompok (12 Des 2026): laptop = menu samping lengket + kelompok bisa dilipat; HP = tombol Menu → panel dari bawah ----
   var MENU_GRUP=[['utama','',['ringkasan']],['karyawan','Karyawan',['karyawan','kelengkapan','kontrak','onboarding','aset']],
     ['hadir','Kehadiran',['absensi','izin','izinkar','wfa','kalender','cekcuti']],['kinerja','Kinerja & disiplin',['grading','pa','karir','dendakpi','surat']],
@@ -345,32 +346,44 @@
       +'<span class="tab-lbl">'+esc(x.label)+(id==='cekcuti'?' <em class="mn-sem">sementara</em>':'')+'</span><span class="count" id="cnt-'+id+'">'+(state.counts[id]||'')+'</span></button>'; };
     return grup.filter(function(g){ return g[2].length; }).map(function(g){ var tt=g[1] && g[2].indexOf(t.id)<0 && tutup.indexOf(g[0])>=0;
       return '<div class="mn-g'+(tt?' tutup':'')+'" data-g="'+g[0]+'">'+(g[1]?'<button class="mn-gl" type="button" data-mg="'+g[0]+'" aria-expanded="'+!tt+'"><span class="mn-gn">'+esc(g[1])+'</span><span class="mn-gc" id="mgc-'+g[0]+'"></span>'+ico('chev','ico mn-chev')+'</button>':'')
-        +'<div class="mn-its">'+g[2].map(btn).join('')+'</div></div>'; }).join(''); }
+        +'<div class="mn-its"><div class="mn-in">'+g[2].map(btn).join('')+'</div></div></div>'; }).join(''); }
   function angkaCount(v){ return parseInt(String(v||'').replace(/\D/g,''),10)||0; }
   function menuHitung(){ var tot=0;
-    document.querySelectorAll('.hrd-menu .mn-g').forEach(function(g){ var n=0; g.querySelectorAll('.mn-it .count').forEach(function(c){ n+=angkaCount(c.textContent); }); tot+=n; var gc=g.querySelector('.mn-gc'); if(gc) gc.textContent=n||''; });
+    document.querySelectorAll('.hrd-menu .mn-g').forEach(function(g){ var n=0; g.querySelectorAll('.mn-it .count').forEach(function(c){ n+=angkaCount(c.textContent); }); tot+=n; var gc=g.querySelector('.mn-gc'); if(gc){ var l=angkaCount(gc.textContent); gc.textContent=n||''; if(n>l && g.classList.contains('tutup')) denyutkan(gc); } });
     var hp=document.getElementById('mnHpC'); if(hp) hp.textContent=tot||''; }
   function menuBuka(buka){ main.classList.toggle('menu-buka', !!buka); document.body.classList.toggle('mn-kunci', !!buka);
     var nav=main.querySelector('.hrd-menu'); if(buka && nav){ nav.scrollTop=0; var a=nav.querySelector('.mn-it.active'); if(a && a.offsetTop+a.offsetHeight>nav.clientHeight-20) nav.scrollTop=a.offsetTop-nav.clientHeight/2; } }
-  function pasangMenu(){ menuBuka(false); menuHitung();
+  var menuTabLalu=null;
+  // indikator navy yang meluncur ke menu aktif (efek Tingkat 1, hanya laptop; ikut 'kurangi gerakan' lewat CSS)
+  function posInd(nav, lama){ var ind=nav&&nav.querySelector('.mn-ind'), a=nav&&nav.querySelector('.mn-it.active'); if(!ind) return; if(!a || window.innerWidth<1100){ nav.classList.remove('ada-ind'); return; }
+    var tutup=a.closest('.mn-g').classList.contains('tutup');
+    if(lama && lama.top!=null){ ind.style.transition='none'; ind.style.transform='translateY('+lama.top+'px)'; ind.style.height=lama.h+'px'; void ind.offsetWidth; ind.style.transition=''; }
+    else if(lama!==undefined){ ind.style.transition='none'; ind.style.transform='translateY('+a.offsetTop+'px)'; ind.style.height=a.offsetHeight+'px'; void ind.offsetWidth; ind.style.transition=''; }
+    ind.style.transform='translateY('+a.offsetTop+'px)'; ind.style.height=a.offsetHeight+'px'; ind.style.opacity=tutup?'0':''; nav.classList.add('ada-ind'); }
+  function ikutiInd(ms){ var nav=main.querySelector('.hrd-menu'), t0=Date.now(); (function f(){ posInd(nav); if(Date.now()-t0<ms) requestAnimationFrame(f); })(); }
+  window.addEventListener('resize', function(){ var nav=main&&main.querySelector('.hrd-menu'); if(nav) posInd(nav, null); });
+  function pasangMenu(lama, ganti){ menuBuka(false); menuHitung();
     var a=main.querySelector('.hrd-menu .mn-it.active'), nav=main.querySelector('.hrd-menu');
-    if(a && nav && window.innerWidth>=1100 && nav.scrollHeight>nav.clientHeight+4){ var r=a.offsetTop-nav.clientHeight/2; if(r>0) nav.scrollTop=r; }
+    if(a && nav && window.innerWidth>=1100 && nav.scrollHeight>nav.clientHeight+4){ if(lama){ nav.scrollTop=lama.scroll; if(a.offsetTop<nav.scrollTop || a.offsetTop+a.offsetHeight>nav.scrollTop+nav.clientHeight) nav.scrollTop=a.offsetTop-nav.clientHeight/2; } else { var r=a.offsetTop-nav.clientHeight/2; if(r>0) nav.scrollTop=r; } }
+    if(a && ganti) a.classList.add('baru'); posInd(nav, lama||null);
     var hp=document.getElementById('mnHp'); if(hp) hp.onclick=function(){ menuBuka(true); };
     ['mnBd','mnX'].forEach(function(id){ var e=document.getElementById(id); if(e) e.onclick=function(){ menuBuka(false); }; });
     main.querySelectorAll('[data-mg]').forEach(function(b){ b.onclick=function(){ var g=b.getAttribute('data-mg'), el=b.parentElement, tt=!el.classList.contains('tutup');
       el.classList.toggle('tutup', tt); b.setAttribute('aria-expanded', String(!tt)); var l=menuTutup().filter(function(x){ return x!==g; }); if(tt) l.push(g);
-      try{ localStorage.setItem('hrdMenuTutup', JSON.stringify(l)); }catch(e){} }; }); }
+      try{ localStorage.setItem('hrdMenuTutup', JSON.stringify(l)); }catch(e){} ikutiInd(400); }; }); }
   document.addEventListener('keydown', function(e){ if(e.key==='Escape' && main && main.classList.contains('menu-buka')) menuBuka(false); });
   function renderHRDApp(){
     main.classList.remove('gate-mode'); main.classList.add('hrd-app');
+    var navL=main.querySelector('.hrd-menu'), aL=navL&&navL.querySelector('.mn-it.active'), lama=navL?{ scroll:navL.scrollTop, top:aL?aL.offsetTop:null, h:aL?aL.offsetHeight:0 }:null;
     var TAMPIL=TABS.filter(tabTerlihat), t=TAMPIL.filter(function(x){return x.id===state.tab;})[0]||TAMPIL[0];
     var TAB_ICO={ ringkasan:'home', karyawan:'users', kelengkapan:'clipboard', grading:'naik', pa:'star', karir:'grad', surat:'alert', kontrak:'doc', onboarding:'flag', aset:'box', wfa:'laptop', kalender:'cal', dendakpi:'target', pengajuansurat:'mail', aspirasi:'pesan', absensi:'clock', izin:'calcheck', cekcuti:'search', izinkar:'notes', payroll:'wallet', data:'db', pengaturan:'gear' };
     main.innerHTML='<button class="mn-hp" id="mnHp" type="button" aria-haspopup="true" aria-controls="hrdMenu">'+ico(TAB_ICO[t.id]||'file','ico mn-hp-i')+'<span class="mn-hp-l"><small>Menu HRD</small><b>'+esc(t.label)+'</b></span><span class="count" id="mnHpC"></span><span class="mn-hp-m">'+ico('menu','ico')+'Menu</span></button>'
       +'<div class="mn-bd" id="mnBd"></div>'
       +'<div class="page-head"><div><span class="eyebrow">Oma Opa Cakery · HRD</span><h1>'+esc(t.title)+'</h1><p>'+esc(t.desc)+'</p></div><div class="page-actions" id="pageActions"></div></div>'
-      +'<nav class="hris-tabs hrd-menu" role="tablist" id="hrdMenu" aria-label="Menu HRD"><div class="mn-top"><b>Menu HRD</b><button class="mn-x" type="button" id="mnX" aria-label="Tutup menu">'+ico('tutup','ico')+'</button></div>'+menuHtml(TAMPIL, t, TAB_ICO)+'</nav>'
+      +'<nav class="hris-tabs hrd-menu" role="tablist" id="hrdMenu" aria-label="Menu HRD"><div class="mn-top"><b>Menu HRD</b><button class="mn-x" type="button" id="mnX" aria-label="Tutup menu">'+ico('tutup','ico')+'</button></div><span class="mn-ind" aria-hidden="true"></span>'+menuHtml(TAMPIL, t, TAB_ICO)+'</nav>'
       +'<div id="tabBody"></div>';
-    pasangMenu();
+    var ganti=menuTabLalu!==null && menuTabLalu!==t.id; main.classList.toggle('tab-ganti', ganti); menuTabLalu=t.id;
+    pasangMenu(lama, ganti);
     main.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick=function(){ goTab(b.getAttribute('data-tab')); }; });
     var body=document.getElementById('tabBody'), act=document.getElementById('pageActions');
     if(t.id==='ringkasan') renderRingkasan(body,act);

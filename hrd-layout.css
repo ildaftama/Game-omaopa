@@ -1274,8 +1274,9 @@ body.mn-kunci .hc{display:none}
   .hrd-menu .mn-x .ico{width:18px;height:18px}
   .hrd-menu .mn-gl{pointer-events:none;padding:12px 2px 7px}
   .hrd-menu .mn-chev,.hrd-menu .mn-g .mn-gc{display:none!important}
-  .hrd-menu .mn-g.tutup .mn-its,.hrd-menu .mn-its{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .hrd-menu .mn-g[data-g="utama"] .mn-its{grid-template-columns:1fr}
+  .hrd-menu .mn-g.tutup .mn-its,.hrd-menu .mn-its{display:block}
+  .hrd-menu .mn-in{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .hrd-menu .mn-g[data-g="utama"] .mn-in{grid-template-columns:1fr}
   .hrd-menu .hris-tab.mn-it{display:flex;justify-content:flex-start;gap:9px;min-height:48px;padding:10px 11px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-size:13.5px;font-weight:600;text-align:left;white-space:normal;line-height:1.25}
   .hrd-menu .hris-tab.mn-it .tab-lbl{flex:1;min-width:0}
   .hrd-menu .hris-tab.mn-it .tab-ico{width:18px;height:18px;color:var(--navy);flex:none}
@@ -1283,3 +1284,36 @@ body.mn-kunci .hc{display:none}
   .hrd-menu .hris-tab.mn-it.active .tab-ico{color:#fff}
   .hrd-menu .mn-sem{display:block;width:max-content;margin:3px 0 0}
 }
+
+
+/* ================================================================ EFEK MENU TINGKAT 1 (12 Des 2026) — hanya laptop */
+.hrd-menu .mn-ind{display:none}
+@media (min-width:1100px){
+  .hrd-menu .mn-ind{display:block;position:absolute;left:8px;right:8px;top:0;height:36px;border-radius:9px;background:var(--navy);box-shadow:0 6px 16px -6px rgba(23,43,66,.45);pointer-events:none;z-index:0;opacity:0}
+  .hrd-menu.ada-ind .mn-ind{opacity:1}
+  .hrd-app .hrd-menu.ada-ind .hris-tab.active{background:transparent;box-shadow:none}
+  .hrd-menu .hris-tab,.hrd-menu .mn-gl,.hrd-menu .mn-top{position:relative;z-index:1}
+  .hrd-menu .mn-its,.hrd-menu .mn-g.tutup .mn-its{display:grid;grid-template-rows:1fr}
+  .hrd-menu .mn-g.tutup .mn-its{grid-template-rows:0fr}
+  .hrd-menu .mn-in{min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:1px}
+  .hrd-menu .mn-g.tutup .mn-in{visibility:hidden}
+  .hrd-menu .count,.hrd-menu .mn-gc{position:relative}
+}
+@media (min-width:1100px) and (prefers-reduced-motion:no-preference){
+  .hrd-menu .mn-ind{transition:transform .42s cubic-bezier(.34,1.42,.5,1),height .3s var(--fx-ease),opacity .2s}
+  .hrd-menu .mn-its{transition:grid-template-rows .32s var(--fx-ease)}
+  .hrd-menu .mn-g.tutup .mn-in{transition:visibility 0s .32s}
+  .hrd-menu .mn-chev{transition:transform .3s var(--fx-ease)}
+  .hrd-app .hrd-menu .hris-tab{transition:background .18s,color .22s}
+  .hrd-app .hrd-menu .hris-tab .tab-ico{transition:transform .35s cubic-bezier(.34,1.42,.5,1),color .2s}
+  .hrd-app .hrd-menu .hris-tab:not(.active):hover .tab-ico{transform:scale(1.14) rotate(-4deg)}
+  .hrd-app .hrd-menu .hris-tab.baru .tab-ico{animation:mnPop .5s cubic-bezier(.34,1.42,.5,1)}
+  .hrd-menu .count.baru,.hrd-menu .mn-gc.baru{animation:mnDenyut .7s cubic-bezier(.34,1.42,.5,1)}
+  .hrd-menu .count.baru::after,.hrd-menu .mn-gc.baru::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 0 rgba(194,65,45,.55);animation:mnCincin .9s ease-out}
+  .hrd-app.tab-ganti>.page-head{animation:mnNaik .4s var(--fx-ease) both}
+  .hrd-app.tab-ganti>#tabBody{animation:mnNaik .45s var(--fx-ease) both .06s}
+}
+@keyframes mnPop{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes mnDenyut{0%{transform:scale(1)}35%{transform:scale(1.38)}100%{transform:scale(1)}}
+@keyframes mnCincin{to{box-shadow:0 0 0 10px rgba(194,65,45,0)}}
+@keyframes mnNaik{from{opacity:0;transform:translateY(10px)}}
