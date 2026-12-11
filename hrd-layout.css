@@ -1434,3 +1434,24 @@ button.rk-kpi:hover{border-color:#c9d5e4;box-shadow:var(--shadow-2);transform:tr
   .rk-bv{min-width:0}
   .rk-legend{width:100%}
 }
+
+/* Karyawan: ringkasan per kelompok sebelum daftar (12 Des 2026) */
+.k-ring{padding:18px 20px 16px}
+.k-ring-h{margin:0 0 14px;color:var(--sub);font-size:13px}
+.k-ring-h b{font-family:var(--font-head);font-size:18px;color:var(--ink);margin-right:2px}
+.k-grup{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.k-gc{border:1px solid var(--line);border-radius:12px;background:var(--paper);overflow:hidden;transition:border-color var(--fx-fast),box-shadow var(--fx-med)}
+.k-gc:hover{border-color:#c9d5e4;box-shadow:var(--shadow-1)}
+.k-gc-h{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;border:0;background:none;font:inherit;text-align:left;cursor:pointer;color:inherit}
+.k-gc-h:hover{background:var(--hover)}
+.k-gc-n{display:flex;align-items:center;justify-content:center;min-width:44px;height:40px;padding:0 8px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-family:var(--font-head);font-weight:700;font-size:17px}
+.k-gc-t{display:flex;flex-direction:column;min-width:0;flex:1}
+.k-gc-t b{font-size:14px;color:var(--ink)}
+.k-gc-t small{font-size:11.5px;color:var(--sub)}
+.k-gc-c{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 13px}
+.k-gc-c button{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;color:var(--ink-2);cursor:pointer;transition:background var(--fx-fast),border-color var(--fx-fast)}
+.k-gc-c button span{color:var(--sub-2);margin-left:2px}
+.k-gc-c button:hover{background:var(--accent-soft);border-color:#c9d5e4;color:var(--accent)}
+.k-gc-c button.lagi{background:none;border-style:dashed;color:var(--sub)}
+.k-ring-f{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;font-size:12px}
+@media (max-width:640px){ .k-ring{padding:14px 12px} .k-grup{grid-template-columns:1fr} }

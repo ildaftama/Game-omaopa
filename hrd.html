@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=9">
-<link rel="stylesheet" href="hrd-layout.css?v=88">
+<link rel="stylesheet" href="hrd-layout.css?v=89">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
@@ -1595,7 +1595,7 @@
       bannerTindakan(body,[{ n:n, judul:n+' pendaftar baru menunggu persetujuan', ket:'Karyawan yang mendaftar sendiri lewat /tim belum bisa absen sebelum disetujui HRD.', tombol:'Tinjau pendaftar', aksi:function(){ goTab('karyawan',{ kStatus:'pending' }); } },
         { n:nKontrakHabis(), judul:nKontrakHabis()+' karyawan kontraknya sudah habis tapi masih aktif', ket:'Kalau memang tidak diperpanjang, nonaktifkan supaya tidak bisa absen dan tidak ikut payroll. Kalau diperpanjang, perbarui tanggal kontrak di sheet.', tombol:'Tinjau kontrak', aksi:function(){ goTab('karyawan',{ kStatus:'kontrak' }); } }]); }
     setTimeout(pasangBanner,0);
-    state.kSel=null;
+    state.kSel=null; state.kSemua=false;
     act.innerHTML=(boleh('hapusKaryawan')||boleh('ubahKaryawan')?'<button class="btn" id="selBtn">'+ico('check')+'Pilih</button>':'')+'<button class="btn" id="impBtn">'+ico('file')+'Impor</button><button class="btn" id="expBtn">'+ico('down')+'Ekspor</button><button class="btn primary" id="addBtn">'+ico('plus')+'Tambah karyawan</button>';
     var selBtn=document.getElementById('selBtn'); if(selBtn) selBtn.onclick=function(){ state.kSel=state.kSel?null:{}; selBtn.classList.toggle('active',!!state.kSel); drawKaryawan(); };
     document.getElementById('addBtn').onclick=openKaryawanCreate;
@@ -1609,7 +1609,7 @@
       +'<div class="f" id="kG2w" hidden><span id="kG2l">Bagian</span><select id="kG2"></select></div>'
       +'<div class="f" id="kG3w" hidden><span id="kG3l">Tim</span><select id="kG3"></select></div>'
       +'</div><div style="margin-top:14px"><div class="seg" id="kSeg"></div></div></div>'
-      +'<div class="card flush"><div class="k-headrow"><span class="grow">Karyawan</span><span class="kcol">Kelompok</span><span class="kcol">Lokasi · posisi</span><span class="kcol kcol-s">Akun</span><span class="kmeta">Status</span></div><div class="list" id="kList">'+skRows(6)+'</div><div class="card-foot" id="kFoot"></div></div>';
+      +'<div class="card flush"><div class="k-headrow" id="kHead"><span class="grow">Karyawan</span><span class="kcol">Kelompok</span><span class="kcol">Lokasi · posisi</span><span class="kcol kcol-s">Akun</span><span class="kmeta">Status</span></div><div class="list" id="kList">'+skRows(6)+'</div><div class="card-foot" id="kFoot"></div></div>';
     var all=await loadAll();
     if(!document.getElementById('kList')) return;
     await muatKontrakHabis();
@@ -1640,6 +1640,8 @@
     g1.addEventListener('change',function(){ g2.value=''; g3.value=''; isiTurunan(1); });
     g2.addEventListener('change',function(){ g3.value=''; isiTurunan(2); });
     ['kq','kOut','kG1','kG2','kG3'].forEach(function(id){ document.getElementById(id).addEventListener(id==='kq'?'input':'change',function(){ state.kLimit=60; drawKaryawan(); }); });
+    state.kPilihGrup=function(i1,i2){ g1.value=String(i1); g2.value=''; g3.value=''; isiTurunan(1); if(i2!=null){ g2.value=String(i2); isiTurunan(2); } state.kLimit=60; drawKaryawan();
+      var c=document.getElementById('kList'); if(c) c.closest('.card').scrollIntoView({behavior:'smooth',block:'start'}); };
     if(state.kPreset){ if(state.kPreset.outlet) document.getElementById('kOut').value=state.kPreset.outlet; state.kPreset=null; }
     drawKaryawan();
   }
@@ -1674,14 +1676,32 @@
     var cnt={semua:base.length}; base.forEach(function(k){ var s=statusOf(k); cnt[s]=(cnt[s]||0)+1; if(kontrakHabisOf(k)) cnt.kontrak=(cnt.kontrak||0)+1; });
     var seg=document.getElementById('kSeg');
     seg.innerHTML=STATUS_TABS.filter(function(s){ return cnt[s[0]] || s[0]===state.kStatus || s[0]==='aktif' || s[0]==='semua'; }).map(function(s){ return '<button class="'+(state.kStatus===s[0]?'active':'')+'" data-s="'+s[0]+'">'+s[1]+' <span class="n">'+(cnt[s[0]]||0)+'</span></button>'; }).join('');
-    seg.querySelectorAll('[data-s]').forEach(function(b){ b.onclick=function(){ state.kStatus=b.getAttribute('data-s'); state.kLimit=60; drawKaryawan(); }; });
+    seg.querySelectorAll('[data-s]').forEach(function(b){ b.onclick=function(){ state.kStatus=b.getAttribute('data-s'); state.kLimit=60; state.kSemua=false; drawKaryawan(); }; });
     var list=base.filter(function(k){ return state.kStatus==='semua' || (state.kStatus==='kontrak'?!!kontrakHabisOf(k):statusOf(k)===state.kStatus); });
     var PANGKAT={ gm:0, manajer:1, spv:2, kepalaOutlet:3 };
     list.sort(function(a,b){ if(state.kStatus==='pending') return (b.ts||0)-(a.ts||0);
       if(state.kStatus==='kontrak') return kontrakHabisOf(a).kontrakSelesai.localeCompare(kontrakHabisOf(b).kontrakSelesai);
       if(pilih){ var pa=PANGKAT[a.strukturalLevel], pb=PANGKAT[b.strukturalLevel]; pa=pa==null?9:pa; pb=pb==null?9:pb; if(pa!==pb) return pa-pb; }
       return (a.namaLengkap||'').localeCompare(b.namaLengkap||''); });
-    var foot=document.getElementById('kFoot');
+    var foot=document.getElementById('kFoot'), head=document.getElementById('kHead');
+    // daftar besar tidak langsung ditumpahkan (owner 12 Des): tanpa cari/filter → ringkasan per kelompok dulu, klik baru daftar orangnya
+    if(head) head.hidden=false;
+    if(!q && !fo && !pilih && !state.kSemua && /^(aktif|nonaktif|semua)$/.test(state.kStatus) && list.length>12 && state.kTree){
+      if(head) head.hidden=true; foot.hidden=true;
+      var diSini={}, masuk=0; list.forEach(function(k){ diSini[k.id]=1; });
+      var grup=akt(state.kTree).map(function(n,i){ var it=n.items.filter(function(k){ return diSini[k.id]; }); masuk+=it.length;
+        return { i:i, n:n, jml:it.length, tanpaAkun:state.kStatus==='aktif'?it.filter(function(k){ return !punyaAkun(k); }).length:0,
+          anak:akt(n).map(function(c,j){ return { j:j, judul:c.judul, jml:c.items.filter(function(k){ return diSini[k.id]; }).length }; }).filter(function(c){ return c.jml; }) }; }).filter(function(g){ return g.jml; });
+      var lbl={ aktif:'karyawan aktif', nonaktif:'karyawan nonaktif', semua:'karyawan' }[state.kStatus];
+      box.innerHTML='<div class="k-ring"><p class="k-ring-h"><b>'+list.length+'</b> '+lbl+' di '+grup.length+' kelompok. Pilih kelompok, atau cari nama di atas, untuk melihat daftarnya.</p><div class="k-grup">'
+        +grup.map(function(g){ var tampil=g.anak.slice(0,6), sisa=g.anak.length-tampil.length;
+          return '<div class="k-gc"><button type="button" class="k-gc-h" data-g1="'+g.i+'"><span class="k-gc-n">'+g.jml+'</span><span class="k-gc-t"><b>'+esc(g.n.judul)+'</b><small>'+(g.anak.length?g.anak.length+' bagian':'lihat daftar')+(g.tanpaAkun?' · '+g.tanpaAkun+' belum punya akun':'')+'</small></span><span class="chev">›</span></button>'
+            +(tampil.length?'<div class="k-gc-c">'+tampil.map(function(c){ return '<button type="button" data-g1="'+g.i+'" data-g2="'+c.j+'">'+esc(c.judul)+' <span>'+c.jml+'</span></button>'; }).join('')+(sisa>0?'<button type="button" data-g1="'+g.i+'" class="lagi">+'+sisa+' lainnya</button>':'')+'</div>':'')+'</div>'; }).join('')
+        +'</div><div class="k-ring-f"><button type="button" class="btn quiet sm" id="kSemuaBtn">Tampilkan semua '+list.length+' '+lbl+' '+ico('chev')+'</button>'+(list.length-masuk>0?'<span class="muted">'+(list.length-masuk)+' orang belum masuk kelompok mana pun</span>':'')+'</div></div>';
+      box.querySelectorAll('[data-g1]').forEach(function(b){ b.onclick=function(){ state.kPilihGrup(+b.getAttribute('data-g1'), b.hasAttribute('data-g2')?+b.getAttribute('data-g2'):null); }; });
+      document.getElementById('kSemuaBtn').onclick=function(){ state.kSemua=true; state.kLimit=60; drawKaryawan(); };
+      return;
+    }
     if(!list.length){
       box.innerHTML = state.kStatus==='pending' ? empty('check','Tidak ada pendaftar baru','Pendaftar yang mendaftar sendiri lewat halaman Tim akan muncul di sini.')
         : state.kStatus==='kontrak' ? empty('check','Tidak ada kontrak yang habis','Semua karyawan aktif kontraknya masih berjalan atau berstatus Tetap.')
