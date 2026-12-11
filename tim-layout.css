@@ -656,3 +656,47 @@ body.tim-lebar #mainArea>.hris-tabs{top:16px}
 .ts-r span{font-size:12px;color:var(--sub)}
 .ts-r:hover{border-color:var(--accent)}
 .ts-r.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+
+/* ---- Exit interview wajib & evaluasi kontrak (11 Des 2026) ---- */
+body.exit-kunci{overflow:hidden}
+.exit-pop{position:fixed;inset:0;z-index:6000;display:grid;place-items:center;padding:16px;background:rgba(16,32,44,.62);animation:telatFade .2s ease}
+.exit-kartu{width:min(620px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:20px;background:#fff;box-shadow:0 26px 60px rgba(0,0,0,.3);overscroll-behavior:contain}
+.exit-hero{padding:28px 24px 18px;text-align:center;background:linear-gradient(180deg,var(--accent-soft),#fff)}
+.exit-hero h2{margin:8px 0 6px;font-family:var(--font-head);font-size:22px;color:var(--ink)}
+.exit-hero p{margin:0 auto;max-width:440px;color:var(--ink-2);font-size:14.5px;line-height:1.55}
+.exit-hero .btn{margin-top:18px}
+.exit-hero .hint{margin-top:10px}
+.exit-ikon{width:58px;height:58px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:28px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.exit-hero.selesai .exit-ikon{background:var(--ok,#1f8a5b);color:#fff;font-weight:700}
+.exit-body{padding:4px 24px 24px}
+.exit-body>p{margin:10px 0;color:var(--ink-2);font-size:14px;line-height:1.55}
+.exit-body .btn.block{margin-top:14px}
+.ex-bag{margin:22px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);font-family:var(--font-head)}
+.ex-f{padding:12px 0;border-bottom:1px solid var(--line-2,#eef1f4);scroll-margin:60px}
+.ex-f>b{display:block;font-size:14.5px;color:var(--ink);font-weight:600;line-height:1.4}
+.ex-f>b i{color:var(--bad,#c2412d);font-style:normal}
+.ex-f>small{display:block;color:var(--sub);font-size:12.5px;margin-top:2px}
+.ex-f input[type=date],.ex-f textarea{margin-top:8px;width:100%}
+.ex-f.err{background:var(--bad-soft,#fdebe7);margin:0 -12px;padding:12px;border-radius:12px;border-bottom-color:transparent}
+.ex-ops{display:grid;gap:6px;margin-top:8px}
+.ex-op{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px;color:var(--ink);cursor:pointer;margin:0}
+.ex-op:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.ex-op input[type=radio],.ex-op input[type=checkbox]{width:18px;height:18px;flex:none;margin:0;accent-color:var(--accent)}
+.ex-op.lain .ex-lain{flex:1;min-width:0;padding:6px 8px;margin:0;font-size:14px}
+.ex-f>.ex-op{margin-top:8px}
+.ex-aset-r{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:8px}
+.ex-aset-r input{margin:0;min-width:0}
+#exAsetBox>.btn{margin-top:8px}
+.ek-f{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line-2,#eef1f4)}
+.ek-f b{font-size:14px;font-weight:600;color:var(--ink)}
+.ek-skala{display:flex;gap:5px;flex:none}
+.ek-skala button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:600;color:var(--ink-2);cursor:pointer}
+.ek-skala button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.ek-rek{display:grid;gap:6px;margin-top:6px}
+@media (max-width:560px){
+  .exit-pop{padding:0;place-items:stretch}
+  .exit-kartu{max-height:100dvh;border-radius:0}
+  .exit-body{padding:4px 16px 28px}
+  .ex-aset-r{grid-template-columns:1fr auto}.ex-aset-r [data-ak]{grid-column:1/2;grid-row:2}
+  .ek-f{flex-direction:column;align-items:flex-start;gap:6px}
+}

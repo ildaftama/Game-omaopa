@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
-<link rel="stylesheet" href="tim-layout.css?v=46">
+<link rel="stylesheet" href="tim-layout.css?v=47">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 <style>
   .bell{position:relative}
@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=89"></script>
+<script type="module" src="core-hrd.js?v=90"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="idp-vis.js?v=7"></script>
 <script src="slip-gaji.js?v=4"></script>
@@ -304,7 +304,7 @@
     var st=!p?'none':p.active===false?'off':p.approvalStatus==='pending'?'pending':p.approvalStatus==='ditolak'?'rejected':'ok';
     var key=u.uid+'|'+st; if(key===bootKey) return; bootKey=key; uidSaya=u.uid; profile=p; cache={ bulan:{}, cuti:null, lembur:null };
     if(st==='none') return renderState('info','user','Bukan akun tim','Akun yang sedang masuk bukan akun tim Oma Opa. Keluar lalu masuk atau daftar dengan nomor HP-mu.');
-    if(st==='off') return renderState('bad','x','Akun dinonaktifkan','Akun atas nama '+(p.namaLengkap||'')+' sedang nonaktif. Hubungi HRD bila ini keliru.');
+    if(st==='off'){ renderState('bad','x','Akun dinonaktifkan','Akun atas nama '+(p.namaLengkap||'')+' sedang nonaktif. Hubungi HRD bila ini keliru.'); cekExit('off'); return; }
     if(st==='pending') return renderState('warn','clock','Menunggu persetujuan HRD','Halo '+(p.namaLengkap||'')+', pendaftaranmu di '+(p.outlet||'-')+' sedang diperiksa HRD. Cek lagi nanti — biasanya tidak lama.');
     if(st==='rejected') return renderState('bad','x','Pendaftaran ditolak','Pendaftaran atas nama '+(p.namaLengkap||'')+' ditolak HRD. Hubungi HRD untuk informasi lebih lanjut.');
     try{ hrProfile=await batas(O.getKaryawanHRProfile(),10000,{}); }catch(e){ hrProfile={}; } hrProfile=hrProfile||{};
@@ -316,6 +316,7 @@
       document.querySelectorAll('#pfAvatar,#heroAvatar,#sideAvatar').forEach(function(a){ a.innerHTML='<img src="'+u+'" alt="">'; }); }).catch(function(){}); }
     showTop(true); renderShell(); bootSelesai=true; refreshInbox(); hitungTimku(); muatInfo(); var ib=document.getElementById('infoBtn'); if(ib) ib.onclick=function(e){ e.stopPropagation(); bukaInfo(); };
     setTimeout(tawarDataDiri, 600);   // data diri belum lengkap → langsung diminta melengkapi
+    setTimeout(function(){ cekExit('boot'); }, 1200);   // hari terakhir sudah lewat / sudah absen pulang → exit interview wajib
   }
   function showTop(v){ document.getElementById('kyTopbar').hidden=!v; main.classList.toggle('gate-mode',!v); }
   function renderState(t,icon,title,text){
@@ -815,7 +816,7 @@
       if(r.backup){ out.innerHTML='<div class="alert warn">Absen '+(type==='masuk'?'masuk':'keluar')+' <b>backup di '+esc(r.outlet)+'</b> tercatat pukul '+esc(r.jam)+' · '+r.jarak+' m dari titik.'+(type==='masuk'?' Terhitung masuk setelah di-ACC SPV / manajer — mereka sudah diberi tahu.':'')+'</div>'; toast('Absen backup tercatat.'); cache.bulan={}; refreshToday(); drawRingkas(); return; }
       out.innerHTML='<div class="alert '+(dicek?'warn':'ok')+'">Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat pukul '+esc(r.jam)+(r.bebas?(' · '+esc(r.outlet)):(r.jarak!=null?' · '+r.jarak+' m dari '+esc(r.outlet):''))+ket+'.</div>';
       if(r.wfaStatus==='menunggu'){ var alW=out.querySelector('.alert'); if(alW){ alW.className='alert warn'; alW.insertAdjacentHTML('beforeend',' <b>Menunggu ACC atasan</b> — paling lambat 1×24 jam, lewat itu diputuskan HRD. Kalau ditolak, absen ini tidak dihitung hadir.'); } }
-      toast('Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat.'); cache.bulan={}; if(type==='masuk') tampilkanTelat(r.jam); else tampilkanPulang(r.jam, r.lembur); refreshToday(); drawRingkas();
+      toast('Absen '+(type==='masuk'?'masuk':'keluar')+' tercatat.'); cache.bulan={}; if(type==='masuk') tampilkanTelat(r.jam); else { tampilkanPulang(r.jam, r.lembur); cekExit('pulang'); } refreshToday(); drawRingkas();
       if(r.lembur){ var lb=document.createElement('div');
         if(r.lembur.diajukan){ lb.className='alert info'; lb.style.marginTop='8px'; lb.innerHTML='Lembur '+fmtMenit(r.lembur.durasi)+' tercatat pada pengajuanmu'+(r.lembur.status==='approved'?' (sudah di-ACC).':' — menunggu ACC atasan.'); }
         else { lb.className='alert warn'; lb.style.cssText='margin-top:8px;align-items:center'; lb.innerHTML='<div style="flex:1">Kamu pulang <b>'+fmtMenit(r.lembur.durasi)+'</b> setelah jadwal. Lembur <b>tidak tercatat</b> tanpa pengajuan yang di-ACC.</div><button class="btn sm primary" id="lbAju">Ajukan lembur</button>';
@@ -1612,10 +1613,15 @@
   async function renderTimku(body){
     body.innerHTML='<div class="kpis" id="tmK">'+kpi('Anggota tim','–','')+kpi('Menunggu keputusan','–','')+'</div>'
       +'<div class="card drill-card"><div class="card-head"><div><h3>Perlu keputusanmu</h3><p>Cuti, izin, lembur & absen backup tim yang menunggu persetujuan.</p></div></div><div id="tmPutus">'+sk(2)+'</div></div>'
+      +'<div class="card drill-card" id="tmEvCard" hidden><div class="card-head"><div><h3>Evaluasi kontrak</h3><p>HRD meminta penilaianmu untuk anggota tim yang kontraknya akan berakhir.</p></div></div><div class="list" id="tmEval"></div></div>'
       +'<div class="card drill-card"><div class="card-head"><div><h3>Hari ini</h3><p>Kehadiran tim menurut jadwal.</p></div></div><div id="tmHari">'+sk(2)+'</div></div>'
       +'<div class="card drill-card"><div class="card-head"><div><h3>Anggota tim</h3><p id="tmCakupan"></p></div></div><div id="tmAnggota">'+sk(2)+'</div></div>';
+    var evP=O.ekSaya().catch(function(){ return { daftar:[] }; });
     var r; try{ r=await O.timSaya(); }catch(e){ document.getElementById('tmPutus').innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
-    if(!document.getElementById('tmK')) return;
+    var ev=await evP; if(!document.getElementById('tmK')) return;
+    var evL=(ev&&ev.daftar)||[], evN=evL.filter(function(x){ return x.status==='menunggu'; }).length;
+    if(evL.length){ var ec=document.getElementById('tmEvCard'), eb=document.getElementById('tmEval'); ec.hidden=false; eb.innerHTML=evL.map(rowEvaluasi).join('');
+      eb.querySelectorAll('[data-ek]').forEach(function(b){ b.onclick=function(){ var x=evL.filter(function(z){ return z.id===b.getAttribute('data-ek'); })[0]; if(x) bukaEvaluasi(x, ev.aspek, function(){ renderTimku(body); hitungTimku(); }); }; }); }
     if(!r.atasan){ body.innerHTML='<div class="card">'+empty('users','Belum ada tim','Kamu belum tercatat sebagai atasan. Hubungi HRD bila ini keliru.')+'</div>'; return; }
     var nama={}; r.anggota.forEach(function(a){ nama[a.uid]=a; });
     // kehadiran hari ini
@@ -1627,8 +1633,8 @@
       if(p.masuk){ hadir.push(p); if(j&&j.jamMulai&&!j.libur){ var t=menitOf(jam(p.masuk.ts))-menitOf(j.jamMulai); if(t>0){ p.telat=t; telat.push(p); } } }
       else if(j&&j.libur) libur.push(p);
       else if(j&&j.jamMulai&&nowMin>menitOf(j.jamMulai)) belum.push(p); });
-    var bk=r.backup||[], iz=r.izin||[], tj=r.tukarJam||[], tsh=r.tukarShift||[], menunggu=r.cuti.length+r.lembur.length+bk.length+iz.length+tj.length+tsh.length;
-    document.getElementById('tmK').innerHTML=kpi('Anggota tim',r.anggota.length,'orang','info')+kpi('Menunggu keputusan',menunggu,'cuti, izin, lembur, tukar & backup',menunggu?'warn':'ok')
+    var bk=r.backup||[], iz=r.izin||[], tj=r.tukarJam||[], tsh=r.tukarShift||[], menunggu=r.cuti.length+r.lembur.length+bk.length+iz.length+tj.length+tsh.length+evN;
+    document.getElementById('tmK').innerHTML=kpi('Anggota tim',r.anggota.length,'orang','info')+kpi('Menunggu keputusan',menunggu,evN?'termasuk '+evN+' evaluasi kontrak':'cuti, izin, lembur, tukar & backup',menunggu?'warn':'ok')
       +kpi('Hadir hari ini',hadir.length,telat.length?telat.length+' terlambat':'tepat waktu semua',telat.length?'warn':'ok')+kpi('Belum absen',belum.length,'sudah lewat jam mulai',belum.length?'bad':'');
     var l=r.lingkup||{}; document.getElementById('tmCakupan').textContent=l.semua?'Semua karyawan':[l.area?'Outlet Area '+l.area+(['',' · Jogja & sekitarnya',' · Solo Raya',' · Semarang & sekitarnya'][l.area]||''):'',(l.divisi||[]).length?'Divisi: '+l.divisi.join(', '):'',(l.outlet||[]).length?'Outlet: '+l.outlet.join(', '):'',l.divSub?'Sub-divisi '+l.divSub.filter(Boolean).join(' · '):''].filter(Boolean).join(' · ')||'—';
     // perlu keputusan
@@ -1673,6 +1679,103 @@
     mountDrill(document.getElementById('tmAnggota'),{ title:'Anggota',
       html:function(){ return r.anggota.length?'<div class="sum-list">'+kunci.map(function(k){ return sumRow(k,kel[k].length,k,'',''); }).join('')+'</div>':empty('users','Belum ada anggota','Minta HRD mengatur cakupan timmu.'); },
       bind:function(el,push){ var m={}; kunci.forEach(function(k){ m[k]=function(){ push({ title:k, html:function(){ return kel[k].map(function(a){ return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(a.nama)+'</div><div class="sub">'+esc([a.divisi,a.posisi].filter(Boolean).join(' · '))+'</div></div></div>'; }).join(''); } }); }; }); bindSums(el,m); } });
+  }
+
+  // ---------------------------------------------------------------- Exit interview wajib (HRD #29, 11 Des 2026)
+  var exitTerbuka=false;
+  function cegahTutup(e){ e.preventDefault(); e.returnValue=''; return ''; }
+  async function cekExit(asal){
+    if(exitTerbuka || !O) return; var p=profile||{};
+    if(asal==='boot' && !(p.exitWajib && !p.exitSelesai && p.rencanaKeluar)) return;
+    var r; try{ r=await O.exitSaya(); }catch(e){ return; } if(!r || !r.wajib) return;
+    if(asal==='pulang' && !r.hariTerakhir && !r.lewat) return;
+    if(asal==='boot' && !r.lewat){ if(!r.hariTerakhir) return;
+      var hr=[]; try{ hr=await O.listMyAbsensi(r.hariIni,r.hariIni); }catch(e){} if(!(hr||[]).some(function(a){ return a.type==='keluar'; })) return; }
+    bukaExit(r);
+  }
+  function bukaExit(r){
+    if(exitTerbuka) return; exitTerbuka=true;
+    var lama=document.querySelector('.telat-pop'); if(lama) lama.remove();
+    var Q=r.pertanyaan||[], kunci='exitDraft_'+uidSaya, J={}; try{ J=JSON.parse(localStorage.getItem(kunci)||'{}')||{}; }catch(e){ J={}; }
+    if(!J.status && r.statusAwal) J.status=r.statusAwal; if(!J.tanggalBerakhir && r.tanggalKeluar) J.tanggalBerakhir=r.tanggalKeluar;
+    var A=J._aset||{ tidakAda:false, daftar:[{ nama:'', ket:'' }] };
+    function pilihHtml(q){ var v=J[q.id], arr=[].concat(v==null?[]:v), cent=q.t==='centang', lainV='';
+      if(q.lain) arr.forEach(function(x){ if(q.opsi.indexOf(x)<0) lainV=x; });
+      return '<div class="ex-ops">'+q.opsi.map(function(o){ return '<label class="ex-op"><input type="'+(cent?'checkbox':'radio')+'" name="q_'+q.id+'" value="'+esc(o)+'"'+(arr.indexOf(o)>=0?' checked':'')+'><span>'+esc(o)+'</span></label>'; }).join('')
+        +(q.lain?'<label class="ex-op lain"><input type="'+(cent?'checkbox':'radio')+'" name="q_'+q.id+'" value="__lain"'+(lainV?' checked':'')+'><span>Lainnya:</span><input type="text" class="ex-lain" data-lain="'+q.id+'" maxlength="120" value="'+esc(lainV)+'" placeholder="tulis sendiri"></label>':'')+'</div>'; }
+    function soal(q){ if(q.bagian) return '<h3 class="ex-bag">'+esc(q.bagian)+'</h3>';
+      var isi=q.t==='tanggal'?'<input type="date" data-in="'+q.id+'" value="'+esc(J[q.id]||'')+'">':q.t==='paragraf'?'<textarea data-in="'+q.id+'" rows="3" maxlength="1500" placeholder="Tulis jawabanmu">'+esc(J[q.id]||'')+'</textarea>':pilihHtml(q);
+      return '<div class="ex-f" data-q="'+q.id+'"'+(q.jika?' data-jika="'+esc(q.jika.join('|'))+'"':'')+'><b>'+esc(q.judul)+' <i>*</i></b>'+(q.t==='centang'?'<small>Boleh pilih lebih dari satu.</small>':'')+isi+'</div>'; }
+    function asetRow(a,i){ return '<div class="ex-aset-r" data-ar="'+i+'"><input type="text" data-an maxlength="120" placeholder="Nama aset, mis. Seragam 2 pcs" value="'+esc(a.nama||'')+'"><input type="text" data-ak maxlength="200" placeholder="Keterangan (opsional)" value="'+esc(a.ket||'')+'"><button type="button" class="btn quiet icon sm" data-ah aria-label="Hapus">✕</button></div>'; }
+    var el=document.createElement('div'); el.className='exit-pop'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true');
+    el.innerHTML='<div class="exit-kartu"><div class="exit-hero"><div class="exit-ikon" aria-hidden="true">🤍</div><h2>Terima kasih, '+esc(String(r.nama||'').split(' ')[0]||'teman')+'!</h2>'
+      +'<p>Terima kasih sudah bekerja di Oma Opa Cakery'+(r.lamaKerja?' selama <b>'+esc(r.lamaKerja)+'</b>':'')+'. Kerja kerasmu sangat berarti bagi kami. Semoga sukses di langkah berikutnya.</p></div>'
+      +'<div class="exit-body" id="exIntro"><p>Sebelum pamit, mohon isi <b>exit interview</b> singkat (±5 menit). Jawabanmu hanya dibaca HRD dan membantu kami memperbaiki tempat kerja.</p><p class="hint">Wajib diisi sebelum menutup halaman ini.</p><button type="button" class="btn primary block lg" id="exMulai">Isi exit interview</button></div>'
+      +'<form class="exit-body exit-form" id="exForm" hidden novalidate>'+Q.map(soal).join('')
+      +'<h3 class="ex-bag">Aset perusahaan</h3><div class="ex-f" data-q="_aset"><b>Aset perusahaan yang kamu bawa dan belum dikembalikan <i>*</i></b><small>Seragam, ID card, kunci, alat kerja, dsb.</small>'
+      +'<label class="ex-op"><input type="checkbox" id="exTak"'+(A.tidakAda?' checked':'')+'><span>Tidak ada aset yang saya bawa</span></label>'
+      +'<div id="exAsetBox"'+(A.tidakAda?' hidden':'')+'><div id="exAset">'+A.daftar.map(asetRow).join('')+'</div><button type="button" class="btn sm" id="exTambah">+ Tambah aset</button></div></div>'
+      +'<div class="alert bad" id="exMsg"></div><button type="submit" class="btn primary block lg" id="exKirim">Kirim exit interview</button></form></div>';
+    document.body.appendChild(el); document.body.classList.add('exit-kunci');
+    window.addEventListener('beforeunload', cegahTutup);
+    var F=el.querySelector('#exForm');
+    el.querySelector('#exMulai').onclick=function(){ el.querySelector('#exIntro').hidden=true; F.hidden=false; el.querySelector('.exit-kartu').scrollTop=0; sinkJika(); };
+    function nilai(q){ if(q.t==='tanggal'||q.t==='paragraf'){ var i=F.querySelector('[data-in="'+q.id+'"]'); return i?i.value.trim():''; }
+      var ch=[].slice.call(F.querySelectorAll('[name="q_'+q.id+'"]:checked')).map(function(c){ return c.value==='__lain'?(F.querySelector('[data-lain="'+q.id+'"]').value.trim()):c.value; }).filter(Boolean);
+      return q.t==='centang'?ch:(ch[0]||''); }
+    function bacaAset(){ return { tidakAda:el.querySelector('#exTak').checked, daftar:[].slice.call(el.querySelectorAll('.ex-aset-r')).map(function(r){ return { nama:r.querySelector('[data-an]').value.trim(), ket:r.querySelector('[data-ak]').value.trim() }; }) }; }
+    function aktif(q){ return !q.jika || nilai(Q.filter(function(z){ return z.id===q.jika[0]; })[0]||{})===q.jika[1]; }
+    function sinkJika(){ F.querySelectorAll('[data-jika]').forEach(function(w){ var q=Q.filter(function(z){ return z.id===w.getAttribute('data-q'); })[0]; w.hidden=!aktif(q); }); }
+    function simpanDraf(){ var o={}; Q.forEach(function(q){ if(q.id) o[q.id]=nilai(q); }); o._aset=bacaAset(); try{ localStorage.setItem(kunci, JSON.stringify(o)); }catch(e){} }
+    var td=null; F.addEventListener('input',function(e){ if(e.target.classList.contains('ex-lain') && e.target.value){ var rb=e.target.parentNode.querySelector('input[value="__lain"]'); if(rb) rb.checked=true; }
+      var w=e.target.closest('.ex-f'); if(w) w.classList.remove('err'); sinkJika(); clearTimeout(td); td=setTimeout(simpanDraf,300); });
+    F.addEventListener('change',function(){ sinkJika(); simpanDraf(); });
+    el.querySelector('#exTak').onchange=function(){ el.querySelector('#exAsetBox').hidden=this.checked; };
+    function ikatAset(){ el.querySelectorAll('[data-ah]').forEach(function(b){ b.onclick=function(){ var rows=el.querySelectorAll('.ex-aset-r'); if(rows.length>1) b.parentNode.remove(); else { b.parentNode.querySelectorAll('input').forEach(function(i){ i.value=''; }); } simpanDraf(); }; }); }
+    ikatAset(); el.querySelector('#exTambah').onclick=function(){ var box=el.querySelector('#exAset'); box.insertAdjacentHTML('beforeend',asetRow({},box.children.length)); ikatAset(); box.lastChild.querySelector('input').focus(); };
+    F.onsubmit=async function(e){ e.preventDefault(); if(busy) return; var msg=el.querySelector('#exMsg'), jaw={}, salah=null; msg.textContent=''; F.querySelectorAll('.ex-f.err').forEach(function(w){ w.classList.remove('err'); });
+      Q.forEach(function(q){ if(!q.id || !aktif(q)) return; var v=nilai(q); jaw[q.id]=v; if(!salah && (Array.isArray(v)?!v.length:!v)) salah=q.id; });
+      var a=bacaAset(); a.daftar=a.daftar.filter(function(x){ return x.nama; }); if(!salah && !a.tidakAda && !a.daftar.length) salah='_aset';
+      if(salah){ var w=F.querySelector('[data-q="'+salah+'"]'); w.classList.add('err'); w.scrollIntoView({ behavior:'smooth', block:'center' }); msg.textContent=salah==='_aset'?'Isi aset yang masih kamu bawa, atau centang "Tidak ada aset yang saya bawa".':'Masih ada pertanyaan yang belum dijawab (ditandai merah).'; return; }
+      var b=el.querySelector('#exKirim'); busy=true; b.disabled=true; b.textContent='Mengirim…';
+      try{ await O.exitKirim(jaw, a); busy=false; try{ localStorage.removeItem(kunci); }catch(x){} window.removeEventListener('beforeunload', cegahTutup); if(profile) profile.exitSelesai=Date.now();
+        var akhir=r.nonaktif||r.lewat;
+        el.querySelector('.exit-kartu').innerHTML='<div class="exit-hero selesai"><div class="exit-ikon" aria-hidden="true">✓</div><h2>Exit interview terkirim</h2><p>Terima kasih atas waktu dan masukanmu, '+esc(String(r.nama||'').split(' ')[0])+'. '+(akhir?'Akunmu sudah tidak aktif. Sampai jumpa lagi dan sukses selalu!':'Akunmu tetap aktif sampai akhir hari ini. Sukses selalu!')+'</p>'
+          +(a.daftar.length?'<p class="hint">Jangan lupa mengembalikan '+a.daftar.length+' aset yang kamu catat ke atasan atau HRD.</p>':'')+'<button type="button" class="btn primary block lg" id="exSelesai">'+(akhir?'Keluar':'Tutup')+'</button></div>';
+        el.querySelector('#exSelesai').onclick=async function(){ if(akhir){ try{ await O.signOut(); }catch(x){} } el.remove(); document.body.classList.remove('exit-kunci'); exitTerbuka=false; }; }
+      catch(x){ busy=false; b.disabled=false; b.textContent='Kirim exit interview'; msg.textContent=errMsg(x); } };
+  }
+
+  // ---------------------------------------------------------------- Evaluasi kontrak oleh atasan (HRD #27)
+  var EK_REKOM_T={ perpanjang:'Perpanjang kontrak', tetap:'Angkat karyawan tetap', tidak:'Tidak diperpanjang' };
+  function rowEvaluasi(x){ var h=x.hasil, st=x.status;
+    return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+' '+(st==='menunggu'?'<span class="pill warn">perlu dinilai</span>':st==='dinilai'?'<span class="pill info">sudah dinilai</span>':'<span class="pill ok">selesai</span>')+'</div>'
+      +'<div class="sub">'+esc((x.kontrakJenis||'Kontrak')+(x.kontrakKe?' ke-'+x.kontrakKe:''))+' berakhir <b>'+fmtTgl(x.kontrakSelesai)+'</b>'+(x.outlet||x.subDivisi?' · '+esc(x.outlet||x.subDivisi):'')+'</div>'
+      +(x.catatanHRD&&st==='menunggu'?'<div class="sub">Pesan HRD: “'+esc(x.catatanHRD)+'”</div>':'')
+      +(h?'<div class="sub">Penilaianmu: rata '+String(h.rata).replace('.',',')+'/5 · '+esc(EK_REKOM_T[h.rekomendasi]||'')+(h.durasiBulan?' '+h.durasiBulan+' bulan':'')+'</div>':'')
+      +(x.keputusan?'<div class="sub">Keputusan HRD: <b>'+esc({ perpanjang:'diperpanjang', tetap:'diangkat tetap', tidak:'tidak diperpanjang', batal:'dibatalkan' }[x.keputusan.jenis]||'-')+'</b></div>':'')
+      +(st==='menunggu'||st==='dinilai'?'<div style="margin-top:10px"><button class="btn sm '+(st==='menunggu'?'primary':'')+'" data-ek="'+esc(x.id)+'">'+(st==='menunggu'?'Isi penilaian':'Ubah penilaian')+'</button></div>':'')+'</div></div>'; }
+  function bukaEvaluasi(x, aspek, selesai){
+    var h=x.hasil||{ aspek:{} }, ASK=aspek||[['kinerja','Kinerja & hasil kerja'],['disiplin','Kedisiplinan & kehadiran'],['sikap','Sikap & kerja sama'],['sop','Kepatuhan SOP']];
+    var d=openDialog({ title:'Evaluasi kontrak · '+x.nama, sub:esc((x.kontrakJenis||'Kontrak')+(x.kontrakKe?' ke-'+x.kontrakKe:'')+' · berakhir '+fmtTgl(x.kontrakSelesai)),
+      body:'<p class="hint" style="margin-top:0">Nilai 1 = sangat kurang, 3 = sesuai harapan, 5 = sangat baik. Penilaian ini hanya dibaca HRD.</p>'
+        +ASK.map(function(a){ return '<div class="ek-f"><b>'+esc(a[1])+'</b><div class="ek-skala" data-as="'+a[0]+'">'+[1,2,3,4,5].map(function(n){ return '<button type="button" data-v="'+n+'"'+(h.aspek[a[0]]===n?' class="on"':'')+'>'+n+'</button>'; }).join('')+'</div></div>'; }).join('')
+        +'<label>Rekomendasimu</label><div class="ek-rek">'+Object.keys(EK_REKOM_T).map(function(k){ return '<label class="ex-op"><input type="radio" name="ekR" value="'+k+'"'+(h.rekomendasi===k?' checked':'')+'><span>'+EK_REKOM_T[k]+'</span></label>'; }).join('')+'</div>'
+        +'<div id="ekDurW" hidden><label>Usulan lama perpanjangan</label><select id="ekDur">'+[3,6,12].map(function(n){ return '<option value="'+n+'"'+(h.durasiBulan===n||(!h.durasiBulan&&n===6)?' selected':'')+'>'+n+' bulan</option>'; }).join('')+'</select></div>'
+        +'<label>Catatan / alasan</label><textarea id="ekCat" rows="3" maxlength="800" placeholder="Mis. rajin dan cepat belajar, tapi masih sering telat di akhir pekan">'+esc(h.catatan||'')+'</textarea>'
+        +'<div class="alert bad" id="ekMsg"></div>',
+      foot:'<span class="spacer"></span><button class="btn" data-cancel>Batal</button><button class="btn primary" id="ekOk">Kirim penilaian</button>' });
+    d.q('[data-cancel]').onclick=d.close;
+    d.el.querySelectorAll('.ek-skala button').forEach(function(b){ b.onclick=function(){ b.parentNode.querySelectorAll('button').forEach(function(z){ z.classList.toggle('on', z===b); }); }; });
+    function sinkR(){ var r=d.q('[name="ekR"]:checked'); d.q('#ekDurW').hidden=!(r&&r.value==='perpanjang'); }
+    d.el.querySelectorAll('[name="ekR"]').forEach(function(r){ r.onchange=sinkR; }); sinkR();
+    d.q('#ekOk').onclick=async function(){ if(busy) return; var msg=d.q('#ekMsg'), as={}, kurang='', rk=d.q('[name="ekR"]:checked'); msg.textContent='';
+      ASK.forEach(function(a){ var on=d.q('[data-as="'+a[0]+'"] .on'); if(on) as[a[0]]=+on.getAttribute('data-v'); else if(!kurang) kurang=a[1]; });
+      if(kurang){ msg.textContent='Beri nilai untuk '+kurang+'.'; return; } if(!rk){ msg.textContent='Pilih rekomendasimu.'; return; }
+      var cat=d.q('#ekCat').value.trim(); if(cat.length<10){ msg.textContent='Tulis catatan singkat alasannya (min. 10 huruf).'; return; }
+      var b=this; busy=true; b.disabled=true; b.textContent='Mengirim…';
+      try{ await O.ekIsi({ id:x.id, aspek:as, rekomendasi:rk.value, durasiBulan:rk.value==='perpanjang'?+d.q('#ekDur').value:0, catatan:cat }); busy=false; d.close(); toast('Penilaian terkirim ke HRD. Terima kasih!'); if(selesai) selesai(); }
+      catch(e){ busy=false; b.disabled=false; b.textContent='Kirim penilaian'; msg.textContent=errMsg(e); } };
   }
 
   // ---------------------------------------------------------------- Kehadiran
@@ -2184,7 +2287,7 @@
       if(topik.indexOf('dataDiri')>=0 && O.muatAturanDataDiri) O.muatAturanDataDiri(true).then(function(){ if(activeTab==='beranda'||activeTab==='profil') segarkanDiam(); });
       if(topik.indexOf('surat')>=0){ ptCache={}; O.getKaryawanHRProfile().then(function(h){ hrProfile=h||hrProfile; if(['performa','performatim','beranda'].indexOf(activeTab)>=0) segarkanDiam(); }).catch(function(){}); }
       topik.forEach(function(tp){ if(tp==='cuti') cache.cuti=null; if(tp==='lembur') cache.lembur=null; if(tp==='jadwal'||tp==='izin'||tp==='cuti') cache.bulan={}; if(tp==='izin') cache.izinSaya=null; (TOPIK_TAB[tp]||[]).forEach(function(t){ tabs[t]=1; }); });
-      if(topik.some(function(tp){ return /^(izin|cuti|lembur|absen)$/.test(tp); }) && adalahAtasan()) hitungTimku();
+      if(topik.some(function(tp){ return /^(izin|cuti|lembur|absen|kontrak)$/.test(tp); }) && adalahAtasan()) hitungTimku();
       if(tabs[activeTab]) segarkanDiam(); }); }
   function sibuk(){ var e=document.activeElement; return !!document.querySelector('.hris-backdrop') || busy || !!document.querySelector('#tabBody .drill-crumbs') || !!(e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && e.type!=='search' && document.getElementById('tabBody') && document.getElementById('tabBody').contains(e)); }
   function segarkanDiam(){ clearTimeout(segarTimer); segarTimer=setTimeout(function(){ if(document.hidden){ segarTunda.ada=1; return; } if(sibuk()){ segarTunda.ada=1; segarTimer=setTimeout(segarkanDiam,3000); return; } segarTunda.ada=0;
@@ -2416,7 +2519,7 @@
     return '<div class="msg-row" data-id="'+esc(m.id)+'">'+(m.isRead?'<span class="dot" style="opacity:0;margin-top:6px"></span>':'<span class="dot bad" style="margin-top:6px"></span>')+'<div class="grow"><b>'+esc(m.title||'Pesan')+'</b><p>'+esc(m.body)+'</p><small>'+(t?t.getDate()+' '+BLN[t.getMonth()]+' '+t.getFullYear()+' · '+jam(m.ts):'')+'</small></div></div>'; }).join(''); }
   function wireMsgs(root){ root.querySelectorAll('[data-id]').forEach(function(r){ r.onclick=function(){ var m=inbox.filter(function(x){return x.id===r.getAttribute('data-id');})[0];
     if(m&&!m.isRead){ m.isRead=true; try{ O.markKaryawanNotifRead(m.id); }catch(e){} var d=r.querySelector('.dot'); if(d) d.style.opacity=0; updateBell(); }
-    if(m&&m.link==='timku'&&adalahAtasan()){ var bd=document.querySelector('.hris-backdrop [data-x]'); if(bd) bd.click(); setTab('timku'); }
+    if(m&&(m.link==='timku'||m.link==='evaluasi')&&adalahAtasan()){ var bd=document.querySelector('.hris-backdrop [data-x]'); if(bd) bd.click(); setTab('timku'); }
     else if(m&&(m.link==='performa'||(m.link==='performatim'&&adalahAtasan()))){ var bd4=document.querySelector('.hris-backdrop [data-x]'); if(bd4) bd4.click(); setTab(m.link); }
     else if(m&&(m.link==='surat'||m.link==='aspirasi')){ var bd5=document.querySelector('.hris-backdrop [data-x]'); if(bd5) bd5.click(); setTab(m.link); }
     else if(m&&m.link==='tukar'){ var bd6=document.querySelector('.hris-backdrop [data-x]'); if(bd6) bd6.click(); pengajuanMode='tukar'; setTab('pengajuan'); }
@@ -2446,7 +2549,8 @@
     if(baru.length){ toast(baru[0].title+(baru.length>1?' (+'+(baru.length-1)+' pesan lain)':'')); if(baru.some(function(m){ return m.link==='timku'; })) hitungTimku(); }
     updateBell(); drawLatestMsg(); }
   // jumlah pengajuan tim yang menunggu keputusan → angka di tab "Tim saya"
-  async function hitungTimku(){ try{ var r=await O.timSaya(); if(r&&r.atasan&&!adalahAtasan()){ atasanServer=true; renderShell(); } var n=r&&r.atasan?(r.cuti.length+r.lembur.length+((r.backup||[]).length)+((r.izin||[]).length)+((r.tukarJam||[]).length)+((r.tukarShift||[]).length)):0; timkuMenunggu=n; pasangBadgeTimku(); izinMenunggu=r&&r.atasan?((r.izin||[]).length):0; pasangBadgeIzin(); }catch(e){} }
+  async function hitungTimku(){ try{ var r=await O.timSaya(); if(r&&r.atasan&&!adalahAtasan()){ atasanServer=true; renderShell(); } var n=r&&r.atasan?(r.cuti.length+r.lembur.length+((r.backup||[]).length)+((r.izin||[]).length)+((r.tukarJam||[]).length)+((r.tukarShift||[]).length)):0;
+      if(r&&r.atasan){ try{ var ev=await O.ekSaya(); n+=((ev&&ev.daftar)||[]).filter(function(x){ return x.status==='menunggu'; }).length; }catch(e){} } timkuMenunggu=n; pasangBadgeTimku(); izinMenunggu=r&&r.atasan?((r.izin||[]).length):0; pasangBadgeIzin(); }catch(e){} }
   var timkuMenunggu=0;
   function pasangBadgeTimku(){ var b=main.querySelector('[data-tab="timku"]'); if(!b) return; var c=b.querySelector('.count'); if(!c){ c=document.createElement('span'); c.className='count'; b.appendChild(c); } c.textContent=timkuMenunggu?String(timkuMenunggu):''; }
   setInterval(function(){ if(!document.hidden && typeof inbox!=='undefined' && document.getElementById('inboxCount')) refreshInbox(); },60000);

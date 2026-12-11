@@ -1128,3 +1128,49 @@ details.grp>.grp-body>.hris-row{border-bottom:1px solid var(--line)}
 .dk-tab td select{max-width:230px;font-size:12.5px;padding:4px 6px}
 .dk-tab tr.warn td{background:#fff8ec}.dk-tab tr.bad td{background:#fdf0ef}.dk-tab tr.mute td{opacity:.55}
 @media (max-width:640px){.dk-src{grid-template-columns:1fr}.dk-tab td select{max-width:160px}}
+
+/* ---- Kontrak & Keluar (11 Des 2026) ---- */
+.kk-seg{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.kk-seg::-webkit-scrollbar{display:none}
+.kk-seg button{white-space:nowrap}
+.kk-aksi{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.kk-bulk{position:sticky;top:8px;z-index:5;display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--accent-soft);border:1px solid var(--line);font-size:13.5px;color:var(--ink)}
+.kk-bulk span{flex:1;font-weight:600}
+.kk-cek{display:flex;align-items:center;padding-right:2px;cursor:pointer}
+.kk-cek input{width:18px;height:18px;accent-color:var(--accent)}
+.bad-text{color:var(--bad)}
+.warn-text{color:var(--warn)}
+.ek-skor{display:grid;gap:8px;margin:0 0 14px}
+.ek-a{display:grid;grid-template-columns:minmax(120px,1fr) 2fr 28px;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-2)}
+.ek-a b{text-align:right;color:var(--ink);font-family:var(--font-head)}
+.ek-a.tot{border-top:1px solid var(--line);padding-top:8px;font-weight:600;color:var(--ink)}
+.ek-bar{height:8px;border-radius:4px;background:var(--line-2);overflow:hidden}
+.ek-bar i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+.kk-bars{display:grid;gap:9px;padding:2px 18px 18px}
+.kk-b{display:grid;grid-template-columns:minmax(110px,40%) 1fr 30px;align-items:center;gap:10px;font-size:13px;color:var(--ink-2)}
+.kk-b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kk-b b{text-align:right;color:var(--ink)}
+.kk-t{height:8px;border-radius:4px;background:var(--line-2);overflow:hidden}
+.kk-t i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+.ex-bag{margin:16px 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);font-family:var(--font-head)}
+.ex-bag:first-child{margin-top:0}
+.ex-q{display:flex;flex-direction:column;gap:3px;padding:8px 0;border-bottom:1px solid var(--line-2)}
+.ex-q span{font-size:12.5px;color:var(--sub)}
+.ex-q b{font-size:14px;color:var(--ink);font-weight:500;white-space:pre-line}
+.tv-chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;align-items:end;height:200px;padding:6px 18px 4px}
+.tv-col{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;background:none;border:0;padding:0;cursor:pointer;font:inherit;color:var(--sub);min-width:0}
+.tv-bar{flex:1;width:100%;max-width:38px;display:flex;align-items:flex-end;border-radius:6px 6px 0 0}
+.tv-bar i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--accent);opacity:.85;transition:opacity .15s}
+.tv-col:hover .tv-bar i,.tv-col.on .tv-bar i{opacity:1;background:var(--navy,var(--accent))}
+.tv-v{font-size:11px;color:var(--ink-2);white-space:nowrap}
+.tv-l{font-size:11.5px}
+.tv-n{font-size:11px;color:var(--sub-2)}
+.tv-chart.mini{height:70px;padding:4px 0 0;gap:4px}
+.tv-chart.mini .tv-bar{max-width:22px}
+.tv-ang{display:flex;flex-wrap:wrap;gap:12px 28px;margin:0 0 10px}
+.tv-ang div{display:flex;flex-direction:column}
+.tv-ang b{font-family:var(--font-head);font-size:22px;color:var(--ink)}
+.tv-ang span{font-size:12.5px;color:var(--sub)}
+#tvOrang .list{margin:0 18px 16px}
+#tvOrang h4{margin:12px 18px 6px}
+@media (max-width:640px){.tv-chart{height:160px;gap:3px;padding:6px 10px 4px}.tv-v{display:none}.kk-aksi .btn{flex:1 1 auto}.ek-a{grid-template-columns:1fr 1fr 24px}.kk-b{grid-template-columns:minmax(90px,45%) 1fr 26px}}

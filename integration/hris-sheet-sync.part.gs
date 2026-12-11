@@ -98,7 +98,7 @@ function jalankan_(force) {
     }
 
     // data karyawan yang dipindah ke akun lain (mis. pemisahan akun Master & GM): tulis ke dokumen barunya
-    var pindah = bacaPindah_(), statusManual = bacaStatusManual_();
+    var pindah = bacaPindah_(), statusManual = bacaStatusManual_(), kontrakWeb = bacaKontrakWeb_();
     res.items.forEach(function (it) { if (it.docId && pindah[it.docId]) it.docId = pindah[it.docId]; });
     Object.keys(peta).forEach(function (k) { if (pindah[peta[k][0]]) peta[k][0] = pindah[peta[k][0]]; });
 
@@ -115,6 +115,7 @@ function jalankan_(force) {
       }
       var p = HrisImport.payloadOf(it);
       if (statusManual[it.docId] === true || statusManual[it.docId] === false) p.basic.active = statusManual[it.docId];   // keputusan HRD di web menang atas kolom status sheet
+      if (kontrakWeb[it.docId]) KOLOM_KONTRAK_.forEach(function (k) { delete p.hr[k]; });   // kontrak yang diubah / diperpanjang dari web menang atas sheet
       var h = hash_(JSON.stringify(p));
       var old = peta[it.key] || peta[it.legacyKey];
       petaBaru[it.key] = [it.docId, h];
@@ -178,6 +179,13 @@ function sheetsJson_(url) {
 
 function bacaStatusManual_() {
   var r = fetch_(FS + '/settings/karyawanStatusManual', { method: 'get' });
+  if (r.getResponseCode() === 404) return {};
+  var d = cek_(r), f = d.fields || {};
+  return dariFs_(f.ids) || {};
+}
+var KOLOM_KONTRAK_ = ['kontrakJenis', 'kontrakMulai', 'kontrakSelesai', 'kontrakKe', 'riwayatKontrak'];
+function bacaKontrakWeb_() {
+  var r = fetch_(FS + '/settings/kontrakWeb', { method: 'get' });
   if (r.getResponseCode() === 404) return {};
   var d = cek_(r), f = d.fields || {};
   return dariFs_(f.ids) || {};
