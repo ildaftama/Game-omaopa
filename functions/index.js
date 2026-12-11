@@ -1792,7 +1792,10 @@ exports.keluarBpjs = onCall(async (req) => {
   await denyut('kontrak'); return { ok: true, n: uids.length };
 });
 exports.turnover = onCall({ memory: '512MiB', timeoutSeconds: 120 }, async (req) => {
-  await pastikanIzin(req, 'lihatKaryawan'); const hariIni = tanggalJkt(new Date()), th = Math.max(2023, Math.min(Number(hariIni.slice(0, 4)), Math.round(Number((req.data || {}).tahun) || Number(hariIni.slice(0, 4)))));
+  await pastikanIzin(req, 'lihatKaryawan'); return hitungTurnover((req.data || {}).tahun);
+});
+async function hitungTurnover(tahun) {
+  const hariIni = tanggalJkt(new Date()), th = Math.max(2023, Math.min(Number(hariIni.slice(0, 4)), Math.round(Number(tahun) || Number(hariIni.slice(0, 4)))));
   const L = await dataKeluarSemua(), bulan = [], tanpaTgl = L.filter((x) => !x.aktif && !x.keluar).length;
   // aktif pada tanggal t: sudah masuk (atau tanggal masuk tidak tercatat) dan belum keluar sebelum t. Nonaktif tanpa tanggal keluar tidak dihitung.
   const aktifPada = (t) => L.filter((x) => (!x.tanggalMasuk || x.tanggalMasuk <= t) && (x.aktif && !x.terjadwal ? true : x.keluar ? x.keluar >= t : false)).length;
@@ -1807,6 +1810,67 @@ exports.turnover = onCall({ memory: '512MiB', timeoutSeconds: 120 }, async (req)
   const totalKeluar = bulan.reduce((s, b) => s + b.keluar, 0), rataHc = bulan.length ? bulan.reduce((s, b) => s + (b.hcAwal + b.hcAkhir) / 2, 0) / bulan.length : 0;
   const terjadwal = L.filter((x) => x.terjadwal).map((x) => ({ uid: x.uid, nama: x.nama, divisi: x.divisi, keluar: x.keluar, alasan: x.alasan }));
   return { tahun: th, hariIni, bulan, totalKeluar, persenTahun: rataHc ? Math.round(totalKeluar / rataHc * 1000) / 10 : 0, rataHeadcount: Math.round(rataHc), aktifSekarang: L.filter((x) => x.aktif).length, tanpaTanggal: tanpaTgl, terjadwal };
+}
+
+// ================================================================ RINGKASAN HRD (12 Des 2026)
+// Satu panggilan untuk tab Ringkasan. Bagian berat (tren 14 hari, absen web, kontrak, turnover, payroll, kalender) dihitung
+// paling sering 30 menit sekali dan dipakai bersama semua akun HRD (cacheHRD/ringkasan); antrean tindakan selalu terbaru (count() ≈ 1 read).
+function periodePayrollPada(t, tMulai) { const bln = t.slice(0, 7), y = +t.slice(0, 4), m = +t.slice(5, 7);
+  const R = rentangPayroll(bln, tMulai); if (t >= R.dari && t <= R.sampai) return { periode: bln, ...R };
+  const nx = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7); return { periode: nx, ...rentangPayroll(nx, tMulai) }; }
+async function ringkasanBerat() {
+  const hariIni = tanggalJkt(new Date()), dari14 = tanggalJkt(new Date(Date.now() - 13 * 864e5));
+  const [sk, sh] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(),
+    db.collection('karyawanHR').select('divisi', 'subDivisi', 'strukturalLevel').get()]);
+  const hr = {}; sh.forEach((x) => { hr[x.id] = x.data(); });
+  const anggota = [], grupUid = {};
+  sk.forEach((x) => { const v = x.data(), h = hr[x.id] || {}; if (v.isDummy || v.active === false) return;
+    grupUid[x.id] = grupKerja(v, h); anggota.push({ uid: x.id, outlet: v.outlet || '', divisi: h.divisi || v.divisi || '' }); });
+  const perGrup = {}; GRUP_KERJA.forEach((g) => { perGrup[g] = { aktif: 0, pakaiWeb: 0 }; });
+  const [dis, tv, kal] = await Promise.all([
+    anggota.length ? hitungDisiplin(anggota, dari14, hariIni) : { per: {}, harian: [] },
+    hitungTurnover().catch(() => null),
+    db.collection('kalenderKerja').where(admin.firestore.FieldPath.documentId(), '>=', hariIni).orderBy(admin.firestore.FieldPath.documentId()).limit(3).get().catch(() => null),
+  ]);
+  anggota.forEach((a) => { const g = perGrup[grupUid[a.uid]]; if (!g) return; g.aktif++; const o = (dis.per || {})[a.uid]; if (o && o.mulaiAbsen) g.pakaiWeb++; });
+  const peta = {}; (dis.harian || []).forEach((h) => { peta[h.tgl] = h; });
+  const tren = []; for (let i = 0; i < 14; i++) { const t = tanggalJkt(new Date(Date.now() - (13 - i) * 864e5)); tren.push(peta[t] || { tgl: t, hadir: 0, telat: 0, alpha: 0, cuti: 0, libur: 0, kec: 0, belumWeb: 0 }); }
+  const A = await aturanPayroll().catch(() => ({ periode: {} })), P = periodePayrollPada(hariIni, (A.periode || {}).tanggalMulai), periode = P.periode;
+  const [pr, nFinal, nSlip] = await Promise.all([db.doc('payrollRingkas/' + periode).get(),
+    db.collection('payroll').where('periode', '==', periode).where('status', '==', 'final').count().get().then((x) => x.data().count).catch(() => 0),
+    db.collection('payroll').where('periode', '==', periode).count().get().then((x) => x.data().count).catch(() => 0)]);
+  const prv = pr.exists ? pr.data() : {};
+  return { pada: Date.now(), hariIni, aktif: anggota.length, perGrup, tren,
+    turnover: tv ? { tahun: tv.tahun, persenTahun: tv.persenTahun, totalKeluar: tv.totalKeluar, terjadwal: (tv.terjadwal || []).length, bulan: (tv.bulan || []).map((b) => ({ periode: b.periode, persen: b.persen, keluar: b.keluar, masuk: b.masuk })) } : null,
+    payroll: { periode, dari: P.dari, sampai: P.sampai, dihitung: prv.dihitung || 0, sumber: prv.sumber || '', dihitungPada: prv.pada && prv.pada.toMillis ? prv.pada.toMillis() : 0, slip: nSlip, final: nFinal },
+    kalender: kal ? kal.docs.map((x) => ({ tanggal: x.id, nama: x.get('nama') || '' })) : [] };
+}
+async function ringkasanAntrean() {
+  const n = (q) => q.count().get().then((x) => x.data().count).catch(() => 0);
+  const C = db.collection.bind(db);
+  const [cuti, lembur, pendaftar, cutiA, cutiV, lemburA, lemburV, izin, izinA, izinV, wajah, wajahAbsen, surat, aspirasi, evMenunggu, evDinilai] = await Promise.all([
+    n(C('cuti').where('status', '==', 'pending')), n(C('lembur').where('status', '==', 'pending')), n(C('karyawan').where('approvalStatus', '==', 'pending')),
+    n(C('cuti').where('status', '==', 'approved')), n(C('cuti').where('status', '==', 'approved').where('validatedByHRD', '==', true)),
+    n(C('lembur').where('status', '==', 'approved')), n(C('lembur').where('status', '==', 'approved').where('validatedByHRD', '==', true)),
+    n(C('izin').where('status', '==', 'pending')), n(C('izin').where('status', '==', 'approved')), n(C('izin').where('status', '==', 'approved').where('validatedByHRD', '==', true)),
+    n(C('karyawanWajah').where('status', '==', 'menunggu')), n(C('attendance').where('wajahCek', '==', 'menunggu')),
+    n(C('pengajuanSurat').where('status', '==', 'menunggu')), n(C('aspirasi').where('status', '==', 'baru')),
+    n(C('evaluasiKontrak').where('status', '==', 'menunggu')), n(C('evaluasiKontrak').where('status', '==', 'dinilai'))]);
+  return { cuti, lembur, pendaftar, cutiBelumVal: Math.max(0, cutiA - cutiV), lemburBelumVal: Math.max(0, lemburA - lemburV), izin, izinBelumVal: Math.max(0, izinA - izinV),
+    wajah, wajahAbsen, surat, aspirasi, evMenunggu, evDinilai };
+}
+let _ringJalan = null;
+exports.ringkasanHRD = onCall({ memory: '512MiB', timeoutSeconds: 120 }, async (req) => {
+  const pr = await peranPengguna(req); if (!pr.izin.aksesHrd) throw new HttpsError('permission-denied', 'Khusus HRD.');
+  const d = req.data || {}, ref = db.doc('cacheHRD/ringkasan');
+  const ambilBerat = async () => { const c = await ref.get(); const lama = c.exists ? c.data() : null;
+    if (lama && !d.segarkan && Date.now() - (lama.pada || 0) < 30 * 60e3 && lama.hariIni === tanggalJkt(new Date())) return lama;
+    if (!_ringJalan) _ringJalan = ringkasanBerat().then(async (b) => { await ref.set(b); return b; }).finally(() => { _ringJalan = null; });
+    return _ringJalan; };
+  const [berat, antrean] = await Promise.all([ambilBerat(), ringkasanAntrean()]);
+  const hasil = Object.assign({}, berat, { antrean, sekarang: Date.now() });
+  if (!pr.izin.kelolaPayroll) delete hasil.payroll;   // status gaji hanya untuk peran payroll
+  return hasil;
 });
 
 // ================================================================ Lain-lain HRD (#31 aset, #37 WFA, #38 pengumuman & kalender kerja, #39 upah tanggal merah, #40 onboarding) — 11 Des 2026
