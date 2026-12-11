@@ -2290,18 +2290,20 @@
   function pilihAkunOpt(akun){ return '<option value="">— lewati —</option>'+(akun||[]).map(function(a){ return '<option value="'+esc(a.uid)+'">'+esc(a.nama)+(a.sub?' · '+esc(a.sub):'')+'</option>'; }).join(''); }
   async function renderKarir(body,act,paksa){
     var ubah=boleh('ubahKaryawan'), view=state.karirView||'orang';
-    act.innerHTML=ubah?'<button class="btn" id="krIdp">'+ico('file')+'Impor IDP</button><button class="btn" id="krPsi">'+ico('file')+'Impor psikotes</button><button class="btn" id="krTrS">'+ico('down')+'Impor training</button><button class="btn primary" id="krTrM">'+ico('plus')+'Tambah training</button>':'';
+    act.innerHTML=ubah?'<button class="btn" id="krSet">'+ico('gear')+'Pengaturan</button><button class="btn" id="krIdp">'+ico('file')+'Impor IDP</button><button class="btn" id="krPsi">'+ico('file')+'Impor psikotes</button><button class="btn" id="krTrS">'+ico('down')+'Impor training</button><button class="btn primary" id="krTrM">'+ico('plus')+'Tambah training</button>':'';
     body.innerHTML='<div class="kpis" id="krK">'+kpi({label:'Hasil psikotes',value:'–'})+kpi({label:'Sesi training',value:'–'})+kpi({label:'Peserta training',value:'–'})+kpi({label:'Rata-rata nilai training',value:'–'})+'</div>'
       +'<div class="card" style="margin-bottom:16px"><div class="filters"><div class="f"><span>Tampilan</span><div class="seg" id="krView"><button type="button" data-v="orang" class="'+(view==='orang'?'active':'')+'">Per karyawan</button><button type="button" data-v="sesi" class="'+(view==='sesi'?'active':'')+'">Sesi training</button></div></div>'
       +'<div class="f" id="krFw"><span>Data</span><select id="krF"><option value="ada">Punya data</option><option value="psikotes">Punya psikotes / IDP</option><option value="training">Pernah training</option><option value="belum">Belum ada data</option><option value="">Semua karyawan</option></select></div>'
       +'<div class="f wide"><span>Cari</span><div class="search">'+ico('search')+'<input id="krQ" type="search" placeholder="Nama karyawan / training" autocomplete="off" readonly onfocus="this.readOnly=false"></div></div></div>'
-      +'<div class="alert info" style="display:block">Hasil psikotes dibaca dari laporan Google Doc HRD (tempel tautan dokumen atau folder "Hasil Psikotes"; subfolder ikut dibaca). Riwayat training dari sheet penilaian training atau diisi manual. Karyawan melihat ringkasan psikotes dan riwayat trainingnya di omaopa.fun/tim › Performa.</div></div>'
+      +'<div class="alert info" style="display:block">Hasil psikotes dibaca dari laporan Google Doc HRD (tempel tautan dokumen atau folder "Hasil Psikotes"; subfolder ikut dibaca). Riwayat training dari sheet penilaian training atau diisi manual. Riwayat training selalu terlihat oleh karyawan di omaopa.fun/tim › Performa. <span id="krTampil"></span></div></div>'
       +'<div class="card flush"><div class="list" id="krList">'+skRows(6)+'</div><div class="card-foot" id="krFoot" hidden></div></div>';
     var ulang=function(){ karirData=null; renderKarir(body,act,true); };
-    if(ubah){ document.getElementById('krPsi').onclick=function(){ bukaImporPsikotes(ulang); }; document.getElementById('krIdp').onclick=function(){ bukaImporIdp(ulang); }; document.getElementById('krTrS').onclick=function(){ bukaImporTraining(ulang); }; document.getElementById('krTrM').onclick=function(){ bukaTambahTraining([],ulang); }; }
+    if(ubah){ document.getElementById('krPsi').onclick=function(){ bukaImporPsikotes(ulang); }; document.getElementById('krIdp').onclick=function(){ bukaImporIdp(ulang); }; document.getElementById('krSet').onclick=function(){ bukaAturKarir(ulang); }; document.getElementById('krTrS').onclick=function(){ bukaImporTraining(ulang); }; document.getElementById('krTrM').onclick=function(){ bukaTambahTraining([],ulang); }; }
     document.querySelectorAll('#krView button').forEach(function(b){ b.onclick=function(){ state.karirView=b.getAttribute('data-v'); renderKarir(body,act); }; });
     var R=!paksa&&karirData; if(!R){ try{ R=await O.karirDaftar(); karirData=R; }catch(e){ var b0=document.getElementById('krList'); if(b0) b0.innerHTML='<div class="alert bad" style="margin:16px">'+esc(errMsg(e))+'</div>'; return; } }
     if(!document.getElementById('krList')) return;
+    var atur=R.pengaturan||{}, st=document.getElementById('krTampil');
+    if(st) st.innerHTML='<b>IDP '+(atur.tampilIdp?'ditampilkan':'disembunyikan')+'</b> dan <b>hasil psikotes '+(atur.tampilPsikotes?'ditampilkan':'disembunyikan')+'</b> untuk karyawan'+(ubah?' (ubah lewat tombol Pengaturan).':'.');
     var akun=R.akun||[], byU={}, psi={}, tr={}, sesi={}, idp={};
     (R.idp||[]).forEach(function(p){ idp[p.uid]=p; });
     akun.forEach(function(a){ byU[a.uid]=a; });
@@ -2359,7 +2361,7 @@
             +((p.tes||[]).length?'<div class="kr-tes">'+p.tes.map(function(x){ return '<div><b>'+esc(x.judul)+'</b><p>'+esc(x.gambaran)+'</p></div>'; }).join('')+'</div>':'')
             +(p.kesimpulan?'<div class="kr-kes"><b>Kesimpulan HR</b><p>'+esc(p.kesimpulan)+'</p></div>':'')
             +'<details class="kr-lap"><summary>Laporan lengkap</summary>'+(p.bagian||[]).map(function(b){ return '<h5>'+esc(b.judul)+'</h5><p>'+esc(b.teks)+'</p>'; }).join('')+'</details>'
-            +(ubah?'<div class="kr-psi-f"><label class="kr-cek"><input type="checkbox" data-tampil'+(p.tampil!==false?' checked':'')+'> Tampilkan ringkasan ke karyawan</label><button class="btn quiet danger-text" data-hapus>Hapus</button></div>':'')+'</div>'; }).join('')
+            +(ubah?'<div class="kr-psi-f"><label class="kr-cek"><input type="checkbox" data-tampil'+(p.tampil!==false?' checked':'')+'> Boleh ditampilkan ke karyawan</label><button class="btn quiet danger-text" data-hapus>Hapus</button></div>':'')+'</div>'; }).join('')
           :'<p class="muted" style="margin:0">Belum ada hasil psikotes.</p>';
         el.querySelectorAll('[data-ps]').forEach(function(box){ var id=box.getAttribute('data-ps'), cb=box.querySelector('[data-tampil]'), del=box.querySelector('[data-hapus]');
           if(cb) cb.onchange=async function(){ cb.disabled=true; try{ await O.karirUbah({ jenis:'psikotes', id:id, tampil:cb.checked }); toast(cb.checked?'Ringkasan psikotes ditampilkan ke karyawan.':'Psikotes disembunyikan dari karyawan.'); karirData=null; }catch(e){ cb.checked=!cb.checked; toast(errMsg(e),true); } cb.disabled=false; };
@@ -2403,7 +2405,18 @@
       +(hrd&&p.catatanHrd?'<div class="kr-kes"><b>Catatan tambahan HRD</b><p>'+esc(p.catatanHrd)+'</p></div>':'')
       +(hrd&&(p.observasi||[]).length?'<div class="kr-kes"><b>Hasil observasi masa uji coba</b>'+p.observasi.map(function(o){ return '<p><b style="font-weight:600">'+esc(o.label)+':</b> '+esc(o.teks)+'</p>'; }).join('')+'</div>':'')
       +((p.tabel||[]).length?'<details class="kr-lap"><summary>Hasil tes lengkap ('+p.tabel.length+' tabel)</summary>'+p.tabel.map(function(t){ return '<h5>'+esc(t.judul)+'</h5>'+tabelIdp(t); }).join('')+'</details>':'')
-      +(hrd&&boleh('ubahKaryawan')?'<div class="kr-psi-f"><label class="kr-cek"><input type="checkbox" data-idp-tampil'+(p.tampil!==false?' checked':'')+'> Tampilkan IDP ke karyawan (tanpa catatan HRD)</label><button class="btn quiet danger-text" data-idp-hapus>Hapus</button></div>':'')+'</div>';
+      +(hrd&&boleh('ubahKaryawan')?'<div class="kr-psi-f"><label class="kr-cek"><input type="checkbox" data-idp-tampil'+(p.tampil!==false?' checked':'')+'> Boleh ditampilkan ke karyawan (tanpa catatan HRD)</label><button class="btn quiet danger-text" data-idp-hapus>Hapus</button></div>':'')+'</div>';
+  }
+  function bukaAturKarir(selesai){
+    var a=(karirData&&karirData.pengaturan)||{};
+    var d=openDialog({ title:'Pengaturan Karir & Pengembangan', sub:'Atur apa saja yang boleh dilihat karyawan di omaopa.fun/tim › Performa.',
+      body:'<label class="kr-cek" style="margin:4px 0 10px"><input type="checkbox" id="kaIdp"'+(a.tampilIdp?' checked':'')+'> Tampilkan <b>IDP</b> ke karyawan</label>'
+        +'<label class="kr-cek" style="margin:0 0 12px"><input type="checkbox" id="kaPsi"'+(a.tampilPsikotes?' checked':'')+'> Tampilkan <b>hasil psikotes</b> ke karyawan</label>'
+        +'<p class="hint">Berlaku untuk semua karyawan. Sakelar per orang di detail karyawan tetap berlaku: yang disembunyikan per orang tidak akan muncul walau di sini dinyalakan. Catatan HRD, rekomendasi, dan observasi tidak pernah ditampilkan ke karyawan. Riwayat training selalu terlihat.</p>',
+      foot:'<span class="spacer"></span><button class="btn quiet" data-cancel>Batal</button><button class="btn primary" id="kaSim">Simpan</button>' });
+    d.q('[data-cancel]').onclick=d.close;
+    d.q('#kaSim').onclick=async function(){ var bt=this; bt.disabled=true; bt.textContent='Menyimpan…';
+      try{ await O.karirUbah({ jenis:'pengaturan', tampilIdp:d.q('#kaIdp').checked, tampilPsikotes:d.q('#kaPsi').checked }); d.close(); toast('Pengaturan disimpan.'); selesai(); }catch(e){ bt.disabled=false; bt.textContent='Simpan'; toast(errMsg(e),true); } };
   }
   function bukaImporIdp(selesai){
     var d=openDialog({ title:'Impor IDP dari sheet', sub:'Sheet "IDP" HRD: satu tab per karyawan (identitas, ringkasan psikotes, PAPI, Kraepelin, IST, DISC, rekomendasi).', wide:true,

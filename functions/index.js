@@ -1723,11 +1723,13 @@ exports.karirSimpanTraining = onCall({ timeoutSeconds: 120 }, async (req) => {
     n++; if (++dalam >= 400) { await batch.commit(); batch = db.batch(); dalam = 0; } }
   if (dalam) await batch.commit(); await denyut('karir'); return { ok: true, n, sesi };
 });
+// Pengaturan global tampil ke karyawan (settings/karir). Belum diatur = disembunyikan (permintaan owner 11 Des).
+const pengaturanKarir = async () => { const x = await db.doc('settings/karir').get(), v = x.exists ? x.data() : {}; return { tampilIdp: v.tampilIdp === true, tampilPsikotes: v.tampilPsikotes === true }; };
 exports.karirDaftar = onCall({ timeoutSeconds: 60 }, async (req) => {
   await pastikanIzin(req, 'lihatKaryawan');
-  const [sp, st, akun, si] = await Promise.all([db.collection('psikotesKaryawan').select('uid', 'nama', 'tanggal', 'tipeDisc', 'tipeKepribadian', 'rekomendasi', 'tampil', 'judul').get(), db.collection('trainingKaryawan').get(), akunAktifPA(),
-    db.collection('idpKaryawan').select('uid', 'nama', 'jabatan', 'divisi', 'tanggal', 'tanggalAssessment', 'tampil').get()]);
-  return { akun, psikotes: sp.docs.map((x) => ({ id: x.id, ...x.data() })), idp: si.docs.map((x) => ({ id: x.id, ...x.data() })),
+  const [sp, st, akun, si, pengaturan] = await Promise.all([db.collection('psikotesKaryawan').select('uid', 'nama', 'tanggal', 'tipeDisc', 'tipeKepribadian', 'rekomendasi', 'tampil', 'judul').get(), db.collection('trainingKaryawan').get(), akunAktifPA(),
+    db.collection('idpKaryawan').select('uid', 'nama', 'jabatan', 'divisi', 'tanggal', 'tanggalAssessment', 'tampil').get(), pengaturanKarir()]);
+  return { akun, pengaturan, psikotes: sp.docs.map((x) => ({ id: x.id, ...x.data() })), idp: si.docs.map((x) => ({ id: x.id, ...x.data() })),
     training: st.docs.map((x) => { const v = x.data(); return { id: x.id, uid: v.uid, nama: v.nama, training: v.training, tanggal: v.tanggal, sesi: v.sesi, penyelenggara: v.penyelenggara || '', batas: v.batas, nilai: v.nilai, hasil: v.hasil, rincian: v.rincian || [], catatan: v.catatan || '', sumber: v.sumber || {} }; }) };
 });
 exports.karirDetail = onCall(async (req) => {
@@ -1745,14 +1747,15 @@ exports.karirUbah = onCall(async (req) => {
       await ref.update({ nilai, hasil: ['Lulus', 'Belum lulus', 'Ikut', 'Tidak hadir'].includes(d.hasil) ? d.hasil : 'Ikut', catatan: String(d.catatan || '').slice(0, 800) }); } }
   else if (d.jenis === 'idp') { if (!/^[\w-]{3,80}$/.test(id)) throw new HttpsError('invalid-argument', 'Data tidak valid.'); const ref = db.doc('idpKaryawan/' + id);
     if (d.hapus) await ref.delete(); else await ref.update({ tampil: !!d.tampil }); }
+  else if (d.jenis === 'pengaturan') { await db.doc('settings/karir').set({ tampilIdp: d.tampilIdp === true, tampilPsikotes: d.tampilPsikotes === true, oleh: req.auth.uid, pada: admin.firestore.FieldValue.serverTimestamp() }, { merge: true }); }
   else if (d.jenis === 'sesi') { const sesi = String(d.sesi || ''); if (!sesi) throw new HttpsError('invalid-argument', 'Data tidak valid.');
     const s = await db.collection('trainingKaryawan').where('sesi', '==', sesi).get(); const b = db.batch(); s.docs.forEach((x) => b.delete(x.ref)); await b.commit(); }
   else throw new HttpsError('invalid-argument', 'Jenis tidak dikenal.');
   await denyut('karir'); return { ok: true };
 });
 exports.karirSaya = onCall(async (req) => {
-  const uid = butuhLogin(req), [sp, st, si] = await Promise.all([db.collection('psikotesKaryawan').where('uid', '==', uid).get(), db.collection('trainingKaryawan').where('uid', '==', uid).get(), db.doc('idpKaryawan/' + uid).get()]);
-  const iv = si.exists ? si.data() : null;
+  const uid = butuhLogin(req), [sp0, st, si, atur] = await Promise.all([db.collection('psikotesKaryawan').where('uid', '==', uid).get(), db.collection('trainingKaryawan').where('uid', '==', uid).get(), db.doc('idpKaryawan/' + uid).get(), pengaturanKarir()]);
+  const iv = si.exists && atur.tampilIdp ? si.data() : null, sp = atur.tampilPsikotes ? sp0 : { docs: [] };
   return { idp: iv && iv.tampil !== false ? { jabatan: iv.jabatan || '', tanggalAssessment: iv.tanggalAssessment || '', ringkasan: iv.ringkasan || [], tabel: iv.tabel || [], kekuatan: iv.kekuatan || '', pengembangan: iv.pengembangan || '' } : null, psikotes: sp.docs.map((x) => x.data()).filter((v) => v.tampil !== false).map((v) => ({ tanggal: v.tanggal || '', jenis: v.jenis || '', tipeDisc: v.tipeDisc || '', tipeKepribadian: v.tipeKepribadian || '', tes: v.tes || [], kesimpulan: v.kesimpulan || '' })).sort((a, b) => b.tanggal.localeCompare(a.tanggal)),
     training: st.docs.map((x) => { const v = x.data(); return { training: v.training, tanggal: v.tanggal, penyelenggara: v.penyelenggara || '', nilai: v.nilai, hasil: v.hasil, rincian: v.rincian || [] }; }).sort((a, b) => b.tanggal.localeCompare(a.tanggal)) };
 });
