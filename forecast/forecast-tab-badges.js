@@ -28,7 +28,7 @@ window.ForecastTabBadge=(()=>{
 
  function stock(){
   const S=window.ForecastStock;if(!S?.dadakan)return;const t=wib(),keys=[];const parts=[];
-  try{const dd=[...S.dadakan(t),...S.dadakan(shift(t,1))];for(const x of dd)for(const it of x.items)keys.push(`dad|${x.date}|${x.id}|${it.p}|${it.q}`);if(dd.length)parts.push(`${dd.length} outlet ada pesanan dadakan`);}catch{}
+  try{const dd=[...S.dadakan(t),...S.dadakan(shift(t,1))];for(const x of dd)keys.push(`dad|${x.date}|${x.id}|${x.pcs}`);if(dd.length)parts.push(`${dd.length} outlet ada pesanan dadakan`);}catch{}
   try{const c=S.compute();if(c?.ok){let h=0,k=0;for(const o of c.outlets)for(const it of o.items){if(it.st==='habis'){keys.push(`st|${o.id}|${it.lab}|habis`);h++;}else if(it.st==='kurang'){keys.push(`st|${o.id}|${it.lab}|kurang`);k++;}}
    if(h)parts.push(`${h} varian habis`);if(k)parts.push(`${k} varian akan habis`);
    const tr=S.transfers?.(c)?.trips||[];for(const x of tr)keys.push(`tf|${x.from}|${x.to}`);if(tr.length)parts.push(`${tr.length} saran transfer`);}}catch{}
