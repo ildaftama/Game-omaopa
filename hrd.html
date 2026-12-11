@@ -2233,7 +2233,7 @@
     var I=R.items||[], A=I.filter(function(x){ return x.aktif&&!x.nonaktif; });
     document.getElementById('srK').innerHTML=kpi({label:'SP aktif', value:A.filter(function(x){ return x.jenis==='sp'; }).length, note:'menahan naik level', tone:A.some(function(x){ return x.jenis==='sp'; })?'bad':'ok'})
       +kpi({label:'Surat teguran aktif', value:A.filter(function(x){ return x.jenis==='st'; }).length, note:'pembinaan', tone:'warn'})
-      +kpi({label:'Surat perjanjian', value:I.filter(function(x){ return x.jenis==='perjanjian'&&!x.nonaktif; }).length, note:I.filter(function(x){ return x.jenis==='perjanjian'&&!x.berkas; }).length+' belum ada berkas'})
+      +kpi({label:'Surat perjanjian', value:I.filter(function(x){ return x.jenis==='perjanjian'&&!x.nonaktif; }).length, note:(function(n){ return n?n+' belum ada berkas':'karyawan aktif'; })(I.filter(function(x){ return x.jenis==='perjanjian'&&!x.berkas&&!x.nonaktif&&!x.impor; }).length)})
       +kpi({label:'Berakhir ≤ 30 hari', value:A.filter(function(x){ return x.sisaHari!=null&&x.sisaHari<=30; }).length, note:'perlu dievaluasi'});
     var sJ=document.getElementById('srJ'), sS=document.getElementById('srS'), sQ=document.getElementById('srQ'); sJ.value=f.jenis; sS.value=f.status;
     function gambar(){ f={ jenis:sJ.value, status:sS.value }; state.suratF=f; var q=(sQ.value||'').toLowerCase();
