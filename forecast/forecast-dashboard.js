@@ -703,8 +703,8 @@ window.ForecastDashboard=(()=>{
   const coveredSet=new Set(panels.orders.coveredDates||[]),blockedSet=new Set(panels.orders.blockedDates||[]);
   const ordersByKey=new Map(panels.orders.days.map(r=>[r.date+'|'+r.id,r]));
   // Owner 2026-12-11: pesanan tercatat SEMUA 12 produk inti (termasuk Chiffon Lite & Mini) ikut prediksi, mulai tanggal
-  // yang belum dikunci saat itu (13 Des). Tanggal sebelumnya tetap 7 produk supaya prediksi yang sudah tampil tidak berubah.
-  const ALL_PES_FROM='2026-12-13',ALL_P=[...Array(12).keys()];
+  // yang belum dibekukan saat itu (12 Des -- angka dibekukan saat forecaster menyimpan rencana). Tanggal sebelumnya tetap 7 produk.
+  const ALL_PES_FROM='2026-12-12',ALL_P=[...Array(12).keys()];
   for(const p of ALL_P)if(!(p in pesananPrice))pesananPrice[p]=avgPrice(p);
   function knownPesananAt(date){
    if(!coveredSet.has(date)||blockedSet.has(date))return null;
