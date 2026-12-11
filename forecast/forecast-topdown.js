@@ -54,7 +54,7 @@ window.ForecastTopdown=(()=>{
 // Stok Chiffon pabrik (Rekap Produksi) baru terbaca / berubah: rencana yang belum diubah forecaster dibagi ulang supaya
 // tambahan Chiffon mengikuti stok nyata (owner 2026-12-11).
 // tanda isi stok (bukan jam baca) supaya pembacaan 15 menitan dengan angka sama tidak membagi ulang
-const fpAt=()=>{const d=window.ForecastFactoryProd?.days?.[date];return d?[7,8,10,11].map(p=>d[p]?.pcs||0).join('/'):'';};
+const fpAt=()=>{const d=window.ForecastFactoryProd?.days?.[date];if(!d)return '';let f=[];try{f=factoryOrders(date)?.qty||[];}catch{}return [7,8,10,11].map(p=>(d[p]?.pcs||0)+':'+Math.round(Number(f[p])||0)).join('/');};
 function dmRealloc(){try{if(!draft||(draft.dmN!==0&&draft.dmN!==undefined&&(draft.fpAt||'')===fpAt())||draft.date!==date||locked()||compute().ids.some(id=>record(id))||!(window.ForecastDemandAdd?.forDate?.(date)?.pcs>0)||hasEdits())return false;
  draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.dmN=lastDmN;draft.fpAt=fpAt();draft.mm={};draft.wadj={};persist();return true;}catch(e){console.warn('dm-realloc',e);return false;}}
 window.addEventListener?.('forecast-lost-daily',()=>{cache=null;if(dmRealloc()&&document.querySelector('.ft-wrap'))rerender();});
@@ -360,15 +360,21 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   const r=DA.forDate?.(date);if(!r)return 0;let n=0;
   for(const x of r.list){if(!cells[x.id])continue;cells[x.id][x.p]=(Number(cells[x.id][x.p])||0)+x.add;n+=x.add;}return n;}
  const DM_NAME={0:'Ogura Cheese',1:'Ogura Choco',3:'Malmil Choco',7:'Chiffon Keju',8:'Chiffon Ekstra Keju',10:'Chiffon Lite Ekstra Keju',11:'Chiffon Lite Keju'};
- function dmNote(){const r=window.ForecastDemandAdd?.forDate?.(date);if(!r?.pcs||!draft)return '';const ids=new Set(r.list.map(x=>x.id));
+ function dmNote(){const r=window.ForecastDemandAdd?.forDate?.(date);if(!draft)return '';const ids=new Set((r?.list||[]).map(x=>x.id));
   // Chiffon dibatasi stok pabrik (Rekap Produksi tab tanggal kirim): tunjukkan stok, pemakaian, dan sisa.
-  const ch=Object.entries(r.chiffon||{}).filter(([,x])=>x.want>0).map(([p,x])=>`${DM_NAME[p]} stok ${nf(x.stock)}${x.fac?` (pesanan pabrik ${nf(x.fac)})`:''} → tambahan ${nf(x.used)} dari ${nf(x.want)}`);
+  const ch=Object.entries(r?.chiffon||{}).filter(([,x])=>x.want>0).map(([p,x])=>`${DM_NAME[p]} stok ${nf(x.stock)}${x.fac?` (pesanan pabrik ${nf(x.fac)})`:''} → tambahan ${nf(x.used)} dari ${nf(x.want)}`);
   const chT=ch.length?`<br><small>Chiffon mengikuti stok pabrik di Rekap Produksi: ${esc(ch.join(' · '))}.</small>`:'';
-  if(draft.dmN>0)return `<div class="ft-boost done"><span>Pembagian otomatis sudah termasuk <b>+${nf(r.pcs)} pcs</b> untuk produk yang sering habis & jarang sisa di ${ids.size} outlet (Chiffon, Malmil Choco, Ogura) — sebagian dari lost harian, sesuai kenaikan prediksi.${chT}</span></div>`;
+  // Cek stok nyata: total Chiffon rencana (outlet + pesanan outlet + pesanan pabrik) vs hasil berhasil Rekap Produksi.
+  const F=window.ForecastFactoryProd?.days?.[date],over=[];
+  if(F){let f=[];try{f=factoryOrders(date)?.qty||[];}catch{}
+   for(const p of [7,8,10,11]){const st=F[p]?.pcs;if(!(st>0))continue;let t=Math.round(Number(f[p])||0);for(const id of compute().ids)t+=qtyOf(draft.cells[id]?.[p])+qtyOf(draft.orders?.[id]?.[p]);if(t>st)over.push(`${DM_NAME[p]}: rencana ${nf(t)} (termasuk pesanan) > stok ${nf(st)} → kurangi ${nf(t-st)} pcs`);}}
+  const overT=over.length?`<div class="ft-boost"><span><b>Chiffon melebihi stok pabrik</b> (hasil shift pagi di Rekap Produksi): ${esc(over.join(' · '))}. Kurangi di outlet yang sisanya biasanya paling banyak sebelum Simpan.</span></div>`:'';
+  if(!r?.pcs)return overT;
+  if(draft.dmN>0)return overT+`<div class="ft-boost done"><span>Pembagian otomatis sudah termasuk <b>+${nf(r.pcs)} pcs</b> untuk produk yang sering habis & jarang sisa di ${ids.size} outlet (Chiffon, Malmil Choco, Ogura) — sebagian dari lost harian, sesuai kenaikan prediksi.${chT}</span></div>`;
   // Draft dibuat/diubah sebelum tambahan berlaku: prediksi sudah memuatnya, tabel belum -- tunjukkan angkanya.
   const byP={};for(const x of r.list)byP[x.p]=(byP[x.p]||0)+x.add;const parts=Object.entries(byP).sort((a,b)=>b[1]-a[1]).map(([p,n])=>`${DM_NAME[p]} ${n}`).join(', ');
   const tip=[...ids].map(id=>`${name(id)}: ${r.list.filter(x=>x.id===id).map(x=>`${DM_NAME[x.p]} +${x.add}`).join(', ')}`).join('\n');
-  return `<div class="ft-boost" title="${esc(tip)}"><span><b>Prediksi sudah memuat +${nf(r.pcs)} pcs</b> untuk produk yang sering habis (${esc(parts)}), tapi rencana ini sudah diubah sebelum tambahan itu berlaku, jadi tabel belum memuatnya. Arahkan kursor untuk rincian per outlet, atau atur ulang pembagian.</span></div>`;}
+  return overT+`<div class="ft-boost" title="${esc(tip)}"><span><b>Prediksi sudah memuat +${nf(r.pcs)} pcs</b> untuk produk yang sering habis (${esc(parts)}), tapi rencana ini sudah diubah sebelum tambahan itu berlaku, jadi tabel belum memuatnya. Arahkan kursor untuk rincian per outlet, atau atur ulang pembagian.</span></div>`;}
  function boostLeft(){const day=window.ForecastStockBoost?.dates?.[date];if(!day||!draft)return null;let pcs=0;const outlets=new Set(),by=[0,0,0,0];for(const [id,row] of Object.entries(day)){const cells=draft.cells[id];if(!cells)continue;for(const [p,want] of Object.entries(row)){const gap=Number(want)-(Number(cells[p])||0);if(gap>0){pcs+=gap;outlets.add(id);by[+p<2?0:+p<4?1:+p<7?2:3]+=gap;}}}return {pcs,outlets:outlets.size,by};}
  function boostHtml(){const b=boostLeft();if(!b)return '';if(!b.pcs)return '<div class="ft-boost done">Tambahan dari list habis sudah masuk ke rencana ini.</div>';const parts=[['Malmil',b.by[1]],['Chiffon',b.by[3]],['Ogura',b.by[0]],['Mini',b.by[2]]].filter(x=>x[1]).map(x=>`${x[0]} ${x[1]}`).join(', ');return `<div class="ft-boost"><span><b>Banyak outlet habis hari ini.</b> Saran tambah <b>${nf(b.pcs)} pcs</b> di ${b.outlets} outlet (${parts}).</span><button type="button" class="button fp-primary" data-ft-boost ${locked()?'disabled':''}>Tambahkan ke rencana</button></div>`;}
  function allocate(target,perOutlet=true){
