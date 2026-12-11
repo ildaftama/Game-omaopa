@@ -1556,6 +1556,14 @@ function bacaTabTraining(rows, tab) {
   return { tab, kolomNilai: H[iTot], n: out.length, rows: out };
 }
 const hasilTraining = (n, batas) => (n == null || n === '' ? 'Ikut' : Number(n) >= batas ? 'Lulus' : 'Belum lulus');
+// laporan pabrik sering hanya nama panggilan ("Arga", "Jinan"): cocokkan per kata utuh, dipersempit divisi bila dari folder Pabrik
+function cocokPanggilan(rows, akun) {
+  const kata = (x) => String(x || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w.length >= 3);
+  rows.filter((r) => !r.uid).forEach((r) => { const k = kata(r.nama); if (!k.length) return;
+    let c = akun.filter((a) => { const ka = kata(a.nama); return k.every((w) => ka.includes(w)); });
+    if (c.length > 1 && /pabrik|produksi|factory/i.test(r.jalur || '')) { const p = c.filter((a) => /prod|pabrik|factory|baker|packing|driver/i.test([a.divisi, a.subDivisi, a.outlet].join(' '))); if (p.length) c = p; }
+    if (c.length === 1) { r.uid = c[0].uid; r.namaWeb = c[0].nama; r.cocok = 'mirip'; } });
+}
 exports.karirPratinjauPsikotes = onCall({ timeoutSeconds: 300, memory: '512MiB' }, async (req) => {
   await pastikanIzin(req, 'ubahKaryawan'); const urls = (Array.isArray(req.data && req.data.urls) ? req.data.urls : []).map((u) => String(u || '').trim()).filter(Boolean).slice(0, 10);
   if (!urls.length) throw new HttpsError('invalid-argument', 'Tempel tautan dokumen atau folder hasil psikotes.');
@@ -1568,7 +1576,7 @@ exports.karirPratinjauPsikotes = onCall({ timeoutSeconds: 300, memory: '512MiB' 
     try { const p = bacaPsikotes(await ambilTeks('https://docs.google.com/document/d/' + x.id + '/export?format=txt')); dibaca++;
       if (!p) { dilewati++; return; } rows.push({ ...p, docId: x.id, judul: x.judul.slice(0, 120), jalur: x.jalur.slice(0, 200), tanggal: tglDariTeks(x.jalur) || tglDariTeks(x.judul) }); }
     catch (e) { galat.push((x.judul || x.id) + ': ' + e.message); } }));
-  const akun = await akunAktifPA(); cocokkanNamaPA(rows, akun);
+  const akun = await akunAktifPA(); cocokkanNamaPA(rows, akun); cocokPanggilan(rows, akun);
   const ada = new Set((await db.collection('psikotesKaryawan').select().get()).docs.map((x) => x.id));
   rows.forEach((r) => { r.sudah = !!(r.uid && ada.has(r.uid + '_' + r.docId)); });
   // satu orang bisa punya 2 salinan laporan (folder pribadi + folder rekap): pakai yang terpanjang
