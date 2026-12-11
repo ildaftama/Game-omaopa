@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=9">
-<link rel="stylesheet" href="hrd-layout.css?v=86">
+<link rel="stylesheet" href="hrd-layout.css?v=87">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
@@ -577,7 +577,7 @@
     var pctHadir=hadir==null?null:Math.round(hadir/Math.max(1,aktif.length)*100);
     document.getElementById('kpis').innerHTML=
       rkTile({ label:'Karyawan aktif', ico:'users', value:aktif.length, go:'sebaran', note:blnIni?('bulan ini +'+blnIni.masuk+' masuk · '+blnIni.keluar+' keluar'):'lihat sebaran outlet, pabrik & divisi' })
-      +rkTile({ label:'Absen masuk hari ini', ico:'clock', value:hadir==null?'–':hadir, go:'hariini', bar:pctHadir, note:hadir==null?'belum bisa dihitung':(pctHadir+'% dari karyawan aktif') })
+      +rkTile({ label:'Absen hari ini', ico:'clock', value:hadir==null?'–':hadir, go:'hariini', bar:pctHadir, note:hadir==null?'belum bisa dihitung':(pctHadir+'% dari karyawan aktif') })
       +rkTile({ label:'Tingkat kehadiran', ico:'calcheck', value:rkFmt(kh7), unit:kh7==null?'':'%', go:'tren', spark:rkSpark(harian.map(function(h){return h.hadir;})), delta:rkDelta(kh7,khLalu,'poin',true), note:kh7==null?'belum ada jadwal yang dinilai':'7 hari terakhir · 14 hari '+rkFmt(kh14)+'%', tone:kh7!=null&&kh7<85?'warn':'' })
       +rkTile({ label:'Ketepatan waktu', ico:'target', value:rkFmt(tp7), unit:tp7==null?'':'%', go:'tren', spark:rkSpark(harian.map(function(h){return h.tepat;})), delta:rkDelta(tp7,tpLalu,'poin',true), note:tp7==null?'belum ada absen yang dinilai':'masuk tepat waktu dari yang hadir', tone:tp7!=null&&tp7<80?'warn':'' })
       +(TV?rkTile({ label:'Turnover '+TV.tahun, ico:'naik', value:rkFmt(TV.persenTahun), unit:'%', go:'turnover', spark:rkSpark(Bt.map(function(b){return b.persen;}),{min:0}), note:TV.totalKeluar+' keluar'+(TV.terjadwal?' · '+TV.terjadwal+' terjadwal keluar':'') })
