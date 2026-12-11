@@ -24,7 +24,12 @@ window.ForecastTabBadge=(()=>{
  const active=()=>document.querySelector('.focus-tabs button[aria-pressed="true"]')?.dataset.focus||null;
  // Tab "belum dilihat": simpan semua kunci saat tab dibuka.
  const current={};
- function unseen(tab,keys,title){current[tab]=keys;if(active()===tab){seenAdd(tab,keys);set(tab,0);return;}const s=new Set(seenGet().k[tab]||[]);const n=keys.filter(k=>!s.has(k)).length;set(tab,n,title);}
+ // Owner 2026-12-11: angka = JUMLAH JENIS pemberitahuan baru (mis. "varian habis" = 1 walau 47 varian), bukan
+ // jumlah item, supaya tidak berkesan berlebihan. Rinciannya di tooltip dan saat tab dibuka.
+ const KIND=[[/^dad\|/,'pesanan dadakan'],[/^st\|.*\|habis$/,'varian habis'],[/^st\|.*\|kurang$/,'varian akan habis'],[/^tf\|/,'saran transfer'],[/^wl\|/,'produk kritis'],[/^rec\|/,'saran tambah kiriman']];
+ const kindOf=k=>(KIND.find(([re])=>re.test(k))||[,'lainnya'])[1];
+ function unseen(tab,keys,title){current[tab]=keys;if(active()===tab){seenAdd(tab,keys);set(tab,0);return;}const s=new Set(seenGet().k[tab]||[]);const fresh=keys.filter(k=>!s.has(k)),by={};for(const k of fresh){const t=kindOf(k);by[t]=(by[t]||0)+1;}
+  const kinds=Object.keys(by);set(tab,kinds.length,kinds.length?`Baru: ${kinds.map(t=>`${by[t]} ${t}`).join(' · ')}${title?`\nSemua: ${title}`:''}`:'');}
 
  function stock(){
   const S=window.ForecastStock;if(!S?.dadakan)return;const t=wib(),keys=[];const parts=[];
@@ -48,7 +53,7 @@ window.ForecastTabBadge=(()=>{
   const C=window.ForecastPlanCloud;if(C?.state!=='ready'||hour()<15){set('forecast',0);return;}
   const t=wib(),b=shift(t,1),rs=C.allRecords||C.records||[];
   const want=new Set(rs.filter(r=>r.date===t&&!r.deleted&&r.outlet!=='pabrik').map(r=>r.outlet)),have=new Set(rs.filter(r=>r.date===b&&!r.deleted).map(r=>r.outlet));
-  const n=[...want].filter(id=>!have.has(id)).length;set('forecast',n,n?`${n} outlet belum punya rencana besok`:'');
+  const n=[...want].filter(id=>!have.has(id)).length;set('forecast',n?1:0,n?`${n} outlet belum punya rencana besok`:'');
  }
  let timer=null,last=0;
  const doRun=()=>{for(const f of [stock,wastelost,recap,forecast])try{f();}catch(e){console.warn('tab-badge',e);}};

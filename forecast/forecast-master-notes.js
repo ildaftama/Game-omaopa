@@ -178,8 +178,10 @@ window.ForecastMasterNotes=(()=>{
  // ---------- tampilan ----------
  function badge(){
   const b=document.querySelector('[data-focus="notes"]');if(!b)return;b.hidden=!canView();if(!rows)return;if(document.getElementById('mn-root')){try{localStorage.setItem(SEEN,String(Date.now()));}catch{}}
-  const seen=Number(localStorage.getItem(SEEN)||0),n=shown().filter(x=>!x.done&&kindOf(x)!=='manual'&&sevOf(x)!=='info'&&ms(x.at)>seen).length;
-  let s=b.querySelector('.mn-count');if(!n){s?.remove();return;}if(!s){s=document.createElement('span');s.className='mn-count';b.appendChild(s);}s.textContent=n;
+  // Owner 2026-12-11: angka = jumlah JENIS catatan baru (per kategori), rincian di tooltip & tab.
+  const seen=Number(localStorage.getItem(SEEN)||0),fresh=shown().filter(x=>!x.done&&kindOf(x)!=='manual'&&sevOf(x)!=='info'&&ms(x.at)>seen),by={};
+  for(const x of fresh){const k=x.cat||kindOf(x)||'lain';by[k]=(by[k]||[]);by[k].push(x.title||'');}const n=Object.keys(by).length;
+  let s=b.querySelector('.mn-count');if(!n){s?.remove();return;}if(!s){s=document.createElement('span');s.className='mn-count';b.appendChild(s);}s.textContent=n;s.title=`${fresh.length} catatan baru:\n`+fresh.map(x=>'• '+(x.title||'')).slice(0,12).join('\n');
  }
  function visible(){
   const list=shown().filter(n=>st.showDone||!n.done);
