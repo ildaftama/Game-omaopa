@@ -104,7 +104,7 @@ window.ForecastShipping=(()=>{
   // Owner 2026-12-11 (masukan tim packing): angka & garis diperbesar supaya terbaca di HP tanpa zoom.
   const LW=230,CW=96,TW=showTotal?96:0,RH=42,CH=28,HH=54,SH=24,PAD=28,HEAD=86,FOOT=40;
   const wrap2=l=>{l=String(l);if(l.length<=24||l.includes('\n'))return l;const w=l.split(' ');let a='';for(const x0 of w){if((a+' '+x0).trim().length>22&&a)break;a=(a+' '+x0).trim();}return a+'\n'+l.slice(a.length).trim();};
-  const wrap=l=>{l=String(l);if(l.includes('\n')||l.length<=10)return l;const w=l.split(' ');if(w.length<2)return l;let best=null;for(let i=1;i<w.length;i++){const a=w.slice(0,i).join(' '),b=w.slice(i).join(' '),m=Math.max(a.length,b.length);if(!best||m<best[0])best=[m,a+'\n'+b];}return best[1];};
+  const wrap=l=>{l=String(l);if(l.includes('\n')||l.length<=8)return l;const w=l.split(' ');if(w.length<2)return l;let best=null;for(let i=1;i<w.length;i++){const a=w.slice(0,i).join(' '),b=w.slice(i).join(' '),m=Math.max(a.length,b.length);if(!best||m<best[0])best=[m,a+'\n'+b];}return best[1];};
   const cols=colLabels.length,bodyH=sections.reduce((a,s)=>a+(s.title?CH:0)+s.rows.length*RH,0);
   const TWD=LW+CW*cols+TW,W=PAD*2+TWD,headH=HH+(subLabels?SH:0),H=PAD+HEAD+headH+bodyH+FOOT;
   const cv=document.createElement('canvas'),scale=2;cv.width=W*scale;cv.height=H*scale;const x=cv.getContext('2d');x.scale(scale,scale);
