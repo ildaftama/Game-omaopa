@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=85"></script>
+<script type="module" src="core-hrd.js?v=86"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="idp-vis.js?v=7"></script>
 <script src="slip-gaji.js?v=4"></script>
@@ -2242,7 +2242,7 @@
         return !q||(x.nama+' '+x.nomor+' '+x.alasan).toLowerCase().indexOf(q)>=0; });
       var box=document.getElementById('srList'), foot=document.getElementById('srFoot');
       var row=function(x){ return '<div class="hris-row clickable" data-sr="'+esc(x.uid+'|'+x.id)+'" tabindex="0">'+avatar(x.nama)+'<div class="grow"><div class="nm">'+esc(x.nama)+(x.nonaktif?' <span class="pill neutral">nonaktif</span>':'')+'</div>'
-          +'<div class="sub">'+esc(x.nomor||'')+' · terbit '+esc(fmtTgl(x.tanggal))+'</div><div class="sub" style="margin-top:3px;color:var(--ink-2)">'+esc(String(x.alasan).slice(0,110))+'</div></div>'
+          +'<div class="sub">'+(x.impor?'riwayat sheet':esc(x.nomor||''))+' · terbit '+esc(fmtTgl(x.tanggal))+'</div><div class="sub" style="margin-top:3px;color:var(--ink-2)">'+esc(String(x.alasan).slice(0,110))+'</div></div>'
           +'<div class="meta" style="text-align:right">'+pillSurat(x)+'<div class="sub" style="margin-top:4px">'+esc(statusSurat(x))+'</div></div></div>'; };
       var meta=function(G){ var n=function(j){ return G.filter(function(x){ return x.jenis===j; }).length; }; return (n('sp')?'<span class="pill bad">'+n('sp')+' SP</span>':'')+(n('st')?'<span class="pill warn">'+n('st')+' ST</span>':'')+(n('perjanjian')?'<span class="pill info">'+n('perjanjian')+' perjanjian</span>':''); };
       box.innerHTML=D.length?grupDaftar('sr',D,row,meta,!!q):empty('check',I.length?'Tidak ada surat yang cocok':'Belum ada surat',I.length?'Ubah filter atau kata kunci.':(ubah?'Klik "Terbitkan surat" untuk membuat SP, surat teguran, atau surat perjanjian.':'Belum ada SP atau teguran.'));
@@ -2256,11 +2256,11 @@
       body:'<div class="info-list">'
         +'<div class="info-row"><span>Jenis</span><b>'+pillSurat(x)+'</b></div><div class="info-row"><span>Nomor</span><b>'+esc(x.nomor||'–')+'</b></div>'
         +'<div class="info-row"><span>Terbit</span><b>'+esc(fmtTgl(x.tanggal))+'</b></div><div class="info-row"><span>Berlaku sampai</span><b>'+(x.berlakuSampai?esc(fmtTgl(x.berlakuSampai)):'–')+' · '+esc(statusSurat(x))+'</b></div>'
-        +(x.dibuatOlehNama?'<div class="info-row"><span>Diterbitkan</span><b>'+esc(x.dibuatOlehNama)+(x.dariSaran?' · dari saran SP':'')+'</b></div>':'')+'</div>'
+        +(x.impor?'<div class="info-row"><span>Sumber</span><b>Riwayat dari sheet monitoring HRD'+(x.jenis==='perjanjian'&&x.ditandatangani!=null?' · '+(x.ditandatangani?'sudah ditandatangani':'belum ditandatangani'):'')+'</b></div>':x.dibuatOlehNama?'<div class="info-row"><span>Diterbitkan</span><b>'+esc(x.dibuatOlehNama)+(x.dariSaran?' · dari saran SP':'')+'</b></div>':'')+'</div>'
         +'<div class="kr-kes" style="margin-top:12px"><b>Alasan</b><p>'+esc(x.alasan)+'</p>'+(x.rincian?'<p style="white-space:pre-line">'+esc(x.rincian)+'</p>':'')+(x.aturan?'<p><i>Ketentuan: '+esc(x.aturan)+'</i></p>':'')+'</div>'
         +(j==='perjanjian'?'<div class="kr-kes"><b>Berkas bertanda tangan</b><p id="srBk">'+(x.berkas?esc(x.berkas.nama)+' · '+Math.max(1,Math.round(x.berkas.ukuran/1024))+' KB':'Belum diunggah. Karyawan belum bisa mengunduh surat ini.')+'</p>'
           +(ubah?'<input type="file" id="srFile" accept="application/pdf,image/jpeg,image/png" hidden><button class="btn sm" id="srUp">'+ico('down')+(x.berkas?'Ganti berkas':'Unggah berkas')+'</button> ':'')+(x.berkas?'<button class="btn sm" id="srDl">'+ico('file')+'Unduh berkas</button>':'')+'</div>':''),
-      foot:(ubah?'<button class="btn quiet danger-text" id="srDel">Hapus</button>':'')+'<span class="spacer"></span>'+(j!=='perjanjian'?'<button class="btn" id="srLihat">'+ico('file')+'Lihat / cetak surat</button>':'')+'<button class="btn" data-cancel>Tutup</button>' });
+      foot:(ubah?'<button class="btn quiet danger-text" id="srDel">Hapus</button>':'')+'<span class="spacer"></span>'+(j!=='perjanjian'&&!x.impor?'<button class="btn" id="srLihat">'+ico('file')+'Lihat / cetak surat</button>':'')+'<button class="btn" data-cancel>Tutup</button>' });
     d.q('[data-cancel]').onclick=d.close;
     var lh=d.q('#srLihat'); if(lh) lh.onclick=function(){ SuratHR.cetak(x, orangSurat(x)); };
     var dl=d.q('#srDl'); if(dl) dl.onclick=async function(){ dl.disabled=true; try{ SuratHR.unduhBase64(await O.suratBerkas(x.uid,x.id)); }catch(e){ toast(errMsg(e),true); } dl.disabled=false; };
@@ -2329,7 +2329,7 @@
       x.jenis=SuratHR.jenis(s); x.aktif=!s.berlakuSampai||s.berlakuSampai>=t; x.sisaHari=s.berlakuSampai?Math.round((Date.parse(s.berlakuSampai)-Date.parse(t))/864e5):null; return x; })
       .sort(function(a,b){ return String(b.tanggal).localeCompare(String(a.tanggal)); });
     var d=openDialog({ title:'Surat peringatan & teguran · '+(k.namaLengkap||''), sub:'Terlihat & bisa diunduh karyawan di /tim › Performa.',
-      body:'<div class="list" id="skL">'+(L.length?L.map(function(x,i){ return '<div class="hris-row clickable" data-i="'+i+'"><div class="grow"><div class="nm">'+pillSurat(x)+' '+esc(x.nomor||'')+'</div><div class="sub">'+esc(fmtTgl(x.tanggal))+' · '+esc(statusSurat(x))+'</div><div class="sub">'+esc(String(x.alasan||'').slice(0,120))+'</div></div><span class="chev">›</span></div>'; }).join(''):'<p class="muted" style="margin:0">Belum pernah menerima surat.</p>')+'</div>',
+      body:'<div class="list" id="skL">'+(L.length?L.map(function(x,i){ return '<div class="hris-row clickable" data-i="'+i+'"><div class="grow"><div class="nm">'+pillSurat(x)+' '+(x.impor?'<span class="muted" style="font-weight:500">riwayat sheet</span>':esc(x.nomor||''))+'</div><div class="sub">'+esc(fmtTgl(x.tanggal))+' · '+esc(statusSurat(x))+'</div><div class="sub">'+esc(String(x.alasan||'').slice(0,120))+'</div></div><span class="chev">›</span></div>'; }).join(''):'<p class="muted" style="margin:0">Belum pernah menerima surat.</p>')+'</div>',
       foot:'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>'+(boleh('ubahKaryawan')?'<button class="btn primary" id="skBaru">'+ico('plus')+'Terbitkan surat</button>':'') });
     d.q('[data-cancel]').onclick=d.close;
     var muat=async function(){ try{ var h=await O.getKaryawanHRById(k.id); onChange((h&&h.sp)||[]); }catch(e){} };

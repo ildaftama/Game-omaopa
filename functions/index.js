@@ -1127,10 +1127,32 @@ exports.suratMonitoring = onCall({ timeoutSeconds: 60 }, async (req) => {
   sh.forEach((x) => { const a = byU[x.id]; if (!a) return; (x.get('sp') || []).forEach((s) => { const j = jenisSurat(s), aktif = !s.berlakuSampai || s.berlakuSampai >= hariIni;
     items.push({ uid: x.id, nama: a.nama, divisi: a.divisi, subDivisi: a.subDivisi, outlet: a.outlet, posisi: a.posisi, nip: a.nip, aktifKaryawan: a.aktif, nonaktif: !a.aktif,
       id: s.id, jenis: j, ke: Number(s.ke) || 0, nomor: s.nomor || '', tanggal: s.tanggal || '', berlakuSampai: s.berlakuSampai || '', alasan: s.alasan || '', rincian: s.rincian || '', aturan: s.aturan || '',
-      ttd: s.ttd || null, berkas: s.berkas ? { nama: s.berkas.nama, tipe: s.berkas.tipe, ukuran: s.berkas.ukuran } : null, dibuatOlehNama: s.dibuatOlehNama || '', dariSaran: !!s.dariSaran,
+      ttd: s.ttd || null, berkas: s.berkas ? { nama: s.berkas.nama, tipe: s.berkas.tipe, ukuran: s.berkas.ukuran } : null, dibuatOlehNama: s.dibuatOlehNama || '', dariSaran: !!s.dariSaran, impor: s.impor ? s.impor.sumber || 'sheet' : '', ditandatangani: s.ditandatangani,
       aktif, sisaHari: s.berlakuSampai ? Math.round((Date.parse(s.berlakuSampai) - Date.parse(hariIni)) / 864e5) : null }); }); });
   return { hariIni, aturan: A, items: items.sort((p, q) => String(q.tanggal).localeCompare(String(p.tanggal))),
     akun: akun.filter((a) => a.aktif).map((a) => ({ uid: a.uid, nama: a.nama, divisi: a.divisi, subDivisi: a.subDivisi, outlet: a.outlet, posisi: a.posisi, nip: a.nip })) };
+});
+// impor riwayat dari sheet monitoring HRD (dibaca di browser HRD) — TANPA notifikasi, tanpa nomor surat
+// tahap 1 {pratinjau:true, rows}: cocokkan nama → akun (persis → mirip → arsip nonaktif); tahap 2 {rows} berisi uid/arsip → simpan
+exports.suratImpor = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {}, T = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+  const rows = (Array.isArray(d.rows) ? d.rows : []).slice(0, 800).map((r) => ({ nama: T(r.nama, 120), outlet: T(r.outlet, 60), divisi: T(r.divisi, 60), tim: T(r.tim, 60),
+    jenis: JENIS_SURAT[r.jenis] ? r.jenis : 'sp', ke: r.jenis === 'sp' ? Math.max(1, Math.min(3, Number(r.ke) || 1)) : 0, tanggal: TGL.test(r.tanggal || '') ? r.tanggal : '', berlakuSampai: TGL.test(r.berlakuSampai || '') ? r.berlakuSampai : '',
+    alasan: T(r.alasan, 600), ttd: r.ttd === true ? true : r.ttd === false ? false : undefined, sumber: T(r.sumber, 80), baris: Number(r.baris) || 0, uid: T(r.uid, 80), arsip: Array.isArray(r.arsip) ? r.arsip.map((x) => T(x, 80)).slice(0, 4) : undefined }))
+    .filter((r) => r.nama && r.tanggal);
+  if (d.pratinjau) { const [akun, semua] = await Promise.all([akunAktifPA(), akunAktifPA(true)]); cocokkanNamaPA(rows, akun); cocokkanMiripPA(rows, akun, semua); return { rows }; }
+  const olehNama = await namaPengguna(oleh), per = {};
+  rows.forEach((r) => { (r.uid ? [r.uid] : (r.arsip || [])).filter((u) => /^[\w-]{3,80}$/.test(u)).forEach((u) => { (per[u] = per[u] || []).push(r); }); });
+  let n = 0, dobel = 0; const uids = Object.keys(per);
+  for (let i = 0; i < uids.length; i += 20) await Promise.all(uids.slice(i, i + 20).map(async (u) => { const ref = db.doc('karyawanHR/' + u);
+    await db.runTransaction(async (tx) => { const s = await tx.get(ref), cur = (s.exists && s.get('sp')) || [], ada = new Set(cur.map((x) => jenisSurat(x) + (Number(x.ke) || 0) + '|' + x.tanggal)), baru = [];
+      per[u].forEach((r) => { const k = r.jenis + r.ke + '|' + r.tanggal; if (ada.has(k)) { dobel++; return; } ada.add(k);
+        const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), jenis: r.jenis, ke: r.ke, nomor: '', tanggal: r.tanggal, berlakuSampai: r.berlakuSampai,
+          alasan: r.alasan || (r.jenis === 'st' ? 'Surat teguran' : r.jenis === 'sp' ? 'Surat peringatan' : 'Surat perjanjian') + ' (perihal tidak tercatat di sheet monitoring)',
+          impor: { sumber: r.sumber, baris: r.baris, namaSheet: r.nama, pada: new Date().toISOString() }, dibuatOleh: oleh, dibuatOlehNama: olehNama, dibuatPada: new Date().toISOString() };
+        if (r.jenis === 'perjanjian' && r.ttd !== undefined) it.ditandatangani = r.ttd; baru.push(it); n++; });
+      if (baru.length) tx.set(ref, { sp: cur.concat(baru).sort((p, q) => String(p.tanggal).localeCompare(String(q.tanggal))), updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true }); }); }));
+  await denyut('surat'); return { ok: true, n, dobel, orang: uids.length };
 });
 exports.suratAturan = onCall(async (req) => {
   const d = req.data || {};

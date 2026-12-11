@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=85"></script>
+<script type="module" src="core-hrd.js?v=86"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="idp-vis.js?v=7"></script>
 <script src="slip-gaji.js?v=4"></script>
@@ -1754,9 +1754,9 @@
         +sumRow('denda',dendaTahun.length,'Denda tahun ini',dendaTahun.length?fmtRp(sumNominal(dendaTahun))+' · bulan ini '+fmtRp(sumNominal(dendaBulan(ym))):'tidak ada denda',dendaTahun.length?'warn':'ok')+'</div>'; },
       bind:function(el,push){ bindSums(el,{ sp:function(){ push(spView(sp)); }, denda:function(){ push(dendaView(denda)); } }); } });
     function spView(list){ return { title:'Surat peringatan & teguran', html:function(){ var t=ymd(new Date());
-      return list.length? list.map(function(s,i){ var on=!s.berlakuSampai||s.berlakuSampai>=t, j=window.SuratHR?SuratHR.jenis(s):'sp', kode=j==='sp'?'SP'+(s.ke||''):j==='st'?'ST':'SPJ', bisa=j!=='perjanjian'||s.berkas;
+      return list.length? list.map(function(s,i){ var on=!s.berlakuSampai||s.berlakuSampai>=t, j=window.SuratHR?SuratHR.jenis(s):'sp', kode=j==='sp'?'SP'+(s.ke||''):j==='st'?'ST':'SPJ', bisa=!s.impor&&(j!=='perjanjian'||s.berkas);
           return '<div class="hris-row"><div class="sum-n '+(on?(j==='sp'?'bad':j==='st'?'warn':''):'')+'" style="min-width:44px;height:38px;font-size:14px">'+kode+'</div><div class="grow"><div class="nm">'+esc(s.alasan||'Surat')+'</div><div class="sub">'+(window.SuratHR?esc(SuratHR.label(s))+' · ':'')+(s.nomor?esc(s.nomor)+' · ':'')+'terbit '+fmtTgl(s.tanggal)+(s.berlakuSampai?' · berlaku sampai '+fmtTgl(s.berlakuSampai):'')+'</div>'
-            +(bisa?'<button class="btn sm" style="margin-top:8px" data-surat="'+i+'">'+(j==='perjanjian'?'Unduh surat':'Lihat / unduh surat')+'</button>':'<div class="sub" style="margin-top:4px">Berkas surat perjanjian belum diunggah HRD.</div>')+'</div><span class="pill '+(on?(j==='sp'?'bad':j==='st'?'warn':'info'):'neutral')+'">'+(j==='perjanjian'&&!s.berlakuSampai?'Tercatat':on?'Aktif':'Selesai')+'</span></div>'; }).join('')
+            +(bisa?'<button class="btn sm" style="margin-top:8px" data-surat="'+i+'">'+(j==='perjanjian'?'Unduh surat':'Lihat / unduh surat')+'</button>':s.impor?'':'<div class="sub" style="margin-top:4px">Berkas surat perjanjian belum diunggah HRD.</div>')+'</div><span class="pill '+(on?(j==='sp'?'bad':j==='st'?'warn':'info'):'neutral')+'">'+(j==='perjanjian'&&!s.berlakuSampai?'Tercatat':on?'Aktif':'Selesai')+'</span></div>'; }).join('')
         : empty('file','Tidak ada SP','Kamu belum pernah menerima surat peringatan. Pertahankan!'); },
       bind:function(el){ el.querySelectorAll('[data-surat]').forEach(function(b){ b.onclick=async function(){ var s=list[+b.getAttribute('data-surat')], j=SuratHR.jenis(s);
         if(j!=='perjanjian'){ SuratHR.cetak(s, orangSaya()); return; }
