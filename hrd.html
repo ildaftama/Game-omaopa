@@ -2410,8 +2410,8 @@
   function bukaAturKarir(selesai){
     var a=(karirData&&karirData.pengaturan)||{};
     var d=openDialog({ title:'Pengaturan Karir & Pengembangan', sub:'Atur apa saja yang boleh dilihat karyawan di omaopa.fun/tim › Performa.',
-      body:'<label class="kr-cek" style="margin:4px 0 10px"><input type="checkbox" id="kaIdp"'+(a.tampilIdp?' checked':'')+'> Tampilkan <b>IDP</b> ke karyawan</label>'
-        +'<label class="kr-cek" style="margin:0 0 12px"><input type="checkbox" id="kaPsi"'+(a.tampilPsikotes?' checked':'')+'> Tampilkan <b>hasil psikotes</b> ke karyawan</label>'
+      body:'<label class="kr-cek" style="margin:4px 0 10px"><input type="checkbox" id="kaIdp"'+(a.tampilIdp?' checked':'')+'> <span>Tampilkan <b>IDP</b> ke karyawan</span></label>'
+        +'<label class="kr-cek" style="margin:0 0 12px"><input type="checkbox" id="kaPsi"'+(a.tampilPsikotes?' checked':'')+'> <span>Tampilkan <b>hasil psikotes</b> ke karyawan</span></label>'
         +'<p class="hint">Berlaku untuk semua karyawan. Sakelar per orang di detail karyawan tetap berlaku: yang disembunyikan per orang tidak akan muncul walau di sini dinyalakan. Catatan HRD, rekomendasi, dan observasi tidak pernah ditampilkan ke karyawan. Riwayat training selalu terlihat.</p>',
       foot:'<span class="spacer"></span><button class="btn quiet" data-cancel>Batal</button><button class="btn primary" id="kaSim">Simpan</button>' });
     d.q('[data-cancel]').onclick=d.close;
