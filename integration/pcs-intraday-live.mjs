@@ -9,6 +9,7 @@ import {collect} from './pcs-sales.mjs';
 import {signIn,readLiveIntraday,writeLiveIntraday,readSmallDoc,writeSmallDoc} from './pack-forecast-reference.mjs';
 import {refreshOffice,OFFICE_KEY} from './office-status.mjs';
 import {STOCK_LIVE_KEY,mergeStockLive,pullDailyToday} from './stock-live.mjs';
+import {FACTORY_PROD_KEY,pullFactoryProd} from './factory-prod.mjs';
 import {LOST_DAILY_KEY,HOUR_PROFILE_KEY,computeDayBoth,mergeLostDay,readTransfers} from './lost-daily.mjs';
 
 // Outlet yang gagal terbaca kali ini tetap memakai angka tarikan sebelumnya pada hari yang sama.
@@ -58,6 +59,14 @@ async function main(){
   await writeSmallDoc(STOCK_LIVE_KEY,mergeStockLive(prev,{date:today,asOf:new Date().toISOString(),results,daily,dailyAt}),idToken,uid);
   console.log('Stok berjalan tersimpan.');
  }catch{console.log('::warning::Stok berjalan belum tersimpan.');}
+ // Produksi Chiffon dari Rekap Produksi (owner 2026-12-11): batas tambahan Chiffon otomatis = stok pabrik nyata.
+ try{
+  const prevF=await readSmallDoc(FACTORY_PROD_KEY,idToken);
+  if(prevF?.asOf&&Date.now()-Date.parse(prevF.asOf)<DAILY_EVERY_MS)console.log('Rekap Produksi dibaca <15 menit lalu.');
+  else{const office=await readSmallDoc(OFFICE_KEY,idToken);
+   if(office?.prodFolder){await writeSmallDoc(FACTORY_PROD_KEY,await pullFactoryProd(office.prodFolder,prevF),idToken,uid);console.log('Rekap Produksi tersimpan.');}
+   else console.log('Folder Rekap Produksi belum diatur.');}
+ }catch{console.log('::warning::Rekap Produksi belum terbaca.');}
  try{await refreshOffice({read:k=>readSmallDoc(k,idToken),write:(k,v)=>writeSmallDoc(k,v,idToken,uid)});}catch{console.log('Data Kantor Mini belum diperbarui.');}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(()=>{console.error('Tarikan omzet sementara belum berhasil. Isi laporan dan akses tidak dicetak.');process.exitCode=1;});

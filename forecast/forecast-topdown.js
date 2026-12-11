@@ -51,9 +51,14 @@ window.ForecastTopdown=(()=>{
 // Data lost harian datang belakangan (dok privat): draft yang dibagi sebelum data itu ada & belum diubah siapa pun dibagi
 // ulang sekali supaya tambahan permintaan ikut masuk (prediksi Dashboard sudah memuatnya -- harus cocok).
 // Juga draft lama (dibuat sebelum fitur ini, dmN belum ada) yang belum diubah.
-function dmRealloc(){try{if(!draft||(draft.dmN!==0&&draft.dmN!==undefined)||draft.date!==date||locked()||!(window.ForecastDemandAdd?.forDate?.(date)?.pcs>0)||hasEdits())return false;
- draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.dmN=lastDmN;draft.dmN=lastDmN;draft.mm={};draft.wadj={};persist();return true;}catch(e){console.warn('dm-realloc',e);return false;}}
+// Stok Chiffon pabrik (Rekap Produksi) baru terbaca / berubah: rencana yang belum diubah forecaster dibagi ulang supaya
+// tambahan Chiffon mengikuti stok nyata (owner 2026-12-11).
+// tanda isi stok (bukan jam baca) supaya pembacaan 15 menitan dengan angka sama tidak membagi ulang
+const fpAt=()=>{const d=window.ForecastFactoryProd?.days?.[date];return d?[7,8,10,11].map(p=>d[p]?.pcs||0).join('/'):'';};
+function dmRealloc(){try{if(!draft||(draft.dmN!==0&&draft.dmN!==undefined&&(draft.fpAt||'')===fpAt())||draft.date!==date||locked()||compute().ids.some(id=>record(id))||!(window.ForecastDemandAdd?.forDate?.(date)?.pcs>0)||hasEdits())return false;
+ draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.dmN=lastDmN;draft.fpAt=fpAt();draft.mm={};draft.wadj={};persist();return true;}catch(e){console.warn('dm-realloc',e);return false;}}
 window.addEventListener?.('forecast-lost-daily',()=>{cache=null;if(dmRealloc()&&document.querySelector('.ft-wrap'))rerender();});
+window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.querySelector('.ft-wrap'))rerender();});
  // ---- Saran buffer HUJAN per outlet (owner 2026-11-12) ----
  // Ramalan peluang hujan (Open-Meteo, rata-rata harian) untuk tanggal kiriman. Outlet berpeluang
  // hujan tinggi diberi SARAN penurunan kiriman; forecaster yang memutuskan (klik per outlet atau
@@ -347,11 +352,18 @@ window.addEventListener?.('forecast-lost-daily',()=>{cache=null;if(dmRealloc()&&
  // sering habis & jarang sisa. OTOMATIS di pembagian (prediksi Dashboard sudah memuat perkiraan jualnya, dan target
  // bagi dikurangi jumlah yang sama -- jadi tidak dobel). Forecaster tetap bisa mengubah angkanya sebelum Simpan.
  let lastDmN=0;
- function applyDemandAdd(cells){const r=window.ForecastDemandAdd?.forDate?.(date);if(!r)return 0;let n=0;
+ function applyDemandAdd(cells){const DA=window.ForecastDemandAdd;if(!DA)return 0;
+  // pembagian dasar Chiffon (+ pesanan outlet) -> batas tambahan dari stok pabrik
+  const base={};for(const id in cells){const ord=draft?.date===date&&draft.orders?.[id]?draft.orders[id]:orderQty(id);for(const p of [7,8,10,11])base[p]=(base[p]||0)+(Number(cells[id][p])||0)+qtyOf(ord?.[p]);}
+  DA.setBase?.(date,base);
+  const r=DA.forDate?.(date);if(!r)return 0;let n=0;
   for(const x of r.list){if(!cells[x.id])continue;cells[x.id][x.p]=(Number(cells[x.id][x.p])||0)+x.add;n+=x.add;}return n;}
  const DM_NAME={0:'Ogura Cheese',1:'Ogura Choco',3:'Malmil Choco',7:'Chiffon Keju',8:'Chiffon Ekstra Keju',10:'Chiffon Lite Ekstra Keju',11:'Chiffon Lite Keju'};
  function dmNote(){const r=window.ForecastDemandAdd?.forDate?.(date);if(!r?.pcs||!draft)return '';const ids=new Set(r.list.map(x=>x.id));
-  if(draft.dmN>0)return `<div class="ft-boost done"><span>Pembagian otomatis sudah termasuk <b>+${nf(r.pcs)} pcs</b> untuk produk yang sering habis & jarang sisa di ${ids.size} outlet (Chiffon, Malmil Choco, Ogura) — sebagian dari lost harian, sesuai kenaikan prediksi.</span></div>`;
+  // Chiffon dibatasi stok pabrik (Rekap Produksi tab tanggal kirim): tunjukkan stok, pemakaian, dan sisa.
+  const ch=Object.entries(r.chiffon||{}).filter(([,x])=>x.want>0).map(([p,x])=>`${DM_NAME[p]} stok ${nf(x.stock)}${x.fac?` (pesanan pabrik ${nf(x.fac)})`:''} → tambahan ${nf(x.used)} dari ${nf(x.want)}`);
+  const chT=ch.length?`<br><small>Chiffon mengikuti stok pabrik di Rekap Produksi: ${esc(ch.join(' · '))}.</small>`:'';
+  if(draft.dmN>0)return `<div class="ft-boost done"><span>Pembagian otomatis sudah termasuk <b>+${nf(r.pcs)} pcs</b> untuk produk yang sering habis & jarang sisa di ${ids.size} outlet (Chiffon, Malmil Choco, Ogura) — sebagian dari lost harian, sesuai kenaikan prediksi.${chT}</span></div>`;
   // Draft dibuat/diubah sebelum tambahan berlaku: prediksi sudah memuatnya, tabel belum -- tunjukkan angkanya.
   const byP={};for(const x of r.list)byP[x.p]=(byP[x.p]||0)+x.add;const parts=Object.entries(byP).sort((a,b)=>b[1]-a[1]).map(([p,n])=>`${DM_NAME[p]} ${n}`).join(', ');
   const tip=[...ids].map(id=>`${name(id)}: ${r.list.filter(x=>x.id===id).map(x=>`${DM_NAME[x.p]} +${x.add}`).join(', ')}`).join('\n');
@@ -404,13 +416,13 @@ window.addEventListener?.('forecast-lost-daily',()=>{cache=null;if(dmRealloc()&&
    try{const s=JSON.parse(localStorage.getItem(draftKey())||'null');if(s?.date===date&&s.cells)draft=s;else draft=null;}catch{draft=null;}
    if(!draft){
     const suggestion=Math.round((c.pred?.pure||c.B||0)*(1+c.net.pct/100)),auto=allocate(suggestion,true);
-    draft={date,target:suggestion,auto,cells:JSON.parse(JSON.stringify(auto)),orders:{},extra:{},notes:{},seen:{},names:PR().names(),perOutlet:true,open:[],dmN:lastDmN};
+    draft={date,target:suggestion,auto,cells:JSON.parse(JSON.stringify(auto)),orders:{},extra:{},notes:{},seen:{},names:PR().names(),perOutlet:true,open:[],dmN:lastDmN,fpAt:fpAt()};
     ensureShape(c);persist();
    }
   }
   if(draft.perOutlet===undefined)draft.perOutlet=true;
   ensureShape(c);
-  if(draft.dmN===undefined&&window.ForecastDemandAdd?.forDate?.(date)?.pcs>0)dmRealloc();
+  if((draft.dmN===undefined&&window.ForecastDemandAdd?.forDate?.(date)?.pcs>0)||(draft.dmN!==undefined&&(draft.fpAt||'')!==fpAt()))dmRealloc();
   // Rencana tim yang LEBIH BARU dari yang terakhir dilihat draft ini (disimpan dari halaman ini,
   // dari tab detail outlet, atau oleh rekan) selalu menang -- tabel ikut angka tim terbaru.
   let synced=false;for(const id of c.ids){const r=record(id);if(r&&(draft.seen[id]||0)<r.revision){seed(id,r);synced=true;}}
@@ -729,7 +741,7 @@ window.addEventListener?.('forecast-lost-daily',()=>{cache=null;if(dmRealloc()&&
   const t=e.target;
   if(t.id==='ft-date'&&/^\d{4}-\d{2}-\d{2}$/.test(t.value)){date=t.value;draft=null;message='';proposal=null;if(!saving)prog=null;return true;}
   if(t.id==='ft-target'){input(e);return true;}
-  if(t.id==='ft-per-outlet'){draft.perOutlet=t.checked;const edited=hasEdits();if(!edited){draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.dmN=lastDmN;draft.mm={};draft.wadj={};message='Pembagian diperbarui.';}else message='Klik "Bagi otomatis" untuk menerapkan pengaturan ini.';persist();return true;}
+  if(t.id==='ft-per-outlet'){draft.perOutlet=t.checked;const edited=hasEdits();if(!edited){draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.dmN=lastDmN;draft.fpAt=fpAt();draft.mm={};draft.wadj={};message='Pembagian diperbarui.';}else message='Klik "Bagi otomatis" untuk menerapkan pengaturan ini.';persist();return true;}
   if(t.dataset.ftCell||t.dataset.ftXr||t.dataset.ftXo||t.dataset.ftOrd||t.dataset.ftNote!==undefined){input(e);return false;}
   return false;
  }
@@ -761,7 +773,7 @@ window.addEventListener?.('forecast-lost-daily',()=>{cache=null;if(dmRealloc()&&
    if(!draft.target){message='Isi target omzet dulu.';return true;}
    const edited=hasEdits();
    if(edited&&!confirm('Angka reguler yang sudah diubah manual akan diganti hasil bagi otomatis. Pesanan, produk lain & catatan tidak berubah. Lanjutkan?'))return false;
-   draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.dmN=lastDmN;draft.mm={};draft.rain={};draft.wadj={};persist();message=`Target ${rp(draft.target)} sudah dibagi ke ${compute().ids.length} outlet. Teliti angkanya, lalu simpan.`;return true;
+   draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.dmN=lastDmN;draft.fpAt=fpAt();draft.mm={};draft.rain={};draft.wadj={};persist();message=`Target ${rp(draft.target)} sudah dibagi ke ${compute().ids.length} outlet. Teliti angkanya, lalu simpan.`;return true;
   }
   const st=e.target.closest('[data-ft-prod-set]');
   if(st){const [pp,dir]=st.dataset.ftProdSet.split(':'),p=+pp,c=compute(),r=PD().plan(prodInputs(c),factoryOrders()?.qty,draft.prodOverride||{},prodOpts()).rows.find(x=>x.p===p);if(r&&r.dir!==dir){draft.prodOverride=draft.prodOverride||{};if(dir===r.auto)delete draft.prodOverride[p];else draft.prodOverride[p]=dir;persist();proposal=null;}return true;}

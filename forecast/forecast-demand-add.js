@@ -27,7 +27,7 @@ window.ForecastDemandAdd=(()=>{
   if(date<FROM)return {date,list:[],pcs:0};
   const recap=window.DAILY_RECAP_SUMMARY?.wasteItems||{};
   const key=date+'|'+(S.updatedAt||'')+'|'+(L.updatedAt||'')+'|'+Object.keys(L.days).length+'|'+Object.keys(recap).length;
-  if(cache?.key===key)return cache.v;
+  if(cache?.key===key)return capChiffon(cache.v);
   const last=sh(date,-2),first=sh(date,-(LOOK+1)),days=[];for(let d=first;d<=last;d=sh(d,1))days.push(d);
   const ids=new Set();for(const d of days)for(const id of Object.keys(L.days[d]||{}))ids.add(id);
   const list=[];
@@ -40,11 +40,36 @@ window.ForecastDemandAdd=(()=>{
    const add=Math.min(Math.round(beta*lost/n),Math.max(2,Math.ceil(.6*sup/n)));
    if(add>0)list.push({id,p,add,lostPerDay:lost/n,wastePct:waste/sup*100,n});
   }
-  const v={date,list,pcs:list.reduce((s,x)=>s+x.add,0)};cache={key,v};return v;
+  const v={date,list,pcs:list.reduce((s,x)=>s+x.add,0)};cache={key,v};return capChiffon(v);
  }
+ // Batas Chiffon dari stok pabrik nyata (owner 2026-12-11). Chiffon untuk kiriman D dibuat shift pagi/Middle D-1 dan
+ // menginap di pabrik sampai dikirim malam D-1, jadi saat rencana D disusun jumlahnya SUDAH TETAP. Tambahan Chiffon
+ // hanya boleh memakai sisa stok: hasil berhasil (Rekap Produksi tab D) - pesanan pabrik - pembagian dasar (termasuk
+ // pesanan outlet). Sisa dibagi dulu ke outlet dengan lost Chiffon terbesar. Tanpa data Rekap Produksi: tanpa batas.
+ // Pembagian dasar yang pasti dikirim Buat forecast lewat setBase(); tanpa itu (mis. Dashboard) dipakai perkiraan
+ // rata-rata kiriman 7 hari terakhir.
+ const CHIFFON=[7,8,10,11],bases={};
+ function setBase(date,base){bases[date]=base;}
+ function factoryOrders(date){const C=window.ForecastPlanCloud;let best=null;
+  for(const r of (C?.allRecords||C?.records||[]))if(!r.deleted&&r.date===date&&r.outlet==='pabrik'&&(!best||(r.revision||0)>(best.revision||0)))best=r;
+  return (best?.plan?.orders||[]).map(Number);}
+ function baseEstimate(date,p){const S=window.STOCK_DAILY,lab=PLAN_LAB[p];let n=0,t=0;
+  for(let k=2;k<=15&&n<7;k++){const day=S?.days?.[sh(date,-k)];if(!day)continue;let s=0;for(const c of Object.values(day))s+=c?.[lab]?.[1]||0;if(s>0){n++;t+=s;}}
+  return n?Math.round(t/n):null;}
+ function capChiffon(v){const F=window.ForecastFactoryProd?.days?.[v.date];if(!F)return v;
+  const fac=factoryOrders(v.date),exact=bases[v.date],info={};let list=v.list;
+  for(const p of CHIFFON){const stock=F[p]?.pcs;if(!(stock>0))continue;
+   // base = pembagian dasar outlet (+ pesanan outlet); pesanan pabrik dikurangkan terpisah
+   const base=exact?(exact[p]||0):(baseEstimate(v.date,p)??0);
+   let left=Math.max(0,Math.floor(stock-(fac[p]||0)-base)),want=0,used=0;const cap=left;
+   const mine=list.filter(x=>x.p===p).sort((a,b)=>b.lostPerDay-a.lostPerDay),keep=new Map();
+   for(const x of mine){want+=x.add;const a=Math.min(x.add,left);left-=a;used+=a;if(a>0)keep.set(x,{...x,add:a});}
+   list=list.flatMap(x=>x.p!==p?[x]:keep.has(x)?[keep.get(x)]:[]);
+   info[p]={stock,base,fac:fac[p]||0,cap,want,used,exact:!!exact};}
+  return {...v,list,pcs:list.reduce((s,x)=>s+x.add,0),chiffon:info};}
  // Perkiraan tambahan omzet (bukan nilai kirim): pcs x harga x bagian yang diperkirakan terjual.
  function expectRevenue(date,outletId,priceOf){const r=forDate(date);if(!r)return 0;let s=0;
   for(const x of r.list){if(outletId&&outletId!=='__all__'&&x.id!==outletId)continue;const pr=(priceOf&&priceOf(x.id,x.p))||REF[x.p]||0;s+=x.add*pr*(CONV[x.p]||0);}
   return s;}
- return {forDate,expectRevenue,BETA,CONV,FROM};
+ return {forDate,expectRevenue,setBase,BETA,CONV,FROM};
 })();
