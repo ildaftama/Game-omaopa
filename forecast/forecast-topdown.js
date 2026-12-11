@@ -351,7 +351,7 @@ window.addEventListener?.('forecast-lost-daily',()=>{cache=null;if(dmRealloc()&&
   for(const x of r.list){if(!cells[x.id])continue;cells[x.id][x.p]=(Number(cells[x.id][x.p])||0)+x.add;n+=x.add;}return n;}
  const DM_NAME={0:'Ogura Cheese',1:'Ogura Choco',3:'Malmil Choco',7:'Chiffon Keju',8:'Chiffon Ekstra Keju',10:'Chiffon Lite Ekstra Keju',11:'Chiffon Lite Keju'};
  function dmNote(){const r=window.ForecastDemandAdd?.forDate?.(date);if(!r?.pcs||!draft)return '';const ids=new Set(r.list.map(x=>x.id));
-  if(draft.dmN>0)return `<div class="ft-boost done">Pembagian otomatis sudah termasuk <b>+${nf(r.pcs)} pcs</b> untuk produk yang sering habis & jarang sisa di ${ids.size} outlet (Chiffon, Malmil Choco, Ogura) — sebagian dari lost harian, sesuai kenaikan prediksi.</div>`;
+  if(draft.dmN>0)return `<div class="ft-boost done"><span>Pembagian otomatis sudah termasuk <b>+${nf(r.pcs)} pcs</b> untuk produk yang sering habis & jarang sisa di ${ids.size} outlet (Chiffon, Malmil Choco, Ogura) — sebagian dari lost harian, sesuai kenaikan prediksi.</span></div>`;
   // Draft dibuat/diubah sebelum tambahan berlaku: prediksi sudah memuatnya, tabel belum -- tunjukkan angkanya.
   const byP={};for(const x of r.list)byP[x.p]=(byP[x.p]||0)+x.add;const parts=Object.entries(byP).sort((a,b)=>b[1]-a[1]).map(([p,n])=>`${DM_NAME[p]} ${n}`).join(', ');
   const tip=[...ids].map(id=>`${name(id)}: ${r.list.filter(x=>x.id===id).map(x=>`${DM_NAME[x.p]} +${x.add}`).join(', ')}`).join('\n');
