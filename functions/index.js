@@ -1960,7 +1960,7 @@ exports.wfaLaporanSaya = onCall(async (req) => {
   const uid = butuhLogin(req), hariIni = tanggalJkt(new Date()), dari = tanggalJkt(new Date(Date.now() - 45 * 864e5));
   const [hari, sl] = await Promise.all([hariWfa(dari, hariIni, uid), db.collection('wfaLaporan').where('karyawanUid', '==', uid).get()]);
   const lap = {}; sl.forEach((x) => { const r = ringkasLaporanWfa(x), k = r.tanggal; if (!lap[k] || r.status !== 'perlu_lapor') lap[k] = r; });
-  return { daftar: hari.filter((h) => h.izin.status !== 'ditolak' && h.absen && h.absen.masuk && h.tanggal <= hariIni).map((h) => ({ tanggal: h.tanggal, masuk: h.absen.masuk, keluar: h.absen.keluar || 0, laporan: lap[h.tanggal] || null }))
+  return { daftar: hari.filter((h) => h.izin.status !== 'ditolak' && h.absen && h.absen.masuk && h.tanggal <= hariIni && (h.tanggal >= LAPOR_WFA_MULAI || lap[h.tanggal])).map((h) => ({ tanggal: h.tanggal, masuk: h.absen.masuk, keluar: h.absen.keluar || 0, laporan: lap[h.tanggal] || null }))
     .sort((a, b) => b.tanggal.localeCompare(a.tanggal)) };
 });
 exports.wfaLaporanKirim = onCall(async (req) => {
@@ -1974,6 +1974,7 @@ exports.wfaLaporanKirim = onCall(async (req) => {
 });
 
 // ---- onboarding perusahaan (HRD) & onboarding divisi (atasan) (#40)
+const LAPOR_WFA_MULAI = '2026-12-11';   // laporan WFA lewat web diminta untuk hari WFA mulai tanggal ini
 const JENIS_ONB = { perusahaan: 'Onboarding perusahaan', divisi: 'Onboarding divisi' };
 async function petaOnboarding(uids) { const out = {}; for (let i = 0; i < uids.length; i += 300) { const refs = uids.slice(i, i + 300).map((u) => db.doc('onboarding/' + u)); if (!refs.length) continue; const s = await db.getAll(...refs); s.forEach((x) => { if (x.exists) out[x.id] = x.data(); }); } return out; }
 const ringkasOnb = (v) => { const r = (x) => (x && x.selesai ? { selesai: true, tanggal: x.tanggal || '', olehNama: x.olehNama || '' } : { selesai: false }); return { perusahaan: r((v || {}).perusahaan), divisi: r((v || {}).divisi) }; };
