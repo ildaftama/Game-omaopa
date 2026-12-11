@@ -101,7 +101,10 @@ window.ForecastShipping=(()=>{
  // ---- Gambar (canvas) ----
  function drawTable({title,accent,soft:headSoft,colLabels,subLabels,sections,showTotal,totalLabel}){
   const F='"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
-  const LW=232,CW=98,TW=showTotal?88:0,RH=30,CH=26,HH=44,SH=24,PAD=28,HEAD=86,FOOT=40;
+  // Owner 2026-12-11 (masukan tim packing): angka & garis diperbesar supaya terbaca di HP tanpa zoom.
+  const LW=230,CW=96,TW=showTotal?96:0,RH=42,CH=28,HH=54,SH=24,PAD=28,HEAD=86,FOOT=40;
+  const wrap2=l=>{l=String(l);if(l.length<=24||l.includes('\n'))return l;const w=l.split(' ');let a='';for(const x0 of w){if((a+' '+x0).trim().length>22&&a)break;a=(a+' '+x0).trim();}return a+'\n'+l.slice(a.length).trim();};
+  const wrap=l=>{l=String(l);if(l.includes('\n')||l.length<=10)return l;const w=l.split(' ');if(w.length<2)return l;let best=null;for(let i=1;i<w.length;i++){const a=w.slice(0,i).join(' '),b=w.slice(i).join(' '),m=Math.max(a.length,b.length);if(!best||m<best[0])best=[m,a+'\n'+b];}return best[1];};
   const cols=colLabels.length,bodyH=sections.reduce((a,s)=>a+(s.title?CH:0)+s.rows.length*RH,0);
   const TWD=LW+CW*cols+TW,W=PAD*2+TWD,headH=HH+(subLabels?SH:0),H=PAD+HEAD+headH+bodyH+FOOT;
   const cv=document.createElement('canvas'),scale=2;cv.width=W*scale;cv.height=H*scale;const x=cv.getContext('2d');x.scale(scale,scale);
@@ -109,36 +112,36 @@ window.ForecastShipping=(()=>{
   const text=(t,tx,ty,{size=13,weight=400,color='#1f2d3a',align='left'}={})=>{x.font=`${weight} ${size}px ${F}`;x.fillStyle=color;x.textAlign=align;x.textBaseline='middle';const ls=String(t).split('\n'),lh=size+3;ls.forEach((l,i)=>x.fillText(l,tx,ty-(ls.length-1)*lh/2+i*lh));};
   const rect=(rx,ry,w,h,c)=>{x.fillStyle=c;x.fillRect(rx,ry,w,h);};
   // Garis tabel tebal & gelap (owner 2026-12-11: supaya mudah dibaca tim packing, seperti sheet lama). Hanya di gambar.
-  const GRID='#2e3a46',GW=1.5;const hline=(ry,c=GRID,w=GW)=>{x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.moveTo(PAD,ry+.5);x.lineTo(PAD+TWD,ry+.5);x.stroke();};
+  const GRID='#000000',GW=2;const hline=(ry,c=GRID,w=GW)=>{x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.moveTo(PAD,ry+.5);x.lineTo(PAD+TWD,ry+.5);x.stroke();};
   rect(0,0,W,H,'#ffffff');rect(0,0,W,6,accent);
   text('OMA OPA CAKERY',PAD,PAD+6,{size:11,weight:700,color:'#8592a0'});
   text(title,PAD,PAD+32,{size:21,weight:700,color:'#1c2b38'});
   text(dateLabel(date),PAD,PAD+58,{size:13,color:'#5f6f7e'});
   let y=PAD+HEAD;const cx=i=>PAD+LW+i*CW+CW/2,tx=PAD+LW+CW*cols+TW/2;
   rect(PAD,y,TWD,headH,soft);
-  text('Produk',PAD+14,y+headH/2,{size:12,weight:700,color:ink});
-  colLabels.forEach((l,i)=>text(l,cx(i),y+HH/2,{size:12,weight:700,color:ink,align:'center'}));
+  text('Produk',PAD+14,y+headH/2,{size:14,weight:800,color:'#111a22'});
+  colLabels.forEach((l,i)=>text(wrap(l),cx(i),y+HH/2,{size:13.5,weight:800,color:'#111a22',align:'center'}));
   if(subLabels)subLabels.forEach((l,i)=>text(l,cx(i),y+HH+SH/2-2,{size:11,color:'#6b7a88',align:'center'}));
-  if(showTotal)text(totalLabel||'TOTAL',tx,y+headH/2,{size:12,weight:700,color:ink,align:'center'});
-  y+=headH;hline(y-1,GRID,2.5);
+  if(showTotal)text(totalLabel||'TOTAL',tx,y+headH/2,{size:13.5,weight:800,color:'#111a22',align:'center'});
+  y+=headH;hline(y-1,GRID,4);
   let zebra=0;
   for(const s of sections){
-   if(s.title){rect(PAD,y,TWD,CH,'#f1f4f7');text(s.title.toUpperCase(),PAD+14,y+CH/2,{size:10.5,weight:700,color:'#66768a'});y+=CH;hline(y);zebra=0;}
+   if(s.title){rect(PAD,y,TWD,CH,'#f1f4f7');text(s.title.toUpperCase(),PAD+14,y+CH/2,{size:12,weight:800,color:'#3d4a57'});y+=CH;hline(y);zebra=0;}
    for(const r of s.rows){
     if(r.bg){rect(PAD,y,TWD,RH,r.bg);if(showTotal)rect(PAD+LW+CW*cols,y,TW,RH,shade(r.bg,.06));zebra++;}
     else{rect(PAD,y,TWD,RH,zebra++%2?'#fafbfc':'#ffffff');if(showTotal)rect(PAD+LW+CW*cols,y,TW,RH,totBg);}
     let lx=PAD+14;if(r.dot&&!r.bg){x.fillStyle=r.dot;x.beginPath();x.arc(lx+4,y+RH/2,4.5,0,Math.PI*2);x.fill();lx+=16;}
-    text(r.label,lx,y+RH/2,{size:13,color:'#24323f'});
-    const cellTxt=(v,px,bold)=>{if(v==null||v==='')return text(v==null?'—':'',px,y+RH/2,{size:13,color:'#b7c0ca',align:'center'});if(typeof v==='number'||/^\d+$/.test(String(v))){const n=Number(v);return text(nf(n),px,y+RH/2,{size:13,weight:n?700:400,color:n?(bold?ink:'#1c2b38'):'#b7c0ca',align:'center'});}text(v,px,y+RH/2,{size:11.5,color:'#24323f',align:'center'});};
+    text(wrap2(r.label),lx,y+RH/2,{size:15,weight:600,color:'#111a22'});
+    const cellTxt=(v,px,bold)=>{if(v==null||v==='')return text(v==null?'—':'',px,y+RH/2,{size:16,color:'#9aa5b0',align:'center'});if(typeof v==='number'||/^\d+$/.test(String(v))){const n=Number(v);return text(nf(n),px,y+RH/2,{size:n?24:17,weight:n?800:400,color:n?'#000000':'#8f9aa5',align:'center'});}text(v,px,y+RH/2,{size:13,weight:600,color:'#111a22',align:'center'});};
     r.values.forEach((v,i)=>cellTxt(v,cx(i)));
     if(showTotal)cellTxt(r.total,tx,true);
     y+=RH;hline(y);
    }
   }
   x.strokeStyle=GRID;x.lineWidth=GW;for(let i=0;i<=cols;i++){if(i===0||i===cols&&!showTotal)continue;const vx=PAD+LW+i*CW+.5;x.beginPath();x.moveTo(vx,PAD+HEAD);x.lineTo(vx,y);x.stroke();}
-  x.strokeStyle=GRID;x.lineWidth=2.5;const vx0=PAD+LW+.5;x.beginPath();x.moveTo(vx0,PAD+HEAD);x.lineTo(vx0,y);x.stroke();
+  x.strokeStyle=GRID;x.lineWidth=4;const vx0=PAD+LW+.5;x.beginPath();x.moveTo(vx0,PAD+HEAD);x.lineTo(vx0,y);x.stroke();
   if(showTotal){const vt=PAD+LW+CW*cols+.5;x.beginPath();x.moveTo(vt,PAD+HEAD);x.lineTo(vt,y);x.stroke();}
-  x.lineWidth=2.5;x.strokeRect(PAD+1,PAD+HEAD+1,TWD-2,y-PAD-HEAD-2);
+  x.lineWidth=4;x.strokeRect(PAD+2,PAD+HEAD+2,TWD-4,y-PAD-HEAD-4);
   const stamp=new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   text(`Dibuat dari Forecast Oma Opa · ${stamp} WIB`,PAD,y+FOOT/2+2,{size:10.5,color:'#97a3ae'});
   return cv;
