@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=9">
-<link rel="stylesheet" href="hrd-layout.css?v=89">
+<link rel="stylesheet" href="hrd-layout.css?v=90">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
@@ -1709,7 +1709,8 @@
       foot.hidden=true; return;
     }
     var shown=list.slice(0,state.kLimit), sel=state.kSel;
-    box.innerHTML=shown.map(function(k){ var s=statusOf(k);
+    var balik=(!q && !fo && /^(aktif|nonaktif|semua)$/.test(state.kStatus) && (pilih || state.kSemua))?'<div class="k-balik"><button type="button" class="btn quiet sm" id="kBalik">‹ Ringkasan kelompok</button><span>'+(pilih?esc(pilih.judul)+' · ':'')+list.length+' orang</span></div>':'';
+    box.innerHTML=balik+shown.map(function(k){ var s=statusOf(k);
       return '<div class="hris-row clickable'+(sel&&sel[k.id]?' selected':'')+'" data-k="'+esc(k.id)+'" tabindex="0">'+(sel?'<span class="row-check" aria-hidden="true">'+(sel[k.id]?ico('check'):'')+'</span>':'')+avatar(k.namaLengkap)
         +'<div class="grow"><div class="nm">'+esc(k.namaLengkap||'(tanpa nama)')+(k.nomorPegawai?'<span class="id">#'+esc(k.nomorPegawai)+'</span>':'')+(k.isDummy?'<span class="pill neutral">Contoh</span>':'')+(s==='aktif'&&!punyaAkun(k)?'<span class="pill info no-akun">Belum punya akun</span>':'')+(k.loginId?'<span class="id">@'+esc(k.loginId)+'</span>':'')+(k.peran?'<span class="pill info">'+esc(namaPeran(k.peran))+'</span>':'')+'</div>'
         +'<div class="sub">'+esc(orgLabelOf(k))+' · '+esc(k.outlet||'Lokasi belum diatur')+(s==='pending'&&k.ts?' · daftar '+fmtTgl(new Date(k.ts).toISOString().slice(0,10)):'')+(s==='nonaktif'&&k.statusManualAlasan?' · '+esc(k.statusManualAlasan):'')+'</div>'
@@ -1720,6 +1721,7 @@
         +'<div class="meta">'+STATUS_PILL[s]+(s==='pending'?'<button class="btn primary sm" data-review="'+esc(k.id)+'">Tinjau</button>':state.kStatus==='kontrak'&&!sel&&boleh('ubahKaryawan')?'<button class="btn sm danger-soft" data-tdp="'+esc(k.id)+'">Tidak diperpanjang</button>':'<span class="chev">›</span>')+'</div></div>';
     }).join('');
     foot.hidden=false;
+    var kb=document.getElementById('kBalik'); if(kb) kb.onclick=function(){ state.kSemua=false; ['kG1','kG2','kG3'].forEach(function(id){ document.getElementById(id).value=''; }); document.getElementById('kG1').dispatchEvent(new Event('change')); };
     if(sel){
       var nSel=Object.keys(sel).length, allSel=list.length&&list.every(function(k){ return sel[k.id]; });
       foot.className='card-foot sel-bar';

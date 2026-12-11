@@ -1455,3 +1455,4 @@ button.rk-kpi:hover{border-color:#c9d5e4;box-shadow:var(--shadow-2);transform:tr
 .k-gc-c button.lagi{background:none;border-style:dashed;color:var(--sub)}
 .k-ring-f{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;font-size:12px}
 @media (max-width:640px){ .k-ring{padding:14px 12px} .k-grup{grid-template-columns:1fr} }
+.k-balik{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:#f8fafc;font-size:12.5px;color:var(--sub)}
