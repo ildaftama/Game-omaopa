@@ -1078,3 +1078,21 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .kr-sk{display:flex;align-items:center;gap:6px;min-width:70px}
 .kr-sk i{display:block;flex:1;height:5px;border-radius:99px;background:var(--line);position:relative;overflow:hidden}
 .kr-sk i::after{content:'';position:absolute;inset:0;width:var(--p);background:var(--accent);border-radius:99px}
+
+/* Daftar berkelompok PA/Karir (11 Des 2026) */
+details.grp>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:15px 22px;cursor:pointer;border-bottom:1px solid var(--line);transition:background var(--fx-fast) var(--fx-ease)}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary:hover{background:var(--hover)}
+details.grp>summary .grp-nm{font-weight:650;font-size:14.5px;color:var(--ink);min-width:0}
+details.grp>summary .grp-nm small{display:block;font-weight:400;font-size:12px;color:var(--sub);margin-top:1px}
+details.grp>summary .grp-meta{margin-left:auto;display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}
+details.grp>summary .grp-n{min-width:34px;text-align:right;font-size:15px;color:var(--ink)}
+details.grp>summary .chev{color:var(--sub-2);transition:transform var(--fx-med) var(--fx-ease)}
+details.grp[open]>summary .chev{transform:rotate(90deg)}
+details.grp[open]>summary{background:var(--bg-2,#f6f8fb)}
+details.grp.sub>summary{padding:12px 22px 12px 40px}
+details.grp.sub>summary .grp-nm{font-weight:600;font-size:13.5px}
+details.grp.sub[open]>summary{background:transparent}
+details.grp.sub .hris-row{padding-left:40px}
+details.grp>.grp-body>.hris-row{border-bottom:1px solid var(--line)}
+@media(max-width:560px){details.grp>summary{padding:13px 14px;flex-wrap:wrap}details.grp>summary .grp-meta{order:3;flex:1 1 100%;justify-content:flex-start;margin-left:0}details.grp>summary .grp-n{margin-left:auto}details.grp.sub>summary{padding-left:24px}details.grp.sub .hris-row{padding-left:24px}}

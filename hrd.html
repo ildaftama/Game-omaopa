@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=8">
-<link rel="stylesheet" href="hrd-layout.css?v=68">
+<link rel="stylesheet" href="hrd-layout.css?v=69">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
@@ -2186,6 +2186,26 @@
   function tonePA(s){ return s>=4.5?'ok':s>=3.5?'info':s>=2.5?'warn':'bad'; }
   function ketPendek(k,s){ var t=String(k||'').split(/\s[–-]\s/)[0]; return t||(s>=4.5?'Sangat Baik':s>=3.5?'Baik':s>=2.5?'Cukup':'Perlu Perbaikan'); }
   function barPA(nama,v,grup){ var p=Math.max(0,Math.min(100,v/5*100)); return '<div class="pa-bar"><div class="pa-bar-l"><span>'+esc(nama)+(grup?' <small class="muted">· '+esc(grup)+'</small>':'')+'</span><b>'+esc(String(v))+'</b></div><i class="'+tonePA(v)+'" style="--p:'+p+'%"></i></div>'; }
+  // Daftar berkelompok (PA, Karir): ringkas per divisi dulu → sub-kelompok → baru nama orang (permintaan owner 11 Des: jangan langsung banyak)
+  var grpBuka={};
+  function grpKunci(x){ var sub=String(x.subDivisi||''), d=String(x.divisi||''), atas=x.nonaktif?'Mantan karyawan (arsip)':grupAtas(d), s;
+    if(x.nonaktif) s=''; else if(/management/i.test(sub)) s='Manajemen';
+    else if(atas==='Outlet & BD'){ s=d==='Business Development'?'Business Development':/admin outlet/i.test(sub)?'Admin outlet':/admin cs|customer service|^cs$/i.test(sub)?'CS':kategoriLokasi(x.outlet); if(s==='Office'||s==='Pabrik'||s==='Lainnya') s=sub||'Lainnya'; }
+    else s=sub||x.posisi||'Lainnya';
+    return { atas:atas, sub:s }; }
+  function grupDaftar(id, items, rowFn, metaFn, cari){
+    var top={}, urutTop=['Outlet & BD','Pabrik'];
+    items.forEach(function(x){ var k=grpKunci(x), t=top[k.atas]=top[k.atas]||{ nm:k.atas, items:[], sub:{} }; t.items.push(x); (t.sub[k.sub]=t.sub[k.sub]||[]).push(x); });
+    var T=Object.keys(top).map(function(k){ return top[k]; }).sort(function(a,b){ var ar=/arsip/.test(a.nm)?1:0, br=/arsip/.test(b.nm)?1:0, ia=urutTop.indexOf(a.nm), ib=urutTop.indexOf(b.nm); return ar-br || (ia<0?9:ia)-(ib<0?9:ib) || b.items.length-a.items.length; });
+    var buka=function(k){ return cari || items.length<=10 || grpBuka[id+'|'+k]; };
+    var ringkas=function(L){ var m=metaFn?metaFn(L):''; return '<span class="grp-meta">'+m+'</span><b class="grp-n">'+L.length+'</b><span class="chev">›</span>'; };
+    var orang=function(L){ return L.slice().sort(function(a,b){ return String(a.nama).localeCompare(String(b.nama)); }).map(rowFn).join(''); };
+    return T.map(function(t){ var S=Object.keys(t.sub).sort(function(a,b){ var ma=a==='Manajemen'?0:1, mb=b==='Manajemen'?0:1; return ma-mb || t.sub[b].length-t.sub[a].length || a.localeCompare(b); });
+      var pecah=S.length>1 && t.items.length>8;
+      return '<details class="grp" data-grp="'+esc(t.nm)+'"'+(buka(t.nm)?' open':'')+'><summary><span class="grp-nm">'+esc(t.nm)+(pecah?'<small>'+S.length+' kelompok</small>':'')+'</span>'+ringkas(t.items)+'</summary><div class="grp-body">'
+        +(pecah?S.map(function(s){ var L=t.sub[s], k=t.nm+'/'+s; return '<details class="grp sub" data-grp="'+esc(k)+'"'+(buka(k)?' open':'')+'><summary><span class="grp-nm">'+esc(s)+'</span>'+ringkas(L)+'</summary><div class="grp-body">'+orang(L)+'</div></details>'; }).join(''):orang(t.items))
+        +'</div></details>'; }).join(''); }
+  function grupIkat(id, box){ box.querySelectorAll('details.grp').forEach(function(d){ d.addEventListener('toggle', function(){ grpBuka[id+'|'+d.getAttribute('data-grp')]=d.open; }); }); }
   async function renderPA(body,act,paksa){
     var per=state.paPer||kuartalIni(), thIni=new Date().getFullYear(), opsi=[];
     for(var y=thIni;y>=thIni-1;y--) for(var k=4;k>=1;k--) opsi.push(y+'-Q'+k);
@@ -2213,10 +2233,13 @@
     function gambar(){ var q=(document.getElementById('paQ').value||'').toLowerCase(), fk=document.getElementById('paKet').value, fd=document.getElementById('paDiv').value;
       var D=L.filter(function(x){ return (!q||x.nama.toLowerCase().indexOf(q)>=0) && (!fd||x.divisi===fd) && (!fk||tonePA(x.skor)===fk); });
       var box=document.getElementById('paList'), foot=document.getElementById('paFoot');
-      box.innerHTML=D.length?D.map(function(x){ return '<div class="hris-row clickable" data-pa="'+esc(x.id)+'" tabindex="0">'+avatar(x.nama)+'<div class="grow"><div class="nm">'+esc(x.nama)+(x.nonaktif?' <span class="pill neutral">nonaktif</span>':'')+'</div><div class="sub">'+esc([x.divisi,x.subDivisi,x.outlet||x.posisi].filter(Boolean).join(' · '))+'</div><div style="margin-top:5px"><span class="pill '+tonePA(x.skor)+'">'+esc(ketPendek(x.keterangan,x.skor))+'</span></div></div>'
-          +'<div class="meta"><span class="pa-skor '+tonePA(x.skor)+'">'+esc(String(x.skor).replace('.',','))+'<small>/5</small></span></div></div>'; }).join('')
+      var rowPA=function(x){ return '<div class="hris-row clickable" data-pa="'+esc(x.id)+'" tabindex="0">'+avatar(x.nama)+'<div class="grow"><div class="nm">'+esc(x.nama)+(x.nonaktif?' <span class="pill neutral">nonaktif</span>':'')+'</div><div class="sub">'+esc([x.divisi,x.subDivisi,x.outlet||x.posisi].filter(Boolean).join(' · '))+'</div><div style="margin-top:5px"><span class="pill '+tonePA(x.skor)+'">'+esc(ketPendek(x.keterangan,x.skor))+'</span></div></div>'
+          +'<div class="meta"><span class="pa-skor '+tonePA(x.skor)+'">'+esc(String(x.skor).replace('.',','))+'<small>/5</small></span></div></div>'; };
+      var metaPA=function(G){ var r=G.reduce(function(s,x){ return s+(+x.skor||0); },0)/G.length, pro=G.filter(function(x){ return x.skor>=4.5; }).length, low=G.filter(function(x){ return x.skor<2.5; }).length;
+        return '<span class="pill '+tonePA(r)+'">rata-rata '+r.toFixed(2).replace('.',',')+'</span>'+(pro?'<span class="pill ok">'+pro+' promosi</span>':'')+(low?'<span class="pill bad">'+low+' perlu perbaikan</span>':''); };
+      box.innerHTML=D.length?grupDaftar('pa',D,rowPA,metaPA,!!q)
         :(L.length?empty('search','Tidak ada yang cocok','Ubah filter atau kata kunci.'):empty('chart','Belum ada PA di '+labelPer(per),boleh('ubahKaryawan')?'Klik "Impor dari sheet PA" lalu tempel tautan sheet PA kuartal ini.':'HRD belum mengisi penilaian periode ini.'));
-      foot.hidden=!L.length; foot.innerHTML='<span>'+D.length+' karyawan</span>';
+      foot.hidden=!L.length; foot.innerHTML='<span>'+D.length+' karyawan · ketuk kelompok untuk melihat nama</span>'; grupIkat('pa',box);
       box.querySelectorAll('[data-pa]').forEach(function(rw){ function buka(){ var x=L.filter(function(z){ return z.id===rw.getAttribute('data-pa'); })[0]; if(x) detailPA(x); } rw.onclick=buka; rw.onkeydown=function(e){ if(e.key==='Enter') buka(); }; }); }
     function detailPA(x){
       var ubah=boleh('ubahKaryawan');
@@ -2332,13 +2355,16 @@
           if(f==='ada'&&!p&&!t) return false; if(f==='psikotes'&&!p) return false; if(f==='training'&&!t) return false; if(f==='belum'&&(p||t)) return false;
           return !q||a.nama.toLowerCase().indexOf(q)>=0; });
         n=A.length;
-        box.innerHTML=A.length?A.map(function(a){ var p=(psi[a.uid]||[])[0], t=tr[a.uid]||[], ip=idp[a.uid];
+        var rowKr=function(a){ var p=(psi[a.uid]||[])[0], t=tr[a.uid]||[], ip=idp[a.uid];
             return '<div class="hris-row clickable" data-kr="'+esc(a.uid)+'" tabindex="0">'+avatar(a.nama)+'<div class="grow"><div class="nm">'+esc(a.nama)+'</div><div class="sub">'+esc([a.divisi,a.subDivisi,a.outlet].filter(Boolean).join(' · '))+'</div>'
-              +'<div class="kr-pills">'+(ip?'<span class="pill ok">IDP'+(ip.jabatan?' · '+esc(ip.jabatan):'')+'</span> ':'')+(p?'<span class="pill info">Psikotes'+(p.tipeKepribadian?' · '+esc(String(p.tipeKepribadian).split(' (')[0]):'')+'</span>'+(p.tampil===false?' <span class="pill neutral">disembunyikan</span>':''):'')+(t.length?' <span class="pill neutral">'+t.length+' training</span>':'')+(!p&&!ip&&!t.length?'<span class="muted" style="font-size:12.5px">Belum ada data</span>':'')+'</div></div><span class="chev">›</span></div>'; }).join('')
+              +'<div class="kr-pills">'+(ip?'<span class="pill ok">IDP'+(ip.jabatan?' · '+esc(ip.jabatan):'')+'</span> ':'')+(p?'<span class="pill info">Psikotes'+(p.tipeKepribadian?' · '+esc(String(p.tipeKepribadian).split(' (')[0]):'')+'</span>'+(p.tampil===false?' <span class="pill neutral">disembunyikan</span>':''):'')+(t.length?' <span class="pill neutral">'+t.length+' training</span>':'')+(!p&&!ip&&!t.length?'<span class="muted" style="font-size:12.5px">Belum ada data</span>':'')+'</div></div><span class="chev">›</span></div>'; };
+        var metaKr=function(G){ var ni=G.filter(function(a){ return idp[a.uid]; }).length, np=G.filter(function(a){ return psi[a.uid]; }).length, nt=G.filter(function(a){ return tr[a.uid]; }).length;
+          return (ni?'<span class="pill ok">'+ni+' IDP</span>':'')+(np?'<span class="pill info">'+np+' psikotes</span>':'')+(nt?'<span class="pill neutral">'+nt+' training</span>':''); };
+        box.innerHTML=A.length?grupDaftar('kr'+f,A,rowKr,metaKr,!!q)
           :empty('users',f==='ada'?'Belum ada data karir':'Tidak ada yang cocok',f==='ada'?(ubah?'Mulai dengan "Impor psikotes" atau "Impor training".':'HRD belum mengisi data.'):'Ubah filter atau kata kunci.');
         box.querySelectorAll('[data-kr]').forEach(function(rw){ var buka=function(){ detailKarir(byU[rw.getAttribute('data-kr')]); }; rw.onclick=buka; rw.onkeydown=function(e){ if(e.key==='Enter') buka(); }; });
       }
-      foot.hidden=!n; foot.innerHTML='<span>'+n+(view==='sesi'?' sesi':' karyawan')+'</span>';
+      foot.hidden=!n; foot.innerHTML='<span>'+n+(view==='sesi'?' sesi':' karyawan · ketuk kelompok untuk melihat nama')+'</span>'; if(view!=='sesi') grupIkat('kr'+document.getElementById('krF').value,box);
     }
     function detailKarir(a){
       var T=(tr[a.uid]||[]).slice().sort(function(x,y){ return String(y.tanggal).localeCompare(String(x.tanggal)); });
