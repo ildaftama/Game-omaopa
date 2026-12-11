@@ -48,6 +48,10 @@ window.ForecastTopdown=(()=>{
  let date=null,cache=null,draft=null,message='',saving=false,prog=null;
  window.addEventListener?.('forecast-data-refreshed',()=>{cache=null;});
  window.addEventListener?.('forecast-sources-loaded',()=>{cache=null;});
+// Data lost harian datang belakangan (dok privat): draft yang dibagi sebelum data itu ada & belum diubah siapa pun dibagi
+// ulang sekali supaya tambahan permintaan ikut masuk (prediksi Dashboard sudah memuatnya -- harus cocok).
+window.addEventListener?.('forecast-lost-daily',()=>{cache=null;try{if(!draft||draft.dmN!==0||draft.date!==date||locked()||!(window.ForecastDemandAdd?.forDate?.(date)?.pcs>0)||hasEdits())return;
+ draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.dmN=lastDmN;draft.mm={};draft.wadj={};persist();if(document.querySelector('.ft-wrap'))rerender();}catch(e){console.warn('dm-realloc',e);}});
  // ---- Saran buffer HUJAN per outlet (owner 2026-11-12) ----
  // Ramalan peluang hujan (Open-Meteo, rata-rata harian) untuk tanggal kiriman. Outlet berpeluang
  // hujan tinggi diberi SARAN penurunan kiriman; forecaster yang memutuskan (klik per outlet atau
@@ -340,6 +344,7 @@ window.ForecastTopdown=(()=>{
  // Tambahan permintaan per outlet x produk (owner 2026-12-11, forecast-demand-add.js): Chiffon, Malmil Choco, Ogura yang
  // sering habis & jarang sisa. OTOMATIS di pembagian (prediksi Dashboard sudah memuat perkiraan jualnya, dan target
  // bagi dikurangi jumlah yang sama -- jadi tidak dobel). Forecaster tetap bisa mengubah angkanya sebelum Simpan.
+ let lastDmN=0;
  function applyDemandAdd(cells){const r=window.ForecastDemandAdd?.forDate?.(date);if(!r)return 0;let n=0;
   for(const x of r.list){if(!cells[x.id])continue;cells[x.id][x.p]=(Number(cells[x.id][x.p])||0)+x.add;n+=x.add;}return n;}
  function dmNote(){const r=window.ForecastDemandAdd?.forDate?.(date);if(!r?.pcs)return '';const ids=new Set(r.list.map(x=>x.id));
@@ -355,7 +360,7 @@ window.ForecastTopdown=(()=>{
   applyModelSplit(cells,c,wOf);
   applyCenters(cells);
   applyTargetedRaise(cells);
-  applyDemandAdd(cells);
+  lastDmN=applyDemandAdd(cells);
   for(const id in cells)cells[id]=cells[id].map(String);
   return cells;
  }
@@ -392,7 +397,7 @@ window.ForecastTopdown=(()=>{
    try{const s=JSON.parse(localStorage.getItem(draftKey())||'null');if(s?.date===date&&s.cells)draft=s;else draft=null;}catch{draft=null;}
    if(!draft){
     const suggestion=Math.round((c.pred?.pure||c.B||0)*(1+c.net.pct/100)),auto=allocate(suggestion,true);
-    draft={date,target:suggestion,auto,cells:JSON.parse(JSON.stringify(auto)),orders:{},extra:{},notes:{},seen:{},names:PR().names(),perOutlet:true,open:[]};
+    draft={date,target:suggestion,auto,cells:JSON.parse(JSON.stringify(auto)),orders:{},extra:{},notes:{},seen:{},names:PR().names(),perOutlet:true,open:[],dmN:lastDmN};
     ensureShape(c);persist();
    }
   }
