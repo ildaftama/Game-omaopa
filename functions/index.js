@@ -1402,13 +1402,23 @@ function tebakPeriodePA(teks) {
   const s = String(teks || '').toUpperCase(), B = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
   const m = s.match(/\b(JAN|FEB|MAR|APR|MEI|MAY|JUN|JUL|AGU|AGS|AUG|SEP|OKT|OCT|NOV|DES|DEC)[A-Z]*\s*'?(\d{4}|\d{2})\b/); if (!m) return null;
   const alias = { MAY: 'MEI', AGS: 'AGU', AUG: 'AGU', OCT: 'OKT', DEC: 'DES' }, b = B.indexOf(alias[m[1]] || m[1]) + 1, y = m[2].length === 2 ? '20' + m[2] : m[2];
-  return b ? { tahun: y, kuartal: Math.ceil(b / 3) } : null;
+  if (!b) return null; const q = Math.floor(b / 3); // PA dibuat di akhir/sesudah kuartal: Mar→Q1, Jun→Q2, Sep→Q3, Des→Q4, Jan–Feb→Q4 tahun lalu, Apr–Mei→Q1 …
+  return q ? { tahun: y, kuartal: q } : { tahun: String(Number(y) - 1), kuartal: 4 };
 }
 function bacaTabPA(rows, tab) {
   const hi = rows.slice(0, 15).findIndex((r) => r.some((c) => String(c).trim().toUpperCase() === 'NAMA KARYAWAN')); if (hi < 0) return [];
   const H = rows[hi].map((c) => String(c).replace(/\s+/g, ' ').trim()), U = H.map((h) => h.toUpperCase()), G = (rows[hi - 1] || []).map((c) => String(c).replace(/\s+/g, ' ').trim());
   const iNama = U.indexOf('NAMA KARYAWAN'), iOut = U.indexOf('OUTLET'), iPos = U.indexOf('POSISI'), iJoin = U.findIndex((h) => h.startsWith('TANGGAL JOIN') || h === 'JOIN' || h === 'TANGGAL MASUK');
-  const iSkor = U.findIndex((h) => h.startsWith('SKOR')); if (iSkor < 0) return [];
+  const iSkor = U.findIndex((h) => h.startsWith('SKOR'));
+  if (iSkor < 0) { // format MASTER PA: satu kolom skor per putaran ("Okt 25", "Jan 26", "Mar 26")
+    const kol = H.map((h, i) => ({ i, p: /^[A-Za-z]{3,9}\s*'?\d{2,4}$/.test(h) ? tebakPeriodePA(h) : null })).filter((x) => x.p); if (!kol.length) return [];
+    const out = [];
+    rows.slice(hi + 1).forEach((r, k) => { const nama = String(r[iNama] || '').replace(/\s+/g, ' ').trim(); if (!nama || !/[a-z]/i.test(nama)) return;
+      kol.forEach((c) => { const v = angkaSheet(r[c.i]); if (!(v > 0 && v <= 5)) return; const skor = Math.round(v * 100) / 100;
+        out.push({ tab, baris: hi + k + 2, nama: nama.slice(0, 80), outlet: iOut >= 0 ? String(r[iOut] || '').trim().slice(0, 60) : '', posisi: iPos >= 0 ? String(r[iPos] || '').trim().slice(0, 60) : '',
+          skor, keterangan: ketPA(skor), catatan: '', kriteria: [], lengkap: true, jumlahKriteria: 0, periode: c.p.tahun + '-Q' + c.p.kuartal, kolom: H[c.i] }); }); });
+    return out;
+  }
   const iKet = U.findIndex((h, i) => i > iSkor && h === 'KETERANGAN'), iCat = U.findIndex((h, i) => i > iSkor && h === 'CATATAN');
   const krit = []; let grup = '';
   for (let i = Math.max(iNama, iOut, iPos, iJoin) + 1; i < iSkor; i++) { if (G[i]) grup = G[i]; if (H[i]) krit.push({ i, nama: H[i].slice(0, 80), grup: /^penilaian$/i.test(grup) ? '' : grup.slice(0, 60) }); }
@@ -1421,13 +1431,27 @@ function bacaTabPA(rows, tab) {
       skor, keterangan: ((iKet >= 0 && String(r[iKet] || '').trim()) || ketPA(skor)).slice(0, 120), catatan: iCat >= 0 ? String(r[iCat] || '').trim().slice(0, 500) : '', kriteria: nilai, lengkap: nilai.length === krit.length, jumlahKriteria: krit.length }); });
   return out;
 }
-async function akunAktifPA() {
-  const [sk, sh] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').get()]);
+async function akunAktifPA(semua) {
+  const [sk, sh] = await Promise.all([semua ? db.collection('karyawan').get() : db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').get()]);
   const hr = {}; sh.forEach((x) => { hr[x.id] = x.data(); });
-  return sk.docs.map((x) => ({ uid: x.id, ...x.data() })).filter((v) => v.active !== false && !v.isDummy)
-    .map((v) => { const h = hr[v.uid] || {}; return { uid: v.uid, nama: v.namaLengkap || '', divisi: h.divisi || v.divisi || '', subDivisi: h.subDivisi || v.subDivisi || '', outlet: v.outlet || '', posisi: v.posisi || h.posisi || '' }; })
+  return sk.docs.map((x) => ({ uid: x.id, ...x.data() })).filter((v) => !v.isDummy && v.namaLengkap && (semua || v.active !== false))
+    .map((v) => { const h = hr[v.uid] || {}; return { uid: v.uid, nama: v.namaLengkap || '', divisi: h.divisi || v.divisi || '', subDivisi: h.subDivisi || v.subDivisi || '', outlet: v.outlet || '', posisi: v.posisi || h.posisi || '',
+      aktif: v.active !== false && v.approvalStatus === 'approved', status: v.active === false ? 'nonaktif' : (v.approvalStatus || '') }; })
     .sort((a, b) => a.nama.localeCompare(b.nama));
 }
+// kemiripan nama per kata: sama = 1, awalan (≥4 huruf, "Malik"~"Maliky") = .9, beda 1–2 huruf ("Ayusivi"~"Ayusiwi") = .8; "Muhammad"/inisial diabaikan
+const KATA_ABAI = new Set(['muhammad', 'muhamad', 'mohammad', 'mochammad', 'moch', 'muh', 'moh', 'mhd']);
+const kataNama = (x) => String(x || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w.length >= 3 && !KATA_ABAI.has(w));
+function jarak(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } } return d[b.length]; }
+function skorKata(t, ka) { let m = 0; for (const w of ka) { let v = 0;
+  if (w === t) v = 1; else if (Math.min(w.length, t.length) >= 4 && (w.startsWith(t) || t.startsWith(w))) v = 0.9; else { const j = jarak(w, t); if ((j === 1 && t.length >= 5) || (j === 2 && t.length >= 8)) v = 0.8; }
+  if (v > m) m = v; } return m; }
+function skorNama(nama, akunNama) { const k = kataNama(nama), ka = kataNama(akunNama); if (!k.length || !ka.length) return 0;
+  const s = k.map((t) => skorKata(t, ka)); if (s[0] < 0.8 && k.length > 1 && s.filter((x) => x >= 0.8).length < 2) return 0; // kata pertama harus mirip, kecuali ≥2 kata lain cocok
+  return s.reduce((a, b) => a + b, 0) / k.length; }
+function cariMirip(nama, akun) { const sk = akun.map((a) => ({ a, s: skorNama(nama, a.nama) })).filter((x) => x.s >= 0.6).sort((x, y) => y.s - x.s);
+  if (!sk.length) return null; if (sk.length > 1 && sk[0].s - sk[1].s < 0.2) return { ragu: sk.slice(0, 3).map((x) => x.a) }; return { a: sk[0].a, s: sk[0].s }; }
 // cocokkan nama sheet ke akun: persis (tanpa spasi/tanda baca) → awalan 2 kata pertama → kosong (HRD pilih manual)
 function cocokkanNamaPA(rows, akun) {
   const byKey = {}; akun.forEach((a) => { const k = namaKunci(a.nama); if (k) (byKey[k] = byKey[k] || []).push(a); });
@@ -1437,16 +1461,27 @@ function cocokkanNamaPA(rows, akun) {
       if (c.length > 1 && r.outlet) { const o = c.filter((a) => namaKunci(a.outlet) === namaKunci(r.outlet)); if (o.length === 1) c = o; } }
     if (c.length === 1) { r.uid = c[0].uid; r.namaWeb = c[0].nama; r.cocok = cara; } else { r.uid = ''; r.cocok = ''; r.kandidat = c.slice(0, 4).map((a) => a.uid); } });
 }
+// tahap 2: nama agak mirip (salah ketik, ejaan beda, nama dipotong) di akun aktif; sisanya diberi saran dari SEMUA akun (termasuk nonaktif)
+function cocokkanMiripPA(rows, akun, semua) {
+  rows.filter((r) => !r.uid).forEach((r) => { const m = cariMirip(r.nama, akun);
+    if (m && m.a) { r.uid = m.a.uid; r.namaWeb = m.a.nama; r.cocok = 'mirip'; return; }
+    if (m && m.ragu) { r.saran = 'Beberapa nama mirip: ' + m.ragu.map((a) => a.nama).join(', '); return; }
+    const n = semua ? cariMirip(r.nama, semua.filter((a) => !a.aktif)) : null;
+    if (n && n.a) r.saran = 'Mirip ' + n.a.nama + ' (' + (n.a.status === 'nonaktif' ? 'akun nonaktif' : 'akun belum disetujui') + ')';
+    else if (n && n.ragu) r.saran = 'Mirip akun tidak aktif: ' + n.ragu.map((a) => a.nama).join(', ');
+    else r.saran = 'Tidak ada akun dengan nama mirip (bukan karyawan / belum punya akun)'; });
+}
 exports.paPratinjau = onCall({ timeoutSeconds: 120 }, async (req) => {
   await pastikanIzin(req, 'ubahKaryawan'); const urls = (Array.isArray(req.data && req.data.urls) ? req.data.urls : [req.data && req.data.url]).map(idSheetDariUrl).filter(Boolean);
   if (!urls.length) throw new HttpsError('invalid-argument', 'Tempel tautan Google Sheet PA.');
-  const akun = await akunAktifPA(), file = [], rows = [];
+  const [akun, semua] = await Promise.all([akunAktifPA(), akunAktifPA(true)]), file = [], rows = [];
   for (const id of [...new Set(urls)].slice(0, 12)) {
     try { const t = await tabSheet(id), tabs = [];
-      for (const [nm, gid] of Object.entries(t.tab)) { const r = bacaTabPA(await csvTab(id, gid), nm); tabs.push({ tab: nm, n: r.length }); r.forEach((x) => { x.sheetId = id; x.judul = t.judul; rows.push(x); }); }
+      for (const [nm, gid] of Object.entries(t.tab)) { const r = bacaTabPA(await csvTab(id, gid), nm); tabs.push({ tab: nm, n: r.length }); const pt = tebakPeriodePA(nm) || tebakPeriodePA(t.judul);
+        r.forEach((x) => { x.sheetId = id; x.judul = t.judul; if (!x.periode) x.periode = pt ? pt.tahun + '-Q' + pt.kuartal : ''; rows.push(x); }); }
       file.push({ id, judul: t.judul, tabs, tebak: tebakPeriodePA(t.judul) || tebakPeriodePA(Object.keys(t.tab).join(' ')) });
     } catch (e) { file.push({ id, galat: e.message }); } }
-  cocokkanNamaPA(rows, akun);
+  cocokkanNamaPA(rows, akun); cocokkanMiripPA(rows, akun, semua);
   const tb = file.map((f) => f.tebak).filter(Boolean)[0] || null;
   return { file, rows, tebak: tb, akun: akun.map((a) => ({ uid: a.uid, nama: a.nama, sub: [a.divisi, a.subDivisi, a.outlet].filter(Boolean).join(' · ') })) };
 });
@@ -1576,7 +1611,7 @@ exports.karirPratinjauPsikotes = onCall({ timeoutSeconds: 300, memory: '512MiB' 
     try { const p = bacaPsikotes(await ambilTeks('https://docs.google.com/document/d/' + x.id + '/export?format=txt')); dibaca++;
       if (!p) { dilewati++; return; } rows.push({ ...p, docId: x.id, judul: x.judul.slice(0, 120), jalur: x.jalur.slice(0, 200), tanggal: tglDariTeks(x.jalur) || tglDariTeks(x.judul) }); }
     catch (e) { galat.push((x.judul || x.id) + ': ' + e.message); } }));
-  const akun = await akunAktifPA(); cocokkanNamaPA(rows, akun); cocokPanggilan(rows, akun);
+  const [akun, semua] = await Promise.all([akunAktifPA(), akunAktifPA(true)]); cocokkanNamaPA(rows, akun); cocokPanggilan(rows, akun); cocokkanMiripPA(rows, akun, semua);
   const ada = new Set((await db.collection('psikotesKaryawan').select().get()).docs.map((x) => x.id));
   rows.forEach((r) => { r.sudah = !!(r.uid && ada.has(r.uid + '_' + r.docId)); });
   // satu orang bisa punya 2 salinan laporan (folder pribadi + folder rekap): pakai yang terpanjang
@@ -1601,7 +1636,7 @@ exports.karirPratinjauTraining = onCall({ timeoutSeconds: 120 }, async (req) => 
   await pastikanIzin(req, 'ubahKaryawan'); const id = idSheetDariUrl(req.data && req.data.url); if (!id) throw new HttpsError('invalid-argument', 'Tempel tautan Google Sheet penilaian training.');
   const t = await tabSheet(id), tabs = [];
   for (const [nm, gid] of Object.entries(t.tab)) { const x = bacaTabTraining(await csvTab(id, gid), nm); if (x && x.n) tabs.push(x); }
-  const akun = await akunAktifPA(); tabs.forEach((x) => cocokkanNamaPA(x.rows, akun));
+  const [akun, semua] = await Promise.all([akunAktifPA(), akunAktifPA(true)]); tabs.forEach((x) => { cocokkanNamaPA(x.rows, akun); cocokkanMiripPA(x.rows, akun, semua); });
   return { id, judul: t.judul, tabs, tanggal: tglDariTeks(t.judul), akun: akun.map((a) => ({ uid: a.uid, nama: a.nama, sub: [a.divisi, a.subDivisi, a.outlet].filter(Boolean).join(' · ') })) };
 });
 exports.karirSimpanTraining = onCall({ timeoutSeconds: 120 }, async (req) => {

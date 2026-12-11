@@ -2257,24 +2257,28 @@
     function gambarHasil(){
       var R=data.rows||[], tb=data.tebak, perDef=tb?tb.tahun+'-Q'+tb.kuartal:kuartalIni(), thIni=new Date().getFullYear(), opsi=[];
       for(var y=thIni+0;y>=thIni-2;y--) for(var k=4;k>=1;k--) opsi.push(y+'-Q'+k);
+      var adaPer={}; R.forEach(function(r){ if(r.periode) adaPer[r.periode]=(adaPer[r.periode]||0)+1; }); var nPer=Object.keys(adaPer).length;
+      if(nPer){ opsi.unshift('auto'); perDef='auto'; }
       var akunOpt='<option value="">— lewati —</option>'+(data.akun||[]).map(function(a){ return '<option value="'+esc(a.uid)+'">'+esc(a.nama)+(a.sub?' · '+esc(a.sub):'')+'</option>'; }).join('');
       var cocok=R.filter(function(r){ return r.uid; }).length;
       d.q('#piUrl').disabled=true;
       d.q('#piHasil').innerHTML=(data.file||[]).map(function(f){ return '<div class="alert '+(f.galat?'bad':'info')+'" style="display:block;margin-bottom:8px"><b>'+esc(f.judul||f.id)+'</b> · '+(f.galat?esc(f.galat):(f.tabs||[]).map(function(t){ return esc(t.tab)+': '+t.n+' dinilai'; }).join(', '))+'</div>'; }).join('')
-        +'<div class="field-row"><div><label>Periode</label><select id="piPer">'+opsi.map(function(p){ return '<option value="'+p+'"'+(p===perDef?' selected':'')+'>'+labelPer(p)+'</option>'; }).join('')+'</select></div><div><label>Hasil pencocokan</label><div style="padding:10px 0"><b>'+cocok+'</b> dari '+R.length+' nama cocok otomatis'+(R.length-cocok?' · <b>'+(R.length-cocok)+'</b> pilih manual':'')+'</div></div></div>'
-        +(tb?'<p class="hint" style="margin-top:4px">Periode ditebak dari judul / nama tab sheet. Ganti bila salah (mis. PA Januari untuk kuartal 4 tahun sebelumnya).</p>':'')
+        +'<div class="field-row"><div><label>Periode</label><select id="piPer">'+opsi.map(function(p){ return '<option value="'+p+'"'+(p===perDef?' selected':'')+'>'+(p==='auto'?'Otomatis per tab / kolom ('+Object.keys(adaPer).sort().reverse().map(labelPer).join(', ')+')':labelPer(p))+'</option>'; }).join('')+'</select></div><div><label>Hasil pencocokan</label><div style="padding:10px 0"><b>'+cocok+'</b> dari '+R.length+' nama cocok otomatis'+(R.length-cocok?' · <b>'+(R.length-cocok)+'</b> pilih manual':'')+'</div></div></div>'
+        +(tb||nPer?'<p class="hint" style="margin-top:4px">Periode ditebak dari judul / nama tab / kolom sheet: PA Maret = Kuartal 1, Juni = Q2, September = Q3, Desember = Q4, Januari = Q4 tahun sebelumnya, Oktober = Q3. Ganti bila salah.</p>':'')
         +(R.length?'<div class="list pi-list" style="margin-top:10px">'+R.map(function(r,i){ return '<div class="hris-row"><input type="checkbox" data-pi="'+i+'"'+(r.uid?' checked':'')+' aria-label="Pakai baris ini"><div class="grow"><div class="nm">'+esc(r.nama)+' <span class="pill '+tonePA(r.skor)+'">'+esc(String(r.skor).replace('.',','))+'</span>'+(r.lengkap?'':' <span class="pill warn">'+r.kriteria.length+'/'+r.jumlahKriteria+' kriteria</span>')+'</div><div class="sub">'+esc([r.tab,r.posisi,r.outlet].filter(Boolean).join(' · '))+'</div>'
-          +'<select data-pu="'+i+'" class="pi-sel">'+akunOpt+'</select>'+(r.uid&&r.cocok==='mirip'?'<div class="hint" style="margin:4px 0 0">Nama mirip, periksa lagi.</div>':'')+'</div></div>'; }).join('')+'</div>'
+          +(r.periode?'<div class="sub">'+esc(labelPer(r.periode))+(r.kolom?' (kolom '+esc(r.kolom)+')':'')+'</div>':'')
+          +'<select data-pu="'+i+'" class="pi-sel">'+akunOpt+'</select>'+(r.uid&&r.cocok==='mirip'?'<div class="hint" style="margin:4px 0 0">Nama mirip ('+esc(r.namaWeb||'')+'), periksa lagi.</div>':'')+(!r.uid&&r.saran?'<div class="hint" style="margin:4px 0 0">'+esc(r.saran)+'</div>':'')+'</div></div>'; }).join('')+'</div>'
           :'<p class="muted">Tidak ada baris yang sudah dinilai di sheet ini.</p>');
       R.forEach(function(r,i){ var s=d.q('[data-pu="'+i+'"]'); if(s){ s.value=r.uid||''; s.onchange=function(){ r.uid=s.value; d.q('[data-pi="'+i+'"]').checked=!!s.value; }; } });
     }
-    async function simpan(bt){ var R=data.rows||[], per=d.q('#piPer').value, pakai=R.filter(function(r,i){ return r.uid && d.q('[data-pi="'+i+'"]').checked; });
+    async function simpan(bt){ var R=data.rows||[], pilih=d.q('#piPer').value, tb=data.tebak, cad=tb?tb.tahun+'-Q'+tb.kuartal:kuartalIni(), pakai=R.filter(function(r,i){ return r.uid && d.q('[data-pi="'+i+'"]').checked; });
       if(!pakai.length){ toast('Belum ada baris yang dipilih.',true); return; }
-      var dobel={}; pakai.forEach(function(r){ dobel[r.uid]=(dobel[r.uid]||0)+1; }); var nd=Object.keys(dobel).filter(function(u){ return dobel[u]>1; }).length;
-      if(nd){ toast(nd+' karyawan dipilih lebih dari sekali. Periksa pencocokan.',true); return; }
-      bt.disabled=true; bt.textContent='Menyimpan…';
-      try{ var h=await O.paSimpan({ periode:per, rows:pakai.map(function(r){ return { uid:r.uid, skor:r.skor, keterangan:r.keterangan, catatan:r.catatan, kriteria:r.kriteria, sumber:{ sheetId:r.sheetId, judul:r.judul, tab:r.tab, baris:r.baris, namaSheet:r.nama } }; }) });
-        d.close(); toast(h.n+' PA disimpan untuk '+labelPer(per)+'.'); selesai(per); }
+      var grup={}; pakai.forEach(function(r){ var p=pilih==='auto'?(r.periode||cad):pilih; (grup[p]=grup[p]||[]).push(r); });
+      var nd=0; Object.keys(grup).forEach(function(p){ var dob={}; grup[p].forEach(function(r){ dob[r.uid]=(dob[r.uid]||0)+1; }); nd+=Object.keys(dob).filter(function(u){ return dob[u]>1; }).length; });
+      if(nd){ toast(nd+' karyawan dipilih lebih dari sekali di periode yang sama. Periksa pencocokan.',true); return; }
+      bt.disabled=true; bt.textContent='Menyimpan…'; var tot=0, per=Object.keys(grup).sort().reverse();
+      try{ for(var gi=0;gi<per.length;gi++){ var h=await O.paSimpan({ periode:per[gi], rows:grup[per[gi]].map(function(r){ return { uid:r.uid, skor:r.skor, keterangan:r.keterangan, catatan:r.catatan, kriteria:r.kriteria, sumber:{ sheetId:r.sheetId, judul:r.judul, tab:r.tab+(r.kolom?' · '+r.kolom:''), baris:r.baris, namaSheet:r.nama } }; }) }); tot+=h.n; }
+        d.close(); toast(tot+' PA disimpan ('+per.map(labelPer).join(', ')+').'); selesai(per[0]); }
       catch(e){ bt.disabled=false; bt.textContent='Simpan PA'; toast(errMsg(e),true); } }
   }
   // ---------------------------------------------------------------- Karir & Pengembangan: psikotes + riwayat training (feedback HRD #22/#24, 11 Des 2026)
@@ -2401,7 +2405,7 @@
         +((data.galat||[]).length?'<div class="alert bad" style="display:block;margin-bottom:8px">'+data.galat.map(esc).join('<br>')+'</div>':'')
         +(R.length?'<div class="list pi-list">'+R.map(function(r,i){ return '<div class="hris-row"><input type="checkbox" data-ip="'+i+'"'+(r.uid?' checked':'')+' aria-label="Pakai laporan ini"><div class="grow"><div class="nm">'+esc(r.nama)+(r.sudah?' <span class="pill neutral">sudah ada, ditimpa</span>':'')+'</div><div class="sub">'+esc([r.tanggal?fmtTgl(r.tanggal):'',r.jalur||r.judul].filter(Boolean).join(' · '))+'</div>'
             +'<div class="kr-pills">'+(r.tipeDisc?'<span class="pill info">DISC: '+esc(r.tipeDisc)+'</span> ':'')+(r.tipeKepribadian?'<span class="pill info">'+esc(r.tipeKepribadian)+'</span>':'')+'</div>'
-            +'<select data-ipu="'+i+'" class="pi-sel">'+opt+'</select>'+(r.uid&&r.cocok==='mirip'?'<div class="hint" style="margin:4px 0 0">Nama mirip, periksa lagi.</div>':'')+'</div></div>'; }).join('')+'</div>':'<p class="muted">Tidak ada laporan psikotes di tautan ini.</p>');
+            +'<select data-ipu="'+i+'" class="pi-sel">'+opt+'</select>'+(r.uid&&r.cocok==='mirip'?'<div class="hint" style="margin:4px 0 0">Nama mirip ('+esc(r.namaWeb||'')+'), periksa lagi.</div>':'')+(!r.uid&&r.saran?'<div class="hint" style="margin:4px 0 0">'+esc(r.saran)+'</div>':'')+'</div></div>'; }).join('')+'</div>':'<p class="muted">Tidak ada laporan psikotes di tautan ini.</p>');
       R.forEach(function(r,i){ var s=d.q('[data-ipu="'+i+'"]'); if(s){ s.value=r.uid||''; s.onchange=function(){ r.uid=s.value; d.q('[data-ip="'+i+'"]').checked=!!s.value; }; } });
     };
   }
@@ -2433,7 +2437,7 @@
         +'<div class="field-row"><div><label>Penyelenggara (opsional)</label><input id="itPy" maxlength="80" placeholder="mis. HRD & Pabrik"></div><div><label>Batas lulus</label><input type="number" id="itBt" min="0" max="100" value="70"></div></div>'
         +'<p class="hint">Kolom nilai: <b>'+esc(X.kolomNilai)+'</b> · '+cocok+' dari '+X.rows.length+' nama cocok otomatis. Tanggal tidak tertulis di sheet, isi sesuai hari training.</p>'
         +'<div class="list pi-list">'+X.rows.map(function(r,i){ return '<div class="hris-row"><input type="checkbox" data-it="'+i+'"'+(r.uid?' checked':'')+' aria-label="Pakai baris ini"><div class="grow"><div class="nm">'+esc(r.nama)+' <span class="pill '+(r.nilai>=70?'ok':'warn')+'">'+nilaiTx(r.nilai)+'</span></div>'+((r.rincian||[]).length?'<div class="sub">'+r.rincian.map(function(k){ return esc(k.nama)+' '+nilaiTx(k.nilai); }).join(' · ')+'</div>':'')
-          +'<select data-itu="'+i+'" class="pi-sel">'+opt+'</select>'+(r.uid&&r.cocok==='mirip'?'<div class="hint" style="margin:4px 0 0">Nama mirip, periksa lagi.</div>':'')+'</div></div>'; }).join('')+'</div>';
+          +'<select data-itu="'+i+'" class="pi-sel">'+opt+'</select>'+(r.uid&&r.cocok==='mirip'?'<div class="hint" style="margin:4px 0 0">Nama mirip ('+esc(r.namaWeb||'')+'), periksa lagi.</div>':'')+(!r.uid&&r.saran?'<div class="hint" style="margin:4px 0 0">'+esc(r.saran)+'</div>':'')+'</div></div>'; }).join('')+'</div>';
       X.rows.forEach(function(r,i){ var s=d.q('[data-itu="'+i+'"]'); if(s){ s.value=r.uid||''; s.onchange=function(){ r.uid=s.value; d.q('[data-it="'+i+'"]').checked=!!s.value; }; } });
       d.qa('[data-tab-i]').forEach(function(b){ b.onclick=function(){ tab=+b.getAttribute('data-tab-i'); gambarTab(); }; });
     }
