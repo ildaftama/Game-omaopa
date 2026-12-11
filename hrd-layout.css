@@ -1239,6 +1239,7 @@ details.grp>.grp-body>.hris-row{border-bottom:1px solid var(--line)}
 .hrd-menu .mn-sem{font-style:normal;font-size:9.5px;font-weight:600;letter-spacing:.2px;padding:1px 6px;border-radius:999px;background:#fff4e0;color:#a4660b;vertical-align:1px;margin-left:2px}
 .hrd-menu .mn-it.active .mn-sem{background:rgba(255,255,255,.18);color:#fff}
 body.mn-kunci{overflow:hidden}
+body.mn-kunci .hc{display:none}
 
 @media (min-width:1100px){
   .hrd-app>.hris-tabs.hrd-menu{top:16px;max-height:calc(100vh - 32px);overflow-y:auto;overscroll-behavior:contain;gap:0;padding:8px 8px 10px;scrollbar-width:thin;scrollbar-color:#d5dde8 transparent}
@@ -1251,7 +1252,7 @@ body.mn-kunci{overflow:hidden}
 
 /* HP & tablet: tombol Menu lengket + panel dari bawah */
 @media (max-width:1099.98px){
-  .hrd-app>.mn-hp{display:flex;align-items:center;gap:11px;width:100%;margin:2px 0 14px;padding:9px 10px 9px 12px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);cursor:pointer;text-align:left;font:inherit;
+  .hrd-app>.mn-hp{display:flex;align-items:center;gap:11px;width:100%;margin:0 0 16px;padding:9px 10px 9px 12px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);cursor:pointer;text-align:left;font:inherit;
     position:sticky;top:68px;z-index:30;box-shadow:0 1px 2px rgba(23,43,77,.05),0 8px 20px -14px rgba(23,43,77,.35)}
   .mn-hp .mn-hp-i{width:34px;height:34px;padding:8px;border-radius:10px;background:var(--navy);color:#fff;flex:none}
   .mn-hp .mn-hp-l{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
