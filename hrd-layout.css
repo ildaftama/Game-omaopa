@@ -1026,3 +1026,20 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .cc-kat summary .pill{margin-left:6px;vertical-align:1px}
 #ccTh{min-width:90px}
 @media(max-width:560px){#ccIsi>.card{padding:6px}.cc-kat .d-body{padding:4px 8px 12px}.cc-kat summary{padding:14px 10px}.cc-kat .hris-row{flex-wrap:wrap;gap:8px}.cc-kat .hris-row>.avatar{display:none}.cc-kat .hris-row>.grow{flex:1 1 100%;min-width:0}.cc-kat .hris-row>.meta{flex:1 1 100%;display:flex;justify-content:flex-start;margin:0}}
+
+/* Performance Appraisal (11 Des 2026) */
+.pa-skor{display:inline-flex;align-items:baseline;gap:2px;font-weight:800;font-size:20px;color:var(--ink)}
+.pa-skor small{font-size:12px;font-weight:600;color:var(--sub-2)}
+.pa-skor.ok{color:var(--ok,#1f8a5b)}.pa-skor.info{color:var(--info,#2563eb)}.pa-skor.warn{color:var(--warn,#b7791f)}.pa-skor.bad{color:var(--bad,#c0392b)}
+.pa-skor.big{font-size:34px}
+.pa-head{display:flex;gap:16px;align-items:center}
+.pa-bar{margin:0 0 10px}
+.pa-bar-l{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;margin-bottom:4px}
+.pa-bar i{display:block;height:6px;border-radius:99px;background:var(--line,#e6e9ef);position:relative;overflow:hidden}
+.pa-bar i::after{content:'';position:absolute;inset:0;width:var(--p);border-radius:99px;background:var(--info,#2563eb)}
+.pa-bar i.ok::after{background:var(--ok,#1f8a5b)}.pa-bar i.warn::after{background:var(--warn,#b7791f)}.pa-bar i.bad::after{background:var(--bad,#c0392b)}
+.pi-list{max-height:46vh;overflow:auto;border:1px solid var(--line,#e6e9ef);border-radius:12px}
+.pi-list .hris-row{align-items:flex-start}
+.pi-list input[type=checkbox]{margin-top:4px;width:18px;height:18px;flex:none}
+.pi-sel{margin-top:6px;width:100%;max-width:420px;font-size:13px;padding:6px 8px}
+#paPer{min-width:150px}

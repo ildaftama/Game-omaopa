@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=8">
-<link rel="stylesheet" href="hrd-layout.css?v=65">
+<link rel="stylesheet" href="hrd-layout.css?v=66">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=81"></script>
+<script type="module" src="core-hrd.js?v=82"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-import.js?v=2"></script>
@@ -261,6 +261,7 @@
     {id:'karyawan', label:'Karyawan', title:'Karyawan', desc:'Cari karyawan, tinjau pendaftar baru, serta atur posisi dan kontrak.'},
     {id:'kelengkapan', label:'Kelengkapan', title:'Kelengkapan data', desc:'Siapa yang sudah dan belum melengkapi akun, wajah, dan data diri.'},
     {id:'grading', label:'Grading', title:'Grading karyawan', desc:'Level Trainee → Junior → Staff → Senior per karyawan (kecuali manajer & GM), penilaian, dan saran naik / turun level.'},
+    {id:'pa', label:'Penilaian PA', title:'Performance Appraisal', desc:'Penilaian kinerja per kuartal (skala 1–5) dari sheet PA HRD, tampil juga di akun karyawan.'},
     {id:'absensi', label:'Absensi', title:'Absensi', desc:'Siapa yang hadir, terlambat, dan tidak hadir. Pilih tanggal untuk melihat hari lain.'},
     {id:'izin', label:'Cuti & Lembur', title:'Cuti & Lembur', desc:'Pengajuan diputuskan atasan masing-masing. HRD memantau dan memvalidasi yang sudah disetujui.'},
     {id:'cekcuti', label:'Cek data cuti', title:'Cek data cuti', desc:'Tab sementara: data cuti yang belum cocok antara web, form pengajuan cuti, dan sheet saldo HRD. Dihapus setelah semuanya beres.'},
@@ -275,6 +276,7 @@
     ['karyawan','','Karyawan · semua'],['karyawan','pending','Karyawan · pendaftar baru'],
     ['kelengkapan','','Kelengkapan data'],['kelengkapan','wajah','Kelengkapan · verifikasi wajah'],
     ['grading','','Grading karyawan'],
+    ['pa','','Performance Appraisal'],
     ['absensi','harian','Absensi · harian'],['absensi','jadwal','Absensi · jadwal seluruh divisi'],['absensi','log','Absensi · log harian'],['absensi','sp','Absensi · saran SP'],
     ['izin','cuti','Cuti & Lembur · cuti'],['izin','lembur','Cuti & Lembur · lembur'],
     ['cekcuti','','Cek data cuti'],
@@ -309,7 +311,7 @@
   function renderHRDApp(){
     main.classList.remove('gate-mode'); main.classList.add('hrd-app');
     var TAMPIL=TABS.filter(tabTerlihat), t=TAMPIL.filter(function(x){return x.id===state.tab;})[0]||TAMPIL[0];
-    var TAB_ICO={ ringkasan:'home', karyawan:'users', kelengkapan:'check', grading:'tag', absensi:'clock', izin:'cal', cekcuti:'check', izinkar:'clock', payroll:'wallet', data:'inbox', pengaturan:'gear' };
+    var TAB_ICO={ ringkasan:'home', karyawan:'users', kelengkapan:'check', grading:'tag', pa:'chart', absensi:'clock', izin:'cal', cekcuti:'check', izinkar:'clock', payroll:'wallet', data:'inbox', pengaturan:'gear' };
     main.innerHTML='<div class="page-head"><div><span class="eyebrow">Oma Opa Cakery · HRD</span><h1>'+esc(t.title)+'</h1><p>'+esc(t.desc)+'</p></div><div class="page-actions" id="pageActions"></div></div>'
       +'<nav class="hris-tabs" role="tablist">'+TAMPIL.map(function(x){ return '<button class="hris-tab'+(x.id===t.id?' active':'')+'" role="tab" aria-selected="'+(x.id===t.id)+'" data-tab="'+x.id+'">'+ico(TAB_ICO[x.id]||'file','ico tab-ico')+'<span class="tab-lbl">'+esc(x.label)+'</span><span class="count" id="cnt-'+x.id+'">'+(state.counts[x.id]||'')+'</span></button>'; }).join('')+'</nav>'
       +'<div id="tabBody"></div>';
@@ -320,6 +322,7 @@
     else if(t.id==='karyawan') renderKaryawan(body,act);
     else if(t.id==='kelengkapan') renderKelengkapan(body,act);
     else if(t.id==='grading') renderGrading(body,act);
+    else if(t.id==='pa') renderPA(body,act);
     else if(t.id==='absensi') renderAbsensi(body,act);
     else if(t.id==='izin') renderIzin(body,act);
     else if(t.id==='cekcuti') renderCekCuti(body,act);
@@ -2173,6 +2176,104 @@
     document.getElementById('jcTh').onchange=function(){ state.jatahTahun=this.value; renderJatahCuti(body); };
     gambar();
   }
+  // ---------------------------------------------------------------- Performance Appraisal per kuartal (feedback HRD #21/#24, 11 Des 2026)
+  var paCache={};
+  function kuartalIni(){ var d=new Date(); return String(d.getFullYear())+'-Q'+(Math.floor(d.getMonth()/3)+1); }
+  function labelPer(p){ var m=String(p||'').match(/^(\d{4})-Q([1-4])$/); return m?'Kuartal '+m[2]+' · '+m[1]:p; }
+  function tonePA(s){ return s>=4.5?'ok':s>=3.5?'info':s>=2.5?'warn':'bad'; }
+  function ketPendek(k,s){ var t=String(k||'').split(/\s[–-]\s/)[0]; return t||(s>=4.5?'Sangat Baik':s>=3.5?'Baik':s>=2.5?'Cukup':'Perlu Perbaikan'); }
+  function barPA(nama,v,grup){ var p=Math.max(0,Math.min(100,v/5*100)); return '<div class="pa-bar"><div class="pa-bar-l"><span>'+esc(nama)+(grup?' <small class="muted">· '+esc(grup)+'</small>':'')+'</span><b>'+esc(String(v))+'</b></div><i class="'+tonePA(v)+'" style="--p:'+p+'%"></i></div>'; }
+  async function renderPA(body,act,paksa){
+    var per=state.paPer||kuartalIni(), thIni=new Date().getFullYear(), opsi=[];
+    for(var y=thIni;y>=thIni-1;y--) for(var k=4;k>=1;k--) opsi.push(y+'-Q'+k);
+    if(opsi.indexOf(per)<0) opsi.unshift(per);
+    act.innerHTML='<select id="paPer" class="btn">'+opsi.map(function(p){ return '<option value="'+p+'"'+(p===per?' selected':'')+'>'+labelPer(p)+'</option>'; }).join('')+'</select>'+(boleh('ubahKaryawan')?'<button class="btn primary" id="paImpor">'+ico('plus')+'Impor dari sheet PA</button>':'');
+    body.innerHTML='<div class="kpis" id="paK">'+kpi({label:'Sudah dinilai',value:'–'})+kpi({label:'Rata-rata skor',value:'–'})+kpi({label:'Kandidat promosi',value:'–'})+kpi({label:'Perlu perbaikan',value:'–'})+'</div>'
+      +'<div class="card" style="margin-bottom:16px"><div class="filters"><div class="f"><span>Keterangan</span><select id="paKet"><option value="">Semua</option><option value="ok">Sangat Baik (≥ 4,5)</option><option value="info">Baik (3,5–4,4)</option><option value="warn">Cukup (2,5–3,4)</option><option value="bad">Perlu Perbaikan (&lt; 2,5)</option></select></div>'
+      +'<div class="f"><span>Divisi</span><select id="paDiv"><option value="">Semua divisi</option></select></div>'
+      +'<div class="f wide"><span>Cari</span><div class="search">'+ico('search')+'<input id="paQ" type="search" placeholder="Nama karyawan" autocomplete="off" readonly onfocus="this.readOnly=false"></div></div></div>'
+      +'<div class="alert info" style="display:block">Penilaian kinerja per kuartal, skala 1–5 (skor = rata-rata kriteria). Isi dari sheet PA HRD: klik <b>Impor dari sheet PA</b>, tempel tautan sheetnya, periksa pencocokan nama, lalu simpan. Karyawan melihat skor, keterangan, dan nilai per kriteria di omaopa.fun/tim › Performa (catatan hanya untuk HRD).</div></div>'
+      +'<div class="card flush"><div class="list" id="paList">'+skRows(6)+'</div><div class="card-foot" id="paFoot" hidden></div></div>'
+      +'<details class="disc" id="paBelumD" style="margin-top:16px"><summary><span class="d-ico">'+ico('users')+'</span><span><b id="paBelumT">Belum dinilai</b><small>Karyawan aktif yang belum punya PA di periode ini</small></span><span class="chev">›</span></summary><div class="d-body" id="paBelum"></div></details>';
+    document.getElementById('paPer').onchange=function(){ state.paPer=this.value; renderPA(body,act); };
+    var ib=document.getElementById('paImpor'); if(ib) ib.onclick=function(){ bukaImporPA(function(p){ state.paPer=p; delete paCache[p]; renderPA(body,act,true); }); };
+    var r=!paksa&&paCache[per]; if(!r){ try{ r=await O.paDaftar(per); paCache[per]=r; }catch(e){ var b0=document.getElementById('paList'); if(b0) b0.innerHTML='<div class="alert bad" style="margin:16px">'+esc(errMsg(e))+'</div>'; return; } }
+    if(!document.getElementById('paList')) return;
+    var L=r.items||[], B=r.belum||[], tot=L.length+B.length, rata=L.length?L.reduce(function(s,x){ return s+(+x.skor||0); },0)/L.length:0;
+    document.getElementById('paK').innerHTML=kpi({label:'Sudah dinilai', value:L.length, note:'dari '+tot+' karyawan aktif'+(L.filter(function(x){ return x.nonaktif; }).length?' (+nonaktif)':''), tone:L.length?'ok':''})
+      +kpi({label:'Rata-rata skor', value:L.length?rata.toFixed(2).replace('.',','):'–', note:'skala 1–5', tone:L.length?tonePA(rata):''})
+      +kpi({label:'Kandidat promosi', value:L.filter(function(x){ return x.skor>=4.5; }).length, note:'skor ≥ 4,5', tone:'ok'})
+      +kpi({label:'Perlu perbaikan', value:L.filter(function(x){ return x.skor<2.5; }).length, note:'skor < 2,5', tone:'bad'});
+    var dv={}; L.forEach(function(x){ if(x.divisi) dv[x.divisi]=1; }); document.getElementById('paDiv').innerHTML='<option value="">Semua divisi</option>'+Object.keys(dv).sort().map(function(d){ return '<option>'+esc(d)+'</option>'; }).join('');
+    document.getElementById('paBelumT').textContent='Belum dinilai ('+B.length+')';
+    document.getElementById('paBelum').innerHTML=B.length?'<div class="list">'+B.map(function(a){ return '<div class="hris-row">'+avatar(a.nama)+'<div class="grow"><div class="nm">'+esc(a.nama)+'</div><div class="sub">'+esc([a.divisi,a.subDivisi,a.outlet].filter(Boolean).join(' · '))+'</div></div></div>'; }).join('')+'</div>':'<p class="muted" style="margin:0">Semua karyawan aktif sudah dinilai.</p>';
+    function gambar(){ var q=(document.getElementById('paQ').value||'').toLowerCase(), fk=document.getElementById('paKet').value, fd=document.getElementById('paDiv').value;
+      var D=L.filter(function(x){ return (!q||x.nama.toLowerCase().indexOf(q)>=0) && (!fd||x.divisi===fd) && (!fk||tonePA(x.skor)===fk); });
+      var box=document.getElementById('paList'), foot=document.getElementById('paFoot');
+      box.innerHTML=D.length?D.map(function(x){ return '<div class="hris-row clickable" data-pa="'+esc(x.id)+'" tabindex="0">'+avatar(x.nama)+'<div class="grow"><div class="nm">'+esc(x.nama)+(x.nonaktif?' <span class="pill neutral">nonaktif</span>':'')+'</div><div class="sub">'+esc([x.divisi,x.subDivisi,x.outlet||x.posisi].filter(Boolean).join(' · '))+'</div><div style="margin-top:5px"><span class="pill '+tonePA(x.skor)+'">'+esc(ketPendek(x.keterangan,x.skor))+'</span></div></div>'
+          +'<div class="meta"><span class="pa-skor '+tonePA(x.skor)+'">'+esc(String(x.skor).replace('.',','))+'<small>/5</small></span></div></div>'; }).join('')
+        :(L.length?empty('search','Tidak ada yang cocok','Ubah filter atau kata kunci.'):empty('chart','Belum ada PA di '+labelPer(per),boleh('ubahKaryawan')?'Klik "Impor dari sheet PA" lalu tempel tautan sheet PA kuartal ini.':'HRD belum mengisi penilaian periode ini.'));
+      foot.hidden=!L.length; foot.innerHTML='<span>'+D.length+' karyawan</span>';
+      box.querySelectorAll('[data-pa]').forEach(function(rw){ function buka(){ var x=L.filter(function(z){ return z.id===rw.getAttribute('data-pa'); })[0]; if(x) detailPA(x); } rw.onclick=buka; rw.onkeydown=function(e){ if(e.key==='Enter') buka(); }; }); }
+    function detailPA(x){
+      var ubah=boleh('ubahKaryawan');
+      var d=openDialog({ head:avatar(x.nama,'lg'), title:x.nama, sub:esc([x.divisi,x.subDivisi,x.outlet].filter(Boolean).join(' · '))+' · '+esc(labelPer(per)), focus:false,
+        body:'<div class="pa-head"><span class="pa-skor big '+tonePA(x.skor)+'">'+esc(String(x.skor).replace('.',','))+'<small>/5</small></span><div><b>'+esc(x.keterangan)+'</b><div class="muted" style="font-size:13px">'+(x.kriteria||[]).length+' kriteria'+(x.sumber&&x.sumber.judul?' · dari '+esc(x.sumber.judul)+(x.sumber.tab?' › '+esc(x.sumber.tab):''):'')+(x.olehNama?' · disimpan '+esc(x.olehNama):'')+'</div></div></div>'
+          +((x.kriteria||[]).length?'<div style="margin-top:14px">'+x.kriteria.map(function(k){ return barPA(k.nama,k.nilai,k.grup); }).join('')+'</div>':'')
+          +(ubah?'<h4 style="margin:18px 0 6px">Ubah</h4><div class="field-row"><div><label style="margin-top:0">Skor (1–5)</label><input type="number" id="paSk" min="1" max="5" step="0.01" value="'+esc(String(x.skor))+'"></div><div><label style="margin-top:0">Keterangan</label><input id="paKt" maxlength="120" value="'+esc(x.keterangan)+'"></div></div><label>Catatan (hanya HRD)</label><textarea id="paCt" rows="2" maxlength="500">'+esc(x.catatan||'')+'</textarea>'
+            :(x.catatan?'<h4 style="margin:18px 0 6px">Catatan</h4><p style="margin:0">'+esc(x.catatan)+'</p>':''))
+          +'<h4 style="margin:18px 0 6px">Riwayat PA</h4><div id="paRw">'+skRows(2)+'</div><div id="paMsg"></div>',
+        foot:(ubah?'<button class="btn quiet danger-text" id="paDel">Hapus</button><button class="btn primary" id="paSv">Simpan</button>':'')+'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>' });
+      d.q('[data-cancel]').onclick=d.close;
+      O.paRiwayat(x.uid).then(function(h){ var el=d.q('#paRw'); if(!el) return; var it=(h.items||[]);
+        el.innerHTML=it.length?it.map(function(p){ return barPA(labelPer(p.periode),p.skor,ketPendek(p.keterangan,p.skor)); }).join(''):'<p class="muted" style="margin:0">Baru periode ini.</p>'; }).catch(function(){ var el=d.q('#paRw'); if(el) el.innerHTML=''; });
+      var sv=d.q('#paSv'); if(sv) sv.onclick=async function(){ var s=Number(String(d.q('#paSk').value).replace(',','.')); if(!(s>=1&&s<=5)){ d.q('#paMsg').innerHTML='<div class="alert bad" style="display:block;margin-top:10px">Skor harus 1–5.</div>'; return; }
+        sv.disabled=true; try{ await O.paSimpan({ periode:per, rows:[{ uid:x.uid, skor:s, keterangan:d.q('#paKt').value, catatan:d.q('#paCt').value, kriteria:x.kriteria, sumber:x.sumber }] }); d.close(); toast('PA '+x.nama+' disimpan.'); renderPA(body,act,true); }
+        catch(e){ sv.disabled=false; d.q('#paMsg').innerHTML='<div class="alert bad" style="display:block;margin-top:10px">'+esc(errMsg(e))+'</div>'; } };
+      var dl=d.q('#paDel'); if(dl) dl.onclick=async function(){ if(!(await confirmDialog({ title:'Hapus PA '+x.nama+'?', text:'Penilaian '+labelPer(per)+' karyawan ini dihapus dari web. Sheet PA tidak berubah.', ok:'Hapus', tone:'danger' }))) return;
+        try{ await O.paHapus(x.id); d.close(); toast('PA dihapus.'); renderPA(body,act,true); }catch(e){ toast(errMsg(e),true); } };
+    }
+    var tq=null; document.getElementById('paQ').oninput=function(){ clearTimeout(tq); tq=setTimeout(gambar,160); };
+    document.getElementById('paKet').onchange=gambar; document.getElementById('paDiv').onchange=gambar;
+    gambar();
+  }
+  // impor dari sheet PA: tempel tautan → pratinjau (cocokkan nama) → pilih periode → simpan
+  function bukaImporPA(selesai){
+    var d=openDialog({ title:'Impor PA dari sheet', sub:'Folder Drive "Performance Appraisal (PA)" milik HRD. Bisa beberapa tautan sekaligus, satu per baris.', wide:true,
+      body:'<label style="margin-top:0">Tautan Google Sheet PA</label><textarea id="piUrl" rows="3" placeholder="https://docs.google.com/spreadsheets/d/…"></textarea><p class="hint">Sheet harus bisa dibuka lewat tautan (siapa saja yang punya link). Semua tab dibaca; baris yang nilainya masih kosong dilewati. Sheet tidak diubah.</p><div id="piHasil"></div>',
+      foot:'<span class="spacer"></span><button class="btn quiet" data-cancel>Batal</button><button class="btn primary" id="piCek">Periksa</button>' });
+    d.q('[data-cancel]').onclick=d.close;
+    var data=null;
+    d.q('#piCek').onclick=async function(){ var bt=this;
+      if(data){ return simpan(bt); }
+      var urls=d.q('#piUrl').value.split(/\s+/).filter(function(u){ return /docs\.google\.com|^[\w-]{25,}$/.test(u); });
+      if(!urls.length){ d.q('#piHasil').innerHTML='<div class="alert bad" style="display:block">Tempel minimal satu tautan Google Sheet.</div>'; return; }
+      bt.disabled=true; bt.textContent='Membaca sheet…'; d.q('#piHasil').innerHTML=skRows(3);
+      try{ data=await O.paPratinjau(urls); }catch(e){ bt.disabled=false; bt.textContent='Periksa'; d.q('#piHasil').innerHTML='<div class="alert bad" style="display:block">'+esc(errMsg(e))+'</div>'; return; }
+      bt.disabled=false; bt.textContent='Simpan PA'; gambarHasil(); };
+    function gambarHasil(){
+      var R=data.rows||[], tb=data.tebak, perDef=tb?tb.tahun+'-Q'+tb.kuartal:kuartalIni(), thIni=new Date().getFullYear(), opsi=[];
+      for(var y=thIni+0;y>=thIni-2;y--) for(var k=4;k>=1;k--) opsi.push(y+'-Q'+k);
+      var akunOpt='<option value="">— lewati —</option>'+(data.akun||[]).map(function(a){ return '<option value="'+esc(a.uid)+'">'+esc(a.nama)+(a.sub?' · '+esc(a.sub):'')+'</option>'; }).join('');
+      var cocok=R.filter(function(r){ return r.uid; }).length;
+      d.q('#piUrl').disabled=true;
+      d.q('#piHasil').innerHTML=(data.file||[]).map(function(f){ return '<div class="alert '+(f.galat?'bad':'info')+'" style="display:block;margin-bottom:8px"><b>'+esc(f.judul||f.id)+'</b> · '+(f.galat?esc(f.galat):(f.tabs||[]).map(function(t){ return esc(t.tab)+': '+t.n+' dinilai'; }).join(', '))+'</div>'; }).join('')
+        +'<div class="field-row"><div><label>Periode</label><select id="piPer">'+opsi.map(function(p){ return '<option value="'+p+'"'+(p===perDef?' selected':'')+'>'+labelPer(p)+'</option>'; }).join('')+'</select></div><div><label>Hasil pencocokan</label><div style="padding:10px 0"><b>'+cocok+'</b> dari '+R.length+' nama cocok otomatis'+(R.length-cocok?' · <b>'+(R.length-cocok)+'</b> pilih manual':'')+'</div></div></div>'
+        +(tb?'<p class="hint" style="margin-top:4px">Periode ditebak dari judul / nama tab sheet. Ganti bila salah (mis. PA Januari untuk kuartal 4 tahun sebelumnya).</p>':'')
+        +(R.length?'<div class="list pi-list" style="margin-top:10px">'+R.map(function(r,i){ return '<div class="hris-row"><input type="checkbox" data-pi="'+i+'"'+(r.uid?' checked':'')+' aria-label="Pakai baris ini"><div class="grow"><div class="nm">'+esc(r.nama)+' <span class="pill '+tonePA(r.skor)+'">'+esc(String(r.skor).replace('.',','))+'</span>'+(r.lengkap?'':' <span class="pill warn">'+r.kriteria.length+'/'+r.jumlahKriteria+' kriteria</span>')+'</div><div class="sub">'+esc([r.tab,r.posisi,r.outlet].filter(Boolean).join(' · '))+'</div>'
+          +'<select data-pu="'+i+'" class="pi-sel">'+akunOpt+'</select>'+(r.uid&&r.cocok==='mirip'?'<div class="hint" style="margin:4px 0 0">Nama mirip, periksa lagi.</div>':'')+'</div></div>'; }).join('')+'</div>'
+          :'<p class="muted">Tidak ada baris yang sudah dinilai di sheet ini.</p>');
+      R.forEach(function(r,i){ var s=d.q('[data-pu="'+i+'"]'); if(s){ s.value=r.uid||''; s.onchange=function(){ r.uid=s.value; d.q('[data-pi="'+i+'"]').checked=!!s.value; }; } });
+    }
+    async function simpan(bt){ var R=data.rows||[], per=d.q('#piPer').value, pakai=R.filter(function(r,i){ return r.uid && d.q('[data-pi="'+i+'"]').checked; });
+      if(!pakai.length){ toast('Belum ada baris yang dipilih.',true); return; }
+      var dobel={}; pakai.forEach(function(r){ dobel[r.uid]=(dobel[r.uid]||0)+1; }); var nd=Object.keys(dobel).filter(function(u){ return dobel[u]>1; }).length;
+      if(nd){ toast(nd+' karyawan dipilih lebih dari sekali. Periksa pencocokan.',true); return; }
+      bt.disabled=true; bt.textContent='Menyimpan…';
+      try{ var h=await O.paSimpan({ periode:per, rows:pakai.map(function(r){ return { uid:r.uid, skor:r.skor, keterangan:r.keterangan, catatan:r.catatan, kriteria:r.kriteria, sumber:{ sheetId:r.sheetId, judul:r.judul, tab:r.tab, baris:r.baris, namaSheet:r.nama } }; }) });
+        d.close(); toast(h.n+' PA disimpan untuk '+labelPer(per)+'.'); selesai(per); }
+      catch(e){ bt.disabled=false; bt.textContent='Simpan PA'; toast(errMsg(e),true); } }
+  }
   // ---- TAB SEMENTARA "Cek data cuti" (owner 11 Des 2026). Hapus: entri TABS/TAUTAN_HRD/IZIN_TAB/TAB_ICO 'cekcuti', fungsi ini,
   //      dan cekDataCuti/tandaiCekCuti di functions + core-hrd.js setelah HRD menyatakan semua data cuti cocok.
   var cekCutiCache={};
@@ -2907,7 +3008,7 @@
   // ---------- Peran & otoritas ----------
   // state.izin = otoritas pengguna yang sedang masuk (dari server). Tombol & tab disembunyikan bila tidak berwenang;
   // tindakan penting tetap diperiksa ulang di server.
-  var IZIN_TAB={ karyawan:'lihatKaryawan', kelengkapan:'lihatKaryawan', grading:'lihatKaryawan', absensi:'lihatAbsensi', izin:'setujuiCuti', cekcuti:'setujuiCuti', izinkar:'setujuiCuti', payroll:'kelolaPayroll' };
+  var IZIN_TAB={ karyawan:'lihatKaryawan', kelengkapan:'lihatKaryawan', grading:'lihatKaryawan', pa:'lihatKaryawan', absensi:'lihatAbsensi', izin:'setujuiCuti', cekcuti:'setujuiCuti', izinkar:'setujuiCuti', payroll:'kelolaPayroll' };
   function puncak(){ return state.isMaster || state.peranId==='gm'; }
   function boleh(k){ return puncak() || !!(state.izin && state.izin[k]); }
   // Payroll dikunci sementara: Master, GM, Manajer HRD, atau peran khusus "Payroll" (sama dengan pemeriksaan di server)

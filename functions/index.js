@@ -1389,6 +1389,109 @@ exports.cekDataCuti = onCall({ timeoutSeconds: 120 }, async (req) => {
     (F.list || []).filter((f) => f.a.slice(0, 4) === tahun && !f.konfirmasi).map((f) => ({ nip: f.nip + '#' + f.baris, nama: namaUid[f.nip] || f.nama, detail: 'NIP ' + f.nip + ' · ' + fmt(f.a) + (f.b !== f.a ? '–' + fmt(f.b) : '') + ' · ' + f.hari + ' hari · baris ' + f.baris + ' di form' })));
   return { tahun, kategori: kat, sheetOk: !!S, galatSheet: galatSheet || (S ? '' : 'Tab ' + tahun + ' di sheet saldo HRD tidak ditemukan.'), formOk: !!F.ok, dibaca: F.dibaca || '' };
 });
+// ---------------------------------------------------------------- Performance Appraisal (PA) per kuartal (feedback HRD #21 & #24, 11 Des 2026)
+// Sumber utama: sheet PA HRD (folder "Performance Appraisal": Pabrik Baker/Packing/Driver, Kasir per area) — HRD menempel tautan,
+// sistem membaca semua tab, mencocokkan nama ke akun, HRD memeriksa lalu menyimpan. Skala 1–5, SKOR = rata-rata kriteria.
+// Disimpan di penilaianPA/{uid}_{tahun}-Q{k}. Karyawan melihat skor, keterangan & nilai per kriteria (catatan hanya HRD).
+const PA_KET = [[4.5, 'Sangat Baik – Kandidat Promosi'], [3.5, 'Baik – Layak dipertimbangkan'], [2.5, 'Cukup – Perlu pembinaan'], [0, 'Perlu Perbaikan – Belum Layak Promosi']];
+const ketPA = (s) => (PA_KET.find((x) => s >= x[0]) || PA_KET[3])[1];
+const PER_PA = /^(\d{4})-Q([1-4])$/;
+function idSheetDariUrl(u) { const s = String(u || '').trim(), m = s.match(/\/d\/([\w-]{20,})/) || s.match(/^([\w-]{25,})$/); return m ? m[1] : ''; }
+// "PA - PABRIK DESEMBER 2026" / tab "Des26" → { tahun, kuartal }
+function tebakPeriodePA(teks) {
+  const s = String(teks || '').toUpperCase(), B = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
+  const m = s.match(/\b(JAN|FEB|MAR|APR|MEI|MAY|JUN|JUL|AGU|AGS|AUG|SEP|OKT|OCT|NOV|DES|DEC)[A-Z]*\s*'?(\d{4}|\d{2})\b/); if (!m) return null;
+  const alias = { MAY: 'MEI', AGS: 'AGU', AUG: 'AGU', OCT: 'OKT', DEC: 'DES' }, b = B.indexOf(alias[m[1]] || m[1]) + 1, y = m[2].length === 2 ? '20' + m[2] : m[2];
+  return b ? { tahun: y, kuartal: Math.ceil(b / 3) } : null;
+}
+function bacaTabPA(rows, tab) {
+  const hi = rows.slice(0, 15).findIndex((r) => r.some((c) => String(c).trim().toUpperCase() === 'NAMA KARYAWAN')); if (hi < 0) return [];
+  const H = rows[hi].map((c) => String(c).replace(/\s+/g, ' ').trim()), U = H.map((h) => h.toUpperCase()), G = (rows[hi - 1] || []).map((c) => String(c).replace(/\s+/g, ' ').trim());
+  const iNama = U.indexOf('NAMA KARYAWAN'), iOut = U.indexOf('OUTLET'), iPos = U.indexOf('POSISI'), iJoin = U.findIndex((h) => h.startsWith('TANGGAL JOIN') || h === 'JOIN' || h === 'TANGGAL MASUK');
+  const iSkor = U.findIndex((h) => h.startsWith('SKOR')); if (iSkor < 0) return [];
+  const iKet = U.findIndex((h, i) => i > iSkor && h === 'KETERANGAN'), iCat = U.findIndex((h, i) => i > iSkor && h === 'CATATAN');
+  const krit = []; let grup = '';
+  for (let i = Math.max(iNama, iOut, iPos, iJoin) + 1; i < iSkor; i++) { if (G[i]) grup = G[i]; if (H[i]) krit.push({ i, nama: H[i].slice(0, 80), grup: /^penilaian$/i.test(grup) ? '' : grup.slice(0, 60) }); }
+  const out = [];
+  rows.slice(hi + 1).forEach((r, k) => { const nama = String(r[iNama] || '').replace(/\s+/g, ' ').trim(); if (!nama || !/[a-z]/i.test(nama)) return;
+    const nilai = krit.map((c) => ({ nama: c.nama, grup: c.grup, nilai: angkaSheet(r[c.i]) })).filter((x) => x.nilai > 0 && x.nilai <= 5); if (!nilai.length) return;
+    let skor = angkaSheet(r[iSkor]); if (!(skor > 0 && skor <= 5)) skor = nilai.reduce((s, x) => s + x.nilai, 0) / nilai.length;
+    skor = Math.round(skor * 100) / 100;
+    out.push({ tab, baris: hi + k + 2, nama: nama.slice(0, 80), outlet: iOut >= 0 ? String(r[iOut] || '').trim().slice(0, 60) : '', posisi: iPos >= 0 ? String(r[iPos] || '').trim().slice(0, 60) : '',
+      skor, keterangan: ((iKet >= 0 && String(r[iKet] || '').trim()) || ketPA(skor)).slice(0, 120), catatan: iCat >= 0 ? String(r[iCat] || '').trim().slice(0, 500) : '', kriteria: nilai, lengkap: nilai.length === krit.length, jumlahKriteria: krit.length }); });
+  return out;
+}
+async function akunAktifPA() {
+  const [sk, sh] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').get()]);
+  const hr = {}; sh.forEach((x) => { hr[x.id] = x.data(); });
+  return sk.docs.map((x) => ({ uid: x.id, ...x.data() })).filter((v) => v.active !== false && !v.isDummy)
+    .map((v) => { const h = hr[v.uid] || {}; return { uid: v.uid, nama: v.namaLengkap || '', divisi: h.divisi || v.divisi || '', subDivisi: h.subDivisi || v.subDivisi || '', outlet: v.outlet || '', posisi: v.posisi || h.posisi || '' }; })
+    .sort((a, b) => a.nama.localeCompare(b.nama));
+}
+// cocokkan nama sheet ke akun: persis (tanpa spasi/tanda baca) → awalan 2 kata pertama → kosong (HRD pilih manual)
+function cocokkanNamaPA(rows, akun) {
+  const byKey = {}; akun.forEach((a) => { const k = namaKunci(a.nama); if (k) (byKey[k] = byKey[k] || []).push(a); });
+  rows.forEach((r) => { const k = namaKunci(r.nama); let c = byKey[k] || [], cara = 'persis';
+    if (c.length !== 1) { const k2 = namaKunci(String(r.nama).split(/\s+/).slice(0, 2).join(' ')); cara = 'mirip';
+      c = k2.length >= 6 ? akun.filter((a) => { const ka = namaKunci(a.nama); return ka.startsWith(k2) || (k.length >= 6 && ka.startsWith(k)) || (ka.length >= 6 && k.startsWith(ka)); }) : [];
+      if (c.length > 1 && r.outlet) { const o = c.filter((a) => namaKunci(a.outlet) === namaKunci(r.outlet)); if (o.length === 1) c = o; } }
+    if (c.length === 1) { r.uid = c[0].uid; r.namaWeb = c[0].nama; r.cocok = cara; } else { r.uid = ''; r.cocok = ''; r.kandidat = c.slice(0, 4).map((a) => a.uid); } });
+}
+exports.paPratinjau = onCall({ timeoutSeconds: 120 }, async (req) => {
+  await pastikanIzin(req, 'ubahKaryawan'); const urls = (Array.isArray(req.data && req.data.urls) ? req.data.urls : [req.data && req.data.url]).map(idSheetDariUrl).filter(Boolean);
+  if (!urls.length) throw new HttpsError('invalid-argument', 'Tempel tautan Google Sheet PA.');
+  const akun = await akunAktifPA(), file = [], rows = [];
+  for (const id of [...new Set(urls)].slice(0, 12)) {
+    try { const t = await tabSheet(id), tabs = [];
+      for (const [nm, gid] of Object.entries(t.tab)) { const r = bacaTabPA(await csvTab(id, gid), nm); tabs.push({ tab: nm, n: r.length }); r.forEach((x) => { x.sheetId = id; x.judul = t.judul; rows.push(x); }); }
+      file.push({ id, judul: t.judul, tabs, tebak: tebakPeriodePA(t.judul) || tebakPeriodePA(Object.keys(t.tab).join(' ')) });
+    } catch (e) { file.push({ id, galat: e.message }); } }
+  cocokkanNamaPA(rows, akun);
+  const tb = file.map((f) => f.tebak).filter(Boolean)[0] || null;
+  return { file, rows, tebak: tb, akun: akun.map((a) => ({ uid: a.uid, nama: a.nama, sub: [a.divisi, a.subDivisi, a.outlet].filter(Boolean).join(' · ') })) };
+});
+exports.paSimpan = onCall({ timeoutSeconds: 120 }, async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {}, per = String(d.periode || ''), m = per.match(PER_PA);
+  if (!m) throw new HttpsError('invalid-argument', 'Periode tidak valid (contoh 2026-Q4).');
+  const rows = (Array.isArray(d.rows) ? d.rows : []).slice(0, 600); if (!rows.length) throw new HttpsError('invalid-argument', 'Tidak ada penilaian untuk disimpan.');
+  const olehNama = await namaPengguna(oleh), pada = admin.firestore.FieldValue.serverTimestamp(), teks = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+  const ids = [...new Set(rows.map((r) => String(r.uid || '')).filter((u) => /^[\w-]{3,80}$/.test(u)))];
+  const kw = {}; for (let i = 0; i < ids.length; i += 300) (await db.getAll(...ids.slice(i, i + 300).map((u) => db.doc('karyawan/' + u)))).forEach((x) => { if (x.exists) kw[x.id] = x.data(); });
+  let n = 0, batch = db.batch(), dalam = 0;
+  for (const r of rows) { const uid = String(r.uid || ''); if (!kw[uid]) continue;
+    const kriteria = (Array.isArray(r.kriteria) ? r.kriteria : []).slice(0, 30).map((k) => ({ nama: teks(k.nama, 80), grup: teks(k.grup, 60), nilai: Math.round(Number(k.nilai) * 100) / 100 })).filter((k) => k.nama && k.nilai > 0 && k.nilai <= 5);
+    let skor = Math.round(Number(r.skor) * 100) / 100; if (!(skor > 0 && skor <= 5)) skor = kriteria.length ? Math.round(kriteria.reduce((s, k) => s + k.nilai, 0) / kriteria.length * 100) / 100 : 0;
+    if (!(skor > 0 && skor <= 5)) continue;
+    const s = r.sumber || {};
+    batch.set(db.doc('penilaianPA/' + uid + '_' + per), { uid, nama: kw[uid].namaLengkap || '', periode: per, tahun: m[1], kuartal: Number(m[2]), skor, keterangan: teks(r.keterangan, 120) || ketPA(skor), catatan: teks(r.catatan, 500), kriteria,
+      sumber: { sheetId: teks(s.sheetId, 80), judul: teks(s.judul, 120), tab: teks(s.tab, 60), baris: Number(s.baris) || 0, namaSheet: teks(s.namaSheet, 80) }, oleh, olehNama, pada }, { merge: false });
+    n++; if (++dalam >= 400) { await batch.commit(); batch = db.batch(); dalam = 0; } }
+  if (dalam) await batch.commit(); await denyut('pa'); return { ok: true, n };
+});
+exports.paDaftar = onCall({ timeoutSeconds: 60 }, async (req) => {
+  await pastikanIzin(req, 'lihatKaryawan'); const per = String((req.data && req.data.periode) || ''); if (!PER_PA.test(per)) throw new HttpsError('invalid-argument', 'Periode tidak valid.');
+  const [sp, akun] = await Promise.all([db.collection('penilaianPA').where('periode', '==', per).get(), akunAktifPA()]);
+  const by = {}; akun.forEach((a) => { by[a.uid] = a; });
+  const items = sp.docs.map((x) => { const v = x.data(), a = by[v.uid] || {}; return { id: x.id, uid: v.uid, nama: a.nama || v.nama || '', divisi: a.divisi || '', subDivisi: a.subDivisi || '', outlet: a.outlet || '', posisi: a.posisi || '', nonaktif: !by[v.uid],
+    skor: v.skor, keterangan: v.keterangan || '', catatan: v.catatan || '', kriteria: v.kriteria || [], sumber: v.sumber || {}, olehNama: v.olehNama || '', pada: v.pada && v.pada.toDate ? v.pada.toDate().toISOString() : '' }; });
+  const sudah = new Set(items.map((x) => x.uid));
+  return { periode: per, items: items.sort((a, b) => a.nama.localeCompare(b.nama)), belum: akun.filter((a) => !sudah.has(a.uid)) };
+});
+exports.paRiwayat = onCall(async (req) => {
+  const p = await peranPengguna(req), uid = String((req.data && req.data.uid) || '');
+  if (!p.izin.lihatKaryawan) { const { anggota } = await timDari(p.uid); if (!anggota.some((a) => a.uid === uid)) throw new HttpsError('permission-denied', 'Hanya HRD atau atasan karyawan ini.'); }
+  const sp = await db.collection('penilaianPA').where('uid', '==', uid).get();
+  return { items: sp.docs.map((x) => { const v = x.data(); return { id: x.id, periode: v.periode, skor: v.skor, keterangan: v.keterangan || '', catatan: p.izin.lihatKaryawan ? (v.catatan || '') : '', kriteria: v.kriteria || [] }; }).sort((a, b) => b.periode.localeCompare(a.periode)) };
+});
+exports.paSaya = onCall(async (req) => {
+  const uid = butuhLogin(req), sp = await db.collection('penilaianPA').where('uid', '==', uid).get();
+  return { items: sp.docs.map((x) => { const v = x.data(); return { periode: v.periode, skor: v.skor, keterangan: v.keterangan || '', kriteria: v.kriteria || [] }; }).sort((a, b) => b.periode.localeCompare(a.periode)) };
+});
+exports.paHapus = onCall(async (req) => {
+  await pastikanIzin(req, 'ubahKaryawan'); const id = String((req.data && req.data.id) || '');
+  if (!/^[\w-]{3,80}_\d{4}-Q[1-4]$/.test(id)) throw new HttpsError('invalid-argument', 'Data tidak valid.');
+  await db.doc('penilaianPA/' + id).delete(); await denyut('pa'); return { ok: true };
+});
 exports.tandaiCekCuti = onCall(async (req) => {
   const oleh = await pastikanIzin(req, 'setujuiCuti'), d = req.data || {}, tahun = tahunDari(d), kunci = String(d.kunci || '');
   if (!/^[\w:#.-]{3,120}$/.test(kunci)) throw new HttpsError('invalid-argument', 'Kunci tidak valid.');

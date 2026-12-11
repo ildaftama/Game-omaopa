@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=81"></script>
+<script type="module" src="core-hrd.js?v=82"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-versi.js?v=2" defer></script>
@@ -1692,6 +1692,7 @@
     var denda=hrList('denda').sort(function(a,b){ return String(b.tanggal).localeCompare(String(a.tanggal)); }), yr=ym.slice(0,4);
     var dendaTahun=denda.filter(function(x){ return String(x.tanggal).slice(0,4)===yr; });
     body.innerHTML='<div class="card"><div class="card-head"><div><h3>Skor KPI</h3><p>Dinilai atasan dan HRD setiap periode.</p></div></div><div id="kpiBox"></div></div>'
+      +'<div class="card"><div class="card-head"><div><h3>Performance Appraisal</h3><p>Penilaian kinerja per kuartal dari HRD, skala 1–5.</p></div></div><div id="paBox">'+sk(2)+'</div></div>'
       +'<div class="card"><div class="card-head"><div><h3>Disiplin kerja</h3><p>Dihitung otomatis dari absenmu bulan ini.</p></div></div><div id="disBox">'+sk(2)+'</div></div>'
       +'<div class="card drill-card" id="catCard"><div class="card-head"><div><h3>Catatan HRD</h3><p>Surat peringatan dan denda.</p></div></div><div id="catBox"></div></div>';
     // KPI
@@ -1704,6 +1705,17 @@
       bind:function(el,push){ bindSums(el,{
         rinci:function(){ push({ title:'Rincian '+periodeLabel(k.periode), html:function(){ return k.rincian.map(function(r){ return meter(r.nama+(r.bobot?' · bobot '+r.bobot+'%':''),+r.skor||0,100,toneSkor(+r.skor||0),esc(r.skor)); }).join(''); } }); },
         riwayat:function(){ push({ title:'Riwayat skor', html:function(){ return riwayat.map(function(r){ return meter(periodeLabel(r.periode),+r.skor||0,100,toneSkor(+r.skor||0),esc(r.skor)); }).join(''); } }); } }); } });
+    // Performance Appraisal per kuartal (feedback HRD #24): skor terbaru → rincian kriteria / riwayat
+    O.paSaya().then(function(r){ var box=document.getElementById('paBox'); if(!box) return; var it=(r&&r.items)||[];
+      if(!it.length){ box.innerHTML=empty('star','Belum ada penilaian','Nilai PA muncul di sini setelah HRD menilai kinerjamu tiap kuartal.'); return; }
+      var a=it[0], tPA=function(s){ return s>=4.5?'ok':s>=3.5?'':s>=2.5?'warn':'bad'; }, lbl=function(p){ var m=String(p).match(/^(\d{4})-Q([1-4])$/); return m?'Kuartal '+m[2]+' · '+m[1]:p; }, ang=function(v){ return String(v).replace('.',','); };
+      mountDrill(box,{ title:'Performance Appraisal',
+        html:function(){ return '<div class="score"><div class="ring '+tPA(a.skor)+'" style="--p:'+Math.round(a.skor/5*100)+'"><b>'+esc(ang(a.skor))+'</b></div><div><h4>'+esc(lbl(a.periode))+'</h4><p>'+esc(a.keterangan||'')+'</p></div></div>'
+          +'<div class="sum-list" style="margin-top:14px">'+((a.kriteria||[]).length?sumRow('rinci',a.kriteria.length,'Nilai per kriteria','skala 1–5','info'):'')+(it.length>1?sumRow('riwayat',it.length,'Riwayat PA','semua kuartal',''):'')+'</div>'; },
+        bind:function(el,push){ bindSums(el,{
+          rinci:function(){ push({ title:'PA '+lbl(a.periode), html:function(){ return a.kriteria.map(function(k){ return meter(k.nama,+k.nilai||0,5,tPA(+k.nilai||0),esc(ang(k.nilai))+' / 5'); }).join(''); } }); },
+          riwayat:function(){ push({ title:'Riwayat PA', html:function(){ return it.map(function(p){ return meter(lbl(p.periode),+p.skor||0,5,tPA(+p.skor||0),esc(ang(p.skor))+' · '+esc(String(p.keterangan||'').split(/\s[–-]\s/)[0])); }).join(''); } }); } }); } });
+    }).catch(function(){ var box=document.getElementById('paBox'); if(box) box.innerHTML=empty('star','Belum bisa memuat PA','Coba buka lagi nanti.'); });
     // disiplin otomatis
     bulanData(ym).then(function(b){ var box=document.getElementById('disBox'); if(!box) return;
       if(!b.terjadwal && !b.hadir.length){ box.innerHTML=empty('clock','Belum ada data bulan ini','Indikator muncul setelah ada jadwal dan absen.'); return; }
