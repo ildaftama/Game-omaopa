@@ -1863,7 +1863,7 @@
   function izWaktuTim(x){ var t=fmtTgl(x.tanggalMulai)+(x.tanggalSelesai&&x.tanggalSelesai!==x.tanggalMulai?' – '+fmtTgl(x.tanggalSelesai):'');
     return x.satuan==='jam'?t+' · '+(x.kategori==='pulang'?'pulang jam ':x.kategori==='datang'?'datang jam ':'jam ')+esc(x.jam)+(x.jamSelesai?'–'+esc(x.jamSelesai):''):t+' · '+(x.hari||hariAntara(x.tanggalMulai,x.tanggalSelesai||x.tanggalMulai))+' hari'; }
   function izRingkasAturan(j, dipakai){ var c=[];
-    c.push(j.satuan==='jam'?(j.kategori==='pulang'?'Isi jam pulang':j.kategori==='datang'?'Isi jam datang':'Sebagian hari'):(j.maksHari?'Maks. '+j.maksHari+' hari':'Seharian'));
+    c.push(j.satuan==='jam'?(j.kategori==='pulang'?'Isi jam pulang':j.kategori==='datang'?'Isi jam datang':'Sebagian hari'):(j.maksHari?'Maks. '+j.maksHari+' hari':'Bisa beberapa hari'));
     if(j.maksPerBulan) c.push((dipakai||0)+'/'+j.maksPerBulan+'× bulan ini');
     c.push(j.minPengajuanHari?'Ajukan H-'+j.minPengajuanHari:j.bolehMundurHari?'Bisa diajukan s/d '+j.bolehMundurHari+' hari sesudahnya':'Bisa hari H');
     if(j.dokumen) c.push(j.dokumen+(j.buktiSetelahHari?' bila > '+j.buktiSetelahHari+' hari':''));
