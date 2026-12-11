@@ -148,8 +148,10 @@
   var NEG=/kurang|rendah|belum|perlu|lambat|menurun|kesulitan|lemah|tidak terlalu|relatif rendah|cenderung ragu/i, POS=/baik|tinggi|menonjol|kuat|mampu|stabil|teliti|terorganisasi|di atas rata/i;
   function kalimat(t){ return String(t||'').replace(/\s+/g,' ').split(/(?<=[.!?])\s+/).filter(Boolean); }
   function pendek(t){ var k=kalimat(t)[0]||''; k=k.replace(/^(hasil\s+)?[A-Z ]{2,}\s+menunjukkan(\s+bahwa)?\s+(kandidat\s+)?/i,'').replace(/^kandidat\s+/i,''); k=k.charAt(0).toUpperCase()+k.slice(1); return k.length>170?k.slice(0,167).replace(/\s\S*$/,'')+'…':k; }
-  function nadaTes(t){ var K=kalimat(t), pos=0, neg=0; K.forEach(function(k){ var bag=k.split(/\b(?:namun|tetapi|akan tetapi|sedangkan)\b/i); bag.forEach(function(b,i){ if(i>0||NEG.test(b)&&!/tidak\s+(menunjukkan\s+)?(penurunan|kesulitan)/i.test(b)) { if(NEG.test(b)) neg++; else if(POS.test(b)) pos++; } else if(POS.test(b)) pos++; }); });
-    return !neg&&!pos?['mid','']:neg&&!pos?['warn','perlu perhatian']:pos&&!neg?['ok','kekuatan']:neg>pos?['warn','lebih banyak catatan']:['mid','campuran']; }
+  function nadaTes(t){ var pos=0, neg=0;
+    kalimat(t).forEach(function(k,ix){ var w=ix===0?2:1;   // kalimat pertama = kesimpulan tes, bobot ganda
+      k.split(/\b(?:namun|tetapi|akan tetapi|sedangkan)\b/i).forEach(function(b){ var n=NEG.test(b)&&!/tidak\s+(menunjukkan\s+)?(penurunan|kesulitan)/i.test(b); if(n) neg+=w; else if(POS.test(b)) pos+=w; }); });
+    return !neg&&!pos?['mid','']:neg&&!pos?['warn','perlu perhatian']:pos&&!neg?['ok','kekuatan']:neg>pos?['warn','lebih banyak catatan']:neg===pos?['mid','campuran']:['ok','lebih banyak kekuatan']; }
   function psikotes(p, hrd){
     pasangCss(); var T=p.tes||[], cari=function(re){ return T.filter(function(x){ return re.test(x.judul); })[0]; }, h='', tiles=[];
     var semua=T.map(function(x){ return x.gambaran; }).join(' ');
