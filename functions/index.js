@@ -3760,13 +3760,15 @@ async function inputPayrollWeb(periode, R, A, snapK, hrMap, snapI) {
     if (v.active === false && !(String(v.statusManualTanggal || '') >= R.dari)) return;   // keluar sebelum periode ini
     const a = orangSlip(x.id, v, h, null), gaji = h.gaji || {}; if (!Number(gaji.gaji_pokok)) { tanpaGaji.push({ uid: x.id, nama: a.nama, divisi: a.subDivisi || a.divisi, outlet: a.outlet }); return; }
     a.gaji = gaji; anggota.push(a); });
-  const web = anggota.length ? await kehadiranPayrollWeb(anggota, R.dari, R.sampai, A, periode) : {}, inputs = {};
+  const web = anggota.length ? await kehadiranPayrollWeb(anggota, R.dari, R.sampai, A, periode) : {}, inputs = {}, belumAbsen = [], pakaiSheet = new Set();
   anggota.forEach((a) => { const id = a.uid + '_' + periode, L = lamaI[id] || {}, dariSheet = !!L.diimpor, w = web[a.uid];
+    // belum pernah absen web sama sekali di periode ini: jangan dibuatkan slip nol. Pakai data impor sheet bila ada, kalau tidak masuk daftar "belum absen web".
+    if (!w.kh.mulaiAbsen || w.kh.mulaiAbsen > R.sampai) { if (dariSheet && L.kehadiran) pakaiSheet.add(id); else belumAbsen.push({ uid: a.uid, nama: a.nama, grup: grupKaryawan(a, a.gaji), divisi: a.subDivisi || a.divisi, outlet: a.outlet }); return; }
     const manualKh = !dariSheet && L.kehadiran && L.kehadiran.sumber === 'manual';
     inputs[id] = { karyawanUid: a.uid, periode, grup: grupKaryawan(a, a.gaji), gaji: a.gaji, web: true, khWeb: w.kh, kehadiran: manualKh ? L.kehadiran : w.kh,
       manual: dariSheet ? {} : (L.manual || {}), ubah: dariSheet ? {} : (L.ubah || {}), otomatis: w.otomatis, otoKet: w.otoKet, tambahan: false, arsip: false, _a: a }; });
-  const hapusLama = Object.keys(lamaI).filter((id) => !inputs[id] && (lamaI[id].diimpor || lamaI[id].tambahan || lamaI[id].arsip || lamaI[id].web));
-  return { inputs, tanpaGaji, hapusLama };
+  const hapusLama = Object.keys(lamaI).filter((id) => !inputs[id] && !pakaiSheet.has(id) && !(lamaI[id].tambahan && pakaiSheet.has(id.split('_').slice(0, 2).join('_'))) && (lamaI[id].diimpor || lamaI[id].tambahan || lamaI[id].arsip || lamaI[id].web));
+  return { inputs, tanpaGaji, hapusLama, belumAbsen, pakaiSheet: pakaiSheet.size };
 }
 exports.hitungPayroll = onCall({ timeoutSeconds: 300, memory: '1GiB' }, async (req) => {
   await pastikanPayroll(req); const d = req.data || {}, A = await aturanPayroll();
@@ -3787,7 +3789,7 @@ exports.hitungPayroll = onCall({ timeoutSeconds: 300, memory: '1GiB' }, async (r
         baris.push({ id, nama: a.nama, grup: g, outlet: a.outlet, divisi: a.subDivisi || a.divisi, masuk: k.masuk, jamKerja: k.jamKerja, alpa: k.alpa, terlambat: k.terlambat, terlambatLebih: k.terlambatLebih, shiftMalam: k.shiftMalam, lemburJam: k.lemburJam, belumDinilai: k.belumDinilai, tanpaPulang: k.tanpaPulang, liburDibayar: k.liburDibayar, mulaiAbsen: k.mulaiAbsen,
           kotor: h.kotor, potongan: h.potongan, bersih: h.bersih, lama: L ? { bersih: L.totalGaji || 0, masuk: (L.kehadiran || {}).masuk || 0, jamKerja: (L.kehadiran || {}).jamKerja || 0, sumber: (L.kehadiran || {}).sumber || '', status: L.status || 'draft' } : null }); });
       baris.sort((x, y) => x.nama.localeCompare(y.nama));
-      return { ok: true, pratinjau: true, periode, dari: R.dari, sampai: R.sampai, perGrup: Tg, baris, tanpaGaji: W.tanpaGaji };
+      return { ok: true, pratinjau: true, periode, dari: R.dari, sampai: R.sampai, perGrup: Tg, baris, tanpaGaji: W.tanpaGaji, belumAbsen: W.belumAbsen, pakaiSheet: W.pakaiSheet };
     }
     for (const id of W.hapusLama) { if ((lamaDoc[id] || {}).status === 'final') continue; batch.delete(db.doc('payrollInput/' + id)); if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } }
     const now = new Date().toISOString();
@@ -3795,7 +3797,7 @@ exports.hitungPayroll = onCall({ timeoutSeconds: 300, memory: '1GiB' }, async (r
       batch.set(db.doc('payrollInput/' + id), I); if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } }
     if (nb) { await batch.commit(); batch = db.batch(); nb = 0; }
     snapI = await db.collection('payrollInput').where('periode', '==', periode).get();
-    tanpaKh = W.tanpaGaji.length;
+    tanpaKh = W.tanpaGaji.length + W.belumAbsen.length; var infoWeb = { belumAbsen: W.belumAbsen.length, pakaiSheet: W.pakaiSheet, tanpaGaji: W.tanpaGaji.length };
   }
   const simpan = async (id, a, g, kh, h, I, extra) => { ditulis.add(id); const t = (T[g] = T[g] || { n: 0, kotor: 0, potongan: 0, bersih: 0 }); t.n++; t.kotor += h.kotor; t.potongan += h.potongan; t.bersih += h.bersih; n++;
     batch.set(db.doc('payroll/' + id), Object.assign(dataSlip(a, periode, R, g, kh, h, (lamaDoc[id] || {}).catatan, I.ubah), extra, { createdAt: (lamaDoc[id] || {}).createdAt || admin.firestore.FieldValue.serverTimestamp() }));
@@ -3825,7 +3827,7 @@ exports.hitungPayroll = onCall({ timeoutSeconds: 300, memory: '1GiB' }, async (r
   for (const id of Object.keys(lamaDoc)) { if (ditulis.has(id) || lamaDoc[id].status === 'final' || lamaDoc[id].ringkasan) continue;   /* slip ringkasan manajemen (Salary Summary) tidak disentuh */ batch.delete(db.doc('payroll/' + id)); dibersihkan++; if (++nb >= 400) { await batch.commit(); batch = db.batch(); nb = 0; } }
   if (nb) await batch.commit();
   await db.doc('payrollRingkas/' + periode).set({ tanpaKehadiran: tanpaKh, dihitung: n, sumber: modeWeb ? 'web' : 'sheet', pada: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
-  return { ok: true, periode, dari: R.dari, sampai: R.sampai, n, lewat, tanpaKehadiran: tanpaKh, dibersihkan, perGrup: T, sumber: modeWeb ? 'web' : 'sheet' };
+  return { ok: true, periode, dari: R.dari, sampai: R.sampai, n, lewat, tanpaKehadiran: tanpaKh, dibersihkan, perGrup: T, sumber: modeWeb ? 'web' : 'sheet', infoWeb: modeWeb ? infoWeb : null };
 });
 // pengelompokan untuk sebaran gaji: Office / Pabrik / Outlet / Manajemen (SPV ke atas), area & outlet, divisi
 const AREA_NAMA = { 1: 'Jogja', 2: 'Solo', 3: 'Semarang' };

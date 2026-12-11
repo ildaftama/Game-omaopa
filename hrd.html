@@ -3811,14 +3811,16 @@
     d.q('#phOk').onclick=async function(){ var b=this, w=pilih()==='web'; if(busy) return; busy=true; b.disabled=true; d.q('#phPra').disabled=true;
       var h=d.q('#phHasil'), ld=HrisLoader.tunggu(h,{ judul:'Menghitung payroll '+periodeLabel(per), langkah:['Mengambil aturan & data gaji', w?'Menghitung kehadiran dari absen web':'Membaca data impor','Menyimpan slip draft'], perkiraan:w?11000:7000 }); ld.el.classList.remove('ld-solo');
       try{ var r=await O.hitungPayroll(per, w?{ sumber:'web' }:{}); await ld.selesai(); var pg=r.perGrup||{}; busy=false; d.close();
-        toast(r.n+' slip dihitung '+(w?'dari absen web':'dari data sheet')+(Object.keys(pg).length>1?' ('+PY_GRUP.filter(function(g){ return pg[g[0]]; }).map(function(g){ return g[1]+' '+pg[g[0]].n; }).join(', ')+')':'')+(r.lewat?', '+r.lewat+' slip final tidak diubah':'')+(r.tanpaKehadiran?'; '+r.tanpaKehadiran+' karyawan '+(w?'belum punya data gaji':'belum punya data kehadiran'):'')+'.'); selesai(); }
+        toast(r.n+' slip dihitung '+(w?'dari absen web':'dari data sheet')+(Object.keys(pg).length>1?' ('+PY_GRUP.filter(function(g){ return pg[g[0]]; }).map(function(g){ return g[1]+' '+pg[g[0]].n; }).join(', ')+')':'')+(r.lewat?', '+r.lewat+' slip final tidak diubah':'')+(w&&r.infoWeb?(r.infoWeb.pakaiSheet?'; '+r.infoWeb.pakaiSheet+' memakai data sheet':'')+(r.infoWeb.belumAbsen?'; '+r.infoWeb.belumAbsen+' belum absen web (tanpa slip)':'')+(r.infoWeb.tanpaGaji?'; '+r.infoWeb.tanpaGaji+' belum punya gaji pokok':''):(r.tanpaKehadiran?'; '+r.tanpaKehadiran+' karyawan belum punya data kehadiran':''))+'.'); selesai(); }
       catch(e){ busy=false; ld.gagal(errMsg(e)); b.disabled=false; d.q('#phPra').disabled=false; } };
   }
   function pratinjauHtml(r, hariIni){
     var B=r.baris||[], belum=B.filter(function(x){ return x.belumDinilai; }), tp=B.reduce(function(t,x){ return t+(x.tanpaPulang||0); },0), jalan=r.sampai>=hariIni;
     var g='<div class="ph-g">'+PY_GRUP.map(function(gr){ var x=(r.perGrup||{})[gr[0]]; if(!x) return ''; var sel=x.nLama?x.bersih-x.lama:null;
       return '<div><span>'+ico(gr[2])+gr[1]+'</span><b>'+rpJt(x.bersih)+'</b><small>'+x.n+' karyawan'+(sel!=null?' · slip sekarang '+rpJt(x.lama)+' ('+(sel>=0?'+':'−')+rpJt(Math.abs(sel))+')':'')+'</small></div>'; }).join('')+'</div>';
-    var w=[]; if(jalan) w.push('<b>Periode masih berjalan.</b> Absen dihitung sampai hari ini; hari berikutnya ikut saat dihitung ulang.');
+    var w=[], ba=r.belumAbsen||[]; if(jalan) w.push('<b>Periode masih berjalan.</b> Absen dihitung sampai hari ini; hari berikutnya ikut saat dihitung ulang.');
+    if(ba.length) w.push('<b>'+ba.length+' karyawan belum pernah absen lewat web</b> di periode ini, jadi tidak dibuatkan slip dari web'+(r.pakaiSheet?' (selain '+r.pakaiSheet+' orang yang tetap memakai data impor sheet)':'')+'. Ajak mereka absen di omaopa.fun/tim, atau impor sheet untuk periode ini: '+PY_GRUP.map(function(g){ var n=ba.filter(function(x){ return x.grup===g[0]; }).length; return n?g[1]+' '+n:''; }).filter(Boolean).join(', ')+'.');
+    else if(r.pakaiSheet) w.push('<b>'+r.pakaiSheet+' karyawan</b> belum absen web; slip mereka tetap memakai data impor sheet.');
     if(belum.length) w.push('<b>'+belum.length+' karyawan</b> baru mulai absen web di tengah periode. Hari sebelum itu tidak terhitung hadir: cek atau isi manual di slip.');
     if(tp) w.push('<b>'+tp+' hari</b> tanpa absen pulang: jam kerja kasir hari itu dihitung penuh sesuai jadwal.');
     if((r.tanpaGaji||[]).length) w.push('<b>'+r.tanpaGaji.length+' karyawan</b> belum punya gaji pokok di Data gaji karyawan, jadi tidak dibuatkan slip: '+r.tanpaGaji.slice(0,12).map(function(x){ return esc(x.nama); }).join(', ')+(r.tanpaGaji.length>12?', …':'')+'.');
