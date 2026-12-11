@@ -1559,6 +1559,7 @@ window.ForecastDashboard=(()=>{
    ${(()=>{const accHtml=show.accuracy?__tm('accuracyCard',()=>accuracyCard(trend,outletId)):'';return `${__tm('notice',()=>window.ForecastWasteLost?.noticeHtml?.())||''}${__tm('briefCard',()=>briefCard(trend,outletId))}
    ${__tm('intradayCard',()=>intradayCard(trend,outletId))}
    ${accHtml}`;})()}
+   ${outletId==='__all__'?fold('pred','Prediksi besok per area & outlet','omzet reguler + pesanan per outlet, rincian kue per outlet',()=>__tm('predOutlets',()=>predOutletsHtml())):''}
    ${fold('mon','Monitoring rencana tim','rencana vs penjualan per tanggal, outlet & produk · performa bulanan',()=>__tm('monitor',()=>window.ForecastWorkspace?.monitorSection?.())||'<p class="workspace-note">Data monitoring belum tersedia.</p>')}
    ${show.trend&&outletId==='__all__'?fold('trend','Kondisi outlet','omzet, waste & lost sales naik/turun 3 hari terakhir',__tm('trendWatchCard',()=>trendWatchCard(trend.trendNow))):''}
    ${show.wasteLost?fold('wl','Waste & lost sales per outlet','bulan berjalan · outlet di atas batas',__tm('wasteLostCard',()=>wasteLostCard(outletId))):''}
@@ -1651,6 +1652,20 @@ window.ForecastDashboard=(()=>{
  document.addEventListener('toggle',e=>{const d=e.target;if(d?.dataset?.fold){d.open?foldOpen.add(d.dataset.fold):foldOpen.delete(d.dataset.fold);if(d.open){const lz=d.querySelector(':scope>[data-fold-lazy]');if(lz){const f=LAZY[lz.dataset.foldLazy];lz.removeAttribute('data-fold-lazy');lz.innerHTML=f?f():'';}}if(d.open&&d.dataset.fold==='area')setTimeout(()=>window.ForecastAreas?.mount?.(),60);}},true);
  const LAZY={};
  const fold=(id,title,sub,body)=>{if(typeof body==='function'){LAZY[id]=body;if(foldOpen.has(id))body=body();else return `<details class="fd-fold" data-fold="${id}"><summary><span class="fd-fold-t">${title}</span>${sub?`<span class="fd-fold-s">${sub}</span>`:''}<span class="fd-fold-c" aria-hidden="true">⌄</span></summary><div class="fd-fold-b" data-fold-lazy="${id}"></div></details>`;}return body?`<details class="fd-fold" data-fold="${id}" ${foldOpen.has(id)?'open':''}><summary><span class="fd-fold-t">${title}</span>${sub?`<span class="fd-fold-s">${sub}</span>`:''}<span class="fd-fold-c" aria-hidden="true">⌄</span></summary><div class="fd-fold-b">${body}</div></details>`:'';};
+ // ---- Prediksi besok per area, outlet & kue (owner 2026-12-11) ----
+ // Pembagian sama dengan "Bagi otomatis" di Buat forecast (ForecastTopdown.breakdown), diskalakan ke prediksi Dashboard.
+ function predOutletsHtml(){
+  const P=window.ForecastPlanner,t1=P.shift(today(),1),b=window.ForecastTopdown?.breakdown?.(t1);
+  const nx=revenueTrend('__all__')?.rows?.find(r=>r.date===t1);
+  if(!b||!nx)return '<p class="workspace-note">Prediksi per outlet belum tersedia (data penjualan / rencana masih dimuat).</p>';
+  const by=new Map(b.outlets.map(o=>[o.id,o])),ordAll=b.outlets.reduce((s,o)=>s+o.ord,0),regAll=b.outlets.reduce((s,o)=>s+o.reg,0),rest=Math.max(0,(nx.forecastTotal||0)-regAll-ordAll);
+  const pcs=v=>Math.round(v).toLocaleString('id-ID');
+  const oHtml=o=>`<details class="fdp-o"><summary><span class="fdp-n">${esc(o.name)}</span><span class="fdp-v"><b>${moneyBig(o.reg+o.ord)}</b><small>reguler ${moneyBig(o.reg)}${o.ord?` · pesanan ${moneyBig(o.ord)} (${pcs(o.ordPcs)} pcs)`:''}</small></span></summary><table class="fdp-t"><thead><tr><th>Kue</th><th>Prediksi terjual</th><th>Omzet</th></tr></thead><tbody>${o.items.map(x=>`<tr><td>${esc(x.name)}</td><td>${pcs(x.pcs)} pcs</td><td>${moneyBig(x.rp)}</td></tr>`).join('')}</tbody></table>${o.ord?'<p class="fdp-note">Pesanan tercatat dihitung terpisah dari kue di atas.</p>':''}</details>`;
+  const areas=b.groups.map(g=>{const os=g.ids.map(id=>by.get(id)).filter(Boolean).sort((a,c)=>(c.reg+c.ord)-(a.reg+a.ord)),tot=os.reduce((s,o)=>s+o.reg+o.ord,0);return {g,os,tot};}).filter(a=>a.os.length).sort((a,c)=>c.tot-a.tot);
+  return `<p class="fdp-head">Total <b>${moneyBig(nx.forecastTotal)}</b> = reguler ${moneyBig(regAll)} + pesanan tercatat ${moneyBig(ordAll)}${rest>1e4?` + pesanan perkiraan belum tercatat ${moneyBig(rest)}`:''}. Klik area lalu outlet untuk rincian kue.</p>${areas.map(({g,os,tot})=>`<details class="fdp-a"><summary><i class="fdp-dot" style="background:${esc(g.color||'#6b7a88')}"></i><span class="fdp-n">${esc(g.name)} <small>${os.length} outlet</small></span><span class="fdp-v"><b>${moneyBig(tot)}</b><small>${(tot/(nx.forecastTotal||1)*100).toLocaleString('id-ID',{maximumFractionDigits:1})}% dari total</small></span></summary><div class="fdp-os">${os.map(oHtml).join('')}</div></details>`).join('')}`;
+ }
+ document.addEventListener('click',e=>{const g=e.target.closest?.('[data-fd-predgo]');if(!g)return;const d=document.querySelector('details[data-fold="pred"]');if(d){d.open=true;setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),50);}});
+ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest?.('[data-fd-predgo]')){e.preventDefault();e.target.click();}});
  function briefCard(trend,outletId){
   const H=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'],P=window.ForecastPlanner,t1=P.shift(today(),1);
   const nx=trend.rows.find(r=>r.date===t1),acc=briefAcc?.rows?.find(r=>r.label==='Prediksi sistem');
@@ -1658,7 +1673,7 @@ window.ForecastDashboard=(()=>{
   const net=wl?.net||{},wOver=(wl?.list||[]).filter(r=>r.wasteOver).sort((a,b)=>b.wastePct-a.wastePct),lOver=(wl?.list||[]).filter(r=>r.lostOver).sort((a,b)=>b.lostPct-a.lostPct);
   const kpi=(label,val,sub,tone)=>`<div class="fd-kpi ${tone||''}"><span>${label}</span><strong>${val}</strong>${sub?`<small>${sub}</small>`:''}</div>`;
   const kpis=[
-   kpi(`Prediksi besok · ${H[new Date(t1+'T12:00:00Z').getUTCDay()]}`,nx?.forecastTotal!=null?moneyBig(nx.forecastTotal):'—',nx?.forecastPure!=null?`reguler ${moneyBig(nx.forecastPure)}`:''),
+   (outletId==='__all__'&&nx?.forecastTotal!=null?kpi(`Prediksi besok · ${H[new Date(t1+'T12:00:00Z').getUTCDay()]}`,moneyBig(nx.forecastTotal),`reguler ${moneyBig(nx.forecastPure)} · <u>rincian per outlet ▾</u>`,'fd-kpi-go').replace('<div class="fd-kpi','<div role="button" tabindex="0" data-fd-predgo title="Lihat prediksi per area, outlet & kue" class="fd-kpi'):kpi(`Prediksi besok · ${H[new Date(t1+'T12:00:00Z').getUTCDay()]}`,nx?.forecastTotal!=null?moneyBig(nx.forecastTotal):'—',nx?.forecastPure!=null?`reguler ${moneyBig(nx.forecastPure)}`:'')),
    acc?kpi('Akurasi prediksi bulan ini',pct1(acc.acc),`${acc.bias>=0?'+':''}${pct1(acc.bias)} dari real`,acc.acc>=90?'ok':'warn'):'',
    net.wastePct!=null?kpi('Waste bulan ini',pct1(net.wastePct),`batas ${W_TH}`,net.wastePct>WASTE_THRESHOLD?'bad':'ok'):'',
    (()=>{const L=window.ForecastWasteLost?.lostSummary?.();return L&&L.pct!=null?kpi('Lost sales murni bulan ini',pct1(L.pct),`${moneyBig(L.rp)} · ${Math.round(L.pcs).toLocaleString('id-ID')} pcs, tanpa transfer`,'warn')+(L.tfPct!=null&&L.tfPcs>0?kpi('Lost setelah transfer',pct1(L.tfPct),`${moneyBig(L.tfRp)} · transfer menyelamatkan ±${(L.pct-L.tfPct).toLocaleString('id-ID',{maximumFractionDigits:1})} poin`,'warn'):kpi('Lost setelah transfer','—','belum ada data','pending')):net.lostPerDay!=null?kpi('Habis stok (sheet tim)',Math.round(net.lostPerDay)+' mnt',`per outlet per hari · batas ${L_TH}`,net.lostPct>LOST_SALES_THRESHOLD?'bad':'ok'):'';})(),

@@ -453,6 +453,22 @@ window.ForecastTopdown=(()=>{
  const qtyOf=v=>{const n=Number(v);return Number.isFinite(n)&&n>=0?n:0;};
  function outletTotals(c,id){const o=c.outlets.get(id),cells=draft.cells[id]||[];let pcs=0,val=0;cells.forEach((v,p)=>{const q=qtyOf(v);pcs+=q;val+=q*(o.prices[p].value||0);});const ex=draft.extra[id]||{};let extra=0,exOrd=0;for(const nm of draft.names){extra+=qtyOf(ex[nm]?.r);exOrd+=qtyOf(ex[nm]?.o);}const ordVal=(draft.orders[id]||[]).reduce((a,b,p)=>a+qtyOf(b)*(o.prices[p]?.value||0),0);return {pcs,val,extra,ordVal,orders:(draft.orders[id]||[]).reduce((a,b)=>a+qtyOf(b),0)+exOrd};}
  function lwTotal(c){let lw=0,pcs=0,n=0;for(const id of c.ids){const o=c.outlets.get(id);if(o.lw==null)continue;lw+=o.lw;pcs+=outletTotals(c,id).pcs;n++;}if(!lw)return 'Minggu lalu: data belum lengkap';const d=(pcs/lw-1)*100;return `Minggu lalu ${nf(lw)} pcs terjual · rencana ${d>0?'+':d<0?'−':''}${Math.abs(d).toLocaleString('id-ID',{maximumFractionDigits:1})}%`;}
+ // ---- Prediksi per outlet & produk (owner 2026-12-11) ----
+ // Permintaan per outlet x produk = basis saran x k, k = prediksi reguler Dashboard (termasuk tambahan lost) / total basis,
+ // jadi jumlah semua outlet persis sama dengan "Prediksi besok" di Dashboard.
+ const demandK=c=>{const full=c.pred?.pure!=null?c.pred.pure+(c.pred.cap||0):null;return full!=null&&c.B>0?full/c.B:null;};
+ // Estimasi omzet dari rencana: per produk yang terjual = yang lebih kecil antara rencana kirim dan prediksi permintaan
+ // (lebihnya jadi sisa, kurangnya jadi lost), ditambah nilai pesanan tercatat.
+ function estOmzet(c,id){const o=c.outlets.get(id),k=demandK(c);if(!o||k==null)return null;const cells=draft.cells[id]||[];let v=0;o.base.forEach((b,p)=>{v+=Math.min(qtyOf(cells[p]),b*k)*(o.prices[p].value||0);});return v+outletTotals(c,id).ordVal;}
+ const estTotal=c=>{let s=0,any=false;for(const id of c.ids){const v=estOmzet(c,id);if(v!=null){s+=v;any=true;}}return any?s:null;};
+ function breakdown(d){
+  const sd=date,sc=cache;date=d;
+  try{const c=compute(),k=demandK(c);if(k==null)return null;const core=window.ForecastProducts?.core?.()||[];
+   const outlets=c.ids.map(id=>{const o=c.outlets.get(id),items=o.base.map((b,p)=>({p,name:core[p]?.label||SHORT[p].join(' '),pcs:b*k,rp:b*k*(o.prices[p].value||0)})).filter(x=>x.pcs>=.5).sort((a,b)=>b.rp-a.rp);
+    return {id,name:name(id),reg:items.reduce((s,x)=>s+x.rp,0),ord:o.orders.reduce((s,q,p)=>s+(q||0)*(o.prices[p]?.value||0),0),ordPcs:o.orders.reduce((s,q)=>s+(q||0),0),items};});
+   return {date:d,pred:c.pred,outlets,groups:c.groups};}
+  catch(e){console.warn('breakdown',e);return null;}finally{date=sd;cache=sc;}
+ }
  function totals(c){let pcs=0,val=0,orders=0,extra=0,ordVal=0;for(const id of c.ids){const t=outletTotals(c,id);pcs+=t.pcs;val+=t.val;orders+=t.orders;extra+=t.extra;ordVal+=t.ordVal;}return {pcs,val,orders,extra,ordVal};}
  // customItems yang akan disimpan untuk outlet ini: kolom produk lain yang bernilai > 0, plus
  // item lama di rencana tim yang namanya tidak ada di kolom (tidak pernah dihapus diam-diam).
@@ -549,7 +565,7 @@ window.ForecastTopdown=(()=>{
   const colSum=(kind,id)=>rows.reduce((s,r)=>s+valOf(kind,id,r),0);
   const colTot=kind=>ids.map((id,ci)=>`<td class="ft-ctot" data-ci="${ci+1}" data-ft-ot="${kind}|${esc(id)}">${nf(colSum(kind,id))}</td>`).join('');
   const gSum=kind=>ids.reduce((s,id)=>s+colSum(kind,id),0);
-  const regFoot=`<tfoot><tr><th class="ft-pcol" scope="row">Total pcs</th>${colTot('reg')}<td class="ft-tcol" data-ft-gt="reg|${A}">${nf(gSum('reg'))}</td></tr><tr class="ft-fmeta"><th class="ft-pcol" scope="row">Omzet reguler</th>${ids.map((id,ci)=>`<td data-ci="${ci+1}" data-ft-val="${esc(id)}">${rpShort(outletTotals(c,id).val)}</td>`).join('')}<td class="ft-tcol" data-ft-gv="${A}">${rpShort(ids.reduce((s,id)=>s+outletTotals(c,id).val,0))}</td></tr><tr class="ft-fmeta"><th class="ft-pcol" scope="row" title="Reguler 12 produk inti dibanding terjual hari yang sama minggu lalu">vs minggu lalu</th>${ids.map((id,ci)=>{const l=lwCell(c.outlets.get(id),outletTotals(c,id).pcs);return `<td class="${l.cls}" data-ci="${ci+1}" data-ft-lw="${esc(id)}" title="${esc(l.title)}">${l.txt}</td>`;}).join('')}<td class="ft-tcol"></td></tr></tfoot>`;
+  const regFoot=`<tfoot><tr><th class="ft-pcol" scope="row">Total pcs</th>${colTot('reg')}<td class="ft-tcol" data-ft-gt="reg|${A}">${nf(gSum('reg'))}</td></tr><tr class="ft-fmeta"><th class="ft-pcol" scope="row">Omzet reguler</th>${ids.map((id,ci)=>`<td data-ci="${ci+1}" data-ft-val="${esc(id)}">${rpShort(outletTotals(c,id).val)}</td>`).join('')}<td class="ft-tcol" data-ft-gv="${A}">${rpShort(ids.reduce((s,id)=>s+outletTotals(c,id).val,0))}</td></tr><tr class="ft-fmeta ft-est"><th class="ft-pcol" scope="row" title="Perkiraan omzet outlet bila rencana ini dikirim: per produk yang terjual = yang lebih kecil antara rencana kirim dan prediksi permintaan, ditambah pesanan">Estimasi omzet</th>${ids.map((id,ci)=>`<td data-ci="${ci+1}" data-ft-est="${esc(id)}">${rpShort(estOmzet(c,id))}</td>`).join('')}<td class="ft-tcol" data-ft-est-t="${A}">${rpShort(ids.reduce((s,id)=>s+(estOmzet(c,id)||0),0))}</td></tr><tr class="ft-fmeta"><th class="ft-pcol" scope="row" title="Reguler 12 produk inti dibanding terjual hari yang sama minggu lalu">vs minggu lalu</th>${ids.map((id,ci)=>{const l=lwCell(c.outlets.get(id),outletTotals(c,id).pcs);return `<td class="${l.cls}" data-ci="${ci+1}" data-ft-lw="${esc(id)}" title="${esc(l.title)}">${l.txt}</td>`;}).join('')}<td class="ft-tcol"></td></tr></tfoot>`;
   const foot=kind=>`<tfoot><tr><th class="ft-pcol" scope="row">Total pcs</th>${colTot(kind)}<td class="ft-tcol" data-ft-gt="${kind}|${A}">${nf(gSum(kind))}</td></tr></tfoot>`;
   const tbl=(kind,title,sub,extra='')=>`<div class="ft-sub-h ft-sub-${kind}"><b>${title}</b><span>${sub}</span>${extra}</div><div class="ft-table-wrap ft-grid-wrap"><table class="ft-grid ft-grid-${kind}" data-kind="${kind}">${colgroup}<thead><tr>${head}</tr><tr class="ft-hsub">${headSub}</tr></thead><tbody>${body(kind)||`<tr><td class="ft-empty" colspan="${n+2}">Belum ada pesanan di area ini. Klik <b>Tampilkan semua produk</b> untuk mengisi.</td></tr>`}</tbody>${kind==='reg'?regFoot:foot(kind)}</table></div>`;
   const notes=ids.filter(id=>draft.open.includes(id)).map(id=>`<div class="ft-note-box"><b>${esc(name(id))}</b><textarea rows="2" maxlength="500" data-ft-note="${esc(id)}" placeholder="Catatan outlet, misalnya ada acara kampus">${esc(draft.notes[id])}</textarea><button type="button" class="button quiet" data-ft-open-outlet="${esc(id)}">Detail outlet ↗</button><button type="button" class="ft-note-x" data-ft-toggle="${esc(id)}" aria-label="Tutup catatan">×</button></div>`).join('');
@@ -598,6 +614,7 @@ window.ForecastTopdown=(()=>{
      <div class="ft-ctrl-row">
       <label class="ft-date">Tanggal kiriman<input type="date" id="ft-date" value="${date}"><small>${esc(dateLabel(date))}</small></label>
       <div class="ft-stat"><span>Prediksi sistem</span><strong>${rp(pred)}</strong><small>${pred?'omzet reguler, tanpa pesanan':'belum tersedia untuk tanggal ini'}${c.pred?.pinned?` · 🔒 dikunci saat rencana disimpan${typeof c.pred.pinned==='number'?' '+new Date(c.pred.pinned).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):''}`:''}${c.pred?.cap>0?` · prediksi Dashboard +${rp(c.pred.cap)} dari tambahan saran Malmil`:''}</small></div>
+      <div class="ft-stat ft-stat-est"><span>Estimasi omzet dari rencana</span><strong data-ft-est-all>${(()=>{const v=estTotal(c);return v==null?'—':rp(v);})()}</strong><small>isi tabel saat ini, termasuk pesanan · per outlet di baris "Estimasi omzet"</small></div>
       <div class="ft-target"><label for="ft-target">Target omzet reguler</label><div class="ft-target-input"><span>Rp</span><input id="ft-target" inputmode="numeric" value="${esc(nf(draft.target))}" autocomplete="off"></div><small>${diff==null?'':Math.abs(diff)<.05?'sesuai prediksi':`${diff>0?'+':''}${diff.toLocaleString('id-ID',{maximumFractionDigits:1})}% dari prediksi`}</small></div>
      </div>
      ${pred?`<div class="ft-chips"><span class="ft-chips-l">Buffer</span>${BUFFERS.map(b=>`<button type="button" class="ft-chip ${Math.abs((diff??-99)-b)<.05?'on':''} ${b===c.net.pct?'sug':''}" data-ft-buffer="${b}">${b?(b>0?'+':'−')+Math.abs(b)+'%':'0%'}${b===c.net.pct?' · saran':''}</button>`).join('')}</div>`:''}
@@ -653,6 +670,9 @@ window.ForecastTopdown=(()=>{
  function refreshTotals(id){
   const c=compute(),tt=outletTotals(c,id),t=totals(c),E=CSS.escape(id);
   const v=q(`[data-ft-val="${E}"]`);if(v)v.textContent=rpShort(tt.val);
+  const ev=q(`[data-ft-est="${E}"]`);if(ev)ev.textContent=rpShort(estOmzet(c,id));
+  document.querySelectorAll('[data-ft-est-t]').forEach(el=>{const A=el.dataset.ftEstT,ids2=A==='__all__'?c.ids:(c.groups.find(g=>g.name===A)?.ids||c.ids);el.textContent=rpShort(ids2.reduce((s,x)=>s+(estOmzet(c,x)||0),0));});
+  const et=q('[data-ft-est-all]');if(et){const v2=estTotal(c);et.textContent=v2==null?'—':rp(v2);}
   const lc=q(`[data-ft-lw="${E}"]`);if(lc){const l=lwCell(c.outlets.get(id),tt.pcs);lc.textContent=l.txt;lc.className=l.cls;lc.title=l.title;}
   const lt=q('[data-ft-lw-total]');if(lt)lt.textContent=lwTotal(c);
   paintOutlet(c,id);
@@ -826,5 +846,5 @@ window.ForecastTopdown=(()=>{
   try{if(!data().sales||!data().orders)return null;if(date!==d){date=d;draft=null;}const c=prepare();if(!c.outlets.has(id))return null;
    return {regular:[...draft.cells[id]],orders:[...draft.orders[id]],note:draft.notes[id]||'',customItems:draft.names.map(nm=>({name:nm,regular:draft.extra[id][nm].r,orders:draft.extra[id][nm].o}))};}catch{return null;}
  }
- return {areas:()=>({CLUSTERS,STAND_ALONE,roleOf}),render,input,change,click,keydown,cellsFor,factoryOrders,busy:()=>saving,setMessage:t=>{message=t;}};
+ return {breakdown,areas:()=>({CLUSTERS,STAND_ALONE,roleOf}),render,input,change,click,keydown,cellsFor,factoryOrders,busy:()=>saving,setMessage:t=>{message=t;}};
 })();

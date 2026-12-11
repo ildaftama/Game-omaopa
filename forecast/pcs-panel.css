@@ -1356,3 +1356,28 @@ input,select,textarea{transition:border-color .2s,box-shadow .2s}
 .tab-badge.dot{min-width:9px;width:9px;height:9px;padding:0}
 @keyframes tabBadgePulse{0%,100%{box-shadow:0 0 0 2px #fff,0 0 0 2px rgba(214,69,53,.45)}50%{box-shadow:0 0 0 2px #fff,0 0 0 6px rgba(214,69,53,0)}}
 @media (prefers-reduced-motion:reduce){.tab-badge{animation:none}}
+/* Prediksi besok per area & outlet (owner 2026-12-11) */
+.fd-kpi[data-fd-predgo]{cursor:pointer;transition:border-color .15s,background .15s}
+.fd-kpi[data-fd-predgo]:hover,.fd-kpi[data-fd-predgo]:focus-visible{border-color:#7aa7c7;background:#eef5fa}
+.fd-kpi[data-fd-predgo] u{text-decoration:none;color:#1d5f8c;font-weight:700}
+.fdp-head{margin:0 0 10px;color:#4c5a68;font-size:13px;line-height:1.5}
+.fdp-a,.fdp-o{border-top:1px solid #e6ebf0}
+.fdp-a>summary,.fdp-o>summary{display:flex;align-items:center;gap:10px;padding:9px 4px;cursor:pointer;list-style:none}
+.fdp-a>summary::-webkit-details-marker,.fdp-o>summary::-webkit-details-marker{display:none}
+.fdp-a>summary::before,.fdp-o>summary::before{content:'▸';color:#8494a3;font-size:11px;width:10px}
+.fdp-a[open]>summary::before,.fdp-o[open]>summary::before{content:'▾'}
+.fdp-a>summary .fdp-n{font-weight:700;color:#172b42;font-size:14px}
+.fdp-n{flex:1;min-width:0}.fdp-n small{color:#8494a3;font-weight:500;font-size:12px;margin-left:4px}
+.fdp-v{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.fdp-v b{color:#172b42;font-variant-numeric:tabular-nums}.fdp-v small{color:#7b8a99;font-size:11.5px}
+.fdp-dot{width:10px;height:10px;border-radius:50%;flex:none}
+.fdp-os{padding:0 0 6px 22px}
+.fdp-o>summary .fdp-n{color:#2b3443;font-size:13.5px;font-weight:600}
+.fdp-t{width:calc(100% - 22px);margin:0 0 8px 22px;border-collapse:collapse;font-size:12.5px}
+.fdp-t th{text-align:left;color:#7b8a99;font-weight:600;padding:4px 6px;border-bottom:1px solid #e6ebf0}
+.fdp-t td{padding:4px 6px;border-bottom:1px dashed #edf1f4;color:#2b3443;font-variant-numeric:tabular-nums}
+.fdp-t th:not(:first-child),.fdp-t td:not(:first-child){text-align:right}
+.fdp-note{margin:0 0 8px 28px;color:#8494a3;font-size:11.5px}
+@media (max-width:600px){.fdp-os{padding-left:8px}.fdp-t{margin-left:4px;width:calc(100% - 4px)}.fdp-v small{max-width:180px}}
+.ft-est th,.ft-est td{color:#1c6b49;font-weight:700}
+.ft-stat-est strong{color:#1c6b49}
