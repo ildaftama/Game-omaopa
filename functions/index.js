@@ -1210,16 +1210,48 @@ async function cutiSheetPerUid(tahun, uid) {
 }
 function kelompokTanggal(tgl) { const t = [...new Set(tgl)].sort(), out = []; t.forEach((d) => { const l = out[out.length - 1];
   if (l && hariAntara(l.b, d) === 2) l.b = d; else out.push({ a: d, b: d }); }); return out; }
-// pemakaian cuti tahunan seseorang di satu tahun (approved & pending terpisah) + cuti di jadwal sheet + penyesuaian HRD
-async function pakaiCutiTahunan(uid, j, list, tahun, kecualiId, docs, sheetTgl, penyesuaian) {
-  const th = String(tahun), hasil = { terpakai: 0, menunggu: 0, daftar: [], dariSheet: 0, penyesuaian: 0 };
+// Form "Fix Pengajuan Cuti" HRD (Google Form, sheet dibagikan lewat tautan) — sumber cuti tahunan sejak Des 2025.
+// Dihitung seperti tab saldo di sheet HRD: per NIP, jenis Cuti Tahunan, tahun = tahun tanggal mulai, hari = kolom Jumlah.
+const CUTI_FORM = { id: '1LXjWfegsrjD7V7WZYFIwEVN4A6sE0_dMNjehP7k6nqA', gid: '1078789494' };
+let _cutiForm = null, _cutiFormAt = 0;
+const tglForm = (v) => { const m = String(v || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : ''; };
+const namaKunci = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+async function cutiFormHRD() {
+  if (_cutiForm && Date.now() - _cutiFormAt < 10 * 60e3) return _cutiForm;
+  try {
+    const rows = await csvTab(CUTI_FORM.id, CUTI_FORM.gid), h = (rows[0] || []).map((x) => String(x).trim().toUpperCase()), c = (n) => h.findIndex((x) => x.startsWith(n));
+    const iNip = c('NIP'), iNama = c('NAMA LENGKAP'), iJenis = c('JENIS CUTI'), iA = c('TANGGAL MULAI'), iB = c('TANGGAL SELESAI'), iJ = c('JUMLAH'), iK = c('KONFIRMASI');
+    if (iNip < 0 || iJenis < 0 || iA < 0) throw new Error('kolom form cuti berubah');
+    const list = [];
+    rows.slice(1).forEach((r, i) => { if (!/tahunan/i.test(String(r[iJenis] || ''))) return;
+      const a = tglForm(r[iA]); if (!YMD.test(a)) return; let b = tglForm(r[iB]); if (!YMD.test(b) || b < a) b = a;
+      let hari = iJ >= 0 ? angkaSheet(r[iJ]) : 0; if (!(hari > 0)) hari = hariAntara(a, b);
+      list.push({ baris: i + 2, nip: idNorm(r[iNip]), nama: String(r[iNama] || '').trim().slice(0, 80), a, b, hari: Math.round(hari * 2) / 2, konfirmasi: iK < 0 || String(r[iK]).trim().toUpperCase() === 'TRUE' }); });
+    _cutiForm = { list, ok: true, dibaca: new Date().toISOString() }; _cutiFormAt = Date.now();
+  } catch (e) { console.warn('cutiFormHRD', e.message); if (!_cutiForm || !_cutiForm.ok) _cutiForm = { list: [], ok: false, galat: e.message }; _cutiFormAt = Date.now() - 8 * 60e3; }
+  return _cutiForm;
+}
+// isian form milik seorang karyawan di satu tahun: cocok lewat NIP (nomor pegawai); nama hanya bila nomor pegawai di web kosong
+function cutiFormUntuk(F, k, tahun) {
+  const nip = idNorm(k && k.nomorPegawai), nm = namaKunci(k && k.namaLengkap), th = String(tahun);
+  return (F.list || []).filter((x) => x.a.slice(0, 4) === th && (nip ? x.nip === nip : (nm && namaKunci(x.nama) === nm)));
+}
+// pemakaian cuti tahunan seseorang di satu tahun (approved & pending terpisah) + form cuti HRD + cuti di jadwal sheet + penyesuaian HRD
+async function pakaiCutiTahunan(uid, j, list, tahun, kecualiId, docs, sheetTgl, penyesuaian, formList) {
+  const th = String(tahun), hasil = { terpakai: 0, menunggu: 0, daftar: [], dariSheet: 0, dariForm: 0, penyesuaian: 0 };
   const cs = docs || (await db.collection('cuti').where('karyawanUid', '==', uid).get()).docs;
   for (const x of cs) { const v = x.data(); if (x.id === kecualiId || !['pending', 'approved'].includes(v.status)) continue; const jj = cariJenisCuti(list, v.jenisCuti); if (!jj || jj.id !== j.id) continue;
     const a = String(v.tanggalMulai || ''), b = String(v.tanggalSelesai || a); if (!YMD.test(a) || (a.slice(0, 4) !== th && b.slice(0, 4) !== th)) continue;
     const aa = a.slice(0, 4) < th ? th + '-01-01' : a, bb = b.slice(0, 4) > th ? th + '-12-31' : b, n = await hariPotongCuti(uid, aa, bb);
     if (v.status === 'approved') hasil.terpakai += n; else hasil.menunggu += n;
     hasil.daftar.push({ id: x.id, tanggalMulai: a, tanggalSelesai: b, hari: n, status: v.status }); }
-  // hari CUTI di jadwal sheet yang tidak tertutup pengajuan web
+  // form cuti HRD: isian yang tidak bertumpuk dengan pengajuan web
+  if (formList === undefined) { const [kw, F] = await Promise.all([db.doc('karyawan/' + uid).get(), cutiFormHRD()]); formList = cutiFormUntuk(F, kw.exists ? kw.data() : {}, th); }
+  const web = hasil.daftar.slice();
+  (formList || []).forEach((f) => { if (web.some((c) => f.a <= c.tanggalSelesai && f.b >= c.tanggalMulai)) return;
+    hasil.terpakai += f.hari; hasil.dariForm += f.hari;
+    hasil.daftar.push({ id: '', tanggalMulai: f.a, tanggalSelesai: f.b, hari: f.hari, status: 'form', konfirmasi: f.konfirmasi }); });
+  // hari CUTI di jadwal sheet yang tidak tertutup pengajuan web / form HRD
   if (sheetTgl === undefined) sheetTgl = (await cutiSheetPerUid(th, uid))[uid] || [];
   const tertutup = (d) => hasil.daftar.some((c) => d >= c.tanggalMulai && d <= c.tanggalSelesai);
   const sTgl = (sheetTgl || []).filter((d) => !tertutup(d));
@@ -1277,17 +1309,21 @@ exports.jatahCutiHRD = onCall({ timeoutSeconds: 120 }, async (req) => {
   const [sk, sh, sc] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').get(), db.collection('cuti').where('status', 'in', ['pending', 'approved']).get()]);
   const hr = {}; sh.forEach((x) => { hr[x.id] = x.data(); });
   const perUid = {}; sc.docs.forEach((x) => { (perUid[x.get('karyawanUid')] = perUid[x.get('karyawanUid')] || []).push(x); });
-  const [sheet, sp] = await Promise.all([cutiSheetPerUid(tahun), db.collection('cutiPenyesuaian').where('tahun', '==', tahun).get()]);
+  const [sheet, sp, F] = await Promise.all([cutiSheetPerUid(tahun), db.collection('cutiPenyesuaian').where('tahun', '==', tahun).get(), cutiFormHRD()]);
   const pny = {}; sp.forEach((x) => { pny[x.get('uid')] = x.data(); });
-  const items = [];
+  const items = [], formDipakai = new Set();
   for (const x of sk.docs) { const v = x.data(), h = hr[x.id] || {}; if (v.active === false || v.isDummy) continue;
-    const jt = jatahTahunan(j, h, tahun), pk = await pakaiCutiTahunan(x.id, j, list, tahun, '', perUid[x.id] || [], sheet[x.id] || [], pny[x.id] || null);
+    const fl = cutiFormUntuk(F, v, tahun); fl.forEach((f) => formDipakai.add(f.baris));
+    const jt = jatahTahunan(j, h, tahun), pk = await pakaiCutiTahunan(x.id, j, list, tahun, '', perUid[x.id] || [], sheet[x.id] || [], pny[x.id] || null, fl);
     items.push({ uid: x.id, nama: v.namaLengkap || '', divisi: h.divisi || v.divisi || '', outlet: v.outlet || '', masuk: jt.masuk || '', berhakMulai: jt.berhakMulai || '',
       total: jt.total, penuh: jt.penuh, prorata: jt.prorata, bulanProrata: jt.bulanProrata || 0, belumBerhak: !!jt.belumBerhak, tanpaMasuk: !!jt.tanpaMasuk,
-      terpakai: pk.terpakai, menunggu: pk.menunggu, dariSheet: pk.dariSheet, penyesuaian: pk.penyesuaian, catatanPenyesuaian: pk.catatanPenyesuaian || '',
+      terpakai: pk.terpakai, menunggu: pk.menunggu, dariSheet: pk.dariSheet, dariForm: pk.dariForm, penyesuaian: pk.penyesuaian, catatanPenyesuaian: pk.catatanPenyesuaian || '',
       sisa: Math.max(0, jt.total - pk.terpakai - pk.menunggu), daftar: pk.daftar }); }
   items.sort((a, b) => a.nama.localeCompare(b.nama));
-  return { tahun, jenis: j.nama, minMasaKerjaBulan: j.minMasaKerjaBulan, items };
+  // isian form tahun ini yang NIP-nya tidak cocok dengan karyawan aktif di web (dikelompokkan per NIP)
+  const lepas = {}; (F.list || []).filter((f) => f.a.slice(0, 4) === tahun && !formDipakai.has(f.baris)).forEach((f) => { const k = f.nip || namaKunci(f.nama);
+    const o = lepas[k] = lepas[k] || { nip: f.nip, nama: f.nama, hari: 0, isian: 0 }; o.hari += f.hari; o.isian++; });
+  return { tahun, jenis: j.nama, minMasaKerjaBulan: j.minMasaKerjaBulan, items, form: { ok: !!F.ok, galat: F.galat || '', dibaca: F.dibaca || '', tidakCocok: Object.values(lepas).sort((a, b) => b.hari - a.hari) } };
 });
 // HRD: catat cuti tahunan yang sudah terpakai sebelum tercatat di web (Jan–Sep 2026, dari catatan HRD / Metavest)
 exports.simpanPenyesuaianCuti = onCall(async (req) => {
