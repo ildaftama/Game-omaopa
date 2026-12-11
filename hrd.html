@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=79"></script>
+<script type="module" src="core-hrd.js?v=80"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-import.js?v=2"></script>
@@ -2149,10 +2149,15 @@
       var d=openDialog({ head:avatar(x.nama,'lg'), title:x.nama, sub:esc([x.divisi,x.outlet].filter(Boolean).join(' · '))+' · '+th, focus:false,
         body:'<div class="info-list">'+baris('Tanggal masuk', x.masuk?esc(fmtTgl(x.masuk)):'<span class="muted">belum tercatat</span>')+baris('Berhak cuti mulai', x.berhakMulai?esc(fmtTgl(x.berhakMulai)):'-')
           +baris('Jatah '+th, x.belumBerhak?'0 hari (belum berhak)':x.total+' hari'+(x.prorata?' <span class="pill info">prorata '+x.bulanProrata+'/12 bulan</span>':x.tanpaMasuk?' <span class="pill warn">dianggap penuh</span>':''))
-          +baris('Terpakai (disetujui)', x.terpakai+' hari')+baris('Menunggu keputusan', x.menunggu+' hari')+baris('Sisa', '<span style="font-size:1.15em">'+(x.belumBerhak?0:x.sisa)+' hari</span>')+'</div>'
-          +'<h4 style="margin:16px 0 8px">Cuti tahunan '+th+'</h4>'+((x.daftar||[]).length?'<div class="list">'+x.daftar.map(function(c){ return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(fmtRange(c.tanggalMulai,c.tanggalSelesai))+'</div><div class="sub">'+c.hari+' hari kerja memotong saldo</div></div><div class="meta">'+(IZIN_PILL[c.status]||'')+'</div></div>'; }).join('')+'</div>':'<p class="muted" style="margin:0">Belum ada cuti tahunan di tahun ini.</p>'),
-        foot:'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>' });
-      d.q('[data-cancel]').onclick=d.close; }
+          +baris('Terpakai', x.terpakai+' hari'+((x.dariSheet||x.penyesuaian)?' <small class="muted">('+[x.dariSheet?x.dariSheet+' dari jadwal sheet':'', x.penyesuaian?x.penyesuaian+' sebelum web':''].filter(Boolean).join(', ')+')</small>':''))+baris('Menunggu keputusan', x.menunggu+' hari')+baris('Sisa', '<span style="font-size:1.15em">'+(x.belumBerhak?0:x.sisa)+' hari</span>')+'</div>'
+          +'<h4 style="margin:16px 0 8px">Cuti tahunan '+th+'</h4>'+((x.daftar||[]).length?'<div class="list">'+x.daftar.map(function(c){ return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(fmtRange(c.tanggalMulai,c.tanggalSelesai))+'</div><div class="sub">'+c.hari+' hari '+(c.status==='sheet'?'tercatat CUTI di jadwal sheet':'kerja memotong saldo')+'</div></div><div class="meta">'+(c.status==='sheet'?'<span class="pill neutral">Jadwal sheet</span>':(IZIN_PILL[c.status]||''))+'</div></div>'; }).join('')+'</div>':'<p class="muted" style="margin:0">Belum ada cuti tahunan di tahun ini.</p>')
+          +'<h4 style="margin:18px 0 6px">Terpakai sebelum tercatat di web</h4><p class="muted" style="margin:0 0 8px;font-size:13px">Jadwal di web baru lengkap sejak Oktober 2026. Isi jumlah hari cuti tahunan '+th+' yang sudah diambil sebelumnya (dari catatan HRD).</p>'
+          +'<div class="field-row"><div><label style="margin-top:0">Jumlah hari</label><input type="number" id="jcPh" min="0" max="60" value="'+(x.penyesuaian||0)+'"></div><div><label style="margin-top:0">Catatan</label><input id="jcPc" maxlength="200" placeholder="mis. dari rekap Metavest" value="'+esc(x.catatanPenyesuaian||'')+'"></div></div><div id="jcPm"></div>',
+        foot:(boleh('setujuiCuti')?'<button class="btn primary" id="jcPs">Simpan</button>':'')+'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>' });
+      d.q('[data-cancel]').onclick=d.close;
+      var sv=d.q('#jcPs'); if(sv) sv.onclick=async function(){ var h=Math.round(Number(d.q('#jcPh').value||0)); if(!(h>=0&&h<=60)){ d.q('#jcPm').innerHTML='<div class="alert bad" style="display:block">Isi 0–60 hari.</div>'; return; }
+        sv.disabled=true; try{ await O.simpanPenyesuaianCuti({ uid:x.uid, tahun:th, hari:h, catatan:d.q('#jcPc').value }); delete jatahCache[th]; d.close(); toast('Saldo cuti '+x.nama+' diperbarui.'); renderJatahCuti(body); }
+        catch(e){ sv.disabled=false; d.q('#jcPm').innerHTML='<div class="alert bad" style="display:block">'+esc(errMsg(e))+'</div>'; } }; }
     var tq=null; document.getElementById('jcQ').oninput=function(){ clearTimeout(tq); tq=setTimeout(gambar,160); };
     document.getElementById('jcSt').onchange=gambar; document.getElementById('jcDiv').onchange=gambar;
     document.getElementById('jcTh').onchange=function(){ state.jatahTahun=this.value; renderJatahCuti(body); };
