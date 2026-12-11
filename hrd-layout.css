@@ -1025,3 +1025,4 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .cc-done{opacity:.6}
 .cc-kat summary .pill{margin-left:6px;vertical-align:1px}
 #ccTh{min-width:90px}
+@media(max-width:560px){#ccIsi>.card{padding:6px}.cc-kat .d-body{padding:4px 8px 12px}.cc-kat summary{padding:14px 10px}.cc-kat .hris-row{flex-wrap:wrap;gap:8px}.cc-kat .hris-row>.avatar{display:none}.cc-kat .hris-row>.grow{flex:1 1 100%;min-width:0}.cc-kat .hris-row>.meta{flex:1 1 100%;display:flex;justify-content:flex-start;margin:0}}
