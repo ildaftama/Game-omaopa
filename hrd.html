@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=88"></script>
+<script type="module" src="core-hrd.js?v=89"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="idp-vis.js?v=7"></script>
 <script src="slip-gaji.js?v=4"></script>
@@ -287,7 +287,7 @@
     ['pa','','Performance Appraisal'],
     ['karir','','Karir & Pengembangan'],['dendakpi','','Denda & KPI'],
     ['absensi','harian','Absensi · harian'],['absensi','jadwal','Absensi · jadwal seluruh divisi'],['absensi','log','Absensi · log harian'],['absensi','sp','Absensi · saran SP'],
-    ['izin','cuti','Cuti & Lembur · cuti'],['izin','lembur','Cuti & Lembur · lembur'],
+    ['izin','cuti','Cuti & Lembur · cuti'],['izin','lembur','Cuti & Lembur · lembur'],['izin','tukar','Cuti & Lembur · tukar jam & shift'],
     ['cekcuti','','Cek data cuti'],
     ['surat','','SP & Teguran'],['pengajuansurat','','Pengajuan surat'],['aspirasi','','Aspirasi karyawan'],
     ['izinkar','validasi','Izin · validasi'],['izinkar','ringkas','Izin · ringkasan per jenis'],
@@ -2120,13 +2120,41 @@
   var IZIN_STATUS=[['pending','Menunggu atasan'],['approved','Disetujui'],['ditolak','Ditolak'],['','Semua']];
   var IZIN_PILL={ pending:'<span class="pill warn">Menunggu atasan</span>', approved:'<span class="pill ok">Disetujui</span>', ditolak:'<span class="pill bad">Ditolak</span>' };
   var izinCursor=null, izinAccum=[];
+  // ---------------------------------------------------------------- Tukar jam & tukar shift (#7, #33), pantauan HRD
+  var TKH_ST={ pending:['Menunggu atasan','warn'], menunggu:['Menunggu atasan','warn'], menungguRekan:['Menunggu rekan','info'], approved:['Disetujui','ok'], ditolak:['Ditolak','bad'], ditolakRekan:['Ditolak rekan','bad'], dibatalkan:['Dibatalkan','neutral'] };
+  function tkhPill(s){ var x=TKH_ST[s]||[s,'neutral']; return '<span class="pill '+x[1]+'">'+esc(x[0])+'</span>'; }
+  function tkhJ(j){ return !j||!j.ada?'tanpa jadwal':j.libur?'libur':j.jamMulai+'–'+j.jamSelesai; }
+  async function renderTukarHRD(body){
+    var sub=state.tkSub||'riwayat';
+    body.innerHTML=infoRingkas('Tukar jam & tukar shift diajukan karyawan di /tim dan diputuskan atasan. Jadwal otomatis berganti setelah disetujui.','<b>Saldo jam</b> berasal dari lembur yang karyawan pilih "ditabung" (tidak dibayar di payroll). Saldo dicicil untuk pulang lebih awal, datang lebih siang, atau libur. <b>Tukar shift</b> butuh persetujuan rekan lalu atasan; <b>ganti jadwal</b> langsung ke atasan. Riwayat di bawah = 60 hari terakhir.')
+      +'<div class="kpis" id="tkhK" style="margin-top:14px">'+kpi({label:'–',value:'–'})+kpi({label:'–',value:'–'})+kpi({label:'–',value:'–'})+'</div>'
+      +'<div class="card flush"><div class="card-head" style="padding:16px 20px 0"><div class="seg" id="tkhSeg"><button type="button" data-s="riwayat">Riwayat tukar</button><button type="button" data-s="saldo">Saldo jam</button></div></div><div class="list" id="tkhList">'+skRows(4)+'</div></div>';
+    var r; try{ r=await O.tukarHRD(); }catch(e){ var b0=document.getElementById('tkhList'); if(b0) b0.innerHTML='<div class="alert bad" style="margin:16px">'+esc(errMsg(e))+'</div>'; return; }
+    if(!document.getElementById('tkhList')) return;
+    var tot=r.saldo.reduce(function(s,x){ return s+Math.max(0,x.saldo); },0), tunggu=r.tukarJam.filter(function(x){ return x.status==='pending'; }).length+r.tukarShift.filter(function(x){ return /^menunggu/.test(x.status); }).length;
+    document.getElementById('tkhK').innerHTML=kpi({label:'Menunggu',value:tunggu,note:'tukar jam & shift',tone:tunggu?'warn':'ok'})+kpi({label:'Disetujui 60 hari',value:r.tukarJam.filter(function(x){ return x.status==='approved'; }).length+r.tukarShift.filter(function(x){ return x.status==='approved'; }).length,note:'jadwal sudah diganti',tone:'info'})
+      +kpi({label:'Total saldo jam',value:fmtMenit(tot),note:r.saldo.filter(function(x){ return x.saldo>0; }).length+' karyawan punya saldo'});
+    function gambar(){ var box=document.getElementById('tkhList');
+      document.querySelectorAll('#tkhSeg [data-s]').forEach(function(b){ b.classList.toggle('active',b.getAttribute('data-s')===sub); });
+      if(sub==='saldo'){ var S=r.saldo.filter(function(x){ return x.masuk||x.pakai||x.tertahan; });
+        box.innerHTML=S.length?grupDaftar('tkSaldo',S,function(x){ return '<div class="hris-row">'+avatar(x.nama)+'<div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">ditabung '+fmtMenit(x.masuk)+' · terpakai '+fmtMenit(x.pakai)+(x.tertahan?' · diajukan '+fmtMenit(x.tertahan):'')+'</div></div><div class="meta"><b>'+fmtMenit(Math.max(0,x.saldo))+'</b></div></div>'; },
+          function(G){ return fmtMenit(G.reduce(function(s,x){ return s+Math.max(0,x.saldo); },0)); }):empty('clock','Belum ada saldo jam','Saldo muncul setelah karyawan menabung lembur yang di-ACC.');
+        grupIkat('tkSaldo',box); return; }
+      var L=r.tukarJam.map(function(x){ return { tgl:x.tanggal, nama:x.nama, h:'<div class="nm">'+esc(x.nama)+' <span class="pill info">tukar jam</span> '+tkhPill(x.status)+'</div><div class="sub">'+esc(fmtTgl(x.tanggal))+' · '+({ pulang:'pulang jam '+esc(x.jam), datang:'datang jam '+esc(x.jam), libur:'libur sehari' }[x.jenis]||'')+' · '+fmtMenit(x.menit)+' saldo'+(x.oleh?' · diputuskan '+esc(x.oleh):'')+(x.alasan?' · “'+esc(x.alasan)+'”':'')+'</div>' }; })
+        .concat(r.tukarShift.map(function(x){ return { tgl:x.tanggal, nama:x.nama, h:'<div class="nm">'+esc(x.nama)+(x.mode==='ganti'?' <span class="pill info">ganti jadwal</span>':' ⇄ '+esc(x.rekan)+' <span class="pill info">tukar shift</span>')+' '+tkhPill(x.status)+'</div><div class="sub">'+esc(fmtTgl(x.tanggal))+(x.tanggal2?' & '+esc(fmtTgl(x.tanggal2)):'')+' · '+(x.mode==='ganti'?esc(tkhJ(x.jadwalSaya))+' → '+esc(x.usulan&&x.usulan.libur?'libur':(x.usulan||{}).jamMulai+'–'+(x.usulan||{}).jamSelesai):esc(tkhJ(x.jadwalSaya))+' ⇄ '+esc(tkhJ(x.jadwalRekan)))+(x.oleh?' · diputuskan '+esc(x.oleh):'')+(x.alasan?' · “'+esc(x.alasan)+'”':'')+'</div>' }; }))
+        .sort(function(a,b){ return String(b.tgl).localeCompare(String(a.tgl)); });
+      box.innerHTML=L.length?L.map(function(x){ return '<div class="hris-row" style="align-items:flex-start">'+avatar(x.nama)+'<div class="grow">'+x.h+'</div></div>'; }).join(''):empty('clock','Belum ada tukar jam / shift','Pengajuan dari karyawan di /tim akan muncul di sini.'); }
+    document.querySelectorAll('#tkhSeg [data-s]').forEach(function(b){ b.onclick=function(){ sub=state.tkSub=b.getAttribute('data-s'); gambar(); }; });
+    gambar();
+  }
   function renderIzin(body,act){
-    setTimeout(function(){ var c=countsPrev||{}, perlu=state.izinStatus!=='approved';
+    setTimeout(function(){ var c=countsPrev||{}, perlu=state.izinStatus!=='approved'&&state.izinMode!=='tukar'&&state.izinMode!=='jatah';
       if(perlu && boleh('setujuiCuti')) bannerTindakan(body,[{ n:c.cutiBelumValidasi||0, judul:(c.cutiBelumValidasi||0)+' cuti disetujui atasan, belum divalidasi', ket:'Validasi supaya tercatat untuk absensi dan payroll.', tombol:'Validasi cuti', aksi:function(){ state.izinMode='cuti'; state.izinStatus='approved'; renderHRDApp(); } },
         { n:c.lemburBelumValidasi||0, judul:(c.lemburBelumValidasi||0)+' lembur disetujui atasan, belum divalidasi', ket:'Lembur baru dihitung payroll setelah divalidasi HRD.', tombol:'Validasi lembur', aksi:function(){ state.izinMode='lembur'; state.izinStatus='approved'; renderHRDApp(); } }]); },0);
-    act.innerHTML='<div class="seg" id="izMode"><button data-m="cuti">Cuti</button><button data-m="lembur">Lembur</button><button data-m="jatah">Jatah cuti</button></div>';
+    act.innerHTML='<div class="seg" id="izMode"><button data-m="cuti">Cuti</button><button data-m="lembur">Lembur</button><button data-m="tukar">Tukar jam & shift</button><button data-m="jatah">Jatah cuti</button></div>';
     act.querySelectorAll('[data-m]').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-m')===state.izinMode); b.onclick=function(){ state.izinMode=b.getAttribute('data-m'); renderHRDApp(); }; });
     if(state.izinMode==='jatah') return renderJatahCuti(body);
+    if(state.izinMode==='tukar') return renderTukarHRD(body);
     body.innerHTML='<div class="card" style="margin-bottom:16px"><div class="filters"><div class="f"><span>Status</span><div class="seg" id="izSt"></div></div>'
       +'<div class="f"><span>Dari tanggal</span><input type="date" id="izF"></div><div class="f"><span>Sampai tanggal</span><input type="date" id="izT"></div></div>'
       +'<div class="alert info" style="display:block">'+(state.izinMode==='cuti'?'Cuti':'Lembur')+' <b>hanya bisa disetujui atau ditolak atasan</b> (SPV, Manajer, GM, atau Captain / Koordinator) lewat omaopa.fun/tim, tab <b>Tim saya</b>. HRD tidak menyetujui, tetapi <b>memvalidasi</b> '+(state.izinMode==='cuti'?'cuti':'lembur')+' yang sudah disetujui supaya tercatat untuk payroll.</div></div>'
@@ -2989,7 +3017,7 @@
     box.innerHTML=izinAccum.map(function(x){
       var detail = isCuti
         ? esc(x.jenisCuti||'Cuti')+' · '+fmtRange(x.tanggalMulai,x.tanggalSelesai)+' · '+hariAntara(x.tanggalMulai,x.tanggalSelesai)+' hari'+(x.alasan?' · “'+esc(x.alasan)+'”':'')+'<div style="margin-top:6px">'+tombolBukti(x)+'</div>'
-        : fmtTgl(x.tanggal)+' · keluar '+esc(x.jamKeluarAktual)+' (jadwal s/d '+esc(x.jamSelesaiJadwal)+') · lembur '+fmtMenit(x.durasiLemburMenit);
+        : fmtTgl(x.tanggal)+' · keluar '+esc(x.jamKeluarAktual)+' (jadwal s/d '+esc(x.jamSelesaiJadwal)+') · lembur '+fmtMenit(x.durasiLemburMenit)+(x.tabung?' · <span class="pill info">ditabung, tidak dibayar</span>':'');
       var canVal=x.status==='approved' && !x.validatedByHRD, canPutus=false;   // cuti hanya diputuskan atasan lewat /tim (pemilik 30 Nov); HRD memvalidasi sesudahnya
       return '<div class="hris-row">'+avatar(x.namaKaryawan)+'<div class="grow"><div class="nm">'+esc(x.namaKaryawan||'(tidak ditemukan)')+'</div><div class="sub">'+detail+'</div>'+(x.diputuskanOleh&&x.status!=='pending'?'<div class="sub">'+(x.status==='ditolak'?'Ditolak':'Disetujui')+' oleh '+esc(x.diputuskanOleh)+'</div>':'')+(x.catatanHRD?'<div class="sub">Catatan atasan: '+esc(x.catatanHRD)+'</div>':'')+'</div>'
         +'<div class="meta">'+(x.status==='pending'?'<span class="pill warn" title="Atasan menyetujui atau menolak di omaopa.fun/tim, tab Tim saya">Menunggu atasan (/tim)</span>':(IZIN_PILL[x.status]||''))+(x.validatedByHRD?'<span class="pill info">Tervalidasi</span>':'')+(canVal?'<button class="btn success sm" data-val="'+esc(x.id)+'">'+ico('check')+'Validasi</button>':'')+(canPutus?'<button class="btn danger sm" data-tolak="'+esc(x.id)+'">Tolak</button><button class="btn success sm" data-setuju="'+esc(x.id)+'">'+ico('check')+'Setujui</button>':'')+(boleh('hapusAbsensi')?'<button class="btn quiet sm icon danger-text" data-hapusizin="'+esc(x.id)+'" title="Hapus" aria-label="Hapus">'+ico('trash')+'</button>':'')+'</div></div>';

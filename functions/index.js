@@ -785,20 +785,24 @@ exports.timSaya = onCall(async (req) => {
     db.collection('jadwal').where('tanggal', '==', tanggal).get(),
     db.collection('izin').where('status', '==', 'pending').get(),
   ]);
+  const [tjS, tsS] = await Promise.all([db.collection('tukarJam').where('status', '==', 'pending').get(), db.collection('tukarShift').where('status', '==', 'menunggu').get()]);
+  const tukarJam = tjS.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: x.nama, tanggal: x.tanggal, jenis: x.jenis, jam: x.jam, menit: x.menit, alasan: x.alasan || '', jadwalAsal: x.jadwalAsal || {} }; });
+  const tukarShift = tsS.docs.filter((d) => ids.has(d.get('pengajuUid'))).map((d) => { const x = d.data(); return { id: d.id, mode: x.mode, nama: x.pengajuNama, rekan: x.rekanNama || '', tanggal: x.tanggal, tanggal2: x.tanggal2 || '', jadwalSaya: x.jadwalSaya, jadwalRekan: x.jadwalRekan || null, jadwalSaya2: x.jadwalSaya2 || null, jadwalRekan2: x.jadwalRekan2 || null, usulan: x.usulan || null, alasan: x.alasan || '' }; });
   const izin = is.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => ringkasIzin(d.data(), d.id)).sort((a, b) => a.ts - b.ts);
   const nama = {}; anggota.forEach((a) => { nama[a.uid] = a.nama; });
   const cutiRaw = cs.docs.filter((d) => ids.has(d.get('karyawanUid')));
   const cuti = cutiRaw.map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', jenisCuti: x.jenisCuti || '', tanggalMulai: x.tanggalMulai || '', tanggalSelesai: x.tanggalSelesai || '', alasan: x.alasan || '', buktiPath: x.buktiPath || '', dokumenPaths: x.dokumenPaths || [] }; });
-  const lembur = ls.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', tanggal: x.tanggal || '', jamKeluarAktual: x.jamKeluarAktual || '', jamSelesaiJadwal: x.jamSelesaiJadwal || '', durasiLemburMenit: x.durasiLemburMenit || 0, alasan: x.alasan || '', rencanaSelesai: x.rencanaSelesai || '' }; });
+  const lembur = ls.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { tabung: x.tabung === true, id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', tanggal: x.tanggal || '', jamKeluarAktual: x.jamKeluarAktual || '', jamSelesaiJadwal: x.jamSelesaiJadwal || '', durasiLemburMenit: x.durasiLemburMenit || 0, alasan: x.alasan || '', rencanaSelesai: x.rencanaSelesai || '' }; });
   const absen = as.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { uid: x.karyawanUid, type: x.type, ts: x.createdAt ? x.createdAt.toMillis() : 0, outlet: x.outlet || '', wajah: x.wajah ? x.wajah.status : '' }; });
   const jadwal = js.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { uid: x.karyawanUid, jamMulai: x.jamMulai || '', jamSelesai: x.jamSelesai || '', libur: x.libur === true, keterangan: x.keterangan || '' }; });
   const backup = bs.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', outlet: x.outlet || '', outletAsal: x.outletAsal || '', jarak: x.jarak, ts: x.createdAt ? x.createdAt.toMillis() : 0, photoPath: x.photoPath || '', wajah: x.wajah ? x.wajah.status : '' }; }).sort((a, b) => b.ts - a.ts);
   if (cuti.length) { const listCuti = await aturanCutiList(); await Promise.all(cuti.map(async (c) => { try { const p = await periksaCuti(c.uid, c.jenisCuti, c.tanggalMulai, c.tanggalSelesai, c.id, listCuti); c.cek = { blokir: p.blokir, peringatan: p.peringatan, info: p.info, kuota: p.kuota || null, hari: p.hari || 0, dibayar: p.jenis ? p.jenis.dibayar : true }; } catch (e) { /* lewati */ } })); }
-  return { atasan: true, lingkup, tanggal, anggota, cuti, lembur, absen, jadwal, backup, izin };
+  return { atasan: true, lingkup, tanggal, anggota, cuti, lembur, absen, jadwal, backup, izin, tukarJam, tukarShift };
 });
 exports.putuskanTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {};
   if (d.jenis === 'izin') return putuskanIzin(d.id, !!d.setuju, d.catatan, uid, true);
+  if (d.jenis === 'tukarjam' || d.jenis === 'tukarshift') return putuskanTukar(d.jenis, d.id, !!d.setuju, d.catatan, uid);
   if (d.jenis === 'backup') {
     const ref = db.doc('attendance/' + String(d.id || '')), s = await ref.get();
     if (!s.exists) throw new HttpsError('not-found', 'Absen tidak ditemukan.');
@@ -1029,7 +1033,7 @@ async function hitungDisiplin(anggota, dari, sampai) {
   cs.forEach((x) => { const v = x.data(), o = per[v.karyawanUid]; if (!o) return; const a = String(v.tanggalMulai || ''), b = String(v.tanggalSelesai || a);
     if (!a || b < dari || a > sampai) return; if (o.cutiList.length) return;
     for (let t = new Date((a < dari ? dari : a) + 'T12:00:00Z'); t <= new Date((b > sampai ? sampai : b) + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1)) { o.cutiHari++; o.cutiList.push({ tgl: t.toISOString().slice(0, 10), label: labelCuti(v.jenisCuti) }); } });
-  ls.forEach((x) => { const v = x.data(), o = per[v.karyawanUid]; if (!o || v.status !== 'approved') return; o.lemburN++; o.lemburMenit += Number(v.durasiLemburMenit) || 0; });
+  ls.forEach((x) => { const v = x.data(), o = per[v.karyawanUid]; if (!o || v.status !== 'approved') return; o.lemburN++; if (v.tabung) o.lemburTabungMenit = (o.lemburTabungMenit || 0) + (Number(v.durasiLemburMenit) || 0); else o.lemburMenit += Number(v.durasiLemburMenit) || 0; });   // lembur ditabung (tukar jam) tidak dibayar
   const bulanAkhir = sampai.slice(0, 7);
   anggota.forEach((a) => { const h = hrMap[a.uid] || {}, o = per[a.uid];
     o.spSemua = (h.sp || []).map((x) => ({ jenis: jenisSurat(x), ke: Number(x.ke) || 0, nomor: x.nomor || '', tanggal: x.tanggal || '', sampai: x.berlakuSampai || '', alasan: String(x.alasan || '').slice(0, 160) }));
@@ -1371,6 +1375,154 @@ exports.dkBatalUpload = onCall({ timeoutSeconds: 120 }, async (req) => {
   for (const uid of s.get('uids') || []) { const r = db.doc('karyawanHR/' + uid);
     n += await db.runTransaction(async (t) => { const x = await t.get(r), cur = (x.exists ? x.get(jenis) : null) || [], list = cur.filter((v) => v.batch !== batch); if (list.length !== cur.length) t.update(r, { [jenis]: list }); return cur.length - list.length; }); }
   await ref.update({ dibatalkan: true, dibatalkanOleh: oleh, dibatalkanPada: Date.now() }); await denyut('karyawan'); return { ok: true, n };
+});
+// ================================================================ TUKAR JAM (#7) & TUKAR SHIFT (#33), 11 Des 2026
+// Tukar jam: lembur yang dipilih "ditabung" (lembur.tabung = true, tidak dibayar di payroll) menjadi saldo jam;
+//   saldo dicicil untuk pulang lebih awal / datang lebih siang / libur. Di-ACC atasan → jadwal hari itu langsung diubah,
+//   jadi laporan kehadiran (telat, pulang awal) otomatis ikut.
+// Tukar shift: karyawan bertukar jadwal dengan rekan (rekan setuju dulu) atau minta ganti jadwalnya sendiri;
+//   di-ACC atasan → jadwal kedua orang otomatis tertukar.
+const durasiShift = (m, s) => { const d = menitLembur(m, s); return d <= 0 ? d + 1440 : d; };
+async function saldoJam(uid) {
+  const [ls, ts] = await Promise.all([db.collection('lembur').where('karyawanUid', '==', uid).get(), db.collection('tukarJam').where('karyawanUid', '==', uid).get()]);
+  let masuk = 0, tunggu = 0, pakai = 0, tertahan = 0;
+  ls.forEach((x) => { const v = x.data(); if (!v.tabung) return; if (v.status === 'approved') masuk += Number(v.durasiLemburMenit) || 0; else if (v.status === 'pending') tunggu += Number(v.durasiLemburMenit) || 0; });
+  ts.forEach((x) => { const v = x.data(); if (v.status === 'approved') pakai += Number(v.menit) || 0; else if (v.status === 'pending') tertahan += Number(v.menit) || 0; });
+  return { masuk, tunggu, pakai, tertahan, saldo: masuk - pakai - tertahan };
+}
+// tulis jadwal versi web (versi sheet disimpan supaya bisa dipulihkan, sama seperti simpanJadwalTim)
+async function tulisJadwalWeb(t, uid, tanggal, isi, oleh, olehNama, info) {
+  const ref = db.doc('jadwal/' + uid + '_' + tanggal), lama = await t.get(ref), lv = lama.exists ? lama.data() : null, now = admin.firestore.FieldValue.serverTimestamp();
+  const cap = lv ? (lv.source === 'web' ? (lv.sheetHashSaatEdit || '') : (lv.sheetHash || capJadwal(lv))) : '';
+  return () => t.set(ref, { karyawanUid: uid, tanggal, jamMulai: isi.libur ? '' : isi.jamMulai, jamSelesai: isi.libur ? '' : isi.jamSelesai, libur: !!isi.libur, keterangan: String(isi.keterangan || '').slice(0, 60),
+    tugas: lv ? (lv.tugas || '') : '', sumber: lv ? (lv.sumber || '') : 'Web', divisi: info.divisi || (lv && lv.divisi) || '', subDivisi: info.subDivisi || (lv && lv.subDivisi) || '', outlet: info.outlet || (lv && lv.outlet) || '',
+    source: 'web', sheetHashSaatEdit: cap,
+    ...(lv && lv.source !== 'web' ? { versiSheet: { jamMulai: lv.jamMulai || '', jamSelesai: lv.jamSelesai || '', libur: lv.libur === true, keterangan: lv.keterangan || '', tugas: lv.tugas || '', sumber: lv.sumber || '', divisi: lv.divisi || '', subDivisi: lv.subDivisi || '', outlet: lv.outlet || '', sheetHash: lv.sheetHash || '' } } : {}),
+    webOleh: oleh, webOlehNama: olehNama, webPada: now, updatedAt: now }, { merge: true });
+}
+const ringkasJadwal = (j) => (!j ? { ada: false, libur: false, jamMulai: '', jamSelesai: '', keterangan: '' } : { ada: true, libur: j.libur === true, jamMulai: j.jamMulai || '', jamSelesai: j.jamSelesai || '', keterangan: j.keterangan || '' });
+const teksJadwal = (j) => (!j || !j.ada ? 'tanpa jadwal' : j.libur ? 'libur' : j.jamMulai + '–' + j.jamSelesai);
+function batasTanggalTukar(tanggal) { const hariIni = tanggalJkt(new Date()), min = tanggalJkt(new Date(Date.now() - 3 * 864e5)), max = tanggalJkt(new Date(Date.now() + 45 * 864e5));
+  if (!TGL.test(tanggal || '')) throw new HttpsError('invalid-argument', 'Tanggal tidak valid.');
+  if (tanggal < min || tanggal > max) throw new HttpsError('failed-precondition', 'Tanggal harus antara 3 hari lalu dan 45 hari ke depan.'); return hariIni; }
+
+exports.tukarSaya = onCall(async (req) => {
+  const uid = butuhLogin(req), [saldo, tj, ts1, ts2] = await Promise.all([saldoJam(uid), db.collection('tukarJam').where('karyawanUid', '==', uid).get(),
+    db.collection('tukarShift').where('pengajuUid', '==', uid).get(), db.collection('tukarShift').where('rekanUid', '==', uid).get()]);
+  const shift = {}; [ts1, ts2].forEach((s) => s.forEach((x) => { shift[x.id] = Object.assign({ id: x.id }, x.data(), { saya: x.get('pengajuUid') === uid ? 'pengaju' : 'rekan' }); }));
+  const bersih = (v) => { delete v.riwayatJadwal; if (v.createdAt && v.createdAt.toMillis) v.ts = v.createdAt.toMillis(); delete v.createdAt; delete v.diputuskanPada; delete v.dijawabPada; return v; };
+  return { saldo, tukarJam: tj.docs.map((x) => bersih(Object.assign({ id: x.id }, x.data()))).sort((a, b) => (b.ts || 0) - (a.ts || 0)),
+    tukarShift: Object.values(shift).map(bersih).sort((a, b) => (b.ts || 0) - (a.ts || 0)) };
+});
+// jadwal saya + rekan satu outlet / sub-divisi pada tanggal tsb (untuk memilih rekan tukar shift)
+exports.tsRekan = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, tgl = [d.tanggal, d.tanggal2].filter((x) => TGL.test(x || '')); if (!tgl.length) throw new HttpsError('invalid-argument', 'Pilih tanggal.');
+  const saya = await infoKaryawan(uid); if (!saya) throw new HttpsError('not-found', 'Data karyawan tidak ditemukan.');
+  const [snapK, snapH] = await karyawanAktifCache(), hr = {}; snapH.forEach((x) => { hr[x.id] = x.data(); });
+  const rekan = []; snapK.forEach((x) => { const v = x.data(), h = hr[x.id] || {}; if (x.id === uid || v.active === false || v.isDummy) return;
+    const div = h.divisi || v.divisi || '', sub = h.subDivisi || v.subDivisi || '';
+    if ((saya.outlet && v.outlet === saya.outlet) || (!saya.outlet && div === saya.divisi && sub === saya.subDivisi)) rekan.push({ uid: x.id, nama: v.namaLengkap || '', posisi: v.posisi || sub || '' }); });
+  const jad = {}; for (const t of [...new Set(tgl)]) { const s = await db.collection('jadwal').where('tanggal', '==', t).get(); s.forEach((x) => { jad[x.get('karyawanUid') + '_' + t] = ringkasJadwal(x.data()); }); }
+  const j = (u) => tgl.map((t) => jad[u + '_' + t] || ringkasJadwal(null));
+  return { saya: j(uid), rekan: rekan.map((r) => Object.assign(r, { jadwal: j(r.uid) })).sort((a, b) => a.nama.localeCompare(b.nama)) };
+});
+exports.tjAjukan = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, jenis = ['pulang', 'datang', 'libur'].includes(d.jenis) ? d.jenis : '', alasan = String(d.alasan || '').trim().slice(0, 300);
+  if (!jenis) throw new HttpsError('invalid-argument', 'Pilih jenis tukar jam.'); batasTanggalTukar(d.tanggal);
+  const js = await db.doc('jadwal/' + uid + '_' + d.tanggal).get(), j = js.exists ? js.data() : null;
+  if (!j || j.libur || !j.jamMulai || !j.jamSelesai) throw new HttpsError('failed-precondition', 'Tidak ada jadwal kerja di tanggal itu.');
+  let menit = 0, jam = '';
+  if (jenis === 'libur') menit = durasiShift(j.jamMulai, j.jamSelesai);
+  else { if (!JAM.test(d.jam || '')) throw new HttpsError('invalid-argument', 'Isi jam ' + (jenis === 'pulang' ? 'pulang' : 'datang') + '.'); jam = d.jam;
+    menit = jenis === 'pulang' ? menitLembur(jam, j.jamSelesai) : menitLembur(j.jamMulai, jam);
+    const dur = durasiShift(j.jamMulai, j.jamSelesai); if (menit <= 0 || menit >= dur) throw new HttpsError('invalid-argument', 'Jam harus di dalam jadwal ' + j.jamMulai + '–' + j.jamSelesai + '.'); }
+  const ada = await db.collection('tukarJam').where('karyawanUid', '==', uid).where('tanggal', '==', d.tanggal).get();
+  if (ada.docs.some((x) => ['pending', 'approved'].includes(x.get('status')))) throw new HttpsError('already-exists', 'Sudah ada tukar jam di tanggal itu.');
+  const s = await saldoJam(uid); if (menit > s.saldo) throw new HttpsError('failed-precondition', 'Saldo jam tidak cukup: butuh ' + Math.round(menit) + ' menit, saldo ' + Math.max(0, s.saldo) + ' menit.');
+  const p = await infoKaryawan(uid);
+  const ref = await db.collection('tukarJam').add({ karyawanUid: uid, nama: p.nama, divisi: p.divisi, subDivisi: p.subDivisi, outlet: p.outlet, tanggal: d.tanggal, jenis, jam, menit, alasan,
+    jadwalAsal: { jamMulai: j.jamMulai, jamSelesai: j.jamSelesai }, status: 'pending', createdAt: admin.firestore.FieldValue.serverTimestamp() });
+  const lbl = { pulang: 'pulang lebih awal jam ' + jam, datang: 'datang jam ' + jam, libur: 'libur sehari' }[jenis];
+  try { await kirimKeAtasanLink(uid, 'Pengajuan tukar jam', p.nama + ' memakai saldo jam (' + Math.round(menit / 6) / 10 + ' jam) untuk ' + lbl + ' pada ' + tglPanjang(d.tanggal) + (alasan ? ': ' + alasan : '') + '.', 'timku'); } catch (e) { /* notif gagal tidak boleh menggagalkan */ }
+  await denyut('lembur'); return { ok: true, id: ref.id, menit };
+});
+exports.tsAjukan = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, mode = d.mode === 'ganti' ? 'ganti' : 'rekan', alasan = String(d.alasan || '').trim().slice(0, 300);
+  batasTanggalTukar(d.tanggal); const p = await infoKaryawan(uid); if (!p) throw new HttpsError('not-found', 'Data karyawan tidak ditemukan.');
+  const jA = ringkasJadwal((await db.doc('jadwal/' + uid + '_' + d.tanggal).get()).data());
+  const doc = { mode, pengajuUid: uid, pengajuNama: p.nama, divisi: p.divisi, subDivisi: p.subDivisi, outlet: p.outlet, tanggal: d.tanggal, alasan, createdAt: admin.firestore.FieldValue.serverTimestamp() };
+  if (mode === 'ganti') { const libur = d.libur === true; if (!libur && (!JAM.test(d.jamMulai || '') || !JAM.test(d.jamSelesai || ''))) throw new HttpsError('invalid-argument', 'Isi jam mulai & selesai yang diinginkan.');
+    Object.assign(doc, { jadwalSaya: jA, usulan: { libur, jamMulai: libur ? '' : d.jamMulai, jamSelesai: libur ? '' : d.jamSelesai }, status: 'menunggu' }); }
+  else { const rk = String(d.rekanUid || ''); if (!/^[\w-]{3,80}$/.test(rk) || rk === uid) throw new HttpsError('invalid-argument', 'Pilih rekan.');
+    const r = await infoKaryawan(rk); if (!r) throw new HttpsError('not-found', 'Rekan tidak ditemukan.');
+    if (!((p.outlet && r.outlet === p.outlet) || (!p.outlet && r.divisi === p.divisi && r.subDivisi === p.subDivisi))) throw new HttpsError('permission-denied', 'Tukar shift hanya dengan rekan satu outlet / sub-divisi.');
+    const t2 = d.tanggal2 && d.tanggal2 !== d.tanggal ? d.tanggal2 : ''; if (t2) batasTanggalTukar(t2);
+    const [jB, jA2, jB2] = await Promise.all([db.doc('jadwal/' + rk + '_' + d.tanggal).get(), t2 ? db.doc('jadwal/' + uid + '_' + t2).get() : null, t2 ? db.doc('jadwal/' + rk + '_' + t2).get() : null]);
+    Object.assign(doc, { rekanUid: rk, rekanNama: r.nama, tanggal2: t2, jadwalSaya: jA, jadwalRekan: ringkasJadwal(jB.data()), ...(t2 ? { jadwalSaya2: ringkasJadwal(jA2.data()), jadwalRekan2: ringkasJadwal(jB2.data()) } : {}), status: 'menungguRekan' }); }
+  const ref = await db.collection('tukarShift').add(doc);
+  if (mode === 'rekan') await db.collection('karyawanNotif').add({ karyawanUid: doc.rekanUid, isRead: false, createdAt: admin.firestore.FieldValue.serverTimestamp(), link: 'tukar', title: 'Ajakan tukar shift',
+    body: p.nama + ' mengajak tukar shift ' + tglPanjang(d.tanggal) + ' (kamu ' + teksJadwal(doc.jadwalRekan) + ' ⇄ ' + teksJadwal(jA) + ')' + (doc.tanggal2 ? ' dan ' + tglPanjang(doc.tanggal2) : '') + '. Buka Cuti & lembur › Tukar untuk menjawab.' });
+  else try { await kirimKeAtasanLink(uid, 'Permintaan ganti jadwal', p.nama + ' minta jadwal ' + tglPanjang(d.tanggal) + ' diganti dari ' + teksJadwal(jA) + ' menjadi ' + (doc.usulan.libur ? 'libur' : doc.usulan.jamMulai + '–' + doc.usulan.jamSelesai) + (alasan ? ': ' + alasan : '') + '.', 'timku'); } catch (e) { /* abaikan */ }
+  await denyut('jadwal'); return { ok: true, id: ref.id };
+});
+exports.tsJawab = onCall(async (req) => { // jawaban rekan
+  const uid = butuhLogin(req), d = req.data || {}, ref = db.doc('tukarShift/' + String(d.id || '')), s = await ref.get();
+  if (!s.exists || s.get('rekanUid') !== uid) throw new HttpsError('not-found', 'Ajakan tidak ditemukan.');
+  if (s.get('status') !== 'menungguRekan') throw new HttpsError('failed-precondition', 'Ajakan ini sudah dijawab.'); const x = s.data(), terima = d.terima === true;
+  await ref.update({ status: terima ? 'menunggu' : 'ditolakRekan', dijawabPada: admin.firestore.FieldValue.serverTimestamp() });
+  await db.collection('karyawanNotif').add({ karyawanUid: x.pengajuUid, isRead: false, createdAt: admin.firestore.FieldValue.serverTimestamp(), link: 'tukar', title: 'Tukar shift ' + (terima ? 'diterima rekan' : 'ditolak rekan'),
+    body: x.rekanNama + (terima ? ' setuju tukar shift ' + tglPanjang(x.tanggal) + '. Tinggal menunggu ACC atasan.' : ' tidak bisa tukar shift ' + tglPanjang(x.tanggal) + '.') });
+  if (terima) try { await kirimKeAtasanLink(x.pengajuUid, 'Pengajuan tukar shift', x.pengajuNama + ' & ' + x.rekanNama + ' sepakat tukar shift ' + tglPanjang(x.tanggal) + (x.tanggal2 ? ' dan ' + tglPanjang(x.tanggal2) : '') + (x.alasan ? ': ' + x.alasan : '') + '. Buka Tim saya untuk ACC.', 'timku'); } catch (e) { /* abaikan */ }
+  await denyut('jadwal'); return { ok: true };
+});
+exports.tukarBatal = onCall(async (req) => {
+  const uid = butuhLogin(req), d = req.data || {}, kol = d.jenis === 'shift' ? 'tukarShift' : 'tukarJam', ref = db.doc(kol + '/' + String(d.id || '')), s = await ref.get();
+  if (!s.exists || (s.get('karyawanUid') || s.get('pengajuUid')) !== uid) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
+  if (!['pending', 'menunggu', 'menungguRekan'].includes(s.get('status'))) throw new HttpsError('failed-precondition', 'Pengajuan sudah diputuskan.');
+  await ref.update({ status: 'dibatalkan' }); await denyut(kol === 'tukarJam' ? 'lembur' : 'jadwal'); return { ok: true };
+});
+// keputusan atasan (dipanggil dari putuskanTim)
+async function putuskanTukar(jenis, id, setuju, catatan, oleh) {
+  const kol = jenis === 'tukarshift' ? 'tukarShift' : 'tukarJam', ref = db.doc(kol + '/' + String(id || '')), s0 = await ref.get();
+  if (!s0.exists) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.'); const x0 = s0.data(), pemilik = x0.karyawanUid || x0.pengajuUid;
+  const { anggota } = await timDari(oleh); if (!anggota.some((a) => a.uid === pemilik)) throw new HttpsError('permission-denied', 'Karyawan ini bukan anggota timmu.');
+  const olehNama = await namaPengguna(oleh), cat = String(catatan || '').slice(0, 300), now = admin.firestore.FieldValue.serverTimestamp();
+  const hasil = await db.runTransaction(async (t) => {
+    const s = await t.get(ref), x = s.data(); if (x.status !== (kol === 'tukarJam' ? 'pending' : 'menunggu')) throw new HttpsError('failed-precondition', 'Pengajuan ini sudah diputuskan.');
+    const tulis = [];
+    if (setuju && kol === 'tukarJam') { const js = await t.get(db.doc('jadwal/' + x.karyawanUid + '_' + x.tanggal)), j = js.exists ? js.data() : null;
+      if (!j || j.libur || !j.jamMulai) throw new HttpsError('failed-precondition', 'Jadwal hari itu sudah berubah (libur / kosong). Minta karyawan mengajukan ulang.');
+      const isi = x.jenis === 'libur' ? { libur: true, keterangan: 'Tukar jam (libur)' } : x.jenis === 'pulang' ? { jamMulai: j.jamMulai, jamSelesai: x.jam, keterangan: 'Tukar jam · pulang ' + x.jam } : { jamMulai: x.jam, jamSelesai: j.jamSelesai, keterangan: 'Tukar jam · datang ' + x.jam };
+      tulis.push(await tulisJadwalWeb(t, x.karyawanUid, x.tanggal, isi, oleh, olehNama, x)); }
+    if (setuju && kol === 'tukarShift') {
+      if (x.mode === 'ganti') tulis.push(await tulisJadwalWeb(t, x.pengajuUid, x.tanggal, Object.assign({ keterangan: 'Ganti jadwal' }, x.usulan), oleh, olehNama, x));
+      else { const [kA, kB] = await Promise.all([db.doc('karyawan/' + x.pengajuUid).get(), db.doc('karyawan/' + x.rekanUid).get()]);
+        const info = (k) => ({ outlet: k.get('outlet') || '', divisi: x.divisi, subDivisi: x.subDivisi });
+        for (const tg of [x.tanggal, x.tanggal2].filter(Boolean)) { const [a, b] = await Promise.all([t.get(db.doc('jadwal/' + x.pengajuUid + '_' + tg)), t.get(db.doc('jadwal/' + x.rekanUid + '_' + tg))]);
+          const ja = ringkasJadwal(a.exists ? a.data() : null), jb = ringkasJadwal(b.exists ? b.data() : null), jadi = (j, dari) => (j.ada && !j.libur ? { jamMulai: j.jamMulai, jamSelesai: j.jamSelesai, keterangan: 'Tukar shift dgn ' + dari } : { libur: true, keterangan: 'Tukar shift dgn ' + dari });
+          tulis.push(await tulisJadwalWeb(t, x.pengajuUid, tg, jadi(jb, x.rekanNama), oleh, olehNama, info(kA)));
+          tulis.push(await tulisJadwalWeb(t, x.rekanUid, tg, jadi(ja, x.pengajuNama), oleh, olehNama, info(kB))); } } }
+    tulis.forEach((f) => f());
+    t.update(ref, { status: setuju ? 'approved' : 'ditolak', catatan: cat, diputuskanOleh: oleh, diputuskanOlehNama: olehNama, diputuskanPada: now });
+    return x; });
+  const x = hasil, b = db.batch(), notif = (u, title, body) => b.set(db.collection('karyawanNotif').doc(), { karyawanUid: u, isRead: false, createdAt: now, link: 'tukar', title, body });
+  if (kol === 'tukarJam') notif(x.karyawanUid, 'Tukar jam ' + (setuju ? 'disetujui' : 'ditolak'), tglPanjang(x.tanggal) + (setuju ? ': jadwalmu sudah disesuaikan, saldo jam terpakai ' + Math.round(x.menit) + ' menit.' : '.') + (cat ? ' Catatan: ' + cat : ''));
+  else { const isi = tglPanjang(x.tanggal) + (x.tanggal2 ? ' & ' + tglPanjang(x.tanggal2) : '') + (setuju ? ': jadwal sudah otomatis diganti.' : '.') + (cat ? ' Catatan: ' + cat : '');
+    notif(x.pengajuUid, (x.mode === 'ganti' ? 'Ganti jadwal ' : 'Tukar shift ') + (setuju ? 'disetujui' : 'ditolak'), isi); if (x.rekanUid) notif(x.rekanUid, 'Tukar shift dengan ' + x.pengajuNama + ' ' + (setuju ? 'disetujui' : 'ditolak'), isi); }
+  await b.commit(); await denyut('jadwal', 'lembur'); return { ok: true };
+}
+// HRD: pantauan tukar jam & tukar shift + saldo jam per karyawan
+exports.tukarHRD = onCall({ memory: '512MiB' }, async (req) => {
+  await pastikanIzin(req, 'lihatKaryawan'); const dari = tanggalJkt(new Date(Date.now() - 60 * 864e5));
+  const [tj, ts, lb] = await Promise.all([db.collection('tukarJam').where('tanggal', '>=', dari).get(), db.collection('tukarShift').where('tanggal', '>=', dari).get(), db.collection('lembur').where('tabung', '==', true).get()]);
+  const saldo = {}, s = (u) => (saldo[u] = saldo[u] || { uid: u, masuk: 0, pakai: 0, tertahan: 0 });
+  lb.forEach((x) => { const v = x.data(); if (v.status === 'approved') s(v.karyawanUid).masuk += Number(v.durasiLemburMenit) || 0; });
+  (await db.collection('tukarJam').where('status', 'in', ['approved', 'pending']).get()).forEach((x) => { const v = x.data(); s(v.karyawanUid)[v.status === 'approved' ? 'pakai' : 'tertahan'] += Number(v.menit) || 0; });
+  const uids = Object.keys(saldo), nm = {}; for (let i = 0; i < uids.length; i += 300) { (await db.getAll(...uids.slice(i, i + 300).map((u) => db.doc('karyawan/' + u)))).forEach((k) => { nm[k.id] = k.exists ? { nama: k.get('namaLengkap') || '', outlet: k.get('outlet') || '', divisi: k.get('divisi') || '', subDivisi: k.get('subDivisi') || '' } : { nama: '' }; }); }
+  const ms = (v) => { if (v && v.toMillis) return v.toMillis(); return 0; };
+  return { saldo: Object.values(saldo).map((v) => Object.assign(v, nm[v.uid] || {}, { saldo: v.masuk - v.pakai - v.tertahan })).sort((a, b) => b.saldo - a.saldo),
+    tukarJam: tj.docs.map((x) => { const v = x.data(); return { id: x.id, uid: v.karyawanUid, nama: v.nama, outlet: v.outlet, divisi: v.divisi, subDivisi: v.subDivisi, tanggal: v.tanggal, jenis: v.jenis, jam: v.jam, menit: v.menit, alasan: v.alasan, status: v.status, oleh: v.diputuskanOlehNama || '', ts: ms(v.createdAt) }; }).sort((a, b) => b.tanggal.localeCompare(a.tanggal)),
+    tukarShift: ts.docs.map((x) => { const v = x.data(); return { id: x.id, mode: v.mode, nama: v.pengajuNama, rekan: v.rekanNama || '', outlet: v.outlet, divisi: v.divisi, subDivisi: v.subDivisi, tanggal: v.tanggal, tanggal2: v.tanggal2 || '', jadwalSaya: v.jadwalSaya, jadwalRekan: v.jadwalRekan || null, usulan: v.usulan || null, alasan: v.alasan, status: v.status, oleh: v.diputuskanOlehNama || '', ts: ms(v.createdAt) }; }).sort((a, b) => b.tanggal.localeCompare(a.tanggal)) };
 });
 exports.performaTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {};
@@ -2389,6 +2541,7 @@ exports.ajukanLembur = onCall(async (req) => {
   const rencanaMulai = /^([01]\d|2[0-3]):[0-5]\d$/.test(d.rencanaMulai || '') ? d.rencanaMulai : '';   // feedback HRD 11 Des
   const hariIni = tanggalJkt(new Date()), batasLalu = tanggalJkt(new Date(Date.now() - 3 * 864e5));
   if (tanggal < batasLalu) throw new HttpsError('failed-precondition', 'Lembur hanya bisa diajukan paling lambat 3 hari setelahnya.');
+  if (tanggal > tanggalJkt(new Date(Date.now() + 14 * 864e5))) throw new HttpsError('failed-precondition', 'Lembur bisa diajukan paling cepat 14 hari sebelumnya.');   // #13: boleh sebelum / sesudah
   const [kwS, hrS, jS] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get(), db.doc('jadwal/' + uid + '_' + tanggal).get()]);
   if (!kwS.exists) throw new HttpsError('permission-denied', 'Akun karyawan tidak ditemukan.');
   const kw = kwS.data(), hr = hrS.exists ? hrS.data() : {}, jd = jS.exists ? jS.data() : {};
@@ -2401,9 +2554,9 @@ exports.ajukanLembur = onCall(async (req) => {
   as.forEach((x) => { const v = x.data(); const t = v.createdAt && v.createdAt.toDate(); if (v.type === 'keluar' && t && t >= mulai && t < akhir) { const jj = jamJkt(t); if (!keluar || t > keluar.t) keluar = { t, jj }; } });
   if (keluar && jd.jamSelesai) durasi = Math.max(0, menitLembur(jd.jamSelesai, keluar.jj));
   await ref.set({ karyawanUid: uid, tanggal, pengajuan: true, alasan, rencanaMulai, rencanaSelesai: rencana, jamSelesaiJadwal: jd.jamSelesai || '', jamKeluarAktual: keluar ? keluar.jj : '',
-    durasiLemburMenit: durasi, divisi: hr.divisi || kw.divisi || '', subDivisi: hr.subDivisi || kw.subDivisi || '', outlet: kw.outlet || '',
+    durasiLemburMenit: durasi, tabung: d.tabung === true, divisi: hr.divisi || kw.divisi || '', subDivisi: hr.subDivisi || kw.subDivisi || '', outlet: kw.outlet || '',
     status: 'pending', validatedByHRD: false, createdAt: admin.firestore.FieldValue.serverTimestamp() });
-  try { await kirimKeAtasan(uid, 'Pengajuan lembur', (kw.namaLengkap || 'Karyawan') + ' mengajukan lembur ' + tanggal + (rencanaMulai && rencana ? ' jam ' + rencanaMulai + '–' + rencana : rencana ? ' sampai ' + rencana : '') + ': ' + alasan + '. Buka tab Tim saya untuk menyetujui atau menolak.'); } catch (e) { /* notif gagal tidak menggagalkan pengajuan */ }
+  try { await kirimKeAtasan(uid, 'Pengajuan lembur', (kw.namaLengkap || 'Karyawan') + ' mengajukan lembur' + (d.tabung === true ? ' (ditabung jadi saldo jam)' : '') + ' ' + tanggal + (rencanaMulai && rencana ? ' jam ' + rencanaMulai + '–' + rencana : rencana ? ' sampai ' + rencana : '') + ': ' + alasan + '. Buka tab Tim saya untuk menyetujui atau menolak.'); } catch (e) { /* notif gagal tidak menggagalkan pengajuan */ }
   await denyut('lembur');
   return { ok: true, id: ref.id, durasi, sudahKeluar: !!keluar, hariIni: tanggal === hariIni };
 });

@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
-<link rel="stylesheet" href="tim-layout.css?v=45">
+<link rel="stylesheet" href="tim-layout.css?v=46">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 <style>
   .bell{position:relative}
@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=88"></script>
+<script type="module" src="core-hrd.js?v=89"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="idp-vis.js?v=7"></script>
 <script src="slip-gaji.js?v=4"></script>
@@ -1627,8 +1627,8 @@
       if(p.masuk){ hadir.push(p); if(j&&j.jamMulai&&!j.libur){ var t=menitOf(jam(p.masuk.ts))-menitOf(j.jamMulai); if(t>0){ p.telat=t; telat.push(p); } } }
       else if(j&&j.libur) libur.push(p);
       else if(j&&j.jamMulai&&nowMin>menitOf(j.jamMulai)) belum.push(p); });
-    var bk=r.backup||[], iz=r.izin||[], menunggu=r.cuti.length+r.lembur.length+bk.length+iz.length;
-    document.getElementById('tmK').innerHTML=kpi('Anggota tim',r.anggota.length,'orang','info')+kpi('Menunggu keputusan',menunggu,'cuti, izin, lembur & backup',menunggu?'warn':'ok')
+    var bk=r.backup||[], iz=r.izin||[], tj=r.tukarJam||[], tsh=r.tukarShift||[], menunggu=r.cuti.length+r.lembur.length+bk.length+iz.length+tj.length+tsh.length;
+    document.getElementById('tmK').innerHTML=kpi('Anggota tim',r.anggota.length,'orang','info')+kpi('Menunggu keputusan',menunggu,'cuti, izin, lembur, tukar & backup',menunggu?'warn':'ok')
       +kpi('Hadir hari ini',hadir.length,telat.length?telat.length+' terlambat':'tepat waktu semua',telat.length?'warn':'ok')+kpi('Belum absen',belum.length,'sudah lewat jam mulai',belum.length?'bad':'');
     var l=r.lingkup||{}; document.getElementById('tmCakupan').textContent=l.semua?'Semua karyawan':[l.area?'Outlet Area '+l.area+(['',' · Jogja & sekitarnya',' · Solo Raya',' · Semarang & sekitarnya'][l.area]||''):'',(l.divisi||[]).length?'Divisi: '+l.divisi.join(', '):'',(l.outlet||[]).length?'Outlet: '+l.outlet.join(', '):'',l.divSub?'Sub-divisi '+l.divSub.filter(Boolean).join(' · '):''].filter(Boolean).join(' · ')||'—';
     // perlu keputusan
@@ -1639,7 +1639,7 @@
       return h?'<div class="cu-cek-box">'+h+'</div>':'<div class="cu-cek-box"><div class="cu-cek ok">✓ Sesuai aturan jenis cuti</div></div>'; }
     function rowCuti(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+esc(x.jenisCuti||'Cuti')+' · '+fmtRange(x.tanggalMulai,x.tanggalSelesai)+' · '+hariAntara(x.tanggalMulai,x.tanggalSelesai)+' hari'+(x.alasan?' · “'+esc(x.alasan)+'”':'')+'</div><div style="margin-top:6px">'+lampiranHtml(x)+'</div>'
       +cekCutiHtml(x.cek)+'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm danger" data-tolak="cuti:'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-setuju="cuti:'+esc(x.id)+'">Setujui</button></div></div></div>'; }
-    function rowLembur(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+fmtTgl(x.tanggal)+' · '+(x.jamKeluarAktual?'keluar '+esc(x.jamKeluarAktual)+' (jadwal s/d '+esc(x.jamSelesaiJadwal||'-')+') · lembur '+fmtMenit(x.durasiLemburMenit):'belum absen keluar'+(x.rencanaSelesai?' · rencana s/d '+esc(x.rencanaSelesai):''))+'</div>'+(x.alasan?'<div class="sub">“'+esc(x.alasan)+'”</div>':'')
+    function rowLembur(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+(x.tabung?' <span class="pill info">ditabung</span>':'')+'</div><div class="sub">'+fmtTgl(x.tanggal)+' · '+(x.jamKeluarAktual?'keluar '+esc(x.jamKeluarAktual)+' (jadwal s/d '+esc(x.jamSelesaiJadwal||'-')+') · lembur '+fmtMenit(x.durasiLemburMenit):'belum absen keluar'+(x.rencanaSelesai?' · rencana s/d '+esc(x.rencanaSelesai):''))+'</div>'+(x.alasan?'<div class="sub">“'+esc(x.alasan)+'”</div>':'')
       +'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm danger" data-tolak="lembur:'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-setuju="lembur:'+esc(x.id)+'">Setujui</button></div></div></div>'; }
     function rowBackup(x){ var t=new Date(x.ts); return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">Backup di <b>'+esc(x.outlet)+'</b> (outlet asal '+esc(x.outletAsal||'-')+') · masuk '+t.getDate()+' '+BLN[t.getMonth()]+' '+jam(x.ts)+(x.jarak!=null?' · '+x.jarak+' m dari titik':'')+(x.wajah==='cocok'?' · wajah cocok':x.wajah==='tidak_cocok'?' · wajah perlu dicek':'')+'</div>'
       +(x.photoPath?'<div style="margin-top:6px"><div class="thumb-row"><button type="button" class="thumb" data-foto="'+esc(x.photoPath)+'" data-judul="'+esc(x.nama+' · selfie absen')+'"><span class="thumb-img" data-thumb="'+esc(x.photoPath)+'"></span><small>Selfie</small></button></div></div>':'')
@@ -1647,13 +1647,20 @@
     function rowIzin(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+' <span class="iz-tag '+esc(x.kategori)+'">'+esc(x.jenisNama)+'</span></div><div class="sub">'+izWaktuTim(x)+(x.dibayar?'':' · tidak dibayar')+(x.alasan?' · “'+esc(x.alasan)+'”':'')+'</div>'
       +((x.dokumenPaths||[]).length?'<div style="margin-top:6px">'+lampiranHtml({ nama:x.nama, dokumenPaths:x.dokumenPaths })+'</div>':'')
       +'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm danger" data-tolak="izin:'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-setuju="izin:'+esc(x.id)+'">Setujui</button></div></div></div>'; }
+    function tkJt(j){ return !j||!j.ada?'tanpa jadwal':j.libur?'libur':j.jamMulai+'–'+j.jamSelesai; }
+    function rowTukarJam(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+' <span class="pill info">tukar jam</span></div><div class="sub">'+fmtTgl(x.tanggal)+' · '+({ pulang:'pulang jam '+esc(x.jam), datang:'datang jam '+esc(x.jam), libur:'libur sehari' }[x.jenis]||'')+' (jadwal '+esc((x.jadwalAsal.jamMulai||'')+'–'+(x.jadwalAsal.jamSelesai||''))+') · pakai saldo '+fmtMenit(x.menit)+(x.alasan?' · “'+esc(x.alasan)+'”':'')+'</div>'
+      +'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm danger" data-tolak="tukarjam:'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-setuju="tukarjam:'+esc(x.id)+'">Setujui</button></div></div></div>'; }
+    function rowTukarShift(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.nama)+(x.mode==='ganti'?' <span class="pill info">ganti jadwal</span>':' ⇄ '+esc(x.rekan)+' <span class="pill info">tukar shift</span>')+'</div>'
+      +'<div class="sub">'+fmtTgl(x.tanggal)+': '+(x.mode==='ganti'?esc(tkJt(x.jadwalSaya))+' → '+esc(x.usulan.libur?'libur':x.usulan.jamMulai+'–'+x.usulan.jamSelesai):esc(x.nama.split(' ')[0])+' '+esc(tkJt(x.jadwalSaya))+' ⇄ '+esc(x.rekan.split(' ')[0])+' '+esc(tkJt(x.jadwalRekan)))+'</div>'
+      +(x.tanggal2?'<div class="sub">'+fmtTgl(x.tanggal2)+': '+esc(tkJt(x.jadwalSaya2))+' ⇄ '+esc(tkJt(x.jadwalRekan2))+'</div>':'')+(x.alasan?'<div class="sub">“'+esc(x.alasan)+'”</div>':'')
+      +'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm danger" data-tolak="tukarshift:'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-setuju="tukarshift:'+esc(x.id)+'">Setujui</button></div></div></div>'; }
     function pasangPutus(el){ muatThumb(el); el.querySelectorAll('[data-setuju],[data-tolak]').forEach(function(b){ b.onclick=async function(){ if(busy) return;
       var v=(b.getAttribute('data-setuju')||b.getAttribute('data-tolak')).split(':'), setuju=b.hasAttribute('data-setuju'), cat='';
       if(!setuju){ cat=window.prompt('Alasan penolakan (dikirim ke karyawan):',''); if(cat===null) return; }
-      busy=true; b.disabled=true; try{ await O.putuskanTim(v[0],v[1],setuju,cat); toast(v[0]==='backup'?(setuju?'Absen backup di-ACC — terhitung masuk.':'Absen backup ditolak.'):(v[0]==='cuti'?'Cuti':v[0]==='izin'?'Izin':'Lembur')+(setuju?' disetujui — tinggal divalidasi HRD.':' ditolak.')); busy=false; renderTimku(body); hitungTimku(); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; }); }
+      busy=true; b.disabled=true; try{ await O.putuskanTim(v[0],v[1],setuju,cat); toast(v[0]==='backup'?(setuju?'Absen backup di-ACC — terhitung masuk.':'Absen backup ditolak.'):(v[0]==='tukarjam'||v[0]==='tukarshift'?(setuju?(v[0]==='tukarjam'?'Tukar jam':'Tukar shift')+' disetujui — jadwal sudah otomatis diganti.':'Pengajuan ditolak.'):(v[0]==='cuti'?'Cuti':v[0]==='izin'?'Izin':'Lembur')+(setuju?' disetujui — tinggal divalidasi HRD.':' ditolak.'))); busy=false; renderTimku(body); hitungTimku(); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; }); }
     mountDrill(document.getElementById('tmPutus'),{ title:'Perlu keputusan',
-      html:function(){ return menunggu?'<div class="sum-list">'+(bk.length?sumRow('backup',bk.length,'Absen backup perlu ACC','belum terhitung masuk sebelum di-ACC','warn'):'')+(iz.length?sumRow('izin',iz.length,'Pengajuan izin','buka tab Persetujuan izin','warn'):'')+(r.cuti.length?sumRow('cuti',r.cuti.length,'Pengajuan cuti','lengkap dengan foto persetujuan & dokumen','warn'):'')+(r.lembur.length?sumRow('lembur',r.lembur.length,'Lembur','tercatat otomatis dari absen keluar','warn'):'')+'</div>':empty('leaf','Tidak ada yang menunggu','Cuti, izin, lembur, dan absen backup timmu sudah diputuskan semua.'); },
-      bind:function(el,push){ bindSums(el,{ izin:function(){ setTab('izintim'); }, backup:function(){ push({ title:'Absen backup', html:function(){ return bk.map(rowBackup).join(''); }, bind:pasangPutus }); }, cuti:function(){ push({ title:'Pengajuan cuti', html:function(){ return r.cuti.map(rowCuti).join(''); }, bind:pasangPutus }); }, lembur:function(){ push({ title:'Lembur', html:function(){ return r.lembur.map(rowLembur).join(''); }, bind:pasangPutus }); } }); } });
+      html:function(){ return menunggu?'<div class="sum-list">'+(bk.length?sumRow('backup',bk.length,'Absen backup perlu ACC','belum terhitung masuk sebelum di-ACC','warn'):'')+(iz.length?sumRow('izin',iz.length,'Pengajuan izin','buka tab Persetujuan izin','warn'):'')+(r.cuti.length?sumRow('cuti',r.cuti.length,'Pengajuan cuti','lengkap dengan foto persetujuan & dokumen','warn'):'')+(r.lembur.length?sumRow('lembur',r.lembur.length,'Lembur','tercatat otomatis dari absen keluar','warn'):'')+(tsh.length?sumRow('tukarshift',tsh.length,'Tukar shift & ganti jadwal','jadwal otomatis berganti setelah disetujui','warn'):'')+(tj.length?sumRow('tukarjam',tj.length,'Tukar jam','memakai saldo lembur yang ditabung','warn'):'')+'</div>':empty('leaf','Tidak ada yang menunggu','Cuti, izin, lembur, dan absen backup timmu sudah diputuskan semua.'); },
+      bind:function(el,push){ bindSums(el,{ izin:function(){ setTab('izintim'); }, backup:function(){ push({ title:'Absen backup', html:function(){ return bk.map(rowBackup).join(''); }, bind:pasangPutus }); }, cuti:function(){ push({ title:'Pengajuan cuti', html:function(){ return r.cuti.map(rowCuti).join(''); }, bind:pasangPutus }); }, lembur:function(){ push({ title:'Lembur', html:function(){ return r.lembur.map(rowLembur).join(''); }, bind:pasangPutus }); }, tukarjam:function(){ push({ title:'Tukar jam', html:function(){ return tj.map(rowTukarJam).join(''); }, bind:pasangPutus }); }, tukarshift:function(){ push({ title:'Tukar shift', html:function(){ return tsh.map(rowTukarShift).join(''); }, bind:pasangPutus }); } }); } });
     // hari ini
     function daftarOrang(list, ket){ return list.map(function(p){ return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(p.a.nama)+'</div><div class="sub">'+esc(p.a.outlet||p.a.divisi||'-')+(ket?' · '+ket(p):'')+'</div></div></div>'; }).join('')||empty('check','Tidak ada','—'); }
     var hari={ hadir:['Hadir',hadir,'ok',function(p){ return 'masuk '+jam(p.masuk.ts)+(p.telat?' · telat '+p.telat+' mnt':''); }], telat:['Terlambat',telat,'warn',function(p){ return 'masuk '+jam(p.masuk.ts)+' · telat '+p.telat+' mnt'; }], belum:['Belum absen',belum,'bad',function(p){ return 'jadwal '+p.j.jamMulai+'–'+p.j.jamSelesai; }], libur:['Libur / cuti',libur,'',function(p){ return (p.j.keterangan||'libur').toLowerCase(); }] };
@@ -1771,9 +1778,9 @@
   // ---------------------------------------------------------------- Cuti & lembur
   var STATUS_PILL={ approved:'<span class="pill ok">Disetujui</span>', ditolak:'<span class="pill bad">Ditolak</span>', pending:'<span class="pill warn">Menunggu</span>' };
   async function renderPengajuan(body){
-    body.innerHTML='<div class="seg block" style="margin-bottom:16px"><button data-pm="cuti" class="'+(pengajuanMode==='cuti'?'active':'')+'">Cuti</button><button data-pm="lembur" class="'+(pengajuanMode==='lembur'?'active':'')+'">Lembur</button></div><div id="pjBody"></div>';
+    body.innerHTML='<div class="seg block" style="margin-bottom:16px"><button data-pm="cuti" class="'+(pengajuanMode==='cuti'?'active':'')+'">Cuti</button><button data-pm="lembur" class="'+(pengajuanMode==='lembur'?'active':'')+'">Lembur</button><button data-pm="tukar" class="'+(pengajuanMode==='tukar'?'active':'')+'">Tukar jam & shift</button></div><div id="pjBody"></div>';
     body.querySelectorAll('[data-pm]').forEach(function(b){ b.onclick=function(){ pengajuanMode=b.getAttribute('data-pm'); renderPengajuan(body); }; });
-    var box=document.getElementById('pjBody'); if(pengajuanMode==='lembur') return renderLembur(box);
+    var box=document.getElementById('pjBody'); if(pengajuanMode==='lembur') return renderLembur(box); if(pengajuanMode==='tukar') return renderTukar(box);
     box.innerHTML='<div class="kpis" id="cK">'+kpi('Cuti tahun ini','–','hari')+kpi('Menunggu','–','pengajuan')+'</div>'
       +'<button class="btn primary block lg" id="cuNew" style="margin-bottom:16px">'+ico('plus')+'Ajukan cuti</button>'
       +'<div class="card"><div class="card-head"><div><h3>Status pengajuan</h3><p>Yang masih diproses dan yang diputuskan 30 hari terakhir.</p></div></div><div id="cuStatus">'+sk(2)+'</div></div>'
@@ -1868,19 +1875,115 @@
       this.disabled=false; this.textContent='Kirim pengajuan'; busy=false;
     };
   }
+  // ---------------------------------------------------------------- Tukar jam (#7) & tukar shift (#33), 11 Des 2026
+  var TK_ST={ pending:['Menunggu atasan','warn'], menunggu:['Menunggu atasan','warn'], menungguRekan:['Menunggu rekan','info'], approved:['Disetujui','ok'], ditolak:['Ditolak','bad'], ditolakRekan:['Ditolak rekan','bad'], dibatalkan:['Dibatalkan','neutral'] };
+  function tkPill(s){ var x=TK_ST[s]||[s,'neutral']; return '<span class="pill '+x[1]+'">'+esc(x[0])+'</span>'; }
+  function tkJ(j){ return !j||!j.ada?'tanpa jadwal':j.libur?'libur':j.jamMulai+'–'+j.jamSelesai; }
+  var TJ_JENIS={ pulang:'Pulang lebih awal', datang:'Datang lebih siang', libur:'Libur sehari' };
+  async function renderTukar(box){
+    box.innerHTML='<div class="kpis" id="tkK">'+kpi('Saldo jam','–','')+kpi('Terpakai','–','')+'</div>'
+      +'<div class="iz-pilih" style="padding:0;margin-bottom:16px"><button type="button" class="iz-p" id="tkJam"><span class="iz-p-ic">'+ico('clock')+'</span><span class="iz-p-b"><b>Pakai saldo jam</b><span class="iz-p-c"><i>Pulang lebih awal</i><i>Datang lebih siang</i><i>Libur</i></span><small>dari lembur yang kamu tabung</small></span><em>Ajukan ›</em></button>'
+      +'<button type="button" class="iz-p" id="tkShift"><span class="iz-p-ic">'+ico('users')+'</span><span class="iz-p-b"><b>Tukar shift / ganti jadwal</b><span class="iz-p-c"><i>Tukar dengan rekan</i><i>Ganti jadwalku</i></span><small>jadwal otomatis berganti setelah di-ACC</small></span><em>Ajukan ›</em></button></div>'
+      +'<div class="card" id="tkMasukW" hidden><div class="card-head"><div><h3>Ajakan tukar shift untukmu</h3><p>Rekan mengajakmu bertukar jadwal. Setelah kamu setuju, atasan yang memutuskan.</p></div></div><div id="tkMasuk"></div></div>'
+      +'<div class="card"><div class="card-head"><div><h3>Riwayat tukar</h3><p>Tukar jam, tukar shift, dan ganti jadwal.</p></div></div><div id="tkList">'+sk(2)+'</div></div>';
+    var r; try{ r=await O.tukarSaya(); }catch(e){ var el=document.getElementById('tkList'); if(el) el.innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
+    if(!document.getElementById('tkList')) return;
+    var S=r.saldo||{}, ulang=function(){ renderTukar(box); };
+    document.getElementById('tkK').innerHTML=kpi('Saldo jam',fmtMenit(Math.max(0,S.saldo)),S.tertahan?fmtMenit(S.tertahan)+' sedang diajukan':'siap dipakai',S.saldo>0?'ok':'')
+      +kpi('Ditabung',fmtMenit(S.masuk),S.tunggu?'+'+fmtMenit(S.tunggu)+' menunggu ACC':'lembur yang di-ACC','info')+kpi('Terpakai',fmtMenit(S.pakai),'untuk tukar jam','');
+    document.getElementById('tkJam').onclick=function(){ if((S.saldo||0)<=0){ toast('Saldo jam masih kosong. Pilih "Tabung jadi saldo jam" saat mengajukan lembur.',true); return; } bukaTukarJam(S, ulang); };
+    document.getElementById('tkShift').onclick=function(){ bukaTukarShift(ulang); };
+    var masuk=(r.tukarShift||[]).filter(function(x){ return x.saya==='rekan'&&x.status==='menungguRekan'; });
+    if(masuk.length){ document.getElementById('tkMasukW').hidden=false;
+      var mb=document.getElementById('tkMasuk'); mb.innerHTML=masuk.map(function(x){ return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(x.pengajuNama)+'</div>'
+          +'<div class="sub">'+fmtTgl(x.tanggal)+': kamu <b>'+esc(tkJ(x.jadwalRekan))+'</b> ⇄ '+esc(x.pengajuNama.split(' ')[0])+' <b>'+esc(tkJ(x.jadwalSaya))+'</b></div>'
+          +(x.tanggal2?'<div class="sub">'+fmtTgl(x.tanggal2)+': kamu <b>'+esc(tkJ(x.jadwalRekan2))+'</b> ⇄ <b>'+esc(tkJ(x.jadwalSaya2))+'</b></div>':'')+(x.alasan?'<div class="sub">“'+esc(x.alasan)+'”</div>':'')
+          +'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm danger" data-jw="0:'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-jw="1:'+esc(x.id)+'">Setuju tukar</button></div></div></div>'; }).join('');
+      mb.querySelectorAll('[data-jw]').forEach(function(b){ b.onclick=async function(){ if(busy) return; var v=b.getAttribute('data-jw').split(':'); busy=true; b.disabled=true;
+        try{ await O.tsJawab(v[1], v[0]==='1'); busy=false; toast(v[0]==='1'?'Kamu setuju. Tinggal menunggu ACC atasan.':'Ajakan ditolak.'); ulang(); }catch(e){ busy=false; b.disabled=false; toast(errMsg(e),true); } }; }); }
+    var L=[]; (r.tukarJam||[]).forEach(function(x){ L.push({ k:'jam', x:x, ts:x.ts||0 }); }); (r.tukarShift||[]).forEach(function(x){ if(!(x.saya==='rekan'&&x.status==='menungguRekan')) L.push({ k:'shift', x:x, ts:x.ts||0 }); });
+    L.sort(function(a,b){ return b.ts-a.ts; });
+    var lb=document.getElementById('tkList');
+    lb.innerHTML=L.length?L.slice(0,40).map(function(o){ var x=o.x, bisaBatal=/^(pending|menunggu|menungguRekan)$/.test(x.status)&&(o.k==='jam'||x.saya==='pengaju');
+        var judul=o.k==='jam'?'Tukar jam · '+TJ_JENIS[x.jenis]:x.mode==='ganti'?'Ganti jadwal':'Tukar shift dengan '+(x.saya==='pengaju'?x.rekanNama:x.pengajuNama);
+        var ket=o.k==='jam'?(x.jenis==='libur'?'libur (jadwal '+esc(x.jadwalAsal.jamMulai+'–'+x.jadwalAsal.jamSelesai)+')':(x.jenis==='pulang'?'pulang ':'datang ')+esc(x.jam))+' · '+fmtMenit(x.menit)+' saldo'
+          :x.mode==='ganti'?esc(tkJ(x.jadwalSaya))+' → '+esc(x.usulan.libur?'libur':x.usulan.jamMulai+'–'+x.usulan.jamSelesai)
+          :(x.saya==='pengaju'?'kamu '+esc(tkJ(x.jadwalSaya))+' ⇄ '+esc(tkJ(x.jadwalRekan)):'kamu '+esc(tkJ(x.jadwalRekan))+' ⇄ '+esc(tkJ(x.jadwalSaya)))+(x.tanggal2?' · juga '+fmtTgl(x.tanggal2):'');
+        return '<div class="hris-row" style="align-items:flex-start"><div class="grow"><div class="nm">'+esc(judul)+' '+tkPill(x.status)+'</div><div class="sub">'+fmtTgl(x.tanggal)+' · '+ket+'</div>'
+          +(x.catatan?'<div class="sub">Catatan atasan: '+esc(x.catatan)+'</div>':'')+(x.diputuskanOlehNama?'<div class="sub">oleh '+esc(x.diputuskanOlehNama)+'</div>':'')
+          +(bisaBatal?'<div style="margin-top:8px"><button class="btn sm quiet danger-text" data-tkb="'+o.k+':'+esc(x.id)+'">Batalkan</button></div>':'')+'</div></div>'; }).join('')
+      :empty('clock','Belum ada tukar jam / shift','Pengajuan tukar jam dan tukar shift akan tampil di sini.');
+    lb.querySelectorAll('[data-tkb]').forEach(function(b){ b.onclick=async function(){ if(busy||!window.confirm('Batalkan pengajuan ini?')) return; var v=b.getAttribute('data-tkb').split(':'); busy=true; b.disabled=true;
+      try{ await O.tukarBatal(v[0]==='jam'?'jam':'shift', v[1]); busy=false; toast('Pengajuan dibatalkan.'); ulang(); }catch(e){ busy=false; b.disabled=false; toast(errMsg(e),true); } }; });
+  }
+  function bukaTukarJam(S, selesai){
+    var besok=ymd(new Date(Date.now()+864e5));
+    var d=openDialog({ title:'Pakai saldo jam', sub:'Saldo: '+fmtMenit(Math.max(0,S.saldo))+'. Setelah di-ACC atasan, jadwalmu hari itu langsung disesuaikan (tidak dihitung terlambat / pulang awal).',
+      body:'<label style="margin-top:0">Tanggal</label><input type="date" id="tjTgl" value="'+besok+'"><div class="hint" id="tjJad">Memuat jadwal…</div>'
+        +'<label>Dipakai untuk</label><div class="seg block" id="tjJenis"><button type="button" data-j="pulang" class="active">Pulang awal</button><button type="button" data-j="datang">Datang siang</button><button type="button" data-j="libur">Libur</button></div>'
+        +'<div id="tjJamW"><label id="tjJamL">Jam pulang</label><input type="time" id="tjJam"></div><div class="hint" id="tjHit"></div>'
+        +'<label>Alasan <span class="muted" style="font-weight:500">(opsional)</span></label><input id="tjAlasan" maxlength="300" placeholder="mis. urusan keluarga">'
+        +'<div class="alert bad" id="tjMsg" hidden style="margin-top:12px"></div>',
+      foot:'<span class="spacer"></span><button class="btn" data-no>Batal</button><button class="btn primary" id="tjOk">Ajukan</button>' });
+    d.q('[data-no]').onclick=d.close;
+    var jenis='pulang', jad=null;
+    function mnt(s){ var p=String(s).split(':'); return (+p[0])*60+(+p[1]); }
+    function dur(){ var x=mnt(jad.jamSelesai)-mnt(jad.jamMulai); return x<=0?x+1440:x; }
+    function hitung(){ var h=d.q('#tjHit'), j=d.q('#tjJam').value; d.q('#tjJamW').hidden=jenis==='libur'; d.q('#tjJamL').textContent=jenis==='pulang'?'Jam pulang':'Jam datang';
+      if(!jad||!jad.ada||jad.libur){ h.textContent=''; return; } var m=jenis==='libur'?dur():!j?0:jenis==='pulang'?mnt(jad.jamSelesai)-mnt(j):mnt(j)-mnt(jad.jamMulai); if(m<-720) m+=1440;
+      h.innerHTML=m>0?'Memakai <b>'+fmtMenit(m)+'</b> dari saldo '+fmtMenit(Math.max(0,S.saldo))+(m>S.saldo?' — <b style="color:#b3261e">saldo tidak cukup</b>':''):''; }
+    async function muat(){ var t=d.q('#tjTgl').value, el=d.q('#tjJad'); el.textContent='Memuat jadwal…'; jad=null;
+      try{ var r=await O.tsRekan(t); jad=r.saya[0]; el.innerHTML=!jad.ada?'Belum ada jadwal di tanggal ini.':jad.libur?'Tanggal ini kamu libur.':'Jadwalmu: <b>'+esc(jad.jamMulai+'–'+jad.jamSelesai)+'</b>'; }catch(e){ el.textContent=errMsg(e); } hitung(); }
+    d.q('#tjTgl').onchange=muat; d.q('#tjJam').oninput=hitung;
+    d.q('#tjJenis').querySelectorAll('[data-j]').forEach(function(b){ b.onclick=function(){ jenis=b.getAttribute('data-j'); d.q('#tjJenis').querySelectorAll('button').forEach(function(z){ z.classList.toggle('active',z===b); }); hitung(); }; });
+    muat();
+    d.q('#tjOk').onclick=async function(){ var bt=this, m=d.q('#tjMsg'); m.hidden=true; bt.disabled=true; bt.textContent='Mengirim…';
+      try{ var h=await O.tjAjukan({ tanggal:d.q('#tjTgl').value, jenis:jenis, jam:d.q('#tjJam').value, alasan:d.q('#tjAlasan').value.trim() }); d.close(); toast('Tukar jam ('+fmtMenit(h.menit)+') diajukan ke atasan.'); selesai&&selesai(); }
+      catch(e){ bt.disabled=false; bt.textContent='Ajukan'; m.textContent=errMsg(e); m.hidden=false; } };
+  }
+  function bukaTukarShift(selesai){
+    var besok=ymd(new Date(Date.now()+864e5)), mode='rekan', data=null, pilih='';
+    var d=openDialog({ title:'Tukar shift / ganti jadwal', sub:'Tukar dengan rekan satu outlet / tim, atau minta jadwalmu sendiri diganti. Jadwal otomatis berganti setelah di-ACC atasan.',
+      body:'<div class="seg block" id="tsMode" style="margin-bottom:4px"><button type="button" data-m="rekan" class="active">Tukar dengan rekan</button><button type="button" data-m="ganti">Ganti jadwalku</button></div>'
+        +'<label>Tanggal</label><input type="date" id="tsTgl" value="'+besok+'"><div class="hint" id="tsSaya">Memuat…</div>'
+        +'<div id="tsRekanW"><label>Tukar libur? <span class="muted" style="font-weight:500">(opsional: tanggal kedua, jadwal kalian ditukar juga di tanggal ini)</span></label><input type="date" id="tsTgl2">'
+        +'<label>Rekan</label><input type="search" id="tsCari" placeholder="Cari nama rekan…" autocomplete="off"><div class="ts-rekan" id="tsRekan"></div></div>'
+        +'<div id="tsGantiW" hidden><label><input type="checkbox" id="tsLibur"> Minta libur di tanggal ini</label><div class="field-row" id="tsJamW"><div><label>Jam mulai</label><input type="time" id="tsMulai"></div><div><label>Jam selesai</label><input type="time" id="tsSelesai"></div></div></div>'
+        +'<label>Alasan</label><input id="tsAlasan" maxlength="300" placeholder="mis. ada acara keluarga">'
+        +'<div class="alert bad" id="tsMsg" hidden style="margin-top:12px"></div>',
+      foot:'<span class="spacer"></span><button class="btn" data-no>Batal</button><button class="btn primary" id="tsOk">Kirim</button>' });
+    d.q('[data-no]').onclick=d.close;
+    function gambarRekan(){ var q=(d.q('#tsCari').value||'').toLowerCase(), el=d.q('#tsRekan'); if(!data){ el.innerHTML=''; return; }
+      var L=data.rekan.filter(function(x){ return !q||x.nama.toLowerCase().indexOf(q)>=0; }).slice(0,40);
+      el.innerHTML=L.length?L.map(function(x){ return '<button type="button" class="ts-r'+(pilih===x.uid?' on':'')+'" data-u="'+esc(x.uid)+'"><b>'+esc(x.nama)+'</b><span>'+x.jadwal.map(function(j,i){ return (data.tgl.length>1?(i?'tgl 2: ':'tgl 1: '):'')+esc(tkJ(j)); }).join(' · ')+'</span></button>'; }).join(''):'<p class="muted" style="margin:6px 0">Tidak ada rekan yang cocok.</p>';
+      el.querySelectorAll('[data-u]').forEach(function(b){ b.onclick=function(){ pilih=b.getAttribute('data-u'); gambarRekan(); }; }); }
+    async function muat(){ var t=d.q('#tsTgl').value, t2=d.q('#tsTgl2').value, el=d.q('#tsSaya'); el.textContent='Memuat…'; data=null;
+      try{ var r=await O.tsRekan(t, t2&&t2!==t?t2:''); data=r; data.tgl=[t].concat(t2&&t2!==t?[t2]:[]); el.innerHTML='Jadwalmu: <b>'+esc(tkJ(r.saya[0]))+'</b>'+(r.saya[1]?' · tanggal kedua <b>'+esc(tkJ(r.saya[1]))+'</b>':''); }catch(e){ el.textContent=errMsg(e); } gambarRekan(); }
+    d.q('#tsTgl').onchange=muat; d.q('#tsTgl2').onchange=muat; d.q('#tsCari').oninput=gambarRekan;
+    d.q('#tsLibur').onchange=function(){ d.q('#tsJamW').hidden=this.checked; };
+    d.q('#tsMode').querySelectorAll('[data-m]').forEach(function(b){ b.onclick=function(){ mode=b.getAttribute('data-m'); d.q('#tsMode').querySelectorAll('button').forEach(function(z){ z.classList.toggle('active',z===b); }); d.q('#tsRekanW').hidden=mode!=='rekan'; d.q('#tsGantiW').hidden=mode!=='ganti'; }; });
+    muat();
+    d.q('#tsOk').onclick=async function(){ var bt=this, m=d.q('#tsMsg'); m.hidden=true;
+      var x={ mode:mode, tanggal:d.q('#tsTgl').value, alasan:d.q('#tsAlasan').value.trim() };
+      if(mode==='rekan'){ if(!pilih){ m.textContent='Pilih rekan yang diajak tukar.'; m.hidden=false; return; } x.rekanUid=pilih; x.tanggal2=d.q('#tsTgl2').value; }
+      else { x.libur=d.q('#tsLibur').checked; x.jamMulai=d.q('#tsMulai').value; x.jamSelesai=d.q('#tsSelesai').value; }
+      bt.disabled=true; bt.textContent='Mengirim…';
+      try{ await O.tsAjukan(x); d.close(); toast(mode==='rekan'?'Ajakan terkirim. Setelah rekan setuju, atasan yang memutuskan.':'Permintaan ganti jadwal dikirim ke atasan.'); selesai&&selesai(); }
+      catch(e){ bt.disabled=false; bt.textContent='Kirim'; m.textContent=errMsg(e); m.hidden=false; } };
+  }
   async function renderLembur(box){
     box.innerHTML='<div class="kpis" id="lK">'+kpi('Disetujui bulan ini','–','')+kpi('Menunggu','–','')+'</div>'
       +'<button class="btn primary block lg" id="lbNew" style="margin-bottom:12px">'+ico('plus')+'Ajukan lembur</button>'
-      +'<div class="alert info" style="margin:0 0 16px;display:block"><b>Cara lembur:</b> ajukan dulu di sini (tanpa foto) → absen keluar setelah lembur selesai → lembur tercatat setelah di-ACC SPV / manajer. Tanpa pengajuan yang di-ACC, lembur tidak dihitung walau absen berhasil.</div>'
+      +'<div class="alert info" style="margin:0 0 16px;display:block"><b>Cara lembur:</b> ajukan dulu di sini (tanpa foto) → absen keluar setelah lembur selesai → lembur tercatat setelah di-ACC SPV / manajer. Tanpa pengajuan yang di-ACC, lembur tidak dihitung walau absen berhasil. Bisa diajukan sebelum (s.d. 14 hari ke depan) atau sesudah lembur (maks. 3 hari). Lembur bisa <b>dibayar</b> atau <b>ditabung</b> jadi saldo jam untuk tukar jam.</div>'
       +'<div class="card drill-card"><div class="card-head"><div><h3>Riwayat lembur</h3></div></div><div id="lList">'+sk(2)+'</div></div>';
     document.getElementById('lbNew').onclick=function(){ openLemburForm(function(){ cache.lembur=null; renderLembur(box); }); };
     var list=await lemburList(); if(!document.getElementById('lList')) return;
     var mon=ymd(new Date()).slice(0,7), mins=0, by={pending:[],approved:[],ditolak:[]};
     list=list.filter(function(l){ return l.status!=='dibatalkan'; });
-    list.forEach(function(l){ if(l.status==='approved' && String(l.tanggal).slice(0,7)===mon) mins+=l.durasiLemburMenit||0; (by[l.status]=by[l.status]||[]).push(l); });
-    document.getElementById('lK').innerHTML=kpi('Disetujui bulan ini',fmtMenit(mins),'masuk perhitungan gaji','info')+kpi('Menunggu',by.pending.length,'catatan lembur',by.pending.length?'warn':'');
+    var tabungMon=0; list.forEach(function(l){ if(l.status==='approved' && String(l.tanggal).slice(0,7)===mon){ if(l.tabung) tabungMon+=l.durasiLemburMenit||0; else mins+=l.durasiLemburMenit||0; } (by[l.status]=by[l.status]||[]).push(l); });
+    document.getElementById('lK').innerHTML=kpi('Dibayar bulan ini',fmtMenit(mins),'masuk perhitungan gaji','info')+(tabungMon?kpi('Ditabung bulan ini',fmtMenit(tabungMon),'jadi saldo tukar jam','ok'):'')+kpi('Menunggu',by.pending.length,'catatan lembur',by.pending.length?'warn':'');
     var lab={pending:['Menunggu keputusan','warn'],approved:['Disetujui','ok'],ditolak:['Ditolak','bad']};
-    function rows(l){ return l.map(function(x){ return '<div class="hris-row"><div class="grow"><div class="nm">'+fmtTgl(x.tanggal)+' '+(STATUS_PILL[x.status]||'')+'</div><div class="sub">'+(x.jamKeluarAktual?'Keluar '+esc(x.jamKeluarAktual)+' · jadwal sampai '+esc(x.jamSelesaiJadwal||'-')+' · lembur '+fmtMenit(x.durasiLemburMenit):'Belum absen keluar'+(x.rencanaSelesai?' · rencana '+(x.rencanaMulai?esc(x.rencanaMulai)+'–':'sampai ')+esc(x.rencanaSelesai):''))+'</div>'+(x.alasan?'<div class="sub">'+esc(x.alasan)+'</div>':'')+(x.catatan?'<div class="sub">Catatan: '+esc(x.catatan)+'</div>':'')+(x.status==='pending'?'<button class="btn sm quiet danger-text" data-lbbatal="'+esc(x.id)+'" style="margin-top:8px">Batalkan pengajuan</button>':'')+'</div></div>'; }).join(''); }
+    function rows(l){ return l.map(function(x){ return '<div class="hris-row"><div class="grow"><div class="nm">'+fmtTgl(x.tanggal)+' '+(STATUS_PILL[x.status]||'')+(x.tabung?' <span class="pill info">ditabung</span>':'')+'</div><div class="sub">'+(x.jamKeluarAktual?'Keluar '+esc(x.jamKeluarAktual)+' · jadwal sampai '+esc(x.jamSelesaiJadwal||'-')+' · lembur '+fmtMenit(x.durasiLemburMenit):'Belum absen keluar'+(x.rencanaSelesai?' · rencana '+(x.rencanaMulai?esc(x.rencanaMulai)+'–':'sampai ')+esc(x.rencanaSelesai):''))+'</div>'+(x.alasan?'<div class="sub">'+esc(x.alasan)+'</div>':'')+(x.catatan?'<div class="sub">Catatan: '+esc(x.catatan)+'</div>':'')+(x.status==='pending'?'<button class="btn sm quiet danger-text" data-lbbatal="'+esc(x.id)+'" style="margin-top:8px">Batalkan pengajuan</button>':'')+'</div></div>'; }).join(''); }
     function ikatBatal(el){ el.querySelectorAll('[data-lbbatal]').forEach(function(b){ b.onclick=async function(){ if(busy||!window.confirm('Batalkan pengajuan lembur ini?')) return; busy=true; b.disabled=true;
       try{ await O.batalkanPengajuan({ jenis:'lembur', id:b.getAttribute('data-lbbatal') }); busy=false; toast('Pengajuan lembur dibatalkan.'); cache.lembur=null; renderLembur(box); }catch(e){ busy=false; b.disabled=false; toast(errMsg(e),true); } }; }); }
     mountDrill(document.getElementById('lList'),{ title:'Riwayat',
@@ -1890,15 +1993,17 @@
 
   function openLemburForm(sesudah, tglAwal){
     var hariIni=ymd(new Date()), d=openDialog({ title:'Ajukan lembur', sub:'Tanpa foto. Dikirim ke SPV / manajermu untuk di-ACC.',
-      body:'<label style="margin-top:0">Tanggal lembur</label><input type="date" id="lbTgl" value="'+(tglAwal||hariIni)+'" max="'+hariIni+'"><div class="field-row"><div><label>Jam mulai</label><input type="time" id="lbMulai"></div><div><label>Jam selesai</label><input type="time" id="lbJam"></div></div>'
+      body:'<label style="margin-top:0">Tanggal lembur</label><input type="date" id="lbTgl" value="'+(tglAwal||hariIni)+'" min="'+ymd(new Date(Date.now()-3*864e5))+'" max="'+ymd(new Date(Date.now()+14*864e5))+'"><div class="field-row"><div><label>Jam mulai</label><input type="time" id="lbMulai"></div><div><label>Jam selesai</label><input type="time" id="lbJam"></div></div>'
+        +'<label>Lembur ini</label><div class="seg block" id="lbTab"><button type="button" data-t="0" class="active">Dibayar</button><button type="button" data-t="1">Tabung jadi saldo jam</button></div><div class="hint" id="lbTabH">Dihitung sebagai uang lembur di slip gaji.</div>'
         +'<label>Alasan / pekerjaan lembur</label><textarea id="lbAlasan" placeholder="mis. stok opname akhir bulan, pesanan besar, ganti teman yang izin"></textarea>'
         +'<div class="hint">Lakukan absen keluar <b>setelah lembur selesai</b> — durasinya dihitung dari jam absen keluar dibanding jam selesai jadwal.</div><div class="alert bad" id="lbMsg"></div>',
       foot:'<span class="spacer"></span><button class="btn" data-no>Batal</button><button class="btn primary" id="lbOk">Kirim pengajuan</button>' });
-    d.q('[data-no]').onclick=d.close;
+    d.q('[data-no]').onclick=d.close; var tabung=false;
+    d.q('#lbTab').querySelectorAll('[data-t]').forEach(function(b){ b.onclick=function(){ tabung=b.getAttribute('data-t')==='1'; d.q('#lbTab').querySelectorAll('button').forEach(function(z){ z.classList.toggle('active',z===b); }); d.q('#lbTabH').textContent=tabung?'Tidak dibayar; durasinya masuk saldo jam yang bisa dicicil untuk pulang awal, datang siang, atau libur (Cuti & lembur › Tukar jam & shift).':'Dihitung sebagai uang lembur di slip gaji.'; }; });
     d.q('#lbOk').onclick=async function(){ var m=d.q('#lbMsg'); m.textContent=''; var al=d.q('#lbAlasan').value.trim(); if(al.length<3){ m.textContent='Tulis alasan / pekerjaan lemburnya.'; return; }
       this.disabled=true; this.textContent='Mengirim…';
       try{ var mu=d.q('#lbMulai').value, se=d.q('#lbJam').value; if(!mu||!se){ m.textContent='Isi jam mulai dan jam selesai lembur.'; this.disabled=false; this.textContent='Kirim pengajuan'; return; }
-        var r=await O.ajukanLembur({ tanggal:d.q('#lbTgl').value, rencanaMulai:mu, rencanaSelesai:se, alasan:al }); d.close();
+        var r=await O.ajukanLembur({ tanggal:d.q('#lbTgl').value, rencanaMulai:mu, rencanaSelesai:se, alasan:al, tabung:tabung }); d.close();
         toast(r.sudahKeluar?'Lembur diajukan ('+fmtMenit(r.durasi)+'). Menunggu ACC atasan.':'Lembur diajukan. Jangan lupa absen keluar setelah selesai.'); if(sesudah) sesudah(); }
       catch(e){ m.textContent=errMsg(e); this.disabled=false; this.textContent='Kirim pengajuan'; } };
   }
@@ -2071,7 +2176,7 @@
     periksa();
   }
   // ---------- pembaruan otomatis tanpa refresh: denyut server → tab yang relevan dimuat ulang diam-diam ----------
-  var TOPIK_TAB={ pengajuanSurat:['surat'], aspirasi:['aspirasi'], surat:['performa','performatim','beranda'], izin:['izin','izintim','timku','beranda'], izinAturan:['izin'], cuti:['pengajuan','timku'], cutiAturan:['pengajuan'], lembur:['pengajuan','timku','hadir'], jadwal:['beranda','timku','hadir'], absen:['timku'], dataDiri:['beranda','profil'] };
+  var TOPIK_TAB={ pengajuanSurat:['surat'], aspirasi:['aspirasi'], surat:['performa','performatim','beranda'], izin:['izin','izintim','timku','beranda'], izinAturan:['izin'], cuti:['pengajuan','timku'], cutiAturan:['pengajuan'], lembur:['pengajuan','timku','hadir'], jadwal:['beranda','timku','hadir','pengajuan'], absen:['timku'], dataDiri:['beranda','profil'] };
   var denyutMulai=false, segarTunda={}, segarTimer=null;
   function mulaiDenyut(){ if(denyutMulai || !O.pantauDenyut) return; denyutMulai=true;
     O.pantauDenyut(function(topik){ var tabs={};
@@ -2314,6 +2419,7 @@
     if(m&&m.link==='timku'&&adalahAtasan()){ var bd=document.querySelector('.hris-backdrop [data-x]'); if(bd) bd.click(); setTab('timku'); }
     else if(m&&(m.link==='performa'||(m.link==='performatim'&&adalahAtasan()))){ var bd4=document.querySelector('.hris-backdrop [data-x]'); if(bd4) bd4.click(); setTab(m.link); }
     else if(m&&(m.link==='surat'||m.link==='aspirasi')){ var bd5=document.querySelector('.hris-backdrop [data-x]'); if(bd5) bd5.click(); setTab(m.link); }
+    else if(m&&m.link==='tukar'){ var bd6=document.querySelector('.hris-backdrop [data-x]'); if(bd6) bd6.click(); pengajuanMode='tukar'; setTab('pengajuan'); }
     else if(m&&m.link==='izin'){ var bd2=document.querySelector('.hris-backdrop [data-x]'); if(bd2) bd2.click(); setTab('izin'); }
     else if(m&&m.link==='profil'){ var bd3=document.querySelector('.hris-backdrop [data-x]'); if(bd3) bd3.click(); setTab('profil'); setTimeout(function(){ var c=document.getElementById('ddCard'); if(c){ c.open=true; c.scrollIntoView({behavior:'smooth',block:'start'}); } },400); } }; }); }
   // ---------------------------------------------------------------- Pengumuman & pembaruan sistem (topbar)
@@ -2340,7 +2446,7 @@
     if(baru.length){ toast(baru[0].title+(baru.length>1?' (+'+(baru.length-1)+' pesan lain)':'')); if(baru.some(function(m){ return m.link==='timku'; })) hitungTimku(); }
     updateBell(); drawLatestMsg(); }
   // jumlah pengajuan tim yang menunggu keputusan → angka di tab "Tim saya"
-  async function hitungTimku(){ try{ var r=await O.timSaya(); if(r&&r.atasan&&!adalahAtasan()){ atasanServer=true; renderShell(); } var n=r&&r.atasan?(r.cuti.length+r.lembur.length+((r.backup||[]).length)+((r.izin||[]).length)):0; timkuMenunggu=n; pasangBadgeTimku(); izinMenunggu=r&&r.atasan?((r.izin||[]).length):0; pasangBadgeIzin(); }catch(e){} }
+  async function hitungTimku(){ try{ var r=await O.timSaya(); if(r&&r.atasan&&!adalahAtasan()){ atasanServer=true; renderShell(); } var n=r&&r.atasan?(r.cuti.length+r.lembur.length+((r.backup||[]).length)+((r.izin||[]).length)+((r.tukarJam||[]).length)+((r.tukarShift||[]).length)):0; timkuMenunggu=n; pasangBadgeTimku(); izinMenunggu=r&&r.atasan?((r.izin||[]).length):0; pasangBadgeIzin(); }catch(e){} }
   var timkuMenunggu=0;
   function pasangBadgeTimku(){ var b=main.querySelector('[data-tab="timku"]'); if(!b) return; var c=b.querySelector('.count'); if(!c){ c=document.createElement('span'); c.className='count'; b.appendChild(c); } c.textContent=timkuMenunggu?String(timkuMenunggu):''; }
   setInterval(function(){ if(!document.hidden && typeof inbox!=='undefined' && document.getElementById('inboxCount')) refreshInbox(); },60000);

@@ -929,6 +929,13 @@ const dkPratinjau=(d)=>panggil('dkPratinjau', d||{});
 const dkSimpan=(d)=>panggil('dkSimpan', d||{});
 const dkDaftar=(bulan)=>panggil('dkDaftar', { bulan });
 const dkBatalUpload=(batch)=>panggil('dkBatalUpload', { batch });
+const tukarSaya=()=>panggil('tukarSaya', {});
+const tsRekan=(tanggal,tanggal2)=>panggil('tsRekan', { tanggal, tanggal2:tanggal2||'' });
+const tjAjukan=(d)=>panggil('tjAjukan', d||{});
+const tsAjukan=(d)=>panggil('tsAjukan', d||{});
+const tsJawab=(id,terima)=>panggil('tsJawab', { id, terima:!!terima });
+const tukarBatal=(jenis,id)=>panggil('tukarBatal', { jenis, id });
+const tukarHRD=()=>panggil('tukarHRD', {});
 const payrollAturanAmbil=()=>panggil('payrollAturanAmbil', {});
 const simpanPayrollAturan=(d)=>panggil('simpanPayrollAturan', d||{});
 const gajiKaryawanDaftar=()=>panggil('gajiKaryawanDaftar', {});
@@ -1378,7 +1385,7 @@ async function listMyLembur(){
   if(!auth.currentUser) return [];
   try{
     const snap=await milikSaya('lembur', 30); const arr=[];
-    snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, tanggal:x.tanggal||'', jamKeluarAktual:x.jamKeluarAktual||'', jamSelesaiJadwal:x.jamSelesaiJadwal||'', durasiLemburMenit:x.durasiLemburMenit||0, status:x.status||'pending', catatan:x.catatan||'', alasan:x.alasan||'', rencanaMulai:x.rencanaMulai||'', rencanaSelesai:x.rencanaSelesai||'', pengajuan:x.pengajuan===true }); });
+    snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, tanggal:x.tanggal||'', jamKeluarAktual:x.jamKeluarAktual||'', jamSelesaiJadwal:x.jamSelesaiJadwal||'', durasiLemburMenit:x.durasiLemburMenit||0, tabung:x.tabung===true, status:x.status||'pending', catatan:x.catatan||'', alasan:x.alasan||'', rencanaMulai:x.rencanaMulai||'', rencanaSelesai:x.rencanaSelesai||'', pengajuan:x.pengajuan===true }); });
     return arr;
   }catch(e){ return []; }
 }
@@ -1403,7 +1410,7 @@ async function listLemburHRD(opts){
     for(const d of snap.docs){
       const x=d.data(); let nama='';
       try{ const kw=await getDoc(doc(db,'karyawan',x.karyawanUid)); if(kw.exists()) nama=kw.data().namaLengkap||''; }catch(e){}
-      arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', namaKaryawan:nama, tanggal:x.tanggal||'', jamKeluarAktual:x.jamKeluarAktual||'', jamSelesaiJadwal:x.jamSelesaiJadwal||'', durasiLemburMenit:x.durasiLemburMenit||0, status:x.status||'pending', validatedByHRD:x.validatedByHRD===true, diputuskanOleh:x.diputuskanOlehNama?(x.diputuskanOlehNama+' ('+(x.diputuskanOlehPeran||'Atasan')+')'):'' });
+      arr.push({ id:d.id, karyawanUid:x.karyawanUid||'', namaKaryawan:nama, tanggal:x.tanggal||'', jamKeluarAktual:x.jamKeluarAktual||'', jamSelesaiJadwal:x.jamSelesaiJadwal||'', tabung:x.tabung===true, durasiLemburMenit:x.durasiLemburMenit||0, status:x.status||'pending', validatedByHRD:x.validatedByHRD===true, diputuskanOleh:x.diputuskanOlehNama?(x.diputuskanOlehNama+' ('+(x.diputuskanOlehPeran||'Atasan')+')'):'' });
     }
     if(perStatus) return { items:arr, hasMore: mulaiKe+20<semuaDok.length, cursor: mulaiKe+20<semuaDok.length ? mulaiKe+20 : null };
     const lastDoc = snap.docs.length ? snap.docs[snap.docs.length-1] : null;
@@ -1502,7 +1509,7 @@ async function generatePayrollDraft(periode, onProgress){
     let lemburMenit=0;
     try{
       const lSnap=await getDocs(query(collection(db,'lembur'), where('karyawanUid','==',uid), where('status','==','approved'), where('tanggal','>=',fromStr), where('tanggal','<=',toStr)));
-      lSnap.forEach(function(ld){ lemburMenit += (ld.data().durasiLemburMenit||0); });
+      lSnap.forEach(function(ld){ if(!ld.data().tabung) lemburMenit += (ld.data().durasiLemburMenit||0); });
     }catch(e){}
     const lemburNominal=Math.round((lemburMenit/60)*(cfg.lemburRatePerJam||0));
 
@@ -1595,7 +1602,7 @@ async function listMyPayslips(){
 Object.assign(window.OmaOpa, {
   registerKaryawan, loginKaryawan, loginHRDGate, createKaryawanAccountByHRD, importKaryawanBatch, getHrisSyncStatus, getKaryawanProfile, listKaryawan, approveKaryawan, rejectKaryawan, updateKaryawanProfile, deleteKaryawan, haversineMeters,
   daftarCekWajahAbsen, putuskanCekWajahAbsen,
-  getKaryawanHRProfile, getKaryawanHRById, suratSimpan, suratUbah, suratBerkas, suratMonitoring, suratAturan, suratImpor, psAjukan, psSaya, psBatal, psBerkas, psHrdDaftar, psHrdUbah, psHitung, aspKirim, aspSaya, aspHrdDaftar, aspHrdUbah, dkPratinjau, dkSimpan, dkDaftar, dkBatalUpload, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, jadwalSemuaHRD, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, ubahPeran, hapusPeran, riwayatPeran, pulihkanPeran, kirimPengingatDataDiri, slipKaryawan, muatTampilan, simpanTampilan, retensiAmbil, simpanRetensi, retensiJalankan, dataRingkasan, dataWajah, dataAbsen, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, ajukanLembur, hapusJadwalWeb, pengumumanTim, kirimPengumumanTim, hapusPengumumanTim, performaTim, pengecualianDaftar, pengecualianSimpan, pengecualianBatal, saranSP, abaikanSaranSP, aturanDisiplin, simpanAturanDisiplin, gradingSemua, trenKehadiran, aturanGradingAmbil, simpanAturanGrading, aturanCuti, cekCuti, simpanAturanCuti, payrollAturanAmbil, simpanPayrollAturan, gajiKaryawanDaftar, simpanGajiKaryawan, imporPayrollSheet, hitungPayroll, payrollDaftar, payrollRekap, imporSalarySummary, izinAturan, simpanAturanIzin, batalkanPengajuan, jatahCutiHRD, simpanPenyesuaianCuti, cekDataCuti, tandaiCekCuti, paPratinjau, paSimpan, paDaftar, paRiwayat, paSaya, paHapus, karirPratinjauPsikotes, karirSimpanPsikotes, karirPratinjauTraining, karirSimpanTraining, karirDaftar, karirDetail, karirUbah, karirSaya, karirPratinjauIdp, karirSimpanIdp, cekIzin, ajukanIzin, izinSaya, batalkanIzin, izinHRD, validasiIzinHRD, putuskanIzinHRD, izinTim, putuskanIzinBanyak, pantauDenyut, payrollInputSimpan, simpanGrading, nilaiGrading, hapusNilaiGrading, jadwalTim, simpanJadwalTim, isiDataDiriDariSheet, hapusAkunKaryawan, dataDiriKurang, muatAturanDataDiri, dataDiriWajib, simpanAturanDataDiri, getRadiusBawaan, saveRadiusBawaan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
+  getKaryawanHRProfile, getKaryawanHRById, suratSimpan, suratUbah, suratBerkas, suratMonitoring, suratAturan, suratImpor, psAjukan, psSaya, psBatal, psBerkas, psHrdDaftar, psHrdUbah, psHitung, aspKirim, aspSaya, aspHrdDaftar, aspHrdUbah, dkPratinjau, dkSimpan, dkDaftar, dkBatalUpload, tukarSaya, tsRekan, tjAjukan, tsAjukan, tsJawab, tukarBatal, tukarHRD, countAttendanceToday, computeOrgLabel, fetchAllPages, listKontrakExpiringSoon, listKontrakPerluTindakan, getManajerEmailForDivisi, deleteKaryawanPermanen, getKaryawanDihapus, listAbsensiHari, jadwalSemuaHRD, listMyAbsensi, listMyJadwalRange, addCatatanKaryawan, removeCatatanKaryawan, getJadwalSumber, saveJadwalSumber, getJadwalSyncStatus, absenBebasLokasi, gantiPasswordSaya, buatAkunKaryawan, aturAkunKaryawan, daftarWajah, statusWajahSaya, absenWajah, daftarWajahHRD, putuskanWajah, hapusWajah, statusWajahSemua, listKaryawanHRSemua, peranSaya, daftarPeranAkses, simpanPeranAkses, ubahPeran, hapusPeran, riwayatPeran, pulihkanPeran, kirimPengingatDataDiri, slipKaryawan, muatTampilan, simpanTampilan, retensiAmbil, simpanRetensi, retensiJalankan, dataRingkasan, dataWajah, dataAbsen, aturPeran, uploadBuktiCuti, hapusAbsensi, hapusData, pantauHRD, fotoLampiran, pisahkanAkunGM, gabungKaryawan, ajukanLembur, hapusJadwalWeb, pengumumanTim, kirimPengumumanTim, hapusPengumumanTim, performaTim, pengecualianDaftar, pengecualianSimpan, pengecualianBatal, saranSP, abaikanSaranSP, aturanDisiplin, simpanAturanDisiplin, gradingSemua, trenKehadiran, aturanGradingAmbil, simpanAturanGrading, aturanCuti, cekCuti, simpanAturanCuti, payrollAturanAmbil, simpanPayrollAturan, gajiKaryawanDaftar, simpanGajiKaryawan, imporPayrollSheet, hitungPayroll, payrollDaftar, payrollRekap, imporSalarySummary, izinAturan, simpanAturanIzin, batalkanPengajuan, jatahCutiHRD, simpanPenyesuaianCuti, cekDataCuti, tandaiCekCuti, paPratinjau, paSimpan, paDaftar, paRiwayat, paSaya, paHapus, karirPratinjauPsikotes, karirSimpanPsikotes, karirPratinjauTraining, karirSimpanTraining, karirDaftar, karirDetail, karirUbah, karirSaya, karirPratinjauIdp, karirSimpanIdp, cekIzin, ajukanIzin, izinSaya, batalkanIzin, izinHRD, validasiIzinHRD, putuskanIzinHRD, izinTim, putuskanIzinBanyak, pantauDenyut, payrollInputSimpan, simpanGrading, nilaiGrading, hapusNilaiGrading, jadwalTim, simpanJadwalTim, isiDataDiriDariSheet, hapusAkunKaryawan, dataDiriKurang, muatAturanDataDiri, dataDiriWajib, simpanAturanDataDiri, getRadiusBawaan, saveRadiusBawaan, aturAktifKaryawan, chatAmbil, chatKirim, chatEdit, chatHapus, timSaya, putuskanTim, aturCakupan, hitungMenungguHRD,
   listKaryawanHR, updateKaryawanHR, countKaryawanByDivisi, getOrgStructure, saveOrgStructure,
   listGrade, saveGradeList, listJabatan, saveJabatanList, updateKaryawanOwnProfile,
   listJenisCuti, saveJenisCutiList, submitCuti, listMyCuti, listCutiHRD, listCutiToApprove, validateCutiHRD,
