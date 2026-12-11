@@ -1445,10 +1445,11 @@ const kataNama = (x) => String(x || '').toLowerCase().replace(/[^a-z ]/g, ' ').s
 function jarak(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } } return d[b.length]; }
 function skorKata(t, ka) { let m = 0; for (const w of ka) { let v = 0;
-  if (w === t) v = 1; else if (Math.min(w.length, t.length) >= 4 && (w.startsWith(t) || t.startsWith(w))) v = 0.9; else { const j = jarak(w, t); if ((j === 1 && t.length >= 5) || (j === 2 && t.length >= 8)) v = 0.8; }
+  if (w === t) v = 1; else if (Math.min(w.length, t.length) >= 4 && (w.startsWith(t) || t.startsWith(w))) v = 0.9; else { const j = jarak(w, t); if ((j === 1 && t.length >= 4) || (j === 2 && t.length >= 8)) v = 0.8; }
   if (v > m) m = v; } return m; }
 function skorNama(nama, akunNama) { const k = kataNama(nama), ka = kataNama(akunNama); if (!k.length || !ka.length) return 0;
-  const s = k.map((t) => skorKata(t, ka)); if (s[0] < 0.8 && k.length > 1 && s.filter((x) => x >= 0.8).length < 2) return 0; // kata pertama harus mirip, kecuali ≥2 kata lain cocok
+  if (skorKata(k[0], [ka[0]]) < 0.8) return 0; // nama depan harus sama/mirip dengan nama depan akun ("Rosa Amelia Putri" ≠ "Amalia Putri Fiarni")
+  const s = k.map((t) => skorKata(t, ka)); if (k.length > 1 && s.filter((x) => x >= 0.8).length < 2) return 0; // minimal 2 kata cocok
   return s.reduce((a, b) => a + b, 0) / k.length; }
 function cariMirip(nama, akun) { const sk = akun.map((a) => ({ a, s: skorNama(nama, a.nama) })).filter((x) => x.s >= 0.6).sort((x, y) => y.s - x.s);
   if (!sk.length) return null; if (sk.length > 1 && sk[0].s - sk[1].s < 0.2) return { ragu: sk.slice(0, 3).map((x) => x.a) }; return { a: sk[0].a, s: sk[0].s }; }
@@ -1459,11 +1460,12 @@ function cocokkanNamaPA(rows, akun) {
     if (c.length !== 1) { const k2 = namaKunci(String(r.nama).split(/\s+/).slice(0, 2).join(' ')); cara = 'mirip';
       c = k2.length >= 6 ? akun.filter((a) => { const ka = namaKunci(a.nama); return ka.startsWith(k2) || (k.length >= 6 && ka.startsWith(k)) || (ka.length >= 6 && k.startsWith(ka)); }) : [];
       if (c.length > 1 && r.outlet) { const o = c.filter((a) => namaKunci(a.outlet) === namaKunci(r.outlet)); if (o.length === 1) c = o; } }
+    if (c.length > 1 && cara === 'persis') { const o = c.filter((a) => r.outlet && namaKunci(a.outlet) === namaKunci(r.outlet)); if (o.length === 1) c = o; else r.saran = c.length + ' akun aktif bernama sama (' + c.map((a) => a.outlet || a.divisi || '-').join(' / ') + ') — pilih manual, mungkin akun dobel'; }
     if (c.length === 1) { r.uid = c[0].uid; r.namaWeb = c[0].nama; r.cocok = cara; } else { r.uid = ''; r.cocok = ''; r.kandidat = c.slice(0, 4).map((a) => a.uid); } });
 }
 // tahap 2: nama agak mirip (salah ketik, ejaan beda, nama dipotong) di akun aktif; sisanya diberi saran dari SEMUA akun (termasuk nonaktif)
 function cocokkanMiripPA(rows, akun, semua) {
-  rows.filter((r) => !r.uid).forEach((r) => { const m = cariMirip(r.nama, akun);
+  rows.filter((r) => !r.uid && !r.saran).forEach((r) => { const m = cariMirip(r.nama, akun);
     if (m && m.a) { r.uid = m.a.uid; r.namaWeb = m.a.nama; r.cocok = 'mirip'; return; }
     if (m && m.ragu) { r.saran = 'Beberapa nama mirip: ' + m.ragu.map((a) => a.nama).join(', '); return; }
     const n = semua ? cariMirip(r.nama, semua.filter((a) => !a.aktif)) : null;
