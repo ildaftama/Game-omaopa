@@ -856,7 +856,7 @@ window.ForecastDashboard=(()=>{
   function weekdayBias(date){
    const wd=new Date(date+'T12:00:00Z').getUTCDay(),end=lastActual&&date>lastActual?planner.shift(lastActual,1):date;let A=0,F=0,n=0,over=0;
    for(let k=1;k<=84;k++){const d=planner.shift(end,-k);if(new Date(d+'T12:00:00Z').getUTCDay()!==wd)continue;const a=pureVal.get(d),f=frozenAt(d).pure;if(a==null||f==null||!(a>0))continue;A+=a;F+=f;n++;if(f>a)over++;}
-   return n?{wd,n,over,biasPct:(F/A-1)*100,calibPct:(calib(date)-1)*100}:null;
+   return n?{wd,n,over,biasPct:(F/A-1)*100,calibPct:(calibUsed(date)-1)*100,calibRawPct:(calib(date)-1)*100}:null;
   }
   return {weekdayBias,rows,rowsGross,rowsRaw,netRatio,ym,ymNext,today:t,lastActual,hasHistory:totalSeries.length>=14,hasPlan:rows.some(r=>r.plan!=null),pesananUpliftPct,yoyGrowth:pureEngine.yoyGrowth,trendNow,trendDriver,trendContext};
  }

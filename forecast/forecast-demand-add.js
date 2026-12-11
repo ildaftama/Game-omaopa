@@ -18,7 +18,7 @@ window.ForecastDemandAdd=(()=>{
  // bagian tambahan yang diperkirakan terjual (uji mundur, lost dianggap 30% lebih kecil supaya tidak optimis)
  const CONV={0:.45,1:.45,3:.45,7:.75,8:.75,10:.75,11:.75};
  const REF={0:56000,1:56000,3:18800,7:33000,8:34000,10:19000,11:18000};
- const FROM='2026-12-13',WMAX=.10,LOOK=14,MIN_N=7;
+ const FROM='2026-12-12',WMAX=.10,LOOK=14,MIN_N=7;
  const sh=(d,k)=>new Date(Date.parse(d+'T00:00:00Z')+k*864e5).toISOString().slice(0,10);
  let cache=null;
  function forDate(date){
