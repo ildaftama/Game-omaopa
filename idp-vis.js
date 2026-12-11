@@ -24,7 +24,7 @@
     + '.iv-seg i{height:8px;border-radius:2px;background:var(--line)}'
     + '.iv-seg.ok i.on{background:var(--ok)}.iv-seg.mid i.on{background:var(--accent)}.iv-seg.warn i.on{background:var(--warn)}'
     + '.iv-m em{font-style:normal;font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-    + '.iv-disc{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end;height:220px;padding-top:6px;border-bottom:1px solid var(--line)}'
+    + '.iv-disc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end;height:220px;padding-top:6px;border-bottom:1px solid var(--line)}'
     + '.iv-disc div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px}'
     + '.iv-disc i{display:block;width:38px;border-radius:5px 5px 0 0;background:var(--accent);opacity:.32}'
     + '.iv-disc .dom i{opacity:1}'
@@ -113,7 +113,7 @@
     var disc=bD.filter(function(b){ return /^[DISC]\s*[-–]/.test(b[0]); }), iSk=kol(tD,/skor/i);
     var kartuD='';
     if(disc.length){ var vals=disc.map(function(b){ return angka(b[iSk>=0?iSk:1])||0; }), mx=Math.max.apply(null,vals.concat([10]));
-      kartuD='<div class="iv-card"><h5>DISC <small>gaya perilaku</small></h5><div class="iv-disc">'+disc.map(function(b,i){ var L=b[0].charAt(0), nm=(b[0].split(/[-–]/)[1]||'').replace(/\(.*$/,'').trim();
+      kartuD='<div class="iv-card"><h5>DISC <small>gaya perilaku</small></h5><div class="iv-disc">'+disc.map(function(b,i){ var L=b[0].charAt(0), en=(b[0].split(/[-–]/)[1]||'').replace(/\(.*$/,'').trim(), id=(b[0].match(/\(([^/)]+)/)||[])[1], nm=(id||en).trim();
         return '<div class="'+(L===dHuruf?'dom':'')+'" title="'+esc(b[0]+': '+vals[i])+'"><b>'+vals[i]+'</b><i style="height:'+Math.max(4,Math.round(vals[i]/mx*150))+'px"></i><span>'+esc(L)+'<br>'+esc(nm)+'</span></div>'; }).join('')+'</div><div class="iv-disc-k">Batang tegas = profil dominan.</div></div>'; }
     var sub=bI.filter(function(b){ return /^[A-Z]{2}$/.test(b[0]); }), iIq=kol(tI,/skor|iq/i), iNm=kol(tI,/subtes/i);
     var kartuI='';
