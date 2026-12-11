@@ -232,6 +232,12 @@ window.ForecastStock=(()=>{
  // Owner 2026-11-30: pengirim harus benar-benar kelebihan -- tiap kue yang dikirim peluang lakunya di pengirim
  // paling tinggi 30%, jadi outlet pengirim tidak dipaksa saat ia sendiri masih bisa menjualnya.
  const DONOR_MAX_SELL=.3;
+ // Owner 2026-12-11 (kasus 9 Des: UNNES & UNDIP sama-sama habis, Unimus masih punya Malmil, tidak ada saran):
+ // batas 30% di atas menahan transfer ke outlet yang SUDAH/HAMPIR habis padahal di sana kue jauh lebih cepat laku.
+ // Untuk penerima seperti itu (terutama Center), pengirim boleh melepas kue yang peluang lakunya di pengirim s.d. 65%,
+ // asal tiap kue tambahan peluang lakunya di penerima minimal 30 poin lebih tinggi. Untung bersih & peluang untung
+ // tetap wajib lolos seperti biasa.
+ const DONOR_MAX_SELL_RUSH=.65,RUSH_EDGE=.3;
  const tfMemo=new WeakMap(),tfMemoFull=new WeakMap();
  // Owner 2026-12-01: rekomendasi transfer lengkap baru muncul mulai 13.00 (data pagi masih sering berubah).
  // Sebelum itu hanya transfer DARURAT: penerima sudah benar-benar habis dan masih ada pembeli yang tidak kebagian.
@@ -267,7 +273,8 @@ window.ForecastStock=(()=>{
        // (margin penerima + biaya waste) x tambahan laku di penerima - (margin pengirim + biaya waste) x penjualan
        // pengirim yang hilang. Biaya waste = harga pabrik->outlet x porsi sisa yang biasanya dibuang.
        const m=cf.unitMargin(lab,to),md=cf.unitMargin(lab,from);if(!(m>0))continue;const po=cf.priceOf?.(lab,from)?.outlet||0,wr=wasteRate(FAM[lab]),wc=po*wr;let bestV=0,bestQ=0,bs=null,bl=null,prevL=0;
-       for(let n=1;n<=Math.min(avail,40);n++){const sv=sold(rv,arr,n),lv=lose(gv,n);let sl=0;for(let s=0;s<TF_N;s++)sl+=lv[s];sl/=TF_N;if(sl-prevL>DONOR_MAX_SELL)break;prevL=sl;let v=0;for(let s=0;s<TF_N;s++)v+=(m+wc)*sv[s]-(md+wc)*lv[s];v/=TF_N;if(v>bestV+1e-6){bestV=v;bestQ=n;bs=sv;bl=lv;}else if(n-bestQ>=3)break;}
+       const rush=rv.x.st==='habis'||rv.x.st==='kurang'||(a.centers||[]).includes(to);let prevG=0;
+       for(let n=1;n<=Math.min(avail,40);n++){const sv=sold(rv,arr,n),lv=lose(gv,n);let sl=0,sg=0;for(let s=0;s<TF_N;s++){sl+=lv[s];sg+=sv[s];}sl/=TF_N;sg/=TF_N;const dl=sl-prevL,dg=sg-prevG;if(dl>DONOR_MAX_SELL&&!(rush&&dl<=DONOR_MAX_SELL_RUSH&&dg-dl>=RUSH_EDGE))break;prevL=sl;prevG=sg;let v=0;for(let s=0;s<TF_N;s++)v+=(m+wc)*sv[s]-(md+wc)*lv[s];v/=TF_N;if(v>bestV+1e-6){bestV=v;bestQ=n;bs=sv;bl=lv;}else if(n-bestQ>=3)break;}
        if(bestQ<1)continue;
        const gain=bs.reduce((x,y)=>x+y,0)/TF_N,loss=bl.reduce((x,y)=>x+y,0)/TF_N,end=cf.priceOf?.(lab,to)?.end||cf.plainOf(lab,to);
        items.push({lab,qty:bestQ,recv:rv.x,give:gv.x,val:bestV,gain,loss,pLaku:gain/bestQ,left:bestQ-loss,pSisa:(bestQ-loss)/bestQ,wastePcs:(bestQ-loss)*wr,wasteRp:(bestQ-loss)*wc,lostRp:gain*end,lostProfit:gain*m,wr});ev+=bestV;for(let s=0;s<TF_N;s++)prof[s]+=(m+wc)*bs[s]-(md+wc)*bl[s];}
@@ -319,7 +326,7 @@ window.ForecastStock=(()=>{
   const gRow=(g,cs)=>`<tr><td>${outletTag(g.id,cs)}</td><td>${kchip(g.lab)}</td><td>${g.x.st==='habis'?`sudah habis${g.x.at?` ${hm(g.x.at)}`:''}`:g.x.at?`habis ±${hm(g.x.at)}`:'stok tipis'}</td><td><b>±${nf(g.need)} pcs</b></td></tr>`;
   const gGroups=areaGroups([...gaps].sort((a,b)=>b.need-a.need),g=>g.id);
   const gapList=gaps.length?`<section class="tx-sec"><div class="tx-head"><h3>Kurang, tapi tidak ada pengirim</h3><span>${nf(gaps.length)} outlet-produk · ±${nf(gPcs)} pcs</span></div><p class="tx-sub">Tidak ada outlet satu area yang kelebihannya cukup, atau transfernya tidak menutup ongkir. Klik area untuk rincian.</p>${gGroups.map((g,i)=>areaBlock(g,-1,`${nf(new Set(g.items.map(x=>x.id)).size)} outlet · ±${nf(g.items.reduce((s,x)=>s+x.need,0))} pcs`,`<table class="ap-table">${gHead}<tbody>${g.items.map(x=>gRow(x,g.centers)).join('')}</tbody></table>`)).join('')}</section>`:'';
-  const how=`<details class="tx-how"><summary>Cara menghitung</summary><p>Transfer hanya antar-outlet satu area (Center area itu ikut menjadi pengirim); Stand Alone tidak diikutkan. Pengirim harus benar-benar kelebihan: tiap kue yang dikirim peluang lakunya di pengirim paling tinggi 30%. Untung = margin outlet per produk (Daftar harga & HPP: harga jual polos − harga dari pabrik) × (peluang laku di penerima − peluang laku di pengirim) + waste yang terhindar − ongkir kurir area (bawaan Rp10 rb s.d. 4 km + Rp2.500/km). Disarankan bila untung bersih &gt; 0 dan peluang untung ≥ 70%. Lost sales memakai harga jual; lost profit = lost × margin outlet. Jarak dari koordinat outlet (×1,35), 25 km/jam + 15 menit persiapan. Transfer yang sudah <b>dicatat di web</b> langsung mengubah stok, jadi saran ikut berubah. Angka-angka diatur di Pengaturan › Operasional.</p></details>`;
+  const how=`<details class="tx-how"><summary>Cara menghitung</summary><p>Transfer hanya antar-outlet satu area (Center area itu ikut menjadi pengirim); Stand Alone tidak diikutkan. Pengirim harus benar-benar kelebihan: tiap kue yang dikirim peluang lakunya di pengirim paling tinggi 30%. Pengecualian: kalau penerima sudah habis/kurang atau penerima adalah Center, batasnya naik sampai 65% asal di penerima kue itu jauh lebih cepat laku (minimal 30 poin lebih tinggi). Center boleh saling mengirim, dan anggota area boleh mengirim ke Center. Untung = margin outlet per produk (Daftar harga & HPP: harga jual polos − harga dari pabrik) × (peluang laku di penerima − peluang laku di pengirim) + waste yang terhindar − ongkir kurir area (bawaan Rp10 rb s.d. 4 km + Rp2.500/km). Disarankan bila untung bersih &gt; 0 dan peluang untung ≥ 70%. Lost sales memakai harga jual; lost profit = lost × margin outlet. Jarak dari koordinat outlet (×1,35), 25 km/jam + 15 menit persiapan. Transfer yang sudah <b>dicatat di web</b> langsung mengubah stok, jadi saran ikut berubah. Angka-angka diatur di Pengaturan › Operasional.</p></details>`;
   return earlyNote+kpis+list+gapList+how;
  }
  // ---------- Tampilan ----------
