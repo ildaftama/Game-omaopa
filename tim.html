@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=78"></script>
+<script type="module" src="core-hrd.js?v=79"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-versi.js?v=2" defer></script>
@@ -1741,7 +1741,13 @@
     var list=await cutiList(), yr=String(new Date().getFullYear()); if(!document.getElementById('cuList')) return;
     var days=0, by={approved:[],pending:[],ditolak:[]};
     list.forEach(function(c){ if(c.status==='approved' && String(c.tanggalMulai).slice(0,4)===yr) days+=hariAntara(c.tanggalMulai,c.tanggalSelesai); (by[c.status]=by[c.status]||[]).push(c); });
-    document.getElementById('cK').innerHTML=kpi('Cuti tahun ini',days,'hari disetujui','info')+kpi('Menunggu',by.pending.length,'pengajuan',by.pending.length?'warn':'');
+    document.getElementById('cK').innerHTML=kpi('Sisa cuti tahunan','–','memuat…')+kpi('Cuti tahun ini',days,'hari disetujui','info')+kpi('Menunggu',by.pending.length,'pengajuan',by.pending.length?'warn':'');
+    // feedback HRD 11 Des: jatah cuti tahunan (prorata / penuh) + sisa saldo
+    O.aturanCuti().then(function(r){ var k=r&&r.kuota, el=document.getElementById('cK'); if(!el || !el.firstChild) return;
+      var v, n, t=''; if(!k){ el.firstChild.outerHTML=kpi('Sisa cuti tahunan','-','tidak ada kuota tahunan'); return; }
+      if(k.belumBerhak){ v='0'; n='belum berhak'+(k.berhakMulai?' · mulai '+fmtTgl(k.berhakMulai):''); }
+      else { v=k.sisa+'<small style="font-size:.5em;font-weight:600;color:var(--muted)"> / '+k.total+' hari</small>'; n=(k.prorata?'prorata '+k.bulanProrata+' bln · ':'jatah penuh · ')+'terpakai '+k.terpakai+(k.menunggu?' · menunggu '+k.menunggu:''); t=k.sisa?'ok':'warn'; }
+      el.firstChild.outerHTML=kpi('Sisa cuti tahunan '+k.tahun, v, n, t); }).catch(function(){});
     function rows(l){ return l.map(function(c){ return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(c.jenisCuti||'Cuti')+' '+(STATUS_PILL[c.status]||'')+'</div><div class="sub">'+fmtRange(c.tanggalMulai,c.tanggalSelesai)+' · '+hariAntara(c.tanggalMulai,c.tanggalSelesai)+' hari</div>'+(c.alasan?'<div class="sub">'+esc(c.alasan)+'</div>':'')+(c.catatanHRD?'<div class="sub">Catatan: '+esc(c.catatanHRD)+'</div>':'')+'</div></div>'; }).join(''); }
     var lab={pending:['Menunggu keputusan','warn'],approved:['Disetujui','ok'],ditolak:['Ditolak','bad']};
     // status per pengajuan: diajukan → keputusan atasan → validasi HRD
@@ -1780,7 +1786,7 @@
       var c=[]; c.push(j.maks?('Maks. '+j.maks+' '+j.satuan+(j.per==='tahun'?' per tahun':j.per==='peristiwa'?' per peristiwa':' per pengajuan')):'Tanpa batas hari');
       if(j.minMasaKerjaBulan) c.push('Masa kerja ≥ '+j.minMasaKerjaBulan+' bulan'); if(j.minPengajuanHari) c.push('Ajukan paling lambat H-'+j.minPengajuanHari);
       c.push(j.dibayar?'Upah dibayar':'Tidak dibayar'); if(j.gender) c.push(j.gender==='P'?'Khusus karyawan perempuan':'Khusus karyawan laki-laki');
-      var kuota=(j.per==='tahun'&&KUOTA&&KUOTA.jenis===j.nama)?'<div class="cu-kuota"><b>'+KUOTA.sisa+'</b> dari '+KUOTA.total+' hari tersisa tahun '+esc(KUOTA.tahun)+(KUOTA.terpakai?' · terpakai '+KUOTA.terpakai+' hari':'')+'</div>':'';
+      var kuota=(j.per==='tahun'&&KUOTA&&KUOTA.jenis===j.nama)?'<div class="cu-kuota">'+(KUOTA.belumBerhak?'Belum berhak cuti tahunan'+(KUOTA.berhakMulai?' · mulai '+esc(fmtTgl(KUOTA.berhakMulai)):''):'<b>'+KUOTA.sisa+'</b> dari '+KUOTA.total+' hari tersisa tahun '+esc(KUOTA.tahun)+(KUOTA.prorata?' (prorata '+KUOTA.bulanProrata+' bulan)':'')+(KUOTA.terpakai?' · terpakai '+KUOTA.terpakai+' hari':'')+(KUOTA.menunggu?' · menunggu '+KUOTA.menunggu+' hari':''))+'</div>':'';
       el.innerHTML='<div class="cu-aturan">'+kuota+'<div class="cu-chips">'+c.map(function(t){ return '<span>'+esc(t)+'</span>'; }).join('')+'</div>'+(j.syarat?'<p>'+esc(j.syarat)+'</p>':'')
         +(j.dokumen?'<p class="cu-dok">Wajib dilampirkan: <b>'+esc(j.dokumen)+'</b></p>':'')+(j.dasar?'<small>'+esc(j.dasar)+'</small>':'')+'</div>';
       d.q('#cuDokWajib').innerHTML=j.dokumen?'<span style="color:var(--bad)">* wajib: '+esc(j.dokumen)+'</span>':'(opsional, maks. 3 foto)'; }

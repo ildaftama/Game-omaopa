@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=8">
-<link rel="stylesheet" href="hrd-layout.css?v=62">
+<link rel="stylesheet" href="hrd-layout.css?v=63">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=78"></script>
+<script type="module" src="core-hrd.js?v=79"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-import.js?v=2"></script>
@@ -2102,8 +2102,9 @@
     setTimeout(function(){ var c=countsPrev||{}, perlu=state.izinStatus!=='approved';
       if(perlu && boleh('setujuiCuti')) bannerTindakan(body,[{ n:c.cutiBelumValidasi||0, judul:(c.cutiBelumValidasi||0)+' cuti disetujui atasan, belum divalidasi', ket:'Validasi supaya tercatat untuk absensi dan payroll.', tombol:'Validasi cuti', aksi:function(){ state.izinMode='cuti'; state.izinStatus='approved'; renderHRDApp(); } },
         { n:c.lemburBelumValidasi||0, judul:(c.lemburBelumValidasi||0)+' lembur disetujui atasan, belum divalidasi', ket:'Lembur baru dihitung payroll setelah divalidasi HRD.', tombol:'Validasi lembur', aksi:function(){ state.izinMode='lembur'; state.izinStatus='approved'; renderHRDApp(); } }]); },0);
-    act.innerHTML='<div class="seg" id="izMode"><button data-m="cuti">Cuti</button><button data-m="lembur">Lembur</button></div>';
+    act.innerHTML='<div class="seg" id="izMode"><button data-m="cuti">Cuti</button><button data-m="lembur">Lembur</button><button data-m="jatah">Jatah cuti</button></div>';
     act.querySelectorAll('[data-m]').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-m')===state.izinMode); b.onclick=function(){ state.izinMode=b.getAttribute('data-m'); renderHRDApp(); }; });
+    if(state.izinMode==='jatah') return renderJatahCuti(body);
     body.innerHTML='<div class="card" style="margin-bottom:16px"><div class="filters"><div class="f"><span>Status</span><div class="seg" id="izSt"></div></div>'
       +'<div class="f"><span>Dari tanggal</span><input type="date" id="izF"></div><div class="f"><span>Sampai tanggal</span><input type="date" id="izT"></div></div>'
       +'<div class="alert info" style="display:block">'+(state.izinMode==='cuti'?'Cuti':'Lembur')+' <b>hanya bisa disetujui atau ditolak atasan</b> (SPV, Manajer, GM, atau Captain / Koordinator) lewat omaopa.fun/tim, tab <b>Tim saya</b>. HRD tidak menyetujui, tetapi <b>memvalidasi</b> '+(state.izinMode==='cuti'?'cuti':'lembur')+' yang sudah disetujui supaya tercatat untuk payroll.</div></div>'
@@ -2114,6 +2115,48 @@
     document.getElementById('izF').onchange=function(){ loadIzin(false); };
     document.getElementById('izT').onchange=function(){ loadIzin(false); };
     loadIzin(false);
+  }
+  // ---- Jatah cuti tahunan semua karyawan (feedback HRD 11 Des 2026): prorata / penuh, terpakai, menunggu, sisa
+  var jatahCache={};
+  async function renderJatahCuti(body){
+    var th=state.jatahTahun||String(new Date().getFullYear()), thIni=new Date().getFullYear();
+    body.innerHTML='<div class="kpis" id="jcK">'+kpi({label:'Karyawan',value:'–'})+kpi({label:'Jatah penuh',value:'–'})+kpi({label:'Prorata',value:'–'})+kpi({label:'Belum berhak',value:'–'})+'</div>'
+      +'<div class="card" style="margin-bottom:16px"><div class="filters"><div class="f"><span>Tahun</span><select id="jcTh">'+[thIni-1,thIni,thIni+1].map(function(y){ return '<option'+(String(y)===th?' selected':'')+'>'+y+'</option>'; }).join('')+'</select></div>'
+      +'<div class="f"><span>Status</span><select id="jcSt"><option value="">Semua</option><option value="penuh">Jatah penuh</option><option value="prorata">Prorata</option><option value="belum">Belum berhak</option><option value="habis">Sisa 0</option><option value="tanpa">Tanggal masuk kosong</option></select></div>'
+      +'<div class="f"><span>Divisi</span><select id="jcDiv"><option value="">Semua divisi</option></select></div>'
+      +'<div class="f wide"><span>Cari</span><div class="search">'+ico('search')+'<input id="jcQ" type="search" placeholder="Nama karyawan" autocomplete="off" readonly onfocus="this.readOnly=false"></div></div></div>'
+      +'<div class="alert info" style="display:block">Berhak setelah 12 bulan kerja. Tahun pertama berhak = <b>prorata sisa bulan</b> di tahun itu, tahun berikutnya penuh. Reset tiap 1 Januari, sisa tahun lalu hangus. Hanya hari kerja di jadwal yang memotong saldo.</div></div>'
+      +'<div class="card flush"><div class="list" id="jcList">'+skRows(6)+'</div><div class="card-foot" id="jcFoot" hidden></div></div>';
+    var r=jatahCache[th]; if(!r){ try{ r=await O.jatahCutiHRD(th); jatahCache[th]=r; }catch(e){ var b0=document.getElementById('jcList'); if(b0) b0.innerHTML='<div class="alert bad" style="margin:16px">'+esc(errMsg(e))+'</div>'; return; } }
+    if(!document.getElementById('jcList')) return;
+    var L=r.items||[]; function st(x){ return x.tanpaMasuk?'tanpa':x.belumBerhak?'belum':x.prorata?'prorata':'penuh'; }
+    var n={ penuh:0, prorata:0, belum:0, tanpa:0 }; L.forEach(function(x){ n[st(x)]++; });
+    document.getElementById('jcK').innerHTML=kpi({label:'Karyawan', value:L.length, note:(r.jenis||'Cuti tahunan')+' '+th})+kpi({label:'Jatah penuh', value:n.penuh, note:'12 hari', tone:'ok'})
+      +kpi({label:'Prorata', value:n.prorata, note:'tahun pertama berhak', tone:'info'})+kpi({label:'Belum berhak', value:n.belum, note:n.tanpa?n.tanpa+' tanggal masuk kosong':'masa kerja < 12 bulan', tone:n.tanpa?'warn':''});
+    var dv={}; L.forEach(function(x){ if(x.divisi) dv[x.divisi]=1; }); document.getElementById('jcDiv').innerHTML='<option value="">Semua divisi</option>'+Object.keys(dv).sort().map(function(d){ return '<option>'+esc(d)+'</option>'; }).join('');
+    function pill(x){ return x.tanpaMasuk?'<span class="pill warn">tanggal masuk kosong</span>':x.belumBerhak?'<span class="pill neutral">belum berhak · mulai '+esc(fmtTgl(x.berhakMulai))+'</span>':x.prorata?'<span class="pill info">prorata '+x.bulanProrata+' bln</span>':''; }
+    function gambar(){ var q=(document.getElementById('jcQ').value||'').toLowerCase(), fs=document.getElementById('jcSt').value, fd=document.getElementById('jcDiv').value;
+      var D=L.filter(function(x){ return (!q||x.nama.toLowerCase().indexOf(q)>=0) && (!fd||x.divisi===fd) && (!fs||(fs==='habis'?(!x.belumBerhak&&!x.sisa):st(x)===fs)); });
+      var box=document.getElementById('jcList'), foot=document.getElementById('jcFoot');
+      box.innerHTML=D.length?D.map(function(x){ var pct=x.total?Math.round(100*(x.terpakai+x.menunggu)/x.total):0;
+        return '<div class="hris-row clickable" data-jc="'+esc(x.uid)+'" tabindex="0">'+avatar(x.nama)+'<div class="grow"><div class="nm">'+esc(x.nama)+'</div><div class="sub">'+esc([x.divisi,x.outlet].filter(Boolean).join(' · '))+(x.masuk?' · masuk '+esc(fmtTgl(x.masuk)):'')+'</div></div>'
+          +'<div class="meta">'+pill(x)+'<span class="jc-saldo"><b>'+(x.belumBerhak?'–':x.sisa)+'</b><small>'+(x.belumBerhak?'':'/ '+x.total+' hari')+'</small><i style="--p:'+Math.min(100,pct)+'%"></i></span></div></div>'; }).join('')
+        :empty('leaf','Tidak ada karyawan','Ubah filter atau kata kunci.');
+      foot.hidden=false; foot.innerHTML='<span>'+D.length+' karyawan</span>';
+      box.querySelectorAll('[data-jc]').forEach(function(rw){ function buka(){ var x=L.filter(function(z){ return z.uid===rw.getAttribute('data-jc'); })[0]; if(x) detailJatah(x); } rw.onclick=buka; rw.onkeydown=function(e){ if(e.key==='Enter') buka(); }; }); }
+    function detailJatah(x){
+      var baris=function(l,v){ return '<div class="info-row"><span>'+l+'</span><b>'+v+'</b></div>'; };
+      var d=openDialog({ head:avatar(x.nama,'lg'), title:x.nama, sub:esc([x.divisi,x.outlet].filter(Boolean).join(' · '))+' · '+th, focus:false,
+        body:'<div class="info-list">'+baris('Tanggal masuk', x.masuk?esc(fmtTgl(x.masuk)):'<span class="muted">belum tercatat</span>')+baris('Berhak cuti mulai', x.berhakMulai?esc(fmtTgl(x.berhakMulai)):'-')
+          +baris('Jatah '+th, x.belumBerhak?'0 hari (belum berhak)':x.total+' hari'+(x.prorata?' <span class="pill info">prorata '+x.bulanProrata+'/12 bulan</span>':x.tanpaMasuk?' <span class="pill warn">dianggap penuh</span>':''))
+          +baris('Terpakai (disetujui)', x.terpakai+' hari')+baris('Menunggu keputusan', x.menunggu+' hari')+baris('Sisa', '<span style="font-size:1.15em">'+(x.belumBerhak?0:x.sisa)+' hari</span>')+'</div>'
+          +'<h4 style="margin:16px 0 8px">Cuti tahunan '+th+'</h4>'+((x.daftar||[]).length?'<div class="list">'+x.daftar.map(function(c){ return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(fmtRange(c.tanggalMulai,c.tanggalSelesai))+'</div><div class="sub">'+c.hari+' hari kerja memotong saldo</div></div><div class="meta">'+(IZIN_PILL[c.status]||'')+'</div></div>'; }).join('')+'</div>':'<p class="muted" style="margin:0">Belum ada cuti tahunan di tahun ini.</p>'),
+        foot:'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>' });
+      d.q('[data-cancel]').onclick=d.close; }
+    var tq=null; document.getElementById('jcQ').oninput=function(){ clearTimeout(tq); tq=setTimeout(gambar,160); };
+    document.getElementById('jcSt').onchange=gambar; document.getElementById('jcDiv').onchange=gambar;
+    document.getElementById('jcTh').onchange=function(){ state.jatahTahun=this.value; renderJatahCuti(body); };
+    gambar();
   }
   async function loadIzin(more){
     var box=document.getElementById('izList'), foot=document.getElementById('izFoot'); if(!box) return;

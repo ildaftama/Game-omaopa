@@ -1177,6 +1177,40 @@ async function aturanCutiList() {
 }
 function cariJenisCuti(list, nama) { const n = String(nama || '').trim().toLowerCase(); return list.find((x) => x.nama.toLowerCase() === n) || (/^cuti$/.test(n) ? list.find((x) => x.kategori === 'tahunan') : null) || null; }
 function hariAntara(a, b) { return Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5) + 1; }
+// ---- Jatah cuti tahunan (owner 11 Des 2026, feedback HRD):
+//  - berhak setelah minMasaKerjaBulan (bawaan 12) sejak tanggal masuk; reset tiap 1 Januari; sisa tahun lalu hangus
+//  - tahun pertama berhak: prorata sisa bulan di tahun itu (berhak 1 Mar → 10 bulan → 10 hari); tahun berikutnya penuh
+//  - yang memotong saldo hanya hari kerja di jadwal: hari yang di jadwal libur (bukan karena cuti) tidak dihitung; jadwal belum ada → dihitung
+function tambahBulan(ymd, n) { const [y, m, d] = ymd.split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + n, d)); return t.toISOString().slice(0, 10); }
+function jatahTahunan(j, h, tahun) {
+  const penuh = j.satuan === 'bulan' ? Math.round(j.maks * 30.44) : j.maks, masuk = String((h && (h.tanggalMasuk || h.kontrakMulai)) || '').slice(0, 10);
+  if (!YMD.test(masuk)) return { total: penuh, penuh, prorata: false, berhakMulai: '', tanpaMasuk: true };
+  const berhak = tambahBulan(masuk, j.minMasaKerjaBulan || 0), th = Number(tahun), by = Number(berhak.slice(0, 4));
+  if (by > th) return { total: 0, penuh, prorata: false, berhakMulai: berhak, belumBerhak: true, masuk };
+  if (by < th) return { total: penuh, penuh, prorata: false, berhakMulai: berhak, masuk };
+  const m = Number(berhak.slice(5, 7)) - 1, tgl = Number(berhak.slice(8, 10)), bulan = Math.max(0, 12 - m - (tgl > 1 ? 1 : 0));
+  return { total: Math.round(penuh * bulan / 12), penuh, prorata: true, bulanProrata: bulan, berhakMulai: berhak, masuk };
+}
+// hari yang memotong saldo untuk rentang a..b (sudah dipotong ke satu tahun) — dibaca dari jadwal
+async function hariPotongCuti(uid, a, b) {
+  const tgl = []; for (let t = new Date(a + 'T12:00:00Z'); t <= new Date(b + 'T12:00:00Z') && tgl.length < 400; t.setUTCDate(t.getUTCDate() + 1)) tgl.push(t.toISOString().slice(0, 10));
+  if (!tgl.length) return 0; let n = 0;
+  for (let i = 0; i < tgl.length; i += 300) { const sn = await db.getAll(...tgl.slice(i, i + 300).map((x) => db.doc('jadwal/' + uid + '_' + x)));
+    sn.forEach((x) => { if (!x.exists) { n++; return; } const v = x.data(); if (v.libur !== true || v.cuti) n++; }); }
+  return n;
+}
+// pemakaian cuti tahunan seseorang di satu tahun (approved & pending terpisah)
+async function pakaiCutiTahunan(uid, j, list, tahun, kecualiId, docs) {
+  const th = String(tahun), hasil = { terpakai: 0, menunggu: 0, daftar: [] };
+  const cs = docs || (await db.collection('cuti').where('karyawanUid', '==', uid).get()).docs;
+  for (const x of cs) { const v = x.data(); if (x.id === kecualiId || !['pending', 'approved'].includes(v.status)) continue; const jj = cariJenisCuti(list, v.jenisCuti); if (!jj || jj.id !== j.id) continue;
+    const a = String(v.tanggalMulai || ''), b = String(v.tanggalSelesai || a); if (!YMD.test(a) || (a.slice(0, 4) !== th && b.slice(0, 4) !== th)) continue;
+    const aa = a.slice(0, 4) < th ? th + '-01-01' : a, bb = b.slice(0, 4) > th ? th + '-12-31' : b, n = await hariPotongCuti(uid, aa, bb);
+    if (v.status === 'approved') hasil.terpakai += n; else hasil.menunggu += n;
+    hasil.daftar.push({ id: x.id, tanggalMulai: a, tanggalSelesai: b, hari: n, status: v.status }); }
+  hasil.daftar.sort((p, q) => p.tanggalMulai.localeCompare(q.tanggalMulai));
+  return hasil;
+}
 // Periksa satu pengajuan terhadap aturan jenisnya. kecualiId: pengajuan itu sendiri (saat atasan meninjau).
 async function periksaCuti(uid, jenisNama, mulai, selesai, kecualiId, list) {
   list = list || await aturanCutiList(); const j = cariJenisCuti(list, jenisNama), hasil = { jenis: j, blokir: [], peringatan: [], info: [] };
@@ -1192,14 +1226,13 @@ async function periksaCuti(uid, jenisNama, mulai, selesai, kecualiId, list) {
   const batasHari = j.satuan === 'bulan' ? Math.round(j.maks * 30.44) : j.maks;
   if (j.maks && j.per !== 'tahun' && hari > batasHari) hasil.blokir.push(j.nama + ' maksimal ' + j.maks + ' ' + j.satuan + ' per ' + (j.per === 'peristiwa' ? 'peristiwa' : 'pengajuan') + ' (diajukan ' + hari + ' hari).');
   if (j.maks && j.per === 'tahun') {
-    const th = mulai.slice(0, 4), cs = await db.collection('cuti').where('karyawanUid', '==', uid).get(); let pakai = 0;
-    cs.forEach((x) => { const v = x.data(); if (x.id === kecualiId || !['pending', 'approved'].includes(v.status)) return; const jj = cariJenisCuti(list, v.jenisCuti); if (!jj || jj.id !== j.id) return;
-      const a = String(v.tanggalMulai || ''), b = String(v.tanggalSelesai || a); if (a.slice(0, 4) !== th && b.slice(0, 4) !== th) return;
-      const aa = a.slice(0, 4) < th ? th + '-01-01' : a, bb = b.slice(0, 4) > th ? th + '-12-31' : b; pakai += Math.max(0, hariAntara(aa, bb)); });
-    hasil.kuota = { tahun: th, total: batasHari, terpakai: pakai, sisa: Math.max(0, batasHari - pakai) };
-    // pengajuan yang melewati akhir tahun: hanya hari di tahun mulai yang memotong kuota tahun itu
-    const hariTh = selesai.slice(0, 4) > th ? hariAntara(mulai, th + '-12-31') : hari;
-    if (pakai + hariTh > batasHari) hasil.blokir.push('Kuota ' + j.nama + ' ' + th + ' tidak cukup: sisa ' + Math.max(0, batasHari - pakai) + ' hari, diajukan ' + hariTh + ' hari' + (hariTh < hari ? ' di tahun ' + th : '') + '.');
+    const th = mulai.slice(0, 4), jt = jatahTahunan(j, h, th), pk = await pakaiCutiTahunan(uid, j, list, th, kecualiId), pakai = pk.terpakai + pk.menunggu;
+    hasil.kuota = { tahun: th, total: jt.total, penuh: jt.penuh, prorata: jt.prorata, bulanProrata: jt.bulanProrata || 0, berhakMulai: jt.berhakMulai, belumBerhak: !!jt.belumBerhak, tanpaMasuk: !!jt.tanpaMasuk,
+      terpakai: pk.terpakai, menunggu: pk.menunggu, sisa: Math.max(0, jt.total - pakai) };
+    // pengajuan yang melewati akhir tahun: hanya hari di tahun mulai yang memotong kuota tahun itu; hari libur di jadwal tidak memotong
+    const hariTh = await hariPotongCuti(uid, mulai, selesai.slice(0, 4) > th ? th + '-12-31' : selesai); hasil.kuota.diajukan = hariTh;
+    if (hariTh < hari) hasil.info.push('Memotong saldo ' + hariTh + ' hari kerja (' + (hari - hariTh) + ' hari lainnya libur di jadwal' + (selesai.slice(0, 4) > th ? ' atau di tahun berikutnya' : '') + ').');
+    if (!jt.belumBerhak && pakai + hariTh > jt.total) hasil.blokir.push('Saldo ' + j.nama + ' ' + th + ' tidak cukup: sisa ' + Math.max(0, jt.total - pakai) + ' hari, diajukan ' + hariTh + ' hari kerja.');
   }
   if (j.minPengajuanHari && j.kategori !== 'sakit') { const jarak = hariAntara(hariIni, mulai) - 1; if (jarak < j.minPengajuanHari) hasil.peringatan.push('Diajukan ' + (jarak < 0 ? 'sesudah tanggal mulai' : jarak + ' hari sebelumnya') + '; aturan ' + j.nama + ' minimal H-' + j.minPengajuanHari + '.'); }
   if (j.gender) { const jk = h.jenisKelamin || kelaminDariNik(h.noKtp);
@@ -1215,6 +1248,23 @@ exports.aturanCuti = onCall(async (req) => {
   if (th) { const p = await periksaCuti(uid, th.nama, tanggalJkt(new Date()), tanggalJkt(new Date()), '', list); if (p.kuota) kuota = Object.assign({ jenis: th.nama }, p.kuota, { sisa: p.kuota.sisa }); }
   const tersimpan = (req.data && req.data.semua) ? (await db.doc('settings/jenisCutiDetail').get()).exists : undefined;
   return { list: (req.data && req.data.semua) ? list : aktif, kuota, tersimpan, bawaan: (req.data && req.data.semua) ? CUTI_BAWAAN : undefined };
+});
+// HRD: jatah & saldo cuti tahunan semua karyawan aktif
+exports.jatahCutiHRD = onCall({ timeoutSeconds: 120 }, async (req) => {
+  await pastikanIzin(req, 'setujuiCuti'); const d = req.data || {}, tahun = /^\d{4}$/.test(String(d.tahun || '')) ? String(d.tahun) : tanggalJkt(new Date()).slice(0, 4);
+  const list = await aturanCutiList(), j = list.find((x) => x.aktif && x.per === 'tahun' && x.maks);
+  if (!j) return { tahun, items: [], jenis: '' };
+  const [sk, sh, sc] = await Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').get(), db.collection('cuti').where('status', 'in', ['pending', 'approved']).get()]);
+  const hr = {}; sh.forEach((x) => { hr[x.id] = x.data(); });
+  const perUid = {}; sc.docs.forEach((x) => { (perUid[x.get('karyawanUid')] = perUid[x.get('karyawanUid')] || []).push(x); });
+  const items = [];
+  for (const x of sk.docs) { const v = x.data(), h = hr[x.id] || {}; if (v.active === false || v.isDummy) continue;
+    const jt = jatahTahunan(j, h, tahun), pk = await pakaiCutiTahunan(x.id, j, list, tahun, '', perUid[x.id] || []);
+    items.push({ uid: x.id, nama: v.namaLengkap || '', divisi: h.divisi || v.divisi || '', outlet: v.outlet || '', masuk: jt.masuk || '', berhakMulai: jt.berhakMulai || '',
+      total: jt.total, penuh: jt.penuh, prorata: jt.prorata, bulanProrata: jt.bulanProrata || 0, belumBerhak: !!jt.belumBerhak, tanpaMasuk: !!jt.tanpaMasuk,
+      terpakai: pk.terpakai, menunggu: pk.menunggu, sisa: Math.max(0, jt.total - pk.terpakai - pk.menunggu), daftar: pk.daftar }); }
+  items.sort((a, b) => a.nama.localeCompare(b.nama));
+  return { tahun, jenis: j.nama, minMasaKerjaBulan: j.minMasaKerjaBulan, items };
 });
 exports.cekCuti = onCall(async (req) => { const uid = butuhLogin(req), d = req.data || {}; const p = await periksaCuti(uid, d.jenisCuti, d.tanggalMulai, d.tanggalSelesai, ''); delete p.jenis; return p; });
 exports.simpanAturanCuti = onCall(async (req) => {
