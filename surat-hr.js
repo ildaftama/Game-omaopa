@@ -17,7 +17,7 @@
     +'.sh{max-width:780px;margin:24px auto;background:#fff;padding:44px 52px 48px;border-radius:6px;box-shadow:0 2px 14px rgba(20,30,50,.08)}'
     +'.sh-kop{display:flex;align-items:center;gap:16px;padding-bottom:14px;border-bottom:3px double #1f3a5f}'
     +'.sh-kop img{width:58px;height:58px;border-radius:12px}.sh-kop b{display:block;font-size:17px;letter-spacing:.02em;color:#1f3a5f}.sh-kop span{display:block;font-size:13px;color:#4a5568}.sh-kop small{display:block;font-size:12px;color:#718096}'
-    +'.sh-jd{text-align:center;margin:26px 0 4px}.sh-jd h1{margin:0;font-size:17px;letter-spacing:.06em;text-transform:uppercase;text-decoration:underline;text-underline-offset:4px}.sh-jd p{margin:4px 0 0;font-size:13px;color:#4a5568}'
+    +'.sh-jd{text-align:center;margin:26px 0 4px}.sh-jd h1{margin:0;font-size:17px;letter-spacing:.06em;text-transform:uppercase;text-decoration:underline;text-underline-offset:4px}.sh .sh-jd p{margin:4px 0 0;font-size:13px;color:#4a5568;text-align:center}'
     +'.sh p{margin:12px 0;text-align:justify}.sh table.id{margin:8px 0 8px 18px;border-collapse:collapse}.sh table.id td{padding:2px 8px 2px 0;vertical-align:top}.sh table.id td:first-child{width:130px;color:#4a5568}'
     +'.sh .pel{margin:8px 0 8px 18px;padding:10px 14px;border-left:3px solid #c05621;background:#fff8f1;border-radius:0 6px 6px 0}.sh .pel b{display:block}.sh .pel div{white-space:pre-line}'
     +'.sh-ttd{display:flex;justify-content:space-between;gap:30px;margin-top:34px}.sh-ttd div{width:46%}.sh-ttd .ruang{height:72px}.sh-ttd b{display:block;text-decoration:underline;text-underline-offset:3px}.sh-ttd small{color:#4a5568}'
