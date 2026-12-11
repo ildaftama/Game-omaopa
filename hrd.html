@@ -28,10 +28,11 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=84"></script>
+<script type="module" src="core-hrd.js?v=85"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="idp-vis.js?v=7"></script>
 <script src="slip-gaji.js?v=4"></script>
+<script src="surat-hr.js?v=1"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=9"></script>
 <script src="hris-versi.js?v=2" defer></script>
@@ -268,6 +269,7 @@
     {id:'izin', label:'Cuti & Lembur', title:'Cuti & Lembur', desc:'Pengajuan diputuskan atasan masing-masing. HRD memantau dan memvalidasi yang sudah disetujui.'},
     {id:'cekcuti', label:'Cek data cuti', title:'Cek data cuti', desc:'Tab sementara: data cuti yang belum cocok antara web, form pengajuan cuti, dan sheet saldo HRD. Dihapus setelah semuanya beres.'},
     {id:'izinkar', label:'Izin', title:'Izin', desc:'Izin sakit, pulang lebih awal, datang terlambat, darurat, dan lainnya. Diputuskan atasan di /tim; HRD memantau dan memvalidasi.'},
+    {id:'surat', label:'SP & Teguran', title:'SP, Teguran & Perjanjian', desc:'Monitoring surat peringatan, surat teguran, dan surat perjanjian seluruh karyawan. SP & ST dibuat otomatis dan bisa diunduh karyawan.'},
     {id:'payroll', label:'Payroll', title:'Payroll', desc:'Hitung gaji dari kehadiran dan lembur, periksa per karyawan, lalu finalisasi tiap bulan.'},
     {id:'data', label:'Data', title:'Data', desc:'Database verifikasi wajah dan absen untuk dicek ulang, serta lama penyimpanan foto.'},
     {id:'pengaturan', label:'Pengaturan', title:'Pengaturan', desc:'Struktur organisasi, lokasi absen, template, dan alat bantu.'}
@@ -283,6 +285,7 @@
     ['absensi','harian','Absensi · harian'],['absensi','jadwal','Absensi · jadwal seluruh divisi'],['absensi','log','Absensi · log harian'],['absensi','sp','Absensi · saran SP'],
     ['izin','cuti','Cuti & Lembur · cuti'],['izin','lembur','Cuti & Lembur · lembur'],
     ['cekcuti','','Cek data cuti'],
+    ['surat','','SP & Teguran'],
     ['izinkar','validasi','Izin · validasi'],['izinkar','ringkas','Izin · ringkasan per jenis'],
     ['payroll','slip','Payroll · slip gaji'],['payroll','salary','Payroll · pencocokan Salary Summary'],['payroll','sebaran','Payroll · sebaran gaji'],['payroll','gaji','Payroll · data gaji karyawan'],
     ['pengaturan','grade','Pengaturan · grading'],['pengaturan','jc','Pengaturan · jenis cuti'],['pengaturan','izinj','Pengaturan · jenis izin'],['pengaturan','payroll','Pengaturan · payroll'],
@@ -314,7 +317,7 @@
   function renderHRDApp(){
     main.classList.remove('gate-mode'); main.classList.add('hrd-app');
     var TAMPIL=TABS.filter(tabTerlihat), t=TAMPIL.filter(function(x){return x.id===state.tab;})[0]||TAMPIL[0];
-    var TAB_ICO={ ringkasan:'home', karyawan:'users', kelengkapan:'check', grading:'tag', pa:'chart', karir:'leaf', absensi:'clock', izin:'cal', cekcuti:'check', izinkar:'clock', payroll:'wallet', data:'inbox', pengaturan:'gear' };
+    var TAB_ICO={ ringkasan:'home', karyawan:'users', kelengkapan:'check', grading:'tag', pa:'chart', karir:'leaf', surat:'alert', absensi:'clock', izin:'cal', cekcuti:'check', izinkar:'clock', payroll:'wallet', data:'inbox', pengaturan:'gear' };
     main.innerHTML='<div class="page-head"><div><span class="eyebrow">Oma Opa Cakery · HRD</span><h1>'+esc(t.title)+'</h1><p>'+esc(t.desc)+'</p></div><div class="page-actions" id="pageActions"></div></div>'
       +'<nav class="hris-tabs" role="tablist">'+TAMPIL.map(function(x){ return '<button class="hris-tab'+(x.id===t.id?' active':'')+'" role="tab" aria-selected="'+(x.id===t.id)+'" data-tab="'+x.id+'">'+ico(TAB_ICO[x.id]||'file','ico tab-ico')+'<span class="tab-lbl">'+esc(x.label)+'</span><span class="count" id="cnt-'+x.id+'">'+(state.counts[x.id]||'')+'</span></button>'; }).join('')+'</nav>'
       +'<div id="tabBody"></div>';
@@ -326,6 +329,7 @@
     else if(t.id==='kelengkapan') renderKelengkapan(body,act);
     else if(t.id==='grading') renderGrading(body,act);
     else if(t.id==='karir') renderKarir(body,act,true);
+    else if(t.id==='surat') renderSurat(body,act,true);
     else if(t.id==='pa') renderPA(body,act,true);   // selalu ambil terbaru saat tab dibuka
     else if(t.id==='absensi') renderAbsensi(body,act);
     else if(t.id==='izin') renderIzin(body,act);
@@ -981,8 +985,8 @@
         foot:'<button class="btn quiet" data-batal>Batal</button><button class="btn primary" id="tsOk">Terbitkan SP</button>' });
       d.q('[data-batal]').onclick=d.close;
       d.q('#tsOk').onclick=async function(){ var bb=this; bb.disabled=true; bb.textContent='Menyimpan…';
-        try{ await O.addCatatanKaryawan(x.uid,'sp',{ ke:+d.q('#tsKe').value, tanggal:d.q('#tsTgl').value, berlakuSampai:d.q('#tsSampai').value, alasan:d.q('#tsAlasan').value.trim(), dariSaran:true });
-          d.close(); toast('SP '+d.q('#tsKe').value+' untuk '+x.nama+' tersimpan.'); renderSaranSP(body,act); }
+        try{ var ke=+d.q('#tsKe').value, r=await O.suratSimpan({ uid:x.uid, jenis:'sp', ke:ke, tanggal:d.q('#tsTgl').value, berlakuSampai:d.q('#tsSampai').value, alasan:d.q('#tsAlasan').value.trim(), dariSaran:true });
+          d.close(); suratData=null; toast('SP '+ke+' untuk '+x.nama+' terbit ('+r.item.nomor+'). Karyawan'+(r.nAtasan?' & '+r.nAtasan+' atasan':'')+' sudah diberi tahu.'); renderSaranSP(body,act); }
         catch(e){ d.q('#tsErr').textContent=errMsg(e); bb.disabled=false; bb.textContent='Terbitkan SP'; } }; }; });
   }
   async function bukaAturanSP(onDone){
@@ -1663,15 +1667,15 @@
   function periodeLbl(p){ var x=String(p||'').split('-'); return (BULAN[+x[1]-1]||'')+' '+x[0]; }
   function drawCatatanSum(box, k, hr){
     if(!box) return; var t=ymdHari(0), yr=t.slice(0,4);
-    var sp=hr.sp||[], aktif=sp.filter(function(x){ return !x.berlakuSampai||x.berlakuSampai>=t; }).sort(function(a,b){ return (b.ke||0)-(a.ke||0); });
+    var sp=hr.sp||[], berlaku=sp.filter(function(x){ return !x.berlakuSampai||x.berlakuSampai>=t; }), aktif=berlaku.filter(function(x){ return SuratHR.jenis(x)==='sp'; }).sort(function(a,b){ return (b.ke||0)-(a.ke||0); }), stAktif=berlaku.filter(function(x){ return x.jenis==='st'; });
     var dn=(hr.denda||[]).filter(function(x){ return String(x.tanggal).slice(0,4)===yr; }), tot=dn.reduce(function(s,x){ return s+(+x.nominal||0); },0);
     var kp=(hr.kpi||[]).slice().sort(function(a,b){ return String(b.periode).localeCompare(String(a.periode)); })[0];
-    box.innerHTML=sumRow('sp',aktif.length?'SP'+(aktif[0].ke||''):'0','Surat peringatan',aktif.length?'aktif sampai '+fmtTgl(aktif[0].berlakuSampai):(sp.length?sp.length+' SP lama':'belum pernah'),aktif.length?'bad':'')
+    box.innerHTML=sumRow('sp',aktif.length?'SP'+(aktif[0].ke||''):stAktif.length?'ST':'0','SP & teguran',aktif.length?'SP aktif sampai '+fmtTgl(aktif[0].berlakuSampai)+(stAktif.length?' · '+stAktif.length+' ST':''):stAktif.length?'teguran aktif sampai '+fmtTgl(stAktif[0].berlakuSampai):(sp.length?sp.length+' surat lama':'belum pernah'),aktif.length?'bad':stAktif.length?'warn':'')
       +sumRow('denda',dn.length,'Denda tahun ini',dn.length?fmtRp(tot):'tidak ada',dn.length?'warn':'')
       +sumRow('kpi',kp?kp.skor:'–','Skor KPI',kp?'terakhir '+periodeLbl(kp.periode):'belum dinilai',kp?(kp.skor>=85?'ok':kp.skor>=70?'info':'warn'):'')
       +(function(){ var lvl=hr.strukturalLevel||k.strukturalLevel||''; if(lvl==='manajer'||lvl==='gm'||k.peran==='gm') return ''; var g=hr.grading||{};
         return sumRow('grading', g.level?String(g.level):'–', 'Grading'+(g.level?': '+GR_LV[g.level]+(g.status&&g.status!=='normal'?' ('+(GR_STATUS[g.level][g.status]||g.status)+')':''):''), g.level?'sejak '+fmtTgl(g.mulai):'level belum diisi', g.level?'info':'warn'); })();
-    box.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var j=b.getAttribute('data-sum'); if(j==='grading'){ bukaGradingUid(k.id); return; } openCatatan(k, j, hr, function(list){ hr[j]=list; drawCatatanSum(box,k,hr); }); }; });
+    box.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var j=b.getAttribute('data-sum'); if(j==='grading'){ bukaGradingUid(k.id); return; } if(j==='sp'){ bukaSuratKaryawan(k, hr, function(list){ hr.sp=list; drawCatatanSum(box,k,hr); }); return; } openCatatan(k, j, hr, function(list){ hr[j]=list; drawCatatanSum(box,k,hr); }); }; });
   }
   function openCatatan(k, jenis, hr, onChange){
     var c=CATATAN[jenis], list=(hr[jenis]||[]).slice();
@@ -2207,6 +2211,131 @@
         +(pecah?S.map(function(s){ var L=t.sub[s], k=t.nm+'/'+s; return '<details class="grp sub" data-grp="'+esc(k)+'"'+(buka(k)?' open':'')+'><summary><span class="grp-nm">'+esc(s)+'</span>'+ringkas(L)+'</summary><div class="grp-body">'+orang(L)+'</div></details>'; }).join(''):orang(t.items))
         +'</div></details>'; }).join(''); }
   function grupIkat(id, box){ box.querySelectorAll('details.grp').forEach(function(d){ d.addEventListener('toggle', function(){ grpBuka[id+'|'+d.getAttribute('data-grp')]=d.open; }); }); }
+  // ================================================================ SP, Teguran & Perjanjian (feedback HRD #14–18, 11 Des 2026)
+  var suratData=null;
+  function orangSurat(x){ return { nama:x.nama||x.namaLengkap||'', nip:x.nip||x.nomorPegawai||'', jabatan:x.posisi||x.subDivisi||'', divisi:x.divisi||'', lokasi:x.outlet||'' }; }
+  function toneSurat(x){ return !x.aktif?'neutral':x.jenis==='sp'?'bad':x.jenis==='st'?'warn':'info'; }
+  function pillSurat(x){ return '<span class="pill '+toneSurat(x)+'">'+esc(SuratHR.label(x))+'</span>'; }
+  function statusSurat(x){ return x.jenis==='perjanjian'&&!x.berlakuSampai?'Tercatat':!x.aktif?'Sudah berakhir':x.sisaHari!=null&&x.sisaHari<=30?'Berakhir '+(x.sisaHari<=0?'hari ini':'dalam '+x.sisaHari+' hari'):'Aktif s.d. '+fmtTgl(x.berlakuSampai); }
+  async function renderSurat(body,act,paksa){
+    var ubah=boleh('ubahKaryawan'), f=state.suratF||{ jenis:'', status:'aktif' };
+    act.innerHTML=ubah?'<button class="btn" id="srAtur">'+ico('gear')+'Pengaturan surat</button><button class="btn primary" id="srBaru">'+ico('plus')+'Terbitkan surat</button>':'';
+    body.innerHTML='<div class="kpis" id="srK">'+kpi({label:'SP aktif',value:'–'})+kpi({label:'Surat teguran aktif',value:'–'})+kpi({label:'Surat perjanjian',value:'–'})+kpi({label:'Berakhir ≤ 30 hari',value:'–'})+'</div>'
+      +'<div class="card" style="margin-bottom:16px"><div class="filters"><div class="f"><span>Jenis</span><select id="srJ"><option value="">Semua surat</option><option value="sp">Surat peringatan (SP)</option><option value="st">Surat teguran (ST)</option><option value="perjanjian">Surat perjanjian</option></select></div>'
+      +'<div class="f"><span>Status</span><select id="srS"><option value="aktif">Masih berlaku</option><option value="segera">Berakhir ≤ 30 hari</option><option value="selesai">Sudah berakhir</option><option value="">Semua</option></select></div>'
+      +'<div class="f wide"><span>Cari</span><div class="search">'+ico('search')+'<input id="srQ" type="search" placeholder="Nama, nomor surat, atau alasan" autocomplete="off"></div></div></div>'
+      +infoRingkas('SP & ST dibuat otomatis menjadi surat bernomor yang bisa dibuka dan diunduh karyawan di /tim › Performa.','Karyawan dan atasannya langsung mendapat notifikasi saat surat terbit. Surat perjanjian ditandatangani kedua pihak, jadi HRD mengunggah berkasnya sendiri. Hanya SP yang menahan naik level (Gate System grading).')+'</div>'
+      +'<div class="card flush"><div class="list" id="srList">'+skRows(5)+'</div><div class="card-foot" id="srFoot" hidden></div></div>';
+    var ulang=function(){ suratData=null; renderSurat(body,act,true); };
+    if(ubah){ document.getElementById('srBaru').onclick=function(){ bukaTerbitSurat(null,ulang); }; document.getElementById('srAtur').onclick=function(){ bukaAturSurat(); }; }
+    var R=!paksa&&suratData; if(!R){ try{ R=await O.suratMonitoring(); suratData=R; }catch(e){ var b0=document.getElementById('srList'); if(b0) b0.innerHTML='<div class="alert bad" style="margin:16px">'+esc(errMsg(e))+'</div>'; return; } }
+    if(!document.getElementById('srList')) return;
+    var I=R.items||[], A=I.filter(function(x){ return x.aktif&&!x.nonaktif; });
+    document.getElementById('srK').innerHTML=kpi({label:'SP aktif', value:A.filter(function(x){ return x.jenis==='sp'; }).length, note:'menahan naik level', tone:A.some(function(x){ return x.jenis==='sp'; })?'bad':'ok'})
+      +kpi({label:'Surat teguran aktif', value:A.filter(function(x){ return x.jenis==='st'; }).length, note:'pembinaan', tone:'warn'})
+      +kpi({label:'Surat perjanjian', value:I.filter(function(x){ return x.jenis==='perjanjian'&&!x.nonaktif; }).length, note:I.filter(function(x){ return x.jenis==='perjanjian'&&!x.berkas; }).length+' belum ada berkas'})
+      +kpi({label:'Berakhir ≤ 30 hari', value:A.filter(function(x){ return x.sisaHari!=null&&x.sisaHari<=30; }).length, note:'perlu dievaluasi'});
+    var sJ=document.getElementById('srJ'), sS=document.getElementById('srS'), sQ=document.getElementById('srQ'); sJ.value=f.jenis; sS.value=f.status;
+    function gambar(){ f={ jenis:sJ.value, status:sS.value }; state.suratF=f; var q=(sQ.value||'').toLowerCase();
+      var D=I.filter(function(x){ if(f.jenis&&x.jenis!==f.jenis) return false;
+        if(f.status==='aktif'&&!x.aktif) return false; if(f.status==='selesai'&&x.aktif) return false; if(f.status==='segera'&&!(x.aktif&&x.sisaHari!=null&&x.sisaHari<=30)) return false;
+        return !q||(x.nama+' '+x.nomor+' '+x.alasan).toLowerCase().indexOf(q)>=0; });
+      var box=document.getElementById('srList'), foot=document.getElementById('srFoot');
+      var row=function(x){ return '<div class="hris-row clickable" data-sr="'+esc(x.uid+'|'+x.id)+'" tabindex="0">'+avatar(x.nama)+'<div class="grow"><div class="nm">'+esc(x.nama)+(x.nonaktif?' <span class="pill neutral">nonaktif</span>':'')+'</div>'
+          +'<div class="sub">'+esc(x.nomor||'')+' · terbit '+esc(fmtTgl(x.tanggal))+'</div><div class="sub" style="margin-top:3px;color:var(--ink-2)">'+esc(String(x.alasan).slice(0,110))+'</div></div>'
+          +'<div class="meta" style="text-align:right">'+pillSurat(x)+'<div class="sub" style="margin-top:4px">'+esc(statusSurat(x))+'</div></div></div>'; };
+      var meta=function(G){ var n=function(j){ return G.filter(function(x){ return x.jenis===j; }).length; }; return (n('sp')?'<span class="pill bad">'+n('sp')+' SP</span>':'')+(n('st')?'<span class="pill warn">'+n('st')+' ST</span>':'')+(n('perjanjian')?'<span class="pill info">'+n('perjanjian')+' perjanjian</span>':''); };
+      box.innerHTML=D.length?grupDaftar('sr',D,row,meta,!!q):empty('check',I.length?'Tidak ada surat yang cocok':'Belum ada surat',I.length?'Ubah filter atau kata kunci.':(ubah?'Klik "Terbitkan surat" untuk membuat SP, surat teguran, atau surat perjanjian.':'Belum ada SP atau teguran.'));
+      foot.hidden=!D.length; foot.innerHTML='<span>'+D.length+' surat · ketuk kelompok untuk melihat nama</span>'; grupIkat('sr',box);
+      box.querySelectorAll('[data-sr]').forEach(function(rw){ var buka=function(){ var k=rw.getAttribute('data-sr').split('|'), x=I.filter(function(z){ return z.uid===k[0]&&z.id===k[1]; })[0]; if(x) detailSurat(x,ulang); }; rw.onclick=buka; rw.onkeydown=function(e){ if(e.key==='Enter') buka(); }; }); }
+    sJ.onchange=gambar; sS.onchange=gambar; var tq=null; sQ.oninput=function(){ clearTimeout(tq); tq=setTimeout(gambar,160); }; gambar();
+  }
+  function detailSurat(x, selesai){
+    var ubah=boleh('ubahKaryawan'), j=x.jenis;
+    var d=openDialog({ head:avatar(x.nama,'lg'), title:x.nama, sub:esc([x.divisi,x.subDivisi,x.outlet].filter(Boolean).join(' · ')), focus:false,
+      body:'<div class="info-list">'
+        +'<div class="info-row"><span>Jenis</span><b>'+pillSurat(x)+'</b></div><div class="info-row"><span>Nomor</span><b>'+esc(x.nomor||'–')+'</b></div>'
+        +'<div class="info-row"><span>Terbit</span><b>'+esc(fmtTgl(x.tanggal))+'</b></div><div class="info-row"><span>Berlaku sampai</span><b>'+(x.berlakuSampai?esc(fmtTgl(x.berlakuSampai)):'–')+' · '+esc(statusSurat(x))+'</b></div>'
+        +(x.dibuatOlehNama?'<div class="info-row"><span>Diterbitkan</span><b>'+esc(x.dibuatOlehNama)+(x.dariSaran?' · dari saran SP':'')+'</b></div>':'')+'</div>'
+        +'<div class="kr-kes" style="margin-top:12px"><b>Alasan</b><p>'+esc(x.alasan)+'</p>'+(x.rincian?'<p style="white-space:pre-line">'+esc(x.rincian)+'</p>':'')+(x.aturan?'<p><i>Ketentuan: '+esc(x.aturan)+'</i></p>':'')+'</div>'
+        +(j==='perjanjian'?'<div class="kr-kes"><b>Berkas bertanda tangan</b><p id="srBk">'+(x.berkas?esc(x.berkas.nama)+' · '+Math.max(1,Math.round(x.berkas.ukuran/1024))+' KB':'Belum diunggah. Karyawan belum bisa mengunduh surat ini.')+'</p>'
+          +(ubah?'<input type="file" id="srFile" accept="application/pdf,image/jpeg,image/png" hidden><button class="btn sm" id="srUp">'+ico('down')+(x.berkas?'Ganti berkas':'Unggah berkas')+'</button> ':'')+(x.berkas?'<button class="btn sm" id="srDl">'+ico('file')+'Unduh berkas</button>':'')+'</div>':''),
+      foot:(ubah?'<button class="btn quiet danger-text" id="srDel">Hapus</button>':'')+'<span class="spacer"></span>'+(j!=='perjanjian'?'<button class="btn" id="srLihat">'+ico('file')+'Lihat / cetak surat</button>':'')+'<button class="btn" data-cancel>Tutup</button>' });
+    d.q('[data-cancel]').onclick=d.close;
+    var lh=d.q('#srLihat'); if(lh) lh.onclick=function(){ SuratHR.cetak(x, orangSurat(x)); };
+    var dl=d.q('#srDl'); if(dl) dl.onclick=async function(){ dl.disabled=true; try{ SuratHR.unduhBase64(await O.suratBerkas(x.uid,x.id)); }catch(e){ toast(errMsg(e),true); } dl.disabled=false; };
+    var up=d.q('#srUp'), fi=d.q('#srFile'); if(up){ up.onclick=function(){ fi.click(); }; fi.onchange=async function(){ var file=fi.files[0]; if(!file) return; if(file.size>6*1024*1024){ toast('Maksimal 6 MB.',true); return; }
+      up.disabled=true; up.textContent='Mengunggah…'; try{ var b64=await bacaBase64(file); await O.suratUbah({ uid:x.uid, id:x.id, berkas:{ nama:file.name, tipe:file.type, data:b64 } }); toast('Berkas diunggah. Karyawan sudah bisa mengunduhnya.'); d.close(); selesai&&selesai(); }
+      catch(e){ up.disabled=false; up.textContent='Unggah berkas'; toast(errMsg(e),true); } }; }
+    var del=d.q('#srDel'); if(del) del.onclick=async function(){ if(!(await confirmDialog({ title:'Hapus '+SuratHR.label(x)+' '+x.nama+'?', text:'Surat dihapus dari data karyawan dan tidak terlihat lagi di /tim. Nomor surat tidak dipakai ulang.', ok:'Hapus', tone:'danger' }))) return;
+      try{ await O.suratUbah({ uid:x.uid, id:x.id, hapus:true }); d.close(); toast('Surat dihapus.'); selesai&&selesai(); }catch(e){ toast(errMsg(e),true); } };
+  }
+  function bacaBase64(file){ return new Promise(function(ok,gagal){ var r=new FileReader(); r.onload=function(){ ok(String(r.result).split(',')[1]||''); }; r.onerror=function(){ gagal({message:'Berkas tidak bisa dibaca.'}); }; r.readAsDataURL(file); }); }
+  // terbitkan surat: k = karyawan (opsional; kalau kosong pilih dari daftar)
+  async function bukaTerbitSurat(k, selesai, preset){
+    preset=preset||{}; var R=suratData, atur=(R&&R.aturan)||null, akun=(R&&R.akun)||null;
+    if(!atur||(!k&&!akun)){ try{ R=await O.suratMonitoring(); suratData=R; atur=R.aturan; akun=R.akun; }catch(e){ toast(errMsg(e),true); return; } }
+    var spAktifDari=function(uid){ return ((suratData&&suratData.items)||[]).filter(function(x){ return x.uid===uid&&x.jenis==='sp'&&x.aktif; }).sort(function(a,b){ return b.ke-a.ke; })[0]; };
+    var pilih=k?{ uid:k.id||k.uid, nama:k.namaLengkap||k.nama, nip:k.nomorPegawai||k.nip, posisi:k.posisi, divisi:k.divisi, subDivisi:k.subDivisi, outlet:k.outlet }:null;
+    var d=openDialog({ title:'Terbitkan surat', sub:'Nomor surat dibuat otomatis. Karyawan & atasannya langsung mendapat notifikasi.', wide:false,
+      body:(pilih?'<div class="info-row" style="margin-bottom:6px"><span>Karyawan</span><b>'+esc(pilih.nama)+'</b></div>':'<label style="margin-top:0">Karyawan</label><input id="tsCari" placeholder="Ketik nama karyawan…" autocomplete="off"><div class="list pi-list" id="tsPil" style="max-height:200px;overflow:auto;margin-top:6px"></div>')
+        +'<div class="field-row"><div><label>Jenis surat</label><select id="tsJ"><option value="sp">Surat peringatan (SP)</option><option value="st">Surat teguran (ST)</option><option value="perjanjian">Surat perjanjian</option></select></div>'
+        +'<div id="tsKeW"><label>Tingkat</label><select id="tsKe"><option value="1">SP 1</option><option value="2">SP 2</option><option value="3">SP 3</option></select></div></div>'
+        +'<div class="field-row"><div><label>Tanggal terbit</label><input type="date" id="tsTgl" value="'+ymdHari(0)+'"></div><div><label>Berlaku sampai</label><input type="date" id="tsSampai"></div></div><div class="hint" id="tsMasa"></div>'
+        +'<label>Alasan / pelanggaran</label><textarea id="tsAlasan" rows="3" maxlength="600" placeholder="mis. Tidak hadir tanpa keterangan 3 kali dalam sebulan">'+esc(preset.alasan||'')+'</textarea>'
+        +'<label>Rincian <span class="muted" style="font-weight:500">(opsional)</span></label><textarea id="tsRinci" rows="2" maxlength="1500" placeholder="Tanggal kejadian, kronologi singkat"></textarea>'
+        +'<label>Ketentuan yang dilanggar <span class="muted" style="font-weight:500">(opsional)</span></label><input id="tsAturan" maxlength="300" placeholder="mis. Peraturan Perusahaan Pasal 12 ayat 3">'
+        +'<div id="tsFileW" hidden><label>Berkas bertanda tangan <span class="muted" style="font-weight:500">(PDF/JPG/PNG, maks 6 MB, bisa diunggah nanti)</span></label><input type="file" id="tsFile" accept="application/pdf,image/jpeg,image/png"></div>'
+        +'<details class="kr-lap" style="margin-top:10px"><summary>Nomor surat manual (opsional)</summary><input id="tsNo" maxlength="80" placeholder="Kosongkan = otomatis, mis. 004/SP-1/'+esc(atur.kode)+'/XII/2026"></details>'
+        +'<div class="alert bad" id="tsErr"></div>',
+      foot:'<button class="btn quiet" data-cancel>Batal</button><span class="spacer"></span><button class="btn" id="tsPrev">'+ico('file')+'Pratinjau</button><button class="btn primary" id="tsOk">Terbitkan</button>' });
+    d.q('[data-cancel]').onclick=d.close;
+    var sJ=d.q('#tsJ'), sKe=d.q('#tsKe');
+    if(preset.jenis) sJ.value=preset.jenis; if(preset.ke) sKe.value=String(preset.ke);
+    function saranKe(){ if(!pilih||preset.ke) return; var a=spAktifDari(pilih.uid); sKe.value=String(a?Math.min(3,a.ke+1):1); d.q('#tsMasa').textContent=a?'Masih ada SP '+a.ke+' aktif s.d. '+fmtTgl(a.berlakuSampai)+', jadi disarankan SP '+Math.min(3,a.ke+1)+'.':''; }
+    function masa(){ var j=sJ.value; d.q('#tsKeW').hidden=j!=='sp'; d.q('#tsFileW').hidden=j!=='perjanjian'; d.q('#tsPrev').hidden=j==='perjanjian';
+      var bln=j==='sp'?atur.masaSp:j==='st'?atur.masaSt:0; d.q('#tsSampai').value=bln?addBulan(d.q('#tsTgl').value||ymdHari(0),bln):''; if(j==='sp') saranKe(); else d.q('#tsMasa').textContent=j==='perjanjian'?'Kosongkan "berlaku sampai" bila tidak ada batas waktu.':''; }
+    sJ.onchange=masa; d.q('#tsTgl').onchange=masa; masa();
+    if(!pilih){ var cari=d.q('#tsCari'), pil=d.q('#tsPil');
+      var gambarPil=function(){ var q=cari.value.toLowerCase().trim(), L=akun.filter(function(a){ return !q||a.nama.toLowerCase().indexOf(q)>=0; }).slice(0,30);
+        pil.innerHTML=L.map(function(a){ return '<div class="hris-row clickable" data-u="'+esc(a.uid)+'">'+avatar(a.nama)+'<div class="grow"><div class="nm">'+esc(a.nama)+'</div><div class="sub">'+esc([a.posisi||a.subDivisi,a.outlet].filter(Boolean).join(' · '))+'</div></div></div>'; }).join('')||'<p class="muted" style="margin:6px 0">Tidak ditemukan.</p>';
+        pil.querySelectorAll('[data-u]').forEach(function(r){ r.onclick=function(){ pilih=akun.filter(function(a){ return a.uid===r.getAttribute('data-u'); })[0]; cari.value=pilih.nama; pil.innerHTML='<p class="hint" style="margin:4px 0">Dipilih: <b>'+esc(pilih.nama)+'</b></p>'; masa(); }; }); };
+      cari.oninput=function(){ pilih=null; gambarPil(); }; gambarPil(); }
+    function data(){ return { uid:pilih&&pilih.uid, jenis:sJ.value, ke:+sKe.value, tanggal:d.q('#tsTgl').value, berlakuSampai:d.q('#tsSampai').value, alasan:d.q('#tsAlasan').value.trim(), rincian:d.q('#tsRinci').value.trim(), aturan:d.q('#tsAturan').value.trim(), nomor:d.q('#tsNo').value.trim(), dariSaran:!!preset.dariSaran }; }
+    d.q('#tsPrev').onclick=function(){ var x=data(); if(!pilih){ d.q('#tsErr').textContent='Pilih karyawan dulu.'; return; }
+      SuratHR.cetak(Object.assign({}, x, { nomor:x.nomor||'(dibuat otomatis saat terbit)', ttd:{ nama:atur.penandatangan||'(nama HRD yang menerbitkan)', jabatan:atur.jabatan, kota:atur.kota } }), orangSurat(pilih)); };
+    d.q('#tsOk').onclick=async function(){ var bt=this, x=data(), err=d.q('#tsErr'); err.textContent='';
+      if(!x.uid){ err.textContent='Pilih karyawan dulu.'; return; } if(!x.alasan){ err.textContent='Isi alasan / pelanggaran.'; return; }
+      var file=sJ.value==='perjanjian'&&d.q('#tsFile').files[0]; if(file&&file.size>6*1024*1024){ err.textContent='Berkas maksimal 6 MB.'; return; }
+      bt.disabled=true; bt.textContent='Menerbitkan…';
+      try{ var r=await O.suratSimpan(x);
+        if(file){ bt.textContent='Mengunggah berkas…'; await O.suratUbah({ uid:x.uid, id:r.item.id, berkas:{ nama:file.name, tipe:file.type, data:await bacaBase64(file) } }); }
+        d.close(); suratData=null; toast(SuratHR.label(r.item)+' '+pilih.nama+' terbit ('+r.item.nomor+'). Karyawan'+(r.nAtasan?' & '+r.nAtasan+' atasan':'')+' sudah diberi tahu.'); selesai&&selesai(r); }
+      catch(e){ bt.disabled=false; bt.textContent='Terbitkan'; err.textContent=errMsg(e); } };
+  }
+  async function bukaAturSurat(){
+    var a; try{ a=await O.suratAturan(); }catch(e){ toast(errMsg(e),true); return; }
+    var d=openDialog({ title:'Pengaturan surat', sub:'Dipakai di kop & tanda tangan semua SP / surat teguran yang terbit berikutnya.',
+      body:'<div class="field-row"><div><label style="margin-top:0">Nama penandatangan</label><input id="saN" maxlength="80" value="'+esc(a.penandatangan)+'" placeholder="Kosong = nama HRD yang menerbitkan"></div><div><label style="margin-top:0">Jabatan</label><input id="saJ" maxlength="80" value="'+esc(a.jabatan)+'"></div></div>'
+        +'<div class="field-row"><div><label>Kota</label><input id="saK" maxlength="40" value="'+esc(a.kota)+'"></div><div><label>Kode nomor surat</label><input id="saC" maxlength="30" value="'+esc(a.kode)+'"></div></div><div class="hint">Contoh nomor: 001/SP-1/'+esc(a.kode)+'/XII/2026 (urut per tahun & jenis).</div>'
+        +'<div class="field-row"><div><label>Masa berlaku SP (bulan)</label><input id="saMs" inputmode="numeric" value="'+a.masaSp+'"></div><div><label>Masa berlaku ST (bulan)</label><input id="saMt" inputmode="numeric" value="'+a.masaSt+'"></div></div>',
+      foot:'<span class="spacer"></span><button class="btn quiet" data-cancel>Batal</button><button class="btn primary" id="saOk">Simpan</button>' });
+    d.q('[data-cancel]').onclick=d.close;
+    d.q('#saOk').onclick=async function(){ var bt=this; bt.disabled=true; try{ await O.suratAturan({ simpan:true, penandatangan:d.q('#saN').value, jabatan:d.q('#saJ').value, kota:d.q('#saK').value, kode:d.q('#saC').value, masaSp:d.q('#saMs').value, masaSt:d.q('#saMt').value }); suratData=null; d.close(); toast('Pengaturan surat disimpan.'); }catch(e){ bt.disabled=false; toast(errMsg(e),true); } };
+  }
+  // surat milik satu karyawan (dari detail karyawan › Surat peringatan)
+  function bukaSuratKaryawan(k, hr, onChange){
+    var t=ymdHari(0), L=(hr.sp||[]).map(function(s){ var x=Object.assign({ uid:k.id, nama:k.namaLengkap, nip:k.nomorPegawai, posisi:k.posisi, divisi:hr.divisi||k.divisi, subDivisi:hr.subDivisi||k.subDivisi, outlet:k.outlet }, s);
+      x.jenis=SuratHR.jenis(s); x.aktif=!s.berlakuSampai||s.berlakuSampai>=t; x.sisaHari=s.berlakuSampai?Math.round((Date.parse(s.berlakuSampai)-Date.parse(t))/864e5):null; return x; })
+      .sort(function(a,b){ return String(b.tanggal).localeCompare(String(a.tanggal)); });
+    var d=openDialog({ title:'Surat peringatan & teguran · '+(k.namaLengkap||''), sub:'Terlihat & bisa diunduh karyawan di /tim › Performa.',
+      body:'<div class="list" id="skL">'+(L.length?L.map(function(x,i){ return '<div class="hris-row clickable" data-i="'+i+'"><div class="grow"><div class="nm">'+pillSurat(x)+' '+esc(x.nomor||'')+'</div><div class="sub">'+esc(fmtTgl(x.tanggal))+' · '+esc(statusSurat(x))+'</div><div class="sub">'+esc(String(x.alasan||'').slice(0,120))+'</div></div><span class="chev">›</span></div>'; }).join(''):'<p class="muted" style="margin:0">Belum pernah menerima surat.</p>')+'</div>',
+      foot:'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>'+(boleh('ubahKaryawan')?'<button class="btn primary" id="skBaru">'+ico('plus')+'Terbitkan surat</button>':'') });
+    d.q('[data-cancel]').onclick=d.close;
+    var muat=async function(){ try{ var h=await O.getKaryawanHRById(k.id); onChange((h&&h.sp)||[]); }catch(e){} };
+    d.qa('[data-i]').forEach(function(r){ r.onclick=function(){ d.close(); detailSurat(L[+r.getAttribute('data-i')], function(){ suratData=null; muat(); }); }; });
+    var nb=d.q('#skBaru'); if(nb) nb.onclick=function(){ d.close(); bukaTerbitSurat(k, function(r){ onChange((r&&r.list)||[]); }); };
+  }
   async function renderPA(body,act,paksa){
     var per=state.paPer||kuartalIni(), thIni=new Date().getFullYear(), opsi=[];
     for(var y=thIni;y>=thIni-1;y--) for(var k=4;k>=1;k--) opsi.push(y+'-Q'+k);
@@ -3286,7 +3415,7 @@
   // ---------- Peran & otoritas ----------
   // state.izin = otoritas pengguna yang sedang masuk (dari server). Tombol & tab disembunyikan bila tidak berwenang;
   // tindakan penting tetap diperiksa ulang di server.
-  var IZIN_TAB={ karyawan:'lihatKaryawan', kelengkapan:'lihatKaryawan', grading:'lihatKaryawan', pa:'lihatKaryawan', karir:'lihatKaryawan', absensi:'lihatAbsensi', izin:'setujuiCuti', cekcuti:'setujuiCuti', izinkar:'setujuiCuti', payroll:'kelolaPayroll' };
+  var IZIN_TAB={ karyawan:'lihatKaryawan', kelengkapan:'lihatKaryawan', grading:'lihatKaryawan', pa:'lihatKaryawan', karir:'lihatKaryawan', surat:'lihatKaryawan', absensi:'lihatAbsensi', izin:'setujuiCuti', cekcuti:'setujuiCuti', izinkar:'setujuiCuti', payroll:'kelolaPayroll' };
   function puncak(){ return state.isMaster || state.peranId==='gm'; }
   function boleh(k){ return puncak() || !!(state.izin && state.izin[k]); }
   // Payroll dikunci sementara: Master, GM, Manajer HRD, atau peran khusus "Payroll" (sama dengan pemeriksaan di server)

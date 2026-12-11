@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
-<link rel="stylesheet" href="tim-layout.css?v=43">
+<link rel="stylesheet" href="tim-layout.css?v=44">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 <style>
   .bell{position:relative}
@@ -93,10 +93,11 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=84"></script>
+<script type="module" src="core-hrd.js?v=85"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="idp-vis.js?v=7"></script>
 <script src="slip-gaji.js?v=4"></script>
+<script src="surat-hr.js?v=1"></script>
 <script src="hris-versi.js?v=2" defer></script>
 <script src="outlets-data.js"></script>
 <script>
@@ -218,7 +219,8 @@
   function labelKet(k){ k=String(k||'').toUpperCase(); if(k==='OFF') return 'Libur'; if(/^CUTI/.test(k)) return k==='CUTI'?'Cuti':k.charAt(0)+k.slice(1).toLowerCase(); if(k==='SAKIT') return 'Sakit'; if(k==='IZIN') return 'Izin'; if(k==='WFH') return 'Kerja dari rumah'; if(k==='ALPHA') return 'Alpha'; return k; }
   function statusKet(k){ k=String(k||'').toUpperCase(); if(/^CUTI/.test(k)) return 'cuti'; if(k==='SAKIT') return 'sakit'; if(k==='IZIN') return 'izin'; if(k==='WFH') return 'wfh'; return 'libur'; }
   function hrList(k){ return ((hrProfile&&hrProfile[k])||[]).slice(); }
-  function spAktif(){ var t=ymd(new Date()); return hrList('sp').filter(function(s){ return !s.berlakuSampai || s.berlakuSampai>=t; }).sort(function(a,b){ return (b.ke||0)-(a.ke||0); }); }
+  function spAktif(){ var t=ymd(new Date()); return hrList('sp').filter(function(s){ return (!s.berlakuSampai || s.berlakuSampai>=t) && (!s.jenis || s.jenis==='sp'); }).sort(function(a,b){ return (b.ke||0)-(a.ke||0); }); }
+  function orangSaya(){ var p=profile||{}, h=hrProfile||{}; return { nama:p.namaLengkap||'', nip:p.nomorPegawai||h.nomorPegawai||'', jabatan:p.posisi||h.posisi||h.subDivisi||'', divisi:h.divisi||p.divisi||'', lokasi:p.outlet||'' }; }
   function kpiTerakhir(){ return hrList('kpi').sort(function(a,b){ return String(b.periode).localeCompare(String(a.periode)); })[0]||null; }
   function dendaBulan(ym){ return hrList('denda').filter(function(d){ return String(d.tanggal||'').slice(0,7)===ym; }); }
   function ringkasRp(n){ n=Number(n)||0; if(n>=1e6) return (Math.round(n/1e5)/10).toString().replace('.',',')+'jt'; if(n>=1e3) return Math.round(n/1e3)+'rb'; return String(n); }
@@ -918,6 +920,7 @@
   // tanda masalah per orang, urut dari yang paling berat
   function ptMasalah(o){ var l=[];
     if(o.sp.length) l.push({ t:'bad', k:'SP'+o.sp[0].ke+' aktif', w:30+o.sp[0].ke*5 });
+    if(o.st&&o.st.length) l.push({ t:'warn', k:'Teguran aktif', w:14 });
     if(o.tidak) l.push({ t:o.tidak>=2?'bad':'warn', k:o.tidak+'× tidak hadir', w:o.tidak*8 });
     if(o.telat) l.push({ t:o.telat>=4?'bad':'warn', k:o.telat+'× terlambat', w:o.telat*3+Math.min(o.telatMenit,300)/30 });
     if(o.pulangAwal) l.push({ t:o.pulangAwal>=3?'bad':'warn', k:o.pulangAwal+'× pulang awal', w:o.pulangAwal*3+Math.min(o.pulangAwalMenit||0,300)/30 });
@@ -948,18 +951,18 @@
     function gambar(){
       var L=r.performa.filter(function(o){ return info[o.uid] && cocokKel(ptKelOf(info[o.uid]), ptKel); });
       var nm=function(o){ return info[o.uid].nama; };
-      var T={ terjadwal:0, hadir:0, telat:0, telatMenit:0, tidak:0, cuti:0, lembur:0, denda:0 }, oTelat=0, oTidak=0, oSp=0, kpiL=[];
+      var T={ terjadwal:0, hadir:0, telat:0, telatMenit:0, tidak:0, cuti:0, lembur:0, denda:0 }, oTelat=0, oTidak=0, oSp=0, oSt=0, kpiL=[];
       var belum=L.filter(function(o){ return !o.mulaiAbsen; }), mulaiL=L.map(function(o){ return o.mulaiAbsen; }).filter(Boolean).sort(), mulaiAwal=mulaiL[0]||'';
       var dariBulan=ptBulan+'-01', sebagian=L.filter(function(o){ return o.mulaiAbsen && o.mulaiAbsen>dariBulan; }).length;
       L.forEach(function(o){ T.terjadwal+=o.terjadwal; T.hadir+=o.hadir; T.telat+=o.telat; T.telatMenit+=o.telatMenit; T.awal=(T.awal||0)+(o.pulangAwal||0); T.awalMenit=(T.awalMenit||0)+(o.pulangAwalMenit||0); if(o.pulangAwal) T.oAwal=(T.oAwal||0)+1; T.tidak+=o.tidak; T.cuti+=o.cutiHari; T.lembur+=o.lemburMenit; T.denda+=o.dendaTotal;
-        if(o.telat) oTelat++; if(o.tidak) oTidak++; if(o.sp.length) oSp++; if(o.kpi) kpiL.push(o.kpi.skor); });
+        if(o.telat) oTelat++; if(o.tidak) oTidak++; if(o.sp.length) oSp++; if(o.st&&o.st.length) oSt++; if(o.kpi) kpiL.push(o.kpi.skor); });
       var pHadir=T.terjadwal?Math.round(T.hadir/T.terjadwal*1000)/10:null, rKpi=kpiL.length?Math.round(kpiL.reduce(function(a,b){ return a+b; },0)/kpiL.length):null;
       var tile=function(id,t,l,n,sm){ return '<button type="button" class="stat t-'+t+'" data-pt="'+id+'"><span class="st-l">'+l+'</span><span class="st-n">'+n+'</span><small>'+sm+'</small></button>'; };
       var tiles='<div class="stat-grid pt-tiles">'
         +tile('hadir', pHadir==null?'info':pHadir>=97?'ok':pHadir>=92?'warn':'bad','Kehadiran', pHadir==null?'–':String(pHadir).replace('.',',')+'%', T.terjadwal?T.hadir+' dari '+T.terjadwal+' hari terjadwal':'belum ada absen web yang bisa dinilai')
         +tile('telat', T.telat||T.awal?(oTelat>=3||(T.oAwal||0)>=3?'bad':'warn'):'ok','Terlambat & pulang awal', T.telat+'×'+(T.awal?' · '+T.awal+'×':''), (T.telat?oTelat+' orang telat · '+ptJam(T.telatMenit):'tidak ada yang terlambat')+(T.awal?' · '+T.oAwal+' orang pulang awal':''))
         +tile('tidak', T.tidak?'bad':'ok','Tidak hadir', T.tidak+' hari', T.tidak?oTidak+' orang tanpa absen masuk':'semua hadir sesuai jadwal')
-        +tile('sp', oSp?'bad':'ok','SP aktif', oSp+' orang', oSp?'masih dalam masa berlaku':'tidak ada SP berjalan')
+        +tile('sp', oSp?'bad':oSt?'warn':'ok','SP & teguran aktif', (oSp+oSt)+' orang', oSp||oSt?[oSp?oSp+' SP':'',oSt?oSt+' teguran':''].filter(Boolean).join(' · ')+' masih berlaku':'tidak ada SP / teguran berjalan')
         +tile('kpi', rKpi==null?'info':rKpi>=85?'ok':rKpi>=70?'info':'warn','Rata-rata KPI', rKpi==null?'–':rKpi, kpiL.length?kpiL.length+' dari '+L.length+' orang sudah dinilai':'belum ada penilaian KPI')
         +tile('denda', T.denda?'warn':'ok','Denda', T.denda?ringkasRp(T.denda):'Rp0', T.cuti+' hari cuti/izin/sakit · lembur '+ptJam(T.lembur))
         +'</div>';
@@ -974,7 +977,7 @@
         awal:{ judul:'Pulang lebih awal', kosong:'Tidak ada yang pulang sebelum jadwal tanpa izin.', l:L.filter(function(o){ return o.pulangAwal; }).sort(function(a,b){ return b.pulangAwal-a.pulangAwal||(b.pulangAwalMenit||0)-(a.pulangAwalMenit||0); }), val:function(o){ return '<span class="pt-val"><b>'+o.pulangAwal+'×</b><small>'+ptJam(o.pulangAwalMenit||0)+' lebih awal</small></span>'; } },
         telat:{ judul:'Sering terlambat', kosong:'Tidak ada yang terlambat.', l:L.filter(function(o){ return o.telat; }).sort(function(a,b){ return b.telat-a.telat||b.telatMenit-a.telatMenit; }), val:function(o){ return '<span class="pt-val"><b>'+o.telat+'×</b><small>'+ptJam(o.telatMenit)+'</small></span>'; } },
         tidak:{ judul:'Tidak hadir', kosong:'Semua hadir sesuai jadwal.', l:L.filter(function(o){ return o.tidak; }).sort(function(a,b){ return b.tidak-a.tidak; }), val:function(o){ return '<span class="pt-val"><b>'+o.tidak+' hari</b><small>'+esc(o.tidakList.slice(-2).map(function(x){ return ptTgl(x.tgl); }).join(', '))+'</small></span>'; } },
-        sp:{ judul:'SP aktif', kosong:'Tidak ada SP yang berlaku.', l:L.filter(function(o){ return o.sp.length; }).sort(function(a,b){ return b.sp[0].ke-a.sp[0].ke; }), val:function(o){ return '<span class="pt-val"><b class="pt-sp">SP'+o.sp[0].ke+'</b><small>s.d. '+esc(o.sp[0].sampai?ptTgl(o.sp[0].sampai):'–')+'</small></span>'; } },
+        sp:{ judul:'SP & teguran aktif', kosong:'Tidak ada SP atau teguran yang berlaku.', l:L.filter(function(o){ return o.sp.length||(o.st&&o.st.length); }).sort(function(a,b){ return ((b.sp[0]||{}).ke||0)-((a.sp[0]||{}).ke||0); }), val:function(o){ var x=o.sp[0]||o.st[0]; return '<span class="pt-val"><b class="pt-sp">'+(o.sp[0]?'SP'+x.ke:'ST')+'</b><small>s.d. '+esc(x.sampai?ptTgl(x.sampai):'–')+'</small></span>'; } },
         kpi:{ judul:'KPI', kosong:'Belum ada penilaian KPI.', l:L.filter(function(o){ return o.kpi; }).sort(function(a,b){ return a.kpi.skor-b.kpi.skor; }), val:function(o){ return '<span class="pt-val"><b class="pt-skor s-'+(toneSkor(o.kpi.skor)||'mid')+'">'+o.kpi.skor+'</b><small>'+esc(periodeLabel(o.kpi.periode))+'</small></span>'; } },
         denda:{ judul:'Denda', kosong:'Tidak ada denda bulan ini.', l:L.filter(function(o){ return o.dendaTotal; }).sort(function(a,b){ return b.dendaTotal-a.dendaTotal; }), val:function(o){ return '<span class="pt-val"><b>'+fmtRp(o.dendaTotal)+'</b><small>'+o.denda.length+' catatan</small></span>'; } },
         cuti:{ judul:'Cuti, izin & sakit', kosong:'Tidak ada cuti bulan ini.', l:L.filter(function(o){ return o.cutiHari; }).sort(function(a,b){ return b.cutiHari-a.cutiHari; }), val:function(o){ var c={}; o.cutiList.forEach(function(x){ c[x.label]=(c[x.label]||0)+1; }); return '<span class="pt-val"><b>'+o.cutiHari+' hari</b><small>'+esc(Object.keys(c).map(function(k){ return k+' '+c[k]; }).join(' · '))+'</small></span>'; } }
@@ -1035,6 +1038,7 @@
       var sek=function(j, isi){ return '<div class="pt-sec"><h4>'+j+'</h4>'+isi+'</div>'; };
       var html=tiles
         +(o.sp.length?sek('SP aktif', o.sp.map(function(x){ return '<div class="pt-li bad"><b>SP'+x.ke+'</b><span>'+(x.tanggal?fmtTgl(x.tanggal):'')+' s.d. '+(x.sampai?fmtTgl(x.sampai):'–')+(x.alasan?'<br><small>'+esc(x.alasan)+'</small>':'')+'</span></div>'; }).join('')):'')
+        +((o.st&&o.st.length)?sek('Teguran aktif', o.st.map(function(x){ return '<div class="pt-li warn"><b>ST</b><span>'+(x.tanggal?fmtTgl(x.tanggal):'')+' s.d. '+(x.sampai?fmtTgl(x.sampai):'–')+(x.alasan?'<br><small>'+esc(x.alasan)+'</small>':'')+'</span></div>'; }).join('')):'')
         +sek('Terlambat', o.telatList.length?o.telatList.map(function(x){ return '<div class="pt-li"><b>'+ptTgl(x.tgl)+'</b><span>masuk '+esc(x.jam)+' · jadwal '+esc(x.mulai)+'</span><em class="c-warn">+'+x.m+' mnt</em></div>'; }).join(''):'<div class="pt-calm">Tidak pernah terlambat bulan ini.</div>')
         +sek('Tidak hadir', o.tidakList.length?o.tidakList.map(function(x){ return '<div class="pt-li"><b>'+ptTgl(x.tgl)+'</b><span>terjadwal '+esc(x.mulai||'-')+', tanpa absen masuk</span><em class="c-bad">absen</em></div>'; }).join(''):'<div class="pt-calm">Selalu hadir sesuai jadwal.</div>')
         +(o.kpiRiwayat.length?sek('Riwayat KPI', '<div class="pt-kpi">'+o.kpiRiwayat.slice().reverse().map(function(x){ return '<div><i class="s-'+(toneSkor(x.skor)||'mid')+'" style="height:'+Math.max(6,Math.min(100,x.skor))+'%"></i><b>'+x.skor+'</b><small>'+esc(BLN[+String(x.periode).slice(5,7)-1]||'')+'</small></div>'; }).join('')+'</div>'):'')
@@ -1749,9 +1753,14 @@
         +sumRow('sp',aktif.length?('SP'+(aktif[0].ke||'')):'0','Surat peringatan',aktif.length?('aktif sampai '+fmtTgl(aktif[0].berlakuSampai)+(sp.length>aktif.length?' · '+sp.length+' total':'')):(sp.length?sp.length+' SP lama, sudah tidak berlaku':'tidak pernah menerima SP'),aktif.length?'bad':'ok')
         +sumRow('denda',dendaTahun.length,'Denda tahun ini',dendaTahun.length?fmtRp(sumNominal(dendaTahun))+' · bulan ini '+fmtRp(sumNominal(dendaBulan(ym))):'tidak ada denda',dendaTahun.length?'warn':'ok')+'</div>'; },
       bind:function(el,push){ bindSums(el,{ sp:function(){ push(spView(sp)); }, denda:function(){ push(dendaView(denda)); } }); } });
-    function spView(list){ return { title:'Surat peringatan', html:function(){ var t=ymd(new Date());
-      return list.length? list.map(function(s){ var on=!s.berlakuSampai||s.berlakuSampai>=t; return '<div class="hris-row"><div class="sum-n '+(on?'bad':'')+'" style="min-width:44px;height:38px;font-size:15px">SP'+esc(s.ke||'')+'</div><div class="grow"><div class="nm">'+esc(s.alasan||'Surat peringatan')+'</div><div class="sub">Terbit '+fmtTgl(s.tanggal)+(s.berlakuSampai?' · berlaku sampai '+fmtTgl(s.berlakuSampai):'')+'</div></div><span class="pill '+(on?'bad':'neutral')+'">'+(on?'Aktif':'Selesai')+'</span></div>'; }).join('')
-        : empty('file','Tidak ada SP','Kamu belum pernah menerima surat peringatan. Pertahankan!'); } }; }
+    function spView(list){ return { title:'Surat peringatan & teguran', html:function(){ var t=ymd(new Date());
+      return list.length? list.map(function(s,i){ var on=!s.berlakuSampai||s.berlakuSampai>=t, j=window.SuratHR?SuratHR.jenis(s):'sp', kode=j==='sp'?'SP'+(s.ke||''):j==='st'?'ST':'SPJ', bisa=j!=='perjanjian'||s.berkas;
+          return '<div class="hris-row"><div class="sum-n '+(on?(j==='sp'?'bad':j==='st'?'warn':''):'')+'" style="min-width:44px;height:38px;font-size:14px">'+kode+'</div><div class="grow"><div class="nm">'+esc(s.alasan||'Surat')+'</div><div class="sub">'+(window.SuratHR?esc(SuratHR.label(s))+' · ':'')+(s.nomor?esc(s.nomor)+' · ':'')+'terbit '+fmtTgl(s.tanggal)+(s.berlakuSampai?' · berlaku sampai '+fmtTgl(s.berlakuSampai):'')+'</div>'
+            +(bisa?'<button class="btn sm" style="margin-top:8px" data-surat="'+i+'">'+(j==='perjanjian'?'Unduh surat':'Lihat / unduh surat')+'</button>':'<div class="sub" style="margin-top:4px">Berkas surat perjanjian belum diunggah HRD.</div>')+'</div><span class="pill '+(on?(j==='sp'?'bad':j==='st'?'warn':'info'):'neutral')+'">'+(j==='perjanjian'&&!s.berlakuSampai?'Tercatat':on?'Aktif':'Selesai')+'</span></div>'; }).join('')
+        : empty('file','Tidak ada SP','Kamu belum pernah menerima surat peringatan. Pertahankan!'); },
+      bind:function(el){ el.querySelectorAll('[data-surat]').forEach(function(b){ b.onclick=async function(){ var s=list[+b.getAttribute('data-surat')], j=SuratHR.jenis(s);
+        if(j!=='perjanjian'){ SuratHR.cetak(s, orangSaya()); return; }
+        b.disabled=true; try{ SuratHR.unduhBase64(await O.suratBerkas(null,s.id)); }catch(e){ toast(errMsg(e),true); } b.disabled=false; }; }); } }; }
     function dendaView(list){ var by={}; list.forEach(function(d){ var p=String(d.tanggal).slice(0,7); (by[p]=by[p]||[]).push(d); }); var ps=Object.keys(by).sort().reverse();
       return { title:'Denda', html:function(){ return ps.length? '<div class="sum-list">'+ps.map(function(p){ return sumRow(p,by[p].length,periodeLabel(p),fmtRp(sumNominal(by[p])),'warn'); }).join('')+'</div>' : empty('wallet','Tidak ada denda','Belum ada catatan denda.'); },
         bind:function(el,push){ var map={}; ps.forEach(function(p){ map[p]=function(){ push({ title:periodeLabel(p), html:function(){ return '<p class="drill-lead"><b>'+fmtRp(sumNominal(by[p]))+'</b> dari '+by[p].length+' catatan</p>'+by[p].map(function(d){ return '<div class="info-row"><span>'+fmtTgl(d.tanggal)+' · '+esc(d.alasan||'Denda')+'</span><b>'+fmtRp(d.nominal)+'</b></div>'; }).join(''); } }); }; }); bindSums(el,map); } }; }
@@ -1979,12 +1988,13 @@
     periksa();
   }
   // ---------- pembaruan otomatis tanpa refresh: denyut server → tab yang relevan dimuat ulang diam-diam ----------
-  var TOPIK_TAB={ izin:['izin','izintim','timku','beranda'], izinAturan:['izin'], cuti:['pengajuan','timku'], cutiAturan:['pengajuan'], lembur:['pengajuan','timku','hadir'], jadwal:['beranda','timku','hadir'], absen:['timku'], dataDiri:['beranda','profil'] };
+  var TOPIK_TAB={ surat:['performa','performatim','beranda'], izin:['izin','izintim','timku','beranda'], izinAturan:['izin'], cuti:['pengajuan','timku'], cutiAturan:['pengajuan'], lembur:['pengajuan','timku','hadir'], jadwal:['beranda','timku','hadir'], absen:['timku'], dataDiri:['beranda','profil'] };
   var denyutMulai=false, segarTunda={}, segarTimer=null;
   function mulaiDenyut(){ if(denyutMulai || !O.pantauDenyut) return; denyutMulai=true;
     O.pantauDenyut(function(topik){ var tabs={};
       if(topik.indexOf('tampilan')>=0 && window.HrisTema) HrisTema.sinkron(O).then(function(){ if(activeTab==='gaji') segarkanDiam(); });
       if(topik.indexOf('dataDiri')>=0 && O.muatAturanDataDiri) O.muatAturanDataDiri(true).then(function(){ if(activeTab==='beranda'||activeTab==='profil') segarkanDiam(); });
+      if(topik.indexOf('surat')>=0){ ptCache={}; O.getKaryawanHRProfile().then(function(h){ hrProfile=h||hrProfile; if(['performa','performatim','beranda'].indexOf(activeTab)>=0) segarkanDiam(); }).catch(function(){}); }
       topik.forEach(function(tp){ if(tp==='cuti') cache.cuti=null; if(tp==='lembur') cache.lembur=null; if(tp==='jadwal'||tp==='izin'||tp==='cuti') cache.bulan={}; if(tp==='izin') cache.izinSaya=null; (TOPIK_TAB[tp]||[]).forEach(function(t){ tabs[t]=1; }); });
       if(topik.some(function(tp){ return /^(izin|cuti|lembur|absen)$/.test(tp); }) && adalahAtasan()) hitungTimku();
       if(tabs[activeTab]) segarkanDiam(); }); }
@@ -2219,6 +2229,7 @@
   function wireMsgs(root){ root.querySelectorAll('[data-id]').forEach(function(r){ r.onclick=function(){ var m=inbox.filter(function(x){return x.id===r.getAttribute('data-id');})[0];
     if(m&&!m.isRead){ m.isRead=true; try{ O.markKaryawanNotifRead(m.id); }catch(e){} var d=r.querySelector('.dot'); if(d) d.style.opacity=0; updateBell(); }
     if(m&&m.link==='timku'&&adalahAtasan()){ var bd=document.querySelector('.hris-backdrop [data-x]'); if(bd) bd.click(); setTab('timku'); }
+    else if(m&&(m.link==='performa'||(m.link==='performatim'&&adalahAtasan()))){ var bd4=document.querySelector('.hris-backdrop [data-x]'); if(bd4) bd4.click(); setTab(m.link); }
     else if(m&&m.link==='izin'){ var bd2=document.querySelector('.hris-backdrop [data-x]'); if(bd2) bd2.click(); setTab('izin'); }
     else if(m&&m.link==='profil'){ var bd3=document.querySelector('.hris-backdrop [data-x]'); if(bd3) bd3.click(); setTab('profil'); setTimeout(function(){ var c=document.getElementById('ddCard'); if(c){ c.open=true; c.scrollIntoView({behavior:'smooth',block:'start'}); } },400); } }; }); }
   // ---------------------------------------------------------------- Pengumuman & pembaruan sistem (topbar)

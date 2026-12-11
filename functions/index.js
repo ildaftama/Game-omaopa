@@ -1032,8 +1032,10 @@ async function hitungDisiplin(anggota, dari, sampai) {
   ls.forEach((x) => { const v = x.data(), o = per[v.karyawanUid]; if (!o || v.status !== 'approved') return; o.lemburN++; o.lemburMenit += Number(v.durasiLemburMenit) || 0; });
   const bulanAkhir = sampai.slice(0, 7);
   anggota.forEach((a) => { const h = hrMap[a.uid] || {}, o = per[a.uid];
-    o.spSemua = (h.sp || []).map((x) => ({ ke: Number(x.ke) || 0, tanggal: x.tanggal || '', sampai: x.berlakuSampai || '', alasan: String(x.alasan || '').slice(0, 160) }));
-    o.sp = o.spSemua.filter((x) => !x.sampai || x.sampai >= hariIni).sort((p, q) => q.ke - p.ke);
+    o.spSemua = (h.sp || []).map((x) => ({ jenis: jenisSurat(x), ke: Number(x.ke) || 0, nomor: x.nomor || '', tanggal: x.tanggal || '', sampai: x.berlakuSampai || '', alasan: String(x.alasan || '').slice(0, 160) }));
+    const spBerlaku = o.spSemua.filter((x) => !x.sampai || x.sampai >= hariIni);
+    o.sp = spBerlaku.filter((x) => x.jenis === 'sp').sort((p, q) => q.ke - p.ke);   // hanya SP yang ikut Gate System & kartu "SP aktif"
+    o.st = spBerlaku.filter((x) => x.jenis === 'st');
     o.denda = (h.denda || []).filter((x) => String(x.tanggal || '') >= dari && String(x.tanggal || '') <= sampai).map((x) => ({ tanggal: x.tanggal || '', nominal: Number(x.nominal) || 0, alasan: String(x.alasan || '').slice(0, 160) }));
     o.dendaTotal = o.denda.reduce((s2, x) => s2 + x.nominal, 0);
     const kp = (h.kpi || []).filter((x) => x.periode && x.periode <= bulanAkhir).sort((p, q) => String(q.periode).localeCompare(String(p.periode)));
@@ -1043,6 +1045,101 @@ async function hitungDisiplin(anggota, dari, sampai) {
     ['telatList', 'tidakList', 'cutiList', 'kecList', 'pulangAwalList'].forEach((k) => o[k].sort((p, q) => p.tgl.localeCompare(q.tgl))); });
   return { per, hariIni, pengecualian: kec, harian: Object.keys(harian).sort().map((t) => harian[t]) };
 }
+// ---------------------------------------------------------------- Surat HR: SP 1–3, Surat Teguran (ST), Surat Perjanjian (feedback HRD #14–18, 11 Des 2026)
+// Tetap disimpan di karyawanHR/{uid}.sp (array) supaya Performa tim, Gate System grading, dan /tim lama tetap jalan.
+// jenis: 'sp' (ke 1–3) | 'st' | 'perjanjian'. Nomor surat otomatis per tahun & jenis (settings/suratNomor).
+// Surat SP/ST dibuat otomatis jadi dokumen siap cetak (surat-hr.js); Surat Perjanjian = berkas bertanda tangan yang diunggah HRD.
+const JENIS_SURAT = { sp: 'Surat Peringatan', st: 'Surat Teguran', perjanjian: 'Surat Perjanjian' };
+const ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const jenisSurat = (x) => (x && JENIS_SURAT[x.jenis] ? x.jenis : 'sp');
+async function aturanSurat() { const s = await db.doc('settings/suratHR').get(), v = s.exists ? s.data() : {};
+  return { kode: v.kode || 'HRD-OOC', kota: v.kota || 'Sleman', penandatangan: v.penandatangan || '', jabatan: v.jabatan || 'Human Resources Development', masaSp: Number(v.masaSp) || 6, masaSt: Number(v.masaSt) || 3 }; }
+async function nomorSuratBaru(jenis, ke, tanggal) {
+  const th = String(tanggal).slice(0, 4), bl = Number(String(tanggal).slice(5, 7)) || 1, A = await aturanSurat(), ref = db.doc('settings/suratNomor');
+  const n = await db.runTransaction(async (tx) => { const s = await tx.get(ref), v = s.exists ? s.data() : {}, k = th + '_' + jenis, nx = (Number(v[k]) || 0) + 1; tx.set(ref, { [k]: nx }, { merge: true }); return nx; });
+  const kode = jenis === 'sp' ? 'SP-' + ke : jenis === 'st' ? 'ST' : 'SPJ';
+  return String(n).padStart(3, '0') + '/' + kode + '/' + A.kode + '/' + ROMAWI[bl - 1] + '/' + th;
+}
+const TGL = /^\d{4}-\d{2}-\d{2}$/;
+exports.suratSimpan = onCall(async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {}, uid = String(d.uid || '');
+  if (!/^[\w-]{3,80}$/.test(uid)) throw new HttpsError('invalid-argument', 'Karyawan tidak valid.');
+  const jenis = JENIS_SURAT[d.jenis] ? d.jenis : 'sp', ke = jenis === 'sp' ? Math.max(1, Math.min(3, Number(d.ke) || 1)) : 0;
+  const tanggal = TGL.test(d.tanggal || '') ? d.tanggal : tanggalJkt(new Date()), berlakuSampai = TGL.test(d.berlakuSampai || '') ? d.berlakuSampai : '';
+  const alasan = String(d.alasan || '').trim().slice(0, 600); if (!alasan) throw new HttpsError('invalid-argument', 'Isi alasan / pelanggaran.');
+  const [kw, A, olehNama] = await Promise.all([db.doc('karyawan/' + uid).get(), aturanSurat(), namaPengguna(oleh)]);
+  if (!kw.exists) throw new HttpsError('not-found', 'Karyawan tidak ditemukan.');
+  const nomor = String(d.nomor || '').trim().slice(0, 80) || await nomorSuratBaru(jenis, ke, tanggal);
+  const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), jenis, ke, nomor, tanggal, berlakuSampai, alasan,
+    rincian: String(d.rincian || '').trim().slice(0, 1500), aturan: String(d.aturan || '').trim().slice(0, 300), dariSaran: d.dariSaran === true,
+    ttd: { nama: A.penandatangan || olehNama, jabatan: A.jabatan, kota: A.kota }, dibuatOleh: oleh, dibuatOlehNama: olehNama, dibuatPada: new Date().toISOString() };
+  const ref = db.doc('karyawanHR/' + uid);
+  const list = await db.runTransaction(async (tx) => { const s = await tx.get(ref), cur = (s.exists && s.get('sp')) || []; const l = cur.concat([it]); tx.set(ref, { sp: l, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true }); return l; });
+  // notifikasi: karyawan (selalu, termasuk akun imp_…) + atasannya
+  const nama = kw.get('namaLengkap') || 'Karyawan', label = jenis === 'sp' ? 'SP ' + ke : JENIS_SURAT[jenis];
+  const sampaiTx = berlakuSampai ? ', berlaku sampai ' + tglPanjang(berlakuSampai) : '';
+  await db.collection('karyawanNotif').add({ karyawanUid: uid, isRead: false, createdAt: admin.firestore.FieldValue.serverTimestamp(), link: 'performa',
+    title: 'Kamu menerima ' + label, body: label + ' (' + nomor + ')' + sampaiTx + '. Alasan: ' + alasan.slice(0, 160) + '. Surat bisa dibuka di Tim › Performa.' });
+  let nAtasan = 0; if (jenis !== 'perjanjian' || d.beritahuAtasan) { try { nAtasan = await kirimKeAtasanLink(uid, label + ' untuk ' + nama, nama + ' menerima ' + label + sampaiTx + '. Alasan: ' + alasan.slice(0, 140) + '.', 'performatim'); } catch (e) { console.error('notif atasan surat', e.message); } }
+  await denyut('surat');
+  return { ok: true, list, item: it, nAtasan };
+});
+function tglPanjang(s) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? (+m[3]) + ' ' + ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][+m[2] - 1] + ' ' + m[1] : ''; }
+async function kirimKeAtasanLink(uidKaryawan, judul, isi, link) {
+  const atasan = await atasanDari(uidKaryawan); if (!atasan.length) return 0;
+  const b = db.batch(), now = admin.firestore.FieldValue.serverTimestamp();
+  atasan.forEach((a) => b.set(db.collection('karyawanNotif').doc(), { karyawanUid: a, isRead: false, createdAt: now, title: judul, body: isi, link }));
+  await b.commit(); return atasan.length;
+}
+exports.suratUbah = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
+  await pastikanIzin(req, 'ubahKaryawan'); const d = req.data || {}, uid = String(d.uid || ''), id = String(d.id || '');
+  if (!/^[\w-]{3,80}$/.test(uid) || !/^[\w-]{3,40}$/.test(id)) throw new HttpsError('invalid-argument', 'Data tidak valid.');
+  const ref = db.doc('karyawanHR/' + uid), s = await ref.get(), cur = (s.exists && s.get('sp')) || [], it = cur.find((x) => x.id === id);
+  if (!it) throw new HttpsError('not-found', 'Surat tidak ditemukan.');
+  if (d.hapus) { if (it.berkas && it.berkas.path) await hapusBerkas(it.berkas.path); const l = cur.filter((x) => x.id !== id); await ref.set({ sp: l }, { merge: true }); await denyut('surat'); return { ok: true, list: l }; }
+  if (d.berkas) { // unggah berkas bertanda tangan (base64), maks 6 MB
+    const b = d.berkas, tipe = String(b.tipe || ''), nama = String(b.nama || 'surat').replace(/[^\w.\- ]/g, '').slice(0, 80) || 'surat';
+    if (!/^(application\/pdf|image\/(jpeg|png))$/.test(tipe)) throw new HttpsError('invalid-argument', 'Berkas harus PDF, JPG, atau PNG.');
+    const buf = Buffer.from(String(b.data || ''), 'base64'); if (!buf.length || buf.length > 6 * 1024 * 1024) throw new HttpsError('invalid-argument', 'Ukuran berkas maksimal 6 MB.');
+    const ext = tipe === 'application/pdf' ? 'pdf' : tipe === 'image/png' ? 'png' : 'jpg', path = 'suratKaryawan/' + uid + '/' + id + '.' + ext;
+    if (it.berkas && it.berkas.path && it.berkas.path !== path) await hapusBerkas(it.berkas.path);
+    await bucket().file(path).save(buf, { contentType: tipe, resumable: false, metadata: { cacheControl: 'private, max-age=0' } });
+    it.berkas = { path, nama, tipe, ukuran: buf.length, pada: new Date().toISOString() };
+  }
+  if (d.hapusBerkas && it.berkas) { await hapusBerkas(it.berkas.path); delete it.berkas; }
+  ['alasan', 'rincian', 'aturan'].forEach((k) => { if (typeof d[k] === 'string') it[k] = d[k].trim().slice(0, k === 'rincian' ? 1500 : 600); });
+  if (TGL.test(d.berlakuSampai || '')) it.berlakuSampai = d.berlakuSampai; if (d.berlakuSampai === '') it.berlakuSampai = '';
+  await ref.set({ sp: cur }, { merge: true }); await denyut('surat'); return { ok: true, list: cur };
+});
+// unduh berkas surat: pemilik surat atau HRD
+exports.suratBerkas = onCall({ memory: '512MiB' }, async (req) => {
+  const uidSaya = butuhLogin(req), d = req.data || {}, uid = String(d.uid || uidSaya), id = String(d.id || '');
+  if (uid !== uidSaya) await pastikanIzin(req, 'lihatKaryawan');
+  const s = await db.doc('karyawanHR/' + uid).get(), it = ((s.exists && s.get('sp')) || []).find((x) => x.id === id);
+  if (!it || !it.berkas || !it.berkas.path) throw new HttpsError('not-found', 'Berkas belum diunggah HRD.');
+  const [buf] = await bucket().file(it.berkas.path).download(); return { nama: it.berkas.nama, tipe: it.berkas.tipe, data: buf.toString('base64') };
+});
+// monitoring SP / ST / perjanjian seluruh karyawan
+exports.suratMonitoring = onCall({ timeoutSeconds: 60 }, async (req) => {
+  await pastikanIzin(req, 'lihatKaryawan'); const hariIni = tanggalJkt(new Date());
+  const [akun, sh, A] = await Promise.all([akunAktifPA(true), db.collection('karyawanHR').get(), aturanSurat()]), byU = {}; akun.forEach((a) => { byU[a.uid] = a; });
+  const items = [];
+  sh.forEach((x) => { const a = byU[x.id]; if (!a) return; (x.get('sp') || []).forEach((s) => { const j = jenisSurat(s), aktif = !s.berlakuSampai || s.berlakuSampai >= hariIni;
+    items.push({ uid: x.id, nama: a.nama, divisi: a.divisi, subDivisi: a.subDivisi, outlet: a.outlet, posisi: a.posisi, nip: a.nip, aktifKaryawan: a.aktif, nonaktif: !a.aktif,
+      id: s.id, jenis: j, ke: Number(s.ke) || 0, nomor: s.nomor || '', tanggal: s.tanggal || '', berlakuSampai: s.berlakuSampai || '', alasan: s.alasan || '', rincian: s.rincian || '', aturan: s.aturan || '',
+      ttd: s.ttd || null, berkas: s.berkas ? { nama: s.berkas.nama, tipe: s.berkas.tipe, ukuran: s.berkas.ukuran } : null, dibuatOlehNama: s.dibuatOlehNama || '', dariSaran: !!s.dariSaran,
+      aktif, sisaHari: s.berlakuSampai ? Math.round((Date.parse(s.berlakuSampai) - Date.parse(hariIni)) / 864e5) : null }); }); });
+  return { hariIni, aturan: A, items: items.sort((p, q) => String(q.tanggal).localeCompare(String(p.tanggal))),
+    akun: akun.filter((a) => a.aktif).map((a) => ({ uid: a.uid, nama: a.nama, divisi: a.divisi, subDivisi: a.subDivisi, outlet: a.outlet, posisi: a.posisi, nip: a.nip })) };
+});
+exports.suratAturan = onCall(async (req) => {
+  const d = req.data || {};
+  if (d.simpan) { await pastikanIzin(req, 'ubahKaryawan'); const T = (v, n) => String(v || '').trim().slice(0, n);
+    await db.doc('settings/suratHR').set({ kode: T(d.kode, 30) || 'HRD-OOC', kota: T(d.kota, 40) || 'Sleman', penandatangan: T(d.penandatangan, 80), jabatan: T(d.jabatan, 80) || 'Human Resources Development',
+      masaSp: Math.max(1, Math.min(24, Number(d.masaSp) || 6)), masaSt: Math.max(1, Math.min(24, Number(d.masaSt) || 3)) }, { merge: true }); }
+  else await pastikanIzin(req, 'lihatKaryawan');
+  return aturanSurat();
+});
 exports.performaTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {};
   const hariIni = tanggalJkt(new Date()), bulan = /^\d{4}-\d{2}$/.test(d.bulan || '') ? d.bulan : hariIni.slice(0, 7);
@@ -2847,7 +2944,7 @@ exports.payrollInputSimpan = onCall(async (req) => {
 
 // ================================================================ DENYUT (pembaruan otomatis tanpa refresh)
 // Tiap perubahan penting menaikkan settings/denyut.<topik>; /tim & /hrd mendengarkan dokumen ini dan memuat ulang tab yang relevan.
-const TOPIK_DENYUT = ['izin', 'izinAturan', 'cuti', 'cutiAturan', 'lembur', 'jadwal', 'absen', 'payroll', 'karyawan', 'peran', 'dataDiri', 'tampilan'];
+const TOPIK_DENYUT = ['izin', 'izinAturan', 'cuti', 'cutiAturan', 'lembur', 'jadwal', 'absen', 'payroll', 'karyawan', 'peran', 'dataDiri', 'tampilan', 'surat'];
 function denyut(...topik) {
   const d = { pada: admin.firestore.FieldValue.serverTimestamp() }, t = Date.now(); topik.filter((x) => TOPIK_DENYUT.includes(x)).forEach((x) => { d[x] = t; });
   return db.doc('settings/denyut').set(d, { merge: true }).catch((e) => console.error('denyut', e.message));
