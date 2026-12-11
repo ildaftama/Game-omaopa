@@ -790,7 +790,7 @@ exports.timSaya = onCall(async (req) => {
   const [cs, ls, as, js, is] = await Promise.all([
     db.collection('cuti').where('status', '==', 'pending').get(),
     db.collection('lembur').where('status', '==', 'pending').get(),
-    db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<=', akhir).get(),
+    absenRentang([...ids], mulai, akhir),
     db.collection('jadwal').where('tanggal', '==', tanggal).get(),
     db.collection('izin').where('status', '==', 'pending').get(),
   ]);
@@ -964,7 +964,7 @@ exports.jadwalTim = onCall(async (req) => {
   let absen = [];
   if (d.absen) {
     const mulai = new Date(d.dari + 'T00:00:00+07:00'), akhir = new Date(new Date(d.sampai + 'T00:00:00+07:00').getTime() + 30 * 3600e3);
-    const as = await db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<', akhir).get();
+    const as = await absenRentang([...ids], mulai, akhir);
     as.forEach((x) => { const v = x.data(); if (!ids.has(v.karyawanUid) || !v.createdAt) return; const t = v.createdAt.toDate();
       absen.push({ uid: v.karyawanUid, tgl: tanggalJkt(t), jam: jamJkt(t), ts: t.getTime(), type: v.type, mode: v.mode || 'normal', outlet: v.outlet || '', backup: v.mode === 'backup' ? (v.backupStatus || '') : '', wajah: v.wajah ? v.wajah.status : '',
         ...(v.mode === 'wfa' ? { wfa: v.wfaStatus || 'disetujui', lokasi: v.lokasiRingkas ? { teks: v.lokasiRingkas.teks || '', dekat: v.lokasiRingkas.dekat || '', jarak: v.lokasiRingkas.jarakM == null ? null : v.lokasiRingkas.jarakM, akurasi: v.lokasiRingkas.akurasi == null ? null : v.lokasiRingkas.akurasi } : null, photoPath: v.fotoDihapus ? '' : (v.photoPath || '') } : {}) }); });
@@ -989,14 +989,22 @@ function cocokPengecualian(p, a) {
 }
 // Disiplin per orang dalam rentang tanggal: hadir, telat, alpha (tidak hadir), cuti, lembur, SP, denda, KPI.
 // Aturan sama dengan tanda di grid jadwal; hari sebelum seseorang mulai absen di web & hari yang dikecualikan HRD tidak dinilai.
+// Absen beberapa orang dalam rentang waktu. Tim kecil (≤60 orang): ambil absen mereka saja (indeks karyawanUid+createdAt),
+// bukan memindai absen seluruh karyawan lalu disaring — hemat read Firestore. Tim besar: satu query rentang biasa.
+async function absenRentang(uids, mulai, akhir) {
+  if (!uids.length) return snapPalsu([]);
+  if (uids.length > 60) return db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<', akhir).get();
+  const q = []; for (let i = 0; i < uids.length; i += 30) q.push(db.collection('attendance').where('karyawanUid', 'in', uids.slice(i, i + 30)).where('createdAt', '>=', mulai).where('createdAt', '<', akhir).get());
+  try { const ss = await Promise.all(q); return snapPalsu([].concat(...ss.map((x) => x.docs.map((d) => ({ id: d.id, d: d.data() }))))); }
+  catch (e) { console.warn('absenRentang cadangan', e.message); return db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<', akhir).get(); }
+}
 async function hitungDisiplin(anggota, dari, sampai) {
   const hariIni = tanggalJkt(new Date()), nowMin = menitDari(jamJkt(new Date()));
   const ids = new Set(anggota.map((a) => a.uid)), info = {}; anggota.forEach((a) => { info[a.uid] = a; });
   const mulai = new Date(dari + 'T00:00:00+07:00'), akhir = new Date(new Date(sampai + 'T00:00:00+07:00').getTime() + 30 * 3600e3);
-  const lihatMundur = new Date(mulai.getTime() - 62 * 864e5);
   const [js, as, cs, ls, kec, izs] = await Promise.all([
     jadwalRentang([...ids], dari, sampai),
-    db.collection('attendance').where('createdAt', '>=', lihatMundur).where('createdAt', '<', akhir).get(),
+    absenRentang([...ids], mulai, akhir),
     db.collection('cuti').where('status', '==', 'approved').get(),
     db.collection('lembur').where('tanggal', '>=', dari).where('tanggal', '<=', sampai).get(),
     ambilPengecualian(dari, sampai),
@@ -1008,6 +1016,11 @@ async function hitungDisiplin(anggota, dari, sampai) {
   const hrMap = {}; hrDocs.forEach((x) => { if (x.exists) hrMap[x.id] = x.data(); });
   const masuk = {}, mulaiPakai = {};
   as.forEach((x) => { const v = x.data(); if (!ids.has(v.karyawanUid) || !v.createdAt) return; const t = tanggalJkt(v.createdAt.toDate()); if (!mulaiPakai[v.karyawanUid] || t < mulaiPakai[v.karyawanUid]) mulaiPakai[v.karyawanUid] = t; });
+  // sudah pakai absen web sebelum rentang ini? cukup 1 dokumen terakhir per orang (dulu: memindai absen semua karyawan 62 hari ke belakang)
+  const cekLalu = [...ids].filter((u) => !mulaiPakai[u] || mulaiPakai[u] >= dari);
+  for (let i = 0; i < cekLalu.length; i += 40) await Promise.all(cekLalu.slice(i, i + 40).map(async (u) => { try {
+    const q = await db.collection('attendance').where('karyawanUid', '==', u).where('createdAt', '<', mulai).orderBy('createdAt', 'desc').limit(1).get();
+    if (!q.empty && q.docs[0].get('createdAt')) mulaiPakai[u] = tanggalJkt(q.docs[0].get('createdAt').toDate()); } catch (e) {} }));
   as.docs.map((x) => x.data()).filter((v) => ids.has(v.karyawanUid) && v.createdAt && v.createdAt.toDate() >= mulai && v.type === 'masuk' && !(v.mode === 'backup' && v.backupStatus === 'ditolak') && !(v.mode === 'wfa' && v.wfaStatus === 'ditolak'))
     .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis())
     .forEach((v) => { const t = v.createdAt.toDate(), k = v.karyawanUid + '_' + tanggalJkt(t); if (!masuk[k]) masuk[k] = { jam: jamJkt(t), backup: v.mode === 'backup' ? (v.backupStatus || 'menunggu') : '' }; });
@@ -3030,7 +3043,7 @@ exports.ajukanLembur = onCall(async (req) => {
   // kalau sudah absen keluar hari itu, langsung hitung durasinya
   let keluar = '', durasi = 0;
   const mulai = new Date(tanggal + 'T00:00:00+07:00'), akhir = new Date(new Date(tanggal + 'T00:00:00+07:00').getTime() + 36 * 3600e3);
-  const as = await db.collection('attendance').where('karyawanUid', '==', uid).get();
+  const as = await absenRentang([uid], mulai, akhir);   // hanya absen hari itu, bukan seluruh riwayat
   as.forEach((x) => { const v = x.data(); const t = v.createdAt && v.createdAt.toDate(); if (v.type === 'keluar' && t && t >= mulai && t < akhir) { const jj = jamJkt(t); if (!keluar || t > keluar.t) keluar = { t, jj }; } });
   if (keluar && jd.jamSelesai) durasi = Math.max(0, menitLembur(jd.jamSelesai, keluar.jj));
   await ref.set({ karyawanUid: uid, tanggal, pengajuan: true, alasan, rencanaMulai, rencanaSelesai: rencana, jamSelesaiJadwal: jd.jamSelesai || '', jamKeluarAktual: keluar ? keluar.jj : '',
