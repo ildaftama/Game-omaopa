@@ -532,3 +532,10 @@
 .st-dad>small{display:block;margin-top:6px;color:#7a6865;font-size:11.5px}
 .st-dadc{color:#a3322b;font-weight:700}
 @media (max-width:640px){.st-dad li{grid-template-columns:1fr auto}.st-dad-i{grid-column:1/-1;order:3;font-size:12.5px}}
+/* Pesanan dadakan sebagai dropdown (owner 2026-12-11) */
+details.st-dad>summary{list-style:none;cursor:pointer;margin-bottom:0;align-items:center}
+details.st-dad>summary::-webkit-details-marker{display:none}
+details.st-dad[open]>summary{margin-bottom:8px}
+.st-dad-cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#d64535;color:#fff;font-style:normal;font-size:11.5px;font-weight:800;box-sizing:border-box}
+.st-dad-tg{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:700;color:#a3322b;white-space:nowrap}
+details.st-dad:not([open])>small{display:none}

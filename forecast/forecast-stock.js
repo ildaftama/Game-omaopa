@@ -363,9 +363,12 @@ window.ForecastStock=(()=>{
   return `${nav}${sums}${legend}${sections||'<div class="st-empty"><b>Tidak ada data untuk filter ini.</b></div>'}<p class="wl-foot">Dari Daily Report. <b>Sisa akhir</b> = stok saat tutup. <b>Jadi waste</b> = kolom waste Daily Report besok pagi (sisa yang dibuang); sisanya dibawa jual lagi. Bila Daily Report besok belum diisi, nasib sisa ditandai "belum tercatat". Terjual = stok jual − sisa akhir (termasuk pesanan).${pend&&nextIn?` ${nf(pend)} sel sisa belum tercatat di Daily Report besok.`:''}</p>`;
  }
  // Notifikasi pesanan dadakan (owner 2026-12-09: notifikasi di tab Stok & Transfer), hari ini & besok.
+ let dadOpen=false;
+ document.addEventListener('toggle',e=>{const d=e.target;if(d?.matches?.('[data-st-dad]')){dadOpen=d.open;const t=d.querySelector('.st-dad-tg');if(t)t.textContent=dadOpen?'Tutup ▴':'Lihat ▾';}},true);
  function dadBoxHtml(ids){
   const tmr=addDay(today(),1),dd=[...dadakan(today()),...dadakan(tmr)].filter(x=>selected!=='__all__'?x.id===selected:!ids||ids.has(x.id));
-  return dd.length?`<div class="st-dad" role="alert"><div class="st-dad-h"><b>🔔 Pesanan dadakan</b><span>Masuk setelah rencana disimpan · kue sudah dipesan, <b>jangan dijual</b> ke pembeli lain</span></div><ul>${dd.map(x=>`<li><span class="st-dad-o">${esc(name(x.id))}${x.date!==today()?' <i>besok</i>':''}</span><span class="st-dad-i">${x.items.map(it=>`${esc(it.name)} <b>${nf(it.q)}</b>`).join(' · ')}</span><span class="st-dad-n">${nf(x.pcs)} pcs${x.rp?` · ${rp(x.rp)}`:''}</span></li>`).join('')}</ul><small>${dd.some(x=>x.date===today())?'Stok jual hari ini sudah dikurangi pesanan ini. ':''}Cek transfer dari outlet terdekat bila stok jadi kurang.</small></div>`:'';
+  // Owner 2026-12-11: daftar disembunyikan dalam dropdown; angka merah = jumlah pesanan (baris), bukan jumlah kue.
+  return dd.length?`<details class="st-dad" data-st-dad${dadOpen?' open':''}><summary class="st-dad-h"><b>🔔 Pesanan dadakan</b><em class="st-dad-cnt" aria-label="${dd.length} pesanan dadakan">${dd.length}</em><span>Masuk setelah rencana disimpan · kue sudah dipesan, <b>jangan dijual</b> ke pembeli lain</span><i class="st-dad-tg" aria-hidden="true">${dadOpen?'Tutup ▴':'Lihat ▾'}</i></summary><ul>${dd.map(x=>`<li><span class="st-dad-o">${esc(name(x.id))}${x.date!==today()?' <i>besok</i>':''}</span><span class="st-dad-i">${x.items.map(it=>`${esc(it.name)} <b>${nf(it.q)}</b>`).join(' · ')}</span><span class="st-dad-n">${nf(x.pcs)} pcs${x.rp?` · ${rp(x.rp)}`:''}</span></li>`).join('')}</ul><small>${dd.some(x=>x.date===today())?'Stok jual hari ini sudah dikurangi pesanan ini. ':''}Cek transfer dari outlet terdekat bila stok jadi kurang.</small></details>`:'';
  }
  function view(){
   if(state.view==='hist')return histShell();
