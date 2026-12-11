@@ -230,7 +230,7 @@ window.ForecastTopdown=(()=>{
    outlets.set(id,{id,recs,prices,base,value,orders:orderQty(id),roti,lw});
   }
   // Target bagi otomatis tanpa tambahan lost-tertangkap (owner 2026-12-04): tambahan itu dikirim lewat saran Malmil.
-  const pred0=window.ForecastDashboard?.predict?.(date)||null,pred=pred0?{...pred0,pure:pred0.pure!=null?pred0.pure-(pred0.cap||0):null}:null;
+  const pred0=window.ForecastDashboard?.predict?.(date)||null,pred=pred0?{...pred0,pure:pred0.pure!=null?pred0.pure-(pred0.cap||0)-(pred0.dem||0):null}:null;
   let wl=null;try{wl=window.ForecastDashboard?.recentWasteLost?.(7)||null;}catch{}
   const W=wl?.wasteThreshold??3.5,L=wl?.lostThreshold??4.5;
   for(const [id,o] of outlets){const r=wl?.byOutlet.get(id);o.wl=r;o.adj=bufferFor(r,W,L);}
@@ -337,6 +337,13 @@ window.ForecastTopdown=(()=>{
  function mmHtml(){const m=mmLeft();if(!m)return '';if(!m.pcs)return m.done?'<div class="ft-boost done">Tambahan Malmil (sering habis) sudah masuk ke rencana ini.</div>':'';
   const ids=[...new Set(m.list.map(x=>x.id))],tip=ids.map(id=>`${name(id)}: ${m.list.filter(x=>x.id===id).map(x=>`${x.p===2?'Cheese':'Choco'} +${x.t}`).join(', ')}`).join('\n');
   return `<div class="ft-boost" title="${esc(tip)}"><span><b>Malmil sering habis</b> di ${ids.length} outlet (permintaan sebenarnya, termasuk yang tidak terlayani, lebih tinggi dari rencana). Saran tambah <b>${nf(m.pcs)} pcs</b> — setengah selisihnya saja supaya tidak overstok.</span><button type="button" class="button fp-primary" data-ft-mm ${locked()?'disabled':''}>Tambahkan ke rencana</button></div>`;}
+ // Tambahan permintaan per outlet x produk (owner 2026-12-11, forecast-demand-add.js): Chiffon, Malmil Choco, Ogura yang
+ // sering habis & jarang sisa. OTOMATIS di pembagian (prediksi Dashboard sudah memuat perkiraan jualnya, dan target
+ // bagi dikurangi jumlah yang sama -- jadi tidak dobel). Forecaster tetap bisa mengubah angkanya sebelum Simpan.
+ function applyDemandAdd(cells){const r=window.ForecastDemandAdd?.forDate?.(date);if(!r)return 0;let n=0;
+  for(const x of r.list){if(!cells[x.id])continue;cells[x.id][x.p]=(Number(cells[x.id][x.p])||0)+x.add;n+=x.add;}return n;}
+ function dmNote(){const r=window.ForecastDemandAdd?.forDate?.(date);if(!r?.pcs)return '';const ids=new Set(r.list.map(x=>x.id));
+  return `<div class="ft-boost done">Pembagian otomatis sudah termasuk <b>+${nf(r.pcs)} pcs</b> untuk produk yang sering habis & jarang sisa di ${ids.size} outlet (Chiffon, Malmil Choco, Ogura) — sebagian dari lost harian, sesuai kenaikan prediksi.</div>`;}
  function boostLeft(){const day=window.ForecastStockBoost?.dates?.[date];if(!day||!draft)return null;let pcs=0;const outlets=new Set(),by=[0,0,0,0];for(const [id,row] of Object.entries(day)){const cells=draft.cells[id];if(!cells)continue;for(const [p,want] of Object.entries(row)){const gap=Number(want)-(Number(cells[p])||0);if(gap>0){pcs+=gap;outlets.add(id);by[+p<2?0:+p<4?1:+p<7?2:3]+=gap;}}}return {pcs,outlets:outlets.size,by};}
  function boostHtml(){const b=boostLeft();if(!b)return '';if(!b.pcs)return '<div class="ft-boost done">Tambahan dari list habis sudah masuk ke rencana ini.</div>';const parts=[['Malmil',b.by[1]],['Chiffon',b.by[3]],['Ogura',b.by[0]],['Mini',b.by[2]]].filter(x=>x[1]).map(x=>`${x[0]} ${x[1]}`).join(', ');return `<div class="ft-boost"><span><b>Banyak outlet habis hari ini.</b> Saran tambah <b>${nf(b.pcs)} pcs</b> di ${b.outlets} outlet (${parts}).</span><button type="button" class="button fp-primary" data-ft-boost ${locked()?'disabled':''}>Tambahkan ke rencana</button></div>`;}
  function allocate(target,perOutlet=true){
@@ -348,6 +355,7 @@ window.ForecastTopdown=(()=>{
   applyModelSplit(cells,c,wOf);
   applyCenters(cells);
   applyTargetedRaise(cells);
+  applyDemandAdd(cells);
   for(const id in cells)cells[id]=cells[id].map(String);
   return cells;
  }
@@ -459,7 +467,10 @@ window.ForecastTopdown=(()=>{
  const demandK=c=>{const full=c.pred?.pure!=null?c.pred.pure+(c.pred.cap||0):null;return full!=null&&c.B>0?full/c.B:null;};
  // Estimasi omzet dari rencana: per produk yang terjual = yang lebih kecil antara rencana kirim dan prediksi permintaan
  // (lebihnya jadi sisa, kurangnya jadi lost), ditambah nilai pesanan tercatat.
- function estOmzet(c,id){const o=c.outlets.get(id),k=demandK(c);if(!o||k==null)return null;const cells=draft.cells[id]||[];let v=0;o.base.forEach((b,p)=>{v+=Math.min(qtyOf(cells[p]),b*k)*(o.prices[p].value||0);});return v+outletTotals(c,id).ordVal;}
+ function estOmzet(c,id){const o=c.outlets.get(id),k=demandK(c);if(!o||k==null)return null;const cells=draft.cells[id]||[];let v=0;
+  // permintaan tambahan dari forecast-demand-add (lost yang diperkirakan bisa terjual), sama dengan yang dipakai Dashboard
+  const DA=window.ForecastDemandAdd,dm={};for(const x of DA?.forDate?.(date)?.list||[])if(x.id===id)dm[x.p]=x.add*(DA.CONV[x.p]||0);
+  o.base.forEach((b,p)=>{v+=Math.min(qtyOf(cells[p]),b*k+(dm[p]||0))*(o.prices[p].value||0);});return v+outletTotals(c,id).ordVal;}
  const estTotal=c=>{let s=0,any=false;for(const id of c.ids){const v=estOmzet(c,id);if(v!=null){s+=v;any=true;}}return any?s:null;};
  function breakdown(d){
   const sd=date,sc=cache;date=d;
@@ -618,7 +629,7 @@ window.ForecastTopdown=(()=>{
       <div class="ft-target"><label for="ft-target">Target omzet reguler</label><div class="ft-target-input"><span>Rp</span><input id="ft-target" inputmode="numeric" value="${esc(nf(draft.target))}" autocomplete="off"></div><small>${diff==null?'':Math.abs(diff)<.05?'sesuai prediksi':`${diff>0?'+':''}${diff.toLocaleString('id-ID',{maximumFractionDigits:1})}% dari prediksi`}</small></div>
      </div>
      ${pred?`<div class="ft-chips"><span class="ft-chips-l">Buffer</span>${BUFFERS.map(b=>`<button type="button" class="ft-chip ${Math.abs((diff??-99)-b)<.05?'on':''} ${b===c.net.pct?'sug':''}" data-ft-buffer="${b}">${b?(b>0?'+':'−')+Math.abs(b)+'%':'0%'}${b===c.net.pct?' · saran':''}</button>`).join('')}</div>`:''}
-     ${(()=>{const a=[eventAdvice(c),boostHtml(),mmHtml(),dayWarn(),pred?netWhy(c):'',rainSummary(c)].filter(Boolean).join('');return a?`<div class="ft-advice"><span class="ft-advice-h">Saran untuk tanggal ini</span>${a}</div>`:'';})()}
+     ${(()=>{const a=[eventAdvice(c),boostHtml(),dmNote(),mmHtml(),dayWarn(),pred?netWhy(c):'',rainSummary(c)].filter(Boolean).join('');return a?`<div class="ft-advice"><span class="ft-advice-h">Saran untuk tanggal ini</span>${a}</div>`:'';})()}
      <div class="ft-ctrl-act"><label class="ft-toggle"><input type="checkbox" id="ft-per-outlet" ${draft.perOutlet?'checked':''}> Sesuaikan porsi outlet dari waste & habis stok <small>(${adjN} outlet digeser)</small></label><button type="button" class="button fp-primary" data-ft-allocate>Bagi otomatis ke outlet & produk</button></div>
     </div>
     <div class="ft-kpis">

@@ -587,6 +587,10 @@ window.ForecastDashboard=(()=>{
  // sejak LOST_CAP_FROM -- berapa bagian tambahan yang BENAR-BENAR terwujud di omzet real (real / prediksi tanpa
  // tambahan - 1, dibagi tambahan). Tidak terwujud -> tambahan menyusut sendiri ke 0; terwujud -> tetap penuh.
  // Prior 1 dengan bobot 4 hari supaya tidak loncat karena 1-2 hari ramai/sepi. Hanya bisa MENGECILKAN.
+ // Tambahan permintaan per outlet x produk (forecast-demand-add.js, owner 2026-12-11): perkiraan tambahan JUAL dari
+ // saran tambah kiriman produk yang sering habis & jarang sisa. Data s.d. D-2 (sama dengan kunci), mulai FROM modul;
+ // setelah forecaster menyimpan, angkanya ikut terkunci lewat potret prediksi.
+ const demAt=(date,outletId)=>{try{return window.ForecastDemandAdd?.expectRevenue?.(date,outletId)||0;}catch{return 0;}};
  const capW=date=>date>=LOST_CAP_FROM?LOST_CAP[new Date(date+'T12:00:00Z').getUTCDay()]:0;
  const CAP_SCALE=new Map();let capScaleFn=null;
  const capScale=date=>{if(date<LOST_CAP_FROM)return 0;try{if(capScaleFn)return capScaleFn(date);}catch{}return 1;};
@@ -781,7 +785,7 @@ window.ForecastDashboard=(()=>{
    capScaleFn=scaleAt;}
   // Alat uji mundur (owner 2026-12-08, koreksi akhir pekan): tidak dipakai tampilan.
   if(outletId==='__all__')window.__fdBT=ds=>ds.map(d=>{const f=frozenAt(d).pure;return {d,a:pureVal.get(d)??null,f,c:calib(d),cu:calibUsed(d),adj:adj(d),perf:perf(d),cap:lostCap(d)};});
-  const forecastPureAt=date=>{const v=isPast(date)||isLock(date)?frozenAt(date).pure:pureEngine.forecastAt(date);return v==null?null:v*calibUsed(date)*adj(date)*perf(date)*lostCap(date);};
+  const forecastPureAt=date=>{const fz=isPast(date)||isLock(date),v=fz?frozenAt(date).pure:pureEngine.forecastAt(date);return v==null?null:v*calibUsed(date)*adj(date)*perf(date)*lostCap(date)+(isPast(date)?0:demAt(date,outletId));};
   // Pesanan ikut dikunci (owner 2026-12-09, mulai tanggal 9 Des saja; 10 Des dibiarkan): nilai pesanan yang tercatat
   // di rencana tim saat forecaster menyimpan (baseline, harga rencana), bukan pesanan yang masuk sesudahnya.
   const PES_LOCK_DATES=new Set(['2026-12-09']);
@@ -1698,7 +1702,7 @@ window.ForecastDashboard=(()=>{
   return `<article class="workspace-card fd-brief"><div class="fd-brief-head"><span class="micro-label">RINGKASAN${outletId==='__all__'?' · SEMUA OUTLET':''}</span><button type="button" class="button fp-primary" data-go="forecast" data-fp-mode="topdown">Buat forecast →</button></div><div class="fd-kpis">${kpis}</div>${outletId==='__all__'?att:''}</article>`;
  }
  function insight(date){try{return revenueTrend('__all__')?.weekdayBias?.(date)||null;}catch{return null;}}
- function predict(date,raw){try{const t=revenueTrend('__all__'),r=(raw?t?.rowsRaw:t?.rowsGross)?.find(x=>x.date===date);return r?{pinned:r.pinned||null,pure:r.forecastPure,total:r.forecastTotal,cap:r.forecastPure!=null?r.forecastPure-r.forecastPure/lostCap(date):0}:null;}catch{return null;}}
+ function predict(date,raw){try{const t=revenueTrend('__all__'),r=(raw?t?.rowsRaw:t?.rowsGross)?.find(x=>x.date===date);return r?{pinned:r.pinned||null,pure:r.forecastPure,total:r.forecastTotal,cap:r.forecastPure!=null?(r.forecastPure-demAt(date))-(r.forecastPure-demAt(date))/lostCap(date):0,dem:r.pinned?0:demAt(date)}:null;}catch{return null;}}
  // Dipakai saran buffer "Forecast dari omzet": waste (sheet WASTE, nominal / omzet ESB) dan
  // menit habis stok (sheet rekap) untuk N TANGGAL TERAKHIR YANG SUDAH DIISI tim (bukan N hari
  // kalender -- sheet sering telat 1-3 hari), jaringan & per outlet. Sama aturannya dengan kartu
