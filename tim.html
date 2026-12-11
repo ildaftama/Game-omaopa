@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=87"></script>
+<script type="module" src="core-hrd.js?v=88"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="idp-vis.js?v=7"></script>
 <script src="slip-gaji.js?v=4"></script>
@@ -1706,7 +1706,7 @@
     if(!k) kb.innerHTML=empty('star','Belum ada penilaian','Skor KPI muncul di sini setelah atasan dan HRD menilai kinerjamu.');
     else mountDrill(kb,{ title:'Skor KPI',
       html:function(){ var s=Math.max(0,Math.min(100,+k.skor||0));
-        return '<div class="score"><div class="ring '+toneSkor(s)+'" style="--p:'+s+'"><b>'+esc(k.skor)+'</b></div><div><h4>'+esc(periodeLabel(k.periode))+'</h4><p>'+esc(k.catatan||(s>=85?'Kinerja sangat baik. Pertahankan!':s>=70?'Kinerja baik.':s>=55?'Masih ada yang perlu ditingkatkan.':'Perlu perbaikan, diskusikan dengan atasanmu.'))+'</p></div></div>'
+        return '<div class="score"><div class="ring '+toneSkor(s)+'" style="--p:'+s+'"><b>'+esc(k.skor)+'</b></div><div><h4>'+esc(periodeLabel(k.periode))+(+k.nominal?' <span class="pill ok" style="margin-left:6px">'+esc('Rp'+Number(k.nominal).toLocaleString('id-ID'))+'</span>':'')+'</h4><p>'+esc(k.catatan||(s>=85?'Kinerja sangat baik. Pertahankan!':s>=70?'Kinerja baik.':s>=55?'Masih ada yang perlu ditingkatkan.':'Perlu perbaikan, diskusikan dengan atasanmu.'))+'</p></div></div>'
           +(riwayat.length>1||(k.rincian&&k.rincian.length)?'<div class="sum-list" style="margin-top:14px">'+((k.rincian&&k.rincian.length)?sumRow('rinci',k.rincian.length,'Rincian penilaian','per indikator','info'):'')+(riwayat.length>1?sumRow('riwayat',riwayat.length,'Riwayat skor','semua periode',''):'')+'</div>':''); },
       bind:function(el,push){ bindSums(el,{
         rinci:function(){ push({ title:'Rincian '+periodeLabel(k.periode), html:function(){ return k.rincian.map(function(r){ return meter(r.nama+(r.bobot?' · bobot '+r.bobot+'%':''),+r.skor||0,100,toneSkor(+r.skor||0),esc(r.skor)); }).join(''); } }); },

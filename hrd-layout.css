@@ -1116,3 +1116,15 @@ details.grp>.grp-body>.hris-row{border-bottom:1px solid var(--line)}
 .asp-f{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--sub);margin-top:auto}
 .asp-tgh{font-size:12px;font-weight:600;color:#2f7a4f}
 @media (max-width:640px){.asp-grid{grid-template-columns:1fr}.psh-aksi .btn{flex:1 1 auto}.psh-aksi .spacer{display:none}}
+/* Upload massal denda & KPI (11 Des 2026) */
+.dk-src{display:grid;grid-template-columns:1fr 1.4fr;gap:14px}
+.dk-src textarea{width:100%;resize:vertical;font-size:12.5px}
+.dk-kpis{margin:14px 0 10px}
+.dk-tab{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.dk-tab table{width:100%;border-collapse:collapse;font-size:12.5px}
+.dk-tab th{position:sticky;top:0;background:var(--paper);text-align:left;font-weight:600;color:var(--sub);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+.dk-tab td{padding:7px 10px;border-bottom:1px solid var(--line-2,#eef1f5);vertical-align:top}
+.dk-tab td small{display:block;color:var(--sub);font-size:11.5px;margin-top:2px}
+.dk-tab td select{max-width:230px;font-size:12.5px;padding:4px 6px}
+.dk-tab tr.warn td{background:#fff8ec}.dk-tab tr.bad td{background:#fdf0ef}.dk-tab tr.mute td{opacity:.55}
+@media (max-width:640px){.dk-src{grid-template-columns:1fr}.dk-tab td select{max-width:160px}}

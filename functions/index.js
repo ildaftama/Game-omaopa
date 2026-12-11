@@ -1283,6 +1283,95 @@ exports.aspHrdUbah = onCall(async (req) => {
 exports.psHitung = onCall(async (req) => { await pastikanIzin(req, 'lihatKaryawan');
   const [a, b] = await Promise.all([db.collection('pengajuanSurat').where('status', '==', 'menunggu').count().get(), db.collection('aspirasi').where('status', '==', 'baru').count().get()]);
   return { surat: a.data().count, aspirasi: b.data().count }; });
+// ================================================================ DENDA & KPI massal (feedback HRD #19 & #20, 11 Des 2026)
+// HRD unggah/tempel tabel: ID karyawan (NIP), nama, periode/tanggal, skor (KPI), nominal, catatan.
+// Dicocokkan dulu (pratinjau): NIP → nama persis → nama mirip; baru disimpan ke karyawanHR.denda / karyawanHR.kpi (sama seperti input satu per satu).
+const kunciNip = (v) => String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^0+/, '');
+const BLN_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const NAMA_BLN_DK = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const rpDK = (n) => 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+function rapikanBarisDK(jenis, r, i) {
+  const T = (v, n) => String(v == null ? '' : v).trim().slice(0, n), angka = (v) => { if (typeof v === 'number') return v; const x = Number(String(v == null ? '' : v).replace(/[^0-9.,-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isFinite(x) ? x : NaN; };
+  const o = { baris: Number(r.baris) || i + 2, nip: T(r.nip, 40), nama: T(r.nama, 120), catatan: T(r.catatan, 300), galat: '' };
+  if (jenis === 'kpi') { o.periode = BLN_RE.test(r.periode || '') ? r.periode : ''; o.skor = angka(r.skor); o.nominal = r.nominal === '' || r.nominal == null ? 0 : angka(r.nominal);
+    if (!o.periode) o.galat = 'Periode tidak terbaca'; else if (!isFinite(o.skor) || o.skor < 0 || o.skor > 100) o.galat = 'Skor harus 0–100'; else if (!isFinite(o.nominal) || o.nominal < 0) o.galat = 'Nominal tidak valid';
+    o.skor = Math.round(o.skor * 100) / 100; o.nominal = Math.round(o.nominal || 0); }
+  else { o.tanggal = TGL.test(r.tanggal || '') ? r.tanggal : ''; o.nominal = angka(r.nominal);
+    if (!o.tanggal) o.galat = 'Tanggal tidak terbaca'; else if (!isFinite(o.nominal) || o.nominal <= 0) o.galat = 'Nominal kosong / tidak valid'; o.nominal = Math.round(o.nominal || 0); }
+  if (!o.nip && !o.nama) o.galat = 'ID dan nama kosong';
+  return o;
+}
+async function cocokkanDK(rows) {
+  const [akun, semua] = await Promise.all([akunAktifPA(), akunAktifPA(true)]), perNip = {};
+  semua.forEach((a) => { const k = kunciNip(a.nip); if (k) (perNip[k] = perNip[k] || []).push(a); });
+  const sisa = [];
+  rows.forEach((r) => { if (r.galat) return; const c = (perNip[kunciNip(r.nip)] || []); const ak = c.filter((a) => a.aktif), pilih = ak.length === 1 ? ak[0] : c.length === 1 ? c[0] : null;
+    if (r.nip && pilih) { r.uid = pilih.uid; r.namaWeb = pilih.nama; r.cocok = 'id'; r.nonaktif = !pilih.aktif; if (r.nama && skorNama(r.nama, pilih.nama) < 0.6 && namaKunci(r.nama) !== namaKunci(pilih.nama)) r.peringatan = 'ID cocok, tapi nama di file berbeda'; }
+    else sisa.push(r); });
+  if (sisa.length) { cocokkanNamaPA(sisa, akun); cocokkanMiripPA(sisa, akun, semua);
+    sisa.forEach((r) => { if (!r.uid && r.arsip && r.arsip.length === 1) { const a = semua.find((x) => x.uid === r.arsip[0]); r.uid = a.uid; r.namaWeb = a.nama; r.cocok = 'mirip'; r.nonaktif = true; } delete r.arsip; delete r.kandidat;
+      if (r.uid && r.cocok === 'persis') r.cocok = 'nama'; }); }
+  const info = {}; semua.forEach((a) => { info[a.uid] = a; });
+  rows.forEach((r) => { const a = info[r.uid]; if (a) { r.divisi = a.divisi; r.subDivisi = a.subDivisi; r.outlet = a.outlet; r.nipWeb = a.nip; } });
+  return { akun: akun.map((a) => ({ uid: a.uid, nama: a.nama, sub: [a.nip, a.outlet || a.subDivisi].filter(Boolean).join(' · ') })) };
+}
+exports.dkPratinjau = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
+  await pastikanIzin(req, 'ubahKaryawan'); const d = req.data || {}, jenis = d.jenis === 'kpi' ? 'kpi' : 'denda';
+  const rows = (Array.isArray(d.rows) ? d.rows : []).slice(0, 2000).map((r, i) => rapikanBarisDK(jenis, r || {}, i));
+  if (!rows.length) throw new HttpsError('invalid-argument', 'Tabel kosong.');
+  const { akun } = await cocokkanDK(rows);
+  // tandai yang sudah ada: KPI periode sama akan DIGANTI; denda tanggal+nominal+catatan sama = dobel (dilewati)
+  const uids = [...new Set(rows.filter((r) => r.uid).map((r) => r.uid))], hr = {};
+  for (let i = 0; i < uids.length; i += 300) { const s = await db.getAll(...uids.slice(i, i + 300).map((u) => db.doc('karyawanHR/' + u))); s.forEach((x) => { hr[x.id] = x.exists ? x.data() : {}; }); }
+  rows.forEach((r) => { if (!r.uid) return; const h = hr[r.uid] || {};
+    if (jenis === 'kpi') { const lama = (h.kpi || []).find((x) => x.periode === r.periode); if (lama) r.ganti = { skor: Number(lama.skor) || 0, nominal: Number(lama.nominal) || 0 }; }
+    else if ((h.denda || []).some((x) => x.tanggal === r.tanggal && Number(x.nominal) === r.nominal && String(x.alasan || '').trim() === r.catatan)) r.dobel = true; });
+  return { rows, akun };
+});
+exports.dkSimpan = onCall({ timeoutSeconds: 300, memory: '512MiB' }, async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {}, jenis = d.jenis === 'kpi' ? 'kpi' : 'denda', kabari = d.kabari !== false;
+  const rows = (Array.isArray(d.rows) ? d.rows : []).slice(0, 2000).map((r, i) => Object.assign(rapikanBarisDK(jenis, r || {}, i), { uid: /^[\w-]{3,80}$/.test(r && r.uid || '') ? r.uid : '' })).filter((r) => r.uid && !r.galat);
+  if (!rows.length) throw new HttpsError('invalid-argument', 'Tidak ada baris yang siap disimpan.');
+  const batch = 'u' + Date.now().toString(36), pada = new Date().toISOString(), perUid = {}; rows.forEach((r) => { (perUid[r.uid] = perUid[r.uid] || []).push(r); });
+  let n = 0, dobel = 0, ganti = 0; const notif = [];
+  for (const [uid, L] of Object.entries(perUid)) {
+    const ref = db.doc('karyawanHR/' + uid);
+    const hasil = await db.runTransaction(async (t) => { const s = await t.get(ref), cur = (s.exists ? s.get(jenis) : null) || []; let list = cur.slice(), nn = 0, dd = 0, gg = 0;
+      L.forEach((r, j) => { const id = batch + j.toString(36) + Math.random().toString(36).slice(2, 5);
+        if (jenis === 'kpi') { if (list.some((x) => x.periode === r.periode)) gg++; list = list.filter((x) => x.periode !== r.periode).concat([{ id, periode: r.periode, skor: r.skor, nominal: r.nominal, catatan: r.catatan, dibuatOleh: oleh, dibuatPada: pada, batch }]); nn++; }
+        else { if (list.some((x) => x.tanggal === r.tanggal && Number(x.nominal) === r.nominal && String(x.alasan || '').trim() === r.catatan)) { dd++; return; }
+          list.push({ id, tanggal: r.tanggal, nominal: r.nominal, alasan: r.catatan, dibuatOleh: oleh, dibuatPada: pada, batch }); nn++; } });
+      if (nn) t.set(ref, { [jenis]: list, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      return { nn, dd, gg }; });
+    n += hasil.nn; dobel += hasil.dd; ganti += hasil.gg;
+    if (kabari && hasil.nn) {
+      if (jenis === 'kpi') { const r = L[L.length - 1], p = r.periode.split('-'), lbl = NAMA_BLN_DK[+p[1] - 1] + ' ' + p[0];
+        notif.push({ uid, title: 'Skor KPI ' + lbl, body: 'Skor KPI-mu untuk ' + lbl + ': ' + r.skor + (r.nominal ? ' · ' + rpDK(r.nominal) : '') + '. Lihat di halaman Tim › Performa.' }); }
+      else { const tot = L.reduce((s2, r) => s2 + r.nominal, 0);
+        notif.push({ uid, title: 'Catatan Denda', body: (L.length > 1 ? L.length + ' catatan denda, total ' + rpDK(tot) : rpDK(L[0].nominal) + ' · ' + (L[0].catatan || 'denda') + ' (' + tglPanjang(L[0].tanggal) + ')') + '. Detail ada di halaman Tim › Performa.' }); } }
+  }
+  for (let i = 0; i < notif.length; i += 400) { const b = db.batch(); notif.slice(i, i + 400).forEach((x) => b.set(db.collection('karyawanNotif').doc(), { karyawanUid: x.uid, isRead: false, createdAt: admin.firestore.FieldValue.serverTimestamp(), title: x.title, body: x.body, link: 'performa' })); await b.commit(); }
+  await db.collection('dkUpload').doc(batch).set({ jenis, n, dobel, ganti, orang: Object.keys(perUid).length, oleh, olehNama: await namaPengguna(oleh), pada: Date.now(), nama: String(d.namaFile || '').slice(0, 120), kabari, uids: Object.keys(perUid) });
+  await denyut('karyawan'); return { ok: true, n, dobel, ganti, orang: Object.keys(perUid).length, batch, notif: notif.length };
+});
+// daftar per bulan (denda menurut tanggal, KPI menurut periode) + riwayat upload
+exports.dkDaftar = onCall({ memory: '512MiB' }, async (req) => {
+  await pastikanIzin(req, 'lihatKaryawan'); const bulan = BLN_RE.test((req.data || {}).bulan || '') ? req.data.bulan : tanggalJkt().slice(0, 7);
+  const [semua, sh, up] = await Promise.all([akunAktifPA(true), db.collection('karyawanHR').get(), db.collection('dkUpload').orderBy('pada', 'desc').limit(30).get()]), info = {};
+  semua.forEach((a) => { info[a.uid] = a; }); const denda = [], kpi = [];
+  sh.forEach((x) => { const a = info[x.id]; if (!a) return; const h = x.data(), o = { uid: x.id, nama: a.nama, divisi: a.divisi, subDivisi: a.subDivisi, outlet: a.outlet, posisi: a.posisi, nip: a.nip, nonaktif: !a.aktif };
+    (h.denda || []).forEach((v) => { if (String(v.tanggal || '').slice(0, 7) === bulan) denda.push(Object.assign({}, o, { id: v.id, tanggal: v.tanggal, nominal: Number(v.nominal) || 0, alasan: v.alasan || '', batch: v.batch || '' })); });
+    (h.kpi || []).forEach((v) => { if (v.periode === bulan) kpi.push(Object.assign({}, o, { id: v.id, periode: v.periode, skor: Number(v.skor) || 0, nominal: Number(v.nominal) || 0, catatan: v.catatan || '', batch: v.batch || '' })); }); });
+  return { bulan, denda, kpi, upload: up.docs.map((x) => { const v = x.data(); return { batch: x.id, jenis: v.jenis, n: v.n, dobel: v.dobel, ganti: v.ganti, orang: v.orang, olehNama: v.olehNama, pada: v.pada, nama: v.nama, dibatalkan: !!v.dibatalkan }; }) };
+});
+// batalkan satu upload (hapus semua item dengan batch tsb; KPI yang tadinya diganti tidak kembali)
+exports.dkBatalUpload = onCall({ timeoutSeconds: 120 }, async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), batch = String((req.data || {}).batch || ''), ref = db.doc('dkUpload/' + batch), s = await ref.get();
+  if (!s.exists || s.get('dibatalkan')) throw new HttpsError('not-found', 'Upload tidak ditemukan.'); const jenis = s.get('jenis') === 'kpi' ? 'kpi' : 'denda'; let n = 0;
+  for (const uid of s.get('uids') || []) { const r = db.doc('karyawanHR/' + uid);
+    n += await db.runTransaction(async (t) => { const x = await t.get(r), cur = (x.exists ? x.get(jenis) : null) || [], list = cur.filter((v) => v.batch !== batch); if (list.length !== cur.length) t.update(r, { [jenis]: list }); return cur.length - list.length; }); }
+  await ref.update({ dibatalkan: true, dibatalkanOleh: oleh, dibatalkanPada: Date.now() }); await denyut('karyawan'); return { ok: true, n };
+});
 exports.performaTim = onCall(async (req) => {
   const uid = butuhLogin(req), d = req.data || {};
   const hariIni = tanggalJkt(new Date()), bulan = /^\d{4}-\d{2}$/.test(d.bulan || '') ? d.bulan : hariIni.slice(0, 7);
