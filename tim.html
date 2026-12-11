@@ -1843,7 +1843,7 @@
 
   function openLemburForm(sesudah, tglAwal){
     var hariIni=ymd(new Date()), d=openDialog({ title:'Ajukan lembur', sub:'Tanpa foto. Dikirim ke SPV / manajermu untuk di-ACC.',
-      body:'<div class="field-row"><div><label style="margin-top:0">Tanggal lembur</label><input type="date" id="lbTgl" value="'+(tglAwal||hariIni)+'" max="'+hariIni+'"></div><div><label style="margin-top:0">Jam mulai</label><input type="time" id="lbMulai"></div><div><label style="margin-top:0">Jam selesai</label><input type="time" id="lbJam"></div></div>'
+      body:'<label style="margin-top:0">Tanggal lembur</label><input type="date" id="lbTgl" value="'+(tglAwal||hariIni)+'" max="'+hariIni+'"><div class="field-row"><div><label>Jam mulai</label><input type="time" id="lbMulai"></div><div><label>Jam selesai</label><input type="time" id="lbJam"></div></div>'
         +'<label>Alasan / pekerjaan lembur</label><textarea id="lbAlasan" placeholder="mis. stok opname akhir bulan, pesanan besar, ganti teman yang izin"></textarea>'
         +'<div class="hint">Lakukan absen keluar <b>setelah lembur selesai</b> — durasinya dihitung dari jam absen keluar dibanding jam selesai jadwal.</div><div class="alert bad" id="lbMsg"></div>',
       foot:'<span class="spacer"></span><button class="btn" data-no>Batal</button><button class="btn primary" id="lbOk">Kirim pengajuan</button>' });
