@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=9">
-<link rel="stylesheet" href="hrd-layout.css?v=84">
+<link rel="stylesheet" href="hrd-layout.css?v=85">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
@@ -523,11 +523,12 @@
         +'<div class="rk-hero-r" id="rkChip"></div></section>'
       +'<div class="rk-kpis" id="kpis">'+skKpis(5)+'</div>'
       +'<div class="rk-grid">'
-        +'<div class="card drill-card rk-aksi" id="tindakanCard"><div class="card-head"><div><h3>Pusat tindakan</h3><p>Diurutkan dari yang paling mendesak. Ketuk untuk langsung menanganinya.</p></div><span class="rk-total" id="rkTotal"></span></div><div id="tindakan">'+skRows(5)+'</div></div>'
+        +'<div class="rk-main">'+'<div class="card drill-card rk-aksi" id="tindakanCard"><div class="card-head"><div><h3>Pusat tindakan</h3><p>Diurutkan dari yang paling mendesak. Ketuk untuk langsung menanganinya.</p></div><span class="rk-total" id="rkTotal"></span></div><div id="tindakan">'+skRows(5)+'</div></div>'
+          +'<div class="card rk-agenda" id="rkAgenda"><div class="card-head"><div><h3>Agenda dekat</h3><p>Hari khusus di kalender kerja & kontrak yang segera berakhir.</p></div></div><div id="rkAgendaIsi">'+skRows(2)+'</div></div>'
+        +'</div>'
         +'<div class="rk-side">'
           +(bolehPay?'<div class="card rk-pay" id="rkPay"><div class="card-head"><div><h3>Siklus payroll</h3><p id="rkPayP">Periode berjalan</p></div><button class="btn quiet sm" id="rkPayBuka">Buka '+ico('wallet')+'</button></div><div id="rkPayIsi">'+skRows(1)+'</div></div>':'')
           +'<div class="card rk-adop" id="rkAdop"><div class="card-head"><div><h3>Adopsi absen web</h3><p>Karyawan aktif yang sudah pernah absen di web — syarat gaji dihitung otomatis.</p></div></div><div id="rkAdopIsi">'+skRows(2)+'</div></div>'
-          +'<div class="card rk-agenda" id="rkAgenda"><div class="card-head"><div><h3>Agenda dekat</h3><p>Hari khusus di kalender kerja & kontrak yang segera berakhir.</p></div></div><div id="rkAgendaIsi">'+skRows(2)+'</div></div>'
         +'</div>'
       +'</div>'
       +'<div class="card tren-card"><div class="card-head"><div><h3>Kehadiran 14 hari terakhir</h3><p>Karyawan yang sudah memakai absen web. Arahkan ke batang untuk rinciannya, ketuk untuk membuka jadwal hari itu.</p></div><div class="rk-legend" id="rkTrenRing"></div></div><div id="trenKh"><div style="padding:4px 18px 18px">'+skRows(2)+'</div></div></div>'
@@ -576,7 +577,7 @@
     var pctHadir=hadir==null?null:Math.round(hadir/Math.max(1,aktif.length)*100);
     document.getElementById('kpis').innerHTML=
       rkTile({ label:'Karyawan aktif', ico:'users', value:aktif.length, go:'sebaran', note:blnIni?('bulan ini +'+blnIni.masuk+' masuk · '+blnIni.keluar+' keluar'):'lihat sebaran outlet, pabrik & divisi' })
-      +rkTile({ label:'Absen masuk hari ini', ico:'clock', value:hadir==null?'–':hadir, go:'hariini', bar:pctHadir, note:hadir==null?'belum bisa dihitung':(pctHadir+'% dari karyawan aktif'+(A.wajahAbsen?' · '+A.wajahAbsen+' cek wajah':'')) })
+      +rkTile({ label:'Absen masuk hari ini', ico:'clock', value:hadir==null?'–':hadir, go:'hariini', bar:pctHadir, note:hadir==null?'belum bisa dihitung':(pctHadir+'% dari karyawan aktif') })
       +rkTile({ label:'Tingkat kehadiran', ico:'calcheck', value:rkFmt(kh7), unit:kh7==null?'':'%', go:'tren', spark:rkSpark(harian.map(function(h){return h.hadir;})), delta:rkDelta(kh7,khLalu,'poin',true), note:kh7==null?'belum ada jadwal yang dinilai':'7 hari terakhir · 14 hari '+rkFmt(kh14)+'%', tone:kh7!=null&&kh7<85?'warn':'' })
       +rkTile({ label:'Ketepatan waktu', ico:'target', value:rkFmt(tp7), unit:tp7==null?'':'%', go:'tren', spark:rkSpark(harian.map(function(h){return h.tepat;})), delta:rkDelta(tp7,tpLalu,'poin',true), note:tp7==null?'belum ada absen yang dinilai':'masuk tepat waktu dari yang hadir', tone:tp7!=null&&tp7<80?'warn':'' })
       +(TV?rkTile({ label:'Turnover '+TV.tahun, ico:'naik', value:rkFmt(TV.persenTahun), unit:'%', go:'turnover', spark:rkSpark(Bt.map(function(b){return b.persen;}),{min:0}), note:TV.totalKeluar+' keluar'+(TV.terjadwal?' · '+TV.terjadwal+' terjadwal keluar':'') })
@@ -585,10 +586,11 @@
     // ---------- pusat tindakan, tiga tingkat prioritas
     var actions=[], bCuti=boleh('setujuiCuti'), bUbah=boleh('ubahKaryawan'), bLihat=boleh('lihatKaryawan'), bWajah=boleh('verifikasiWajah');
     function tambah(o){ if(o.n) actions.push(o); }
-    if(kontrak.length) tambah({ id:'kontrak', lv:nLewat?0:1, tone:nLewat?'bad':'warn', n:kontrak.length, title:nLewat?'Kontrak lewat / segera berakhir':'Kontrak segera berakhir',
-      note:[nLewat?nLewat+' sudah lewat':'', nDekat?nDekat+' habis ≤14 hari':'', (kontrak.length-nLewat-nDekat)?(kontrak.length-nLewat-nDekat)+' habis ≤45 hari':''].filter(Boolean).join(' · '), open:function(push){ push(kontrakDivisiView(kontrak)); } });
+    var kLewat=kontrak.filter(function(x){ return x.sisa<0; }), kSegera=kontrak.filter(function(x){ return x.sisa>=0; });
+    tambah({ id:'kontrakLewat', lv:0, tone:'bad', n:kLewat.length, title:'Kontrak sudah lewat masa berlaku', note:'perpanjang, angkat tetap, atau tandai tidak diperpanjang', open:function(push){ push(kontrakDivisiView(kLewat)); } });
+    tambah({ id:'kontrak', lv:1, tone:nDekat?'warn':'', n:kSegera.length, title:'Kontrak berakhir ≤45 hari', note:[nDekat?nDekat+' habis ≤14 hari':'', (kSegera.length-nDekat)?(kSegera.length-nDekat)+' habis 15–45 hari':''].filter(Boolean).join(' · '), open:function(push){ push(kontrakDivisiView(kSegera)); } });
     if(bLihat) tambah({ id:'exit', lv:0, tone:'bad', n:exitBelum.length, title:'Exit interview belum diisi', note:'wajib sebelum karyawan keluar', open:function(){ state.kkMode='exit'; goTab('kontrak'); } });
-    if(bWajah) tambah({ id:'wajahAbsen', lv:0, tone:'bad', n:A.wajahAbsen||0, title:'Absen dengan wajah meragukan', note:'kemiripan 70–74% — cocokkan di Absensi', open:function(){ state.absMode='harian'; goTab('absensi'); } });
+    if(bWajah) tambah({ id:'wajahAbsen', lv:1, tone:'warn', n:A.wajahAbsen||0, title:'Absen dengan wajah meragukan', note:'kemiripan 70–74% — cocokkan di Absensi', open:function(){ state.absMode='harian'; goTab('absensi'); } });
     if(bUbah) tambah({ id:'pending', lv:1, tone:'warn', n:A.pendaftar||0, title:'Pendaftar baru', note:'menunggu persetujuan HRD', open:function(){ goTab('karyawan',{kStatus:'pending'}); } });
     if(bWajah) tambah({ id:'wajah', lv:1, tone:'warn', n:A.wajah||0, title:'Wajah menunggu verifikasi', note:'cocokkan foto dengan karyawannya', open:function(){ openVerifikasiWajah(); } });
     if(bCuti) tambah({ id:'validasi', lv:1, tone:'warn', n:(A.cutiBelumVal||0)+(A.lemburBelumVal||0), title:'Cuti & lembur belum divalidasi', note:[A.cutiBelumVal?A.cutiBelumVal+' cuti':'', A.lemburBelumVal?A.lemburBelumVal+' lembur':''].filter(Boolean).join(' · ')+' — sudah disetujui atasan',
