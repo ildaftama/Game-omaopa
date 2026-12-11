@@ -19,17 +19,17 @@
     + '.iv-card h5 small{font-weight:400;color:var(--sub);margin-left:6px}'
     + '.iv-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}'
     + '.iv-m{display:grid;grid-template-columns:minmax(0,1fr) 90px minmax(0,104px);align-items:center;gap:10px;padding:5px 0;font-size:13px}'
-    + '.iv-m>span:first-child{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.iv-m>span:first-child{color:var(--ink);line-height:1.3}'
     + '.iv-seg{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}'
     + '.iv-seg i{height:8px;border-radius:2px;background:var(--line)}'
     + '.iv-seg.ok i.on{background:var(--ok)}.iv-seg.mid i.on{background:var(--accent)}.iv-seg.warn i.on{background:var(--warn)}'
     + '.iv-m em{font-style:normal;font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-    + '.iv-disc{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end;height:130px;padding-top:6px}'
+    + '.iv-disc{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end;height:220px;padding-top:6px;border-bottom:1px solid var(--line)}'
     + '.iv-disc div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px}'
-    + '.iv-disc i{display:block;width:30px;border-radius:5px 5px 0 0;background:var(--line-2,#cfd6e0)}'
-    + '.iv-disc .dom i{background:var(--accent)}'
-    + '.iv-disc b{font-size:13px;color:var(--ink)}'
-    + '.iv-disc span{font-size:12px;color:var(--sub);text-align:center;line-height:1.2}'
+    + '.iv-disc i{display:block;width:38px;border-radius:5px 5px 0 0;background:var(--accent);opacity:.32}'
+    + '.iv-disc .dom i{opacity:1}'
+    + '.iv-disc b{font-size:13px;color:var(--ink)}'+'.iv-disc-k{font-size:11.5px;color:var(--sub);margin-top:8px}'
+    + '.iv-disc span{font-size:12px;color:var(--sub);text-align:center;line-height:1.2;min-height:30px}'
     + '.iv-disc .dom span{color:var(--ink);font-weight:650}'
     + '.iv-ist{display:grid;gap:5px}'
     + '.iv-ir{display:grid;grid-template-columns:minmax(0,130px) 1fr 34px;align-items:center;gap:8px;font-size:12.5px}'
@@ -114,7 +114,7 @@
     var kartuD='';
     if(disc.length){ var vals=disc.map(function(b){ return angka(b[iSk>=0?iSk:1])||0; }), mx=Math.max.apply(null,vals.concat([10]));
       kartuD='<div class="iv-card"><h5>DISC <small>gaya perilaku</small></h5><div class="iv-disc">'+disc.map(function(b,i){ var L=b[0].charAt(0), nm=(b[0].split(/[-–]/)[1]||'').replace(/\(.*$/,'').trim();
-        return '<div class="'+(L===dHuruf?'dom':'')+'" title="'+esc(b[0]+': '+vals[i])+'"><b>'+vals[i]+'</b><i style="height:'+Math.max(4,Math.round(vals[i]/mx*86))+'px"></i><span>'+esc(L)+'<br>'+esc(nm)+'</span></div>'; }).join('')+'</div></div>'; }
+        return '<div class="'+(L===dHuruf?'dom':'')+'" title="'+esc(b[0]+': '+vals[i])+'"><b>'+vals[i]+'</b><i style="height:'+Math.max(4,Math.round(vals[i]/mx*150))+'px"></i><span>'+esc(L)+'<br>'+esc(nm)+'</span></div>'; }).join('')+'</div><div class="iv-disc-k">Batang tegas = profil dominan.</div></div>'; }
     var sub=bI.filter(function(b){ return /^[A-Z]{2}$/.test(b[0]); }), iIq=kol(tI,/skor|iq/i), iNm=kol(tI,/subtes/i);
     var kartuI='';
     if(sub.length){ kartuI='<div class="iv-card"><h5>Kecerdasan <small>IST, skor IQ per subtes</small></h5><div class="iv-ist">'+sub.map(function(b){ var v=angka(b[iIq>=0?iIq:3]), nm=(iNm>=0?b[iNm]:b[1]).replace(/^.*?\(/,'').replace(/\)\s*$/,'');
