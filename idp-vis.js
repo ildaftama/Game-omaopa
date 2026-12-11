@@ -149,7 +149,7 @@
   function kalimat(t){ return String(t||'').replace(/\s+/g,' ').split(/(?<=[.!?])\s+/).filter(Boolean); }
   function pendek(t){ var k=kalimat(t)[0]||''; k=k.replace(/^(hasil\s+)?[A-Z ]{2,}\s+menunjukkan(\s+bahwa)?\s+(kandidat\s+)?/i,'').replace(/^kandidat\s+/i,''); k=k.charAt(0).toUpperCase()+k.slice(1); return k.length>170?k.slice(0,167).replace(/\s\S*$/,'')+'…':k; }
   function nadaTes(t){ var K=kalimat(t), pos=0, neg=0; K.forEach(function(k){ var bag=k.split(/\b(?:namun|tetapi|akan tetapi|sedangkan)\b/i); bag.forEach(function(b,i){ if(i>0||NEG.test(b)&&!/tidak\s+(menunjukkan\s+)?(penurunan|kesulitan)/i.test(b)) { if(NEG.test(b)) neg++; else if(POS.test(b)) pos++; } else if(POS.test(b)) pos++; }); });
-    return neg&&!pos?['warn','perlu perhatian']:pos&&!neg?['ok','kekuatan']:neg>pos?['warn','campuran, lebih banyak catatan']:['mid','campuran']; }
+    return !neg&&!pos?['mid','']:neg&&!pos?['warn','perlu perhatian']:pos&&!neg?['ok','kekuatan']:neg>pos?['warn','lebih banyak catatan']:['mid','campuran']; }
   function psikotes(p, hrd){
     pasangCss(); var T=p.tes||[], cari=function(re){ return T.filter(function(x){ return re.test(x.judul); })[0]; }, h='', tiles=[];
     var semua=T.map(function(x){ return x.gambaran; }).join(' ');
@@ -164,8 +164,8 @@
     var kr=cari(/KRAEPELIN/i), km=kr&&String(kr.gambaran).match(/kategori\s+((?:sangat\s+|kurang\s+)?[a-z]+(?:\s+sekali)?)/i);
     if(km) tiles.push('<div class="iv-tile"><span>Ritme kerja (Kraepelin)</span><b>'+esc(km[1].charAt(0).toUpperCase()+km[1].slice(1))+'</b><small>kecepatan & ritme</small></div>');
     if(hrd&&(p.rekomendasi||[]).length){ var rk=p.rekomendasi[0], v=String(rk.nilai||''), tn=/tidak/i.test(v)?'var(--bad)':/pertimbang|catatan/i.test(v)?'var(--warn)':'var(--ok)';
-      tiles.push('<div class="iv-tile"><span>Rekomendasi '+esc(String(rk.judul||'').toLowerCase())+'</span><b style="color:'+tn+'">'+esc(v)+'</b><small>hanya terlihat HRD</small></div>'); }
-    if(tiles.length) h+='<div class="iv-hero" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">'+tiles.join('')+'</div>';
+      tiles.push('<div class="iv-tile"><span>Rekomendasi '+esc(String(rk.judul||'').toLowerCase())+'</span><b style="color:'+tn+';font-size:17px">'+esc(v.charAt(0)+v.slice(1).toLowerCase())+'</b><small>hanya terlihat HRD</small></div>'); }
+    if(tiles.length) h+='<div class="iv-hero" style="grid-template-columns:repeat(auto-fit,minmax(132px,1fr))">'+tiles.join('')+'</div>';
     // kesimpulan → kekuatan & pengembangan (paragraf "Di sisi lain/Namun" = pengembangan)
     var par=String(p.kesimpulan||'').split(/\n+/).map(function(x){ return x.trim(); }).filter(Boolean), K=[], P=[];
     par.forEach(function(x,i){ if(i===0&&par.length>2) return; (/^(di sisi lain|namun|meski|akan tetapi)/i.test(x)||(/perlu/i.test(x)&&!/kekuatan/i.test(x))?P:K).push(x); });
@@ -174,7 +174,7 @@
     if(pk.length||pp.length) h+='<div class="iv-two">'+(pk.length?'<div class="iv-card"><h5>Kekuatan</h5><ul class="iv-list">'+pk.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul></div>':'')
       +(pp.length?'<div class="iv-card"><h5>Perlu dikembangkan</h5><ul class="iv-list dev">'+pp.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul></div>':'')+'</div>';
     if(T.length) h+='<div class="iv-card"><h5>Ringkasan per tes</h5><div class="iv-tes">'+T.map(function(x){ var n=nadaTes(x.gambaran);
-        return '<div class="iv-tc '+n[0]+'"><div><b>'+esc(x.judul)+'</b><span class="iv-tag '+n[0]+'">'+esc(n[1])+'</span></div><p>'+esc(pendek(x.gambaran))+'</p></div>'; }).join('')+'</div></div>';
+        return '<div class="iv-tc '+n[0]+'"><div><b>'+esc(x.judul)+'</b>'+(n[1]?'<span class="iv-tag '+n[0]+'">'+esc(n[1])+'</span>':'')+'</div><p>'+esc(pendek(x.gambaran))+'</p></div>'; }).join('')+'</div></div>';
     return '<div class="iv">'+h+'</div>';
   }
   CSS += '.iv-tes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}'

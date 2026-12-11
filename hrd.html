@@ -30,7 +30,7 @@
 <script type="module" src="core-omaopa.js?v=185"></script>
 <script type="module" src="core-hrd.js?v=84"></script>
 <script src="hris-loader.js?v=1"></script>
-<script src="idp-vis.js?v=5"></script>
+<script src="idp-vis.js?v=6"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=9"></script>
@@ -2369,8 +2369,9 @@
     }
     // status nyata terlihat/tidak oleh karyawan = Pengaturan (semua) DAN izin per orang
     function stTampil(box, kunci){ var cb=box.querySelector('input[type=checkbox]'), st=box.querySelector('[data-st]'); if(!cb||!st) return;
+      cb.closest('label').hidden=!atur[kunci];   // selama dikunci di Pengaturan, izin per orang tidak ditampilkan (owner 11 Des: centang membingungkan)
       st.className='kr-st pill '+(!atur[kunci]?'neutral':cb.checked?'ok':'warn');
-      st.textContent=!atur[kunci]?'Belum terlihat karyawan · dikunci di Pengaturan':cb.checked?'Terlihat oleh karyawan':'Disembunyikan khusus orang ini'; }
+      st.textContent=!atur[kunci]?'Belum terlihat oleh karyawan (dibuka lewat tombol Pengaturan)':cb.checked?'Terlihat oleh karyawan':'Disembunyikan khusus orang ini'; }
     function detailKarir(a){
       var T=(tr[a.uid]||[]).slice().sort(function(x,y){ return String(y.tanggal).localeCompare(String(x.tanggal)); });
       var d=openDialog({ head:avatar(a.nama,'lg'), title:a.nama, sub:esc([a.divisi,a.subDivisi,a.outlet].filter(Boolean).join(' · ')), wide:true, focus:false,
