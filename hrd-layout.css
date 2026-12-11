@@ -1066,3 +1066,15 @@ button.sb-br{cursor:pointer}button.sb-br:hover{background:#f5f8fc}
 .kr-nilai{width:84px;flex:none;padding:6px 8px;font-size:13px}
 .kr-tr .hris-row{align-items:flex-start}
 @media (max-width:560px){.kr-psi{padding:12px}.kr-psi-h{flex-direction:column}.kr-psi-f{flex-direction:column;align-items:flex-start}}
+
+/* IDP (11 Des 2026) */
+.kr-ring{display:block!important}
+.kr-ring span{font-size:12px;font-weight:700;letter-spacing:.03em;color:var(--sub-2)}
+.kr-ring p{margin:2px 0 0;font-size:13.5px;line-height:1.5}
+.kr-tbl-w{overflow-x:auto;margin:4px 0 8px;border:1px solid var(--line);border-radius:10px}
+.kr-tbl{width:100%;border-collapse:collapse;font-size:12.5px;min-width:520px}
+.kr-tbl th{text-align:left;background:var(--bg-2,#f6f8fb);font-weight:600;padding:7px 9px;color:var(--sub-2);white-space:nowrap}
+.kr-tbl td{padding:7px 9px;border-top:1px solid var(--line);vertical-align:top;line-height:1.45}
+.kr-sk{display:flex;align-items:center;gap:6px;min-width:70px}
+.kr-sk i{display:block;flex:1;height:5px;border-radius:99px;background:var(--line);position:relative;overflow:hidden}
+.kr-sk i::after{content:'';position:absolute;inset:0;width:var(--p);background:var(--accent);border-radius:99px}

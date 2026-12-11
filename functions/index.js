@@ -1435,7 +1435,7 @@ async function akunAktifPA(semua) {
   const [sk, sh] = await Promise.all([semua ? db.collection('karyawan').get() : db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').get()]);
   const hr = {}; sh.forEach((x) => { hr[x.id] = x.data(); });
   return sk.docs.map((x) => ({ uid: x.id, ...x.data() })).filter((v) => !v.isDummy && v.namaLengkap && (semua || v.active !== false))
-    .map((v) => { const h = hr[v.uid] || {}; return { uid: v.uid, nama: v.namaLengkap || '', divisi: h.divisi || v.divisi || '', subDivisi: h.subDivisi || v.subDivisi || '', outlet: v.outlet || '', posisi: v.posisi || h.posisi || '',
+    .map((v) => { const h = hr[v.uid] || {}; return { uid: v.uid, nama: v.namaLengkap || '', divisi: h.divisi || v.divisi || '', subDivisi: h.subDivisi || v.subDivisi || '', outlet: v.outlet || '', posisi: v.posisi || h.posisi || '', nip: v.nomorPegawai || '',
       aktif: v.active !== false && v.approvalStatus === 'approved', status: v.active === false ? 'nonaktif' : (v.approvalStatus || '') }; })
     .sort((a, b) => a.nama.localeCompare(b.nama));
 }
@@ -1468,7 +1468,12 @@ function cocokkanMiripPA(rows, akun, semua) {
   rows.filter((r) => !r.uid && !r.saran).forEach((r) => { const m = cariMirip(r.nama, akun);
     if (m && m.a) { r.uid = m.a.uid; r.namaWeb = m.a.nama; r.cocok = 'mirip'; return; }
     if (m && m.ragu) { r.saran = 'Beberapa nama mirip: ' + m.ragu.map((a) => a.nama).join(', '); return; }
-    const n = semua ? cariMirip(r.nama, semua.filter((a) => !a.aktif)) : null;
+    const non = semua ? semua.filter((a) => !a.aktif) : [], n = semua ? cariMirip(r.nama, non) : null;
+    // arsip: akun nonaktif yang namanya sama persis / sangat mirip (akun ganda bernama sama ikut semua)
+    const sama = (x) => non.filter((a) => namaKunci(a.nama) === namaKunci(x.nama) && a.status === 'nonaktif').map((a) => a.uid);
+    if (n && n.a && n.s >= 0.9 && n.a.status === 'nonaktif') r.arsip = sama(n.a).length ? sama(n.a) : [n.a.uid];
+    else if (n && n.ragu && n.ragu.every((x) => namaKunci(x.nama) === namaKunci(n.ragu[0].nama)) && skorNama(r.nama, n.ragu[0].nama) >= 0.9) r.arsip = sama(n.ragu[0]);
+    if (r.arsip && !r.arsip.length) delete r.arsip;
     if (n && n.a) r.saran = 'Mirip ' + n.a.nama + ' (' + (n.a.status === 'nonaktif' ? 'akun nonaktif' : 'akun belum disetujui') + ')';
     else if (n && n.ragu) r.saran = 'Mirip akun tidak aktif: ' + n.ragu.map((a) => a.nama).join(', ');
     else r.saran = 'Tidak ada akun dengan nama mirip (bukan karyawan / belum punya akun)'; });
@@ -1641,6 +1646,65 @@ exports.karirPratinjauTraining = onCall({ timeoutSeconds: 120 }, async (req) => 
   const [akun, semua] = await Promise.all([akunAktifPA(), akunAktifPA(true)]); tabs.forEach((x) => { cocokkanNamaPA(x.rows, akun); cocokkanMiripPA(x.rows, akun, semua); });
   return { id, judul: t.judul, tabs, tanggal: tglDariTeks(t.judul), akun: akun.map((a) => ({ uid: a.uid, nama: a.nama, sub: [a.divisi, a.subDivisi, a.outlet].filter(Boolean).join(' · ') })) };
 });
+// IDP (Individual Development Plan) versi detail: satu tab per karyawan di sheet IDP HRD (dashboard + tab per orang).
+// Bagian: 1. IDENTITAS (ID Karyawan → nomorPegawai), 2. RINGKASAN HASIL PSIKOTES, 3A–3E tabel tes, 4. CATATAN & REKOMENDASI.
+// Disimpan di idpKaryawan/{uid}; data pribadi (tgl lahir, jenis kelamin, pendidikan) TIDAK disimpan.
+const IDP_LABEL = { 'NAMA LENGKAP': 'nama', 'ID KARYAWAN': 'idKaryawan', 'JABATAN': 'jabatan', 'DEPARTEMEN / DIVISI': 'divisi', 'LOKASI KERJA': 'lokasi', 'TANGGAL BERGABUNG': 'tanggalBergabung', 'TANGGAL ASSESSMENT': 'tanggalAssessment', 'ASSESSOR': 'assessor', 'PELAKSANA TES': 'pelaksana' };
+function bacaIdp(rows, tab) {
+  const bersih = (v) => String(v == null ? '' : v).replace(/\r/g, '').trim();
+  if (!rows.slice(0, 5).some((r) => r.some((c) => /INDIVIDUAL DEVELOPMENT PLAN/i.test(c)))) return null;
+  const id = {}, bagian = []; let cur = null, kolom = null;
+  for (const r0 of rows) {
+    const r = r0.map(bersih), isi = r.filter(Boolean); if (!isi.length) { if (cur) kolom = cur.kolom ? kolom : null; continue; }
+    if (isi.length === 1 && /^\d+[A-Z]?\.\s+\S/.test(isi[0])) { cur = { judul: isi[0].replace(/\s+/g, ' ').slice(0, 80), kolom: null, baris: [], catatan: [] }; bagian.push(cur); kolom = null; continue; }
+    if (!cur) continue;
+    if (/IDENTITAS/i.test(cur.judul)) { r.forEach((c, i) => { const k = IDP_LABEL[c.toUpperCase()]; if (k) id[k] = bersih(r[i + 1]).slice(0, 100); }); continue; }
+    if (/^4\.|CATATAN|REKOMENDASI/i.test(cur.judul) && !/^\d[A-Z]\./.test(cur.judul)) { cur.catatan.push({ label: isi[0].slice(0, 60), teks: isi.slice(1).join('\n').slice(0, 2500) }); continue; }
+    if (!cur.kolom) { cur.kolom = isi.map((c) => c.slice(0, 60)); kolom = r.map((c, i) => (c ? i : -1)).filter((i) => i >= 0); continue; }
+    const v = kolom.map((i, j) => { const akhir = j + 1 < kolom.length ? kolom[j + 1] : r.length; return r.slice(i, akhir).filter(Boolean).join(' ').slice(0, 600); });
+    if (v.some(Boolean)) cur.baris.push(v);
+  }
+  if (!id.nama) return null;
+  const tabel = bagian.filter((b) => b.kolom && b.baris.length).slice(0, 10).map((b) => ({ judul: b.judul, kolom: b.kolom, baris: b.baris.slice(0, 30) }));
+  const cat = (re) => { for (const b of bagian) for (const c of b.catatan) if (re.test(c.label)) return c.teks; return ''; };
+  const ring = tabel.find((t) => /RINGKASAN/i.test(t.judul));
+  return { tab, ...id, ringkasan: ring ? ring.baris.map((b) => ({ tes: b[0], hasil: b.slice(1).join(' ') })) : [], tabel: tabel.filter((t) => t !== ring),
+    kekuatan: cat(/KEKUATAN/i), pengembangan: cat(/AREA PENGEMBANGAN|PENGEMBANGAN/i), catatanHrd: cat(/CATATAN/i),
+    lain: bagian.flatMap((b) => b.catatan).filter((c) => !/KEKUATAN|PENGEMBANGAN|CATATAN/i.test(c.label)).slice(0, 14) };
+}
+const idpObservasi = (p) => (p.lain || []).filter((c) => c.teks && !/^aspek$/i.test(c.label)).slice(0, 10);
+exports.karirPratinjauIdp = onCall({ timeoutSeconds: 180, memory: '512MiB' }, async (req) => {
+  await pastikanIzin(req, 'ubahKaryawan'); const id = idSheetDariUrl(req.data && req.data.url); if (!id) throw new HttpsError('invalid-argument', 'Tempel tautan Google Sheet IDP.');
+  const t = await tabSheet(id), rows = [], galat = [], ent = Object.entries(t.tab);
+  for (let i = 0; i < ent.length; i += 6) await Promise.all(ent.slice(i, i + 6).map(async ([nm, gid]) => {
+    try { const p = bacaIdp(await csvTab(id, gid), nm); if (p) { p.gid = gid; p.observasi = idpObservasi(p); delete p.lain; rows.push(p); } } catch (e) { galat.push(nm + ': ' + e.message); } }));
+  const [akun, semua] = await Promise.all([akunAktifPA(), akunAktifPA(true)]), byNip = {};
+  semua.forEach((a) => { const k = idNorm(a.nip); if (k) (byNip[k] = byNip[k] || []).push(a); });
+  rows.forEach((r) => { const k = idNorm(r.idKaryawan), c = (byNip[k] || []).sort((a, b) => (b.aktif ? 1 : 0) - (a.aktif ? 1 : 0)); if (!c.length) return;
+    const a = c[0]; r.uid = a.uid; r.namaWeb = a.nama; r.cocok = 'id'; if (!a.aktif) r.nonaktif = true;
+    if (skorNama(r.nama, a.nama) < 0.5 && namaKunci(a.nama) !== namaKunci(r.nama)) { r.ragu = true; r.saran = 'ID Karyawan cocok dengan ' + a.nama + ', tapi namanya berbeda — periksa'; } });
+  const sisa = rows.filter((r) => !r.uid); cocokkanNamaPA(sisa, akun); cocokkanMiripPA(sisa, akun, semua);
+  sisa.forEach((r) => { if (!r.uid && r.arsip && r.arsip.length) { r.uid = r.arsip[0]; r.nonaktif = true; const a = semua.find((x) => x.uid === r.uid); r.namaWeb = a ? a.nama : ''; r.cocok = 'mirip'; } });
+  const ada = new Set((await db.collection('idpKaryawan').select().get()).docs.map((x) => x.id)); rows.forEach((r) => { r.sudah = !!(r.uid && ada.has(r.uid)); });
+  const pakaiArsip = new Set(rows.filter((r) => r.nonaktif).map((r) => r.uid));
+  return { id, judul: t.judul, rows: rows.sort((a, b) => a.nama.localeCompare(b.nama)), galat,
+    akun: akun.map((a) => ({ uid: a.uid, nama: a.nama, sub: [a.divisi, a.subDivisi, a.outlet].filter(Boolean).join(' · ') })).concat(semua.filter((a) => pakaiArsip.has(a.uid)).map((a) => ({ uid: a.uid, nama: a.nama, sub: 'akun nonaktif' }))) };
+});
+exports.karirSimpanIdp = onCall({ timeoutSeconds: 120 }, async (req) => {
+  const oleh = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {}, rows = (Array.isArray(d.rows) ? d.rows : []).slice(0, 120); if (!rows.length) throw new HttpsError('invalid-argument', 'Tidak ada IDP dipilih.');
+  const T = (v, n) => String(v == null ? '' : v).slice(0, n).trim(), olehNama = await namaPengguna(oleh), pada = admin.firestore.FieldValue.serverTimestamp();
+  const ids = [...new Set(rows.map((r) => String(r.uid || '')).filter((u) => /^[\w-]{3,80}$/.test(u)))], kw = {};
+  if (ids.length) (await db.getAll(...ids.map((u) => db.doc('karyawan/' + u)))).forEach((x) => { if (x.exists) kw[x.id] = x.data(); });
+  const batch = db.batch(); let n = 0;
+  for (const r of rows) { const uid = String(r.uid || ''); if (!kw[uid]) continue;
+    batch.set(db.doc('idpKaryawan/' + uid), { uid, nama: kw[uid].namaLengkap || '', namaSheet: T(r.nama, 100), idKaryawan: T(r.idKaryawan, 30), jabatan: T(r.jabatan, 80), divisi: T(r.divisi, 80), lokasi: T(r.lokasi, 80),
+      tanggalAssessment: T(r.tanggalAssessment, 40), tanggal: tglDariTeks(r.tanggalAssessment), assessor: T(r.assessor, 60), pelaksana: T(r.pelaksana, 60),
+      ringkasan: (r.ringkasan || []).slice(0, 10).map((x) => ({ tes: T(x.tes, 80), hasil: T(x.hasil, 800) })),
+      tabel: (r.tabel || []).slice(0, 10).map((t) => ({ judul: T(t.judul, 80), kolom: (t.kolom || []).slice(0, 8).map((k) => T(k, 60)), baris: (t.baris || []).slice(0, 30).map((b) => ({ v: (Array.isArray(b) ? b : b.v || []).slice(0, 8).map((x) => T(x, 600)) })) })),
+      kekuatan: T(r.kekuatan, 2500), pengembangan: T(r.pengembangan, 2500), catatanHrd: T(r.catatanHrd, 2500), observasi: (r.observasi || []).slice(0, 10).map((o) => ({ label: T(o.label, 60), teks: T(o.teks, 1500) })),
+      sumber: { sheetId: T(d.sheetId, 80), judul: T(d.judul, 120), tab: T(r.tab, 60), gid: T(r.gid, 20) }, tampil: r.tampil !== false, oleh, olehNama, pada }); n++; }
+  if (n) await batch.commit(); await denyut('karir'); return { ok: true, n };
+});
 exports.karirSimpanTraining = onCall({ timeoutSeconds: 120 }, async (req) => {
   const oleh = await pastikanIzin(req, 'ubahKaryawan'), d = req.data || {}, T = (v, n) => String(v == null ? '' : v).slice(0, n).trim();
   const training = T(d.training, 100), tanggal = String(d.tanggal || ''), batas = Math.max(0, Math.min(100, Number(d.batas) || 70));
@@ -1661,14 +1725,16 @@ exports.karirSimpanTraining = onCall({ timeoutSeconds: 120 }, async (req) => {
 });
 exports.karirDaftar = onCall({ timeoutSeconds: 60 }, async (req) => {
   await pastikanIzin(req, 'lihatKaryawan');
-  const [sp, st, akun] = await Promise.all([db.collection('psikotesKaryawan').select('uid', 'nama', 'tanggal', 'tipeDisc', 'tipeKepribadian', 'rekomendasi', 'tampil', 'judul').get(), db.collection('trainingKaryawan').get(), akunAktifPA()]);
-  return { akun, psikotes: sp.docs.map((x) => ({ id: x.id, ...x.data() })),
+  const [sp, st, akun, si] = await Promise.all([db.collection('psikotesKaryawan').select('uid', 'nama', 'tanggal', 'tipeDisc', 'tipeKepribadian', 'rekomendasi', 'tampil', 'judul').get(), db.collection('trainingKaryawan').get(), akunAktifPA(),
+    db.collection('idpKaryawan').select('uid', 'nama', 'jabatan', 'divisi', 'tanggal', 'tanggalAssessment', 'tampil').get()]);
+  return { akun, psikotes: sp.docs.map((x) => ({ id: x.id, ...x.data() })), idp: si.docs.map((x) => ({ id: x.id, ...x.data() })),
     training: st.docs.map((x) => { const v = x.data(); return { id: x.id, uid: v.uid, nama: v.nama, training: v.training, tanggal: v.tanggal, sesi: v.sesi, penyelenggara: v.penyelenggara || '', batas: v.batas, nilai: v.nilai, hasil: v.hasil, rincian: v.rincian || [], catatan: v.catatan || '', sumber: v.sumber || {} }; }) };
 });
 exports.karirDetail = onCall(async (req) => {
   await pastikanIzin(req, 'lihatKaryawan'); const uid = String((req.data && req.data.uid) || ''); if (!/^[\w-]{3,80}$/.test(uid)) throw new HttpsError('invalid-argument', 'Data tidak valid.');
-  const sp = await db.collection('psikotesKaryawan').where('uid', '==', uid).get();
-  return { psikotes: sp.docs.map((x) => { const v = x.data(); delete v.pada; return { id: x.id, ...v }; }).sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal))) };
+  const [sp, si] = await Promise.all([db.collection('psikotesKaryawan').where('uid', '==', uid).get(), db.doc('idpKaryawan/' + uid).get()]);
+  const idp = si.exists ? (({ pada, ...v }) => ({ id: si.id, ...v }))(si.data()) : null;
+  return { idp, psikotes: sp.docs.map((x) => { const v = x.data(); delete v.pada; return { id: x.id, ...v }; }).sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal))) };
 });
 exports.karirUbah = onCall(async (req) => {
   await pastikanIzin(req, 'ubahKaryawan'); const d = req.data || {}, id = String(d.id || '');
@@ -1677,14 +1743,17 @@ exports.karirUbah = onCall(async (req) => {
   else if (d.jenis === 'training') { if (!/^[\w-]{3,200}$/.test(id)) throw new HttpsError('invalid-argument', 'Data tidak valid.'); const ref = db.doc('trainingKaryawan/' + id);
     if (d.hapus) await ref.delete(); else { const nilai = d.nilai === '' || d.nilai == null ? null : Math.max(0, Math.min(100, Number(d.nilai)));
       await ref.update({ nilai, hasil: ['Lulus', 'Belum lulus', 'Ikut', 'Tidak hadir'].includes(d.hasil) ? d.hasil : 'Ikut', catatan: String(d.catatan || '').slice(0, 800) }); } }
+  else if (d.jenis === 'idp') { if (!/^[\w-]{3,80}$/.test(id)) throw new HttpsError('invalid-argument', 'Data tidak valid.'); const ref = db.doc('idpKaryawan/' + id);
+    if (d.hapus) await ref.delete(); else await ref.update({ tampil: !!d.tampil }); }
   else if (d.jenis === 'sesi') { const sesi = String(d.sesi || ''); if (!sesi) throw new HttpsError('invalid-argument', 'Data tidak valid.');
     const s = await db.collection('trainingKaryawan').where('sesi', '==', sesi).get(); const b = db.batch(); s.docs.forEach((x) => b.delete(x.ref)); await b.commit(); }
   else throw new HttpsError('invalid-argument', 'Jenis tidak dikenal.');
   await denyut('karir'); return { ok: true };
 });
 exports.karirSaya = onCall(async (req) => {
-  const uid = butuhLogin(req), [sp, st] = await Promise.all([db.collection('psikotesKaryawan').where('uid', '==', uid).get(), db.collection('trainingKaryawan').where('uid', '==', uid).get()]);
-  return { psikotes: sp.docs.map((x) => x.data()).filter((v) => v.tampil !== false).map((v) => ({ tanggal: v.tanggal || '', jenis: v.jenis || '', tipeDisc: v.tipeDisc || '', tipeKepribadian: v.tipeKepribadian || '', tes: v.tes || [], kesimpulan: v.kesimpulan || '' })).sort((a, b) => b.tanggal.localeCompare(a.tanggal)),
+  const uid = butuhLogin(req), [sp, st, si] = await Promise.all([db.collection('psikotesKaryawan').where('uid', '==', uid).get(), db.collection('trainingKaryawan').where('uid', '==', uid).get(), db.doc('idpKaryawan/' + uid).get()]);
+  const iv = si.exists ? si.data() : null;
+  return { idp: iv && iv.tampil !== false ? { jabatan: iv.jabatan || '', tanggalAssessment: iv.tanggalAssessment || '', ringkasan: iv.ringkasan || [], tabel: iv.tabel || [], kekuatan: iv.kekuatan || '', pengembangan: iv.pengembangan || '' } : null, psikotes: sp.docs.map((x) => x.data()).filter((v) => v.tampil !== false).map((v) => ({ tanggal: v.tanggal || '', jenis: v.jenis || '', tipeDisc: v.tipeDisc || '', tipeKepribadian: v.tipeKepribadian || '', tes: v.tes || [], kesimpulan: v.kesimpulan || '' })).sort((a, b) => b.tanggal.localeCompare(a.tanggal)),
     training: st.docs.map((x) => { const v = x.data(); return { training: v.training, tanggal: v.tanggal, penyelenggara: v.penyelenggara || '', nilai: v.nilai, hasil: v.hasil, rincian: v.rincian || [] }; }).sort((a, b) => b.tanggal.localeCompare(a.tanggal)) };
 });
 exports.tandaiCekCuti = onCall(async (req) => {

@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=83"></script>
+<script type="module" src="core-hrd.js?v=84"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-versi.js?v=2" defer></script>
@@ -1719,13 +1719,18 @@
     }).catch(function(){ var box=document.getElementById('paBox'); if(box) box.innerHTML=empty('star','Belum bisa memuat PA','Coba buka lagi nanti.'); });
     // Karir & Pengembangan (feedback HRD #22/#24): ringkasan psikotes + riwayat training
     O.karirSaya().then(function(r){ var box=document.getElementById('krBox'); if(!box) return; var P=(r&&r.psikotes)||[], T=(r&&r.training)||[];
-      if(!P.length&&!T.length){ box.innerHTML=empty('leaf','Belum ada data','Hasil psikotes dan training yang kamu ikuti akan muncul di sini.'); return; }
+      if(!P.length&&!T.length&&!(r&&r.idp)){ box.innerHTML=empty('leaf','Belum ada data','Hasil psikotes dan training yang kamu ikuti akan muncul di sini.'); return; }
       var tgl=function(s){ var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?(+m[3])+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][+m[2]-1]+' '+m[1]:''; }, ang=function(v){ return v==null?'–':String(v).replace('.',','); };
-      var p=P[0], lulus=T.filter(function(t){ return t.hasil==='Lulus'; }).length;
+      var p=P[0], lulus=T.filter(function(t){ return t.hasil==='Lulus'; }).length, I=r.idp;
       mountDrill(box,{ title:'Karir & Pengembangan',
-        html:function(){ return '<div class="sum-list">'+(p?sumRow('psi','<span style="font-size:14px">'+esc(String(p.tipeKepribadian||'DISC').split(' (')[0].slice(0,10))+'</span>','Hasil psikotes',(p.tanggal?tgl(p.tanggal)+' · ':'')+(p.tipeDisc?'DISC '+p.tipeDisc.replace(/\s*\([A-Z]\)/g,''):p.jenis||''),'info'):'')
+        html:function(){ return '<div class="sum-list">'+(I?sumRow('idp','<span style="font-size:14px">IDP</span>','Rencana pengembangan (IDP)',(I.tanggalAssessment?'assessment '+I.tanggalAssessment:'')+(I.jabatan?' · '+I.jabatan:''),'ok'):'')+(p?sumRow('psi','<span style="font-size:14px">'+esc(String(p.tipeKepribadian||'DISC').split(' (')[0].slice(0,10))+'</span>','Hasil psikotes',(p.tanggal?tgl(p.tanggal)+' · ':'')+(p.tipeDisc?'DISC '+p.tipeDisc.replace(/\s*\([A-Z]\)/g,''):p.jenis||''),'info'):'')
           +(T.length?sumRow('tr',T.length,'Riwayat training',lulus+' lulus'+(T[0]?' · terakhir '+tgl(T[0].tanggal):''),''):'')+'</div>'; },
         bind:function(el,push){ bindSums(el,{
+          idp:function(){ push({ title:'Rencana pengembangan (IDP)', html:function(){ var bl=function(j,t){ return t?'<div style="margin-bottom:14px"><b>'+esc(j)+'</b><p style="margin:4px 0 0;line-height:1.5;white-space:pre-line">'+esc(t)+'</p></div>':''; };
+              return (I.ringkasan||[]).map(function(x){ return '<div style="margin-bottom:12px"><b style="font-size:12.5px;letter-spacing:.03em">'+esc(x.tes)+'</b><p style="margin:4px 0 0;line-height:1.5">'+esc(x.hasil)+'</p></div>'; }).join('')
+                +bl('Kekuatan utama',I.kekuatan)+bl('Area pengembangan',I.pengembangan)
+                +(I.tabel||[]).map(function(t){ return '<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">'+esc(t.judul)+'</summary><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:460px;margin-top:6px"><tr>'+t.kolom.map(function(k){ return '<th style="text-align:left;padding:6px;border-bottom:1px solid #e6e9ef">'+esc(k)+'</th>'; }).join('')+'</tr>'
+                  +t.baris.map(function(b){ return '<tr>'+(b.v||[]).map(function(x){ return '<td style="padding:6px;border-bottom:1px solid #f0f2f5;vertical-align:top">'+esc(x)+'</td>'; }).join('')+'</tr>'; }).join('')+'</table></div></details>'; }).join(''); } }); },
           psi:function(){ push({ title:'Hasil psikotes', html:function(){ return (p.tipeDisc||p.tipeKepribadian?'<p style="margin:0 0 12px">'+(p.tipeDisc?'<b>DISC:</b> '+esc(p.tipeDisc)+'<br>':'')+(p.tipeKepribadian?'<b>Kepribadian:</b> '+esc(p.tipeKepribadian):'')+'</p>':'')
               +(p.tes||[]).map(function(x){ return '<div style="margin-bottom:12px"><b style="font-size:12.5px;letter-spacing:.04em">'+esc(x.judul)+'</b><p style="margin:4px 0 0;line-height:1.5">'+esc(x.gambaran)+'</p></div>'; }).join('')
               +(p.kesimpulan?'<div style="margin-top:6px"><b>Kesimpulan</b><p style="margin:4px 0 0;line-height:1.5;white-space:pre-line">'+esc(p.kesimpulan)+'</p></div>':''); } }); },

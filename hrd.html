@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=8">
-<link rel="stylesheet" href="hrd-layout.css?v=67">
+<link rel="stylesheet" href="hrd-layout.css?v=68">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
@@ -28,7 +28,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=83"></script>
+<script type="module" src="core-hrd.js?v=84"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-import.js?v=2"></script>
@@ -2290,25 +2290,26 @@
   function pilihAkunOpt(akun){ return '<option value="">— lewati —</option>'+(akun||[]).map(function(a){ return '<option value="'+esc(a.uid)+'">'+esc(a.nama)+(a.sub?' · '+esc(a.sub):'')+'</option>'; }).join(''); }
   async function renderKarir(body,act,paksa){
     var ubah=boleh('ubahKaryawan'), view=state.karirView||'orang';
-    act.innerHTML=ubah?'<button class="btn" id="krPsi">'+ico('file')+'Impor psikotes</button><button class="btn" id="krTrS">'+ico('down')+'Impor training</button><button class="btn primary" id="krTrM">'+ico('plus')+'Tambah training</button>':'';
+    act.innerHTML=ubah?'<button class="btn" id="krIdp">'+ico('file')+'Impor IDP</button><button class="btn" id="krPsi">'+ico('file')+'Impor psikotes</button><button class="btn" id="krTrS">'+ico('down')+'Impor training</button><button class="btn primary" id="krTrM">'+ico('plus')+'Tambah training</button>':'';
     body.innerHTML='<div class="kpis" id="krK">'+kpi({label:'Hasil psikotes',value:'–'})+kpi({label:'Sesi training',value:'–'})+kpi({label:'Peserta training',value:'–'})+kpi({label:'Rata-rata nilai training',value:'–'})+'</div>'
       +'<div class="card" style="margin-bottom:16px"><div class="filters"><div class="f"><span>Tampilan</span><div class="seg" id="krView"><button type="button" data-v="orang" class="'+(view==='orang'?'active':'')+'">Per karyawan</button><button type="button" data-v="sesi" class="'+(view==='sesi'?'active':'')+'">Sesi training</button></div></div>'
-      +'<div class="f" id="krFw"><span>Data</span><select id="krF"><option value="ada">Punya data</option><option value="psikotes">Punya hasil psikotes</option><option value="training">Pernah training</option><option value="belum">Belum ada data</option><option value="">Semua karyawan</option></select></div>'
+      +'<div class="f" id="krFw"><span>Data</span><select id="krF"><option value="ada">Punya data</option><option value="psikotes">Punya psikotes / IDP</option><option value="training">Pernah training</option><option value="belum">Belum ada data</option><option value="">Semua karyawan</option></select></div>'
       +'<div class="f wide"><span>Cari</span><div class="search">'+ico('search')+'<input id="krQ" type="search" placeholder="Nama karyawan / training" autocomplete="off" readonly onfocus="this.readOnly=false"></div></div></div>'
       +'<div class="alert info" style="display:block">Hasil psikotes dibaca dari laporan Google Doc HRD (tempel tautan dokumen atau folder "Hasil Psikotes"; subfolder ikut dibaca). Riwayat training dari sheet penilaian training atau diisi manual. Karyawan melihat ringkasan psikotes dan riwayat trainingnya di omaopa.fun/tim › Performa.</div></div>'
       +'<div class="card flush"><div class="list" id="krList">'+skRows(6)+'</div><div class="card-foot" id="krFoot" hidden></div></div>';
     var ulang=function(){ karirData=null; renderKarir(body,act,true); };
-    if(ubah){ document.getElementById('krPsi').onclick=function(){ bukaImporPsikotes(ulang); }; document.getElementById('krTrS').onclick=function(){ bukaImporTraining(ulang); }; document.getElementById('krTrM').onclick=function(){ bukaTambahTraining([],ulang); }; }
+    if(ubah){ document.getElementById('krPsi').onclick=function(){ bukaImporPsikotes(ulang); }; document.getElementById('krIdp').onclick=function(){ bukaImporIdp(ulang); }; document.getElementById('krTrS').onclick=function(){ bukaImporTraining(ulang); }; document.getElementById('krTrM').onclick=function(){ bukaTambahTraining([],ulang); }; }
     document.querySelectorAll('#krView button').forEach(function(b){ b.onclick=function(){ state.karirView=b.getAttribute('data-v'); renderKarir(body,act); }; });
     var R=!paksa&&karirData; if(!R){ try{ R=await O.karirDaftar(); karirData=R; }catch(e){ var b0=document.getElementById('krList'); if(b0) b0.innerHTML='<div class="alert bad" style="margin:16px">'+esc(errMsg(e))+'</div>'; return; } }
     if(!document.getElementById('krList')) return;
-    var akun=R.akun||[], byU={}, psi={}, tr={}, sesi={};
+    var akun=R.akun||[], byU={}, psi={}, tr={}, sesi={}, idp={};
+    (R.idp||[]).forEach(function(p){ idp[p.uid]=p; });
     akun.forEach(function(a){ byU[a.uid]=a; });
     (R.psikotes||[]).forEach(function(p){ (psi[p.uid]=psi[p.uid]||[]).push(p); });
     (R.training||[]).forEach(function(t){ (tr[t.uid]=tr[t.uid]||[]).push(t); var s=sesi[t.sesi]=sesi[t.sesi]||{ sesi:t.sesi, training:t.training, tanggal:t.tanggal, penyelenggara:t.penyelenggara, batas:t.batas, peserta:[] }; s.peserta.push(t); });
     var nilaiAda=(R.training||[]).filter(function(t){ return t.nilai!=null; }), rata=nilaiAda.length?nilaiAda.reduce(function(s,t){ return s+t.nilai; },0)/nilaiAda.length:0;
-    var nPsi=Object.keys(psi).filter(function(u){ return byU[u]; }).length;
-    document.getElementById('krK').innerHTML=kpi({label:'Hasil psikotes', value:nPsi, note:'dari '+akun.length+' karyawan aktif', tone:nPsi?'ok':''})
+    var nPsi=akun.filter(function(a){ return psi[a.uid]||idp[a.uid]; }).length, nIdp=akun.filter(function(a){ return idp[a.uid]; }).length;
+    document.getElementById('krK').innerHTML=kpi({label:'Psikotes / IDP', value:nPsi, note:nIdp+' punya IDP · dari '+akun.length+' karyawan aktif', tone:nPsi?'ok':''})
       +kpi({label:'Sesi training', value:Object.keys(sesi).length, note:'tercatat di web'})
       +kpi({label:'Peserta training', value:Object.keys(tr).filter(function(u){ return byU[u]; }).length, note:'karyawan aktif'})
       +kpi({label:'Rata-rata nilai training', value:nilaiAda.length?nilaiTx(Math.round(rata*10)/10):'–', note:nilaiAda.length?'dari '+nilaiAda.length+' nilai':'belum ada nilai', tone:nilaiAda.length?(rata>=70?'ok':'warn'):''});
@@ -2325,13 +2326,13 @@
         box.querySelectorAll('[data-sesi]').forEach(function(rw){ var buka=function(){ detailSesi(sesi[rw.getAttribute('data-sesi')]); }; rw.onclick=buka; rw.onkeydown=function(e){ if(e.key==='Enter') buka(); }; });
       } else {
         var f=document.getElementById('krF').value;
-        var A=akun.filter(function(a){ var p=psi[a.uid], t=tr[a.uid];
+        var A=akun.filter(function(a){ var p=psi[a.uid]||idp[a.uid], t=tr[a.uid];
           if(f==='ada'&&!p&&!t) return false; if(f==='psikotes'&&!p) return false; if(f==='training'&&!t) return false; if(f==='belum'&&(p||t)) return false;
           return !q||a.nama.toLowerCase().indexOf(q)>=0; });
         n=A.length;
-        box.innerHTML=A.length?A.map(function(a){ var p=(psi[a.uid]||[])[0], t=tr[a.uid]||[];
+        box.innerHTML=A.length?A.map(function(a){ var p=(psi[a.uid]||[])[0], t=tr[a.uid]||[], ip=idp[a.uid];
             return '<div class="hris-row clickable" data-kr="'+esc(a.uid)+'" tabindex="0">'+avatar(a.nama)+'<div class="grow"><div class="nm">'+esc(a.nama)+'</div><div class="sub">'+esc([a.divisi,a.subDivisi,a.outlet].filter(Boolean).join(' · '))+'</div>'
-              +'<div class="kr-pills">'+(p?'<span class="pill info">Psikotes'+(p.tipeKepribadian?' · '+esc(String(p.tipeKepribadian).split(' (')[0]):'')+'</span>'+(p.tampil===false?' <span class="pill neutral">disembunyikan</span>':''):'')+(t.length?' <span class="pill neutral">'+t.length+' training</span>':'')+(!p&&!t.length?'<span class="muted" style="font-size:12.5px">Belum ada data</span>':'')+'</div></div><span class="chev">›</span></div>'; }).join('')
+              +'<div class="kr-pills">'+(ip?'<span class="pill ok">IDP'+(ip.jabatan?' · '+esc(ip.jabatan):'')+'</span> ':'')+(p?'<span class="pill info">Psikotes'+(p.tipeKepribadian?' · '+esc(String(p.tipeKepribadian).split(' (')[0]):'')+'</span>'+(p.tampil===false?' <span class="pill neutral">disembunyikan</span>':''):'')+(t.length?' <span class="pill neutral">'+t.length+' training</span>':'')+(!p&&!ip&&!t.length?'<span class="muted" style="font-size:12.5px">Belum ada data</span>':'')+'</div></div><span class="chev">›</span></div>'; }).join('')
           :empty('users',f==='ada'?'Belum ada data karir':'Tidak ada yang cocok',f==='ada'?(ubah?'Mulai dengan "Impor psikotes" atau "Impor training".':'HRD belum mengisi data.'):'Ubah filter atau kata kunci.');
         box.querySelectorAll('[data-kr]').forEach(function(rw){ var buka=function(){ detailKarir(byU[rw.getAttribute('data-kr')]); }; rw.onclick=buka; rw.onkeydown=function(e){ if(e.key==='Enter') buka(); }; });
       }
@@ -2340,13 +2341,17 @@
     function detailKarir(a){
       var T=(tr[a.uid]||[]).slice().sort(function(x,y){ return String(y.tanggal).localeCompare(String(x.tanggal)); });
       var d=openDialog({ head:avatar(a.nama,'lg'), title:a.nama, sub:esc([a.divisi,a.subDivisi,a.outlet].filter(Boolean).join(' · ')), wide:true, focus:false,
-        body:'<h4 style="margin:0 0 8px">Hasil psikotes</h4><div id="krPs">'+skRows(2)+'</div>'
+        body:'<div id="krIdpBox"></div><h4 style="margin:0 0 8px">Hasil psikotes</h4><div id="krPs">'+skRows(2)+'</div>'
           +'<h4 style="margin:20px 0 8px">Riwayat training</h4>'+(T.length?'<div class="list kr-tr">'+T.map(function(t){ return '<div class="hris-row'+(ubah?' clickable':'')+'" data-tr="'+esc(t.id)+'"><div class="grow"><div class="nm">'+esc(t.training)+'</div><div class="sub">'+esc(fmtTgl(t.tanggal))+(t.penyelenggara?' · '+esc(t.penyelenggara):'')+'</div>'+(t.catatan?'<div class="sub" style="white-space:pre-line;margin-top:4px">'+esc(t.catatan)+'</div>':'')+'</div><div class="meta" style="text-align:right"><b>'+nilaiTx(t.nilai)+'</b><div><span class="pill '+toneHasil(t.hasil)+'">'+esc(t.hasil||'Ikut')+'</span></div></div></div>'; }).join('')+'</div>':'<p class="muted" style="margin:0">Belum ada training tercatat.</p>'),
         foot:(ubah?'<button class="btn" id="krAddT">'+ico('plus')+'Tambah training</button>':'')+'<span class="spacer"></span><button class="btn" data-cancel>Tutup</button>' });
       d.q('[data-cancel]').onclick=d.close;
       var ad=d.q('#krAddT'); if(ad) ad.onclick=function(){ d.close(); bukaTambahTraining([a.uid],ulang); };
       if(ubah) d.qa('[data-tr]').forEach(function(rw){ rw.onclick=function(){ var t=T.filter(function(x){ return x.id===rw.getAttribute('data-tr'); })[0]; if(t){ d.close(); ubahTraining(t); } }; });
       O.karirDetail(a.uid).then(function(r){ var el=d.q('#krPs'); if(!el) return; var P=r.psikotes||[];
+        var ib=d.q('#krIdpBox'); if(ib&&r.idp){ ib.innerHTML='<h4 style="margin:0 0 8px">IDP</h4>'+htmlIdp(r.idp,true)+'<div style="height:12px"></div>';
+          var cb=ib.querySelector('[data-idp-tampil]'), dl=ib.querySelector('[data-idp-hapus]');
+          if(cb) cb.onchange=async function(){ cb.disabled=true; try{ await O.karirUbah({ jenis:'idp', id:a.uid, tampil:cb.checked }); toast(cb.checked?'IDP ditampilkan ke karyawan.':'IDP disembunyikan dari karyawan.'); karirData=null; }catch(e){ cb.checked=!cb.checked; toast(errMsg(e),true); } cb.disabled=false; };
+          if(dl) dl.onclick=async function(){ if(!(await confirmDialog({ title:'Hapus IDP ini?', text:'Data IDP dihapus dari web. Sheet tidak berubah.', ok:'Hapus', tone:'danger' }))) return; try{ await O.karirUbah({ jenis:'idp', id:a.uid, hapus:true }); ib.innerHTML=''; toast('IDP dihapus.'); karirData=null; }catch(e){ toast(errMsg(e),true); } }; }
         el.innerHTML=P.length?P.map(function(p){ return '<div class="kr-psi" data-ps="'+esc(p.id)+'"><div class="kr-psi-h"><div><b>'+esc(p.jenis||'Psikotes')+'</b><div class="muted" style="font-size:12.5px">'+(p.tanggal?esc(fmtTgl(p.tanggal))+' · ':'')+esc(p.judul||'')+'</div></div>'
             +'<a class="btn quiet" target="_blank" rel="noopener" href="https://docs.google.com/document/d/'+esc(p.docId)+'/edit">'+ico('file')+'Buka dokumen</a></div>'
             +'<div class="kr-pills">'+(p.tipeDisc?'<span class="pill info">DISC: '+esc(p.tipeDisc)+'</span> ':'')+(p.tipeKepribadian?'<span class="pill info">'+esc(p.tipeKepribadian)+'</span>':'')+'</div>'
@@ -2384,6 +2389,44 @@
     var tq=null; document.getElementById('krQ').oninput=function(){ clearTimeout(tq); tq=setTimeout(gambar,160); };
     document.getElementById('krF').onchange=gambar;
     gambar();
+  }
+  // IDP (Individual Development Plan) — tampilan detail & impor dari sheet IDP HRD
+  function tabelIdp(t){ return '<div class="kr-tbl-w"><table class="kr-tbl"><thead><tr>'+t.kolom.map(function(k){ return '<th>'+esc(k)+'</th>'; }).join('')+'</tr></thead><tbody>'
+    +t.baris.map(function(b){ var v=b.v||b; return '<tr>'+v.map(function(x,i){ var n=Number(String(x).replace(',','.')), mx=/1-9/.test(t.kolom[i]||'')?9:0;
+      return '<td>'+(mx&&isFinite(n)&&x!==''?'<span class="kr-sk"><b>'+esc(x)+'</b><i style="--p:'+Math.round(n/mx*100)+'%"></i></span>':esc(x))+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div>'; }
+  function htmlIdp(p,hrd){
+    return '<div class="kr-psi kr-idp"><div class="kr-psi-h"><div><b>Individual Development Plan</b><div class="muted" style="font-size:12.5px">'+esc([p.jabatan,p.divisi].filter(Boolean).join(' · '))+(p.tanggalAssessment?' · assessment '+esc(p.tanggalAssessment):'')+'</div></div>'
+      +(hrd&&p.sumber&&p.sumber.sheetId?'<a class="btn quiet" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/'+esc(p.sumber.sheetId)+'/edit#gid='+esc(p.sumber.gid||'')+'">'+ico('file')+'Buka sheet</a>':'')+'</div>'
+      +((p.ringkasan||[]).length?'<div class="kr-rek">'+p.ringkasan.map(function(x){ return '<div class="kr-ring"><span>'+esc(x.tes)+'</span><p>'+esc(x.hasil)+'</p></div>'; }).join('')+'</div>':'')
+      +(p.kekuatan?'<div class="kr-kes"><b>Kekuatan utama</b><p>'+esc(p.kekuatan)+'</p></div>':'')
+      +(p.pengembangan?'<div class="kr-kes"><b>Area pengembangan</b><p>'+esc(p.pengembangan)+'</p></div>':'')
+      +(hrd&&p.catatanHrd?'<div class="kr-kes"><b>Catatan tambahan HRD</b><p>'+esc(p.catatanHrd)+'</p></div>':'')
+      +(hrd&&(p.observasi||[]).length?'<div class="kr-kes"><b>Hasil observasi masa uji coba</b>'+p.observasi.map(function(o){ return '<p><b style="font-weight:600">'+esc(o.label)+':</b> '+esc(o.teks)+'</p>'; }).join('')+'</div>':'')
+      +((p.tabel||[]).length?'<details class="kr-lap"><summary>Hasil tes lengkap ('+p.tabel.length+' tabel)</summary>'+p.tabel.map(function(t){ return '<h5>'+esc(t.judul)+'</h5>'+tabelIdp(t); }).join('')+'</details>':'')
+      +(hrd&&boleh('ubahKaryawan')?'<div class="kr-psi-f"><label class="kr-cek"><input type="checkbox" data-idp-tampil'+(p.tampil!==false?' checked':'')+'> Tampilkan IDP ke karyawan (tanpa catatan HRD)</label><button class="btn quiet danger-text" data-idp-hapus>Hapus</button></div>':'')+'</div>';
+  }
+  function bukaImporIdp(selesai){
+    var d=openDialog({ title:'Impor IDP dari sheet', sub:'Sheet "IDP" HRD: satu tab per karyawan (identitas, ringkasan psikotes, PAPI, Kraepelin, IST, DISC, rekomendasi).', wide:true,
+      body:'<label style="margin-top:0">Tautan Google Sheet IDP</label><input id="idUrl" placeholder="https://docs.google.com/spreadsheets/d/…"><p class="hint">Dicocokkan lewat ID Karyawan (nomor pegawai), lalu nama. Tanggal lahir, jenis kelamin & pendidikan tidak disimpan. Sheet tidak diubah.</p><div id="idHasil"></div>',
+      foot:'<span class="spacer"></span><button class="btn quiet" data-cancel>Batal</button><button class="btn primary" id="idCek">Periksa</button>' });
+    d.q('[data-cancel]').onclick=d.close; var data=null;
+    d.q('#idCek').onclick=async function(){ var bt=this;
+      if(data){ var pakai=data.rows.filter(function(r,i){ return r.uid && d.q('[data-id="'+i+'"]').checked; }); if(!pakai.length){ toast('Belum ada IDP yang dipilih.',true); return; }
+        var dob={}; pakai.forEach(function(r){ dob[r.uid]=(dob[r.uid]||0)+1; }); if(Object.keys(dob).some(function(u){ return dob[u]>1; })){ toast('Ada karyawan dipilih lebih dari sekali. Periksa pencocokan.',true); return; }
+        bt.disabled=true; bt.textContent='Menyimpan…';
+        try{ var h=await O.karirSimpanIdp({ sheetId:data.id, judul:data.judul, rows:pakai }); d.close(); toast(h.n+' IDP disimpan.'); selesai(); }catch(e){ bt.disabled=false; bt.textContent='Simpan'; toast(errMsg(e),true); } return; }
+      var u=d.q('#idUrl').value.trim(); if(!u){ d.q('#idHasil').innerHTML='<div class="alert bad" style="display:block">Tempel tautan Google Sheet.</div>'; return; }
+      bt.disabled=true; bt.textContent='Membaca sheet…'; d.q('#idHasil').innerHTML=skRows(3);
+      try{ data=await O.karirPratinjauIdp(u); }catch(e){ bt.disabled=false; bt.textContent='Periksa'; d.q('#idHasil').innerHTML='<div class="alert bad" style="display:block">'+esc(errMsg(e))+'</div>'; return; }
+      bt.disabled=false; bt.textContent='Simpan'; d.q('#idUrl').disabled=true;
+      var R=data.rows, opt=pilihAkunOpt(data.akun), cocok=R.filter(function(r){ return r.uid; }).length;
+      d.q('#idHasil').innerHTML='<div class="alert info" style="display:block;margin-bottom:8px"><b>'+esc(data.judul)+'</b> · '+R.length+' IDP · <b>'+cocok+'</b> cocok'+(R.filter(function(r){ return r.nonaktif; }).length?' (termasuk '+R.filter(function(r){ return r.nonaktif; }).length+' akun nonaktif sebagai arsip)':'')+'</div>'
+        +((data.galat||[]).length?'<div class="alert bad" style="display:block;margin-bottom:8px">'+data.galat.map(esc).join('<br>')+'</div>':'')
+        +'<div class="list pi-list">'+R.map(function(r,i){ return '<div class="hris-row"><input type="checkbox" data-id="'+i+'"'+(r.uid&&!r.ragu?' checked':'')+' aria-label="Pakai"><div class="grow"><div class="nm">'+esc(r.nama)+(r.nonaktif?' <span class="pill neutral">nonaktif · arsip</span>':'')+(r.sudah?' <span class="pill neutral">sudah ada, ditimpa</span>':'')+'</div>'
+          +'<div class="sub">'+esc([r.jabatan,r.divisi,r.idKaryawan&&r.idKaryawan!=='0'?'ID '+r.idKaryawan:'',r.tanggalAssessment].filter(Boolean).join(' · '))+'</div>'
+          +'<select data-idu="'+i+'" class="pi-sel">'+opt+'</select>'+(r.uid&&r.cocok==='mirip'?'<div class="hint" style="margin:4px 0 0">Nama mirip ('+esc(r.namaWeb||'')+'), periksa lagi.</div>':'')+(r.saran&&(r.ragu||!r.uid)?'<div class="hint" style="margin:4px 0 0">'+esc(r.saran)+'</div>':'')+'</div></div>'; }).join('')+'</div>';
+      R.forEach(function(r,i){ var s=d.q('[data-idu="'+i+'"]'); if(s){ s.value=r.uid||''; s.onchange=function(){ r.uid=s.value; d.q('[data-id="'+i+'"]').checked=!!s.value; }; } });
+    };
   }
   function bukaImporPsikotes(selesai){
     var d=openDialog({ title:'Impor hasil psikotes', sub:'Tempel tautan laporan (Google Doc) atau folder Drive "Hasil Psikotes". Subfolder ikut dibaca.', wide:true,
