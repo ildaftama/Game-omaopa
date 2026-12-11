@@ -30,6 +30,7 @@
 <script type="module" src="core-omaopa.js?v=185"></script>
 <script type="module" src="core-hrd.js?v=84"></script>
 <script src="hris-loader.js?v=1"></script>
+<script src="idp-vis.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=9"></script>
@@ -2425,12 +2426,12 @@
   function htmlIdp(p,hrd){
     return '<div class="kr-psi kr-idp"><div class="kr-psi-h"><div><b>Individual Development Plan</b><div class="muted" style="font-size:12.5px">'+esc([p.jabatan,p.divisi].filter(Boolean).join(' · '))+(p.tanggalAssessment?' · assessment '+esc(p.tanggalAssessment):'')+'</div></div>'
       +(hrd&&p.sumber&&p.sumber.sheetId?'<a class="btn quiet" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/'+esc(p.sumber.sheetId)+'/edit#gid='+esc(p.sumber.gid||'')+'">'+ico('file')+'Buka sheet</a>':'')+'</div>'
-      +((p.ringkasan||[]).length?'<div class="kr-rek">'+p.ringkasan.map(function(x){ return '<div class="kr-ring"><span>'+esc(x.tes)+'</span><p>'+esc(x.hasil)+'</p></div>'; }).join('')+'</div>':'')
-      +(p.kekuatan?'<div class="kr-kes"><b>Kekuatan utama</b><p>'+esc(p.kekuatan)+'</p></div>':'')
-      +(p.pengembangan?'<div class="kr-kes"><b>Area pengembangan</b><p>'+esc(p.pengembangan)+'</p></div>':'')
+      +(window.IdpVisual?'<div style="margin-top:12px">'+IdpVisual.ringkas(p)+'</div>':'')
       +(hrd&&p.catatanHrd?'<div class="kr-kes"><b>Catatan tambahan HRD</b><p>'+esc(p.catatanHrd)+'</p></div>':'')
       +(hrd&&(p.observasi||[]).length?'<div class="kr-kes"><b>Hasil observasi masa uji coba</b>'+p.observasi.map(function(o){ return '<p><b style="font-weight:600">'+esc(o.label)+':</b> '+esc(o.teks)+'</p>'; }).join('')+'</div>':'')
-      +((p.tabel||[]).length?'<details class="kr-lap"><summary>Hasil tes lengkap ('+p.tabel.length+' tabel)</summary>'+p.tabel.map(function(t){ return '<h5>'+esc(t.judul)+'</h5>'+tabelIdp(t); }).join('')+'</details>':'')
+      +'<details class="kr-lap"><summary>Rincian lengkap (tulisan & tabel hasil tes)</summary>'+((p.ringkasan||[]).length?'<div class="kr-rek">'+p.ringkasan.map(function(x){ return '<div class="kr-ring"><span>'+esc(x.tes)+'</span><p>'+esc(x.hasil)+'</p></div>'; }).join('')+'</div>':'')
+        +(p.kekuatan?'<div class="kr-kes"><b>Kekuatan utama</b><p>'+esc(p.kekuatan)+'</p></div>':'')+(p.pengembangan?'<div class="kr-kes"><b>Area pengembangan</b><p>'+esc(p.pengembangan)+'</p></div>':'')
+        +(p.tabel||[]).map(function(t){ return '<h5>'+esc(t.judul)+'</h5>'+tabelIdp(t); }).join('')+'</details>'
       +(hrd&&boleh('ubahKaryawan')?'<div class="kr-psi-f"><label class="kr-cek"><input type="checkbox" data-idp-tampil'+(p.tampil!==false?' checked':'')+'> Boleh ditampilkan ke karyawan (tanpa catatan HRD)</label><button class="btn quiet danger-text" data-idp-hapus>Hapus</button></div>':'')+'</div>';
   }
   function bukaAturKarir(selesai){

@@ -95,6 +95,7 @@
 <script type="module" src="core-omaopa.js?v=185"></script>
 <script type="module" src="core-hrd.js?v=84"></script>
 <script src="hris-loader.js?v=1"></script>
+<script src="idp-vis.js?v=1"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-versi.js?v=2" defer></script>
 <script src="outlets-data.js"></script>
@@ -1726,11 +1727,8 @@
         html:function(){ return '<div class="sum-list">'+(I?sumRow('idp','<span style="font-size:14px">IDP</span>','Rencana pengembangan (IDP)',(I.tanggalAssessment?'assessment '+I.tanggalAssessment:'')+(I.jabatan?' · '+I.jabatan:''),'ok'):'')+(p?sumRow('psi','<span style="font-size:14px">'+esc(String(p.tipeKepribadian||'DISC').split(' (')[0].slice(0,10))+'</span>','Hasil psikotes',(p.tanggal?tgl(p.tanggal)+' · ':'')+(p.tipeDisc?'DISC '+p.tipeDisc.replace(/\s*\([A-Z]\)/g,''):p.jenis||''),'info'):'')
           +(T.length?sumRow('tr',T.length,'Riwayat training',lulus+' lulus'+(T[0]?' · terakhir '+tgl(T[0].tanggal):''),''):'')+'</div>'; },
         bind:function(el,push){ bindSums(el,{
-          idp:function(){ push({ title:'Rencana pengembangan (IDP)', html:function(){ var bl=function(j,t){ return t?'<div style="margin-bottom:14px"><b>'+esc(j)+'</b><p style="margin:4px 0 0;line-height:1.5;white-space:pre-line">'+esc(t)+'</p></div>':''; };
-              return (I.ringkasan||[]).map(function(x){ return '<div style="margin-bottom:12px"><b style="font-size:12.5px;letter-spacing:.03em">'+esc(x.tes)+'</b><p style="margin:4px 0 0;line-height:1.5">'+esc(x.hasil)+'</p></div>'; }).join('')
-                +bl('Kekuatan utama',I.kekuatan)+bl('Area pengembangan',I.pengembangan)
-                +(I.tabel||[]).map(function(t){ return '<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">'+esc(t.judul)+'</summary><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:460px;margin-top:6px"><tr>'+t.kolom.map(function(k){ return '<th style="text-align:left;padding:6px;border-bottom:1px solid #e6e9ef">'+esc(k)+'</th>'; }).join('')+'</tr>'
-                  +t.baris.map(function(b){ return '<tr>'+(b.v||[]).map(function(x){ return '<td style="padding:6px;border-bottom:1px solid #f0f2f5;vertical-align:top">'+esc(x)+'</td>'; }).join('')+'</tr>'; }).join('')+'</table></div></details>'; }).join(''); } }); },
+          idp:function(){ push({ title:'Rencana pengembangan (IDP)', html:function(){ return (window.IdpVisual?IdpVisual.ringkas(I):'')
+              +'<details style="margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px 14px"><summary style="cursor:pointer;font-weight:600">Rincian lengkap (tulisan & tabel)</summary><div style="margin-top:10px">'+(window.IdpVisual?IdpVisual.rinci(I):'')+'</div></details>'; } }); },
           psi:function(){ push({ title:'Hasil psikotes', html:function(){ return (p.tipeDisc||p.tipeKepribadian?'<p style="margin:0 0 12px">'+(p.tipeDisc?'<b>DISC:</b> '+esc(p.tipeDisc)+'<br>':'')+(p.tipeKepribadian?'<b>Kepribadian:</b> '+esc(p.tipeKepribadian):'')+'</p>':'')
               +(p.tes||[]).map(function(x){ return '<div style="margin-bottom:12px"><b style="font-size:12.5px;letter-spacing:.04em">'+esc(x.judul)+'</b><p style="margin:4px 0 0;line-height:1.5">'+esc(x.gambaran)+'</p></div>'; }).join('')
               +(p.kesimpulan?'<div style="margin-top:6px"><b>Kesimpulan</b><p style="margin:4px 0 0;line-height:1.5;white-space:pre-line">'+esc(p.kesimpulan)+'</p></div>':''); } }); },
