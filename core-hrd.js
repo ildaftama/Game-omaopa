@@ -977,7 +977,7 @@ const simpanPayrollAturan=(d)=>panggil('simpanPayrollAturan', d||{});
 const gajiKaryawanDaftar=()=>panggil('gajiKaryawanDaftar', {});
 const simpanGajiKaryawan=(uid,gaji)=>panggil('simpanGajiKaryawan', { uid, gaji });
 const imporPayrollSheet=(periode,sumber)=>panggil('imporPayrollSheet', { periode, sumber: sumber||{} });
-const hitungPayroll=(periode)=>panggil('hitungPayroll', { periode });
+const hitungPayroll=(periode, opsi)=>panggil('hitungPayroll', Object.assign({ periode }, opsi||{}));
 const payrollDaftar=(periode)=>panggil('payrollDaftar', { periode });
 const payrollRekap=(tahun)=>panggil('payrollRekap', { tahun });
 const imporSalarySummary=(d)=>panggil('imporSalarySummary', d||{});
