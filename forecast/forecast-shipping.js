@@ -131,7 +131,7 @@ window.ForecastShipping=(()=>{
     if(r.bg){rect(PAD,y,TWD,RH,r.bg);if(showTotal)rect(PAD+LW+CW*cols,y,TW,RH,shade(r.bg,.06));zebra++;}
     else{rect(PAD,y,TWD,RH,zebra++%2?'#fafbfc':'#ffffff');if(showTotal)rect(PAD+LW+CW*cols,y,TW,RH,totBg);}
     let lx=PAD+14;if(r.dot&&!r.bg){x.fillStyle=r.dot;x.beginPath();x.arc(lx+4,y+RH/2,4.5,0,Math.PI*2);x.fill();lx+=16;}
-    text(wrap2(r.label),lx,y+RH/2,{size:15,weight:600,color:'#111a22'});
+    text(wrap2(r.label),lx,y+RH/2,{size:15,weight:800,color:'#000000'});
     const cellTxt=(v,px,bold)=>{if(v==null||v==='')return text(v==null?'—':'',px,y+RH/2,{size:16,color:'#9aa5b0',align:'center'});if(typeof v==='number'||/^\d+$/.test(String(v))){const n=Number(v);return text(nf(n),px,y+RH/2,{size:n?24:17,weight:n?800:400,color:n?'#000000':'#8f9aa5',align:'center'});}text(v,px,y+RH/2,{size:13,weight:600,color:'#111a22',align:'center'});};
     r.values.forEach((v,i)=>cellTxt(v,cx(i)));
     if(showTotal)cellTxt(r.total,tx,true);
