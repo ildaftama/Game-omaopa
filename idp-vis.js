@@ -143,5 +143,48 @@
     var blok=function(j,t){ return t?'<div style="margin-top:16px"><b>'+esc(j)+'</b><p style="margin:4px 0 0;line-height:1.5;white-space:pre-line">'+esc(t)+'</p></div>':''; };
     return h+blok('Kekuatan utama',p.kekuatan)+blok('Area pengembangan',p.pengembangan);
   }
-  window.IdpVisual={ ringkas:ringkas, rinci:rinci };
+
+  // ---- Psikotes dari laporan Google Doc (narasi, tanpa tabel skor): kartu utama + ringkasan per tes berwarna ----
+  var NEG=/kurang|rendah|belum|perlu|lambat|menurun|kesulitan|lemah|tidak terlalu|relatif rendah|cenderung ragu/i, POS=/baik|tinggi|menonjol|kuat|mampu|stabil|teliti|terorganisasi|di atas rata/i;
+  function kalimat(t){ return String(t||'').replace(/\s+/g,' ').split(/(?<=[.!?])\s+/).filter(Boolean); }
+  function pendek(t){ var k=kalimat(t)[0]||''; k=k.replace(/^(hasil\s+)?[A-Z ]{2,}\s+menunjukkan(\s+bahwa)?\s+(kandidat\s+)?/i,'').replace(/^kandidat\s+/i,''); k=k.charAt(0).toUpperCase()+k.slice(1); return k.length>170?k.slice(0,167).replace(/\s\S*$/,'')+'…':k; }
+  function nadaTes(t){ var K=kalimat(t), pos=0, neg=0; K.forEach(function(k){ var bag=k.split(/\b(?:namun|tetapi|akan tetapi|sedangkan)\b/i); bag.forEach(function(b,i){ if(i>0||NEG.test(b)&&!/tidak\s+(menunjukkan\s+)?(penurunan|kesulitan)/i.test(b)) { if(NEG.test(b)) neg++; else if(POS.test(b)) pos++; } else if(POS.test(b)) pos++; }); });
+    return neg&&!pos?['warn','perlu perhatian']:pos&&!neg?['ok','kekuatan']:neg>pos?['warn','campuran, lebih banyak catatan']:['mid','campuran']; }
+  function psikotes(p, hrd){
+    pasangCss(); var T=p.tes||[], cari=function(re){ return T.filter(function(x){ return re.test(x.judul); })[0]; }, h='', tiles=[];
+    var semua=T.map(function(x){ return x.gambaran; }).join(' ');
+    var kep=p.tipeKepribadian||((semua.match(/tipe kepribadian\s*:?\s*([A-Za-z][\w\s()-]{2,40}?)[.,]/i)||[])[1]||'');
+    if(kep) tiles.push('<div class="iv-tile"><span>Tipe kepribadian</span><b>'+esc(kep.replace(/\.$/,''))+'</b></div>');
+    var ist=cari(/IST|INTELLIGENZ/i), iqm=ist&&String(ist.gambaran).match(/IQ\s*(\d{2,3})\s*(?:\(([^)]+)\))?/i);
+    if(iqm){ var iq=+iqm[1]; tiles.push('<div class="iv-tile"><span>IQ total (IST)</span><b class="big">'+iq+'</b><small>'+esc(iqm[2]||'')+'</small><div class="iv-gauge" title="Skala 60–140, garis tengah = 100"><em></em><i style="left:'+Math.max(0,Math.min(100,(iq-60)/80*100))+'%"></i></div></div>'); }
+    var dTeks=p.tipeDisc||((cari(/DISC/i)||{}).gambaran||''), dHuruf=[], NAMA={D:'Dominance',I:'Influence',S:'Steadiness',C:'Compliance'};
+    String(dTeks).replace(/\(([DISC])\)/g,function(m,x){ if(dHuruf.indexOf(x)<0) dHuruf.push(x); return m; });
+    if(!dHuruf.length) String(dTeks).replace(/\b(Dominance|Influence|Steadiness|Compliance|Conscientiousness)\b/gi,function(m){ var x=m.charAt(0).toUpperCase(); if(dHuruf.indexOf(x)<0) dHuruf.push(x); return m; });
+    if(dHuruf.length) tiles.push('<div class="iv-tile"><span>Profil DISC</span><b class="big">'+esc(dHuruf.join(' · '))+'</b><small>'+esc(dHuruf.map(function(x){ return NAMA[x]; }).join(' & '))+'</small></div>');
+    var kr=cari(/KRAEPELIN/i), km=kr&&String(kr.gambaran).match(/kategori\s+((?:sangat\s+|kurang\s+)?[a-z]+(?:\s+sekali)?)/i);
+    if(km) tiles.push('<div class="iv-tile"><span>Ritme kerja (Kraepelin)</span><b>'+esc(km[1].charAt(0).toUpperCase()+km[1].slice(1))+'</b><small>kecepatan & ritme</small></div>');
+    if(hrd&&(p.rekomendasi||[]).length){ var rk=p.rekomendasi[0], v=String(rk.nilai||''), tn=/tidak/i.test(v)?'var(--bad)':/pertimbang|catatan/i.test(v)?'var(--warn)':'var(--ok)';
+      tiles.push('<div class="iv-tile"><span>Rekomendasi '+esc(String(rk.judul||'').toLowerCase())+'</span><b style="color:'+tn+'">'+esc(v)+'</b><small>hanya terlihat HRD</small></div>'); }
+    if(tiles.length) h+='<div class="iv-hero" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">'+tiles.join('')+'</div>';
+    // kesimpulan → kekuatan & pengembangan (paragraf "Di sisi lain/Namun" = pengembangan)
+    var par=String(p.kesimpulan||'').split(/\n+/).map(function(x){ return x.trim(); }).filter(Boolean), K=[], P=[];
+    par.forEach(function(x,i){ if(i===0&&par.length>2) return; (/^(di sisi lain|namun|meski|akan tetapi)/i.test(x)||(/perlu/i.test(x)&&!/kekuatan/i.test(x))?P:K).push(x); });
+    var poinDari=function(arr){ var out=[]; arr.forEach(function(x){ kalimat(x).forEach(function(k){ if(out.length<4) out.push(k.replace(/^(di sisi lain|namun),?\s*/i,'').replace(/^./,function(c){ return c.toUpperCase(); })); }); }); return out; };
+    var pk=poinDari(K), pp=poinDari(P);
+    if(pk.length||pp.length) h+='<div class="iv-two">'+(pk.length?'<div class="iv-card"><h5>Kekuatan</h5><ul class="iv-list">'+pk.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul></div>':'')
+      +(pp.length?'<div class="iv-card"><h5>Perlu dikembangkan</h5><ul class="iv-list dev">'+pp.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul></div>':'')+'</div>';
+    if(T.length) h+='<div class="iv-card"><h5>Ringkasan per tes</h5><div class="iv-tes">'+T.map(function(x){ var n=nadaTes(x.gambaran);
+        return '<div class="iv-tc '+n[0]+'"><div><b>'+esc(x.judul)+'</b><span class="iv-tag '+n[0]+'">'+esc(n[1])+'</span></div><p>'+esc(pendek(x.gambaran))+'</p></div>'; }).join('')+'</div></div>';
+    return '<div class="iv">'+h+'</div>';
+  }
+  CSS += '.iv-tes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}'
+    + '.iv-tc{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:10px 12px;min-width:0}'
+    + '.iv-tc.ok{border-left-color:var(--ok)}.iv-tc.warn{border-left-color:var(--warn)}'
+    + '.iv-tc>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}'
+    + '.iv-tc b{font-size:12.5px;letter-spacing:.03em;color:var(--ink)}'
+    + '.iv-tc p{margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--ink-2,var(--ink))}'
+    + '.iv-tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}'
+    + '.iv-tag.ok{background:var(--ok-soft);color:var(--ok)}.iv-tag.warn{background:var(--warn-soft);color:var(--warn)}'
+    + '@media(max-width:640px){.iv-tes{grid-template-columns:1fr}.iv-hero{grid-template-columns:repeat(2,minmax(0,1fr))!important}}';
+  window.IdpVisual={ ringkas:ringkas, rinci:rinci, psikotes:psikotes };
 })();

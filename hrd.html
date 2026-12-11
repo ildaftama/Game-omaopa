@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=8">
-<link rel="stylesheet" href="hrd-layout.css?v=70">
+<link rel="stylesheet" href="hrd-layout.css?v=71">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
@@ -30,7 +30,7 @@
 <script type="module" src="core-omaopa.js?v=185"></script>
 <script type="module" src="core-hrd.js?v=84"></script>
 <script src="hris-loader.js?v=1"></script>
-<script src="idp-vis.js?v=4"></script>
+<script src="idp-vis.js?v=5"></script>
 <script src="slip-gaji.js?v=4"></script>
 <script src="hris-import.js?v=2"></script>
 <script src="hrd-chat.js?v=9"></script>
@@ -2367,6 +2367,10 @@
       }
       foot.hidden=!n; foot.innerHTML='<span>'+n+(view==='sesi'?' sesi':' karyawan · ketuk kelompok untuk melihat nama')+'</span>'; if(view!=='sesi') grupIkat('kr'+document.getElementById('krF').value,box);
     }
+    // status nyata terlihat/tidak oleh karyawan = Pengaturan (semua) DAN izin per orang
+    function stTampil(box, kunci){ var cb=box.querySelector('input[type=checkbox]'), st=box.querySelector('[data-st]'); if(!cb||!st) return;
+      st.className='kr-st pill '+(!atur[kunci]?'neutral':cb.checked?'ok':'warn');
+      st.textContent=!atur[kunci]?'Belum terlihat karyawan · dikunci di Pengaturan':cb.checked?'Terlihat oleh karyawan':'Disembunyikan khusus orang ini'; }
     function detailKarir(a){
       var T=(tr[a.uid]||[]).slice().sort(function(x,y){ return String(y.tanggal).localeCompare(String(x.tanggal)); });
       var d=openDialog({ head:avatar(a.nama,'lg'), title:a.nama, sub:esc([a.divisi,a.subDivisi,a.outlet].filter(Boolean).join(' · ')), wide:true, focus:false,
@@ -2378,20 +2382,22 @@
       if(ubah) d.qa('[data-tr]').forEach(function(rw){ rw.onclick=function(){ var t=T.filter(function(x){ return x.id===rw.getAttribute('data-tr'); })[0]; if(t){ d.close(); ubahTraining(t); } }; });
       O.karirDetail(a.uid).then(function(r){ var el=d.q('#krPs'); if(!el) return; var P=r.psikotes||[];
         var ib=d.q('#krIdpBox'); if(ib&&r.idp){ ib.innerHTML='<h4 style="margin:0 0 8px">IDP</h4>'+htmlIdp(r.idp,true)+'<div style="height:12px"></div>';
-          var cb=ib.querySelector('[data-idp-tampil]'), dl=ib.querySelector('[data-idp-hapus]');
-          if(cb) cb.onchange=async function(){ cb.disabled=true; try{ await O.karirUbah({ jenis:'idp', id:a.uid, tampil:cb.checked }); toast(cb.checked?'IDP ditampilkan ke karyawan.':'IDP disembunyikan dari karyawan.'); karirData=null; }catch(e){ cb.checked=!cb.checked; toast(errMsg(e),true); } cb.disabled=false; };
+          var cb=ib.querySelector('[data-idp-tampil]'), dl=ib.querySelector('[data-idp-hapus]'); stTampil(ib,'tampilIdp');
+          if(cb) cb.onchange=async function(){ cb.disabled=true; try{ await O.karirUbah({ jenis:'idp', id:a.uid, tampil:cb.checked }); toast(cb.checked?'Orang ini diizinkan melihat IDP-nya'+(atur.tampilIdp?'.':' saat IDP dibuka lewat Pengaturan.'):'IDP orang ini disembunyikan.'); }catch(e){ cb.checked=!cb.checked; toast(errMsg(e),true); } cb.disabled=false; stTampil(ib,'tampilIdp'); };
           if(dl) dl.onclick=async function(){ if(!(await confirmDialog({ title:'Hapus IDP ini?', text:'Data IDP dihapus dari web. Sheet tidak berubah.', ok:'Hapus', tone:'danger' }))) return; try{ await O.karirUbah({ jenis:'idp', id:a.uid, hapus:true }); ib.innerHTML=''; toast('IDP dihapus.'); karirData=null; }catch(e){ toast(errMsg(e),true); } }; }
         el.innerHTML=P.length?P.map(function(p){ return '<div class="kr-psi" data-ps="'+esc(p.id)+'"><div class="kr-psi-h"><div><b>'+esc(p.jenis||'Psikotes')+'</b><div class="muted" style="font-size:12.5px">'+(p.tanggal?esc(fmtTgl(p.tanggal))+' · ':'')+esc(p.judul||'')+'</div></div>'
             +'<a class="btn quiet" target="_blank" rel="noopener" href="https://docs.google.com/document/d/'+esc(p.docId)+'/edit">'+ico('file')+'Buka dokumen</a></div>'
-            +'<div class="kr-pills">'+(p.tipeDisc?'<span class="pill info">DISC: '+esc(p.tipeDisc)+'</span> ':'')+(p.tipeKepribadian?'<span class="pill info">'+esc(p.tipeKepribadian)+'</span>':'')+'</div>'
-            +((p.rekomendasi||[]).length?'<div class="kr-rek">'+p.rekomendasi.map(function(x){ return '<div><span>'+esc(x.judul)+'</span><span class="pill '+toneRek(x.nilai)+'">'+esc(x.nilai)+'</span></div>'; }).join('')+'</div>':'')
-            +((p.tes||[]).length?'<div class="kr-tes">'+p.tes.map(function(x){ return '<div><b>'+esc(x.judul)+'</b><p>'+esc(x.gambaran)+'</p></div>'; }).join('')+'</div>':'')
-            +(p.kesimpulan?'<div class="kr-kes"><b>Kesimpulan HR</b><p>'+esc(p.kesimpulan)+'</p></div>':'')
-            +'<details class="kr-lap"><summary>Laporan lengkap</summary>'+(p.bagian||[]).map(function(b){ return '<h5>'+esc(b.judul)+'</h5><p>'+esc(b.teks)+'</p>'; }).join('')+'</details>'
-            +(ubah?'<div class="kr-psi-f"><label class="kr-cek"><input type="checkbox" data-tampil'+(p.tampil!==false?' checked':'')+'> Boleh ditampilkan ke karyawan</label><button class="btn quiet danger-text" data-hapus>Hapus</button></div>':'')+'</div>'; }).join('')
+            +(window.IdpVisual?'<div style="margin-top:12px">'+IdpVisual.psikotes(p,true)+'</div>':'')
+            +'<details class="kr-lap"><summary>Rincian lengkap (tulisan)</summary>'
+              +((p.rekomendasi||[]).length?'<div class="kr-rek">'+p.rekomendasi.map(function(x){ return '<div><span>'+esc(x.judul)+'</span><span class="pill '+toneRek(x.nilai)+'">'+esc(x.nilai)+'</span></div>'; }).join('')+'</div>':'')
+              +((p.tes||[]).length?'<div class="kr-tes">'+p.tes.map(function(x){ return '<div><b>'+esc(x.judul)+'</b><p>'+esc(x.gambaran)+'</p></div>'; }).join('')+'</div>':'')
+              +(p.kesimpulan?'<div class="kr-kes"><b>Kesimpulan HR</b><p>'+esc(p.kesimpulan)+'</p></div>':'')
+              +(p.bagian||[]).map(function(b){ return '<h5>'+esc(b.judul)+'</h5><p>'+esc(b.teks)+'</p>'; }).join('')+'</details>'
+            +(ubah?'<div class="kr-psi-f"><label class="kr-cek"><input type="checkbox" data-tampil'+(p.tampil!==false?' checked':'')+'> Izinkan untuk orang ini</label><span class="kr-st" data-st></span><button class="btn quiet danger-text" data-hapus>Hapus</button></div>':'')+'</div>'; }).join('')
           :'<p class="muted" style="margin:0">Belum ada hasil psikotes.</p>';
         el.querySelectorAll('[data-ps]').forEach(function(box){ var id=box.getAttribute('data-ps'), cb=box.querySelector('[data-tampil]'), del=box.querySelector('[data-hapus]');
-          if(cb) cb.onchange=async function(){ cb.disabled=true; try{ await O.karirUbah({ jenis:'psikotes', id:id, tampil:cb.checked }); toast(cb.checked?'Ringkasan psikotes ditampilkan ke karyawan.':'Psikotes disembunyikan dari karyawan.'); karirData=null; }catch(e){ cb.checked=!cb.checked; toast(errMsg(e),true); } cb.disabled=false; };
+          stTampil(box,'tampilPsikotes');
+          if(cb) cb.onchange=async function(){ cb.disabled=true; try{ await O.karirUbah({ jenis:'psikotes', id:id, tampil:cb.checked }); toast(cb.checked?'Orang ini diizinkan melihat psikotesnya'+(atur.tampilPsikotes?'.':' saat psikotes dibuka lewat Pengaturan.'):'Psikotes orang ini disembunyikan.'); }catch(e){ cb.checked=!cb.checked; toast(errMsg(e),true); } cb.disabled=false; stTampil(box,'tampilPsikotes'); };
           if(del) del.onclick=async function(){ if(!(await confirmDialog({ title:'Hapus hasil psikotes ini?', text:'Data dihapus dari web. Dokumen di Drive tidak berubah.', ok:'Hapus', tone:'danger' }))) return; try{ await O.karirUbah({ jenis:'psikotes', id:id, hapus:true }); box.remove(); toast('Hasil psikotes dihapus.'); karirData=null; }catch(e){ toast(errMsg(e),true); } }; });
       }).catch(function(e){ var el=d.q('#krPs'); if(el) el.innerHTML='<div class="alert bad" style="display:block">'+esc(errMsg(e))+'</div>'; });
     }
@@ -2432,7 +2438,7 @@
       +'<details class="kr-lap"><summary>Rincian lengkap (tulisan & tabel hasil tes)</summary>'+((p.ringkasan||[]).length?'<div class="kr-rek">'+p.ringkasan.map(function(x){ return '<div class="kr-ring"><span>'+esc(x.tes)+'</span><p>'+esc(x.hasil)+'</p></div>'; }).join('')+'</div>':'')
         +(p.kekuatan?'<div class="kr-kes"><b>Kekuatan utama</b><p>'+esc(p.kekuatan)+'</p></div>':'')+(p.pengembangan?'<div class="kr-kes"><b>Area pengembangan</b><p>'+esc(p.pengembangan)+'</p></div>':'')
         +(p.tabel||[]).map(function(t){ return '<h5>'+esc(t.judul)+'</h5>'+tabelIdp(t); }).join('')+'</details>'
-      +(hrd&&boleh('ubahKaryawan')?'<div class="kr-psi-f"><label class="kr-cek"><input type="checkbox" data-idp-tampil'+(p.tampil!==false?' checked':'')+'> Boleh ditampilkan ke karyawan (tanpa catatan HRD)</label><button class="btn quiet danger-text" data-idp-hapus>Hapus</button></div>':'')+'</div>';
+      +(hrd&&boleh('ubahKaryawan')?'<div class="kr-psi-f"><label class="kr-cek"><input type="checkbox" data-idp-tampil'+(p.tampil!==false?' checked':'')+'> Izinkan untuk orang ini</label><span class="kr-st" data-st></span><button class="btn quiet danger-text" data-idp-hapus>Hapus</button></div>':'')+'</div>';
   }
   function bukaAturKarir(selesai){
     var a=(karirData&&karirData.pengaturan)||{};
