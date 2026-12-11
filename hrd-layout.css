@@ -1415,6 +1415,7 @@ button.rk-kpi:hover{border-color:#c9d5e4;box-shadow:var(--shadow-2);transform:tr
 @keyframes rkGaris{to{stroke-dashoffset:0}}
 
 @media (max-width:1280px){ .rk-kpis{grid-template-columns:repeat(3,minmax(0,1fr))} }
+@media (min-width:1001px){ .rk-side{position:sticky;top:16px} }
 @media (max-width:1000px){ .rk-grid{grid-template-columns:1fr} }
 @media (max-width:640px){
   .rk-hero{padding:18px 16px;border-radius:14px;gap:14px}
