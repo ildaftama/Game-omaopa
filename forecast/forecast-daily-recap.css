@@ -39,4 +39,4 @@
 .dr-table tbody th.dr-sticky{border-right:2px solid #8f9bb0}
 .dr-table tbody tr:nth-child(even) th.dr-sticky{background:#f6f8fb}
 
-.dr-nom.dr-est{color:#7a8794;font-style:italic}
+.dr-in.dr-man,.dr-in.dr-man:disabled{color:#1f5fbf;-webkit-text-fill-color:#1f5fbf;font-weight:700}

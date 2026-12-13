@@ -1,15 +1,9 @@
 name: Impor Rekap Harian dari sheet
 # Sheet "REKAP HARIAN FORECAST 2026" (tab WASTE + menit lost sales) -> tab Rekap Harian web.
-# Hanya mengisi sel yang belum ada di web; isian Forecaster tidak pernah ditimpa. Masa transisi saja (aturan aktif 9 Des).
+# Hanya mengisi sel yang belum ada di web; isian Forecaster tidak pernah ditimpa. Masa transisi saja (aturan aktif 9 Des); dimatikan 13 Des.
 on:
-  schedule:
-    - cron: '0 3 * * *'   # 10.00 WIB
-    - cron: '0 11 * * *'  # 18.00 WIB
-  push:
-    branches: [main]
-    paths:
-      - integration/recap-import.mjs
-      - .github/workflows/recap-import.yml
+  # Owner 2026-12-13: sheet Rekap Harian tidak dipakai lagi; tab Rekap Harian web terisi otomatis dari
+  # Daily Report + jurnal ESB (waste) dan stok berjalan (lost). Impor dimatikan, hanya bisa dijalankan manual.
   workflow_dispatch:
 permissions:
   contents: read
