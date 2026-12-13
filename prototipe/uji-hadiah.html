@@ -6572,7 +6572,7 @@ function msTrk(bump,dn){const m=MS.tr&&MSD.find(x=>x.id===MS.tr);
         f.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-18px)',opacity:0}],{duration:800,easing:'ease-out'}).onfinish=()=>f.remove();}
       const left=m.g-p;if(left>0&&left<=Math.max(1,Math.round(m.g*.15)))msJingle('tick');}
     msTrk.p=p;}
-  const dim=msBanOn||toastEl.classList.contains('on')||!!(DL&&DL.on)||!msEl.hidden;if(trkEl.classList.contains('dim')!==dim)trkEl.classList.toggle('dim',dim);
+  const dim=msBanOn||toastEl.classList.contains('on')||popEl.classList.contains('on')||!msEl.hidden;if(trkEl.classList.contains('dim')!==dim)trkEl.classList.toggle('dim',dim);
   const show=TT.started&&!TT.on;if(trkEl.hidden===show)trkEl.hidden=!show;}
 const msClaimable=m=>!MS.cl[m.id]&&msP(m)>=m.g;
 /* Misi Utama "Tuntaskan area" (owner 13 Des): semua misi diklaim + semua medali bos area itu didapat -> Peti Emas */
@@ -6637,12 +6637,26 @@ const msQ=[];let msBanT=0,msBanOn=0;
 function msBusy(){try{const gt=document.getElementById('z1get');return (gt&&gt.classList.contains('on'))||!TT.started||TT.on||!!CS||!!PRO||!!KO||!!PADAM||!!fight||!!ride||(A4&&(A4.cut||A4.ko))||(typeof PL!=='undefined'&&PL.on)||(typeof R2!=='undefined'&&R2.on&&R2.st==='run')||(typeof R3!=='undefined'&&R3.on&&R3.st==='run')||(DL&&DL.on);}catch(_){return false;}}
 function msBanner(t,sub,star,m){banEl.className='ms-ban'+(star?' star':'');banEl.innerHTML='<span class="rib">'+(star?'★ AREA TUNTAS ★':'MISI SELESAI!')+'</span><div class="med">'+msIco(m?m.ic:'bintang')+'</div><div class="tx"><b>'+t+'</b>'+(m?'<div class="ms-rw">'+msRwTxt(m.rw)+'</div>':'')+'<em>'+sub+'</em></div>';void banEl.offsetWidth;banEl.classList.add('on');msBanOn=1;
   setTimeout(()=>msSpark(banEl,star?30:18),260);clearTimeout(msBanT);msBanT=setTimeout(()=>{banEl.classList.remove('on');msBanOn=0;},star?3600:2900);}
-function msQueueTick(){if(!msQ.length||msBanOn||msBusy()||!MS.book)return;const m=msQ.shift();msJingle('done');msBanner(m.t,'Tekan <b>Misi</b> untuk ambil hadiahnya',0,m);try{confetti(opa.x,opa.fy-40,22,performance.now());}catch(_){}msBadge();}
+function msQueueTick(){if(!msQ.length||msBanOn||!MS.book||toastEl.classList.contains('on')||popEl.classList.contains('on'))return;{const dl=DL&&DL.on;if(dl)DL.on=0;let b;try{b=msBusy();}finally{if(dl)DL.on=dl;}if(b)return;}const m=msQ.shift();msJingle('done');msBanner(m.t,'Tekan <b>Misi</b> untuk ambil hadiahnya',0,m);try{confetti(opa.x,opa.fy-40,22,performance.now());}catch(_){}msBadge();}
 let msPopT=0,msPopK='';
-function msPop(m,p){if(m.id===MS.tr){msTrk(1,p-(msTrk.p||0));return;}if(!MS.book||msBusy()&&!(fight||(A4&&!A4.cut)))return;const left=m.g-p,near=left>0&&(left<=Math.max(1,Math.round(m.g*.15)));
-  popEl.className='ms-pop'+(near?' near':'');popEl.innerHTML=msIco(m.ic)+'<span>'+m.t+' <em>'+p+'/'+m.g+(MSU[m.id]?' '+MSU[m.id]:'')+'</em>'+(near?' · tinggal '+left+'!':'')+'</span>';
-  popEl.style.top='';try{if(toastEl.classList.contains('on')){const S=stage.getBoundingClientRect(),T=toastEl.getBoundingClientRect();if(T.height)popEl.style.top=Math.round(T.bottom-S.top+8)+'px';}}catch(_){}
-  void popEl.offsetWidth;popEl.classList.add('on');clearTimeout(msPopT);msPopT=setTimeout(()=>popEl.classList.remove('on'),near?2200:1600);if(near)msJingle('tick');}
+/* ANTREAN NOTIF ATAS (owner 13 Des): pesan game (toast), banner misi selesai, pil progres & kartu misi dilacak memakai area yang sama.
+   Hanya satu yang tampil: toast/banner > pil progres > kartu misi dilacak. Pil untuk misi yang sama digabung (angka diperbarui di tempat),
+   pil yang tertunda menunggu sampai area atas kosong. Saat dialog, notif tetap muncul (area atas tidak dipakai kotak dialog). */
+const MSPQ=[];let msPopOn=null,msPopUntil=0;
+function msBusyNf(){const dl=DL&&DL.on;if(dl)DL.on=0;let b;try{b=msBusy();}finally{if(dl)DL.on=dl;}return b&&!(fight||(A4&&!A4.cut));}
+function msTopBusy(){return msBanOn||toastEl.classList.contains('on');}
+function msPopHtml(m,p){const left=m.g-p,near=left>0&&(left<=Math.max(1,Math.round(m.g*.15)));
+  return {near,h:msIco(m.ic)+'<span>'+m.t+' <em>'+p+'/'+m.g+(MSU[m.id]?' '+MSU[m.id]:'')+'</em>'+(near?' · tinggal '+left+'!':'')+'</span>'};}
+function msPop(m,p){if(m.id===MS.tr){msTrk(1,p-(msTrk.p||0));return;}if(!MS.book)return;
+  if(msPopOn&&msPopOn.m.id===m.id&&popEl.classList.contains('on')){msPopOn.p=p;const H=msPopHtml(m,p);popEl.innerHTML=H.h;popEl.classList.toggle('near',H.near);
+    msPopUntil=Math.max(msPopUntil,performance.now()+1200);if(H.near)msJingle('tick');return;}
+  const q=MSPQ.find(x=>x.m.id===m.id);if(q)q.p=p;else MSPQ.push({m,p});msNfTick();}
+function msNfTick(){const now=performance.now(),on=popEl.classList.contains('on');
+  if(on&&(msTopBusy()||msBusyNf()||now>=msPopUntil)){popEl.classList.remove('on');msPopOn=null;msPopUntil=now+260;return;}
+  if(on||!MSPQ.length||now<msPopUntil||msTopBusy()||msBusyNf())return;
+  const x=MSPQ.shift();if(MS.done[x.m.id]&&x.p<x.m.g)return;const H=msPopHtml(x.m,x.p);msPopOn=x;
+  popEl.className='ms-pop'+(H.near?' near':'');popEl.style.top='';popEl.innerHTML=H.h;void popEl.offsetWidth;popEl.classList.add('on');
+  msPopUntil=now+(H.near?2200:1600);if(H.near)msJingle('tick');}
 const msLast={};let msPingT=0;function msPing(){msPingT=1;}
 /* ---------- pemeriksa berkala ---------- */
 let msInit=0;
@@ -6663,7 +6677,7 @@ function msTick(){const a=msArea();if(a&&a!=='r'&&!MS.seen[a]){MS.seen[a]=1;msDi
   for(const m of MSD){if(MS.done[m.id])continue;const p=msP(m);
     if(msInit&&msLast[m.id]!=null&&p>msLast[m.id]&&m.g>1&&(p<m.g||m.id===MS.tr))msPop(m,p);
     msLast[m.id]=p;if(p>=m.g){MS.done[m.id]=Date.now();msDirty=1;if(msInit)msQ.push(m);}}
-  msInit=1;msQueueTick();if(msDirty)msSave();if(msPingT){msPingT=0;msBadge();}
+  msInit=1;msNfTick();msQueueTick();if(msDirty)msSave();if(msPingT){msPingT=0;msBadge();}
   const show=!!MS.book&&TT.started&&!TT.on;if(bkEl.hidden===show)bkEl.hidden=!show;msTrk();}
 setInterval(msTick,250);
 /* ---------- kait peristiwa (dibungkus, isi asli tetap jalan) ---------- */
