@@ -6539,7 +6539,7 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
  '.ms-trk b{display:block;font-size:12.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}'+
  '.ms-trk .ms-pg{margin-top:3px;gap:6px}.ms-trk .ms-pg span{height:9px}.ms-trk .ms-pg em{font-size:11.5px}'+
  '.ms-trk.bump{animation:msBump .5s}@keyframes msBump{35%{transform:scale(1.07)}}'+
- '.ms-trk.ok{background:linear-gradient(180deg,#fff6c8,#ffde7e);animation:msGlow 1s ease-in-out infinite alternate}.ms-trk.ok small{color:#b5651d}.ms-trk.ok .ms-pg span i{background:linear-gradient(180deg,#ffe36e,#f0a312)}.ms-trk small{white-space:nowrap}'+
+ '.ms-trk.ok{background:linear-gradient(180deg,#fff6c8,#ffde7e);animation:msGlow 1s ease-in-out infinite alternate}.ms-trk.ok small{color:#b5651d}.ms-trk.ok .ms-pg span i{background:linear-gradient(180deg,#ffe36e,#f0a312)}.ms-trk small{white-space:nowrap}.ms-trk small.ms-trd{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;overflow-wrap:anywhere;color:#8a6f52;letter-spacing:0;text-transform:none;font-weight:700;font-size:10.5px;line-height:1.3;margin-top:2px}'+
  '.ms-pls{position:absolute;z-index:14;pointer-events:none;font-weight:900;font-size:13px;color:#2e9e8f;text-shadow:0 1px 0 #fff,0 0 4px #fff}'+
  '.z1-stage.z1-ride .ms-trk,.z1-stage.pl .ms-trk,.z1-stage.z1-fight .ms-trk,.z1-stage.z1-cs .ms-trk,.z1-stage.r2 .ms-trk,.z1-stage.r3 .ms-trk,.z1-stage.z1-pd .ms-trk{visibility:hidden}'+
  '.z1-stage.z1-a4 .ms-trk{top:calc(max(10px,env(safe-area-inset-top)) + 76px)}'+
@@ -6564,7 +6564,7 @@ function msTrk(bump,dn){const m=MS.tr&&MSD.find(x=>x.id===MS.tr);
   if(!m||MS.cl[m.id]||!MS.book){if(!trkEl.hidden)trkEl.hidden=true;msTrk.k='';return;}
   const p=msP(m),ok=p>=m.g,k=m.id+'|'+p;
   if(k!==msTrk.k){msTrk.k=k;trkEl.className='ms-trk'+(ok?' ok':'');
-    trkEl.innerHTML=msIco(m.ic)+'<div><small>'+MSPIN+(ok?'Selesai! Ketuk klaim':'Misi dilacak')+'</small><b>'+m.t+'</b>'+(m.g>1?msPgH(m,p):'<small style="color:#8a6f52;letter-spacing:0;text-transform:none;font-weight:700;font-size:10.5px;margin-top:2px">'+(ok?'Hadiah menunggu di Buku Misi':m.d)+'</small>')+'</div>';
+    trkEl.innerHTML=msIco(m.ic)+'<div><small>'+MSPIN+(ok?'Selesai! Ketuk klaim':'Misi dilacak')+'</small><b>'+m.t+'</b>'+(m.g>1?msPgH(m,p):'<small class="ms-trd">'+(ok?'Hadiah menunggu di Buku Misi':m.d)+'</small>')+'</div>';
     if(bump&&msTrk.p!=null&&p>msTrk.p){trkEl.classList.remove('bump');void trkEl.offsetWidth;trkEl.classList.add('bump');
       if(dn>0){const S=stage.getBoundingClientRect(),r=trkEl.getBoundingClientRect(),f=document.createElement('div');f.className='ms-pls';f.textContent='+'+dn+(MSU[m.id]==='koin'?'':'');f.style.left=(r.right-S.left-26)+'px';f.style.top=(r.top-S.top+4)+'px';stage.appendChild(f);
         f.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-18px)',opacity:0}],{duration:800,easing:'ease-out'}).onfinish=()=>f.remove();}
