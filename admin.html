@@ -221,7 +221,7 @@
 
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
-<script type="module" src="core-omaopa.js?v=196"></script>
+<script type="module" src="core-omaopa.js?v=197"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -981,6 +981,7 @@
   async function renderProgram(){
     var _g=++RG;
     if(progState.view==='detail' && progState.key==='spin'){ renderProgramSpinDetail(_g); return; }
+    if(progState.view==='detail' && progState.key==='peti'){ renderProgramPeti(_g); return; }
     if(_g===RG) tabEl.innerHTML='<div class="card"><div class="nm">🎯 Program berjalan</div><div class="muted" style="font-size:.76rem;margin:4px 0 10px">Daftar program promo/engagement. Klik salah satu buat lihat rincian lengkapnya.</div><div id="progList" class="muted">Memuat…</div></div>';
     var cfg=null; try{ cfg=await O.getSpinConfig(); }catch(e){}
     if(_g!==RG) return;
@@ -991,6 +992,40 @@
       +'<div class="grow"><div class="nm">🎡 Spin Wheel</div><div class="sub">Roda hadiah member baru'+(cfg&&cfg.paidActive?(' + spin pakai '+cfg.paidCost+' poin'):'')+'</div></div>'
       +'<span class="tag '+(active?'on':'off')+'">'+(active?'AKTIF':'NONAKTIF')+'</span></div>';
     var row=document.getElementById('progSpinRow'); if(row) row.onclick=function(){ progState={view:'detail', key:'spin'}; render(); };
+    if(canEdit||masterEdit){
+      box.insertAdjacentHTML('beforeend','<div class="row" id="progPetiRow" style="cursor:pointer"><div class="grow"><div class="nm">🎁 Hadiah Peti Game</div><div class="sub">Hadiah peti game Cari Oma: saklar resmi, stok barang per minggu, riwayat</div></div><span class="tag off" id="progPetiTag">…</span></div>');
+      var pr=document.getElementById('progPetiRow'); if(pr) pr.onclick=function(){ progState={view:'detail', key:'peti'}; render(); };
+      O.petiGameAdmin({}).then(function(r){ var t=document.getElementById('progPetiTag'); if(!t||!r) return; var m=r.cfg.mode; t.textContent=m==='aktif'?'AKTIF':m==='uji'?'UJI':'NONAKTIF'; t.className='tag '+(m==='aktif'?'on':'off'); }).catch(function(){ var t=document.getElementById('progPetiTag'); if(t) t.textContent='—'; });
+    }
+  }
+  // Hadiah Peti Game (owner 13 Des) — semua lewat Cloud Function petiGameAdmin (khusus Master/Admin Utama)
+  var PETI_NM={mal:'Malmil Polos',tmal:'Malmil + Topping',sw:'Sweet Layer 150 ml',cim:'Cimory Yogurt',top:'Topping Malmil',bag:'Thermal Bag'};
+  var PETI_TIER={0:'Kayu',1:'Emas',2:'Silver',3:'Platinum'};
+  async function renderProgramPeti(_g){
+    if(_g===RG) tabEl.innerHTML='<div class="card wide"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">🎁 Hadiah Peti Game — Cari Oma</div><button class="btn sm sec" id="progBack" style="width:auto;margin:0">‹ Kembali</button></div><div id="petiWrap" class="muted">Memuat…</div></div>';
+    var bb=document.getElementById('progBack'); if(bb) bb.onclick=function(){ progState={view:'list', key:null}; render(); };
+    var r=null; try{ r=await O.petiGameAdmin({}); }catch(e){ if(_g===RG){ var w0=document.getElementById('petiWrap'); if(w0) w0.innerHTML='<span style="color:#C0392B">Gagal memuat: '+esc(e&&e.message||e)+'</span>'; } return; }
+    if(_g!==RG) return; var w=document.getElementById('petiWrap'); if(!w) return; w.classList.remove('muted');
+    var c=r.cfg, st=r.stat||{}, pk=r.stokPakai||{}, hd=st.hadiah||{}, nm=r.nama||{};
+    var modes=[['mati','Nonaktif','Versi link/uji: tanpa login, hadiah peti hanya tampilan (tidak dikirim).'],['uji','Uji coba','Member tetap versi uji. Akun Master/Admin Utama yang login member di browser yang sama dapat hadiah sungguhan.'],['aktif','Aktif untuk semua member','Wajib login member. Hadiah ditentukan server & langsung masuk Voucher Saya / poin.']];
+    var h='<div class="nm" style="font-size:.86rem">Status</div><div style="display:grid;gap:6px;margin:6px 0 12px">'+modes.map(function(m){ return '<label style="display:flex;gap:8px;align-items:flex-start;font-size:.82rem;line-height:1.4"><input type="radio" name="ptMode" value="'+m[0]+'" style="width:auto;margin-top:3px"'+(c.mode===m[0]?' checked':'')+'><span><b>'+m[1]+'</b><br><span class="muted">'+m[2]+'</span></span></label>'; }).join('')+'</div>';
+    h+='<div class="nm" style="font-size:.86rem">Stok barang gratis per minggu <span class="muted" style="font-weight:400">('+esc(r.minggu)+', Senin–Minggu, semua pemain)</span></div>';
+    h+='<div class="muted" style="font-size:.74rem;margin:2px 0 6px">Kalau stok minggu ini habis, hadiahnya otomatis diganti voucher/tiket spin.</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">';
+    Object.keys(PETI_NM).forEach(function(k){ var u=Number(pk[k]||0); h+='<label style="font-size:.8rem"><b>'+PETI_NM[k]+'</b><br><input type="number" min="0" max="10000" data-stok="'+k+'" value="'+c.stok[k]+'" style="margin-top:3px"><span class="muted" style="font-size:.72rem">terpakai '+u+' / '+c.stok[k]+'</span></label>'; });
+    h+='</div><button class="btn" id="ptSave" style="margin-top:10px">Simpan pengaturan</button><div id="ptMsg" style="font-size:.8rem;margin-top:6px"></div>';
+    var tot=Number(st.klaim||0);
+    h+='<div class="nm" style="font-size:.86rem;margin-top:16px">Ringkasan</div><div style="font-size:.82rem;line-height:1.6">Total peti diklaim: <b>'+tot+'</b> · Kayu '+(st.t0||0)+' · Silver '+(st.t2||0)+' · Emas '+(st.t1||0)+' · Platinum '+(st.t3||0)+'</div>';
+    var hk=Object.keys(hd).sort(function(a,b){return hd[b]-hd[a];});
+    if(hk.length) h+='<div style="font-size:.8rem;line-height:1.6">'+hk.map(function(k){ return esc(k==='kosong'?'Kayu tanpa hadiah':((nm[k]&&nm[k].title)||k))+': <b>'+hd[k]+'</b>'; }).join(' · ')+'</div>';
+    h+='<div class="nm" style="font-size:.86rem;margin-top:16px">30 klaim terakhir</div>';
+    h+=(r.log&&r.log.length)?r.log.map(function(x){ var d=x.at?new Date(x.at):null; return '<div class="row" style="font-size:.8rem"><div class="grow"><b>'+esc(x.name||'Member')+'</b> · Peti '+PETI_TIER[x.tier]+' <span class="muted">('+esc(x.key)+')</span></div><div>'+esc(x.prize?((nm[x.prize]&&nm[x.prize].title)||x.prize):'—')+'</div><div class="muted" style="margin-left:8px">'+(d?d.toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'')+'</div></div>'; }).join(''):'<div class="muted" style="font-size:.8rem">Belum ada klaim.</div>';
+    w.innerHTML=h;
+    document.getElementById('ptSave').onclick=async function(){ var b=this, m=(w.querySelector('input[name=ptMode]:checked')||{}).value||'mati', sk={};
+      w.querySelectorAll('[data-stok]').forEach(function(i){ sk[i.dataset.stok]=Math.max(0,parseInt(i.value||'0',10)||0); });
+      if(m==='aktif' && c.mode!=='aktif' && !confirm('Buka hadiah peti untuk SEMUA member? Mulai sekarang game wajib login member dan hadiah langsung dikirim.')) return;
+      b.disabled=true; var msg=document.getElementById('ptMsg'); msg.textContent='Menyimpan…';
+      try{ await O.petiGameAdmin({aksi:'atur', mode:m, stok:sk}); msg.innerHTML='<span style="color:#1E7A46">Tersimpan.</span>'; setTimeout(function(){ if(progState.key==='peti') render(); },700); }
+      catch(e){ msg.innerHTML='<span style="color:#C0392B">Gagal: '+esc(e&&e.message||e)+'</span>'; b.disabled=false; } };
   }
   async function renderProgramSpinDetail(_g){
     if(_g===RG) tabEl.innerHTML='<div class="card wide"><div class="row" style="border:none;padding:0 0 8px">'

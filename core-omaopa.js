@@ -2382,6 +2382,8 @@ async function spinPoin(){
 // cek aturan pakai voucher di server; gangguan jaringan tidak menahan kasir (ok:null)
 async function cekAturanVoucher(kode){ try{ return await _panggilFn('cekAturanVoucher', { kode:kode }); }catch(e){ return { ok:null }; } }
 function isiFeedSpin(){ return _panggilFn('isiFeedSpin', {}); }
+// Hadiah peti game Cari Oma: pengaturan & ringkasan (Cloud Function petiGameAdmin, khusus Master/Admin Utama)
+function petiGameAdmin(data){ return _panggilFn('petiGameAdmin', data||{}); }
 const ATURAN_VOUCHER_SPIN='Voucher hadiah spin hanya bisa dipakai 1 per hari dan tidak bisa digabung dengan voucher lain di hari yang sama.';
 function bolehUjiSpin(){ return !!(superFlag||masterFlag); }
 function umumkanSpin(kode){ return _panggilFn('umumkanSpin', { kode:kode }).catch(()=>null); }
@@ -2549,7 +2551,7 @@ window.OmaOpa = {
   listStaff, addStaff, updateStaff, removeStaff,
   listRewardsAdmin, saveReward, setRewardActive, resetRewardClaimed, deleteReward,
   adminSetVoucherStatus, adminClearUsedVouchers, deleteVoucherRec, listVouchersByUid,
-  getAnnouncement, setAnnouncement, getMessages, setMessages, getPromo, setPromo, getSpinConfig, setSpinConfig, spinOdds, spinProgramStats, listSpinTickets, spinSekarang, pastikanTiketSpin, spinPoin, umumkanSpin, getSpinFeed, bolehUjiSpin, cekAturanVoucher, isiFeedSpin, ATURAN_VOUCHER_SPIN, getSpinPaidStats, saveBanner, listBanners, saveBannerItem, deleteBannerItem, listBannersPublic, logOrder, listOrders,
+  getAnnouncement, setAnnouncement, getMessages, setMessages, getPromo, setPromo, getSpinConfig, setSpinConfig, spinOdds, spinProgramStats, listSpinTickets, spinSekarang, pastikanTiketSpin, spinPoin, umumkanSpin, getSpinFeed, bolehUjiSpin, cekAturanVoucher, isiFeedSpin, petiGameAdmin, ATURAN_VOUCHER_SPIN, getSpinPaidStats, saveBanner, listBanners, saveBannerItem, deleteBannerItem, listBannersPublic, logOrder, listOrders,
   setOrderStatus, updateOrder, deleteOrder, adminClearOrders, itemLabel, adminResetPin, deleteMyAccount, adminDeleteMember,
   tierOf, TIERS, getMyTier,
   signOut: doSignOut,

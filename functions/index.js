@@ -4436,3 +4436,7 @@ exports.spinPoin = _spin.spinPoin;
 exports.umumkanSpin = _spin.umumkanSpin;
 exports.cekAturanVoucher = _spin.cekAturanVoucher;
 exports.isiFeedSpin = _spin.isiFeedSpin;
+// Hadiah peti game Cari Oma (owner 13 Des 2026) — kode di peti.js
+const _peti = require('./peti');
+exports.petiGame = _peti.petiGame;
+exports.petiGameAdmin = _peti.petiGameAdmin;
