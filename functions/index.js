@@ -774,9 +774,17 @@ async function muatKaryawanAktif() {
 let _outCache = null;   // daftar outlet untuk absen: dulu dibaca utuh (±40 dok) tiap absen, kini 10 menit per instance
 async function outletsCache() { if (_outCache && Date.now() - _outCache.at < 600e3) return _outCache.v;
   const v = (await db.collection('outlets').get()).docs.map((x) => x.data()); _outCache = { at: Date.now(), v }; return v; }
+// cache bersama semua fungsi & instance: dok cacheHRD/karyawanAktif (JSON) — 1 baca, dibangun ulang paling sering 10 menit sekali
+const _tsBalik = (k, v) => (v && typeof v === 'object' && typeof v._seconds === 'number' && typeof v._nanoseconds === 'number' && Object.keys(v).length === 2) ? new admin.firestore.Timestamp(v._seconds, v._nanoseconds) : v;
+async function muatKaryawanAktifBersama() {
+  const ref = db.doc('cacheHRD/karyawanAktif');
+  try { const c = await ref.get(); if (c.exists && Date.now() - (c.get('at') || 0) < 600e3) { const x = JSON.parse(c.get('json'), _tsBalik); _karCache = { at: c.get('at'), k: x.k, h: x.h }; return; } } catch (e) { console.warn('cache karyawan bersama', e.message); }
+  await muatKaryawanAktif();
+  try { const json = JSON.stringify({ k: _karCache.k, h: _karCache.h }); if (json.length < 900000) await ref.set({ at: _karCache.at, json }); } catch (e) { console.warn('tulis cache karyawan', e.message); }
+}
 async function karyawanAktifCache() {
   if (_karCache && Date.now() - _karCache.at < 600e3) return [snapPalsu(_karCache.k), snapPalsu(_karCache.h)];
-  if (!_karJalan) _karJalan = muatKaryawanAktif().finally(() => { _karJalan = null; });
+  if (!_karJalan) _karJalan = muatKaryawanAktifBersama().finally(() => { _karJalan = null; });
   await _karJalan;
   return [snapPalsu(_karCache.k), snapPalsu(_karCache.h)];
 }
