@@ -221,7 +221,7 @@
 
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
-<script type="module" src="core-omaopa.js?v=193"></script>
+<script type="module" src="core-omaopa.js?v=194"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -848,13 +848,29 @@
       +'<div class="muted" style="font-size:.72rem;margin:4px 0 10px">Bobot itu angka bebas, tidak harus jumlahnya 100. Peluangnya dihitung otomatis dari perbandingan antar hadiah. Untuk hadiah gratis, item boleh ditulis bebas (tidak wajib pilih dari katalog).</div>'
       +'<div id="spList"></div>'
       +'<button class="btn sm sec" id="spAdd" style="width:auto;margin-top:6px">+ Tambah hadiah</button>'
-      +'<button class="btn" id="spSave" style="margin-top:12px">💾 Simpan pengaturan spin</button><div id="spMsg"></div>';
-    drawSpinList();
+      +'<div style="border-top:2px solid #e2e7ef;margin:18px 0 12px"></div>'
+      +'<div class="nm" style="font-size:.95rem">🪙 Spin pakai poin (semua member)</div>'
+      +'<div class="muted" style="font-size:.72rem;margin:4px 0 10px">Member tanpa tiket bisa memutar roda dengan menukar poin, tanpa batas harian. Undian &amp; potong poin dijalankan di server. Hadiah barang yang sama hampir tidak mungkin didapat 2× oleh member yang sama, dan voucher hadiah spin hanya bisa dipakai 1 per hari di kasir. Pemenang hadiah barang tampil di pita “Pemenang hadiah”.</div>'
+      +'<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="spPaid" style="width:auto"'+(spinCfg.paidActive?' checked':'')+'> <b>Aktifkan spin pakai poin</b></label>'
+      +'<label style="display:flex;align-items:center;gap:8px;margin-top:6px"><input type="checkbox" id="spUji" style="width:auto"'+(spinCfg.paidUji?' checked':'')+'> Mode uji — hanya akun Master/Admin Utama yang bisa memutar (member belum lihat)</label>'
+      +'<div style="display:flex;gap:8px;margin-top:8px;align-items:flex-end"><div style="flex:1;max-width:180px"><label>Biaya per putaran (poin)</label><input type="number" min="1" max="10000" id="spCost" value="'+spinCfg.paidCost+'"></div></div>'
+      +'<div class="nm" style="font-size:.88rem;margin-top:12px">🎁 Hadiah spin pakai poin</div>'
+      +'<div class="muted" style="font-size:.72rem;margin:4px 0 10px">Jenis <b>Poin kembali</b> mengembalikan poin langsung ke akun member (tanpa voucher).</div>'
+      +'<div id="sqList"></div>'
+      +'<button class="btn sm sec" id="sqAdd" style="width:auto;margin-top:6px">+ Tambah hadiah</button>'
+      +'<button class="btn" id="spSave" style="margin-top:14px">💾 Simpan pengaturan spin</button><div id="spMsg"></div>';
+    drawSpinList(); drawSpinList('paidPrizes','sq');
     document.getElementById('spAdd').onclick=function(){
       bacaSpin();
       if(spinCfg.prizes.length>=12){ alert('Maksimal 12 hadiah.'); return; }
       spinCfg.prizes.push({ id:'h'+Date.now().toString(36), title:'Hadiah baru', weight:1, discType:'fixed', discValue:0, discMax:0, freeItemId:'', freeItemName:'', freeItemPrice:0 });
       drawSpinList();
+    };
+    document.getElementById('sqAdd').onclick=function(){
+      bacaSpin();
+      if(spinCfg.paidPrizes.length>=12){ alert('Maksimal 12 hadiah.'); return; }
+      spinCfg.paidPrizes.push({ id:'h'+Date.now().toString(36), title:'Hadiah baru', weight:1, discType:'fixed', discValue:0, discMax:0, freeItemId:'', freeItemName:'', freeItemPrice:0 });
+      drawSpinList('paidPrizes','sq');
     };
     document.getElementById('spSave').onclick=async function(){
       if(busy) return; busy=true; var b=this; b.disabled=true;
@@ -865,45 +881,47 @@
       b.disabled=false; busy=false;
     };
   }
-  function drawSpinList(){
-    var box=document.getElementById('spList'); if(!box||!spinCfg) return;
-    var odds=O.spinOdds(spinCfg.prizes);
-    box.innerHTML=spinCfg.prizes.map(function(p,i){
+  function drawSpinList(key, pre){
+    key=key||'prizes'; pre=pre||'sp';
+    var LST=spinCfg&&spinCfg[key], berbayar=(key==='paidPrizes');
+    var box=document.getElementById(pre==='sp'?'spList':'sqList'); if(!box||!LST) return;
+    var odds=O.spinOdds(LST);
+    box.innerHTML=LST.map(function(p,i){
       var isFree=(p.discType==='freeitem'), isPct=(p.discType==='percent');
       return '<div style="border:1px solid #e8ecf3;border-radius:12px;padding:10px;margin-bottom:8px">'
         +'<div style="display:flex;gap:6px;align-items:center">'
-          +'<input id="spN'+i+'" value="'+esc(p.title)+'" placeholder="Nama hadiah" style="flex:1;margin:0">'
-          +'<button class="btn sm sec" data-sdel="'+i+'" style="width:auto;margin:0;padding:8px 10px">🗑</button></div>'
+          +'<input id="'+pre+'N'+i+'" value="'+esc(p.title)+'" placeholder="Nama hadiah" style="flex:1;margin:0">'
+          +'<button class="btn sm sec" data-sdel="'+i+'" data-pre="'+pre+'" style="width:auto;margin:0;padding:8px 10px">🗑</button></div>'
         +'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">'
-          +'<select id="spT'+i+'" data-stype="'+i+'" style="flex:1;min-width:120px;margin:0">'
+          +'<select id="'+pre+'T'+i+'" data-stype="'+i+'" data-pre="'+pre+'" style="flex:1;min-width:120px;margin:0">'
             +'<option value="fixed"'+(p.discType==='fixed'?' selected':'')+'>Potongan Rp</option>'
             +'<option value="percent"'+(isPct?' selected':'')+'>Persen (%)</option>'
-            +'<option value="freeitem"'+(isFree?' selected':'')+'>Gratis Item</option></select>'
+            +'<option value="freeitem"'+(isFree?' selected':'')+'>Gratis Item</option>'+(berbayar?'<option value="poin"'+(p.discType==='poin'?' selected':'')+'>Poin kembali</option>':'')+'</select>'
           +(isFree
-            ? '<select id="spF'+i+'" data-sfree="'+i+'" style="flex:2;min-width:150px;margin:0">'+spinItemOpts(p.freeItemId)+'</select>'
-            : '<input type="number" id="spV'+i+'" value="'+(p.discValue||'')+'" placeholder="'+(isPct?'nilai %':'potongan Rp')+'" style="flex:1;min-width:100px;margin:0">'
-              +(isPct?'<input type="number" id="spM'+i+'" value="'+(p.discMax||'')+'" placeholder="maks Rp" style="flex:1;min-width:100px;margin:0">':''))
+            ? '<select id="'+pre+'F'+i+'" data-sfree="'+i+'" data-pre="'+pre+'" style="flex:2;min-width:150px;margin:0">'+spinItemOpts(p.freeItemId)+'</select>'
+            : '<input type="number" id="'+pre+'V'+i+'" value="'+(p.discValue||'')+'" placeholder="'+(isPct?'nilai %':(p.discType==='poin'?'jumlah poin':'potongan Rp'))+'" style="flex:1;min-width:100px;margin:0">'
+              +(isPct?'<input type="number" id="'+pre+'M'+i+'" value="'+(p.discMax||'')+'" placeholder="maks Rp" style="flex:1;min-width:100px;margin:0">':''))
         +'</div>'
         +(isFree
-          ? '<input id="spFN'+i+'" value="'+esc(p.freeItemName||'')+'" placeholder="Nama item yang tampil ke member" style="width:100%;margin:6px 0 0">'
+          ? '<input id="'+pre+'FN'+i+'" value="'+esc(p.freeItemName||'')+'" placeholder="Nama item yang tampil ke member" style="width:100%;margin:6px 0 0">'
             +'<div class="muted" style="font-size:.7rem;margin-top:3px">Boleh tanpa pilih katalog — tulis bebas, misal “1 pcs Mini Ogura / Roti (bebas pilih rasa)”. Pilih katalog cuma kalau item &amp; harganya mau dicatat persis.</div>'
           : '')
         +'<div style="display:flex;gap:8px;align-items:center;margin-top:6px">'
           +'<span class="muted" style="font-size:.76rem">Bobot</span>'
-          +'<input type="number" min="0" step="0.5" id="spW'+i+'" data-sw="'+i+'" value="'+p.weight+'" style="width:84px;margin:0">'
-          +'<span class="muted" style="font-size:.78rem">peluang jadi <b id="spO'+i+'">'+(Math.round(odds[i]*10)/10).toString().replace('.',',')+'%</b></span>'
+          +'<input type="number" min="0" step="any" id="'+pre+'W'+i+'" data-sw="'+i+'" data-pre="'+pre+'" value="'+p.weight+'" style="width:84px;margin:0">'
+          +'<span class="muted" style="font-size:.78rem">peluang jadi <b id="'+pre+'O'+i+'">'+(Math.round(odds[i]*10)/10).toString().replace('.',',')+'%</b></span>'
         +'</div></div>';
     }).join('') || '<div class="muted">Belum ada hadiah.</div>';
     box.querySelectorAll('[data-sdel]').forEach(function(b){ b.onclick=function(){
       var i=parseInt(b.getAttribute('data-sdel'),10);
-      if(spinCfg.prizes.length<=2){ alert('Minimal 2 hadiah.'); return; }
-      if(!confirm('Hapus hadiah "'+(spinCfg.prizes[i].title||'')+'" dari roda?')) return;
-      bacaSpin(); spinCfg.prizes.splice(i,1); drawSpinList();
+      if(LST.length<=2){ alert('Minimal 2 hadiah.'); return; }
+      if(!confirm('Hapus hadiah "'+(LST[i].title||'')+'" dari roda?')) return;
+      bacaSpin(); spinCfg[key].splice(i,1); drawSpinList(key,pre);
     }; });
-    box.querySelectorAll('[data-stype]').forEach(function(sel){ sel.onchange=function(){ bacaSpin(); drawSpinList(); }; });
+    box.querySelectorAll('[data-stype]').forEach(function(sel){ sel.onchange=function(){ bacaSpin(); drawSpinList(key,pre); }; });
     box.querySelectorAll('[data-sfree]').forEach(function(sel){ sel.onchange=function(){
       var i=sel.getAttribute('data-sfree'), mi=(_menuCache||[]).find(function(m){ return m.id===sel.value; });
-      var nm=document.getElementById('spFN'+i);
+      var nm=document.getElementById(pre+'FN'+i);
       if(nm && mi) nm.value=(mi.cat?mi.cat+' — ':'')+mi.name;
       bacaSpin();
     }; });
@@ -911,8 +929,10 @@
   }
   function hitungOdds(){
     if(!spinCfg) return;
-    var odds=O.spinOdds(spinCfg.prizes);
-    spinCfg.prizes.forEach(function(p,i){ var el=document.getElementById('spO'+i); if(el) el.textContent=(Math.round(odds[i]*10)/10).toString().replace('.',',')+'%'; });
+    [['prizes','sp'],['paidPrizes','sq']].forEach(function(kp){
+      var L=spinCfg[kp[0]]||[], odds=O.spinOdds(L);
+      L.forEach(function(p,i){ var el=document.getElementById(kp[1]+'O'+i); if(el) el.textContent=(Math.round(odds[i]*100)/100).toString().replace('.',',')+'%'; });
+    });
   }
   function bacaSpin(){
     if(!spinCfg) return;
@@ -922,26 +942,29 @@
     if(g('spTday')) spinCfg.ticketDays=Math.min(90,Math.max(1,parseInt(g('spTday').value,10)||3));
     if(g('spPday')) spinCfg.prizeDays=Math.min(365,Math.max(0,parseInt(g('spPday').value,10)||0));
     if(g('spTitle')) spinCfg.ticketTitle=(g('spTitle').value||'Tiket Spin Member Baru').trim();
-    spinCfg.prizes.forEach(function(p,i){
-      if(!g('spN'+i)) return;
-      p.title=(g('spN'+i).value||'').trim();
-      p.weight=Math.max(0, parseFloat(g('spW'+i).value)||0);
-      p.discType=g('spT'+i).value;
+    if(g('spPaid')) spinCfg.paidActive=g('spPaid').checked;
+    if(g('spUji')) spinCfg.paidUji=g('spUji').checked;
+    if(g('spCost')) spinCfg.paidCost=Math.min(10000,Math.max(1,parseInt(g('spCost').value,10)||50));
+    [['prizes','sp'],['paidPrizes','sq']].forEach(function(kp){ var pre=kp[1]; (spinCfg[kp[0]]||[]).forEach(function(p,i){
+      if(!g(pre+'N'+i)) return;
+      p.title=(g(pre+'N'+i).value||'').trim();
+      p.weight=Math.max(0, parseFloat(g(pre+'W'+i).value)||0);
+      p.discType=g(pre+'T'+i).value;
       if(p.discType==='freeitem'){
-        var fid=(g('spF'+i)?g('spF'+i).value:p.freeItemId)||'';
+        var fid=(g(pre+'F'+i)?g(pre+'F'+i).value:p.freeItemId)||'';
         var mi=(_menuCache||[]).find(function(m){ return m.id===fid; });
-        var nmEl=g('spFN'+i);
+        var nmEl=g(pre+'FN'+i);
         p.freeItemId=fid;
         p.freeItemName=nmEl ? (nmEl.value||'').trim() : (mi?((mi.cat?mi.cat+' — ':'')+mi.name):'');
         if(!p.freeItemName && mi) p.freeItemName=(mi.cat?mi.cat+' — ':'')+mi.name;
         p.freeItemPrice=mi?mi.price:0;
         p.discValue=0; p.discMax=0;
       } else {
-        p.discValue=Math.max(0, parseFloat(g('spV'+i)?g('spV'+i).value:0)||0);
-        p.discMax=(p.discType==='percent' && g('spM'+i)) ? Math.max(0, parseFloat(g('spM'+i).value)||0) : 0;
+        p.discValue=Math.max(0, parseFloat(g(pre+'V'+i)?g(pre+'V'+i).value:0)||0);
+        p.discMax=(p.discType==='percent' && g(pre+'M'+i)) ? Math.max(0, parseFloat(g(pre+'M'+i).value)||0) : 0;
         p.freeItemId=''; p.freeItemName=''; p.freeItemPrice=0;
       }
-    });
+    }); });
   }
 
   // ================= Program (daftar + rincian) =================
@@ -965,7 +988,7 @@
     box.classList.remove('muted');
     var active=!!(cfg&&cfg.active);
     box.innerHTML='<div class="row" id="progSpinRow" style="cursor:pointer">'
-      +'<div class="grow"><div class="nm">🎡 Spin Wheel</div><div class="sub">Roda hadiah buat member baru</div></div>'
+      +'<div class="grow"><div class="nm">🎡 Spin Wheel</div><div class="sub">Roda hadiah member baru'+(cfg&&cfg.paidActive?(' + spin pakai '+cfg.paidCost+' poin'):'')+'</div></div>'
       +'<span class="tag '+(active?'on':'off')+'">'+(active?'AKTIF':'NONAKTIF')+'</span></div>';
     var row=document.getElementById('progSpinRow'); if(row) row.onclick=function(){ progState={view:'detail', key:'spin'}; render(); };
   }
@@ -976,7 +999,7 @@
       +(canEdit ? '<div class="card wide"><div class="nm">⚙️ Pengaturan Spin Wheel</div><div id="spinWrap" class="muted" style="margin-top:6px">Memuat…</div></div>' : '');
     var backBtn=document.getElementById('progBack'); if(backBtn) backBtn.onclick=function(){ progState={view:'list', key:null}; render(); };
     if(canEdit) mountSpin();
-    var stats=null; try{ stats=await O.spinProgramStats(); }catch(e){}
+    var stats=null, pst={}; try{ stats=await O.spinProgramStats(); pst=(await O.getSpinPaidStats())||{}; }catch(e){}
     if(_g!==RG) return;
     var w=document.getElementById('progSpinWrap'); if(!w) return;
     if(!stats){ w.innerHTML='<div class="res bad">Gagal memuat data program.</div>'; return; }
@@ -1003,7 +1026,23 @@
       +'</div>'
       +'<div class="chart-h" style="margin-top:16px">🎁 Rincian hadiah</div>'
       +'<table class="mt"><tr><th>Hadiah</th><th>Peluang</th><th>Terbit</th><th>Diklaim</th></tr>'+(rewardRows||'<tr><td colspan="4" class="muted">Belum ada hadiah.</td></tr>')+'</table>'
-      +barH('🏪 Outlet yang paling banyak mengklaim hadiah', outletRows);
+      +barH('🏪 Outlet yang paling banyak mengklaim hadiah', outletRows)
+      +spinBerbayarHtml(cfg, stats.paid||{issued:0,claimed:0,byPrize:{}}, pst, pct);
+  }
+  function spinBerbayarHtml(cfg, pd, pst, pct){
+    var L=cfg.paidPrizes||[], odds=O.spinOdds(L), hp=pst.hadiah||{};
+    var rows=L.map(function(p,i){ var b=pd.byPrize[p.title]||{issued:0,claimed:0};
+      return '<tr><td>'+esc(p.title)+'</td><td>'+(Math.round(odds[i]*100)/100).toString().replace('.',',')+'%</td><td>'+num(hp[p.id]||0)+'</td><td>'+(p.discType==='poin'?'—':num(b.claimed))+'</td></tr>'; }).join('');
+    var put=pst.putaran||0, pakai=pst.poinTerpakai||0, kembali=pst.poinKembali||0;
+    return '<div class="chart-h" style="margin-top:20px">🪙 Spin pakai poin</div>'
+      +'<div style="font-size:.84rem;line-height:1.5"><span style="font-weight:900;color:'+(cfg.paidActive?'#1E7A46':'#637187')+'">● '+(cfg.paidActive?'Aktif':'Nonaktif')+'</span> · '+cfg.paidCost+' poin per putaran, tanpa batas harian.</div>'
+      +'<div class="kpis" style="margin-top:10px">'
+        +'<div class="kpi"><div class="kt"><span class="ic">🎡</span><span class="l">Putaran</span></div><div class="v">'+num(put)+'</div></div>'
+        +'<div class="kpi"><div class="kt"><span class="ic">🪙</span><span class="l">Poin ditukar</span></div><div class="v">'+num(pakai-kembali)+'</div><div class="l">bersih ('+num(kembali)+' poin kembali)</div></div>'
+        +'<div class="kpi"><div class="kt"><span class="ic">🎁</span><span class="l">Voucher terbit</span></div><div class="v">'+num(pd.issued)+'</div></div>'
+        +'<div class="kpi accent"><div class="kt"><span class="ic">✅</span><span class="l">Voucher diklaim</span></div><div class="v">'+num(pd.claimed)+'</div><div class="l">'+pct(pd.claimed,pd.issued)+'% dari terbit</div></div>'
+      +'</div>'
+      +'<table class="mt" style="margin-top:10px"><tr><th>Hadiah</th><th>Peluang</th><th>Keluar</th><th>Diklaim</th></tr>'+(rows||'<tr><td colspan="4" class="muted">Belum ada hadiah.</td></tr>')+'</table>';
   }
 
   async function renderPengaturan(){

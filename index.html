@@ -528,7 +528,7 @@
 
 <script src="menu-data.js?v=69"></script>
 <script src="outlets-data.js?v=69"></script>
-<script type="module" src="core-omaopa.js?v=192"></script>
+<script type="module" src="core-omaopa.js?v=194"></script>
 <script>
   try{ var _ci=document.getElementById('coin'); if(_ci) _ci.textContent = parseInt(localStorage.getItem('omaopa_points')||'0',10)||0; }catch(e){}
   function soon(){ alert('Fitur ini hadir sebentar lagi. Sekarang kumpulkan poin dulu lewat game ya!'); }
@@ -854,6 +854,24 @@
   #spinHasil .sp-vch b{font-family:'Fredoka';font-weight:600;color:#613925;}
   #spinHasil .sp-vch small{display:block;color:#7A5640;font-weight:600;margin-top:3px;}
   #spinFx{position:fixed;left:0;top:0;pointer-events:none;z-index:9100;}
+  /* pita pemenang hadiah barang (slide berjalan, tetap di atas) */
+  #spinFeed{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;margin:0 -4px 6px;padding:8px 12px 8px 8px;
+    background:#fff;border:1.5px solid #F6DC7A;border-radius:18px;box-shadow:0 6px 18px rgba(97,57,37,.10);text-align:left;}
+  #spinFeed .sf-ic{flex:0 0 38px;height:38px;border-radius:12px;background:linear-gradient(160deg,#FDE28C,#FACC1A);display:flex;align-items:center;justify-content:center;}
+  #spinFeed .sf-ic svg{width:22px;height:22px;}
+  #spinFeed .sf-body{flex:1;min-width:0;}
+  #spinFeed .sf-lbl{font-family:'Nunito';font-weight:800;font-size:.64rem;letter-spacing:1.6px;text-transform:uppercase;color:#B08A4E;line-height:1;}
+  #spinFeed .sf-view{height:38px;overflow:hidden;position:relative;margin-top:3px;}
+  #spinFeed .sf-track{will-change:transform;}
+  #spinFeed .sf-track.jalan{transition:transform .55s cubic-bezier(.4,0,.2,1);}
+  #spinFeed .sf-it{height:38px;display:flex;flex-direction:column;justify-content:center;}
+  #spinFeed .sf-l1{font-family:'Fredoka';font-weight:600;font-size:.95rem;color:#613925;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2;}
+  #spinFeed .sf-l1 span{font-family:'Nunito';font-weight:700;font-size:.78rem;color:#9a7b62;}
+  #spinFeed .sf-l2{font-family:'Nunito';font-weight:700;font-size:.78rem;color:#7A5640;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3;}
+  #spinFeed .sf-l2 b{color:#C2410C;font-weight:800;}
+  #spinFeed .sf-n{flex:0 0 auto;font-family:'Nunito';font-weight:800;font-size:.68rem;color:#B08A4E;align-self:flex-start;margin-top:1px;}
+  #spinBadge .sp-bn.poin{min-width:auto;padding:0 10px;border-radius:999px;font-size:1.15rem;}
+  #spinHasil .sp-poin{display:inline-block;margin:12px 0 6px;padding:10px 18px;border-radius:14px;background:#E9F7EE;color:#1E7A46;font-family:'Fredoka';font-weight:600;font-size:1.2rem;}
 </style>
 
 <div id="spinBk">
@@ -862,8 +880,10 @@
       <div class="sp-ttl">Spin Hadiah</div>
       <button class="sp-x" id="spinTutup" aria-label="Tutup">&times;</button>
     </div>
+    <div id="spinFeed" style="display:none"><div class="sf-ic"><svg viewBox="0 0 24 24" fill="none" stroke="#613925" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></div>
+      <div class="sf-body"><div class="sf-lbl">Pemenang hadiah</div><div class="sf-view"><div class="sf-track" id="spinFeedTrack"></div></div></div><div class="sf-n" id="spinFeedN"></div></div>
     <h2>Putar rodanya!</h2>
-    <p class="sp-sub">Satu tiket untuk satu putaran. Hadiahnya langsung jadi voucher di akunmu.</p>
+    <p class="sp-sub" id="spinSub">Satu tiket untuk satu putaran. Hadiahnya langsung jadi voucher di akunmu.</p>
     <div id="spinBadge" class="kosong"><span class="sp-bn">0</span><span class="sp-bt">Tiket spin kamu</span></div>
 
     <div id="spinStage">
@@ -884,7 +904,13 @@
 <script>
 /* ====== SPIN WHEEL (member) — roda hadiah khusus pemegang tiket spin ====== */
 (function(){
-  var CFG=null, TIKET=[], sedang=false, sudahAutoBuka=false, rot=0, animId=0, hasilTerakhir=null;
+  var CFG=null, TIKET=[], sedang=false, sudahAutoBuka=false, rot=0, animId=0, hasilTerakhir=null, RODA=[];
+  /* mode poin: member tanpa tiket memutar pakai poin (spin berbayar, owner 13 Des 2026) */
+  function bukaPoin(){ return !!(CFG&&(CFG.paidActive||(CFG.paidUji&&O()&&O().bolehUjiSpin&&O().bolehUjiSpin()))); }
+  function modePoin(){ return !TIKET.length && bukaPoin() && !!(CFG.paidPrizes&&CFG.paidPrizes.length); }
+  function hadiahRoda(){ return modePoin()? CFG.paidPrizes : ((CFG&&CFG.prizes)||[]); }
+  function biaya(){ return (CFG&&CFG.paidCost)||50; }
+  function poinKu(){ return (PROF&&typeof PROF.points==='number')?PROF.points:0; }
   var KUNING='#FACC1A', KUNING_M='#FDE28C', PUTIH='#FEFEFE', COKLAT='#613925', MERAH='#E51A14';
   var KURANG = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function O(){ return window.OmaOpa; }
@@ -904,6 +930,7 @@
   /* ---- ubah 1 hadiah jadi baris-baris yang digambar di roda ---- */
   function barisHadiah(p){
     if(p.discType==='freeitem') return [{chip:'GRATIS',merah:1,kecil:1},{nama:namaPendek(p.freeItemName||p.title)}];
+    if(p.discType==='poin')     return [{cap:'POIN'},{chip:'+'+(Number(p.discValue)||0)}];
     if(p.discType==='percent')  return [{cap:'DISKON'},{chip:(Number(p.discValue)||0)+'%'}];
     return [{cap:'DISKON'},{chip:rp(p.discValue)}];
   }
@@ -929,7 +956,7 @@
   }
   function gambarRoda(menang){
     var cv=el('spinCv'); if(!cv||!CFG) return;
-    var c=cv.getContext('2d'), S=cv.width, R=S/2, RIM=30, RS=R-RIM, N=CFG.prizes.length;
+    var c=cv.getContext('2d'), S=cv.width, R=S/2, RIM=30, RS=R-RIM, N=RODA.length;
     if(!N) return;
     var SUDUT=360/N, PI=Math.PI, i;
     c.clearRect(0,0,S,S);
@@ -954,7 +981,7 @@
     /* 4) teks tiap irisan */
     var dalam=R*0.37, luar=RS-24, L=luar-dalam, XC=(dalam+luar)/2;
     for(i=0;i<N;i++){
-      var p=CFG.prizes[i], am=(-90+(i+.5)*SUDUT)*PI/180;
+      var p=RODA[i], am=(-90+(i+.5)*SUDUT)*PI/180;
       c.save(); c.translate(R,R); c.rotate(am); c.textBaseline='middle'; c.textAlign='center';
       var chord=2*XC*Math.sin(SUDUT*PI/360)-14;
       var bar=barisHadiah(p), rows=[], tot=0, k, GAP=7;
@@ -1035,7 +1062,7 @@
     animId=requestAnimationFrame(f);
   }
   function berhentiDi(idx, selesai){
-    var N=CFG.prizes.length, SUDUT=360/N;
+    var N=RODA.length, SUDUT=360/N;
     var pusat=idx*SUDUT+SUDUT/2;
     var jitter=(Math.random()-.5)*(SUDUT*.5);
     var mulai=rot;
@@ -1081,12 +1108,13 @@
     bk.classList.add('show'); document.body.style.overflow='hidden';
     if(!sedang) resetPutaran();
     else perbaruiTombol();
+    feedMulai();
   }
   function resetPutaran(){            // roda siap diputar lagi (kalau masih ada tiket)
     hasilTerakhir=null;
     var h=el('spinHasil'); if(h) h.style.display='none';
     pesan('');
-    gambarRoda(); perbaruiTombol();
+    RODA=hadiahRoda(); gambarRoda(); perbaruiTombol();
   }
   function pesan(t){ var p=el('spinPesan'); if(!p) return; p.textContent=t||''; p.classList.toggle('ada',!!t); }
   function sisaTxt(ms){
@@ -1096,6 +1124,12 @@
   }
   function perbaruiBadge(){
     var b=el('spinBadge'); if(!b) return;
+    if(modePoin()){
+      var pk=poinKu(), cukup=pk>=biaya();
+      b.className=cukup?'':'kosong';
+      b.innerHTML='<span class="sp-bn poin">'+pk.toLocaleString('id-ID')+'</span><span class="sp-bt">Poin kamu<small>1 putaran = '+biaya()+' poin</small></span>';
+      return;
+    }
     var n=TIKET.length, kecil='';
     if(n){
       kecil=sisaTxt(TIKET[0].expiresMs);
@@ -1108,17 +1142,30 @@
   function tutup(){
     var bk=el('spinBk'); if(bk) bk.classList.remove('show');
     document.body.style.overflow='';
+    feedBerhenti();
   }
   function perbaruiTombol(){
     var b=el('spinGo'), info=el('spinInfo'), hub=el('spinHub');
     if(!b) return;
-    var punya=TIKET.length>0;
+    var poin=modePoin(), punya=poin? poinKu()>=biaya() : TIKET.length>0;
     perbaruiBadge();
+    var sub=el('spinSub');
+    if(sub && !sedang && hasilTerakhir==null) sub.textContent=poin
+      ? ('Tukar '+biaya()+' poin untuk 1 putaran. Hadiahnya langsung masuk ke akunmu.')
+      : 'Satu tiket untuk satu putaran. Hadiahnya langsung jadi voucher di akunmu.';
     if(sedang){ b.disabled=true; b.textContent='Memutar…'; if(hub) hub.disabled=true; return; }
     if(hasilTerakhir!=null){
       if(info) info.textContent='';
-      if(punya){ b.style.display=''; b.disabled=false; b.textContent='Putar lagi ('+TIKET.length+' tiket)'; if(hub) hub.disabled=false; }
+      if(punya){ b.style.display=''; b.disabled=false; b.textContent=poin?('Putar lagi \u00b7 '+biaya()+' poin'):('Putar lagi ('+TIKET.length+' tiket)'); if(hub) hub.disabled=false; }
+      else if(poin){ b.style.display=''; b.disabled=true; b.textContent='Poin belum cukup'; if(hub) hub.disabled=true; }
       else { b.style.display='none'; if(hub) hub.disabled=true; }
+      return;
+    }
+    if(RODA!==hadiahRoda()){ RODA=hadiahRoda(); gambarRoda(); }
+    if(poin){
+      b.style.display=''; b.disabled=!punya; if(hub) hub.disabled=!punya;
+      b.textContent=punya?('Putar \u00b7 '+biaya()+' poin'):'Poin belum cukup';
+      if(info) info.textContent=punya?'':('Butuh '+biaya()+' poin untuk 1 putaran. Tiap belanja Rp4.000 dapat 1 poin.');
       return;
     }
     b.style.display=''; b.disabled=!punya; if(hub) hub.disabled=!punya;
@@ -1129,14 +1176,19 @@
   /* ---- putar ---- */
   function putar(){
     if(sedang) return;
-    if(hasilTerakhir!=null){ resetPutaran(); if(TIKET.length) putar(); return; }   // tombol jadi "Putar lagi" setelah ada hasil
-    if(!TIKET.length) return;
+    if(hasilTerakhir!=null){ resetPutaran(); if(TIKET.length||(modePoin()&&poinKu()>=biaya())) putar(); return; }   // tombol jadi "Putar lagi" setelah ada hasil
+    var poin=modePoin();
+    if(poin? poinKu()<biaya() : !TIKET.length) return;
+    RODA=hadiahRoda();
     sedang=true; perbaruiTombol();
     pesan('');
     putarTerus();
-    O().spinSekarang().then(function(h){
+    (poin? O().spinPoin() : O().spinSekarang()).then(function(h){
       cancelAnimationFrame(animId);
-      var idx=(typeof h.idx==='number' && h.idx>=0 && h.idx<CFG.prizes.length) ? h.idx : 0;
+      if(poin && typeof h.poin==='number' && PROF) PROF.points=h.poin;
+      if(!poin && h && h.discType==='freeitem' && h.kode && O().umumkanSpin) O().umumkanSpin(h.kode).then(function(){ muatFeed(); });
+      if(poin && h && h.discType==='freeitem') setTimeout(muatFeed, 800);
+      var idx=(typeof h.idx==='number' && h.idx>=0 && h.idx<RODA.length) ? h.idx : 0;
       berhentiDi(idx, function(){
         sedang=false; hasilTerakhir=idx;
         gambarRoda(idx); konfeti(); tampilHasil(h);
@@ -1150,6 +1202,12 @@
   }
   function tampilHasil(h){
     var box=el('spinHasil'); if(!box) return;
+    if(h.discType==='poin'){
+      box.innerHTML='<div class="sp-ket">Lumayan!</div><h3>'+esc(h.title||'Poin kembali')+'</h3>'
+        +'<div class="sp-poin">+'+(Number(h.poinKembali||h.discValue)||0)+' poin</div>'
+        +'<p class="sp-sub">Poinnya sudah dikembalikan ke akunmu. Poin kamu sekarang <b>'+(Number(h.poin)||0).toLocaleString('id-ID')+'</b>.</p>';
+      box.style.display='block'; return;
+    }
     var isi='<div class="sp-ket">Selamat</div><h3>'+esc(h.title||'Hadiah')+'</h3>';
     var det = (h.discType==='freeitem')
       ? ('Item gratis: '+esc(h.freeItemName||h.title||''))
@@ -1165,6 +1223,46 @@
     if(lv) lv.onclick=function(){ tutup(); if(O()&&O().openVouchers) O().openVouchers(); };
   }
 
+  /* ---- pita pemenang hadiah barang: slide berjalan, tetap di atas ---- */
+  var FEED=[], feedPos=0, feedTimer=0, feedMuat=0;
+  function lalu(ts){
+    var m=Math.max(0,Math.round((Date.now()-(Number(ts)||0))/60000));
+    if(m<2) return 'baru saja'; if(m<60) return m+' mnt lalu';
+    var j=Math.round(m/60); if(j<24) return j+' jam lalu';
+    var h=Math.round(j/24); return h<=1?'kemarin':(h+' hari lalu');
+  }
+  function renderFeed(){
+    var box=el('spinFeed'), tr=el('spinFeedTrack'), nEl=el('spinFeedN'); if(!box||!tr) return;
+    box.style.display='';
+    var it=FEED.slice(0,20);
+    if(!it.length){
+      tr.classList.remove('jalan'); tr.style.transform='translateY(0)';
+      tr.innerHTML='<div class="sf-it"><div class="sf-l1">Hadiah barang menanti!</div><div class="sf-l2">Malmil, topping &amp; Cimory \u2014 siapa berikutnya?</div></div>';
+      if(nEl) nEl.textContent=''; return;
+    }
+    var baris=function(x){ return '<div class="sf-it"><div class="sf-l1">'+esc(x.nama||'Member')+(x.outlet?(' <span>\u00b7 '+esc(x.outlet)+'</span>'):'')+'</div>'
+      +'<div class="sf-l2">dapat <b>'+esc(x.hadiah||'hadiah')+'</b> \u00b7 '+esc(lalu(x.ts))+'</div></div>'; };
+    tr.innerHTML=it.map(baris).join('')+(it.length>1?baris(it[0]):'');   // salinan pertama di ujung biar putarannya mulus
+    feedPos=0; tr.classList.remove('jalan'); tr.style.transform='translateY(0)';
+    if(nEl) nEl.textContent=it.length>1?('1/'+it.length):'';
+  }
+  function geserFeed(){
+    var tr=el('spinFeedTrack'), nEl=el('spinFeedN'), n=Math.min(FEED.length,20); if(!tr||n<2) return;
+    feedPos++; tr.classList.add('jalan'); tr.style.transform='translateY('+(-38*feedPos)+'px)';
+    if(nEl) nEl.textContent=((feedPos%n)+1)+'/'+n;
+    if(feedPos>=n) setTimeout(function(){ tr.classList.remove('jalan'); feedPos=0; tr.style.transform='translateY(0)'; }, 600);
+  }
+  function muatFeed(){
+    if(!(O()&&O().getSpinFeed)) return;
+    O().getSpinFeed().then(function(a){ FEED=a||[]; renderFeed(); }).catch(function(){});
+  }
+  function feedMulai(){
+    feedBerhenti(); muatFeed();
+    if(!KURANG) feedTimer=setInterval(geserFeed, 3500);
+    feedMuat=setInterval(muatFeed, 60000);
+  }
+  function feedBerhenti(){ clearInterval(feedTimer); clearInterval(feedMuat); feedTimer=feedMuat=0; }
+
   /* ---- data ---- */
   function segarkan(){
     if(!(O()&&O().listSpinTickets)) return Promise.resolve();
@@ -1179,6 +1277,7 @@
     var d=el('spinCardDesc'), b=el('spinCardBtn');
     if(!aktif) return;
     if(TIKET.length){ if(d) d.textContent='Kamu punya '+TIKET.length+' tiket. Putar sekarang!'; if(b) b.textContent='Putar'; }
+    else if(bukaPoin()){ if(d) d.textContent='Putar pakai '+biaya()+' poin, hadiahnya langsung masuk akunmu.'; if(b) b.textContent='Putar'; }
     else { if(d) d.textContent='Butuh tiket spin buat ikut muter rodanya.'; if(b) b.textContent='Lihat'; }
   }
 

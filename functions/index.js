@@ -4429,3 +4429,8 @@ exports.dataAbsen = onCall(async (req) => {
       wajah: w.status || (v.faceCheckFailed ? 'gagal' : ''), skor: typeof w.skor === 'number' ? Math.round(w.skor * 100) / 100 : null, photoPath: v.photoPath || '', fotoDihapus: !!v.fotoDihapus,
       ts: v.createdAt ? v.createdAt.toMillis() : 0 }; }).sort((a, b) => a.ts - b.ts) };
 });
+
+// Spin Wheel pakai poin + pengumuman pemenang (owner 13 Des 2026) — kode di spin.js
+const _spin = require('./spin');
+exports.spinPoin = _spin.spinPoin;
+exports.umumkanSpin = _spin.umumkanSpin;

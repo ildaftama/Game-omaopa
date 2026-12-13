@@ -607,6 +607,16 @@ async function markVoucherUsed(code){
   try{ const s=await getDoc(doc(db,'vouchers',code)); if(s.exists()) data=s.data(); }catch(e){}
   if((data.jenis||'')==='spin') throw {message:'Ini TIKET SPIN, bukan voucher belanja. Tiket cuma dipakai member buat muter roda di aplikasi — jangan ditandai terpakai.'};
   if(data.expiresAt){ const expMs=(data.expiresAt.seconds)?data.expiresAt.seconds*1000:new Date(data.expiresAt).getTime(); if(!isNaN(expMs) && Date.now()>expMs) throw {message:'Voucher ini udah kadaluarsa, gak bisa dipakai lagi.'}; }
+  // pengaman spin tanpa batas (owner 13 Des 2026): voucher hadiah spin maks 1 per member per hari
+  if(data.fromSpin && data.uid && data.status!=='terpakai'){
+    let sudah=false;
+    try{
+      const hari=_todayStr();
+      const snap=await getDocs(query(collection(db,'vouchers'), where('uid','==',data.uid), where('fromSpin','==',true), where('status','==','terpakai')));
+      snap.forEach(d=>{ if(d.id===code) return; const u=d.data().usedAt; const ms=(u&&u.seconds)?u.seconds*1000:0; if(ms && _ymd(new Date(ms))===hari) sudah=true; });
+    }catch(e){}
+    if(sudah) throw {message:'Member ini sudah memakai 1 voucher hadiah spin hari ini. Voucher hadiah spin hanya bisa dipakai 1 per hari — simpan untuk kunjungan berikutnya ya.'};
+  }
   await setDoc(doc(db,'vouchers',code), { status:'terpakai', usedAt: serverTimestamp(), usedOutlet:outlet, usedBy:(user?user.uid:'') }, {merge:true});
   pushToSheet({ type:'voucher', waktu:new Date().toISOString(), outlet:outlet, kode:code, title:data.title||'', nama:data.name||'', uid:data.uid||'' });
 }
@@ -2171,6 +2181,20 @@ const SPIN_DEF = {
     { id:'topmal',title:'Gratis Topping Malmil',    weight:4,  discType:'freeitem' },
     { id:'malpol',title:'Gratis Malmil Polos',      weight:2,  discType:'freeitem' },
     { id:'maltop',title:'Gratis Malmil + Topping',  weight:1,  discType:'freeitem' }
+  ],
+  // spin pakai poin (member lama) — owner 13 Des 2026
+  paidActive:false,
+  paidCost:50,
+  paidPrizes:[
+    { id:'poin20', title:'Poin kembali +20',        weight:30,   discType:'poin',     discValue:20 },
+    { id:'d2000', title:'Diskon Rp2.000',           weight:28.4, discType:'fixed',    discValue:2000 },
+    { id:'d3000', title:'Diskon Rp3.000',           weight:32,   discType:'fixed',    discValue:3000 },
+    { id:'d4000', title:'Diskon Rp4.000',           weight:5,    discType:'fixed',    discValue:4000 },
+    { id:'d5000', title:'Diskon Rp5.000',           weight:2,    discType:'fixed',    discValue:5000 },
+    { id:'ogura', title:'Gratis Cimory',            weight:1,    discType:'freeitem', freeItemName:'Cimory' },
+    { id:'topmal',title:'Gratis Topping Malmil',    weight:1,    discType:'freeitem', freeItemName:'Topping Malmil' },
+    { id:'malpol',title:'Gratis Malmil Polos',      weight:0.5,  discType:'freeitem', freeItemName:'Malmil Polos' },
+    { id:'maltop',title:'Gratis Malmil + Topping',  weight:0.1,  discType:'freeitem', freeItemName:'Malmil + Topping' }
   ]
 };
 function _spinNum(v, def){ const n=Number(v); return isFinite(n)?n:def; }
@@ -2181,7 +2205,7 @@ function normSpinPrize(p, i){
     id:String(p.id||('h'+(i+1))).slice(0,24),
     title:String(p.title||('Hadiah '+(i+1))).slice(0,60),
     weight:Math.max(0, _spinNum(p.weight,0)),
-    discType:(t==='percent'||t==='freeitem')?t:'fixed',
+    discType:(t==='percent'||t==='freeitem'||t==='poin')?t:'fixed',
     discValue:Math.max(0, _spinNum(p.discValue,0)),
     discMax:Math.max(0, _spinNum(p.discMax,0)),
     freeItemId:String(p.freeItemId||''),
@@ -2202,7 +2226,11 @@ function normSpinConfig(d){
     ticketDays: Math.min(90, Math.max(1, Math.round(_spinNum(d.ticketDays, SPIN_DEF.ticketDays)))),
     prizeDays: Math.min(365, Math.max(0, Math.round(_spinNum(d.prizeDays, SPIN_DEF.prizeDays)))),
     ticketTitle: String(d.ticketTitle||SPIN_DEF.ticketTitle).slice(0,60),
-    prizes: src.map(normSpinPrize)
+    prizes: src.map(normSpinPrize).map(p=>{ if(p.discType==='poin') p.discType='fixed'; return p; }),   // tiket gratis: tanpa "poin kembali"
+    paidActive: d.paidActive===true,
+    paidUji: d.paidUji===true,   // mode uji: hanya Master/Admin Utama
+    paidCost: Math.min(10000, Math.max(1, Math.round(_spinNum(d.paidCost, SPIN_DEF.paidCost)))),
+    paidPrizes: ((Array.isArray(d.paidPrizes)&&d.paidPrizes.length)? d.paidPrizes.slice(0,12) : SPIN_DEF.paidPrizes).map(normSpinPrize)
   };
 }
 // peluang jadi tiap hadiah dalam persen (bobot dinormalkan ke 100%)
@@ -2229,10 +2257,18 @@ async function setSpinConfig(cfg){
     const kurangNilai=c.prizes.filter(p=>p.discType!=='freeitem' && !(p.discValue>0));
     if(kurangNilai.length) throw {message:'Nilai diskonnya belum diisi: '+kurangNilai.map(p=>p.title).join(', ')};
   }
+  if(c.paidActive||c.paidUji){
+    if(c.paidPrizes.length<2) throw {message:'Spin pakai poin: minimal 2 hadiah.'};
+    if(c.paidPrizes.reduce((a,p)=>a+p.weight,0)<=0) throw {message:'Spin pakai poin: total bobot masih 0.'};
+    const k1=c.paidPrizes.filter(p=>p.discType==='freeitem' && !String(p.freeItemName||'').trim());
+    if(k1.length) throw {message:'Spin pakai poin — nama item gratis belum diisi: '+k1.map(p=>p.title).join(', ')};
+    const k2=c.paidPrizes.filter(p=>p.discType!=='freeitem' && !(p.discValue>0));
+    if(k2.length) throw {message:'Spin pakai poin — nilai belum diisi: '+k2.map(p=>p.title).join(', ')};
+  }
   // merge:false biar hadiah yang dihapus beneran hilang, bukan nyangkut
   await setDoc(doc(db,'settings','spin'), Object.assign({}, c, { updatedAt:serverTimestamp() }));
   _spinCache=c;
-  logAudit('ubah_spin', 'Ubah pengaturan Spin Wheel: '+(c.active?'AKTIF':'nonaktif')+', '+c.prizes.length+' hadiah, tiket '+c.ticketDays+' hari, hadiah '+(c.prizeDays? c.prizeDays+' hari' : 'tanpa kadaluarsa')+'.');
+  logAudit('ubah_spin', 'Ubah pengaturan Spin Wheel: '+(c.active?'AKTIF':'nonaktif')+', '+c.prizes.length+' hadiah, tiket '+c.ticketDays+' hari, hadiah '+(c.prizeDays? c.prizeDays+' hari' : 'tanpa kadaluarsa')+'; spin pakai poin '+(c.paidActive?('AKTIF '+c.paidCost+' poin, '+c.paidPrizes.length+' hadiah'):'nonaktif')+'.');
   return c;
 }
 
@@ -2252,7 +2288,16 @@ async function spinProgramStats(){
   }catch(e){}
   try{
     const snap=await getDocs(query(collection(db,'vouchers'), where('fromSpin','==',true)));
-    snap.forEach(d=>{ const x=d.data()||{}; out.rewards.issued++;
+    out.paid={ issued:0, claimed:0, byPrize:{} };
+    snap.forEach(d=>{ const x=d.data()||{};
+      if(x.spinPaid){   // hadiah dari spin pakai poin dihitung terpisah
+        const t2=x.title||'Hadiah'; out.paid.issued++;
+        if(!out.paid.byPrize[t2]) out.paid.byPrize[t2]={issued:0,claimed:0};
+        out.paid.byPrize[t2].issued++;
+        if(x.status==='terpakai'){ out.paid.claimed++; out.paid.byPrize[t2].claimed++; }
+        return;
+      }
+      out.rewards.issued++;
       const title=x.title||'Hadiah';
       if(!out.rewards.byPrize[title]) out.rewards.byPrize[title]={issued:0,claimed:0};
       out.rewards.byPrize[title].issued++;
@@ -2318,6 +2363,37 @@ async function spinSekarang(){
   }catch(e){ throw {message:'Gagal menghubungi server. Cek koneksi internetmu, lalu coba lagi.'}; }
   if(!j || !j.ok) throw {message:(j&&j.error)||'Gagal muter roda.'};
   return j;   // { idx, prizeId, title, discType, discValue, discMax, freeItemName, kode, expiresAt }
+}
+// ---- Spin pakai poin: undian + potong poin dijalankan Cloud Function spinPoin (server) ----
+const FN_URL='https://asia-southeast2-oma-opa-game.cloudfunctions.net/';
+async function _panggilFn(nama, data){
+  if(!user) throw {message:'Login dulu ya.'};
+  let idToken='';
+  try{ idToken=await user.getIdToken(); }catch(e){ throw {message:'Sesi kamu habis. Coba login ulang.'}; }
+  let j=null;
+  try{
+    const res=await fetch(FN_URL+nama, { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken}, body: JSON.stringify({ data:data||{} }) });
+    j=await res.json();
+  }catch(e){ throw {message:'Gagal menghubungi server. Cek koneksi internetmu, lalu coba lagi.'}; }
+  if(j && j.error) throw {message:j.error.message||'Gagal.'};
+  return j ? j.result : null;
+}
+async function spinPoin(){
+  if(staffFlag && !superFlag && !masterFlag) throw {message:'Akun staff (Kasir/Admin) tidak bisa ikut spin.'};
+  const r=await _panggilFn('spinPoin', {});
+  if(!r || !r.ok) throw {message:'Gagal muter roda.'};
+  if(profile && typeof r.poin==='number') profile.points=r.poin;
+  return r;   // { idx, prizeId, title, discType, discValue, freeItemName, kode, expiresAt, poinKembali, poin, biaya }
+}
+// hadiah barang dari tiket gratis ikut diumumkan (server yang memeriksa)
+function bolehUjiSpin(){ return !!(superFlag||masterFlag); }
+function umumkanSpin(kode){ return _panggilFn('umumkanSpin', { kode:kode }).catch(()=>null); }
+// daftar pemenang hadiah barang (maks 30 terbaru)
+async function getSpinFeed(){
+  try{ const s=await getDoc(doc(db,'settings','spinFeed')); const it=(s.exists()&&s.data().items)||[]; return Array.isArray(it)?it:[]; }catch(e){ return []; }
+}
+async function getSpinPaidStats(){
+  try{ const s=await getDoc(doc(db,'settings','spinStat')); return s.exists()?s.data():{}; }catch(e){ return {}; }
 }
 
 let _regBonusChecked=false, _promoCache=null;
@@ -2474,7 +2550,7 @@ window.OmaOpa = {
   listStaff, addStaff, updateStaff, removeStaff,
   listRewardsAdmin, saveReward, setRewardActive, resetRewardClaimed, deleteReward,
   adminSetVoucherStatus, adminClearUsedVouchers, deleteVoucherRec, listVouchersByUid,
-  getAnnouncement, setAnnouncement, getMessages, setMessages, getPromo, setPromo, getSpinConfig, setSpinConfig, spinOdds, spinProgramStats, listSpinTickets, spinSekarang, pastikanTiketSpin, saveBanner, listBanners, saveBannerItem, deleteBannerItem, listBannersPublic, logOrder, listOrders,
+  getAnnouncement, setAnnouncement, getMessages, setMessages, getPromo, setPromo, getSpinConfig, setSpinConfig, spinOdds, spinProgramStats, listSpinTickets, spinSekarang, pastikanTiketSpin, spinPoin, umumkanSpin, getSpinFeed, bolehUjiSpin, getSpinPaidStats, saveBanner, listBanners, saveBannerItem, deleteBannerItem, listBannersPublic, logOrder, listOrders,
   setOrderStatus, updateOrder, deleteOrder, adminClearOrders, itemLabel, adminResetPin, deleteMyAccount, adminDeleteMember,
   tierOf, TIERS, getMyTier,
   signOut: doSignOut,
