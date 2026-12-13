@@ -607,16 +607,8 @@ async function markVoucherUsed(code){
   try{ const s=await getDoc(doc(db,'vouchers',code)); if(s.exists()) data=s.data(); }catch(e){}
   if((data.jenis||'')==='spin') throw {message:'Ini TIKET SPIN, bukan voucher belanja. Tiket cuma dipakai member buat muter roda di aplikasi — jangan ditandai terpakai.'};
   if(data.expiresAt){ const expMs=(data.expiresAt.seconds)?data.expiresAt.seconds*1000:new Date(data.expiresAt).getTime(); if(!isNaN(expMs) && Date.now()>expMs) throw {message:'Voucher ini udah kadaluarsa, gak bisa dipakai lagi.'}; }
-  // pengaman spin tanpa batas (owner 13 Des 2026): voucher hadiah spin maks 1 per member per hari
-  if(data.fromSpin && data.uid && data.status!=='terpakai'){
-    let sudah=false;
-    try{
-      const hari=_todayStr();
-      const snap=await getDocs(query(collection(db,'vouchers'), where('uid','==',data.uid), where('fromSpin','==',true), where('status','==','terpakai')));
-      snap.forEach(d=>{ if(d.id===code) return; const u=d.data().usedAt; const ms=(u&&u.seconds)?u.seconds*1000:0; if(ms && _ymd(new Date(ms))===hari) sudah=true; });
-    }catch(e){}
-    if(sudah) throw {message:'Member ini sudah memakai 1 voucher hadiah spin hari ini. Voucher hadiah spin hanya bisa dipakai 1 per hari — simpan untuk kunjungan berikutnya ya.'};
-  }
+  // aturan voucher spin (owner 13 Des 2026), dicek di server: maks 1 voucher spin/hari & tidak dicampur voucher lain
+  if(data.uid && data.status!=='terpakai'){ const r=await cekAturanVoucher(code); if(r && r.ok===false) throw {message:r.pesan||'Voucher ini belum bisa dipakai hari ini.'}; }
   await setDoc(doc(db,'vouchers',code), { status:'terpakai', usedAt: serverTimestamp(), usedOutlet:outlet, usedBy:(user?user.uid:'') }, {merge:true});
   pushToSheet({ type:'voucher', waktu:new Date().toISOString(), outlet:outlet, kode:code, title:data.title||'', nama:data.name||'', uid:data.uid||'' });
 }
@@ -1282,6 +1274,7 @@ function renderRewards(){
         }
         return `<div class="rw-voucher"><div class="rw-vt">${v.title||'Voucher'}</div>`
           +`${v.note?`<div class="rw-n">${v.note}</div>`:''}`
+          +(v.fromSpin?`<div class="rw-n" style="background:#FEF4CC;border-radius:9px;padding:6px 8px;margin-top:6px;color:#7A5640;font-weight:700">ℹ️ Maks 1 voucher hadiah spin per hari · tidak bisa digabung voucher lain.</div>`:'')
           +`<div class="rw-vc">${v.code||'-'}</div>`
           +(expTxt?`<div class="rw-n">${expTxt}</div>`:'')
           +`<span class="rw-vs ${hangus?'terpakai':st}">${hangus?'Hangus':(st==='aktif'?'Aktif':'Sudah dipakai')}</span>`
@@ -2386,6 +2379,10 @@ async function spinPoin(){
   return r;   // { idx, prizeId, title, discType, discValue, freeItemName, kode, expiresAt, poinKembali, poin, biaya }
 }
 // hadiah barang dari tiket gratis ikut diumumkan (server yang memeriksa)
+// cek aturan pakai voucher di server; gangguan jaringan tidak menahan kasir (ok:null)
+async function cekAturanVoucher(kode){ try{ return await _panggilFn('cekAturanVoucher', { kode:kode }); }catch(e){ return { ok:null }; } }
+function isiFeedSpin(){ return _panggilFn('isiFeedSpin', {}); }
+const ATURAN_VOUCHER_SPIN='Voucher hadiah spin hanya bisa dipakai 1 per hari dan tidak bisa digabung dengan voucher lain di hari yang sama.';
 function bolehUjiSpin(){ return !!(superFlag||masterFlag); }
 function umumkanSpin(kode){ return _panggilFn('umumkanSpin', { kode:kode }).catch(()=>null); }
 // daftar pemenang hadiah barang (maks 30 terbaru)
@@ -2550,7 +2547,7 @@ window.OmaOpa = {
   listStaff, addStaff, updateStaff, removeStaff,
   listRewardsAdmin, saveReward, setRewardActive, resetRewardClaimed, deleteReward,
   adminSetVoucherStatus, adminClearUsedVouchers, deleteVoucherRec, listVouchersByUid,
-  getAnnouncement, setAnnouncement, getMessages, setMessages, getPromo, setPromo, getSpinConfig, setSpinConfig, spinOdds, spinProgramStats, listSpinTickets, spinSekarang, pastikanTiketSpin, spinPoin, umumkanSpin, getSpinFeed, bolehUjiSpin, getSpinPaidStats, saveBanner, listBanners, saveBannerItem, deleteBannerItem, listBannersPublic, logOrder, listOrders,
+  getAnnouncement, setAnnouncement, getMessages, setMessages, getPromo, setPromo, getSpinConfig, setSpinConfig, spinOdds, spinProgramStats, listSpinTickets, spinSekarang, pastikanTiketSpin, spinPoin, umumkanSpin, getSpinFeed, bolehUjiSpin, cekAturanVoucher, isiFeedSpin, ATURAN_VOUCHER_SPIN, getSpinPaidStats, saveBanner, listBanners, saveBannerItem, deleteBannerItem, listBannersPublic, logOrder, listOrders,
   setOrderStatus, updateOrder, deleteOrder, adminClearOrders, itemLabel, adminResetPin, deleteMyAccount, adminDeleteMember,
   tierOf, TIERS, getMyTier,
   signOut: doSignOut,

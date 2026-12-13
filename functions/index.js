@@ -4434,3 +4434,5 @@ exports.dataAbsen = onCall(async (req) => {
 const _spin = require('./spin');
 exports.spinPoin = _spin.spinPoin;
 exports.umumkanSpin = _spin.umumkanSpin;
+exports.cekAturanVoucher = _spin.cekAturanVoucher;
+exports.isiFeedSpin = _spin.isiFeedSpin;

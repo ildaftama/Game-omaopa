@@ -103,7 +103,7 @@
   <div style="text-align:center"><a class="link" href="index.html">‹ Ke beranda</a></div>
 </div>
 
-<script type="module" src="core-omaopa.js?v=194"></script>
+<script type="module" src="core-omaopa.js?v=195"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
 (function(){
@@ -417,6 +417,7 @@
     if(v.isExpired){ fail('Voucher ini udah kadaluarsa.'); return; }
     if(v.uid && MEMBER && v.uid!==MEMBER.uid){ fail('Voucher ini bukan milik '+esc(MEMBER.name||'member')+' — punya '+esc(v.name||'member lain')+'.'); return; }
     if(v.discType!=='percent' && v.discType!=='freeitem'){ fail('Voucher ini bukan jenis diskon/item gratis.'); return; }
+    if(window.OmaOpa.cekAturanVoucher){ var at=await window.OmaOpa.cekAturanVoucher(v.code); if(at && at.ok===false){ fail(esc(at.pesan||'Voucher ini belum bisa dipakai hari ini.')); return; } }
     VOUCHER = { code:v.code, title:v.title, discType:v.discType, discValue:v.discValue, discMax:v.discMax, freeItemName:v.freeItemName, uid:v.uid };
     renderCheckoutScreen();
   }

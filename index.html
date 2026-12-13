@@ -352,6 +352,8 @@
   })();
   </script>
 
+  <div id="spinFeed" style="display:none" role="button" tabindex="0" aria-label="Pemenang hadiah spin — buka Spin Hadiah"><div class="sf-ic"><svg viewBox="0 0 24 24" fill="none" stroke="#613925" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></div>
+    <div class="sf-body"><div class="sf-lbl">Pemenang hadiah</div><div class="sf-view"><div class="sf-track" id="spinFeedTrack"></div></div></div><div class="sf-go">Spin ›</div></div>
   <h2 class="sec tight">Main &amp; kumpulin poin</h2>
   <div class="games">
 
@@ -528,7 +530,7 @@
 
 <script src="menu-data.js?v=69"></script>
 <script src="outlets-data.js?v=69"></script>
-<script type="module" src="core-omaopa.js?v=194"></script>
+<script type="module" src="core-omaopa.js?v=195"></script>
 <script>
   try{ var _ci=document.getElementById('coin'); if(_ci) _ci.textContent = parseInt(localStorage.getItem('omaopa_points')||'0',10)||0; }catch(e){}
   function soon(){ alert('Fitur ini hadir sebentar lagi. Sekarang kumpulkan poin dulu lewat game ya!'); }
@@ -855,7 +857,7 @@
   #spinHasil .sp-vch small{display:block;color:#7A5640;font-weight:600;margin-top:3px;}
   #spinFx{position:fixed;left:0;top:0;pointer-events:none;z-index:9100;}
   /* pita pemenang hadiah barang (slide berjalan, tetap di atas) */
-  #spinFeed{position:sticky;top:8px;z-index:5;display:flex;align-items:center;gap:10px;margin:0 -4px 6px;padding:8px 12px 8px 8px;
+  #spinFeed{position:relative;display:flex;align-items:center;gap:10px;margin:18px 0 0;padding:9px 12px 9px 9px;cursor:pointer;
     background:#fff;border:1.5px solid #F6DC7A;border-radius:18px;box-shadow:0 6px 18px rgba(97,57,37,.10);text-align:left;}
   #spinFeed .sf-ic{flex:0 0 38px;height:38px;border-radius:12px;background:linear-gradient(160deg,#FDE28C,#FACC1A);display:flex;align-items:center;justify-content:center;}
   #spinFeed .sf-ic svg{width:22px;height:22px;}
@@ -871,6 +873,10 @@
   #spinFeed .sf-l2 b{color:#C2410C;font-weight:800;}
   #spinFeed .sf-n{flex:0 0 auto;font-family:'Nunito';font-weight:800;font-size:.68rem;color:#B08A4E;align-self:flex-start;margin-top:1px;}
   #spinBadge .sp-bn.poin{min-width:auto;padding:0 10px;border-radius:999px;font-size:1.15rem;}
+  #spinFeed .sf-go{flex:0 0 auto;font-family:'Fredoka';font-weight:600;font-size:.8rem;color:#613925;background:#FACC1A;border-radius:999px;padding:6px 11px;align-self:center;}
+  #spinFeed:active{transform:scale(.99);}
+  .sp-aturan{display:flex;gap:8px;align-items:flex-start;text-align:left;margin-top:14px;padding:10px 12px;border-radius:14px;background:#fff;border:1px dashed #E8CFA0;font-size:.78rem;line-height:1.45;color:#7A5640;font-weight:700;}
+  .sp-aturan svg{flex:0 0 16px;width:16px;height:16px;margin-top:1px;}
   #spinHasil .sp-poin{display:inline-block;margin:12px 0 6px;padding:10px 18px;border-radius:14px;background:#E9F7EE;color:#1E7A46;font-family:'Fredoka';font-weight:600;font-size:1.2rem;}
 </style>
 
@@ -880,8 +886,6 @@
       <div class="sp-ttl">Spin Hadiah</div>
       <button class="sp-x" id="spinTutup" aria-label="Tutup">&times;</button>
     </div>
-    <div id="spinFeed" style="display:none"><div class="sf-ic"><svg viewBox="0 0 24 24" fill="none" stroke="#613925" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></div>
-      <div class="sf-body"><div class="sf-lbl">Pemenang hadiah</div><div class="sf-view"><div class="sf-track" id="spinFeedTrack"></div></div></div><div class="sf-n" id="spinFeedN"></div></div>
     <h2>Putar rodanya!</h2>
     <p class="sp-sub" id="spinSub">Satu tiket untuk satu putaran. Hadiahnya langsung jadi voucher di akunmu.</p>
     <div id="spinBadge" class="kosong"><span class="sp-bn">0</span><span class="sp-bt">Tiket spin kamu</span></div>
@@ -894,6 +898,7 @@
 
     <button class="sp-btn" id="spinGo">Putar sekarang</button>
     <div id="spinInfo"></div>
+    <div class="sp-aturan"><svg viewBox="0 0 24 24" fill="none" stroke="#B08A4E" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.01"/></svg><span><b style="color:#613925">Aturan voucher hadiah spin:</b> hanya bisa dipakai <b style="color:#613925">1 voucher per hari</b> dan <b style="color:#613925">tidak bisa digabung</b> dengan voucher lain di hari yang sama. Punya 2 voucher? Pakai satu hari ini, satunya di kunjungan berikutnya.</span></div>
     <div id="spinPesan"></div>
     <div id="spinHasil"></div>
   </div>
@@ -1108,7 +1113,6 @@
     bk.classList.add('show'); document.body.style.overflow='hidden';
     if(!sedang) resetPutaran();
     else perbaruiTombol();
-    feedMulai();
   }
   function resetPutaran(){            // roda siap diputar lagi (kalau masih ada tiket)
     hasilTerakhir=null;
@@ -1142,7 +1146,6 @@
   function tutup(){
     var bk=el('spinBk'); if(bk) bk.classList.remove('show');
     document.body.style.overflow='';
-    feedBerhenti();
   }
   function perbaruiTombol(){
     var b=el('spinGo'), info=el('spinInfo'), hub=el('spinHub');
@@ -1216,7 +1219,7 @@
       +'<small>Kode: '+esc(h.kode||'')+'</small>'
       +(h.expiresAt?('<small>Berlaku sampai '+new Date(h.expiresAt).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})+'</small>'):'')
       +'</div>'
-      +'<p class="sp-sub">Vouchernya sudah masuk ke Voucher Saya. Tunjukkan ke kasir saat bayar.</p>'
+      +'<p class="sp-sub">Vouchernya sudah masuk ke Voucher Saya. Tunjukkan ke kasir saat bayar. Ingat: maks 1 voucher hadiah spin per hari &amp; tidak bisa digabung voucher lain.</p>'
       +'<button class="sp-btn" id="spinLihat">Lihat voucher saya</button>';
     box.innerHTML=isi; box.style.display='block';
     var lv=el('spinLihat');
@@ -1233,8 +1236,8 @@
   }
   function renderFeed(){
     var box=el('spinFeed'), tr=el('spinFeedTrack'), nEl=el('spinFeedN'); if(!box||!tr) return;
-    box.style.display='';
     var it=FEED.slice(0,20);
+    box.style.display=(it.length||(CFG&&CFG.active))?'':'none';
     if(!it.length){
       tr.classList.remove('jalan'); tr.style.transform='translateY(0)';
       tr.innerHTML='<div class="sf-it"><div class="sf-l1">Hadiah barang menanti!</div><div class="sf-l2">Malmil, topping &amp; Cimory \u2014 siapa berikutnya?</div></div>';
@@ -1246,6 +1249,8 @@
     feedPos=0; tr.classList.remove('jalan'); tr.style.transform='translateY(0)';
     if(nEl) nEl.textContent=it.length>1?('1/'+it.length):'';
   }
+  var feedRender0=false;
+  function renderFeedBila(){ if(feedRender0) return; var b=el('spinFeed'); if(b&&b.style.display==='none'&&CFG&&CFG.active){ feedRender0=true; renderFeed(); } }
   function geserFeed(){
     var tr=el('spinFeedTrack'), nEl=el('spinFeedN'), n=Math.min(FEED.length,20); if(!tr||n<2) return;
     feedPos++; tr.classList.add('jalan'); tr.style.transform='translateY('+(-38*feedPos)+'px)';
@@ -1259,9 +1264,15 @@
   function feedMulai(){
     feedBerhenti(); muatFeed();
     if(!KURANG) feedTimer=setInterval(geserFeed, 3500);
-    feedMuat=setInterval(muatFeed, 60000);
+    feedMuat=setInterval(muatFeed, 180000);
   }
   function feedBerhenti(){ clearInterval(feedTimer); clearInterval(feedMuat); feedTimer=feedMuat=0; }
+  // pita pemenang tampil di halaman utama; berhenti saat tab tidak dilihat (hemat baca)
+  var feedJalan=false;
+  function feedOtomatis(){ if(document.hidden){ feedBerhenti(); feedJalan=false; } else if(!feedJalan){ feedJalan=true; feedMulai(); } }
+  document.addEventListener('visibilitychange', feedOtomatis);
+  window.addEventListener('omaopa:ready', feedOtomatis); setTimeout(feedOtomatis, 1500);
+  document.addEventListener('click', function(e){ if(e.target.closest&&e.target.closest('#spinFeed')){ if(CFG&&CFG.active&&O().getUser&&O().getUser()) window.__bukaSpin(); else if(O().openLogin) O().openLogin(); } });
 
   /* ---- data ---- */
   function segarkan(){
@@ -1273,6 +1284,7 @@
     if(!kartu) return;
     var aktif=!!(CFG&&CFG.active);
     kartu.style.display=aktif?'':'none';
+    try{ renderFeedBila(); }catch(e){}
     if(soon) soon.style.display=aktif?'none':'';
     var d=el('spinCardDesc'), b=el('spinCardBtn');
     if(!aktif) return;

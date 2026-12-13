@@ -165,3 +165,52 @@ exports.umumkanSpin = onCall({ memory: '256MiB', maxInstances: 10 }, async (req)
   });
   return { ok };
 });
+
+// Aturan pakai voucher (owner 13 Des 2026), dicek server biar tidak tergantung rules kasir:
+//  - voucher hadiah spin maks 1 per member per hari (WIB)
+//  - voucher hadiah spin TIDAK bisa dicampur voucher lain di hari yang sama (dua arah)
+const tglWib = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+exports.cekAturanVoucher = onCall({ memory: '256MiB', maxInstances: 10 }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Masuk dulu ya.');
+  const st = await db().doc('staff/' + req.auth.uid).get();
+  if (!st.exists) throw new HttpsError('permission-denied', 'Khusus kasir/admin.');
+  const kode = String((req.data || {}).kode || '').trim().toUpperCase();
+  if (!/^[A-Z0-9-]{4,40}$/.test(kode)) return { ok: true };
+  const vs = await db().doc('vouchers/' + kode).get();
+  if (!vs.exists) return { ok: true };
+  const v = vs.data() || {};
+  if (!v.uid || v.status === 'terpakai' || v.jenis === 'spin') return { ok: true };
+  const hari = tglWib(Date.now());
+  const snap = await db().collection('vouchers').where('uid', '==', v.uid).where('status', '==', 'terpakai').get();
+  let spinHariIni = null, lainHariIni = null;
+  snap.forEach((d) => {
+    if (d.id === kode) return;
+    const x = d.data() || {}, u = x.usedAt && x.usedAt.toMillis ? x.usedAt.toMillis() : 0;
+    if (!u || tglWib(u) !== hari || x.jenis === 'spin') return;
+    if (x.fromSpin) spinHariIni = spinHariIni || x; else lainHariIni = lainHariIni || x;
+  });
+  if (v.fromSpin && spinHariIni) return { ok: false, pesan: 'Member ini sudah memakai 1 voucher hadiah spin hari ini (' + (spinHariIni.title || 'voucher spin') + '). Voucher hadiah spin hanya bisa dipakai 1x sehari — simpan untuk kunjungan berikutnya ya.' };
+  if (v.fromSpin && lainHariIni) return { ok: false, pesan: 'Voucher hadiah spin tidak bisa digabung dengan voucher lain. Hari ini member sudah memakai voucher "' + (lainHariIni.title || 'lain') + '".' };
+  if (!v.fromSpin && spinHariIni) return { ok: false, pesan: 'Voucher ini tidak bisa digabung dengan voucher hadiah spin. Hari ini member sudah memakai voucher spin "' + (spinHariIni.title || '') + '".' };
+  return { ok: true };
+});
+
+// Isi ulang pita pemenang dari voucher hadiah barang yang sudah pernah keluar (khusus Master/Admin Utama).
+exports.isiFeedSpin = onCall({ memory: '512MiB', timeoutSeconds: 120, maxInstances: 2 }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Masuk dulu ya.');
+  const st = await db().doc('staff/' + req.auth.uid).get(), sd = st.exists ? st.data() || {} : {};
+  if (!(sd.super || sd.master)) throw new HttpsError('permission-denied', 'Khusus Master/Admin Utama.');
+  const snap = await db().collection('vouchers').where('fromSpin', '==', true).get();
+  const barang = [];
+  snap.forEach((d) => { const v = d.data() || {}; if (v.discType === 'freeitem' && v.uid) barang.push({ id: d.id, v, ts: v.createdAt && v.createdAt.toMillis ? v.createdAt.toMillis() : 0 }); });
+  barang.sort((a, b) => b.ts - a.ts);
+  const top = barang.slice(0, FEED_MAX);
+  const uids = [...new Set(top.map((x) => x.v.uid))];
+  const users = {};
+  for (let i = 0; i < uids.length; i += 100) (await db().getAll(...uids.slice(i, i + 100).map((u) => db().doc('users/' + u)))).forEach((d) => { users[d.id] = d.exists ? d.data() : {}; });
+  const items = top.map((x) => { const u = users[x.v.uid] || {};
+    return { nama: namaUmum(u.name || x.v.name), outlet: outletPendek(u.homeOutlet), hadiah: String(x.v.title || '').replace(/^Gratis\s*/i, '') || x.v.freeItemName || 'hadiah', ts: x.ts }; });
+  await db().doc('settings/spinFeed').set({ items, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  const b = db().batch(); top.forEach((x) => b.set(db().doc('vouchers/' + x.id), { diumumkan: true }, { merge: true })); await b.commit();
+  return { ok: true, total: barang.length, dipasang: items.length };
+});
