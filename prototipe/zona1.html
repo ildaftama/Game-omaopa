@@ -6771,7 +6771,7 @@ function bcGlyph(k){return '<svg viewBox="0 0 24 24" width="15" height="15" aria
 /* ---------- siapa yang sedang dilawan ---------- */
 function bcWho(){try{
   if(BC.hold)return BC.hold;
-  if(fight){if(!fight.k)return 'gump';if(fight.k==='tk'||fight.k==='kp')return fight.k;return null;}
+  if(fight){const k=!fight.k?'gump':(fight.k==='tk'||fight.k==='kp')?fight.k:null;return k&&BC.re===k?k:null;}
   if(scene!=='takhta')return null;
   if(R3.on){if(R3.view)return null;return (R3.st==='run'||R3.st==='ko')?'p3':null;}
   if(R2.on){return (R2.st==='run'||R2.st==='ko'||R2.st==='load')?'p2':null;}
@@ -6839,9 +6839,9 @@ bcOv.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('bu
   else if(t.dataset.re){bcClose();BC.hold=null;bcCont=null;bcRetry(b);}});
 addEventListener('keydown',e=>{if(!BC.cardOn)return;if(e.key==='Tab'||e.key==='Enter'||e.key===' ')return;e.stopPropagation();},true);
 /* menang: tahan dulu, tampilkan kartu */
-{const _f=finishFight;finishFight=function(now){const f=fight;if(f&&!f.k&&BC.re==='gump'){f.endT=1e15;bcCard('gump',null,{re:1,lose:f.end!=='win'});return;}if(f&&!f.k&&f.end==='win'&&!BC.pass){f.endT=1e15;bcCard('gump',()=>{BC.pass=1;try{finishFight(performance.now());}finally{BC.pass=0;}});return;}return _f.apply(this,arguments);};}
-{const _f=tkFinish;tkFinish=function(now){const f=fight;if(f&&BC.re==='tk'){f.endT=1e15;bcCard('tk',null,{re:1,lose:f.end!=='win'});return;}if(f&&f.end==='win'&&!BC.pass){f.endT=1e15;bcCard('tk',()=>{BC.pass=1;try{tkFinish(performance.now());}finally{BC.pass=0;}});return;}return _f.apply(this,arguments);};}
-{const _f=kpFinish;kpFinish=function(now){const f=fight;if(f&&BC.re==='kp'){f.done=1;f.endT=1e15;bcCard('kp',null,{re:1,lose:f.end!=='win'});return;}if(f&&f.end==='win'&&!BC.pass){f.endT=1e15;bcCard('kp',()=>{BC.pass=1;try{kpFinish(performance.now());}finally{BC.pass=0;}});return;}return _f.apply(this,arguments);};}
+{const _f=finishFight;finishFight=function(now){const f=fight;if(f&&!f.k&&BC.re==='gump'){f.endT=1e15;bcCard('gump',null,{re:1,lose:f.end!=='win'});return;}return _f.apply(this,arguments);};}
+{const _f=tkFinish;tkFinish=function(now){const f=fight;if(f&&BC.re==='tk'){f.endT=1e15;bcCard('tk',null,{re:1,lose:f.end!=='win'});return;}return _f.apply(this,arguments);};}
+{const _f=kpFinish;kpFinish=function(now){const f=fight;if(f&&BC.re==='kp'){f.done=1;f.endT=1e15;bcCard('kp',null,{re:1,lose:f.end!=='win'});return;}return _f.apply(this,arguments);};}
 {const _f=r3Finale;r3Finale=function(now){if(!BC.pass&&!R3.view){R3.st='hold';bcCard('p3',()=>{BC.pass=1;R3.st='run';try{r3Finale(performance.now());}finally{BC.pass=0;}});return;}return _f.apply(this,arguments);};}
 /* Fase 1 & 2: medali ditempel di kartu akhir yang sudah ada */
 {const _f=pdWin;pdWin=function(now){if(!PD.view&&BC.b==='p1'){BC.p1R=bcJudge('p1');}else BC.p1R=null;return _f.apply(this,arguments);};}
@@ -6868,7 +6868,7 @@ let bcAskT=0;
 bdEl.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.bc-re');if(!t)return;e.stopPropagation();const b=BC.b;if(!b||!bcCanRetry(b))return;
   if(!BC.ask){BC.ask=1;BC.bdK='';sfx('pop',{rate:1.3,vol:.4});clearTimeout(bcAskT);bcAskT=setTimeout(()=>{BC.ask=0;BC.bdK='';},2600);bcBoard();return;}
   BC.ask=0;clearTimeout(bcAskT);bcRetry(b);});
-function bcBoard(){bdEl.classList.toggle('dim',!!(toastEl&&toastEl.classList.contains('on')));const b=BC.b,show=!!b&&!BC.cardOn&&!KO&&TT.started&&!TT.on&&!(b==='p2'&&R2.st!=='run'&&R2.st!=='ko')&&!(b==='p3'&&R3.ko)&&!(b==='p2'&&R2.ko);
+function bcBoard(){bdEl.classList.toggle('dim',!!(toastEl&&toastEl.classList.contains('on')));const b=BC.b,show=!!b&&!!BC.re&&!BC.cardOn&&!KO&&TT.started&&!TT.on&&!(b==='p2'&&R2.st!=='run'&&R2.st!=='ko')&&!(b==='p3'&&R3.ko)&&!(b==='p2'&&R2.ko);
   if(bdEl.hidden===show)bdEl.hidden=!show;if(!show)return;
   const D=BCD[b],cr=bcCanRetry(b),k=b+'|'+Math.floor(BC.el)+'|'+BC.fail.join('')+BC.ok.join('')+'|'+cr+'|'+BC.ask;if(k===BC.bdK)return;BC.bdK=k;
   bdEl.className='bc-bd'+(b==='p2'?' r2':b==='p3'?' r3':b==='p1'?' p1':'')+(toastEl.classList.contains('on')?' dim':'');
@@ -6892,9 +6892,10 @@ msEl.addEventListener('click',e=>{const p=e.target.closest&&e.target.closest('[d
   if(MS.cl[id]||!bcSt(b).m[+i])return;MS.cl[id]=Date.now();msSave();msJingle('open');msGive({k:BCD[b].k[+i]},t);msSpark(t,16);setTimeout(msRender,420);});
 /* ---------- PAPAN TANTANGAN di area bos: lihat medali + papan skor + Tantang lagi ---------- */
 const BCP={gump:{sc:'bawah',x:92},tk:{sc:'lembah',x:1990},kp:{sc:'hutan',x:868}};
-for(const b in BCP){const P=BCP[b];try{(SCENES[P.sc].items=SCENES[P.sc].items||[]).push({x:P.x,label:'Papan',bcP:b});}catch(_){}}
+for(const b in BCP){const P=BCP[b];try{const it={x:P.x,label:'Papan',bcP:b};(SCENES[P.sc].items=SCENES[P.sc].items||[]).push(it);
+  setInterval(()=>{try{it.x=bcBeaten(b)&&!fight?P.x:-9999;}catch(_){}},400);}catch(_){}}
 const bcBeaten=b=>{try{if(b==='gump')return !!bossDone;if(b==='tk')return !!tkDone;if(b==='kp')return !!(kapDone||MS.fl.kp);}catch(_){}return false;};
-{const _f=drawCoins;drawCoins=function(now,cx){_f.apply(this,arguments);try{for(const b in BCP){const P=BCP[b];if(P.sc!==scene)continue;const x=Math.round(P.x-cx);if(x<-20||x>VW+20)continue;bcSign(x,GY,now,b);}}catch(_){}};}
+{const _f=drawCoins;drawCoins=function(now,cx){_f.apply(this,arguments);try{for(const b in BCP){const P=BCP[b];if(P.sc!==scene||fight||!bcBeaten(b))continue;const x=Math.round(P.x-cx);if(x<-20||x>VW+20)continue;bcSign(x,GY,now,b);}}catch(_){}};}
 function bcSign(x,y,now,b){const W='#6b4426',L='#c8925a',H='#e3b47f',S=MS.md[b],n=S?S.m.filter(Boolean).length:0;
   ctx.fillStyle='rgba(30,15,5,.25)';ctx.fillRect(x-12,y-1,24,2);
   ctx.fillStyle=W;ctx.fillRect(x-9,y-14,2,14);ctx.fillRect(x+7,y-14,2,14);
