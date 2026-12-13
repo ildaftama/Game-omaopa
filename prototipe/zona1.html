@@ -6355,7 +6355,7 @@ setInterval(hintPlace,250);addEventListener('resize',()=>setTimeout(hintPlace,60
 const MSK='z1misi';
 let MS=null;try{MS=JSON.parse(localStorage.getItem(MSK)||'null');}catch(_){MS=null;}
 if(!MS||typeof MS!=='object')MS={};
-['done','cl','talk','n','peti','seen','fl'].forEach(k=>{if(!MS[k]||typeof MS[k]!=='object')MS[k]={};});
+['done','cl','talk','ask','n','peti','seen','fl'].forEach(k=>{if(!MS[k]||typeof MS[k]!=='object')MS[k]={};});
 MS.book=MS.book||0;
 let msDirty=0;
 function msSave(){try{localStorage.setItem(MSK,JSON.stringify(MS));}catch(_){}msDirty=0;}
@@ -6367,6 +6367,8 @@ const MSP={a1:['c1','c4','c5','c10','cB'],a2:['c11','c12','c19','c20'],a3:['c13'
 const MSW={a1:['warung','barista','tamu','roti','buah','sayur','bunga','telur','ibu','pemuda','pos','kuli','kakek','anak1','anak2','nelayan','ina','ucok','bambang','lala','jaga','rina','nenek','kucing'],
   a2:['ogura','bara','loyang','gandum','anak3','anak4'],a3:['madu','rumi','tiko','montir']};
 const msTalkN=(ids)=>ids.reduce((a,id)=>a+(MS.talk[id]?1:0),0);
+/* misi tanya Oma (owner 13 Des): baru berprogres saat Opa memilih topik utama (soal Oma) di obrolan, bukan sekadar menyapa */
+const msAskN=(ids)=>ids.reduce((a,id)=>a+(MS.ask[id]?1:0),0);
 const msPetiN=a=>MSP[a].reduce((n,c)=>n+(MS.peti[c]?1:0),0);
 /* ---------- daftar misi ---------- */
 /* ic: jenis ikon · g: target · p: kemajuan · rw: hadiah {k:koin, b:{bekal:jumlah}} · s: misi cerita (menuntun ke bos) */
@@ -6376,7 +6378,7 @@ const MSD=[
  {id:'r_tas',a:'r',ic:'tas',t:'Tas Perjalanan',d:'Buka Tas, pilih Teh hangat Oma, lalu tekan Pakai',g:1,p:()=>MS.fl.pakai?1:0,rw:{k:15}},
 
  {id:'a1_koin',a:'a1',ic:'koin',t:'Bekal Menyusul Oma',d:'Kumpulkan 100 koin di Kampung Adonan untuk bekal perjalanan',g:100,p:()=>MS.n.k_a1||0,rw:{k:30}},
- {id:'a1_sapa',a:'a1',ic:'bicara',t:'Ada yang Lihat Oma?',d:'Tanyakan kabar Oma pada 8 warga Kampung Adonan',g:8,p:()=>msTalkN(MSW.a1),rw:{k:20}},
+ {id:'a1_sapa',a:'a1',ic:'bicara',t:'Ada yang Lihat Oma?',d:'Ajak 8 warga Kampung Adonan bicara, lalu tanyakan soal Oma',g:8,p:()=>msAskN(MSW.a1),rw:{k:20}},
  {id:'a1_kerja',a:'a1',ic:'bicara',t:'Saksi Dapur Kampung',d:'Ngobrol dengan 5 pekerja adonan, siapa tahu mereka melihat Oma lewat',g:5,p:()=>msTalkN(['ina','ucok','bambang','lala','rina']),rw:{k:20}},
  {id:'a1_hadiah',a:'a1',ic:'kado',t:'Titipan Warga Pasar',d:'Terima bekal dari Bu Buah, Pak Roti, dan Pak Sayur untuk perjalanan Opa',g:3,p:()=>['mangga','roti','wortel'].reduce((n,k)=>n+(BEKAL['g_'+k]?1:0),0),rw:{k:20}},
  {id:'a1_peti',a:'a1',ic:'peti',t:'Bekal Tersembunyi',d:'Buka 5 peti di Kampung Adonan. Isinya bisa jadi bekal mencari Oma',g:5,p:()=>msPetiN('a1'),rw:{k:25}},
@@ -6384,12 +6386,12 @@ const MSD=[
  {id:'a1_gesit',a:'a1',ic:'lari',t:'Cepat Susul Oma!',d:'Lari dari Rumah Opa sampai Gudang Tepung dalam 40 detik',g:1,p:()=>MS.fl.gesit?1:0,rw:{k:30}},
  {id:'a1_warung',a:'a1',ic:'beli',t:'Belanja Persiapan',d:'Beli Bola Air Ajaib di Warung Pak Warung, siapa tahu berguna di jalan',g:1,p:()=>(MS.n.b_warung||0)?1:0,rw:{k:20}},
  {id:'a1_kedai',a:'a1',ic:'beli',t:'Bekal dari Kedai Kopi',d:'Beli 1 bekal di Kedai Kopi supaya Opa kuat mencari Oma',g:1,p:()=>(MS.n.b_kedai||0)?1:0,rw:{k:15}},
- {id:'a1_yanto',a:'a1',ic:'cerita',s:1,t:'Gudang yang Bergetar',d:'Tanyakan pada Pak Yanto apa yang terjadi di gudang tepung',g:1,p:()=>MS.talk.jaga?1:0,rw:{k:15}},
+ {id:'a1_yanto',a:'a1',ic:'cerita',s:1,t:'Gudang yang Bergetar',d:'Tanyakan pada Pak Yanto apa yang terjadi di gudang tepung',g:1,p:()=>MS.ask.jaga?1:0,rw:{k:15}},
  {id:'a1_bos',a:'a1',ic:'bos',s:1,t:'Tenangkan Si Gumpal',d:'Pulihkan adonan raksasa dan cari jejak Oma di bawah gudang',g:1,p:()=>MS.fl.gump?1:0,rw:{k:60,b:{bolu:1}}},
 
  {id:'a2_koin',a:'a2',ic:'koin',t:'Bekal Lintas Lembah',d:'Kumpulkan 80 koin di Lembah Oven untuk perjalanan berikutnya',g:80,p:()=>MS.n.k_a2||0,rw:{k:25}},
- {id:'a2_warga',a:'a2',ic:'bicara',t:'Cerita Warga Lembah',d:'Dengarkan cerita 4 warga Lembah Oven tentang kejadian hari ini',g:4,p:()=>msTalkN(MSW.a2),rw:{k:20}},
- {id:'a2_gandum',a:'a2',ic:'cerita',s:1,t:'Jejak Oma di Kincir',d:'Tanya Mas Gandum di kincir. Benarkah Oma sempat mencari tepung di sini?',g:1,p:()=>MS.talk.gandum?1:0,rw:{k:15}},
+ {id:'a2_warga',a:'a2',ic:'bicara',t:'Cerita Warga Lembah',d:'Ajak 4 warga Lembah Oven bicara, lalu tanyakan kejadian hari ini',g:4,p:()=>msAskN(MSW.a2),rw:{k:20}},
+ {id:'a2_gandum',a:'a2',ic:'cerita',s:1,t:'Jejak Oma di Kincir',d:'Tanya Mas Gandum di kincir. Benarkah Oma sempat mencari tepung di sini?',g:1,p:()=>MS.ask.gandum?1:0,rw:{k:15}},
  {id:'a2_sekar',a:'a2',ic:'beli',t:'Ogura Penambah Tenaga',d:'Belanja di lapak ogura Mbak Sekar supaya tenaga Opa terisi',g:1,p:()=>(MS.n.b_ogura||0)?1:0,rw:{k:20}},
  {id:'a2_sumur',a:'a2',ic:'cari',t:'Rahasia Dasar Sumur',d:'Turun ke sumur dan temukan peti yang tersembunyi',g:1,p:()=>MS.peti.c20?1:0,rw:{k:20}},
  {id:'a2_peti',a:'a2',ic:'peti',t:'Harta Lembah Oven',d:'Buka 6 peti di Lembah Oven',g:6,p:()=>msPetiN('a2'),rw:{k:30}},
@@ -6639,6 +6641,7 @@ function msQueueTick(){if(!msQ.length||msBanOn||msBusy()||!MS.book)return;const 
 let msPopT=0,msPopK='';
 function msPop(m,p){if(m.id===MS.tr){msTrk(1,p-(msTrk.p||0));return;}if(!MS.book||msBusy()&&!(fight||(A4&&!A4.cut)))return;const left=m.g-p,near=left>0&&(left<=Math.max(1,Math.round(m.g*.15)));
   popEl.className='ms-pop'+(near?' near':'');popEl.innerHTML=msIco(m.ic)+'<span>'+m.t+' <em>'+p+'/'+m.g+(MSU[m.id]?' '+MSU[m.id]:'')+'</em>'+(near?' · tinggal '+left+'!':'')+'</span>';
+  popEl.style.top='';try{if(toastEl.classList.contains('on')){const S=stage.getBoundingClientRect(),T=toastEl.getBoundingClientRect();if(T.height)popEl.style.top=Math.round(T.bottom-S.top+8)+'px';}}catch(_){}
   void popEl.offsetWidth;popEl.classList.add('on');clearTimeout(msPopT);msPopT=setTimeout(()=>popEl.classList.remove('on'),near?2200:1600);if(near)msJingle('tick');}
 const msLast={};let msPingT=0;function msPing(){msPingT=1;}
 /* ---------- pemeriksa berkala ---------- */
@@ -6668,6 +6671,7 @@ const MSR={chain:0,akar:0,akarHit:0,jalan:0,a4ko:0,q:null,jump:0,gesitT:0};
 {const _f=addCoin;addCoin=function(n,wx,wy){_f.apply(this,arguments);if(wx!=null){const a=msArea();if(a&&a!=='r'&&a!=='is')msInc('k_'+a,n);}};}
 {const _f=take;take=function(){const n=near,id=n&&n.chest,was=id&&opened[id];_f.apply(this,arguments);if(id&&!was&&opened[id]){MS.peti[id]=1;msDirty=1;msPing();if(id==='cR')msPeti();}};}
 {const _f=talkTo;talkTo=function(p,i){if(p&&p.id&&!MS.talk[p.id]){MS.talk[p.id]=1;msDirty=1;msPing();}return _f.apply(this,arguments);};}
+{const _f=dlgPick;dlgPick=function(a){const p=DL.p,m=DL.menu;const r=_f.apply(this,arguments);if(m&&a&&a.k==='oma'&&p&&p.id&&!MS.ask[p.id]){MS.ask[p.id]=1;msDirty=1;msPing();}return r;};}
 {const _f=dlgOpen;dlgOpen=function(p){const r=_f.apply(this,arguments);if(r&&p&&p.id&&!MS.talk[p.id]){MS.talk[p.id]=1;msDirty=1;msPing();}return r;};}
 {const _f=buy;buy=function(m){const c0=coinBag(),k=menuK==='warung'?'warung':menuK==='ogura'?'ogura':'kedai';_f.apply(this,arguments);
   if(coinBag()<c0){msInc('b_'+k);if(k==='kedai'&&MS.seen.a4)msInc('b_kedai4');}};}
@@ -7012,7 +7016,10 @@ const PTNEW=[
   S.items.push(y?{x,y,chest:id,label:'Buka',hint}:{x,chest:id,label:'Buka'});if(z>1)CHZ[id]=z;ZTOT[z]=(ZTOT[z]||0)+1;CHCOIN[id]=k;try{MSP[MZ[z]].push(id);}catch(_){}});}
 for(const k in SCENES){try{(SCENES[k].items||[]).forEach(o=>{if(!o.chest)return;if(PTG[o.chest]){o.gold=1;o.silv=0;}else if(PTS[o.chest])o.silv=1;});}catch(_){}}
 if(!MS.pt||typeof MS.pt!=='object')MS.pt={};
-let ptSrv=null; /* versi resmi: {open(kunci,tingkat)->Promise<idHadiah>, live:1} */
+let ptSrv=null; /* versi resmi: {open(kunci,tingkat)->Promise<idHadiah|null>, live:1, uid} — dipasang hadiah.js (web) */
+/* catatan hadiah: versi uji di MS.pt; versi resmi terpisah per akun member di MS.ptR[uid] (hasil dari server) */
+function ptS(){if(!(ptSrv&&ptSrv.live))return MS.pt;if(!MS.ptR||typeof MS.ptR!=='object')MS.ptR={};const u=ptSrv.uid||'_';return MS.ptR[u]||(MS.ptR[u]={});}
+function ptPend(){const S=ptS();if(!S._p||typeof S._p!=='object')S._p={};return S._p;}
 const PTPZ={
   spin:{n:'Tiket Spin',d:'1× putar Spin Wheel gratis',c:'#2e9e8f'},
   v2:{n:'Voucher Rp2.000',d:'Potongan belanja di outlet Oma Opa',c:'#c48a5c'},
@@ -7073,33 +7080,42 @@ function ptOpen(t,key,title,after){if(PT.on)return;PT.on=1;PT.key=key;PT.t=t;PT.
   ptOv.hidden=false;void ptOv.offsetWidth;ptOv.classList.add('on');
   try{tone(392,523,.12,.035,'triangle');tone(523,659,.12,.03,'triangle',.1);}catch(_){}
   setTimeout(()=>{const b=ptOv.querySelector('.pt-ch');if(b)b.focus();},80);}
-function ptGet(key,t){const o=MS.pt[key];if(o)return Promise.resolve(o.p);
-  const p=ptSrv?ptSrv.open(key,t):Promise.resolve(ptPick(t));
-  return p.then(id=>{MS.pt[key]={p:id,t,at:Date.now()};msSave();return id;});}
+function ptGet(key,t){const S=ptS(),o=S[key];if(o)return Promise.resolve(o.p);
+  const live=!!(ptSrv&&ptSrv.live),p=live?ptSrv.open(key,t):Promise.resolve(ptPick(t));
+  return p.then(id=>{S[key]={p:id,t,at:Date.now()};if(live)S[key].srv=1;delete ptPend()[key];msSave();return id;});}
 function ptTap(){if(PT.st)return;PT.st=1;const c=ptOv.querySelector('.pt-c'),ch=c.querySelector('.pt-ch');ch.classList.add('sh');
   try{sfx('pop',{rate:.8,vol:.5});tone(330,349,.08,.03,'square');tone(349,392,.08,.03,'square',.18);tone(392,440,.08,.03,'square',.36);}catch(_){}
   const got=ptGet(PT.key,PT.t);
-  setTimeout(()=>{got.then(id=>ptShow(id)).catch(()=>{PT.st=0;ch.classList.remove('sh');const tp=c.querySelector('.pt-tp');tp.textContent='Peti belum bisa dibuka. Periksa internet, lalu ketuk lagi.';});},820);}
+  setTimeout(()=>{got.then(id=>ptShow(id)).catch(e=>{PT.st=0;ch.classList.remove('sh');const tp=c.querySelector('.pt-tp');tp.textContent=(e&&e.message)||'Peti belum bisa dibuka. Periksa internet, lalu ketuk lagi.';tp.classList.add('er');
+    ptPend()[PT.key]={t:PT.t,n:c.querySelector('.rib').textContent};msSave();
+    if(!c.querySelector('.pt-lt')){c.insertAdjacentHTML('beforeend','<button type="button" class="pt-lt">Nanti saja</button><p class="pt-ltn">Peti ini tetap tersimpan. Buka lagi kapan saja di <b>Buku Misi › Hadiah peti saya</b>.</p>');}});},820);}
 function ptShow(id){const c=ptOv.querySelector('.pt-c'),ch=c.querySelector('.pt-ch'),Z=PTPZ[id]||PTPZ.spin;PT.st=2;
   ch.classList.remove('sh');ch.classList.add('op');ch.querySelector('img').src=ptImg(PT.t,true);c.classList.add('open');
   const live=!!(ptSrv&&ptSrv.live),rv=c.querySelector('.pt-rv');c.querySelector('.pt-tp').hidden=true;
   rv.innerHTML='<div class="pt-pz" style="--pc:'+Z.c+'">'+ptSvg(id)+'</div><small>Kamu dapat</small><b>'+Z.n+'</b><p>'+Z.d+'</p>'+
-    '<p class="pt-nt">'+(live?'Hadiah sudah masuk ke <b>Voucher Saya</b> di aplikasi member.':'<b>Versi uji:</b> hadiah belum dikirim. Saat game resmi dibuka untuk member, hadiah peti masuk ke <b>Voucher Saya</b>.')+'</p>'+
+    '<p class="pt-nt">'+(live&&ptSrv.ul&&ptSrv.ul[PT.key]?'Hadiah peti ini <b>sudah pernah kamu ambil</b> sebelumnya, jadi tidak dikirim lagi.':live?(/^p[12]k$/.test(id)?'Poin sudah masuk ke <b>akun member</b>-mu.':'Hadiah sudah masuk ke <b>Voucher Saya</b> di aplikasi member.'):'<b>Versi uji:</b> hadiah belum dikirim. Saat game resmi dibuka untuk member, hadiah peti masuk ke <b>Voucher Saya</b>.')+'</p>'+
     '<button type="button" class="pt-ok">Asyik!</button>';
   rv.hidden=false;
   try{sfx('chest');msJingle('star');sfx('chime',{delay:.3,vol:.8});if(!/^(spin|v2|v3)$/.test(id))tone(784,1568,.5,.035,'triangle',.5);}catch(_){}
   setTimeout(()=>{try{msSpark(rv.querySelector('.pt-pz'),PT.t===3||/^(mal|tmal|sw|bag|p2k)$/.test(id)?40:26);}catch(_){}const b=rv.querySelector('.pt-ok');if(b)b.focus();},260);}
 function ptClose(){ptOv.classList.remove('on');ptOv.hidden=true;PT.on=0;invOpen=PT.inv0;const a=PT.after;PT.after=null;try{if(typeof msRender==='function'&&!msEl.hidden)msRender();}catch(_){}if(a)setTimeout(a,120);}
-ptOv.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button');if(!t)return;e.stopPropagation();if(t.classList.contains('pt-ch'))ptTap();else if(t.classList.contains('pt-ok'))ptClose();});
+ptOv.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button');if(!t)return;e.stopPropagation();if(t.classList.contains('pt-ch'))ptTap();else if(t.classList.contains('pt-ok')||t.classList.contains('pt-lt'))ptClose();else if(t.dataset.pk){const k=t.dataset.pk,P=ptPend()[k];if(!P)return;ptClose();setTimeout(()=>ptOpen(P.t,k,P.n),160);}});
 addEventListener('keydown',e=>{if(!PT.on)return;if(e.key==='Tab'||e.key==='Enter'||e.key===' ')return;e.stopPropagation();},true);
 {const _f=msBusy;msBusy=function(){return !!PT.on||_f();};}
 /* ---------- kait: peti dunia ---------- */
 {const _f=take;take=function(){const n=near,id=n&&n.chest,was=id&&opened[id];_f.apply(this,arguments);
   if(!id||was||!opened[id]||n.roof)return;const msg=n.openMsg;
   if(!(n.gold||n.silv)){/* kayu: koin seperti biasa, sesekali ada hadiah kecil (dicatat sekali per peti) */
+    if(ptSrv&&ptSrv.live){ptKayu('w_'+id);return;}
     if(!MS.ptw||typeof MS.ptw!=='object')MS.ptw={};if(id in MS.ptw)return;const z=ptPick(0);MS.ptw[id]=z||0;msSave();
     if(z)setTimeout(()=>{MS.pt['w_'+id]={p:z,t:0,at:Date.now()};msSave();ptOpen(0,'w_'+id,'Peti Kayu · ada hadiah!');},1500);return;}
   const t=n.gold?1:2;setTimeout(()=>ptOpen(t,'w_'+id,PTNM[t],msg?()=>toast(msg,7000):null),msg?500:700);};}
+/* kayu versi resmi: server yang mengundi; gagal (internet/terkunci waktu) -> diantre & dicoba lagi diam-diam */
+function ptKayu(k){const S=ptS();if(k in S)return;const Q=ptPend();Q[k]=Q[k]||{t:0,q:1,n:'Peti Kayu · ada hadiah!'};msSave();
+  if(ptKayu.busy&&ptKayu.busy[k])return;(ptKayu.busy=ptKayu.busy||{})[k]=1;
+  ptSrv.open(k,0).then(p=>{S[k]={p:p||null,t:0,at:Date.now(),srv:1};delete Q[k];msSave();if(p&&!(ptSrv.ul&&ptSrv.ul[k])){const go=()=>{if(PT.on||msBusy()){setTimeout(go,1500);return;}ptOpen(0,k,'Peti Kayu · ada hadiah!');};setTimeout(go,1200);}})
+   .catch(()=>{}).then(()=>{delete ptKayu.busy[k];});}
+setInterval(()=>{try{if(!(ptSrv&&ptSrv.live))return;const Q=ptPend();for(const k in Q)if(Q[k].q)ptKayu(k);}catch(_){}},45000);
 /* PETI PLATINUM: hadiah menamatkan game (sekali per pemain) */
 {const _f=plEnd;plEnd=function(now){const v=PL.view,on=PL.on;_f.apply(this,arguments);if(!on||v||!MS.fl.f3)return;setTimeout(()=>ptOpen(3,'plat','Hadiah Tamat · Peti Platinum'),900);};}
 /* peti dunia silver/emas berkilau saat belum dibuka */
@@ -7109,24 +7125,28 @@ addEventListener('keydown',e=>{if(!PT.on)return;if(e.key==='Tab'||e.key==='Enter
     ctx.fillStyle=o.gold?'#fff6c8':'#ffffff';[[-11,-14,0],[10,-18,2.1],[12,-5,4.2]].forEach(([dx,dy,p])=>{const k=Math.round(2.2*Math.max(0,Math.sin(now/260+p+o.x)));if(!k)return;const x=Math.round(sx+dx),y=Math.round(cy+dy);ctx.fillRect(x,y-k,1,k*2+1);ctx.fillRect(x-k,y,k*2+1,1);});});}catch(_){}};}
 /* ---------- kait: medali tersulit di Buku Misi ---------- */
 msEl.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-md]');if(!t)return;const [,b,i]=t.dataset.md.split('_');
-  if(BCHARD[b]!==+i||!MS.cl[t.dataset.md])return;const k='h_'+b;if(MS.pt[k])return;
+  if(BCHARD[b]!==+i||!MS.cl[t.dataset.md])return;const k='h_'+b;if(ptS()[k])return;
   setTimeout(()=>ptOpen(1,k,'Hadiah Tersulit · '+BCD[b].nm),700);});
 /* ---------- Buku Misi: strip hadiah peti + daftar ---------- */
 function ptAll(){const L=[];for(const k in PTG)L.push({k:'w_'+k,t:1,n:'Peti emas tersembunyi'});for(const k in PTS)L.push({k:'w_'+k,t:2,n:'Peti silver tersembunyi'});
   BCORD.forEach(b=>L.push({k:'h_'+b,t:1,n:'Tersulit '+BCD[b].nm}));MSAREA.forEach(A=>{if(A.a!=='r')L.push({k:'star_'+A.a,t:1,n:'Tuntaskan '+A.n});});
-  L.push({k:'plat',t:3,n:'Menamatkan petualangan'});for(const k in MS.pt){if(MS.pt[k].t===0)L.push({k,t:0,n:'Peti kayu'});}return L;}
-{const _f=msRender;msRender=function(){_f.apply(this,arguments);try{const body=document.getElementById('msBody');if(!body)return;const L=ptAll(),g=L.filter(x=>x.t===1),s=L.filter(x=>x.t===2),pl=!!MS.pt.plat,gd=g.filter(x=>MS.pt[x.k]).length,sd=s.filter(x=>MS.pt[x.k]).length;
-  body.insertAdjacentHTML('afterbegin','<button type="button" class="pt-strip" data-ptl="1"><span>'+ptIco(1)+'<b>'+gd+'/'+g.length+'</b></span><span>'+ptIco(2)+'<b>'+sd+'/'+s.length+'</b></span><span'+(pl?'':' class="off"')+'>'+ptIco(3)+'<b>'+(pl?1:0)+'/1</b></span><em>Hadiah peti saya</em><i>›</i></button>');}catch(e){console.warn(e);}};}
+  L.push({k:'plat',t:3,n:'Menamatkan petualangan'});const S=ptS();for(const k in S){if(k!=='_p'&&S[k]&&S[k].t===0&&S[k].p)L.push({k,t:0,n:'Peti kayu'});}return L;}
+{const _f=msRender;msRender=function(){_f.apply(this,arguments);try{const body=document.getElementById('msBody');if(!body)return;const S=ptS(),L=ptAll(),g=L.filter(x=>x.t===1),s=L.filter(x=>x.t===2),pl=!!S.plat,gd=g.filter(x=>S[x.k]).length,sd=s.filter(x=>S[x.k]).length,np=Object.keys(ptPend()).filter(k=>!ptPend()[k].q).length;
+  body.insertAdjacentHTML('afterbegin','<button type="button" class="pt-strip" data-ptl="1"><span>'+ptIco(1)+'<b>'+gd+'/'+g.length+'</b></span><span>'+ptIco(2)+'<b>'+sd+'/'+s.length+'</b></span><span'+(pl?'':' class="off"')+'>'+ptIco(3)+'<b>'+(pl?1:0)+'/1</b></span><em>Hadiah peti saya'+(np?' <u>'+np+' belum dibuka</u>':'')+'</em><i>›</i></button>');}catch(e){console.warn(e);}};}
 msEl.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ptl]');if(!t)return;e.stopPropagation();ptList();});
-function ptList(){if(PT.on)return;PT.on=1;PT.st=3;PT.after=null;PT.inv0=invOpen;invOpen=true;const L=ptAll(),got=L.filter(x=>MS.pt[x.k]),live=!!(ptSrv&&ptSrv.live);
+function ptList(){if(PT.on)return;PT.on=1;PT.st=3;PT.after=null;PT.inv0=invOpen;invOpen=true;const S=ptS(),L=ptAll(),got=L.filter(x=>S[x.k]&&S[x.k].p),live=!!(ptSrv&&ptSrv.live),Q=ptPend(),pk=Object.keys(Q).filter(k=>!Q[k].q);
   ptOv.innerHTML='<div class="pt-c pt-ls"><span class="rib">Hadiah Peti</span>'+
-    (got.length?'<ul>'+got.sort((a,b)=>MS.pt[b.k].at-MS.pt[a.k].at).map(x=>{const Z=PTPZ[MS.pt[x.k].p]||PTPZ.spin;return '<li><span class="pt-mi" style="--pc:'+Z.c+'">'+ptSvg(MS.pt[x.k].p)+'</span><span><b>'+Z.n+'</b><small>'+ptIco(x.t)+x.n+'</small></span><em class="'+(live?'ok':'')+'">'+(live?'Terkirim':'Uji')+'</em></li>';}).join('')+'</ul>':'<p class="pt-em">Belum ada hadiah peti. Cari <b>peti silver & emas</b> yang tersembunyi, taklukkan <b>tantangan tersulit</b> bos, dan <b>tuntaskan area</b>!</p>')+
+    (pk.length?'<div class="pt-pd"><b>Belum dibuka</b>'+pk.map(k=>'<button type="button" data-pk="'+k+'">'+ptIco(Q[k].t)+'<span>'+String(Q[k].n||PTNM[Q[k].t]).replace(/[<>&]/g,'')+'</span><i>Buka</i></button>').join('')+'</div>':'')+
+    (got.length?'<ul>'+got.sort((a,b)=>S[b.k].at-S[a.k].at).map(x=>{const Z=PTPZ[S[x.k].p]||PTPZ.spin;return '<li><span class="pt-mi" style="--pc:'+Z.c+'">'+ptSvg(S[x.k].p)+'</span><span><b>'+Z.n+'</b><small>'+ptIco(x.t)+x.n+'</small></span><em class="'+(live?'ok':'')+'">'+(live?'Terkirim':'Uji')+'</em></li>';}).join('')+'</ul>':pk.length?'':'<p class="pt-em">Belum ada hadiah peti. Cari <b>peti silver & emas</b> yang tersembunyi, taklukkan <b>tantangan tersulit</b> bos, dan <b>tuntaskan area</b>!</p>')+
     '<div class="pt-lg"><span>'+ptIco(3)+'<b>Peti Platinum</b> hadiah tamat: Malmil, Sweet Layer, diskon 20–30%, thermal bag, sampai 2.000 poin</span><span>'+ptIco(1)+'<b>Peti Emas</b> tiket spin & voucher, kadang barang gratis</span><span>'+ptIco(2)+'<b>Peti Silver</b> biasanya tiket spin, kadang voucher</span><span>'+ptIco(0)+'<b>Peti Kayu</b> koin, sesekali ada hadiah kecil</span></div>'+
     (live?'':'<p class="pt-nt"><b>Versi uji:</b> hadiah belum dikirim.</p>')+'<button type="button" class="pt-ok">Tutup</button></div>';
   ptOv.hidden=false;void ptOv.offsetWidth;ptOv.classList.add('on');sfx('pop',{rate:1.05,vol:.5});setTimeout(()=>{const b=ptOv.querySelector('.pt-ok');if(b)b.focus();},60);}
 /* ---------- gaya ---------- */
 {const st=document.createElement('style');st.textContent=
  '.pt-ov[hidden]{display:none!important}.pt-ov:not(.on){pointer-events:none}'+
+ '.pt-tp.er{color:#c23f4a;font-weight:800}.pt-lt{margin-top:8px;background:none;border:0;font:inherit;font-size:12.5px;font-weight:800;color:#7a5236;text-decoration:underline;cursor:pointer}.pt-ltn{margin:4px 0 0;font-size:11px;line-height:1.4;color:#8a6f52;text-align:center}'+
+ '.pt-pd{display:grid;gap:5px;margin:0 0 8px;text-align:left}.pt-pd>b{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#b5651d}.pt-pd button{display:flex;align-items:center;gap:8px;padding:7px 10px;border:2px solid #e0a21c;border-radius:10px;background:#fff6d8;font:inherit;font-size:12.5px;font-weight:800;color:#3b2414;cursor:pointer;text-align:left}.pt-pd button span{flex:1;min-width:0}.pt-pd button i{font-style:normal;color:#b5651d}.pt-pd svg{width:18px;height:18px;flex:none}'+
+ '.pt-strip em u{text-decoration:none;margin-left:4px;padding:1px 6px;border-radius:9px;background:#e2574c;color:#fff;font-size:10px;font-style:normal}'+
  '.pt-ov{position:absolute;inset:0;z-index:31;display:grid;place-items:center;background:rgba(40,24,12,.55);opacity:0;transition:opacity .2s;touch-action:none;font-family:Nunito,system-ui,sans-serif}.pt-ov.on{opacity:1}'+
  '.pt-c{position:relative;width:min(300px,calc(100% - 36px));box-sizing:border-box;padding:24px 18px 16px;border-radius:22px;background:#fff8ea;border:3px solid #5b3a1f;box-shadow:0 5px 0 #5b3a1f,0 16px 40px rgba(0,0,0,.35);text-align:center;color:#5b3a1f;overflow:hidden;transform:scale(.86);transition:transform .28s cubic-bezier(.3,1.6,.5,1)}.pt-ov.on .pt-c{transform:scale(1)}'+
  '.pt-c.t3 .rib{background:linear-gradient(180deg,#f3f6fc,#c9b8ec);color:#4a3a7a}.pt-c.t3 .pt-ray{background:repeating-conic-gradient(from 0deg,rgba(200,170,255,.6) 0 10deg,rgba(255,200,230,.35) 10deg 14deg,transparent 14deg 24deg)}.pt-c.t0 .rib{background:linear-gradient(180deg,#e3a877,#c48a5c)}.pt-strip span.off{opacity:.45}'+
