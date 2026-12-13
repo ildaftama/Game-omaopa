@@ -796,3 +796,5 @@ body.exit-kunci{overflow:hidden}
   body.tim-lebar .tim-menu .hris-tab{padding:9px 12px;font-size:13.5px;min-height:38px}
   body.tim-lebar .tim-menu .hris-tab:not(.active):hover .ico{color:var(--navy)}
 }
+/* kartu yang baru diputuskan memudar dulu sebelum daftar menyusut (13 Des 2026) */
+.putus-keluar{transition:opacity .24s ease,transform .24s ease;opacity:0;transform:translateX(14px);pointer-events:none}

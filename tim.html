@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
-<link rel="stylesheet" href="tim-layout.css?v=50">
+<link rel="stylesheet" href="tim-layout.css?v=51">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 <style>
   .bell{position:relative}
@@ -165,7 +165,7 @@
       if(v.bind) v.bind(el.querySelector('.drill-body'), push);
     }
     function push(v){ stack.push(v); draw(); }
-    draw(); return { push:push, reset:function(){ stack=[root]; draw(); } };
+    draw(); return { push:push, reset:function(){ stack=[root]; draw(); }, redraw:draw };
   }
   function bindSums(el, map){ el.querySelectorAll('[data-sum]').forEach(function(b){ b.onclick=function(){ var f=map[b.getAttribute('data-sum')]; if(f) f(); }; }); }
   // lokasi absen HRIS: outlet yang ditandai hrisAbsen:false (dikelola manajemen lain) tidak ditawarkan
@@ -1679,10 +1679,19 @@
     function pasangPutus(el){ muatThumb(el); el.querySelectorAll('[data-setuju],[data-tolak]').forEach(function(b){ b.onclick=async function(){ if(busy) return;
       var v=(b.getAttribute('data-setuju')||b.getAttribute('data-tolak')).split(':'), setuju=b.hasAttribute('data-setuju'), cat='';
       if(!setuju){ cat=window.prompt('Alasan penolakan (dikirim ke karyawan):',''); if(cat===null) return; }
-      busy=true; b.disabled=true; try{ await O.putuskanTim(v[0],v[1],setuju,cat); toast(v[0]==='backup'?(setuju?'Absen backup di-ACC — terhitung masuk.':'Absen backup ditolak.'):(v[0]==='tukarjam'||v[0]==='tukarshift'?(setuju?(v[0]==='tukarjam'?'Tukar jam':'Tukar shift')+' disetujui — jadwal sudah otomatis diganti.':'Pengajuan ditolak.'):(v[0]==='cuti'?'Cuti':v[0]==='izin'?'Izin':'Lembur')+(setuju?' disetujui — tinggal divalidasi HRD.':' ditolak.'))); busy=false; renderTimku(body); hitungTimku(); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; }); }
-    mountDrill(document.getElementById('tmPutus'),{ title:'Perlu keputusan',
-      html:function(){ return menunggu?'<div class="sum-list">'+(bk.length?sumRow('backup',bk.length,'Absen backup perlu ACC','belum terhitung masuk sebelum di-ACC','warn'):'')+(iz.length?sumRow('izin',iz.length,'Pengajuan izin','buka tab Persetujuan izin','warn'):'')+(r.cuti.length?sumRow('cuti',r.cuti.length,'Pengajuan cuti','lengkap dengan foto persetujuan & dokumen','warn'):'')+(r.lembur.length?sumRow('lembur',r.lembur.length,'Lembur','tercatat otomatis dari absen keluar','warn'):'')+(tsh.length?sumRow('tukarshift',tsh.length,'Tukar shift & ganti jadwal','jadwal otomatis berganti setelah disetujui','warn'):'')+(tj.length?sumRow('tukarjam',tj.length,'Tukar jam','memakai saldo lembur yang ditabung','warn'):'')+'</div>':empty('leaf','Tidak ada yang menunggu','Cuti, izin, lembur, dan absen backup timmu sudah diputuskan semua.'); },
-      bind:function(el,push){ bindSums(el,{ izin:function(){ setTab('izintim'); }, backup:function(){ push({ title:'Absen backup', html:function(){ return bk.map(rowBackup).join(''); }, bind:pasangPutus }); }, cuti:function(){ push({ title:'Pengajuan cuti', html:function(){ return r.cuti.map(rowCuti).join(''); }, bind:pasangPutus }); }, lembur:function(){ push({ title:'Lembur', html:function(){ return r.lembur.map(rowLembur).join(''); }, bind:pasangPutus }); }, tukarjam:function(){ push({ title:'Tukar jam', html:function(){ return tj.map(rowTukarJam).join(''); }, bind:pasangPutus }); }, tukarshift:function(){ push({ title:'Tukar shift', html:function(){ return tsh.map(rowTukarShift).join(''); }, bind:pasangPutus }); } }); } });
+      busy=true; b.disabled=true; try{ await O.putuskanTim(v[0],v[1],setuju,cat); tahanSegar=Date.now()+8000; toast(v[0]==='backup'?(setuju?'Absen backup di-ACC — terhitung masuk.':'Absen backup ditolak.'):(v[0]==='tukarjam'||v[0]==='tukarshift'?(setuju?(v[0]==='tukarjam'?'Tukar jam':'Tukar shift')+' disetujui — jadwal sudah otomatis diganti.':'Pengajuan ditolak.'):(v[0]==='cuti'?'Cuti':v[0]==='izin'?'Izin':'Lembur')+(setuju?' disetujui — tinggal divalidasi HRD.':' ditolak.'))); busy=false; buangLokal(v[0],v[1],b); hitungTimku(); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; }); }
+    // sudah diputuskan → kartu itu saja yang hilang; tetap di daftar yang sama supaya atasan tidak bolak-balik (owner 13 Des)
+    function kosongPutus(){ return empty('check','Semua sudah diputuskan','Ketuk ‹ Kembali untuk melihat pengajuan lainnya.'); }
+    function buangLokal(jenis, id, tombol){ var A={ backup:bk, cuti:r.cuti, lembur:r.lembur, izin:iz, tukarjam:tj, tukarshift:tsh }[jenis]||[];
+      for(var i=A.length-1;i>=0;i--) if(String(A[i].id)===String(id)) A.splice(i,1);
+      var n=bk.length+iz.length+r.cuti.length+r.lembur.length+tj.length+tsh.length+evN, kv=document.querySelector('#tmK .kpi:nth-child(2)');
+      if(kv){ kv.querySelector('.k-value').textContent=n; kv.classList.toggle('warn',!!n); kv.classList.toggle('ok',!n); }
+      var row=tombol&&tombol.closest('.hris-row'), y=window.scrollY;
+      function gambarLagi(){ putusDrill.redraw(); window.scrollTo(0,y); }
+      if(row){ row.classList.add('putus-keluar'); setTimeout(gambarLagi,260); } else gambarLagi(); }
+    var putusDrill=mountDrill(document.getElementById('tmPutus'),{ title:'Perlu keputusan',
+      html:function(){ var menunggu=bk.length+iz.length+r.cuti.length+r.lembur.length+tj.length+tsh.length; return menunggu?'<div class="sum-list">'+(bk.length?sumRow('backup',bk.length,'Absen backup perlu ACC','belum terhitung masuk sebelum di-ACC','warn'):'')+(iz.length?sumRow('izin',iz.length,'Pengajuan izin','buka tab Persetujuan izin','warn'):'')+(r.cuti.length?sumRow('cuti',r.cuti.length,'Pengajuan cuti','lengkap dengan foto persetujuan & dokumen','warn'):'')+(r.lembur.length?sumRow('lembur',r.lembur.length,'Lembur','tercatat otomatis dari absen keluar','warn'):'')+(tsh.length?sumRow('tukarshift',tsh.length,'Tukar shift & ganti jadwal','jadwal otomatis berganti setelah disetujui','warn'):'')+(tj.length?sumRow('tukarjam',tj.length,'Tukar jam','memakai saldo lembur yang ditabung','warn'):'')+'</div>':empty('leaf','Tidak ada yang menunggu','Cuti, izin, lembur, dan absen backup timmu sudah diputuskan semua.'); },
+      bind:function(el,push){ bindSums(el,{ izin:function(){ setTab('izintim'); }, backup:function(){ push({ title:'Absen backup', html:function(){ return bk.map(rowBackup).join('')||kosongPutus(); }, bind:pasangPutus }); }, cuti:function(){ push({ title:'Pengajuan cuti', html:function(){ return r.cuti.map(rowCuti).join('')||kosongPutus(); }, bind:pasangPutus }); }, lembur:function(){ push({ title:'Lembur', html:function(){ return r.lembur.map(rowLembur).join('')||kosongPutus(); }, bind:pasangPutus }); }, tukarjam:function(){ push({ title:'Tukar jam', html:function(){ return tj.map(rowTukarJam).join('')||kosongPutus(); }, bind:pasangPutus }); }, tukarshift:function(){ push({ title:'Tukar shift', html:function(){ return tsh.map(rowTukarShift).join('')||kosongPutus(); }, bind:pasangPutus }); } }); } });
     // hari ini
     function daftarOrang(list, ket){ return list.map(function(p){ return '<div class="hris-row"><div class="grow"><div class="nm">'+esc(p.a.nama)+'</div><div class="sub">'+esc(p.a.outlet||p.a.divisi||'-')+(ket?' · '+ket(p):'')+'</div></div></div>'; }).join('')||empty('check','Tidak ada','—'); }
     var hari={ hadir:['Hadir',hadir,'ok',function(p){ return 'masuk '+jam(p.masuk.ts)+(p.telat?' · telat '+p.telat+' mnt':''); }], telat:['Terlambat',telat,'warn',function(p){ return 'masuk '+jam(p.masuk.ts)+' · telat '+p.telat+' mnt'; }], belum:['Belum absen',belum,'bad',function(p){ return 'jadwal '+p.j.jamMulai+'–'+p.j.jamSelesai; }], libur:['Libur / cuti',libur,'',function(p){ return (p.j.keterangan||'libur').toLowerCase(); }] };
@@ -2307,7 +2316,8 @@
       topik.forEach(function(tp){ if(tp==='cuti') cache.cuti=null; if(tp==='lembur') cache.lembur=null; if(tp==='jadwal'||tp==='izin'||tp==='cuti') cache.bulan={}; if(tp==='izin') cache.izinSaya=null; (TOPIK_TAB[tp]||[]).forEach(function(t){ tabs[t]=1; }); });
       if(topik.some(function(tp){ return /^(izin|cuti|lembur|absen|kontrak)$/.test(tp); }) && adalahAtasan()) hitungTimku();
       if(tabs[activeTab]) segarkanDiam(); }); }
-  function sibuk(){ var e=document.activeElement; return !!document.querySelector('.hris-backdrop') || busy || !!document.querySelector('#tabBody .drill-crumbs') || !!(e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && e.type!=='search' && document.getElementById('tabBody') && document.getElementById('tabBody').contains(e)); }
+  var tahanSegar=0;   // keputusan atasan sudah diperbarui di layar; denyut dari keputusan itu sendiri tidak perlu memuat ulang tab
+  function sibuk(){ var e=document.activeElement; return Date.now()<tahanSegar || !!document.querySelector('.hris-backdrop') || busy || !!document.querySelector('#tabBody .drill-crumbs') || !!(e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && e.type!=='search' && document.getElementById('tabBody') && document.getElementById('tabBody').contains(e)); }
   function segarkanDiam(){ clearTimeout(segarTimer); segarTimer=setTimeout(function(){ if(document.hidden){ segarTunda.ada=1; return; } if(sibuk()){ segarTunda.ada=1; segarTimer=setTimeout(segarkanDiam,3000); return; } segarTunda.ada=0;
       var b=document.getElementById('tabBody'); if(!b) return; var y=window.scrollY; b.style.minHeight=b.offsetHeight+'px';
       if(activeTab==='timku' && timkuMode!=='ringkas'){ var bx=document.getElementById('tmBody'); if(bx && timkuMode==='jadwal'){ renderJadwalTim(bx); } else drawTab(); } else drawTab();
@@ -2323,12 +2333,17 @@
     if(!document.getElementById('izaBox')) return;
     if(!r.atasan){ body.innerHTML='<div class="card">'+empty('users','Belum ada tim','Kamu belum tercatat sebagai atasan.')+'</div>'; return; }
     var L=r.items, hariIni=r.hariIni, bln=hariIni.slice(0,7), batas=Date.now()-30*864e5;
-    var pend=L.filter(function(x){ return x.status==='pending'; }), ok30=L.filter(function(x){ return x.status==='approved' && (x.putusTs||x.ts)>=batas; }), tolak30=L.filter(function(x){ return x.status==='ditolak' && (x.putusTs||x.ts)>=batas; });
-    var hariIniIzin=L.filter(function(x){ return x.status==='approved' && x.tanggalMulai<=hariIni && (x.tanggalSelesai||x.tanggalMulai)>=hariIni; });
+    var pend, ok30, tolak30, hariIniIzin, perOrang;
+    function hitungAngka(){
+    pend=L.filter(function(x){ return x.status==='pending'; }); ok30=L.filter(function(x){ return x.status==='approved' && (x.putusTs||x.ts)>=batas; }), tolak30=L.filter(function(x){ return x.status==='ditolak' && (x.putusTs||x.ts)>=batas; });
+    hariIniIzin=L.filter(function(x){ return x.status==='approved' && x.tanggalMulai<=hariIni && (x.tanggalSelesai||x.tanggalMulai)>=hariIni; });
     izinMenunggu=pend.length; pasangBadgeIzin();
     document.getElementById('izaK').innerHTML=kpi('Menunggu keputusan',pend.length,'pengajuan',pend.length?'warn':'ok')+kpi('Disetujui',ok30.length,'30 hari terakhir','info')+kpi('Ditolak',tolak30.length,'30 hari terakhir')+kpi('Izin hari ini',hariIniIzin.length,hariIniIzin.length?hariIniIzin.map(function(x){ return String(x.nama).split(' ')[0]; }).slice(0,3).join(', '):'semua masuk');
     // konteks keputusan: izin yang sudah disetujui bulan ini per orang
-    var perOrang={}; L.forEach(function(x){ if(x.status==='approved' && String(x.tanggalMulai).slice(0,7)===bln){ var p=perOrang[x.uid]=perOrang[x.uid]||{ n:0, j:{} }; p.n++; p.j[x.jenisNama]=(p.j[x.jenisNama]||0)+1; } });
+    perOrang={}; L.forEach(function(x){ if(x.status==='approved' && String(x.tanggalMulai).slice(0,7)===bln){ var p=perOrang[x.uid]=perOrang[x.uid]||{ n:0, j:{} }; p.n++; p.j[x.jenisNama]=(p.j[x.jenisNama]||0)+1; } });
+    var sp=document.querySelector('#izaSeg [data-st=pending]'); if(sp) sp.textContent='Menunggu ('+pend.length+')';
+    }
+    hitungAngka();
     var kel={}; L.forEach(function(x){ var k=izaKelOf(x); kel[k]=(kel[k]||0)+1; });
     if(!pend.length && izaSt==='pending' && L.length) izaSt='semua';
     var box=document.getElementById('izaBox'); box.className='card flush iza-card';
@@ -2354,6 +2369,13 @@
         +(x.status==='pending'&&x.lewatBatas?'<div class="iza-batas lewat">Lewat 1×24 jam — sekarang diputuskan HRD.</div>'
           :x.status==='pending'?(x.kategori==='wfa'&&x.ts?'<div class="iza-batas">Putuskan dalam '+sisaWfa(x.ts)+' · lewat itu diteruskan ke HRD</div>':'')+'<div class="iza-act"><button class="btn sm danger" data-iza-tolak="'+esc(x.id)+'">Tolak</button><button class="btn sm success" data-iza-ok="'+esc(x.id)+'">'+ico('check')+'Setujui</button></div>'
           :(x.status==='approved'?'<button class="btn sm quiet danger-text" data-iza-batal="'+esc(x.id)+'" style="float:right;margin-top:4px">Batalkan</button>':'')+'<div class="sub" style="margin-top:6px">'+(x.status==='ditolak'?'Ditolak':'Disetujui')+' '+esc(x.diputuskanOlehNama||'')+(x.diputuskanOlehPeran?' ('+esc(x.diputuskanOlehPeran)+')':'')+(x.catatan?' · '+esc(x.catatan):'')+(x.validatedByHRD?' · tervalidasi HRD':'')+'</div>')+'</div></div>'; }
+    // sudah diputuskan → ubah di tempat (tanpa memuat ulang tab), kartunya memudar lalu daftar menyusut; tetap di filter yang sama (owner 13 Des)
+    function tandaiLokal(ids, setuju, cat, tombol){ var set={}; ids.forEach(function(i){ set[i]=1; });
+      L.forEach(function(x){ if(set[x.id]){ x.status=setuju?'approved':'ditolak'; x.putusTs=Date.now(); x.catatan=cat||''; x.diputuskanOlehNama='kamu'; x.diputuskanOlehPeran=''; } });
+      hitungAngka(); izinMenunggu=pend.length; pasangBadgeIzin();
+      var y=window.scrollY, kartu=tombol&&tombol.closest('.iza-item');
+      function lagi(){ gambar(); window.scrollTo(0,y); }
+      if(kartu){ kartu.classList.add('putus-keluar'); setTimeout(lagi,260); } else lagi(); }
     function gambar(){ var D=saring(), el=document.getElementById('izaList'), m=document.getElementById('izaMassal');
       var bisaMassal=izaSt==='pending' && D.length>1;
       m.innerHTML=bisaMassal?'<div class="iza-massal"><span>'+D.length+' pengajuan menunggu'+(izaKel?' di '+esc(izaKel):'')+'</span><button class="btn sm success" id="izaOkSemua">'+ico('check')+'Setujui semua ('+D.length+')</button></div>':'';
@@ -2361,10 +2383,11 @@
       muatThumb(el);
       el.querySelectorAll('[data-iza-ok],[data-iza-tolak]').forEach(function(b){ b.onclick=async function(){ if(busy) return; var setuju=b.hasAttribute('data-iza-ok'), id=b.getAttribute(setuju?'data-iza-ok':'data-iza-tolak'), cat='';
         if(!setuju){ cat=window.prompt('Alasan penolakan (dikirim ke karyawan):',''); if(cat===null) return; }
-        busy=true; b.disabled=true; try{ await O.putuskanTim('izin',id,setuju,cat); toast(setuju?'Izin disetujui — tinggal divalidasi HRD.':'Izin ditolak.'); busy=false; renderIzinAtasan(body); hitungTimku(); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; });
+        busy=true; b.disabled=true; try{ await O.putuskanTim('izin',id,setuju,cat); tahanSegar=Date.now()+8000; toast(setuju?'Izin disetujui — tinggal divalidasi HRD.':'Izin ditolak.'); busy=false; tandaiLokal([id], setuju, cat, b); hitungTimku(); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; });
       el.querySelectorAll('[data-iza-batal]').forEach(function(b){ b.onclick=function(){ batalkanSetelahAcc('izin', b.getAttribute('data-iza-batal'), function(){ renderIzinAtasan(body); hitungTimku(); }); }; });
       var all=document.getElementById('izaOkSemua'); if(all) all.onclick=async function(){ if(busy || !window.confirm('Setujui '+D.length+' pengajuan izin sekaligus?')) return; busy=true; all.disabled=true;
-        try{ var x=await O.putuskanIzinBanyak({ ids:D.filter(function(z){ return !z.lewatBatas; }).map(function(z){ return z.id; }), setuju:true }); toast(x.n+' izin disetujui.'+(x.gagal.length?' '+x.gagal.length+' gagal.':'')); busy=false; renderIzinAtasan(body); hitungTimku(); }catch(e){ toast(errMsg(e),true); all.disabled=false; busy=false; } }; }
+        try{ var x=await O.putuskanIzinBanyak({ ids:D.filter(function(z){ return !z.lewatBatas; }).map(function(z){ return z.id; }), setuju:true }); tahanSegar=Date.now()+8000; toast(x.n+' izin disetujui.'+(x.gagal.length?' '+x.gagal.length+' gagal.':'')); busy=false;
+          if((x.gagal||[]).length) renderIzinAtasan(body); else tandaiLokal(D.filter(function(z){ return !z.lewatBatas; }).map(function(z){ return z.id; }), true, ''); hitungTimku(); }catch(e){ toast(errMsg(e),true); all.disabled=false; busy=false; } }; }
     box.querySelectorAll('[data-st]').forEach(function(b){ b.onclick=function(){ izaSt=b.getAttribute('data-st'); box.querySelectorAll('[data-st]').forEach(function(z){ z.classList.toggle('active',z===b); }); gambar(); }; });
     var sk2=document.getElementById('izaKel'); if(sk2) sk2.onchange=function(){ izaKel=sk2.value; gambar(); };
     var tq=null; document.getElementById('izaQ').oninput=function(){ var v=this.value; clearTimeout(tq); tq=setTimeout(function(){ izaQ=v; gambar(); },180); };
