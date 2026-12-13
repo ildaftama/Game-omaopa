@@ -2191,10 +2191,10 @@ const SPIN_DEF = {
     { id:'d3000', title:'Diskon Rp3.000',           weight:32,   discType:'fixed',    discValue:3000 },
     { id:'d4000', title:'Diskon Rp4.000',           weight:5,    discType:'fixed',    discValue:4000 },
     { id:'d5000', title:'Diskon Rp5.000',           weight:2,    discType:'fixed',    discValue:5000 },
-    { id:'ogura', title:'Gratis Cimory',            weight:1,    discType:'freeitem', freeItemName:'Cimory' },
-    { id:'topmal',title:'Gratis Topping Malmil',    weight:1,    discType:'freeitem', freeItemName:'Topping Malmil' },
-    { id:'malpol',title:'Gratis Malmil Polos',      weight:0.5,  discType:'freeitem', freeItemName:'Malmil Polos' },
-    { id:'maltop',title:'Gratis Malmil + Topping',  weight:0.1,  discType:'freeitem', freeItemName:'Malmil + Topping' }
+    { id:'ogura', title:'Gratis Cimory Yogurt',     weight:1,    discType:'freeitem', freeItemName:'1 Pcs Cimory Yogurt' },
+    { id:'topmal',title:'Gratis Topping Malmil',    weight:1,    discType:'freeitem', freeItemName:'Topping malmil bebas pilih' },
+    { id:'malpol',title:'Gratis Malmil Polos',      weight:0.5,  discType:'freeitem', freeItemName:'Malmil polos bebas pilih' },
+    { id:'maltop',title:'Gratis Malmil + Topping',  weight:0.1,  discType:'freeitem', freeItemName:'Malmil topping bebas pilih' }
   ]
 };
 function _spinNum(v, def){ const n=Number(v); return isFinite(n)?n:def; }

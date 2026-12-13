@@ -22,10 +22,10 @@ const PAID_DEF = [
   { id: 'd3000', title: 'Diskon Rp3.000', weight: 32, discType: 'fixed', discValue: 3000 },
   { id: 'd4000', title: 'Diskon Rp4.000', weight: 5, discType: 'fixed', discValue: 4000 },
   { id: 'd5000', title: 'Diskon Rp5.000', weight: 2, discType: 'fixed', discValue: 5000 },
-  { id: 'ogura', title: 'Gratis Cimory', weight: 1, discType: 'freeitem', freeItemName: 'Cimory' },
-  { id: 'topmal', title: 'Gratis Topping Malmil', weight: 1, discType: 'freeitem', freeItemName: 'Topping Malmil' },
-  { id: 'malpol', title: 'Gratis Malmil Polos', weight: 0.5, discType: 'freeitem', freeItemName: 'Malmil Polos' },
-  { id: 'maltop', title: 'Gratis Malmil + Topping', weight: 0.1, discType: 'freeitem', freeItemName: 'Malmil + Topping' },
+  { id: 'ogura', title: 'Gratis Cimory Yogurt', weight: 1, discType: 'freeitem', freeItemName: '1 Pcs Cimory Yogurt' },
+  { id: 'topmal', title: 'Gratis Topping Malmil', weight: 1, discType: 'freeitem', freeItemName: 'Topping malmil bebas pilih' },
+  { id: 'malpol', title: 'Gratis Malmil Polos', weight: 0.5, discType: 'freeitem', freeItemName: 'Malmil polos bebas pilih' },
+  { id: 'maltop', title: 'Gratis Malmil + Topping', weight: 0.1, discType: 'freeitem', freeItemName: 'Malmil topping bebas pilih' },
 ];
 
 const num = (v, d) => { const n = Number(v); return isFinite(n) ? n : d; };
@@ -125,7 +125,7 @@ exports.spinPoin = onCall({ memory: '256MiB', maxInstances: 20 }, async (req) =>
     tx.set(db().collection('spinLog').doc(), { uid, name: u.name || '', biaya, kembali, prizeId: p.id, title: p.title, kode: p.discType === 'poin' ? '' : kode, poinSisa: sisa, createdAt: now });
     if (barang) {
       const items = ((feed && feed.exists && feed.get('items')) || []).slice(0, FEED_MAX - 1);
-      items.unshift({ nama: namaUmum(u.name), outlet: outletPendek(u.homeOutlet), hadiah: p.freeItemName || p.title.replace(/^Gratis\s*/i, ''), ts: Date.now() });
+      items.unshift({ nama: namaUmum(u.name), outlet: outletPendek(u.homeOutlet), hadiah: p.title.replace(/^Gratis\s*/i, '') || p.freeItemName, ts: Date.now() });
       tx.set(fref, { items, updatedAt: now });
     }
     out = { ok: true, idx, prizeId: p.id, title: p.title, discType: p.discType, discValue: p.discValue, discMax: p.discMax, freeItemName: p.freeItemName,
@@ -159,7 +159,7 @@ exports.umumkanSpin = onCall({ memory: '256MiB', maxInstances: 10 }, async (req)
     const feed = await tx.get(fref);
     const u = us.exists ? us.data() : {};
     const items = ((feed.exists && feed.get('items')) || []).slice(0, FEED_MAX - 1);
-    items.unshift({ nama: namaUmum(u.name || v.name), outlet: outletPendek(u.homeOutlet), hadiah: v.freeItemName || String(v.title || '').replace(/^Gratis\s*/i, ''), ts: Date.now() });
+    items.unshift({ nama: namaUmum(u.name || v.name), outlet: outletPendek(u.homeOutlet), hadiah: String(v.title || '').replace(/^Gratis\s*/i, '') || v.freeItemName, ts: Date.now() });
     tx.set(fref, { items, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
     tx.set(vref, { diumumkan: true }, { merge: true });
     ok = true;
