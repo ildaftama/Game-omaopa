@@ -134,8 +134,7 @@ exports.spinPoin = onCall({ memory: '256MiB', maxInstances: 20 }, async (req) =>
   // statistik ringkas buat admin (di luar transaksi biar tidak rebutan)
   try {
     const inc = admin.firestore.FieldValue.increment;
-    const st = { putaran: inc(1), poinTerpakai: inc(out.biaya), poinKembali: inc(out.poinKembali), updatedAt: admin.firestore.FieldValue.serverTimestamp() };
-    st['hadiah.' + out.prizeId] = inc(1);
+    const st = { putaran: inc(1), poinTerpakai: inc(out.biaya), poinKembali: inc(out.poinKembali), hadiah: { [out.prizeId]: inc(1) }, updatedAt: admin.firestore.FieldValue.serverTimestamp() };
     await db().doc('settings/spinStat').set(st, { merge: true });
   } catch (e) { /* statistik boleh gagal */ }
   return out;
