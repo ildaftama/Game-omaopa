@@ -2493,16 +2493,18 @@ function pushOrderItems(id, x, action){
 }
 async function setOrderStatus(id, status){ if(!(await isSuper())) throw {message:'Khusus admin utama.'}; id=(id||'').trim();
   await setDoc(doc(db,'orders',id), { status:String(status||'baru'), updatedAt:serverTimestamp() },{merge:true});
-  let voucherWarn=false, voucherCode='';
+  let voucherWarn=false, voucherCode='', voucherPesan='';
   try{ if(String(status)==='approved'){ const s=await getDoc(doc(db,'orders',id)); if(s.exists()){ const d=s.data(); pushOrderRow(id, d, 'upsert'); pushOrderItems(id, d, 'replace'); await awardOrderPoints(id, d);
         voucherCode=String(d.voucherCode||'').trim();
         if(voucherCode){
-          try{ await runTransaction(db, async (tx)=>{ const vref=doc(db,'vouchers',voucherCode); const vs=await tx.get(vref); if(!vs.exists()){ voucherWarn=true; return; } const vd=vs.data()||{}; if(vd.status && vd.status!=='aktif'){ voucherWarn=true; return; } tx.set(vref, { status:'terpakai', usedAt:serverTimestamp(), usedVia:'order', usedOrder:id, usedBy:(user?user.uid:'') }, {merge:true}); }); }catch(e){ voucherWarn=true; }
+          // aturan voucher spin (1x sehari, tidak digabung) ikut berlaku di pesanan web
+          try{ const at=await cekAturanVoucher(voucherCode); if(at && at.ok===false){ voucherWarn=true; voucherPesan=at.pesan||''; } }catch(e){}
+          if(!voucherPesan) try{ await runTransaction(db, async (tx)=>{ const vref=doc(db,'vouchers',voucherCode); const vs=await tx.get(vref); if(!vs.exists()){ voucherWarn=true; return; } const vd=vs.data()||{}; if(vd.status && vd.status!=='aktif'){ voucherWarn=true; return; } tx.set(vref, { status:'terpakai', usedAt:serverTimestamp(), usedVia:'order', usedOrder:id, usedBy:(user?user.uid:'') }, {merge:true}); }); }catch(e){ voucherWarn=true; }
           if(!voucherWarn){ try{ pushToSheet({ type:'voucher', waktu:new Date().toISOString(), outlet:(d.outlet||''), kode:voucherCode, title:'', nama:(d.nama||''), uid:(d.uid||'') }); }catch(e){} }
         }
       } }
        else { pushToSheet({ type:'pesanan', action:'delete', id:id }); pushOrderItems(id, null, 'delete'); } }catch(e){}
-  return { voucherWarn:voucherWarn, voucherCode:voucherCode };
+  return { voucherWarn:voucherWarn, voucherCode:voucherCode, voucherPesan:voucherPesan };
 }
 async function updateOrder(id, patch){ if(!(await isSuper())) throw {message:'Khusus admin utama.'}; id=(id||'').trim(); const data=Object.assign({updatedAt:serverTimestamp()}, patch||{}); if(data.total!=null) data.total=Math.round(Number(data.total)||0); await setDoc(doc(db,'orders',id), data, {merge:true});
   try{ const s=await getDoc(doc(db,'orders',id)); if(s.exists()){ const d=s.data(); if((d.status||'baru')==='approved'){ pushOrderRow(id, d, 'upsert'); pushOrderItems(id, d, 'replace'); } } }catch(e){}

@@ -221,7 +221,7 @@
 
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
-<script type="module" src="core-omaopa.js?v=195"></script>
+<script type="module" src="core-omaopa.js?v=196"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -2481,7 +2481,7 @@
     tabEl.querySelectorAll('[data-of]').forEach(function(b){ b.onclick=function(){ curOf=b.getAttribute('data-of'); loadOrders(curOf); }; });
     loadOrders(curOf);
   }
-  function orderAct(fn){ if(busy) return; busy=true; Promise.resolve().then(fn).then(function(res){ busy=false; if(res&&res.voucherWarn){ alert('⚠️ Voucher '+(res.voucherCode||'')+' sudah terpakai sebelumnya — diskon TIDAK berlaku lagi. Cek pesanan ini manual ya.'); } loadOrders(curOf); }).catch(function(e){ busy=false; alert((e&&e.message)||'Gagal'); }); }
+  function orderAct(fn){ if(busy) return; busy=true; Promise.resolve().then(fn).then(function(res){ busy=false; if(res&&res.voucherWarn){ alert(res.voucherPesan ? ('⚠️ Voucher '+(res.voucherCode||'')+' TIDAK dipakai: '+res.voucherPesan+' Diskon/item gratis dari voucher ini jangan diberikan — cek pesanan ini manual ya.') : ('⚠️ Voucher '+(res.voucherCode||'')+' sudah terpakai sebelumnya — diskon TIDAK berlaku lagi. Cek pesanan ini manual ya.')); } loadOrders(curOf); }).catch(function(e){ busy=false; alert((e&&e.message)||'Gagal'); }); }
   async function loadOrders(f){
     var box=document.getElementById('oList'); if(!box) return; box.innerHTML='<div class="muted">Memuat…</div>';
     var arr=[]; try{ arr=await O.listOrders(1000); }catch(e){}

@@ -530,7 +530,7 @@
 
 <script src="menu-data.js?v=69"></script>
 <script src="outlets-data.js?v=69"></script>
-<script type="module" src="core-omaopa.js?v=195"></script>
+<script type="module" src="core-omaopa.js?v=196"></script>
 <script>
   try{ var _ci=document.getElementById('coin'); if(_ci) _ci.textContent = parseInt(localStorage.getItem('omaopa_points')||'0',10)||0; }catch(e){}
   function soon(){ alert('Fitur ini hadir sebentar lagi. Sekarang kumpulkan poin dulu lewat game ya!'); }
@@ -618,7 +618,8 @@
       var chips=slots.map(function(s){ return '<button type="button" class="cf-chip'+(form.jam===s?' sel':'')+'" data-jam="'+s+'">'+s+'</button>'; }).join('');
       var ol=orderLines();
       var _disc=vDisc(), _free=vFree();
-      var _vpick=(myVouchers&&myVouchers.length)?('<label>Pakai voucher</label><select id="fVoucher"><option value="">— Tidak pakai —</option>'+myVouchers.map(function(v){ var lbl=(v.title||v.code)+(v.discType==='percent'?(' (−'+v.discValue+'%)'):(' (Gratis '+(v.freeItemName||'item')+')')); return '<option value="'+esc(v.code)+'"'+((selVoucher&&selVoucher.code===v.code)?' selected':'')+'>'+esc(lbl)+'</option>'; }).join('')+'</select>'):'';
+      var _vpick=(myVouchers&&myVouchers.length)?('<label>Pakai voucher</label><select id="fVoucher"><option value="">— Tidak pakai —</option>'+myVouchers.map(function(v){ var lbl=(v.title||v.code)+(v.discType==='percent'?(' (−'+v.discValue+'%)'):(' (Gratis '+(v.freeItemName||'item')+')'))+(v.tahan?(' — '+v.tahan):''); return '<option value="'+esc(v.code)+'"'+(v.tahan?' disabled':'')+((selVoucher&&selVoucher.code===v.code)?' selected':'')+'>'+esc(lbl)+'</option>'; }).join('')+'</select>'
+        +(myVouchers.some(function(v){return v.fromSpin;})?'<div style="font-size:.74rem;color:#7A5640;font-weight:700;margin-top:5px;line-height:1.4">\u2139\uFE0F Voucher hadiah spin maks 1 per hari dan tidak bisa digabung dengan voucher lain di hari yang sama.</div>':'')):'';
       var sum='<div class="cf-sum"><div class="cf-hd" style="margin-bottom:5px">Pesananmu</div>'
         + ol.map(function(x){ return '<div class="r"><span>'+x.q+'x '+esc(x.m.cat)+' — '+esc(x.m.name)+'</span><span>'+rpid(x.sub)+'</span></div>'; }).join('')
         + (_free?('<div class="r"><span>🎁 Gratis 1 '+esc(_free.name)+' (voucher)</span><span>Rp0</span></div>'):'')
@@ -727,7 +728,16 @@
     }
     function refreshOutlets(){ try{ if(window.OmaOpa&&window.OmaOpa.listPublicOutlets){ window.OmaOpa.listPublicOutlets().then(function(a){ if(a&&a.length){ OUTLETS=a; if(view==='form') renderForm(); } }).catch(function(){}); } }catch(e){} }
     function refreshMenu(){ try{ if(window.OmaOpa&&window.OmaOpa.listMenu){ window.OmaOpa.listMenu().then(function(a){ if(a&&a.length){ MENU=a; if(view==='list') render(); } }).catch(function(){}); } }catch(e){} }
-    function loadMyVouchers(){ myVouchers=[]; try{ if(window.OmaOpa&&window.OmaOpa.getUser&&window.OmaOpa.getUser()&&window.OmaOpa.listVouchers){ window.OmaOpa.listVouchers().then(function(list){ myVouchers=(list||[]).filter(function(v){return v&&(v.status==='aktif'||!v.status)&&(v.discType==='percent'||v.discType==='freeitem');}); if(view==='form') renderForm(); }).catch(function(){}); } }catch(e){} }
+    // aturan voucher spin (owner 13 Des 2026): maks 1 voucher spin per hari & tidak digabung voucher lain di hari yang sama
+    function hariWib(ms){ return new Date(ms).toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'}); }
+    function loadMyVouchers(){ myVouchers=[]; try{ if(window.OmaOpa&&window.OmaOpa.getUser&&window.OmaOpa.getUser()&&window.OmaOpa.listVouchers){ window.OmaOpa.listVouchers().then(function(list){
+      var hari=hariWib(Date.now()), spinHariIni=false, lainHariIni=false;
+      (list||[]).forEach(function(v){ if(!v||v.status!=='terpakai'||v.jenis==='spin') return; var u=v.usedAt, ms=(u&&u.seconds)?u.seconds*1000:0; if(!ms||hariWib(ms)!==hari) return; if(v.fromSpin) spinHariIni=true; else lainHariIni=true; });
+      myVouchers=(list||[]).filter(function(v){return v&&(v.status==='aktif'||!v.status)&&(v.discType==='percent'||v.discType==='freeitem');}).map(function(v){
+        var tahan=v.fromSpin?(spinHariIni?'sudah pakai 1 voucher spin hari ini':(lainHariIni?'tidak bisa digabung voucher lain hari ini':'')):(spinHariIni?'tidak bisa digabung voucher spin hari ini':'');
+        return Object.assign({}, v, { tahan:tahan });
+      });
+      if(view==='form') renderForm(); }).catch(function(){}); } }catch(e){} }
     function open(){ if(!bk) build(); view='list'; selVoucher=null; render(); bk.classList.add('show'); refreshOutlets(); refreshMenu(); loadMyVouchers(); }
     function close(){ if(bk) bk.classList.remove('show'); }
     window.openCart=open;
