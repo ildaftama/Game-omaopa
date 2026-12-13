@@ -760,10 +760,23 @@ function masukTim(l, o) {
 // setiap panggilan timDari/trenKehadiran/saranSP/aturanGradingAmbil. Sekarang disimpan di memori instance 3 menit.
 let _karCache = null, _karJalan = null;
 const snapPalsu = (rows) => ({ size: rows.length, docs: rows.map((r) => ({ id: r.id, data: () => r.d, get: (k) => r.d[k] })), forEach(cb) { this.docs.forEach(cb); } });
+// hemat baca (audit 13 Des 2026): hanya karyawan aktif (dulu semua approved ≈534 + semua karyawanHR ≈534 tiap 3 menit per fungsi),
+// karyawanHR diambil per orang aktif saja, dan disimpan 10 menit per instance. Semua pemanggil memang melewati yang nonaktif.
+async function muatKaryawanAktif() {
+  const C = db.collection('karyawan').where('approvalStatus', '==', 'approved');
+  const [k, nSemua, nNon] = await Promise.all([C.where('active', '==', true).get(), C.count().get().then((x) => x.data().count), C.where('active', '==', false).count().get().then((x) => x.data().count)]);
+  // ada dokumen tanpa field active (boolean)? → cara lama supaya tidak ada yang terlewat
+  const kd = k.size + nNon < nSemua ? (await C.get()).docs : k.docs;
+  const refs = kd.filter((d) => d.get('active') !== false).map((d) => db.doc('karyawanHR/' + d.id));
+  const h = refs.length ? await db.getAll(...refs, { fieldMask: ['divisi', 'subDivisi', 'strukturalLevel'] }) : [];
+  _karCache = { at: Date.now(), k: kd.map((d) => ({ id: d.id, d: d.data() })), h: h.filter((d) => d.exists).map((d) => ({ id: d.id, d: d.data() })) };
+}
+let _outCache = null;   // daftar outlet untuk absen: dulu dibaca utuh (±40 dok) tiap absen, kini 10 menit per instance
+async function outletsCache() { if (_outCache && Date.now() - _outCache.at < 600e3) return _outCache.v;
+  const v = (await db.collection('outlets').get()).docs.map((x) => x.data()); _outCache = { at: Date.now(), v }; return v; }
 async function karyawanAktifCache() {
-  if (_karCache && Date.now() - _karCache.at < 180e3) return [snapPalsu(_karCache.k), snapPalsu(_karCache.h)];
-  if (!_karJalan) _karJalan = Promise.all([db.collection('karyawan').where('approvalStatus', '==', 'approved').get(), db.collection('karyawanHR').select('divisi', 'subDivisi', 'strukturalLevel').get()])
-    .then(([k, h]) => { _karCache = { at: Date.now(), k: k.docs.map((d) => ({ id: d.id, d: d.data() })), h: h.docs.map((d) => ({ id: d.id, d: d.data() })) }; }).finally(() => { _karJalan = null; });
+  if (_karCache && Date.now() - _karCache.at < 600e3) return [snapPalsu(_karCache.k), snapPalsu(_karCache.h)];
+  if (!_karJalan) _karJalan = muatKaryawanAktif().finally(() => { _karJalan = null; });
   await _karJalan;
   return [snapPalsu(_karCache.k), snapPalsu(_karCache.h)];
 }
@@ -786,12 +799,16 @@ exports.timSaya = onCall(async (req) => {
   if (lingkup.kosong) return { atasan: false };
   const ids = new Set(anggota.map((a) => a.uid)), tanggal = (req.data && /^\d{4}-\d{2}-\d{2}$/.test(req.data.tanggal || '')) ? req.data.tanggal : tglJkt(new Date());
   const mulai = new Date(tanggal + 'T00:00:00+07:00'), akhir = new Date(tanggal + 'T23:59:59.999+07:00');
+  // ringan = hanya untuk angka badge (tanpa absen/jadwal hari ini & cek aturan cuti) — audit 13 Des 2026
+  const ringan = !!(req.data && req.data.ringan), kosong = snapPalsu([]);
+  const jadwalHari = () => { const u = [...ids]; if (!u.length) return kosong; if (u.length > 300) return db.collection('jadwal').where('tanggal', '==', tanggal).get();
+    return db.getAll(...u.map((x) => db.doc('jadwal/' + x + '_' + tanggal))).then((ds) => snapPalsu(ds.filter((d) => d.exists).map((d) => ({ id: d.id, d: d.data() })))); };
   const bs = await db.collection('attendance').where('backupStatus', '==', 'menunggu').get();
   const [cs, ls, as, js, is] = await Promise.all([
     db.collection('cuti').where('status', '==', 'pending').get(),
     db.collection('lembur').where('status', '==', 'pending').get(),
-    absenRentang([...ids], mulai, akhir),
-    db.collection('jadwal').where('tanggal', '==', tanggal).get(),
+    ringan ? kosong : absenRentang([...ids], mulai, akhir),
+    ringan ? kosong : jadwalHari(),
     db.collection('izin').where('status', '==', 'pending').get(),
   ]);
   const [tjS, tsS] = await Promise.all([db.collection('tukarJam').where('status', '==', 'pending').get(), db.collection('tukarShift').where('status', '==', 'menunggu').get()]);
@@ -805,6 +822,7 @@ exports.timSaya = onCall(async (req) => {
   const absen = as.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { uid: x.karyawanUid, type: x.type, ts: x.createdAt ? x.createdAt.toMillis() : 0, outlet: x.outlet || '', wajah: x.wajah ? x.wajah.status : '' }; });
   const jadwal = js.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { uid: x.karyawanUid, jamMulai: x.jamMulai || '', jamSelesai: x.jamSelesai || '', libur: x.libur === true, keterangan: x.keterangan || '' }; });
   const backup = bs.docs.filter((d) => ids.has(d.get('karyawanUid'))).map((d) => { const x = d.data(); return { id: d.id, uid: x.karyawanUid, nama: nama[x.karyawanUid] || '', outlet: x.outlet || '', outletAsal: x.outletAsal || '', jarak: x.jarak, ts: x.createdAt ? x.createdAt.toMillis() : 0, photoPath: x.photoPath || '', wajah: x.wajah ? x.wajah.status : '' }; }).sort((a, b) => b.ts - a.ts);
+  if (ringan) return { atasan: true, ringan: true, cuti: cuti.map((c) => ({ id: c.id })), lembur: lembur.map((c) => ({ id: c.id })), backup: backup.map((c) => ({ id: c.id })), izin: izin.map((c) => ({ id: c.id })), tukarJam: tukarJam.map((c) => ({ id: c.id })), tukarShift: tukarShift.map((c) => ({ id: c.id })) };
   if (cuti.length) { const listCuti = await aturanCutiList(); await Promise.all(cuti.map(async (c) => { try { const p = await periksaCuti(c.uid, c.jenisCuti, c.tanggalMulai, c.tanggalSelesai, c.id, listCuti); c.cek = { blokir: p.blokir, peringatan: p.peringatan, info: p.info, kuota: p.kuota || null, hari: p.hari || 0, dibayar: p.jenis ? p.jenis.dibayar : true }; } catch (e) { /* lewati */ } })); }
   return { atasan: true, lingkup, tanggal, anggota, cuti, lembur, absen, jadwal, backup, izin, tukarJam, tukarShift };
 });
@@ -993,7 +1011,7 @@ function cocokPengecualian(p, a) {
 // bukan memindai absen seluruh karyawan lalu disaring — hemat read Firestore. Tim besar: satu query rentang biasa.
 async function absenRentang(uids, mulai, akhir) {
   if (!uids.length) return snapPalsu([]);
-  if (uids.length > 60) return db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<', akhir).get();
+  if (uids.length > 300) return db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<', akhir).get();   // tim ≤300: per 30 orang (dulu >60 langsung pindai absen seluruh perusahaan)
   const q = []; for (let i = 0; i < uids.length; i += 30) q.push(db.collection('attendance').where('karyawanUid', 'in', uids.slice(i, i + 30)).where('createdAt', '>=', mulai).where('createdAt', '<', akhir).get());
   try { const ss = await Promise.all(q); return snapPalsu([].concat(...ss.map((x) => x.docs.map((d) => ({ id: d.id, d: d.data() }))))); }
   catch (e) { console.warn('absenRentang cadangan', e.message); return db.collection('attendance').where('createdAt', '>=', mulai).where('createdAt', '<', akhir).get(); }
@@ -1005,7 +1023,8 @@ async function hitungDisiplin(anggota, dari, sampai) {
   const [js, as, cs, ls, kec, izs] = await Promise.all([
     jadwalRentang([...ids], dari, sampai),
     absenRentang([...ids], mulai, akhir),
-    db.collection('cuti').where('status', '==', 'approved').get(),
+    // cuti yang mungkin menyentuh rentang (mulai ≤120 hari sebelum 'dari'); dulu: semua cuti disetujui sepanjang masa
+    db.collection('cuti').where('tanggalMulai', '>=', tanggalJkt(new Date(mulai.getTime() - 120 * 864e5))).where('tanggalMulai', '<=', sampai).get().then((sn) => snapPalsu(sn.docs.filter((x) => x.get('status') === 'approved').map((x) => ({ id: x.id, d: x.data() })))),
     db.collection('lembur').where('tanggal', '>=', dari).where('tanggal', '<=', sampai).get(),
     ambilPengecualian(dari, sampai),
     db.collection('izin').where('tanggalMulai', '>=', dari).where('tanggalMulai', '<=', sampai).get(),
@@ -3371,7 +3390,7 @@ exports.absenWajah = onCall(async (req) => {
   // b. lokasi
   const lat = typeof d.lat === 'number' ? d.lat : null, lng = typeof d.lng === 'number' ? d.lng : null;
   const bebas = bebasLokasi(kw, hr);
-  const outs = (await db.collection('outlets').get()).docs.map((x) => x.data()).filter((o) => o.active !== false && typeof o.lat === 'number' && typeof o.lng === 'number');
+  const outs = (await outletsCache()).filter((o) => o.active !== false && typeof o.lat === 'number' && typeof o.lng === 'number');
   let outlet = kw.outlet || '', jarakM = null, radiusMaks = null, backup = null;
   const divK = hr.divisi || kw.divisi || '';
   const wfaIz = !bebas && !d.backupOutlet ? await wfaIzinHari(uid) : null;
@@ -4261,8 +4280,8 @@ exports.izinTim = onCall(async (req) => {
   const [sR, sP] = await Promise.all([db.collection('izin').where('tanggalMulai', '>=', dari).where('tanggalMulai', '<=', sampai).get(), db.collection('izin').where('status', '==', 'pending').get()]);
   const peta = {}; [sR, sP].forEach((sn) => sn.forEach((x) => { if (ids.has(x.get('karyawanUid'))) peta[x.id] = ringkasIzin(x.data(), x.id); }));
   const items = Object.keys(peta).map((k) => { const x = peta[k], a = info[x.uid] || {}; return Object.assign(x, { posisi: a.posisi || '', outlet: x.outlet || a.outlet || '', subDivisi: x.subDivisi || a.subDivisi || '', divisi: x.divisi || a.divisi || '' }); }).sort((a, b) => b.ts - a.ts);
-  const b30 = tanggalJkt(new Date(Date.now() - 30 * 864e5)), sl = await db.collection('lembur').where('status', '==', 'approved').get();
-  const lembur = sl.docs.filter((x) => ids.has(x.get('karyawanUid')) && String(x.get('tanggal') || '') >= b30).map((x) => { const v = x.data(); return { id: x.id, uid: v.karyawanUid, nama: (info[v.karyawanUid] || {}).nama || '', tanggal: v.tanggal || '',
+  const b30 = tanggalJkt(new Date(Date.now() - 30 * 864e5)), sl = await db.collection('lembur').where('tanggal', '>=', b30).get();   // dulu: semua lembur disetujui sepanjang masa
+  const lembur = sl.docs.filter((x) => ids.has(x.get('karyawanUid')) && x.get('status') === 'approved').map((x) => { const v = x.data(); return { id: x.id, uid: v.karyawanUid, nama: (info[v.karyawanUid] || {}).nama || '', tanggal: v.tanggal || '',
     rencanaMulai: v.rencanaMulai || '', rencanaSelesai: v.rencanaSelesai || '', durasi: v.durasiLemburMenit || 0, alasan: v.alasan || '' }; }).sort((a, b) => b.tanggal.localeCompare(a.tanggal));
   return { atasan: true, items, lembur, dari, sampai, hariIni: tanggalJkt(new Date()), jumlahAnggota: anggota.length };
 });

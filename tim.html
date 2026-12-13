@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=185"></script>
-<script type="module" src="core-hrd.js?v=93"></script>
+<script type="module" src="core-hrd.js?v=94"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="idp-vis.js?v=7"></script>
 <script src="slip-gaji.js?v=4"></script>
@@ -1483,7 +1483,7 @@
       muatThumb(document.getElementById('mnList'));
     }
     gambar();
-    if(monTgl===hariIni) monTimer=setInterval(function(){ if(document.getElementById('mnList') && !document.hidden && timkuMode==='monitor') renderMonitoring(box); else clearInterval(monTimer); },60000);
+    if(monTgl===hariIni) monTimer=setInterval(function(){ if(document.getElementById('mnList') && !document.hidden && timkuMode==='monitor') renderMonitoring(box); else clearInterval(monTimer); },180000);   // dulu tiap 1 menit (jadwal + absen seluruh tim dibaca ulang)
   }
   async function renderJadwalTim(box){
     if(!jtMulai) jtMulai=jtRentang==='minggu'?senin(new Date()):new Date();
@@ -2628,18 +2628,25 @@
   document.addEventListener('click',function(e){ var pop=document.getElementById('infoPop'); if(pop && !pop.hidden && !e.target.closest('.info-wrap')) pop.hidden=true; });
   function updateBell(){ var n=inbox.filter(function(m){return !m.isRead;}).length, c=document.getElementById('inboxCount'); c.hidden=!n; c.textContent=n>9?'9+':String(n); }
   var inboxAwal=true, timkuTimer=null;
+  var inboxSejak=Date.now();
   async function refreshInbox(){ var lama={}; inbox.forEach(function(m){ lama[m.id]=1; });
     try{ inbox=(await O.listMyKaryawanNotif())||[]; }catch(e){ return; } inbox.sort(function(a,b){return b.ts-a.ts;});
     var baru=inboxAwal?[]:inbox.filter(function(m){ return !lama[m.id] && !m.isRead; }); inboxAwal=false;
     if(baru.length){ toast(baru[0].title+(baru.length>1?' (+'+(baru.length-1)+' pesan lain)':'')); if(baru.some(function(m){ return m.link==='timku'; })) hitungTimku(); }
     updateBell(); drawLatestMsg(); }
   // jumlah pengajuan tim yang menunggu keputusan → angka di tab "Tim saya"
-  async function hitungTimku(){ try{ var r=await O.timSaya(); if(r&&r.atasan&&!adalahAtasan()){ atasanServer=true; renderShell(); } var n=r&&r.atasan?(r.cuti.length+r.lembur.length+((r.backup||[]).length)+((r.izin||[]).length)+((r.tukarJam||[]).length)+((r.tukarShift||[]).length)):0;
+  // angka badge "Tim saya": versi ringan timSaya, digabung (maks 1×/20 dtk) dan ditunda selama tab tersembunyi — audit 13 Des 2026
+  var htJalan=0, htTimer=null, htTunda=false;
+  function hitungTimku(){ if(document.hidden){ htTunda=true; return; } clearTimeout(htTimer); htTimer=setTimeout(hitungTimkuSekarang, Math.max(800, htJalan+20000-Date.now())); }
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden && htTunda){ htTunda=false; hitungTimku(); } });
+  async function hitungTimkuSekarang(){ htJalan=Date.now(); try{ var r=await O.timSaya({ ringan:true }); if(r&&r.atasan&&!adalahAtasan()){ atasanServer=true; renderShell(); } var n=r&&r.atasan?(r.cuti.length+r.lembur.length+((r.backup||[]).length)+((r.izin||[]).length)+((r.tukarJam||[]).length)+((r.tukarShift||[]).length)):0;
       if(r&&r.atasan){ try{ var ev=await O.ekSaya(); n+=((ev&&ev.daftar)||[]).filter(function(x){ return x.status==='menunggu'; }).length; }catch(e){} } timkuMenunggu=n; pasangBadgeTimku(); izinMenunggu=r&&r.atasan?((r.izin||[]).length):0; pasangBadgeIzin(); }catch(e){} }
   var timkuMenunggu=0;
   function pasangBadge(id, n){ main.querySelectorAll('[data-tab="'+id+'"]').forEach(function(b){ var w=b.querySelector('.tm-bi')||b, c=w.querySelector(':scope>.count'); if(!c){ c=document.createElement('span'); c.className='count'; w.appendChild(c); } c.textContent=n?String(n):''; }); timMenuHitung(); }
   function pasangBadgeTimku(){ pasangBadge('timku', timkuMenunggu); }
-  setInterval(function(){ if(!document.hidden && typeof inbox!=='undefined' && document.getElementById('inboxCount')) refreshInbox(); },60000);
+  setInterval(function(){ if(document.hidden || typeof inbox==='undefined' || !document.getElementById('inboxCount')) return;
+    var sejak=inbox.reduce(function(m,x){ return Math.max(m,x.ts||0); }, inboxSejak);
+    (O.adaNotifBaru?O.adaNotifBaru(sejak):Promise.resolve(true)).then(function(ada){ if(ada) refreshInbox(); }); },60000);   // dulu: 50 dok tiap menit
   function drawLatestMsg(){ var box=document.getElementById('latestMsg'); if(!box) return; var l=inbox.slice(0,2);
     box.innerHTML=l.length? msgRows(l) : empty('mail','Belum ada pesan','Kabar dari HRD dan atasan akan muncul di sini.'); wireMsgs(box); }
   function openInbox(){
