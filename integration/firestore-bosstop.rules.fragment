@@ -1,0 +1,22 @@
+// Papan skor bos game "Cari Oma" (owner 13 Des 2026).
+// Tempel DI DALAM  match /databases/{database}/documents { ... }  pada rules yang sudah ada, lalu Publish.
+// Jangan mengganti rules lain. Siapa pun boleh MEMBACA 10 besar. Pemain (tanpa login) hanya boleh menulis dok
+// miliknya sendiri (id = pid perangkat), skor hanya boleh NAIK; ganti nama boleh tanpa mengubah skor.
+// Menghapus skor (pemain curang) khusus akun staff admin/master (fungsi isAdmin/isStaff/sd dari rules utama).
+match /bossTop/{boss}/runs/{pid} {
+  allow read: if boss in ['gump','tk','kp','p1','p2','p3'];
+  allow create: if boss in ['gump','tk','kp','p1','p2','p3'] && pid.size() <= 24
+    && request.resource.data.keys().hasOnly(['s','t','m','n','mem','at'])
+    && request.resource.data.s is int && request.resource.data.s >= 0 && request.resource.data.s <= 20000
+    && request.resource.data.t is int && request.resource.data.t >= 0 && request.resource.data.t <= 36000
+    && request.resource.data.m is int && request.resource.data.m >= 0 && request.resource.data.m <= 3
+    && request.resource.data.n is string && request.resource.data.n.size() >= 1 && request.resource.data.n.size() <= 14
+    && request.resource.data.mem is bool && request.resource.data.at == request.time;
+  allow update: if request.resource.data.keys().hasOnly(['s','t','m','n','mem','at'])
+    && request.resource.data.n is string && request.resource.data.n.size() >= 1 && request.resource.data.n.size() <= 14
+    && request.resource.data.at == request.time
+    && request.resource.data.s is int && request.resource.data.s <= 20000
+    && (request.resource.data.s > resource.data.s
+        || (request.resource.data.s == resource.data.s && request.resource.data.t == resource.data.t && request.resource.data.m == resource.data.m));
+  allow delete: if isAdmin() || (isStaff() && sd().get('master', false) == true);
+}
