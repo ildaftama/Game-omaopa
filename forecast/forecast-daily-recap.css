@@ -38,3 +38,5 @@
 .dr-table .dr-total td.dr-c{background:color-mix(in srgb,var(--pc,#e8ecf2) 40%,#fff)!important}
 .dr-table tbody th.dr-sticky{border-right:2px solid #8f9bb0}
 .dr-table tbody tr:nth-child(even) th.dr-sticky{background:#f6f8fb}
+
+.dr-nom.dr-est{color:#7a8794;font-style:italic}
