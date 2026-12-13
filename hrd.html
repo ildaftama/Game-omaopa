@@ -444,6 +444,9 @@
   // muat ulang tab tanpa membuat halaman melompat: tinggi & posisi gulir dipertahankan sampai isi baru siap
   function renderDiam(){ var y=window.scrollY, mh=main.offsetHeight; main.style.minHeight=mh+'px'; renderHRDApp();
     [60,600,1500].forEach(function(ms){ setTimeout(function(){ if(Math.abs(window.scrollY-y)>4) window.scrollTo(0,y); },ms); }); setTimeout(function(){ main.style.minHeight=''; },2600); }
+  // sesudah aksi di daftar: muat ulang isi tab tanpa melompat ke atas (owner 13 Des)
+  function ulangDiTempat(fn){ var y=window.scrollY, b=document.getElementById('tabBody'); if(b) b.style.minHeight=b.offsetHeight+'px';
+    Promise.resolve(fn()).catch(function(){}).then(function(){ window.scrollTo(0,y); setTimeout(function(){ if(Math.abs(window.scrollY-y)>4) window.scrollTo(0,y); if(b) b.style.minHeight=''; },350); }); }
   function sedangMenelusur(){ return !!document.querySelector('#tabBody .drill-crumbs') || !!(state.kSel); }
   function tandaiAdaBaru(){ var a=document.getElementById('pageActions'); if(!a || document.getElementById('dataBaru')) return;
     var b=document.createElement('button'); b.className='btn sm primary'; b.id='dataBaru'; b.innerHTML='<span class="dot live" style="background:#fff"></span> Ada data baru · perbarui';
@@ -2227,7 +2230,7 @@
       muatThumb(el);
       el.querySelectorAll('[data-hrd-izin]').forEach(function(b){ b.onclick=async function(){ if(busy) return; var ok=b.getAttribute('data-hrd-izin')==='ok', it=L.filter(function(z){ return z.id===b.getAttribute('data-id'); })[0]||{};
         if(!(await confirmDialog({ title:(ok?'Setujui':'Tolak')+' WFA '+(it.nama||'')+'?', text:ok?'Absen WFA-nya terhitung hadir.':'Absen WFA di tanggal itu tidak dihitung hadir.', ok:ok?'Setujui':'Tolak', tone:ok?'success':'danger' }))) return;
-        busy=true; b.disabled=true; try{ await O.putuskanIzinHRD(it.id, ok, ''); toast('WFA '+(ok?'disetujui':'ditolak')+'.'); busy=false; renderIzinValidasi(box,act); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; });
+        busy=true; b.disabled=true; try{ await O.putuskanIzinHRD(it.id, ok, ''); toast('WFA '+(ok?'disetujui':'ditolak')+'.'); busy=false; ulangDiTempat(function(){ return renderIzinValidasi(box,act); }); }catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; });
       el.querySelectorAll('[data-val]').forEach(function(b){ b.onclick=async function(){ if(busy) return; busy=true; b.disabled=true;
         try{ await O.validasiIzinHRD([b.getAttribute('data-val')]); var it=L.filter(function(z){ return z.id===b.getAttribute('data-val'); })[0]; if(it) it.validatedByHRD=true; b.outerHTML='<span class="pill info">Tervalidasi</span>'; toast('Izin divalidasi.'); busy=false; Object.keys(cocok).forEach(function(k){ var n=box.querySelector('[data-n="'+k+'"]'); if(n){ var c=L.filter(cocok[k]).length; n.textContent=c?' '+c:''; } }); setCount('izinkar', L.filter(cocok.belum).length+L.filter(cocok.pending).length); }
         catch(e){ toast(errMsg(e),true); b.disabled=false; busy=false; } }; });
@@ -2480,7 +2483,7 @@
       +'<div class="f wide"><span>Cari</span><div class="search">'+ico('search')+'<input id="srQ" type="search" placeholder="Nama, nomor surat, atau alasan" autocomplete="off"></div></div></div>'
       +infoRingkas('SP & ST dibuat otomatis menjadi surat bernomor yang bisa dibuka dan diunduh karyawan di /tim › Performa.','Karyawan dan atasannya langsung mendapat notifikasi saat surat terbit. Surat perjanjian ditandatangani kedua pihak, jadi HRD mengunggah berkasnya sendiri. Hanya SP yang menahan naik level (Gate System grading).')+'</div>'
       +'<div class="card flush"><div class="list" id="srList">'+skRows(5)+'</div><div class="card-foot" id="srFoot" hidden></div></div>';
-    var ulang=function(){ suratData=null; renderSurat(body,act,true); };
+    var ulang=function(){ suratData=null; ulangDiTempat(function(){ return renderSurat(body,act,true); }); };
     if(ubah){ document.getElementById('srBaru').onclick=function(){ bukaTerbitSurat(null,ulang); }; document.getElementById('srAtur').onclick=function(){ bukaAturSurat(); }; }
     var R=!paksa&&suratData; if(!R){ try{ R=await O.suratMonitoring(); suratData=R; }catch(e){ var b0=document.getElementById('srList'); if(b0) b0.innerHTML='<div class="alert bad" style="margin:16px">'+esc(errMsg(e))+'</div>'; return; } }
     if(!document.getElementById('srList')) return;
@@ -2619,7 +2622,7 @@
           +'<div class="sub" style="color:var(--ink-2)">'+esc(String(x.perihal).slice(0,120))+'</div></div>'
           +'<div class="meta" style="text-align:right">'+pshPill(x.status)+'<div class="sub" style="margin-top:4px">'+(x.tanggalTerbit?'butuh '+esc(fmtTgl(x.tanggalTerbit)):'')+(x.output==='hard'?' · hard file':'')+'</div></div></div>'; }).join('')
         :empty('check',L.length?'Tidak ada pengajuan di sini':'Belum ada pengajuan surat',L.length?'Ubah filter atau kata kunci.':'Pengajuan dari karyawan & atasan lewat /tim akan muncul di sini.');
-      box.querySelectorAll('[data-psh]').forEach(function(rw){ var buka=function(){ var x=L.filter(function(z){ return z.id===rw.getAttribute('data-psh'); })[0]; if(x) detailPengajuan(x, function(){ renderPengajuanSurat(body,act); }); }; rw.onclick=buka; rw.onkeydown=function(e){ if(e.key==='Enter') buka(); }; }); }
+      box.querySelectorAll('[data-psh]').forEach(function(rw){ var buka=function(){ var x=L.filter(function(z){ return z.id===rw.getAttribute('data-psh'); })[0]; if(x) detailPengajuan(x, function(){ ulangDiTempat(function(){ return renderPengajuanSurat(body,act); }); }); }; rw.onclick=buka; rw.onkeydown=function(e){ if(e.key==='Enter') buka(); }; }); }
     document.querySelectorAll('#pshSt [data-s]').forEach(function(b){ b.onclick=function(){ f.st=b.getAttribute('data-s'); state.psF=f; document.querySelectorAll('#pshSt [data-s]').forEach(function(z){ z.classList.toggle('active',z===b); }); gambar(); }; });
     var tq=null; q.oninput=function(){ clearTimeout(tq); tq=setTimeout(gambar,160); }; gambar();
   }
@@ -2683,7 +2686,7 @@
           +'<p class="asp-isi">'+esc(x.isi.length>260?x.isi.slice(0,260)+'…':x.isi)+'</p><div class="asp-f"><span>'+(x.anonim?'<i>Tanpa nama</i>':esc(x.nama)+(x.outlet||x.divisi?' · '+esc(x.outlet||NAMA_DIVISI[x.divisi]||x.divisi):''))+'</span><span>'+esc(fmtTgl(new Date(x.ts)))+'</span></div>'
           +(x.tanggapan?'<div class="asp-tgh">✓ Sudah ditanggapi</div>':'')+'</button>'; }).join('')+'</div>'
         :'<div class="card">'+empty('mail',L.length?'Tidak ada aspirasi yang cocok':'Belum ada aspirasi',L.length?'Ubah filter atau kata kunci.':'Aspirasi karyawan dari /tim akan muncul di sini.')+'</div>';
-      box.querySelectorAll('[data-as]').forEach(function(b){ b.onclick=function(){ var x=L.filter(function(z){ return z.id===b.getAttribute('data-as'); })[0]; if(x) detailAspirasi(x, function(){ renderAspirasiHRD(body,act); }); }; }); }
+      box.querySelectorAll('[data-as]').forEach(function(b){ b.onclick=function(){ var x=L.filter(function(z){ return z.id===b.getAttribute('data-as'); })[0]; if(x) detailAspirasi(x, function(){ ulangDiTempat(function(){ return renderAspirasiHRD(body,act); }); }); }; }); }
     sS.onchange=gambar; sK.onchange=gambar; var tq=null; sQ.oninput=function(){ clearTimeout(tq); tq=setTimeout(gambar,160); }; gambar();
   }
   function detailAspirasi(x, selesai){
@@ -3066,7 +3069,7 @@
     act.innerHTML=(ubah?'<button class="btn primary" id="asBaru">'+ico('plus')+'Tambah aset</button>':'')+'<button class="btn" id="asCsv">'+ico('down')+'Unduh CSV</button>';
     body.innerHTML=skRows(4);
     var r; try{ r=await O.asetDaftar(); }catch(e){ body.innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
-    if(state.tab!=='aset') return; var L=r.daftar||[], ulang=function(){ renderAset(body,act); };
+    if(state.tab!=='aset') return; var L=r.daftar||[], ulang=function(){ ulangDiTempat(function(){ return renderAset(body,act); }); };
     var dipakai=L.filter(function(x){ return x.pemegang; }), rusak=L.filter(function(x){ return x.kondisi!=='Baik'; });
     body.innerHTML='<div class="kpis">'+kpi({label:'Total aset',value:L.length,note:L.reduce(function(s,x){ return s+(x.jumlah||1); },0)+' unit'})+kpi({label:'Dipegang karyawan',value:dipakai.length,note:new Set(dipakai.map(function(x){ return x.pemegang.uid; })).size+' orang',tone:'info'})
         +kpi({label:'Tersedia',value:L.length-dipakai.length,note:'belum dipegang siapa pun'})+kpi({label:'Perlu perhatian',value:rusak.length,note:'perlu perbaikan, rusak, hilang',tone:rusak.length?'warn':'ok'})+'</div>'
@@ -3129,7 +3132,7 @@
     act.innerHTML='<button class="btn" id="wfCsv">'+ico('down')+'Unduh CSV</button>';
     body.innerHTML=skRows(4);
     var r; try{ r=await O.wfaDashboard(f.dari, f.sampai); }catch(e){ body.innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
-    if(state.tab!=='wfa') return; var L=r.daftar||[], ulang=function(){ renderWfa(body,act); };
+    if(state.tab!=='wfa') return; var L=r.daftar||[], ulang=function(){ ulangDiTempat(function(){ return renderWfa(body,act); }); };
     function stIzin(x){ var z=x.izin; return z.status==='ditolak'?['Ditolak','bad']:z.status==='pending'?['Menunggu atasan','warn']:z.validatedByHRD?['Divalidasi HRD','ok']:['Perlu validasi HRD','info']; }
     function stLap(x){ var l=x.laporan; if(!x.absen||!x.absen.masuk) return ['Belum absen','neutral']; if(!l||l.status==='perlu_lapor') return x.tanggal<'2026-12-11'?['Laporan tidak diminta','neutral']:x.tanggal<r.hariIni?['Belum lapor','bad']:['Belum lapor','neutral']; return l.status==='disetujui'?['Laporan disetujui','ok']:l.status==='revisi'?['Perlu revisi','warn']:['Laporan menunggu','info']; }
     var nTunggu=L.filter(function(x){ return x.izin.status==='pending'; }).length, nVal=L.filter(function(x){ return x.izin.status==='approved'&&!x.izin.validatedByHRD; }).length,
@@ -3181,7 +3184,7 @@
     act.innerHTML='';
     body.innerHTML=skRows(5);
     var r; try{ r=await O.onboardingDaftar(); }catch(e){ body.innerHTML='<div class="alert bad">'+esc(errMsg(e))+'</div>'; return; }
-    if(state.tab!=='onboarding') return; var L=r.daftar||[], ulang=function(){ renderOnboarding(body,act); };
+    if(state.tab!=='onboarding') return; var L=r.daftar||[], ulang=function(){ ulangDiTempat(function(){ return renderOnboarding(body,act); }); };
     var bP=L.filter(function(x){ return !x.perusahaan.selesai; }).length, bD=L.filter(function(x){ return !x.divisi.selesai; }).length, lengkap=L.filter(function(x){ return x.perusahaan.selesai&&x.divisi.selesai; }).length;
     body.innerHTML='<div class="kpis">'+kpi({label:'Onboarding lengkap',value:lengkap,note:'dari '+L.length+' karyawan aktif',tone:'ok'})+kpi({label:'Belum onboarding perusahaan',value:bP,note:'dicentang HRD',tone:bP?'warn':'ok'})+kpi({label:'Belum onboarding divisi',value:bD,note:'dicentang SPV / manajer divisi di /tim',tone:bD?'warn':'ok'})+'</div>'
       +'<div class="card" style="margin-bottom:16px"><div class="filters"><div class="f"><span>Tampilkan</span><select id="obSt"><option value="belum">Belum lengkap</option><option value="bp">Belum onboarding perusahaan</option><option value="bd">Belum onboarding divisi</option><option value="">Semua</option></select></div>'
