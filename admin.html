@@ -1920,6 +1920,7 @@
       +'<div class="sub">Pemilik: '+esc(v.name||'-')+'</div><div class="sub">Status: '+(on?'AKTIF':'SUDAH DIPAKAI')+'</div></div>'
       +(canEdit ? ('<button class="btn '+(on?'red':'green')+'" id="vtg">'+(on?'Tandai SUDAH DIPAKAI':'Batalkan — aktifkan lagi')+'</button>') : '');
     var vtg=document.getElementById('vtg'); if(vtg) vtg.onclick=async function(){ if(busy)return; busy=true; this.disabled=true;
+      if(on && O.cekAturanVoucher){ var at=await O.cekAturanVoucher(code); if(at && at.ok===false && !confirm('⚠️ '+at.pesan+'\n\nTetap tandai voucher ini SUDAH DIPAKAI?')){ busy=false; this.disabled=false; return; } }
       try{ await O.adminSetVoucherStatus(code, !on); }catch(e){ alert((e&&e.message)||'Gagal'); }
       busy=false; doVoucher(code); };
   }
