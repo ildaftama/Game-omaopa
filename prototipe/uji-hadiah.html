@@ -7086,7 +7086,7 @@ const ptOv=document.createElement('div');ptOv.className='pt-ov';ptOv.hidden=true
 ptOv.addEventListener('pointerdown',e=>e.stopPropagation());
 const PTNM={0:'Peti Kayu',1:'Peti Emas',2:'Peti Silver',3:'Peti Platinum'};
 const PT={on:0,key:null,t:0,st:0,inv0:false,after:null};
-function ptOpen(t,key,title,after){if(PT.on)return;PT.on=1;PT.key=key;PT.t=t;PT.st=0;PT.after=after||null;PT.inv0=invOpen;invOpen=true;try{dirKey=0;stickEnd();}catch(_){}try{toastEl.classList.remove('on');}catch(_){}
+function ptOpen(t,key,title,after,coin){if(PT.on)return;PT.on=1;PT.key=key;PT.t=t;PT.st=0;PT.coin=coin||0;PT.after=after||null;PT.inv0=invOpen;invOpen=true;try{dirKey=0;stickEnd();}catch(_){}try{toastEl.classList.remove('on');}catch(_){}
   const nm=PTNM[t];
   ptOv.innerHTML='<div class="pt-c t'+t+'"><span class="rib">'+(title||nm)+'</span><div class="pt-ray"></div>'+
     '<button type="button" class="pt-ch" aria-label="Buka '+nm+'"><img alt="" src="'+ptImg(t,false)+'"><i></i><i></i><i></i></button>'+
@@ -7099,16 +7099,19 @@ function ptGet(key,t){const S=ptS(),o=S[key];if(o)return Promise.resolve(o.p);
   return p.then(id=>{S[key]={p:id,t,at:Date.now()};if(live)S[key].srv=1;delete ptPend()[key];msSave();return id;});}
 function ptTap(){if(PT.st)return;PT.st=1;const c=ptOv.querySelector('.pt-c'),ch=c.querySelector('.pt-ch');ch.classList.add('sh');
   try{sfx('pop',{rate:.8,vol:.5});tone(330,349,.08,.03,'square');tone(349,392,.08,.03,'square',.18);tone(392,440,.08,.03,'square',.36);}catch(_){}
-  const got=ptGet(PT.key,PT.t);
+  const got=PT.t===0?ptGet(PT.key,0).catch(()=>{if(ptSrv&&ptSrv.live){ptPend()[PT.key]={t:0,q:1,n:'Peti Kayu · ada hadiah!'};msSave();}return null;}):ptGet(PT.key,PT.t);
   setTimeout(()=>{got.then(id=>ptShow(id)).catch(e=>{PT.st=0;ch.classList.remove('sh');const tp=c.querySelector('.pt-tp');tp.textContent=(e&&e.message)||'Peti belum bisa dibuka. Periksa internet, lalu ketuk lagi.';tp.classList.add('er');
     ptPend()[PT.key]={t:PT.t,n:c.querySelector('.rib').textContent};msSave();
     if(!c.querySelector('.pt-lt')){c.insertAdjacentHTML('beforeend','<button type="button" class="pt-lt">Nanti saja</button><p class="pt-ltn">Peti ini tetap tersimpan. Buka lagi kapan saja di <b>Buku Misi › Hadiah peti saya</b>.</p>');}});},820);}
 function ptShow(id){const c=ptOv.querySelector('.pt-c'),ch=c.querySelector('.pt-ch'),Z=PTPZ[id]||PTPZ.spin;PT.st=2;
   ch.classList.remove('sh');ch.classList.add('op');ch.querySelector('img').src=ptImg(PT.t,true);c.classList.add('open');
   const live=!!(ptSrv&&ptSrv.live),rv=c.querySelector('.pt-rv');c.querySelector('.pt-tp').hidden=true;
+  if(PT.t===0&&!id){rv.innerHTML='<div class="pt-pz pt-kn" style="--pc:#e0a21c">'+COINSVG+'</div><small>Kamu dapat</small><b>'+PT.coin+' koin</b><p>Langsung masuk ke kantung. Bisa dipakai jajan di Kedai Kopi dan Warung.</p><button type="button" class="pt-ok">Asyik!</button>';
+    rv.hidden=false;try{sfx('chest');sfx('chime',{delay:.25,vol:.75});tone(988,1319,.08,.04,'square',.2);coinHud(1);}catch(_){}
+    setTimeout(()=>{try{msSpark(rv.querySelector('.pt-pz'),16);}catch(_){}const b=rv.querySelector('.pt-ok');if(b)b.focus();},240);return;}
   rv.innerHTML='<div class="pt-pz" style="--pc:'+Z.c+'">'+ptSvg(id)+'</div><small>Kamu dapat</small><b>'+Z.n+'</b><p>'+Z.d+'</p>'+
     '<p class="pt-nt">'+(live&&ptSrv.ul&&ptSrv.ul[PT.key]?'Hadiah peti ini <b>sudah pernah kamu ambil</b> sebelumnya, jadi tidak dikirim lagi.':live?(/^p[12]k$/.test(id)?'Poin sudah masuk ke <b>akun member</b>-mu.':'Hadiah sudah masuk ke <b>Voucher Saya</b> di aplikasi member.'):'<b>Versi uji:</b> hadiah belum dikirim. Saat game resmi dibuka untuk member, hadiah peti masuk ke <b>Voucher Saya</b>.')+'</p>'+
-    '<button type="button" class="pt-ok">Asyik!</button>';
+    (PT.t===0&&PT.coin?'<p class="pt-kp">'+COINSVG+'Plus <b>'+PT.coin+' koin</b> masuk ke kantung</p>':'')+'<button type="button" class="pt-ok">Asyik!</button>';
   rv.hidden=false;
   try{sfx('chest');msJingle('star');sfx('chime',{delay:.3,vol:.8});if(!/^(spin|v2|v3)$/.test(id))tone(784,1568,.5,.035,'triangle',.5);}catch(_){}
   setTimeout(()=>{try{msSpark(rv.querySelector('.pt-pz'),PT.t===3||/^(mal|tmal|sw|bag|p2k)$/.test(id)?40:26);}catch(_){}const b=rv.querySelector('.pt-ok');if(b)b.focus();},260);}
@@ -7117,13 +7120,15 @@ ptOv.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('bu
 addEventListener('keydown',e=>{if(!PT.on)return;if(e.key==='Tab'||e.key==='Enter'||e.key===' ')return;e.stopPropagation();},true);
 {const _f=msBusy;msBusy=function(){return !!PT.on||_f();};}
 /* ---------- kait: peti dunia ---------- */
-{const _f=take;take=function(){const n=near,id=n&&n.chest,was=id&&opened[id];_f.apply(this,arguments);
-  if(!id||was||!opened[id]||n.roof)return;const msg=n.openMsg;
-  if(!(n.gold||n.silv)){/* kayu: koin seperti biasa, sesekali ada hadiah kecil (dicatat sekali per peti) */
-    if(ptSrv&&ptSrv.live){ptKayu('w_'+id);return;}
-    if(!MS.ptw||typeof MS.ptw!=='object')MS.ptw={};if(id in MS.ptw)return;const z=ptPick(0);MS.ptw[id]=z||0;msSave();
-    if(z)setTimeout(()=>{MS.pt['w_'+id]={p:z,t:0,at:Date.now()};msSave();ptOpen(0,'w_'+id,'Peti Kayu · ada hadiah!');},1500);return;}
-  const t=n.gold?1:2;setTimeout(()=>ptOpen(t,'w_'+id,PTNM[t],msg?()=>toast(msg,7000):null),msg?500:700);};}
+/* peti kayu yang belum punya isi koin: diberi 20 koin supaya kartunya selalu ada isinya (owner 13 Des) */
+for(const k in SCENES){try{(SCENES[k].items||[]).forEach(o=>{if(o.chest&&!o.gold&&!o.silv&&!CHCOIN[o.chest])CHCOIN[o.chest]=20;});}catch(_){}}
+/* pesan lama saat peti dibuka diganti kartu peti (owner 13 Des): sembunyikan toast bawaan "Peti terbuka!/Peti emas terbuka!" */
+let ptMute=0;{const _t=toast;toast=function(m){if(ptMute&&/^<b>Peti (emas )?terbuka!<\/b>/.test(String(m)))return;return _t.apply(this,arguments);};}
+{const _f=take;take=function(){const n=near,id=n&&n.chest,was=id&&opened[id];ptMute=1;try{_f.apply(this,arguments);}finally{ptMute=0;}
+  if(!id||was||!opened[id])return;const msg=n.openMsg,aft=msg?()=>toast(msg,7000):null;
+  if(!(n.gold||n.silv)){/* kayu: kartu peti bergetar -> isi koin; sesekali ada hadiah kecil (undian sekali per peti: server/versi uji) */
+    setTimeout(()=>ptOpen(0,'w_'+id,'Peti Kayu',aft,CHCOIN[id]||0),msg?500:600);return;}
+  const t=n.gold?1:2;setTimeout(()=>ptOpen(t,'w_'+id,PTNM[t],aft),msg?500:700);};}
 /* kayu versi resmi: server yang mengundi; gagal (internet/terkunci waktu) -> diantre & dicoba lagi diam-diam */
 function ptKayu(k){const S=ptS();if(k in S)return;const Q=ptPend();Q[k]=Q[k]||{t:0,q:1,n:'Peti Kayu · ada hadiah!'};msSave();
   if(ptKayu.busy&&ptKayu.busy[k])return;(ptKayu.busy=ptKayu.busy||{})[k]=1;
@@ -7158,6 +7163,7 @@ function ptList(){if(PT.on)return;PT.on=1;PT.st=3;PT.after=null;PT.inv0=invOpen;
 /* ---------- gaya ---------- */
 {const st=document.createElement('style');st.textContent=
  '.pt-ov[hidden]{display:none!important}.pt-ov:not(.on){pointer-events:none}'+
+ '.pt-kn svg{width:56%;height:56%}.pt-kp{display:flex;align-items:center;justify-content:center;gap:5px;margin:4px 0 0;font-size:12px;color:#7a5236}.pt-kp svg{width:14px;height:14px}'+
  '.pt-tp.er{color:#c23f4a;font-weight:800}.pt-lt{margin-top:8px;background:none;border:0;font:inherit;font-size:12.5px;font-weight:800;color:#7a5236;text-decoration:underline;cursor:pointer}.pt-ltn{margin:4px 0 0;font-size:11px;line-height:1.4;color:#8a6f52;text-align:center}'+
  '.pt-pd{display:grid;gap:5px;margin:0 0 8px;text-align:left}.pt-pd>b{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#b5651d}.pt-pd button{display:flex;align-items:center;gap:8px;padding:7px 10px;border:2px solid #e0a21c;border-radius:10px;background:#fff6d8;font:inherit;font-size:12.5px;font-weight:800;color:#3b2414;cursor:pointer;text-align:left}.pt-pd button span{flex:1;min-width:0}.pt-pd button i{font-style:normal;color:#b5651d}.pt-pd svg{width:18px;height:18px;flex:none}'+
  '.pt-strip em u{text-decoration:none;margin-left:4px;padding:1px 6px;border-radius:9px;background:#e2574c;color:#fff;font-size:10px;font-style:normal}'+
