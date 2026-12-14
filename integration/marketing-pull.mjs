@@ -1,0 +1,219 @@
+// Metrik marketing harian (owner 2026-12-15): Meta Ads + Instagram @omaopacakery_jateng + Google Business Profile
+// (Google Maps) 30 outlet. Hanya MEMBACA dari Meta & Google, lalu menimpa SATU dokumen privat di Firestore
+// (forecastPlans/reference_00000000000000a0_0, kind 'marketing') yang dibaca halaman /marketing.
+// Token tidak pernah dicetak. Pemakaian:
+//   node integration/marketing-pull.mjs                  -> tarik + simpan ke Firestore (GitHub Actions)
+//   node integration/marketing-pull.mjs --out file.json  -> tarik + simpan ke file lokal (uji)
+// Rahasia (env): META_TOKEN, GBP_CLIENT_ID, GBP_CLIENT_SECRET, GBP_REFRESH_TOKEN, + FIREBASE_SYNC_* untuk simpan.
+// --local-secrets membaca token dari meta-api/.meta-token.json dan gbp-api/ (folder induk repo, hanya di laptop owner).
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { signIn, readSmallDoc, writeSmallDoc } from './pack-forecast-reference.mjs';
+
+export const MARKETING_KEY = 'reference_00000000000000a0_0';
+const GRAPH = 'https://graph.facebook.com/v23.0';
+const IG_USER = process.env.MARKETING_IG || 'omaopacakery_jateng';
+const SINCE = '2025-01-01';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const iso = d => d.toISOString().slice(0, 10);
+const addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+const wibToday = () => iso(new Date(Date.now() + 7 * 3600e3));
+const log = (...a) => console.log(...a);
+
+// ---------- HTTP ----------
+async function getJson(url, { headers = {}, retries = 4, allowFail = false } = {}) {
+  for (let i = 0; ; i++) {
+    let r, body;
+    try { r = await fetch(url, { headers, signal: AbortSignal.timeout(60000) }); body = await r.json().catch(() => ({})); }
+    catch (e) { if (i < retries) { await sleep(4000 * (i + 1)); continue; } if (allowFail) return { _error: 'koneksi' }; throw Error('Koneksi gagal'); }
+    if (r.ok) return body;
+    const err = body.error || {}, code = err.code;
+    const rate = r.status === 429 || r.status >= 500 || [4, 17, 32, 613, 80000, 80001, 80002, 80004].includes(code);
+    if (rate && i < retries) { await sleep((r.status === 429 || code ? 30000 : 5000) * (i + 1)); continue; }
+    const msg = `HTTP ${r.status} ${err.status || code || ''}: ${String(err.message || '').slice(0, 160)}`;
+    if (allowFail) return { _error: msg };
+    throw Error(msg);
+  }
+}
+
+// ---------- Meta ----------
+function meta(token) {
+  const get = (p, params = {}, opt) => getJson(`${GRAPH}/${p}?${new URLSearchParams({ ...params, access_token: token })}`, opt);
+  const all = async (p, params) => { let page = await get(p, params), rows = [...(page.data || [])]; while (page.paging?.next) { page = await getJson(page.paging.next); rows.push(...(page.data || [])); } return rows; };
+  return { get, all };
+}
+const num = v => (v === undefined || v === null || v === '' ? 0 : Number(v));
+const act = (r, t) => num((r.actions || []).find(a => a.action_type === t)?.value);
+
+async function pullMeta(token, prev, until) {
+  const m = meta(token), out = { ads: { accounts: [], monthly: [], daily: [], campaigns: [] }, ig: null };
+  // Iklan: per bulan (akun & kampanye) sejak 2025 + harian 120 hari terakhir.
+  const accts = await m.all('me/adaccounts', { fields: 'id,name,currency,account_status', limit: 100 });
+  const F = 'campaign_name,objective,spend,impressions,reach,clicks,inline_link_clicks,actions';
+  for (const a of accts) {
+    out.ads.accounts.push({ id: a.id, name: a.name, currency: a.currency });
+    const tr = JSON.stringify({ since: SINCE, until });
+    const acc = await m.all(`${a.id}/insights`, { level: 'account', time_increment: 'monthly', time_range: tr, fields: F, limit: 500 });
+    for (const r of acc) out.ads.monthly.push({ m: r.date_start.slice(0, 7), acc: a.id, spend: num(r.spend), imp: num(r.impressions), reach: num(r.reach), clicks: num(r.clicks), link: num(r.inline_link_clicks), eng: act(r, 'post_engagement'), msg: act(r, 'onsite_conversion.messaging_conversation_started_7d') });
+    const camp = await m.all(`${a.id}/insights`, { level: 'campaign', time_increment: 'monthly', time_range: tr, fields: F, limit: 500 });
+    for (const r of camp) out.ads.campaigns.push({ m: r.date_start.slice(0, 7), acc: a.id, name: r.campaign_name, obj: r.objective, spend: num(r.spend), imp: num(r.impressions), reach: num(r.reach), link: num(r.inline_link_clicks), eng: act(r, 'post_engagement'), msg: act(r, 'onsite_conversion.messaging_conversation_started_7d') });
+    const day = await m.all(`${a.id}/insights`, { level: 'account', time_increment: 1, time_range: JSON.stringify({ since: addDays(until, -400), until }), fields: 'spend,impressions,inline_link_clicks', limit: 500 });
+    for (const r of day) out.ads.daily.push({ d: r.date_start, spend: num(r.spend), imp: num(r.impressions), link: num(r.inline_link_clicks) });
+  }
+  log(`Meta Ads: ${accts.length} akun, ${out.ads.monthly.length} baris bulanan, ${out.ads.campaigns.length} kampanye-bulan`);
+
+  // Instagram: satu akun (default omaopacakery_jateng).
+  const pages = await m.all('me/accounts', { fields: 'name,instagram_business_account{id,username,followers_count,media_count,follows_count}', limit: 100 });
+  const ig = pages.map(p => p.instagram_business_account).find(x => x?.username === IG_USER);
+  if (!ig) { log('Instagram: akun ' + IG_USER + ' tidak terlihat oleh token'); return out; }
+  const reach = {};
+  // Jangkauan harian: tarikan penuh sekali, lalu cukup 60 hari terakhir (sisanya dari dokumen sebelumnya).
+  const start = prev?.meta?.ig?.reach ? addDays(until, -60) : SINCE;
+  Object.assign(reach, prev?.meta?.ig?.reach || {});
+  for (let a = start; a <= until; a = addDays(a, 28)) {
+    const b = addDays(a, 27) > until ? until : addDays(a, 27);
+    const r = await m.get(`${ig.id}/insights`, { metric: 'reach', period: 'day', since: a, until: addDays(b, 1) }, { allowFail: true });
+    for (const s of r.data || []) for (const v of s.values || []) reach[v.end_time.slice(0, 10)] = num(v.value);
+  }
+  // Postingan sejak 2025; insight diperbarui untuk postingan 45 hari terakhir, sisanya dari dokumen sebelumnya.
+  const old = new Map((prev?.meta?.ig?.posts || []).map(p => [p.id, p]));
+  const posts = [];
+  let page = await m.get(`${ig.id}/media`, { fields: 'id,timestamp,media_type,media_product_type,caption,like_count,comments_count,permalink', limit: 100 });
+  for (;;) {
+    const batch = page.data || [];
+    posts.push(...batch.filter(p => p.timestamp.slice(0, 10) >= SINCE));
+    if (!batch.length || batch.at(-1).timestamp.slice(0, 10) < SINCE || !page.paging?.next) break;
+    page = await getJson(page.paging.next);
+  }
+  const fresh = addDays(until, -45), outPosts = [];
+  for (const p of posts) {
+    const d = p.timestamp.slice(0, 10), o = old.get(p.id);
+    const row = { id: p.id, d, t: p.media_product_type === 'REELS' ? 'reel' : p.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : p.media_type === 'VIDEO' ? 'video' : 'foto', cap: (p.caption || '').replace(/\s+/g, ' ').slice(0, 140), url: p.permalink, like: num(p.like_count), com: num(p.comments_count), reach: o?.reach ?? 0, views: o?.views ?? 0, saved: o?.saved ?? 0, shares: o?.shares ?? 0, inter: o?.inter ?? 0 };
+    if (!o || d >= fresh) {
+      for (const metric of ['reach,views,saved,shares,total_interactions', 'reach,saved,shares,total_interactions']) {
+        const r = await m.get(`${p.id}/insights`, { metric }, { allowFail: true, retries: 2 });
+        if (r._error) continue;
+        for (const x of r.data || []) { const v = num(x.values?.[0]?.value); if (x.name === 'total_interactions') row.inter = v; else row[x.name] = v; }
+        break;
+      }
+    }
+    outPosts.push(row);
+  }
+  out.ig = { username: ig.username, followers: num(ig.followers_count), follows: num(ig.follows_count), media: num(ig.media_count), reach, posts: outPosts,
+    followersHist: { ...(prev?.meta?.ig?.followersHist || {}), [until]: num(ig.followers_count) } };
+  log(`Instagram @${ig.username}: ${num(ig.followers_count)} followers, ${outPosts.length} postingan, ${Object.keys(reach).length} hari jangkauan`);
+  return out;
+}
+
+// ---------- Google Business Profile ----------
+const STAR = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
+const GM = ['BUSINESS_IMPRESSIONS_DESKTOP_MAPS', 'BUSINESS_IMPRESSIONS_DESKTOP_SEARCH', 'BUSINESS_IMPRESSIONS_MOBILE_MAPS', 'BUSINESS_IMPRESSIONS_MOBILE_SEARCH', 'BUSINESS_DIRECTION_REQUESTS', 'CALL_CLICKS', 'WEBSITE_CLICKS'];
+const shortName = t => t.replace(/^Chiffon by Cisfon \| /, '').replace(/^Oma Opa Cakery /, '').replace(/ (Semarang|Solo|Jogja|Klaten|Magelang|Sukoharjo|Boyolali|Sragen|Salatiga)$/, '').trim();
+
+async function gbpToken(env) {
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: env.GBP_CLIENT_ID, client_secret: env.GBP_CLIENT_SECRET, refresh_token: env.GBP_REFRESH_TOKEN, grant_type: 'refresh_token' }) });
+  const j = await r.json().catch(() => ({}));
+  if (!j.access_token) throw Error('Login Google Business Profile gagal: ' + (j.error_description || j.error || r.status));
+  return j.access_token;
+}
+
+async function pullGbp(env, until) {
+  const tok = await gbpToken(env), H = { headers: { Authorization: 'Bearer ' + tok } };
+  const pages = async (url, key) => { const out = []; let t = ''; do { const r = await getJson(url + (url.includes('?') ? '&' : '?') + (t ? 'pageToken=' + encodeURIComponent(t) : ''), { ...H, allowFail: true }); if (r._error) { log('  ! ' + r._error); break; } out.push(...(r[key] || [])); t = r.nextPageToken || ''; } while (t); return out; };
+  const accounts = await pages('https://mybusinessaccountmanagement.googleapis.com/v1/accounts', 'accounts');
+  const locs = [], seen = new Set();
+  for (const a of accounts) {
+    for (const l of await pages(`https://mybusinessbusinessinformation.googleapis.com/v1/${a.name}/locations?pageSize=100&readMask=name,title,storefrontAddress,metadata,openInfo`, 'locations')) {
+      if (seen.has(l.name)) continue; seen.add(l.name);
+      locs.push({ id: l.name.split('/')[1], acc: a.name, title: l.title, short: shortName(l.title), city: l.storefrontAddress?.locality || '', status: l.openInfo?.status || '', maps: l.metadata?.mapsUri || '' });
+    }
+  }
+  // Performa harian 540 hari terakhir (batas Google ±18 bulan). Data Google tertinggal ±3 hari.
+  const from = addDays(until, -540), days = [];
+  for (let d = from; d <= until; d = addDays(d, 1)) days.push(d);
+  const idx = Object.fromEntries(days.map((d, i) => [d, i]));
+  const blank = () => days.map(() => 0);
+  const perLoc = {};
+  for (const l of locs) {
+    const q = new URLSearchParams(); GM.forEach(x => q.append('dailyMetrics', x));
+    const [y0, m0, d0] = from.split('-').map(Number), [y1, m1, d1] = until.split('-').map(Number);
+    Object.entries({ 'dailyRange.start_date.year': y0, 'dailyRange.start_date.month': m0, 'dailyRange.start_date.day': d0, 'dailyRange.end_date.year': y1, 'dailyRange.end_date.month': m1, 'dailyRange.end_date.day': d1 }).forEach(([k, v]) => q.append(k, v));
+    const r = await getJson(`https://businessprofileperformance.googleapis.com/v1/locations/${l.id}:fetchMultiDailyMetricsTimeSeries?${q}`, { ...H, allowFail: true });
+    if (r._error) { l.noPerf = true; continue; }
+    const s = { search: blank(), maps: blank(), dir: blank(), call: blank(), web: blank() };
+    for (const g of r.multiDailyMetricTimeSeries || []) for (const ts of g.dailyMetricTimeSeries || []) {
+      const key = ts.dailyMetric.includes('MAPS') ? 'maps' : ts.dailyMetric.includes('SEARCH') ? 'search' : ts.dailyMetric === 'BUSINESS_DIRECTION_REQUESTS' ? 'dir' : ts.dailyMetric === 'CALL_CLICKS' ? 'call' : 'web';
+      for (const dv of ts.timeSeries?.datedValues || []) { const k = `${dv.date.year}-${String(dv.date.month).padStart(2, '0')}-${String(dv.date.day).padStart(2, '0')}`; if (k in idx) s[key][idx[k]] += num(dv.value); }
+    }
+    perLoc[l.id] = s;
+    await sleep(200);
+  }
+  // Hari terakhir yang sudah berisi data (Google tertinggal beberapa hari).
+  let last = days.length - 1;
+  while (last > 0 && !Object.values(perLoc).some(s => s.search[last] + s.maps[last] > 0)) last--;
+  for (const s of Object.values(perLoc)) for (const k of Object.keys(s)) s[k] = s[k].slice(0, last + 1);
+
+  // Kata kunci pencarian: 6 bulan terakhir (Google menggabungkan rentang), per outlet.
+  const kw = {}, kwFrom = addDays(until, -183);
+  for (const l of locs) {
+    if (l.noPerf) continue;
+    const [y0, m0] = kwFrom.split('-').map(Number), [y1, m1] = until.split('-').map(Number);
+    const rows = await pages(`https://businessprofileperformance.googleapis.com/v1/locations/${l.id}/searchkeywords/impressions/monthly?pageSize=100&monthlyRange.start_month.year=${y0}&monthlyRange.start_month.month=${m0}&monthlyRange.end_month.year=${y1}&monthlyRange.end_month.month=${m1}`, 'searchKeywordsCounts');
+    for (const k of rows) { const w = String(k.searchKeyword || '').toLowerCase(); const v = num(k.insightsValue?.value); if (w && v) kw[w] = (kw[w] || 0) + v; }
+  }
+  const keywords = Object.entries(kw).sort((a, b) => b[1] - a[1]).slice(0, 60);
+
+  // Ulasan (API v4): semua ulasan -> ringkasan per outlet per bulan + 120 ulasan terbaru.
+  const reviews = { byMonth: {}, recent: [], unanswered: [] };
+  for (const l of locs) {
+    const list = await pages(`https://mybusiness.googleapis.com/v4/${l.acc}/locations/${l.id}/reviews?pageSize=50`, 'reviews');
+    let sum = 0;
+    for (const v of list) {
+      const d = (v.createTime || '').slice(0, 10), mo = d.slice(0, 7), st = STAR[v.starRating] || 0, rep = !!v.reviewReply;
+      sum += st;
+      const b = (reviews.byMonth[mo] ||= {}); const c = (b[l.id] ||= [0, 0, 0]); c[0]++; c[1] += rep; c[2] += st;
+      const item = { loc: l.id, d, s: st, txt: (v.comment || '').replace(/\s*\(Translated by Google\)[\s\S]*$/, '').replace(/\s+/g, ' ').slice(0, 320), rep, who: (v.reviewer?.displayName || '').split(' ')[0].slice(0, 20) };
+      reviews.recent.push(item);
+    }
+    l.reviews = list.length; l.rating = list.length ? Math.round(sum / list.length * 100) / 100 : 0;
+  }
+  reviews.recent.sort((a, b) => b.d.localeCompare(a.d));
+  reviews.unanswered = reviews.recent.filter(r => !r.rep && r.d >= addDays(until, -120) && (r.s <= 3 || r.txt)).slice(0, 150);
+  reviews.recent = reviews.recent.slice(0, 120);
+  log(`Google: ${locs.length} lokasi, performa s.d. ${days[last]}, ${keywords.length} kata kunci, ${reviews.recent.length} ulasan terbaru`);
+  return { locations: locs, start: from, last: days[last], perLoc, keywords, reviews };
+}
+
+// ---------- utama ----------
+function localSecrets() {
+  const base = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const env = {};
+  try { env.META_TOKEN = JSON.parse(fs.readFileSync(path.join(base, 'meta-api', '.meta-token.json'), 'utf8')).token; } catch {}
+  try { const c = JSON.parse(fs.readFileSync(path.join(base, 'gbp-api', 'client_secret.json'), 'utf8')).installed; env.GBP_CLIENT_ID = c.client_id; env.GBP_CLIENT_SECRET = c.client_secret; } catch {}
+  try { env.GBP_REFRESH_TOKEN = JSON.parse(fs.readFileSync(path.join(base, 'gbp-api', '.gbp-token.json'), 'utf8')).refresh_token; } catch {}
+  return env;
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  const outFile = argv.includes('--out') ? argv[argv.indexOf('--out') + 1] : null;
+  const env = { ...process.env, ...(argv.includes('--local-secrets') ? localSecrets() : {}) };
+  for (const k of ['META_TOKEN', 'GBP_CLIENT_ID', 'GBP_CLIENT_SECRET', 'GBP_REFRESH_TOKEN']) if (!env[k]) throw Error('Rahasia belum diisi: ' + k);
+  const until = addDays(wibToday(), -1);
+  let auth = null, prev = null;
+  if (!outFile) { auth = await signIn(env); prev = await readSmallDoc(MARKETING_KEY, auth.idToken); }
+  else if (fs.existsSync(outFile)) { try { prev = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch {} }
+  const [metaPart, gbp] = await Promise.all([
+    pullMeta(env.META_TOKEN, prev, until).catch(e => { log('Meta gagal: ' + e.message); return prev?.meta || null; }),
+    pullGbp(env, until).catch(e => { log('Google gagal: ' + e.message); return prev?.gbp || null; }),
+  ]);
+  const doc = { kind: 'marketing', schema: 1, updatedAt: new Date().toISOString(), until, meta: metaPart, gbp };
+  const size = Buffer.byteLength(JSON.stringify(doc));
+  log(`Ukuran data: ${(size / 1024).toFixed(0)} KB (mentah)`);
+  if (outFile) { fs.writeFileSync(outFile, JSON.stringify(doc)); log('Tersimpan ke ' + outFile); return; }
+  await writeSmallDoc(MARKETING_KEY, doc, auth.idToken, auth.uid);
+  log('Tersimpan ke Firestore.');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(e => { console.error('Tarikan marketing gagal: ' + e.message); process.exitCode = 1; });

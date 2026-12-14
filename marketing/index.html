@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Marketing · Oma Opa Cakery</title>
+<link rel="icon" href="../forecast/logo-omaopa.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
+<link rel="stylesheet" href="marketing.css?v=20261215-5">
+<script defer src="../forecast/forecast-role-policy.js?v=20261201-adm1"></script>
+<script type="module" src="marketing.js?v=20261215-5"></script>
+</head>
+<body>
+<header class="mk-top">
+  <a class="mk-brand" href="./"><img src="../forecast/logo-omaopa.webp" alt="Oma Opa Cakery" width="36" height="36"><span>oma opa<small>CAKERY · MARKETING</small></span></a>
+  <nav class="mk-switch" aria-label="Aplikasi"><a href="../forecast/">Forecast</a><a href="./" class="on" aria-current="page">Marketing</a></nav>
+  <div class="mk-user" id="mk-user" hidden><span id="mk-name"></span><button type="button" class="mk-quiet" id="mk-signout">Keluar</button></div>
+</header>
+<main id="mk-main">
+  <section class="mk-gate" id="mk-gate"><div class="mk-card mk-gate-card"><span class="mk-eyebrow">OMA OPA CAKERY</span><h1>Marketing</h1><p class="mk-sub">Menyiapkan halaman…</p><div class="mk-bar"><i></i></div></div></section>
+  <div id="mk-app" hidden>
+    <div class="mk-head">
+      <div><span class="mk-eyebrow">OMA OPA CAKERY</span><h1>Marketing</h1><p class="mk-sub">Instagram, iklan Meta, dan Google Maps dalam satu layar. <span id="mk-fresh" class="mk-fresh"></span></p></div>
+      <div class="mk-range" role="group" aria-label="Periode">
+        <button type="button" data-range="7">7 hari</button><button type="button" data-range="28" class="on">28 hari</button><button type="button" data-range="90">90 hari</button><button type="button" data-range="365">12 bulan</button>
+      </div>
+    </div>
+    <nav class="mk-tabs" aria-label="Bagian">
+      <button type="button" data-tab="ringkasan" class="on">Ringkasan</button><button type="button" data-tab="maps">Google Maps</button><button type="button" data-tab="ulasan">Ulasan <b id="mk-unrep-badge" hidden></b></button><button type="button" data-tab="ig">Instagram</button><button type="button" data-tab="iklan">Iklan Meta</button>
+    </nav>
+    <div id="mk-view"></div>
+  </div>
+</main>
+<div class="mk-tip" id="mk-tip" role="tooltip" hidden></div>
+</body>
+</html>
