@@ -6112,7 +6112,7 @@ function dlgLoop(){if(!DL.on)return;requestAnimationFrame(dlgLoop);const now=per
   if(DL.p&&(ride||CS||KO||A4.cut||fight||scene!==DL.sc0&&DL.sc0))dlgEnd();}
 /* HP portrait: angkat dunia supaya Opa & lawan bicara (sampai kaki) di atas panel, kepala tetap di bawah HUD.
    Hanya naik selama satu percakapan (tidak naik-turun saat pilihan muncul), turun pelan setelah selesai. */
-const DLQ=matchMedia('(orientation:portrait)');
+const DLQ=matchMedia('(orientation:portrait), (orientation:landscape) and (max-height:520px)');  /* 14 Des: HP mendatar juga panel di bawah */
 function dlgLiftCalc(){let t=0;
   if(DLQ.matches&&DL.p&&!dlgEl.hidden){try{const sr=stage.getBoundingClientRect(),pt=dlgC.getBoundingClientRect().top-sr.top,base=OY+DLIFT,p=DL.p;
     const feet=Math.max(opa.fy,headTop(p)+50),head=Math.min(opa.fy-56,headTop(p)-4);
@@ -6155,9 +6155,9 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
  '.z1-dlgb.bye{background:#f6eedf}'+
  '.z1-dlgb:nth-child(2){animation-delay:.04s}.z1-dlgb:nth-child(3){animation-delay:.08s}.z1-dlgb:nth-child(4){animation-delay:.12s}.z1-dlgb:nth-child(5){animation-delay:.16s}'+
  '@media (orientation:landscape) and (max-height:520px){'+
-   '.z1-dlg{bottom:auto;top:0;align-items:flex-start;padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}'+
+   '.z1-dlg{bottom:0;top:auto;align-items:flex-end;padding:0 max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}'+
    '.z1-dlgc{width:min(100%,880px);max-height:62vh;overflow:auto;grid-template-columns:auto minmax(0,1fr) minmax(0,1.75fr);grid-template-areas:"p m o";padding:7px 10px;gap:4px 10px;border-radius:14px;border-width:2px;box-shadow:0 3px 0 #5b3a1f,0 10px 22px rgba(20,10,4,.3);animation-name:z1dlgtop}'+
-   '@keyframes z1dlgtop{from{transform:translateY(-10px);opacity:0}}'+
+   '@keyframes z1dlgtop{from{transform:translateY(10px);opacity:0}}'+
    '.z1-dlgc:not(.menu){grid-template-columns:auto minmax(0,1fr);grid-template-areas:"p m"}'+
    '.z1-dlgp{width:46px;height:40px;border-radius:9px;border-width:2px}.z1-dlgm{min-height:40px}'+
    '.z1-dlgn{font-size:10.5px;padding:1px 8px;margin-bottom:2px}.z1-dlgt{font-size:13px;line-height:1.35;min-height:0}'+
