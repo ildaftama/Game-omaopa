@@ -7868,6 +7868,45 @@ function jjFlush(){if(JJ.lokal||JJ.acc<3||JJ.tot<10)return;const d=Math.min(75,J
 addEventListener('pagehide',jjFlush);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)jjFlush();});
 
+/* ================= PEMBERITAHUAN VERSI BARU (owner 14 Des) — hanya versi web =================
+   - Nomor versi build ditanam saat deploy (51 diganti angka ?v=); prototipe/versi.json berisi versi terbaru.
+   - Cek ringan (file statis, tanpa Firestore): 20 dtk setelah dibuka, lalu tiap 3 menit, dan saat tab kembali dibuka.
+   - Di halaman utama (belum main) → langsung pindah ke versi baru (tidak ada yang hilang).
+   - Sedang main → kartu "Versi baru" saat jalan-jalan bebas (tidak saat bos/adegan): Simpan & muat ulang (lanjut otomatis
+     dari simpanan) atau Nanti (muncul lagi 5 menit kemudian).
+   - Pindah lewat URL ?v=<baru> (bukan reload biasa) supaya tidak tertahan cache; bila versi yang sama sudah dicoba
+     dan masih versi lama, tidak dipaksa lagi (cegah muat ulang berulang). */
+const ZV={b:'51',on:0,snooze:0,last:0,nw:0};
+ZV.cur=/^\d+$/.test(ZV.b)?+ZV.b:0;
+function zvUrl(v){const u=new URL(location.href);u.searchParams.set('v',v);u.searchParams.delete('r');return u.toString();}
+function zvTried(v){try{return sessionStorage.getItem('zvTry')===String(v);}catch(_){return false;}}
+function zvGo(v,load){try{sessionStorage.setItem('zvTry',String(v));if(load)sessionStorage.setItem('wbLoad','1');}catch(_){}location.replace(zvUrl(v));}
+document.head.insertAdjacentHTML('beforeend','<style>'+
+  '.zv{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(40,24,12,.45);padding:16px}.zv[hidden]{display:none}'+
+  '.zv .c{width:min(330px,100%);box-sizing:border-box;background:#fffaf2;color:#3b2414;border:2px solid #5b3a1f;border-radius:16px;box-shadow:0 4px 0 #5b3a1f;padding:16px 16px 14px;text-align:center;font:inherit}'+
+  '.zv .rib{display:inline-block;background:#2e9e8f;color:#fff;font-size:11px;font-weight:900;letter-spacing:.6px;border-radius:999px;padding:3px 10px;margin-bottom:8px}'+
+  '.zv b.t{display:block;font-size:17px;font-weight:900;margin-bottom:6px}.zv p{margin:0 0 12px;font-size:13px;line-height:1.45;color:#5b3a1f}'+
+  '.zv .bt{display:grid;gap:8px}.zv button{font:inherit;font-weight:900;font-size:14px;border-radius:12px;padding:10px 12px;cursor:pointer;border:2px solid #5b3a1f}'+
+  '.zv .ok{background:#f7c51e;color:#3b2414;box-shadow:0 3px 0 #5b3a1f}.zv .no{background:#fff;color:#7a4c28;border-color:#d9c2a0;font-size:13px;padding:8px}'+
+  '@media (orientation:landscape) and (max-height:480px){.zv .c{padding:12px 14px 10px}.zv b.t{font-size:15px}.zv p{margin-bottom:9px}.zv .bt{grid-template-columns:1fr 1fr}}'+
+  '</style>');
+const zvEl=document.createElement('div');zvEl.className='zv';zvEl.hidden=true;zvEl.setAttribute('role','dialog');zvEl.setAttribute('aria-modal','true');zvEl.setAttribute('aria-label','Versi baru game');
+zvEl.innerHTML='<div class="c"><span class="rib">VERSI BARU</span><b class="t">Ada pembaruan game!</b><p>Muat ulang supaya dapat perbaikan terbaru. Permainanmu disimpan dulu, lalu langsung lanjut dari titik yang sama.</p>'+
+  '<div class="bt"><button type="button" class="ok">Simpan &amp; muat ulang</button><button type="button" class="no">Nanti</button></div></div>';
+stage.appendChild(zvEl);
+['pointerdown','touchstart','keydown'].forEach(t=>zvEl.addEventListener(t,e=>e.stopPropagation()));
+zvEl.querySelector('.ok').addEventListener('click',e=>{e.stopPropagation();try{if(TT.started&&!TT.on)wbSave();}catch(_){}setTimeout(()=>zvGo(ZV.nw,TT.started),350);});
+zvEl.querySelector('.no').addEventListener('click',e=>{e.stopPropagation();zvEl.hidden=true;ZV.on=0;ZV.snooze=Date.now()+300000;});
+function zvShow(){if(ZV.on||Date.now()<ZV.snooze)return;
+  /* tunggu saat aman: jalan-jalan bebas, tidak ada kartu/dialog lain */
+  let ok=false;try{ok=(TT.started&&!TT.on&&svSafe()&&!(typeof DL!=='undefined'&&DL.on)&&!invOpen);}catch(_){ok=false;}
+  if(!ok)return;ZV.on=1;try{dirKey=0;stickEnd();}catch(_){}zvEl.hidden=false;sfx('pop',{rate:1.1,vol:.5});}
+async function zvCheck(){if(!ZV.cur||document.hidden)return;const n=Date.now();if(n-ZV.last<55000)return;ZV.last=n;
+  try{const r=await fetch(location.pathname.replace(/[^/]*$/,'')+'versi.json?r='+n,{cache:'no-store'});if(!r.ok)return;const j=await r.json();const v=+j.v||0;
+    if(v>ZV.cur&&!zvTried(v)){ZV.nw=v;if(!TT.started)zvGo(v,0);}}catch(_){}}
+if(ZV.cur){setTimeout(zvCheck,20000);setInterval(zvCheck,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)zvCheck();});
+  setInterval(()=>{if(ZV.nw&&TT.started)zvShow();},1000);}
+
 /* ================= resmi.js · HADIAH PETI RESMI (owner 13 Des) — khusus versi web =================
    Saklar di server: settings/petiGame.mode  (diatur Master di admin › Program › Hadiah Peti Game)
      'mati'  : versi link/uji — tanpa login, hadiah peti hanya tampilan (tidak dikirim)
