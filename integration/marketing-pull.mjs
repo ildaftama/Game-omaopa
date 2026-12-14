@@ -165,8 +165,11 @@ async function pullGbp(env, until) {
   }
   const keywords = Object.entries(kw).sort((a, b) => b[1] - a[1]).slice(0, 60);
 
-  // Ulasan (API v4): semua ulasan -> ringkasan per outlet per bulan + 120 ulasan terbaru.
-  const reviews = { byMonth: {}, recent: [], unanswered: [] };
+  // Ulasan (API v4): semua ulasan -> ringkasan per outlet per bulan (seluruh riwayat) + daftar lengkap
+  // ulasan sejak awal jendela performa (±18 bulan) dalam bentuk ringkas, supaya halaman bisa menyaring
+  // per hari/bulan/tahun/rentang/area: [indeks lokasi, tanggal, bintang, dibalas 0/1, teks, nama depan].
+  const reviews = { byMonth: {}, list: [] };
+  locs.forEach((l, li) => { l._i = li; });
   for (const l of locs) {
     const list = await pages(`https://mybusiness.googleapis.com/v4/${l.acc}/locations/${l.id}/reviews?pageSize=50`, 'reviews');
     let sum = 0;
@@ -174,15 +177,13 @@ async function pullGbp(env, until) {
       const d = (v.createTime || '').slice(0, 10), mo = d.slice(0, 7), st = STAR[v.starRating] || 0, rep = !!v.reviewReply;
       sum += st;
       const b = (reviews.byMonth[mo] ||= {}); const c = (b[l.id] ||= [0, 0, 0]); c[0]++; c[1] += rep; c[2] += st;
-      const item = { loc: l.id, d, s: st, txt: (v.comment || '').replace(/\s*\(Translated by Google\)[\s\S]*$/, '').replace(/\s+/g, ' ').slice(0, 320), rep, who: (v.reviewer?.displayName || '').split(' ')[0].slice(0, 20) };
-      reviews.recent.push(item);
+      if (d >= from) reviews.list.push([l._i, d, st, rep ? 1 : 0, (v.comment || '').replace(/\s*\(Translated by Google\)[\s\S]*$/, '').replace(/\s+/g, ' ').slice(0, 320), (v.reviewer?.displayName || '').split(' ')[0].slice(0, 20)]);
     }
     l.reviews = list.length; l.rating = list.length ? Math.round(sum / list.length * 100) / 100 : 0;
   }
-  reviews.recent.sort((a, b) => b.d.localeCompare(a.d));
-  reviews.unanswered = reviews.recent.filter(r => !r.rep && r.d >= addDays(until, -120) && (r.s <= 3 || r.txt)).slice(0, 150);
-  reviews.recent = reviews.recent.slice(0, 120);
-  log(`Google: ${locs.length} lokasi, performa s.d. ${days[last]}, ${keywords.length} kata kunci, ${reviews.recent.length} ulasan terbaru`);
+  for (const l of locs) delete l._i;
+  reviews.list.sort((a, b) => b[1].localeCompare(a[1]));
+  log(`Google: ${locs.length} lokasi, performa s.d. ${days[last]}, ${keywords.length} kata kunci, ${reviews.list.length} ulasan sejak ${from}`);
   return { locations: locs, start: from, last: days[last], perLoc, keywords, reviews };
 }
 
