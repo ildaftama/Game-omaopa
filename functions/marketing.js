@@ -1,0 +1,169 @@
+// Halaman /marketing (owner 15 Des 2026): kelola akun & hak akses, draf balasan ulasan Google, kirim balasan.
+// Semua lewat server supaya tidak perlu aturan Firestore baru:
+//  - marketingAkses/{uid}  = jenis akun + area tiap pengguna; marketingAkses/_jenis = daftar jenis & hak aksesnya
+//  - marketingBalasan/{reviewId} = draf / balasan terkirim
+// Menyetujui & mengirim balasan ke Google: KHUSUS MASTER (owner 15 Des 2026).
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { defineSecret } = require('firebase-functions/params');
+const admin = require('firebase-admin');
+const db = () => admin.firestore();
+const TS = () => admin.firestore.FieldValue.serverTimestamp();
+
+const DOMAIN = 'forecast.omaopa.fun';
+const TABS = ['ringkasan', 'maps', 'ulasan', 'ig', 'iklan'];
+const JENIS_BAWAAN = [
+  { id: 'admin', nama: 'Admin Marketing', tabs: TABS, draf: true, ket: 'Melihat semua data dan menulis draf balasan ulasan.' },
+  { id: 'staf', nama: 'Staf Marketing', tabs: TABS, draf: true, ket: 'Melihat semua data dan menulis draf balasan ulasan.' },
+  { id: 'outlet', nama: 'Tim Outlet', tabs: ['ringkasan', 'maps', 'ulasan'], draf: false, ket: 'Melihat Google Maps & ulasan, biasanya dibatasi satu area.' },
+  { id: 'pemantau', nama: 'Pemantau', tabs: TABS, draf: false, ket: 'Hanya melihat.' },
+];
+const idOk = (id) => /^[a-z0-9][a-z0-9._-]{2,29}$/.test(id);
+const passOk = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 64 && /[a-z]/i.test(p) && /\d/.test(p);
+const areaOk = (a) => ['', '1', '2', '3'].includes(String(a || ''));
+
+async function bacaJenis() {
+  const s = await db().doc('marketingAkses/_jenis').get();
+  const list = s.exists && Array.isArray(s.get('list')) && s.get('list').length ? s.get('list') : JENIS_BAWAAN;
+  return list.map((j) => ({ id: String(j.id), nama: String(j.nama || j.id), tabs: (j.tabs || []).filter((t) => TABS.includes(t)), draf: !!j.draf, ket: String(j.ket || '') }));
+}
+// Siapa pemanggilnya: Master, akun Forecast/Marketing aktif, atau staf admin (mengikuti ForecastRolePolicy).
+async function pengguna(req) {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Masuk dulu ya.');
+  const uid = req.auth.uid, email = String(req.auth.token.email || '');
+  let nama = '', master = false, ok = false, role = '';
+  if (email.endsWith('@' + DOMAIN)) {
+    const s = await db().doc('forecastUsers/' + uid).get(), d = s.exists ? s.data() : {};
+    ok = d.status === 'active' && !!d.role; role = d.role || ''; master = ok && d.role === 'master'; nama = d.name || d.id || '';
+  } else {
+    const s = await db().doc('staff/' + uid).get(), d = s.exists ? s.data() : {};
+    master = d.master === true; ok = master || d.admin === true || d.super === true; role = master ? 'master' : 'staff'; nama = d.name || d.nama || '';
+  }
+  if (!ok) throw new HttpsError('permission-denied', 'Akun ini belum punya akses ke halaman Marketing.');
+  const [ak, jenis] = await Promise.all([db().doc('marketingAkses/' + uid).get(), bacaJenis()]);
+  const a = ak.exists ? ak.data() : {};
+  const jid = master ? 'master' : (a.jenis && jenis.some((j) => j.id === a.jenis) ? a.jenis : (role === 'marketing' ? 'staf' : 'pemantau'));
+  const j = master ? { id: 'master', nama: 'Master', tabs: TABS, draf: true } : jenis.find((x) => x.id === jid);
+  return { uid, nama, master, role, jenis: j, area: master ? '' : String(a.area || ''), daftarJenis: jenis };
+}
+async function butuhMaster(req) { const p = await pengguna(req); if (!p.master) throw new HttpsError('permission-denied', 'Khusus Master.'); return p; }
+
+// ---------------------------------------------------------------- akun & hak akses
+exports.mkAkses = onCall(async (req) => {
+  const d = req.data || {}, aksi = String(d.aksi || 'saya');
+  if (aksi === 'saya') {
+    const p = await pengguna(req);
+    return { master: p.master, nama: p.nama, jenis: p.jenis, area: p.area };
+  }
+  const p = await butuhMaster(req);
+  if (aksi === 'daftar') {
+    const [us, ak] = await Promise.all([db().collection('forecastUsers').get(), db().collection('marketingAkses').get()]);
+    const mk = {}; ak.forEach((x) => { if (x.id !== '_jenis') mk[x.id] = x.data(); });
+    const akun = us.docs.map((x) => { const v = x.data(); return { uid: x.id, id: v.id || '', name: v.name || '', role: v.role || '', status: v.status || '', dibuat: v.createdAt ? v.createdAt.toMillis() : 0, jenis: (mk[x.id] || {}).jenis || '', area: (mk[x.id] || {}).area || '' }; });
+    return { akun, jenis: p.daftarJenis, tabs: TABS };
+  }
+  if (aksi === 'buat') {
+    const id = String(d.id || '').trim().toLowerCase(), name = String(d.name || '').trim().slice(0, 40), jenis = String(d.jenis || ''), area = String(d.area || '');
+    if (!idOk(id)) throw new HttpsError('invalid-argument', 'ID harus 3–30 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
+    if (name.length < 2) throw new HttpsError('invalid-argument', 'Isi nama minimal 2 huruf.');
+    if (!passOk(d.password)) throw new HttpsError('invalid-argument', 'Password minimal 8 karakter dan harus berisi huruf dan angka.');
+    if (!p.daftarJenis.some((j) => j.id === jenis) || !areaOk(area)) throw new HttpsError('invalid-argument', 'Jenis akun atau area tidak dikenal.');
+    let u;
+    try { u = await admin.auth().createUser({ email: id + '@' + DOMAIN, password: d.password, displayName: name }); }
+    catch (e) { if (e.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'ID "' + id + '" sudah dipakai. Pilih ID lain.'); throw e; }
+    await db().doc('forecastUsers/' + u.uid).set({ id, name, status: 'active', role: 'marketing', createdAt: TS(), createdBy: p.uid, approvedBy: p.uid });
+    await db().doc('marketingAkses/' + u.uid).set({ jenis, area, diaturOleh: p.uid, diaturPada: TS() });
+    return { ok: true, uid: u.uid };
+  }
+  if (aksi === 'atur') {
+    const uid = String(d.uid || ''); const s = await db().doc('forecastUsers/' + uid).get();
+    if (!s.exists) throw new HttpsError('not-found', 'Akun tidak ditemukan.');
+    const v = s.data(); if (v.role === 'master') throw new HttpsError('permission-denied', 'Akun Master tidak bisa diubah dari sini.');
+    const up = {};
+    if (d.status != null) { if (!['active', 'disabled'].includes(d.status)) throw new HttpsError('invalid-argument', 'Status tidak dikenal.'); up.status = d.status; }
+    if (d.setujui) { up.status = 'active'; up.role = v.role || 'marketing'; up.approvedBy = p.uid; }
+    if (d.name != null) { const n = String(d.name).trim().slice(0, 40); if (n.length < 2) throw new HttpsError('invalid-argument', 'Nama minimal 2 huruf.'); up.name = n; }
+    if (Object.keys(up).length) await s.ref.update(up);
+    if (d.jenis != null || d.area != null) {
+      if (d.jenis != null && !p.daftarJenis.some((j) => j.id === d.jenis)) throw new HttpsError('invalid-argument', 'Jenis akun tidak dikenal.');
+      if (d.area != null && !areaOk(d.area)) throw new HttpsError('invalid-argument', 'Area tidak dikenal.');
+      const m = { diaturOleh: p.uid, diaturPada: TS() }; if (d.jenis != null) m.jenis = d.jenis; if (d.area != null) m.area = String(d.area);
+      await db().doc('marketingAkses/' + uid).set(m, { merge: true });
+    }
+    if (d.password != null) {
+      if (v.role !== 'marketing') throw new HttpsError('permission-denied', 'Password akun Forecast diganti dari Forecast › Pengaturan › Akun.');
+      if (!passOk(d.password)) throw new HttpsError('invalid-argument', 'Password minimal 8 karakter dan harus berisi huruf dan angka.');
+      await admin.auth().updateUser(uid, { password: d.password });
+    }
+    if (up.status === 'disabled') await admin.auth().revokeRefreshTokens(uid).catch(() => {});
+    return { ok: true };
+  }
+  if (aksi === 'simpanJenis') {
+    const list = Array.isArray(d.list) ? d.list.slice(0, 12) : [];
+    const seen = new Set(), bersih = [];
+    for (const j of list) {
+      const id = String(j.id || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20), nama = String(j.nama || '').trim().slice(0, 30);
+      if (!id || !nama || seen.has(id) || id === 'master') continue; seen.add(id);
+      bersih.push({ id, nama, tabs: (j.tabs || []).filter((t) => TABS.includes(t)), draf: !!j.draf, ket: String(j.ket || '').slice(0, 120) });
+    }
+    if (!bersih.length) throw new HttpsError('invalid-argument', 'Minimal satu jenis akun.');
+    await db().doc('marketingAkses/_jenis').set({ list: bersih, diaturOleh: p.uid, diaturPada: TS() });
+    return { ok: true, jenis: bersih };
+  }
+  throw new HttpsError('invalid-argument', 'Aksi tidak dikenal.');
+});
+
+// ---------------------------------------------------------------- draf balasan ulasan
+const NAMA_ULASAN = /^accounts\/\d+\/locations\/\d+\/reviews\/[\w-]{6,200}$/;
+const ridDari = (name) => name.split('/').pop();
+exports.mkBalasan = onCall(async (req) => {
+  const p = await pengguna(req), d = req.data || {}, aksi = String(d.aksi || 'daftar');
+  if (aksi === 'daftar') {
+    if (!p.jenis.tabs.includes('ulasan')) return { list: [] };
+    const s = await db().collection('marketingBalasan').orderBy('diubahPada', 'desc').limit(800).get();
+    return { list: s.docs.map((x) => { const v = x.data(); return { rid: x.id, loc: v.loc || '', teks: v.teks || '', status: v.status || '', olehNama: v.olehNama || '', dikirimOlehNama: v.dikirimOlehNama || '', pada: v.diubahPada ? v.diubahPada.toMillis() : 0, err: v.err || '' }; }) };
+  }
+  const name = String(d.name || ''); if (!NAMA_ULASAN.test(name)) throw new HttpsError('invalid-argument', 'Ulasan tidak dikenal.');
+  const ref = db().doc('marketingBalasan/' + ridDari(name)), cur = await ref.get();
+  if (cur.exists && cur.get('status') === 'terkirim') throw new HttpsError('failed-precondition', 'Ulasan ini sudah dibalas.');
+  if (aksi === 'draf') {
+    if (!p.master && !p.jenis.draf) throw new HttpsError('permission-denied', 'Jenis akunmu belum boleh menulis draf balasan.');
+    const teks = String(d.teks || '').trim(); if (teks.length < 5 || teks.length > 4000) throw new HttpsError('invalid-argument', 'Balasan 5–4.000 karakter.');
+    await ref.set({ name, loc: String(d.loc || ''), teks, status: 'draf', oleh: p.uid, olehNama: p.nama, diubahPada: TS(), err: '' }, { merge: true });
+    return { ok: true };
+  }
+  if (aksi === 'hapus') {
+    if (cur.exists && !p.master && cur.get('oleh') !== p.uid) throw new HttpsError('permission-denied', 'Hanya penulis draf atau Master yang bisa menghapus.');
+    await ref.delete(); return { ok: true };
+  }
+  throw new HttpsError('invalid-argument', 'Aksi tidak dikenal.');
+});
+
+// ---------------------------------------------------------------- kirim balasan ke Google (khusus Master)
+// Rahasia baru didaftarkan saat fungsi kirim diaktifkan (lihat index.js), supaya fungsi lain tetap bisa dideploy.
+let GBP_CLIENT_ID, GBP_CLIENT_SECRET, GBP_REFRESH_TOKEN;
+async function tokenGoogle() {
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: GBP_CLIENT_ID.value(), client_secret: GBP_CLIENT_SECRET.value(), refresh_token: GBP_REFRESH_TOKEN.value(), grant_type: 'refresh_token' }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.access_token) throw new HttpsError('unavailable', 'Akses Google Bisnis belum tersambung (' + (j.error || r.status) + ').');
+  return j.access_token;
+}
+exports.buatKirimBalasan = () => { GBP_CLIENT_ID = defineSecret('GBP_CLIENT_ID'); GBP_CLIENT_SECRET = defineSecret('GBP_CLIENT_SECRET'); GBP_REFRESH_TOKEN = defineSecret('GBP_REFRESH_TOKEN');
+  return onCall({ secrets: [GBP_CLIENT_ID, GBP_CLIENT_SECRET, GBP_REFRESH_TOKEN] }, kirimBalasan); };
+async function kirimBalasan(req) {
+  const p = await butuhMaster(req), d = req.data || {}, name = String(d.name || ''), teks = String(d.teks || '').trim();
+  if (!NAMA_ULASAN.test(name)) throw new HttpsError('invalid-argument', 'Ulasan tidak dikenal.');
+  if (teks.length < 5 || teks.length > 4000) throw new HttpsError('invalid-argument', 'Balasan 5–4.000 karakter.');
+  const ref = db().doc('marketingBalasan/' + ridDari(name)), cur = await ref.get();
+  if (cur.exists && cur.get('status') === 'terkirim' && !d.ubah) throw new HttpsError('failed-precondition', 'Ulasan ini sudah dibalas.');
+  const tok = await tokenGoogle();
+  const r = await fetch('https://mybusiness.googleapis.com/v4/' + name + '/reply', { method: 'PUT', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify({ comment: teks }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = String((j.error && j.error.message) || r.status).slice(0, 200);
+    await ref.set({ name, loc: String(d.loc || ''), teks, status: 'gagal', err, diubahPada: TS() }, { merge: true });
+    throw new HttpsError('internal', 'Google menolak balasan: ' + err);
+  }
+  await ref.set({ name, loc: String(d.loc || ''), teks, status: 'terkirim', err: '', dikirimOleh: p.uid, dikirimOlehNama: p.nama || 'Master', dikirimPada: TS(), diubahPada: TS(),
+    oleh: cur.exists ? cur.get('oleh') || p.uid : p.uid, olehNama: cur.exists ? cur.get('olehNama') || p.nama : p.nama }, { merge: true });
+  return { ok: true };
+}

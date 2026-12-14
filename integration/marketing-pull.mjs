@@ -47,7 +47,7 @@ const num = v => (v === undefined || v === null || v === '' ? 0 : Number(v));
 const act = (r, t) => num((r.actions || []).find(a => a.action_type === t)?.value);
 
 async function pullMeta(token, prev, until) {
-  const m = meta(token), out = { ads: { accounts: [], monthly: [], daily: [], campaigns: [] }, ig: null };
+  const m = meta(token), out = { ads: { accounts: [], monthly: [], daily: [], campaigns: [], ads: [] }, ig: null };
   // Iklan: per bulan (akun & kampanye) sejak 2025 + harian 120 hari terakhir.
   const accts = await m.all('me/adaccounts', { fields: 'id,name,currency,account_status', limit: 100 });
   const F = 'campaign_name,objective,spend,impressions,reach,clicks,inline_link_clicks,actions';
@@ -60,8 +60,26 @@ async function pullMeta(token, prev, until) {
     for (const r of camp) out.ads.campaigns.push({ m: r.date_start.slice(0, 7), acc: a.id, name: r.campaign_name, obj: r.objective, spend: num(r.spend), imp: num(r.impressions), reach: num(r.reach), link: num(r.inline_link_clicks), eng: act(r, 'post_engagement'), msg: act(r, 'onsite_conversion.messaging_conversation_started_7d') });
     const day = await m.all(`${a.id}/insights`, { level: 'account', time_increment: 1, time_range: JSON.stringify({ since: addDays(until, -400), until }), fields: 'spend,impressions,inline_link_clicks', limit: 500 });
     for (const r of day) out.ads.daily.push({ d: r.date_start, spend: num(r.spend), imp: num(r.impressions), link: num(r.inline_link_clicks) });
+    // Per iklan (owner 2026-12-15: iklan bisa diklik seperti postingan IG): angka per bulan + materi iklannya.
+    const adRows = await m.all(`${a.id}/insights`, { level: 'ad', time_increment: 'monthly', time_range: tr, fields: 'ad_id,ad_name,adset_name,campaign_name,objective,spend,impressions,reach,inline_link_clicks,actions', limit: 500 });
+    const byAd = {};
+    for (const r of adRows) {
+      const o = (byAd[r.ad_id] ||= { id: r.ad_id, acc: a.id, name: r.ad_name, camp: r.campaign_name, set: r.adset_name, obj: r.objective, mo: {} });
+      o.mo[r.date_start.slice(0, 7)] = [num(r.spend), num(r.impressions), num(r.reach), num(r.inline_link_clicks), act(r, 'post_engagement'), act(r, 'onsite_conversion.messaging_conversation_started_7d')];
+    }
+    const ids = Object.keys(byAd);
+    for (let i = 0; i < ids.length; i += 40) {
+      const res = await m.get(`${a.id}/ads`, { fields: 'id,effective_status,created_time,creative.thumbnail_width(480).thumbnail_height(480){thumbnail_url,image_url,body,title,call_to_action_type,instagram_permalink_url,effective_object_story_id,object_type,video_id}', limit: 50, filtering: JSON.stringify([{ field: 'id', operator: 'IN', value: ids.slice(i, i + 40) }]) }, { allowFail: true });
+      if (res._error) { log('Materi iklan belum bisa diambil: ' + res._error); break; }
+      for (const v of res.data || []) {
+        const id = v.id, o = byAd[id], c = v.creative || {}; if (!o) continue;
+        const story = c.effective_object_story_id || '';
+        Object.assign(o, { status: v.effective_status || '', created: (v.created_time || '').slice(0, 10), thumb: c.image_url || c.thumbnail_url || '', body: String(c.body || '').slice(0, 500), title: String(c.title || '').slice(0, 120), cta: c.call_to_action_type || '', type: c.video_id ? 'video' : (c.object_type || '').toLowerCase(), ig: c.instagram_permalink_url || '', fb: story ? 'https://www.facebook.com/' + story.replace('_', '/posts/') : '' });
+      }
+    }
+    out.ads.ads.push(...Object.values(byAd));
   }
-  log(`Meta Ads: ${accts.length} akun, ${out.ads.monthly.length} baris bulanan, ${out.ads.campaigns.length} kampanye-bulan`);
+  log(`Meta Ads: ${accts.length} akun, ${out.ads.monthly.length} baris bulanan, ${out.ads.campaigns.length} kampanye-bulan, ${out.ads.ads.length} iklan (${out.ads.ads.filter(x => x.thumb).length} bergambar)`);
 
   // Instagram: satu akun (default omaopacakery_jateng).
   const pages = await m.all('me/accounts', { fields: 'name,instagram_business_account{id,username,followers_count,media_count,follows_count}', limit: 100 });
@@ -177,7 +195,7 @@ async function pullGbp(env, until) {
       const d = (v.createTime || '').slice(0, 10), mo = d.slice(0, 7), st = STAR[v.starRating] || 0, rep = !!v.reviewReply;
       sum += st;
       const b = (reviews.byMonth[mo] ||= {}); const c = (b[l.id] ||= [0, 0, 0]); c[0]++; c[1] += rep; c[2] += st;
-      if (d >= from) reviews.list.push([l._i, d, st, rep ? 1 : 0, (v.comment || '').replace(/\s*\(Translated by Google\)[\s\S]*$/, '').replace(/\s+/g, ' ').slice(0, 320), (v.reviewer?.displayName || '').split(' ')[0].slice(0, 20)]);
+      if (d >= from) reviews.list.push([l._i, d, st, rep ? 1 : 0, (v.comment || '').replace(/\s*\(Translated by Google\)[\s\S]*$/, '').replace(/\s+/g, ' ').slice(0, 320), (v.reviewer?.displayName || '').split(' ')[0].slice(0, 20), rep ? '' : (v.reviewId || String(v.name || '').split('/').pop())]);
     }
     l.reviews = list.length; l.rating = list.length ? Math.round(sum / list.length * 100) / 100 : 0;
   }

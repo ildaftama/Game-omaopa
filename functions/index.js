@@ -4460,3 +4460,8 @@ exports.masukanGameAdmin = _masukan.masukanGameAdmin;
 const _jejak = require('./jejak');
 exports.jejakGame = _jejak.jejakGame;
 exports.jejakGameAdmin = _jejak.jejakGameAdmin;
+// Halaman /marketing: akun & hak akses, draf + kirim balasan ulasan Google (owner 15 Des 2026) — kode di marketing.js
+const _mk = require('./marketing');
+exports.mkAkses = _mk.mkAkses;
+exports.mkBalasan = _mk.mkBalasan;
+// exports.mkKirimBalasan = _mk.buatKirimBalasan();   // aktifkan setelah rahasia GBP_* dipasang di Secret Manager

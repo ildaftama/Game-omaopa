@@ -4,7 +4,8 @@
 // integration/marketing-pull.mjs. Akses: semua akun Forecast aktif + akun Marketing (daftar di sini, disetujui Master).
 import { getApps, getApp, initializeApp } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, updateDoc, getDocs, collection, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-functions.js';
 
 const KEY = 'reference_00000000000000a0_0';
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('dev');
@@ -24,7 +25,8 @@ const sum = a => a.reduce((x, y) => x + (y || 0), 0);
 const OBJ = { OUTCOME_AWARENESS: ['Awareness', 'warn'], OUTCOME_TRAFFIC: ['Traffic', 'good'], OUTCOME_ENGAGEMENT: ['Engagement', ''], OUTCOME_SALES: ['Penjualan', 'good'], OUTCOME_LEADS: ['Leads', 'good'], LINK_CLICKS: ['Klik link', 'good'], POST_ENGAGEMENT: ['Engagement', ''], MESSAGES: ['Pesan', 'good'], REACH: ['Jangkauan', 'warn'], BRAND_AWARENESS: ['Awareness', 'warn'], VIDEO_VIEWS: ['Tayangan video', ''] };
 
 // ---------- akses ----------
-let D = null, S = { tf: {}, popOpen: false, mode: 'm', quick: 28, day: '', month: '', year: '', from: '', to: '', area: '', outlet: '', gran: 'auto', tab: 'ringkasan', mapsMetric: 'imp', sort: ['imp', -1], open: null, revView: 'reply', postSort: 'reach', pg: {}, more: {} };
+let ME = null, CALL = null;   // pengguna (jenis akun & area) dan pemanggil Cloud Function
+let D = null, S = { tf: {}, popOpen: false, adCamp: '', adOpen: null, mode: 'm', quick: 28, day: '', month: '', year: '', from: '', to: '', area: '', outlet: '', gran: 'auto', tab: 'ringkasan', mapsMetric: 'imp', sort: ['imp', -1], open: null, revView: 'reply', postSort: 'reach', pg: {}, more: {} };
 const gate = $('#mk-gate'), app = $('#mk-app');
 function gateMsg(html) { gate.hidden = false; app.hidden = true; gate.innerHTML = `<div class="mk-card mk-gate-card mk-fade"><span class="mk-eyebrow">OMA OPA CAKERY</span><h1>Marketing</h1>${html}</div>`; }
 async function decode(d) {
@@ -35,16 +37,44 @@ async function decode(d) {
   const x = JSON.parse(new TextDecoder().decode(raw)); if (x.kind !== 'marketing') throw Error('kind'); return x;
 }
 function ready(data) {
-  D = prep(data); const u = D.until;
-  Object.assign(S, filterDefaults());
+  const first = !D; D = prep(data); applyAccess();
+  if (first) { Object.assign(S, filterDefaults()); restoreState(); }
   gate.hidden = true; app.hidden = false; render();
+  if (first && S._scroll) { const y = S._scroll; delete S._scroll; setTimeout(() => scrollTo(0, y), 60); }
 }
+// ---------- versi baru & data baru otomatis (owner 2026-12-15) ----------
+// Kode: cek tiap 5 menit; bila ada versi baru, muat ulang sendiri saat halaman diam ≥2 menit (tab, filter,
+// dan posisi scroll dikembalikan) — atau langsung lewat tombol "Muat sekarang". Data harian: diganti diam-diam.
+let lastAct = Date.now(), newCode = false;
+for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input', 'scroll']) addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true });
+const busyNow = () => !!S.popOpen || !!document.activeElement?.matches?.('input,textarea,select') || !!document.querySelector('[data-busy]');
+function saveState() { try { S.tf[S.tab] = pickF(); sessionStorage.setItem('mk-restore', JSON.stringify({ at: Date.now(), tab: S.tab, tf: S.tf, gran: S.gran, scroll: scrollY })); } catch {} }
+function restoreState() {
+  try { const x = JSON.parse(sessionStorage.getItem('mk-restore') || 'null'); sessionStorage.removeItem('mk-restore'); if (!x || Date.now() - x.at > 5 * 60e3) return;
+    S.tf = x.tf || {}; S.gran = x.gran || 'auto'; if (x.tab && (x.tab !== 'akun' || ME?.master)) S.tab = x.tab; Object.assign(S, S.tf[S.tab] || {}); S._scroll = x.scroll || 0; } catch {}
+}
+const assetSet = html => new Set([...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+)"/g)].map(m => m[1]));
+async function checkCode() {
+  try { const t = await (await fetch(location.pathname + '?vcheck=' + Date.now(), { cache: 'no-store' })).text(), want = assetSet(t), have = assetSet(document.documentElement.outerHTML);
+    if (want.size >= 3 && [...want].some(v => !have.has(v))) { newCode = true; $('#mk-update').hidden = false; } } catch {}
+}
+function reloadNow() { saveState(); location.reload(); }
+$('#mk-update').onclick = reloadNow;
+
 
 if (DEV) {
-  fetch('./.dev-data.json').then(r => r.json()).then(ready).catch(e => gateMsg(`<p class="mk-sub">Data uji lokal tidak ada: ${esc(e.message)}</p>`));
+  // uji lokal: ?dev (Master) atau ?dev&jenis=staf / outlet / pemantau
+  const q = new URLSearchParams(location.search), jn = q.get('jenis'), mem = { akun: [{ uid: 'u1', id: 'rina.mkt', name: 'Rina', role: 'marketing', status: 'active', jenis: 'staf', area: '' }, { uid: 'u2', id: 'budi', name: 'Budi', role: 'forecaster', status: 'active', jenis: '', area: '' }, { uid: 'u3', id: 'sari', name: 'Sari', role: '', status: 'pending', jenis: '', area: '' }], jenis: [{ id: 'admin', nama: 'Admin Marketing', tabs: ['ringkasan', 'maps', 'ulasan', 'ig', 'iklan'], draf: true, ket: '' }, { id: 'staf', nama: 'Staf Marketing', tabs: ['ringkasan', 'maps', 'ulasan', 'ig', 'iklan'], draf: true, ket: '' }, { id: 'outlet', nama: 'Tim Outlet', tabs: ['ringkasan', 'maps', 'ulasan'], draf: false, ket: '' }, { id: 'pemantau', nama: 'Pemantau', tabs: ['ringkasan', 'maps', 'ulasan', 'ig', 'iklan'], draf: false, ket: '' }], rb: {} };
+  ME = jn ? { uid: 'x', master: false, jenis: mem.jenis.find(j => j.id === jn), area: q.get('area') || '' } : { uid: 'm', master: true, jenis: null, area: '' };
+  CALL = async (fn, d) => { await new Promise(r => setTimeout(r, 250)); if (fn === 'mkAkses') { if (d.aksi === 'daftar') return { akun: mem.akun, jenis: mem.jenis }; if (d.aksi === 'buat') { mem.akun.push({ uid: 'n' + Date.now(), id: d.id, name: d.name, role: 'marketing', status: 'active', jenis: d.jenis, area: d.area }); return { ok: true }; } if (d.aksi === 'atur') { const u = mem.akun.find(x => x.uid === d.uid); if (d.setujui) { u.status = 'active'; u.role = 'marketing'; } for (const k of ['status', 'jenis', 'area']) if (d[k] != null) u[k] = d[k]; return { ok: true }; } if (d.aksi === 'simpanJenis') { mem.jenis = d.list; return { ok: true }; } }
+    if (fn === 'mkBalasan') { if (d.aksi === 'daftar') return { list: Object.values(mem.rb) }; const rid = d.name.split('/').pop(); if (d.aksi === 'draf') mem.rb[rid] = { rid, teks: d.teks, status: 'draf', olehNama: 'Uji' }; if (d.aksi === 'hapus') delete mem.rb[rid]; return { ok: true }; }
+    if (fn === 'mkKirimBalasan') { const rid = d.name.split('/').pop(); mem.rb[rid] = { rid, teks: d.teks, status: 'terkirim', dikirimOlehNama: 'Master' }; return { ok: true }; } };
+  if (ME.master) { addAkunTab(); loadAkun().catch(() => {}); }
+  fetch('./.dev-data.json').then(r => r.json()).then(async x => { await loadReplies(); ready(x); }).catch(e => gateMsg(`<p class="mk-sub">Data uji lokal tidak ada: ${esc(e.message)}</p>`));
 } else {
   const fbApp = getApps().some(a => a.name === '[DEFAULT]') ? getApp() : initializeApp({ apiKey: 'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg', authDomain: 'oma-opa-game.firebaseapp.com', projectId: 'oma-opa-game', appId: '1:737187594894:web:07e8fdd4dbb2e5fa903fdf' });
-  const auth = getAuth(fbApp), db = getFirestore(fbApp), DOMAIN = 'forecast.omaopa.fun';
+  const auth = getAuth(fbApp), db = getFirestore(fbApp), DOMAIN = 'forecast.omaopa.fun', fns = getFunctions(fbApp, 'asia-southeast2');
+  CALL = (n, d) => httpsCallable(fns, n)(d).then(r => r.data);
   // Owner 2026-12-15: semua akun Forecast yang aktif boleh membuka /marketing; orang baru bisa daftar di sini
   // (menunggu persetujuan Master, lalu diberi peran Marketing atau peran lain).
   const idOk = id => /^[a-z0-9][a-z0-9._-]{2,29}$/.test(id), passOk = p => p.length >= 8 && /[a-z]/i.test(p) && /\d/.test(p);
@@ -53,22 +83,23 @@ if (DEV) {
   const pw = (n, ac) => `<label>${n === 'pw2' ? 'Ulangi password' : 'Password'}<input name="${n}" type="password" autocomplete="${ac}" maxlength="64" required></label>`;
   const loginForm = (err = '') => {
     const e = err ? `<p class="mk-err" role="status">${esc(err)}</p>` : '<p class="mk-err" role="status"></p>';
-    if (mode === 'register') return gateMsg(`<p class="mk-sub">Daftar akun. Akun aktif setelah disetujui Master.</p><form id="mk-register"><label>ID<input name="id" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></label><small class="mk-hint">3–30 huruf kecil, angka, titik, garis bawah, atau strip.</small><label>Nama<input name="name" autocomplete="name" maxlength="40" required></label>${pw('pw', 'new-password')}<small class="mk-hint">Minimal 8 karakter, campuran huruf dan angka.</small>${pw('pw2', 'new-password')}<button class="mk-btn" type="submit">Daftar</button>${e}</form><p class="mk-alt"><button type="button" class="mk-link" data-mode="id">Sudah punya akun? Masuk</button></p>`);
-    if (mode === 'phone') return gateMsg(`<p class="mk-sub">Masuk dengan nomor HP dan PIN (akun Master).</p><form id="mk-phone"><label>Nomor HP<input name="phone" inputmode="tel" autocomplete="tel" required></label><label>PIN<input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label><button class="mk-btn" type="submit">Masuk</button>${e}</form><p class="mk-alt"><button type="button" class="mk-link" data-mode="id">Masuk dengan ID akun</button></p>`);
-    gateMsg(`<p class="mk-sub">Masuk dengan akun Forecast atau akun Marketing.</p><form id="mk-login"><label>ID akun<input name="id" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>${pw('pw', 'current-password')}<button class="mk-btn" type="submit">Masuk</button>${e}</form><p class="mk-alt"><button type="button" class="mk-btn mk-btn-ghost" data-mode="register">Daftar akun baru</button></p><p class="mk-alt"><button type="button" class="mk-link" data-mode="phone">Masuk dengan nomor HP (khusus akun Master)</button></p>`);
+    if (mode === 'register') return gateMsg(`<p class="mk-sub">Daftar akun. Akun aktif setelah disetujui Master.</p><form id="mk-register" action="javascript:void 0"><label>ID<input name="id" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></label><small class="mk-hint">3–30 huruf kecil, angka, titik, garis bawah, atau strip.</small><label>Nama<input name="name" autocomplete="name" maxlength="40" required></label>${pw('pw', 'new-password')}<small class="mk-hint">Minimal 8 karakter, campuran huruf dan angka.</small>${pw('pw2', 'new-password')}<button class="mk-btn" type="submit">Daftar</button>${e}</form><p class="mk-alt"><button type="button" class="mk-link" data-mode="id">Sudah punya akun? Masuk</button></p>`);
+    if (mode === 'phone') return gateMsg(`<p class="mk-sub">Masuk dengan nomor HP dan PIN (akun Master).</p><form id="mk-phone" action="javascript:void 0"><label>Nomor HP<input name="phone" inputmode="tel" autocomplete="tel" required></label><label>PIN<input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label><button class="mk-btn" type="submit">Masuk</button>${e}</form><p class="mk-alt"><button type="button" class="mk-link" data-mode="id">Masuk dengan ID akun</button></p>`);
+    gateMsg(`<p class="mk-sub">Masuk dengan akun Forecast atau akun Marketing.</p><form id="mk-login" action="javascript:void 0"><label>ID akun<input name="id" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>${pw('pw', 'current-password')}<button class="mk-btn" type="submit">Masuk</button>${e}</form><p class="mk-alt"><button type="button" class="mk-btn mk-btn-ghost" data-mode="register">Daftar akun baru</button></p><p class="mk-alt"><button type="button" class="mk-link" data-mode="phone">Masuk dengan nomor HP (khusus akun Master)</button></p>`);
   };
   gate.addEventListener('click', e => { const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; loginForm(); } });
   gate.addEventListener('submit', async e => {
-    const f = e.target; if (!['mk-login', 'mk-register', 'mk-phone'].includes(f.id)) return; e.preventDefault();
+    e.preventDefault();   // jangan pernah kirim form bawaan (ID/password tidak boleh masuk URL)
+    const f = e.target, fid = f.getAttribute('id'); if (!['mk-login', 'mk-register', 'mk-phone'].includes(fid)) return;
     const b = f.querySelector('button[type=submit]'), say = m => { f.querySelector('.mk-err').textContent = m; };
-    if (f.id === 'mk-phone') {
+    if (fid === 'mk-phone') {
       let ph = f.elements.phone.value.replace(/\D/g, ''); if (ph.startsWith('0')) ph = '62' + ph.slice(1); else if (ph.startsWith('8')) ph = '62' + ph;
       b.disabled = true; say('Memeriksa akun…');
       try { await signInWithEmailAndPassword(auth, ph + '@phone.omaopa.fun', f.elements.pin.value); } catch { say('Nomor HP atau PIN tidak cocok.'); b.disabled = false; }
       return;
     }
     const id = f.elements.id.value.trim().toLowerCase(), p1 = f.elements.pw.value;
-    if (f.id === 'mk-login') {
+    if (fid === 'mk-login') {
       if (!idOk(id)) return say('ID tidak dikenal.');
       b.disabled = true; say('Memeriksa akun…');
       try { await signInWithEmailAndPassword(auth, id + '@' + DOMAIN, p1); } catch { say('ID atau password tidak cocok.'); b.disabled = false; }
@@ -99,41 +130,180 @@ if (DEV) {
       else { const s = await getDoc(doc(db, 'forecastUsers', user.uid)); raw = s.exists() ? s.data() : null; role = P.fromUser(raw); }
       $('#mk-name').textContent = role?.name || raw?.name || '';
       if (!role) return waitMsg(raw?.status === 'pending' ? 'Akun Anda sudah terdaftar dan menunggu persetujuan Master.' : raw?.status === 'disabled' ? 'Akun ini dinonaktifkan Master.' : 'Akun ini belum punya akses. Hubungi Master.');
-      ME = { uid: user.uid, master: role.master === true, db };
-      if (ME.master) { const t = document.createElement('button'); t.type = 'button'; t.dataset.tab = 'akun'; t.innerHTML = 'Akun <b id="mk-pend-badge" hidden></b>'; $('.mk-tabs').append(t); pendingBadge(); }
+      ME = { uid: user.uid, master: role.master === true, db, jenis: null, area: '' };
+      try { const a = await CALL('mkAkses', { aksi: 'saya' }); Object.assign(ME, { master: a.master, jenis: a.jenis, area: a.area || '' }); } catch {}
+      if (ME.master) { addAkunTab(); loadAkun().catch(() => {}); }
       gateMsg('<p class="mk-sub">Mengunduh data marketing…</p><div class="mk-bar"><i></i></div>');
       const s = await getDoc(doc(db, 'forecastPlans', KEY));
       if (!s.exists()) return gateMsg('<p class="mk-sub">Data marketing belum tersedia. Pembaruan otomatis pertama belum berjalan.</p>');
-      ready(await decode(s.data()));
+      const x = await decode(s.data()); x._sha = s.data().sha256; await loadReplies(); ready(x);
     } catch (e) { gateMsg(e?.code === 'permission-denied' ? '<p class="mk-sub">Akun ini belum bisa membaca data marketing. Hubungi Master.</p>' : `<p class="mk-sub">Data belum bisa dibuka (${esc(e.code || e.message)}). Coba muat ulang.</p>`); }
   });
+  // cek versi & data
+  let codeAt = Date.now(), dataAt = Date.now();
+  setInterval(async () => {
+    if (!D || app.hidden) return; const idle = Date.now() - lastAct;
+    if (!newCode && Date.now() - codeAt > 5 * 60e3) { codeAt = Date.now(); await checkCode(); }
+    if (newCode && idle > (document.hidden ? 30e3 : 2 * 60e3) && !busyNow()) return reloadNow();
+    // data harian (±06.00 WIB): baca ulang hanya bila data di layar sudah >20 jam, paling sering 30 menit sekali
+    if (Date.now() - new Date(D.updatedAt) > 20 * 36e5 && Date.now() - dataAt > 30 * 60e3 && idle > 60e3 && !busyNow()) {
+      dataAt = Date.now();
+      try { const s = await getDoc(doc(db, 'forecastPlans', KEY)); if (s.exists() && s.data().sha256 !== D.raw._sha) { const x = await decode(s.data()); x._sha = s.data().sha256; const y = scrollY; S.tf[S.tab] = pickF(); D = prep(x); render(); scrollTo(0, y); } } catch {}
+    }
+  }, 20e3);
 }
 
-// ---------- akun (khusus Master) ----------
-let ME = null, ACC = null, accMsg = '';
-const ROLE_OPTS = [['marketing', 'Marketing'], ['guest', 'Tamu'], ['analyst', 'Data Analis']];
-async function loadAccounts() { const q = await getDocs(collection(ME.db, 'forecastUsers')); ACC = q.docs.map(d => ({ uid: d.id, ...d.data() })); return ACC; }
-async function pendingBadge() { try { const n = (await loadAccounts()).filter(u => u.status === 'pending').length, b = $('#mk-pend-badge'); if (b) { b.hidden = !n; b.textContent = n; } } catch {} }
+// ---------- akun & hak akses (khusus Master) — lewat Cloud Function mkAkses ----------
+// Owner 2026-12-15: Master membuat akun sesuai jenisnya (Admin Marketing, Staf, Tim Outlet, Pemantau, atau jenis
+// buatan sendiri); tiap jenis punya hak tab & menulis draf balasan; tiap akun bisa dibatasi satu area.
+// Menyetujui & mengirim balasan ulasan ke Google: khusus Master.
+let AK = null, akMsg = '', akBusy = false;
+const ALL_TABS = [['ringkasan', 'Ringkasan'], ['maps', 'Google Maps'], ['ulasan', 'Ulasan'], ['ig', 'Instagram'], ['iklan', 'Iklan Meta']];
+const ROLE_NAME = { master: 'Master', factory: 'Factory Manager', spv: 'SPV Logistik', forecaster: 'Forecaster', analyst: 'Data Analis', esbadmin: 'Admin ESB', guest: 'Tamu', cs: 'Admin CS', marketing: 'Marketing' };
+const canTab = t => !ME?.jenis || ME.master || ME.jenis.tabs.includes(t);
+const canDraft = () => !!ME && (ME.master || ME.jenis?.draf);
+function applyAccess() {
+  document.querySelectorAll('.mk-tabs [data-tab]').forEach(b => { b.hidden = b.dataset.tab !== 'akun' && !canTab(b.dataset.tab); });
+  if (S.tab !== 'akun' && !canTab(S.tab)) S.tab = ALL_TABS.map(x => x[0]).find(canTab) || 'ringkasan';
+  if (ME?.area) S.area = ME.area;
+}
+function addAkunTab() { if (document.querySelector('[data-tab=akun]')) return; const t = document.createElement('button'); t.type = 'button'; t.dataset.tab = 'akun'; t.innerHTML = 'Akun <b id="mk-pend-badge" hidden></b>'; $('.mk-tabs').append(t); }
+async function loadAkun() { AK = await CALL('mkAkses', { aksi: 'daftar' }); pendingBadge(); return AK; }
+function pendingBadge() { const b = $('#mk-pend-badge'); if (!b || !AK) return; const n = AK.akun.filter(u => u.status === 'pending').length; b.hidden = !n; b.textContent = n; }
+const genPass = () => { const c = 'abcdefghjkmnpqrstuvwxyz', d = '23456789', r = n => crypto.getRandomValues(new Uint32Array(n)); const a = [...r(6)].map(x => c[x % c.length]).join(''), b = [...r(3)].map(x => d[x % d.length]).join(''); return a[0].toUpperCase() + a.slice(1) + b; };
 function vAkun(el) {
   if (!ME?.master) { el.innerHTML = ''; return; }
   const draw = () => {
-    const pend = (ACC || []).filter(u => u.status === 'pending'), mk = (ACC || []).filter(u => u.role === 'marketing' && u.status !== 'pending');
-    const row = (u, acts) => `<div class="mk-acc" data-uid="${esc(u.uid)}"><div><b>${esc(u.name || u.id)}</b><small>ID: ${esc(u.id)}${u.status === 'disabled' ? ' · nonaktif' : ''}</small></div><div class="mk-acc-acts">${acts}</div></div>`;
-    el.innerHTML = `<article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Menunggu persetujuan</h2><p>Akun yang daftar sendiri dari halaman ini atau dari Forecast. Pilih peran lalu setujui.</p></div></div>
-      ${ACC == null ? '<p class="mk-empty">Memuat akun…</p>' : pend.length ? pend.map(u => row(u, `<select data-role aria-label="Peran">${ROLE_OPTS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select><button type="button" class="mk-btn" data-act="ok">Setujui</button><button type="button" class="mk-quiet" data-act="no">Tolak</button>`)).join('') : '<p class="mk-empty">Tidak ada pendaftaran baru.</p>'}</article>
-      <article class="mk-card"><div class="mk-card-head"><div><h2>Akun Marketing</h2><p>Hanya bisa membuka halaman ini. Akun Forecast lain otomatis ikut bisa membuka halaman ini.</p></div></div>
-      ${mk.length ? mk.map(u => row(u, u.status === 'active' ? '<button type="button" class="mk-quiet" data-act="off">Nonaktifkan</button>' : '<button type="button" class="mk-quiet" data-act="on">Aktifkan lagi</button>')).join('') : '<p class="mk-empty">Belum ada akun Marketing.</p>'}
-      <p class="mk-note" role="status">${esc(accMsg)}</p><p class="mk-note">Peran lain (Forecaster, Admin CS, dll.) tetap diatur di Forecast › Pengaturan › Akun.</p></article>`;
+    if (!AK) { el.innerHTML = `<article class="mk-card"><p class="mk-empty">${akMsg ? esc(akMsg) : 'Memuat akun…'}</p></article>`; return; }
+    const J = AK.jenis, jOpt = (sel, attrs = '') => `<select ${attrs}>${J.map(j => `<option value="${esc(j.id)}"${j.id === sel ? ' selected' : ''}>${esc(j.nama)}</option>`).join('')}</select>`;
+    const aOpt = (sel, attrs = '') => `<select ${attrs}><option value="">Semua area</option>${Object.entries(AREAS).map(([k, l]) => `<option value="${k}"${sel === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    const pend = AK.akun.filter(u => u.status === 'pending');
+    const q = (S.akQ || '').toLowerCase(), fl = S.akF || '';
+    let rows = AK.akun.filter(u => u.status !== 'pending' && u.role !== 'master');
+    if (fl === 'mk') rows = rows.filter(u => u.role === 'marketing'); else if (fl === 'fc') rows = rows.filter(u => u.role !== 'marketing'); else if (fl === 'off') rows = rows.filter(u => u.status !== 'active');
+    if (q) rows = rows.filter(u => `${u.name} ${u.id}`.toLowerCase().includes(q));
+    rows.sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || (a.role === 'marketing' ? 0 : 1) - (b.role === 'marketing' ? 0 : 1) || a.name.localeCompare(b.name));
+    const pg = pager('akun', rows.length, 10);
+    const jenisOf = u => u.jenis || (u.role === 'marketing' ? 'staf' : 'pemantau');
+    const row = u => `<div class="ak-row${u.status !== 'active' ? ' off' : ''}" data-uid="${esc(u.uid)}"><div class="ak-who"><b>${esc(u.name || u.id)}</b><small>ID ${esc(u.id)} · ${u.role === 'marketing' ? 'akun Marketing' : 'akun Forecast (' + esc(ROLE_NAME[u.role] || u.role) + ')'}${u.status !== 'active' ? ' · <span class="mk-chip bad">nonaktif</span>' : ''}</small></div>
+      <label class="ak-f"><span>Jenis</span>${jOpt(jenisOf(u), 'data-ak="jenis"')}</label><label class="ak-f"><span>Area</span>${aOpt(u.area || '', 'data-ak="area"')}</label>
+      <div class="ak-acts">${u.role === 'marketing' ? '<button type="button" class="mk-quiet" data-akx="pw">Ganti password</button>' : ''}${u.status === 'active' ? '<button type="button" class="mk-quiet" data-akx="off">Nonaktifkan</button>' : '<button type="button" class="mk-quiet" data-akx="on">Aktifkan</button>'}</div></div>`;
+    el.innerHTML = `<div class="mk-grid ak-top">
+    <article class="mk-card"><div class="mk-card-head"><div><h2>Buat akun</h2><p>Akun langsung aktif. Bagikan ID & password ke orangnya; ia masuk di omaopa.fun/marketing.</p></div></div>
+      <form id="ak-new" class="ak-form" autocomplete="off" action="javascript:void 0"><label>Nama<input name="name" maxlength="40" required></label><label>ID akun<input name="id" maxlength="30" autocapitalize="none" spellcheck="false" required placeholder="mis. rina.mkt"></label>
+      <label>Password<span class="ak-pw"><input name="password" maxlength="64" required><button type="button" class="mk-quiet" data-gen>Buat acak</button></span></label>
+      <label>Jenis akun${jOpt(S.akJenis || 'staf', 'name="jenis"')}</label><label>Area${aOpt('', 'name="area"')}</label>
+      <button class="mk-btn" type="submit"${akBusy ? ' disabled' : ''}>Buat akun</button></form><p class="mk-note ak-msg" role="status">${esc(akMsg)}</p></article>
+    <article class="mk-card"><div class="mk-card-head"><div><h2>Menunggu persetujuan</h2><p>Orang yang daftar sendiri dari halaman ini.</p></div>${pend.length ? `<span class="mk-chip warn">${pend.length}</span>` : ''}</div>
+      ${pend.length ? pend.map(u => `<div class="ak-row pend" data-uid="${esc(u.uid)}"><div class="ak-who"><b>${esc(u.name || u.id)}</b><small>ID ${esc(u.id)}</small></div><label class="ak-f"><span>Jenis</span>${jOpt('staf', 'data-pj')}</label><label class="ak-f"><span>Area</span>${aOpt('', 'data-pa')}</label><div class="ak-acts"><button type="button" class="mk-btn" data-akx="ok">Setujui</button><button type="button" class="mk-quiet" data-akx="no">Tolak</button></div></div>`).join('') : '<p class="mk-empty">Tidak ada pendaftaran baru.</p>'}</article></div>
+    <article class="mk-card" data-card="akun" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Semua akun</h2><p>Ubah jenis atau area langsung tersimpan. Akun Forecast ikut bisa membuka halaman ini; perannya di Forecast tidak berubah.</p></div><span class="mk-count">${fmt(rows.length)} akun</span></div>
+      <div class="ak-tools"><input type="search" id="ak-q" placeholder="Cari nama atau ID" value="${esc(S.akQ || '')}"><div class="mk-seg" id="ak-f">${[['', 'Semua'], ['mk', 'Marketing'], ['fc', 'Forecast'], ['off', 'Nonaktif']].map(([k, l]) => `<button type="button" data-f2="${k}" class="${fl === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      ${rows.length ? rows.slice(pg.from, pg.to).map(row).join('') : '<p class="mk-empty">Tidak ada akun.</p>'}${pg.html}</article>
+    <article class="mk-card"><div class="mk-card-head"><div><h2>Jenis akun & hak akses</h2><p>Atur tab yang boleh dibuka tiap jenis dan siapa yang boleh menulis draf balasan ulasan. <b>Menyetujui & mengirim balasan ke Google: khusus Master.</b></p></div></div>
+      <div class="mk-table-wrap"><table class="mk-table ak-jt"><thead><tr><th>Jenis akun</th>${ALL_TABS.map(([, l]) => `<th>${l}</th>`).join('')}<th>Tulis draf balasan</th><th>Dipakai</th><th></th></tr></thead><tbody>
+      ${(S.akJ || J).map((j, i) => `<tr data-ji="${i}"><td><input class="ak-jn" value="${esc(j.nama)}" maxlength="30" aria-label="Nama jenis"><input class="ak-jk" value="${esc(j.ket || '')}" maxlength="120" placeholder="Keterangan" aria-label="Keterangan"></td>${ALL_TABS.map(([t]) => `<td><input type="checkbox" data-jt="${t}"${j.tabs.includes(t) ? ' checked' : ''} aria-label="${t}"></td>`).join('')}<td><input type="checkbox" data-jd${j.draf ? ' checked' : ''} aria-label="Tulis draf"></td><td>${fmt(AK.akun.filter(u => u.status !== 'pending' && u.role !== 'master' && jenisOf(u) === j.id).length)}</td><td>${(S.akJ || J).length > 1 ? `<button type="button" class="mk-quiet" data-jdel="${i}" aria-label="Hapus jenis">Hapus</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div><div class="ak-jbar"><button type="button" class="mk-quiet" data-jadd>+ Tambah jenis</button><button type="button" class="mk-btn" data-jsave${akBusy ? ' disabled' : ''}>Simpan jenis akun</button></div></article>`;
   };
-  draw(); if (ACC == null) loadAccounts().then(draw, () => { accMsg = 'Daftar akun belum bisa dimuat.'; draw(); });
+  const say = m => { akMsg = m; draw(); };
+  const call = async (data, okMsg) => { akBusy = true; draw(); try { await CALL('mkAkses', data); await loadAkun(); akMsg = okMsg; } catch (e) { akMsg = e?.message?.replace(/^.*?: /, '') || 'Belum berhasil, coba lagi.'; } akBusy = false; draw(); };
+  const readJ = () => [...el.querySelectorAll('.ak-jt tbody tr')].map((tr, i) => { const base = (S.akJ || AK.jenis)[i]; return { id: base.id, nama: tr.querySelector('.ak-jn').value.trim(), ket: tr.querySelector('.ak-jk').value.trim(), tabs: [...tr.querySelectorAll('[data-jt]')].filter(c => c.checked).map(c => c.dataset.jt), draf: tr.querySelector('[data-jd]').checked }; });
+  draw(); if (!AK) loadAkun().then(draw, e => say('Daftar akun belum bisa dimuat (' + (e?.message || 'galat') + ').'));
+  el.onsubmit = async e => {
+    e.preventDefault(); if (e.target.getAttribute('id') !== 'ak-new') return; const f = e.target, v = Object.fromEntries(new FormData(f));
+    v.id = v.id.trim().toLowerCase(); S.akJenis = v.jenis;
+    await call({ aksi: 'buat', ...v }, `Akun ${v.name} dibuat. ID: ${v.id} · Password: ${v.password} — catat dan bagikan sekarang, password tidak ditampilkan lagi.`);
+  };
   el.onclick = async e => {
-    const btn = e.target.closest('[data-act]'); if (!btn) return; const box = btn.closest('[data-uid]'), uid = box.dataset.uid, u = ACC.find(x => x.uid === uid), act = btn.dataset.act;
-    const patch = act === 'ok' ? { status: 'active', role: box.querySelector('[data-role]').value, approvedBy: ME.uid } : act === 'no' || act === 'off' ? { status: 'disabled' } : { status: 'active' };
-    el.querySelectorAll('button').forEach(b => b.disabled = true);
-    try { await updateDoc(doc(ME.db, 'forecastUsers', uid), patch); Object.assign(u, patch); accMsg = act === 'ok' ? `${u.name || u.id} disetujui sebagai ${ROLE_OPTS.find(r => r[0] === patch.role)[1]}.` : act === 'on' ? `${u.name || u.id} aktif lagi.` : `${u.name || u.id} dinonaktifkan.`; }
-    catch { accMsg = 'Perubahan belum tersimpan. Periksa koneksi lalu coba lagi.'; }
-    draw(); pendingBadge();
+    if (e.target.closest('[data-gen]')) { el.querySelector('#ak-new [name=password]').value = genPass(); return; }
+    const f2 = e.target.closest('[data-f2]'); if (f2) { S.akF = f2.dataset.f2; S.pg.akun = 0; return draw(); }
+    if (e.target.closest('[data-jadd]')) { S.akJ = readJ(); S.akJ.push({ id: 'jenis' + Date.now().toString(36).slice(-4), nama: 'Jenis baru', ket: '', tabs: ALL_TABS.map(x => x[0]), draf: false }); return draw(); }
+    const jd = e.target.closest('[data-jdel]'); if (jd) { S.akJ = readJ(); S.akJ.splice(+jd.dataset.jdel, 1); return draw(); }
+    if (e.target.closest('[data-jsave]')) { const list = readJ(); if (list.some(j => !j.nama)) return say('Nama jenis akun tidak boleh kosong.'); await call({ aksi: 'simpanJenis', list }, 'Jenis akun tersimpan.'); S.akJ = null; return draw(); }
+    const x = e.target.closest('[data-akx]'); if (!x) return; const box = x.closest('[data-uid]'), uid = box.dataset.uid, u = AK.akun.find(a => a.uid === uid), act = x.dataset.akx;
+    if (act === 'ok') return call({ aksi: 'atur', uid, setujui: true, jenis: box.querySelector('[data-pj]').value, area: box.querySelector('[data-pa]').value }, `${u.name || u.id} disetujui.`);
+    if (act === 'no' || act === 'off') return call({ aksi: 'atur', uid, status: 'disabled' }, `${u.name || u.id} ${act === 'no' ? 'ditolak' : 'dinonaktifkan'}.`);
+    if (act === 'on') return call({ aksi: 'atur', uid, status: 'active' }, `${u.name || u.id} aktif lagi.`);
+    if (act === 'pw') { const pw = genPass(); return call({ aksi: 'atur', uid, password: pw }, `Password baru ${u.name || u.id}: ${pw} — catat dan bagikan sekarang.`); }
   };
+  el.onchange = async e => {
+    const s = e.target.closest('[data-ak]'); if (!s) return; const uid = s.closest('[data-uid]').dataset.uid, u = AK.akun.find(a => a.uid === uid);
+    await call({ aksi: 'atur', uid, [s.dataset.ak]: s.value }, `${u.name || u.id}: ${s.dataset.ak === 'jenis' ? 'jenis akun' : 'area'} tersimpan.`);
+  };
+  el.oninput = e => { if (e.target.id === 'ak-q') { S.akQ = e.target.value; S.pg.akun = 0; clearTimeout(el._qt); el._qt = setTimeout(() => { draw(); const i = el.querySelector('#ak-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); } };
+}
+
+// ---------- balas ulasan ----------
+// Draf otomatis dari bintang + isi ulasan; penulis draf: Master atau jenis akun yang boleh; kirim: khusus Master.
+let RB = {};   // rid -> {teks, status, olehNama, dikirimOlehNama, pada, err}
+async function loadReplies() { if (!CALL || !canTab('ulasan')) return; try { const r = await CALL('mkBalasan', { aksi: 'daftar' }); RB = Object.fromEntries(r.list.map(x => [x.rid, x])); } catch { RB = {}; } }
+const sentWeb = r => RB[r.rid]?.status === 'terkirim';
+const hashStr = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+function draftFor(r, v = 0) {
+  const t = (r.txt || '').toLowerCase(), out = D.locById[r.loc]?.short || '', kak = r.who ? `Kak ${r.who}` : 'Kak', k = hashStr(r.rid || r.d + r.loc) + v, pick = a => a[k % a.length];
+  const has = re => re.test(t);
+  const parkir = has(/parkir/), rude = !parkir && has(/jutek|judes|cuek|kasar|tidak ramah|ga ramah|gak ramah|kurang ramah|mines|minus|galak/), stock = has(/habis|kosong|stok|tidak ada|ga ada|gak ada|nggak ada|ndak ada/), wait = has(/lama|antri|antre|lambat|nunggu|menunggu/);
+  const bad = has(/basi|keras|bau|asam|kering|gosong|jamur|rusak|kecewa|tidak enak|ga enak|gak enak|kurang enak|hambar|eneg/), clean = has(/kotor|jorok|lalat|semut/);
+  const taste = has(/enak|lembut|mantap|lezat|empuk|moist|rasa|endul|juara|favorit/), service = has(/ramah|pelayan|staf|staff|kasir|karyawan|cepat|sigap|helpful|informatif/), price = has(/murah|harga|terjangkau|worth/), place = has(/bersih|nyaman|adem|tempat/);
+  const sign = '\n\nSalam hangat,\nOma Opa Cakery';
+  if (r.s >= 4) {
+    const open = pick([`Terima kasih banyak, ${kak}! 🙏`, `Halo ${kak}, terima kasih sudah mampir ke Oma Opa Cakery ${out}! 😊`, `Wah, terima kasih untuk ulasannya, ${kak}! 🥰`]);
+    const mid = [];
+    if (taste) mid.push(pick(['Senang sekali kue kami cocok di lidah Kakak.', 'Senang dengarnya Kakak suka rasa kue kami.']));
+    if (service && !rude) mid.push(pick(['Pujian untuk tim kami sudah kami teruskan ke teman-teman di outlet.', 'Tim outlet pasti senang membaca ini.']));
+    if (price) mid.push('Kami memang ingin kue enak bisa dinikmati semua orang.');
+    if (place) mid.push('Kami akan terus menjaga outlet tetap bersih dan nyaman.');
+    if (rude) mid.push('Mohon maaf soal pelayanan yang kurang ramah; masukan ini kami sampaikan langsung ke kepala outlet supaya diperbaiki.');
+    if (stock) mid.push('Mohon maaf kalau ada produk yang sedang habis; kami terus memperbaiki jumlah kiriman ke outlet.');
+    if (!mid.length) mid.push(t ? 'Ulasan Kakak bikin semangat tim kami.' : (r.s === 5 ? 'Bintang 5 dari Kakak sangat berarti untuk kami.' : 'Penilaian dari Kakak sangat berarti untuk kami.'));
+    if (r.s === 4 && !rude) mid.push('Kalau ada yang bisa kami tingkatkan supaya jadi bintang 5, kabari kami ya.');
+    const close = pick(['Ditunggu kunjungan berikutnya ya!', `Sampai jumpa lagi di Oma Opa Cakery ${out}!`, 'Semoga hari Kakak semanis kue kami 🍰']);
+    return `${open} ${mid.join(' ')} ${close}${sign}`;
+  }
+  const mid = [];
+  if (stock) mid.push('Mohon maaf produk yang Kakak cari sedang habis; kami sedang memperbaiki jumlah kiriman ke outlet supaya lebih jarang kehabisan.');
+  if (wait) mid.push('Mohon maaf sudah membuat Kakak menunggu lama.');
+  if (bad) mid.push('Kualitas kue adalah prioritas kami; masukan ini langsung kami teruskan ke tim produksi untuk dicek.');
+  if (rude) mid.push('Sikap tim kami seharusnya tidak seperti itu; ini sudah kami sampaikan ke kepala outlet.');
+  if (clean) mid.push('Kebersihan outlet segera kami perbaiki.');
+  if (parkir) mid.push('Soal juru parkir, masukan ini kami sampaikan ke pengelola parkir di sekitar outlet supaya pelanggan lebih nyaman.');
+  if (price) mid.push('Masukan soal harga kami catat.');
+  if (!mid.length) mid.push(t ? 'Masukan Kakak kami catat dan kami sampaikan ke tim outlet.' : 'Kami ingin tahu apa yang kurang supaya bisa kami perbaiki.');
+  return `Halo ${kak}, terima kasih sudah meluangkan waktu menulis ulasan, dan mohon maaf atas pengalaman yang kurang menyenangkan di Oma Opa Cakery ${out}. ${mid.join(' ')} ${pick(['Boleh ceritakan lebih lanjut lewat DM Instagram @omaopacakery_jateng supaya bisa kami bantu? 🙏', 'Kalau berkenan, hubungi kami lewat DM Instagram @omaopacakery_jateng ya, Kak. 🙏'])}${sign}`;
+}
+function replyBox(r) {
+  const rb = RB[r.rid], txt = S.rDraft?.[r.rid] ?? rb?.teks ?? draftFor(r, S.rVar?.[r.rid] || 0);
+  return `<div class="rp-box" data-busy><textarea class="rp-txt" rows="6" maxlength="4000" data-rid="${esc(r.rid)}">${esc(txt)}</textarea>
+    <div class="rp-bar"><button type="button" class="mk-quiet" data-rp="alt">Ganti saran</button><span class="rp-sp"></span>
+    ${rb?.status === 'draf' ? '<button type="button" class="mk-quiet" data-rp="del">Hapus draf</button>' : ''}
+    ${canDraft() && !ME?.master ? '<button type="button" class="mk-btn" data-rp="save">Simpan draf untuk Master</button>' : ''}
+    ${ME?.master ? `<button type="button" class="mk-quiet" data-rp="save">Simpan draf</button><button type="button" class="mk-btn${S.rConfirm === r.rid ? ' rp-warn' : ''}" data-rp="send">${S.rConfirm === r.rid ? 'Yakin? Klik lagi untuk kirim' : 'Kirim ke Google'}</button>` : ''}
+    <button type="button" class="mk-quiet" data-rp="close">Tutup</button></div>
+    <p class="mk-note rp-msg" role="status">${esc(S.rMsg?.[r.rid] || (ME?.master ? 'Balasan tampil publik di Google Maps atas nama outlet. Bisa diubah lagi nanti.' : 'Draf akan muncul di daftar Master untuk disetujui.'))}</p></div>`;
+}
+function replyChip(r) {
+  const rb = RB[r.rid]; if (!rb) return '';
+  if (rb.status === 'terkirim') return ` · <span class="mk-chip good" title="Dikirim ${esc(rb.dikirimOlehNama)}">dibalas lewat web</span>`;
+  if (rb.status === 'draf') return ` · <span class="mk-chip warn" title="Draf oleh ${esc(rb.olehNama)}">draf menunggu Master</span>`;
+  if (rb.status === 'gagal') return ` · <span class="mk-chip bad" title="${esc(rb.err)}">gagal kirim</span>`;
+  return '';
+}
+async function replyAction(act, rid, el) {
+  const r = D.rv.find(x => x.rid === rid); if (!r) return;
+  const ta = el.querySelector(`textarea[data-rid="${CSS.escape(rid)}"]`), teks = ta?.value.trim() || '', loc = D.locById[r.loc], name = `${loc.acc}/locations/${loc.id}/reviews/${rid}`;
+  (S.rMsg ||= {}); (S.rDraft ||= {});
+  if (act === 'close') { S.rOpen = null; S.rConfirm = null; return render(); }
+  if (act === 'alt') { S.rVar = { ...(S.rVar || {}), [rid]: (S.rVar?.[rid] || 0) + 1 }; delete S.rDraft[rid]; if (RB[rid]?.status === 'draf') RB[rid] = { ...RB[rid], teks: draftFor(r, S.rVar[rid]) }; return render(); }
+  if (teks.length < 5 && act !== 'del') { S.rMsg[rid] = 'Tulis balasan dulu.'; return render(); }
+  S.rDraft[rid] = teks;
+  if (act === 'send' && S.rConfirm !== rid) { S.rConfirm = rid; return render(); }
+  S.rMsg[rid] = act === 'send' ? 'Mengirim ke Google…' : 'Menyimpan…'; render();
+  try {
+    if (act === 'send') { await CALL('mkKirimBalasan', { name, loc: r.loc, teks }); S.rMsg[rid] = ''; S.rOpen = null; S.rFlash = 'Balasan terkirim ke Google Maps.'; }
+    else if (act === 'save') { await CALL('mkBalasan', { aksi: 'draf', name, loc: r.loc, teks }); S.rMsg[rid] = ME?.master ? 'Draf tersimpan.' : 'Draf tersimpan dan menunggu persetujuan Master.'; }
+    else if (act === 'del') { await CALL('mkBalasan', { aksi: 'hapus', name }); delete S.rDraft[rid]; S.rMsg[rid] = 'Draf dihapus.'; }
+    await loadReplies(); delete S.rDraft[rid];
+  } catch (e) { S.rMsg[rid] = (e?.message || 'Belum berhasil').replace(/^.*?: /, ''); }
+  S.rConfirm = null; render();
 }
 
 // ---------- persiapan data ----------
@@ -153,7 +323,7 @@ function prep(x) {
   const ig = m.ig || null, igDays = ig ? Object.keys(ig.reach || {}).sort() : [];
   const adsByDay = {}; for (const r of m.ads?.daily || []) { const a = (adsByDay[r.d] ||= { spend: 0, imp: 0, link: 0, reach: 0 }); a.spend += r.spend; a.imp += r.imp; a.link += r.link; a.reach += r.reach || 0; }
   const adsDays = Object.keys(adsByDay).sort();
-  const rv = (g.reviews?.list || []).map(r => ({ loc: locations[r[0]]?.id, d: r[1], s: r[2], rep: !!r[3], txt: r[4] || '', who: r[5] || '' })).filter(r => r.loc);
+  const rv = (g.reviews?.list || []).map(r => ({ loc: locations[r[0]]?.id, d: r[1], s: r[2], rep: !!r[3], txt: r[4] || '', who: r[5] || '', rid: r[6] || '' })).filter(r => r.loc);
   const rvFirst = rv.length ? rv[rv.length - 1].d : g.start;
   const src = {
     g: { f: g.start, l: n ? addDays(g.start, li) : null, name: 'Google' },
@@ -342,7 +512,7 @@ const FK = ['mode', 'quick', 'day', 'month', 'year', 'from', 'to', 'area', 'outl
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const monthName = ym => `${MONTHS[+ym.slice(5) - 1]} ${ym.slice(0, 4)}`;
 const prevMonth = ym => addDays(ym + '-01', -1).slice(0, 7);
-function filterDefaults() { const u = D.until; return { mode: 'm', quick: 28, day: u, month: u.slice(0, 7), year: u.slice(0, 4), from: addDays(u, -29), to: u, area: '', outlet: '', cmp: 'ly', cfrom: addDays(u, -394), cto: addDays(u, -365) }; }
+function filterDefaults() { const u = D.until; return { mode: 'm', quick: 28, day: u, month: u.slice(0, 7), year: u.slice(0, 4), from: addDays(u, -29), to: u, area: ME?.area || '', outlet: '', cmp: 'ly', cfrom: addDays(u, -394), cto: addDays(u, -365) }; }
 const pickF = () => Object.fromEntries(FK.map(k => [k, S[k]]));
 function switchTab(tab) { S.tf[S.tab] = pickF(); S.tab = tab; Object.assign(S, S.tf[tab] || filterDefaults()); resetPages(); }
 const PRESETS = [['now', 'Bulan ini'], ['prev', 'Bulan lalu'], ['q7', '7 hari terakhir'], ['q28', '28 hari terakhir'], ['q90', '90 hari terakhir'], ['year', 'Tahun ini']];
@@ -373,9 +543,9 @@ function toolbarHtml() {
     ${S.popOpen === 'p' ? `<div class="tb-pop" role="dialog" aria-label="Pilih periode"><div class="tb-pre">${PRESETS.map(([k, l]) => `<button type="button" data-pre="${k}" class="${on === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="tb-cus"><span class="tb-lab">Pilih sendiri</span><div class="mk-seg tb-modes">${[['d', 'Hari'], ['m', 'Bulan'], ['y', 'Tahun'], ['r', 'Rentang']].map(([k, l]) => `<button type="button" data-pm="${k}" class="${S.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="tb-inputs">${custom}</div></div></div>` : ''}</div>
     ${cmpPill(months, years)}
-    ${areaOk ? `<label class="tb-pill tb-sel"><span class="sr">Area</span><select data-f="area" aria-label="Area"><option value="">Semua area</option>${Object.entries(AREAS).map(([k, l]) => `<option value="${k}"${S.area === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+    ${areaOk ? `<label class="tb-pill tb-sel"><span class="sr">Area</span><select data-f="area" aria-label="Area"${ME?.area ? ' disabled title="Akun ini dibatasi satu area"' : ''}><option value="">Semua area</option>${Object.entries(AREAS).map(([k, l]) => `<option value="${k}"${S.area === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
     ${scoped ? `<label class="tb-pill tb-sel"><span class="sr">Outlet</span><select data-f="outlet" aria-label="Outlet"><option value="">Semua outlet</option>${outlets.map(l => `<option value="${l.id}"${S.outlet === l.id ? ' selected' : ''}>${esc(l.short)}${l.status === 'OPEN' ? '' : l.status === 'CLOSED_TEMPORARILY' ? ' (tutup sementara)' : ' (tutup)'}</option>`).join('')}</select></label>` : ''}
-    ${(S.area || S.outlet) && areaOk ? '<button type="button" class="tb-reset" data-clear>Hapus filter</button>' : ''}</div>`;
+    ${(S.outlet || (S.area && !ME?.area)) && areaOk ? '<button type="button" class="tb-reset" data-clear>Hapus filter</button>' : ''}</div>`;
 }
 function cmpPill(months, years) {
   const c = S.cmp || 'ly', kind = c.startsWith('m:') ? 'm' : c.startsWith('y:') ? 'y' : c === 'r' ? 'r' : '';
@@ -398,7 +568,7 @@ document.addEventListener('click', e => {
   const pre = e.target.closest('[data-pre]');
   if (pre) { const k = pre.dataset.pre, cur = D.until.slice(0, 7); if (k === 'now') { S.mode = 'm'; S.month = cur; } else if (k === 'prev') { S.mode = 'm'; S.month = prevMonth(cur); } else if (k === 'year') { S.mode = 'y'; S.year = D.until.slice(0, 4); } else { S.mode = 'q'; S.quick = +k.slice(1); } S.popOpen = false; resetPages(); return render(); }
   const pm = e.target.closest('[data-pm]'); if (pm) { S.mode = pm.dataset.pm; resetPages(); return render(); }
-  if (e.target.closest('[data-clear]')) { S.area = ''; S.outlet = ''; resetPages(); return render(); }
+  if (e.target.closest('[data-clear]')) { S.area = ME?.area || ''; S.outlet = ''; resetPages(); return render(); }
   if (S.popOpen && !e.target.closest('.tb-pop')) { S.popOpen = false; drawToolbar(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.popOpen) { S.popOpen = false; drawToolbar(); } });
@@ -437,9 +607,10 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() 
 
 function kpi({ label, src, val, d, foot, sp, go }) { return `<article class="mk-card mk-kpi"${go ? ` data-go="${go}"` : ''}><div class="k-top"><span class="k-label">${label}</span><span class="mk-src">${src}</span></div><div class="k-val">${val}</div><div class="k-foot"><span>${foot}</span>${d}</div>${sp ?? ''}</article>`; }
 const noData = '<span class="mk-nodata">—</span>';
-const needsReply = r => !r.rep && (r.s <= 3 || r.txt);
+const isRep = r => r.rep || sentWeb(r);
+const needsReply = r => !isRep(r) && (r.s <= 3 || r.txt);
 const rvIn = (a, b, loc) => D.rv.filter(r => r.d >= a && r.d <= b && (loc ? r.loc === loc : inArea(r.loc)));
-function rvStats(list) { const n = list.length, rep = list.filter(r => r.rep).length, st = sum(list.map(r => r.s)); return { n, rep, avg: n ? st / n : 0, un: list.filter(needsReply).length }; }
+function rvStats(list) { const n = list.length, rep = list.filter(isRep).length, st = sum(list.map(r => r.s)); return { n, rep, avg: n ? st / n : 0, un: list.filter(needsReply).length }; }
 const legend = (ly = true) => `<div class="mk-legend"><span><i style="background:var(--s1)"></i>Periode ini</span>${ly ? `<span><i class="dash"></i>${esc(cmpName())}</span>` : ''}${S.mode === 'd' ? '<span><i style="background:var(--s2)"></i>Hari terpilih</span>' : ''}</div>`;
 
 function gKpi(label, key) {
@@ -510,8 +681,19 @@ function vMaps(el) {
 
 function reviewCards(list) {
   if (!list.length) return '<p class="mk-empty">Tidak ada ulasan.</p>';
-  return list.map(r => `<div class="mk-review"><div class="r-top"><span><span class="mk-stars${r.s <= 3 ? ' low' : ''}">${'★'.repeat(r.s)}<span style="opacity:.25">${'★'.repeat(5 - r.s)}</span></span> · <b>${esc(D.locById[r.loc]?.short || '')}</b>${r.who ? ` · ${esc(r.who)}` : ''}</span><span>${dLabelY(r.d)}${r.rep ? ' · <span class="mk-chip good">dibalas</span>' : needsReply(r) ? ' · <span class="mk-chip warn">belum dibalas</span>' : ''}</span></div><p class="${r.txt ? '' : 'empty'}">${r.txt ? esc(r.txt) : 'Tanpa teks (hanya bintang)'}</p></div>`).join('');
+  return list.map(r => {
+    const rb = RB[r.rid], canAct = r.rid && !r.rep && rb?.status !== 'terkirim' && (canDraft() || (ME?.master)), open = S.rOpen === r.rid && canAct;
+    const state = r.rep ? ' · <span class="mk-chip good">dibalas</span>' : rb ? replyChip(r) : needsReply(r) ? ' · <span class="mk-chip warn">belum dibalas</span>' : '';
+    const btn = canAct && !open ? `<button type="button" class="rp-open" data-rbtn="${esc(r.rid)}">${rb?.status === 'draf' ? (ME?.master ? 'Tinjau draf' : 'Ubah draf') : 'Balas'}</button>` : '';
+    return `<div class="mk-review${open ? ' rp-on' : ''}"><div class="r-top"><span><span class="mk-stars${r.s <= 3 ? ' low' : ''}">${'★'.repeat(r.s)}<span style="opacity:.25">${'★'.repeat(5 - r.s)}</span></span> · <b>${esc(D.locById[r.loc]?.short || '')}</b>${r.who ? ` · ${esc(r.who)}` : ''}</span><span>${dLabelY(r.d)}${state}</span></div><p class="${r.txt ? '' : 'empty'}">${r.txt ? esc(r.txt) : 'Tanpa teks (hanya bintang)'}</p>${rb?.status === 'terkirim' ? `<div class="rp-sent"><b>Balasan Oma Opa Cakery</b>${esc(rb.teks)}</div>` : ''}${btn}${open ? replyBox(r) : ''}</div>`;
+  }).join('');
 }
+document.addEventListener('click', e => {
+  if (!D) return;
+  const b = e.target.closest('[data-rbtn]'); if (b) { S.rOpen = b.dataset.rbtn; S.rConfirm = null; render(); setTimeout(() => document.querySelector(`textarea[data-rid="${CSS.escape(b.dataset.rbtn)}"]`)?.focus(), 30); return; }
+  const a = e.target.closest('[data-rp]'); if (a) { const box = a.closest('.rp-box'), rid = box.querySelector('textarea').dataset.rid; replyAction(a.dataset.rp, rid, box); }
+});
+document.addEventListener('input', e => { const t = e.target.closest('.rp-txt'); if (t) { (S.rDraft ||= {})[t.dataset.rid] = t.value; if (S.rConfirm) { S.rConfirm = null; const s = t.closest('.rp-box').querySelector('[data-rp=send]'); if (s) { s.textContent = 'Kirim ke Google'; s.classList.remove('rp-warn'); } } } });
 
 // ---- Ulasan ----
 function vUlasan(el) {
@@ -522,8 +704,10 @@ function vUlasan(el) {
   if (S.revView === 'reply') list = list.filter(needsReply).sort((a, b) => a.s - b.s || b.d.localeCompare(a.d));
   else if (S.revView === 'low') list = list.filter(r => r.s <= 3);
   else if (S.revView === 'text') list = list.filter(r => r.txt);
+  else if (S.revView === 'draf') list = list.filter(r => RB[r.rid]?.status === 'draf' && !isRep(r));
   const pg = pager('rev', list.length, 8);
-  const views = [['reply', 'Perlu dibalas'], ['all', 'Semua'], ['low', 'Bintang 1–3'], ['text', 'Berteks']];
+  const nDraf = inP.filter(r => RB[r.rid]?.status === 'draf' && !isRep(r)).length;
+  const views = [['reply', 'Perlu dibalas'], ...(nDraf || S.revView === 'draf' ? [['draf', `Draf menunggu (${nDraf})`]] : []), ['all', 'Semua'], ['low', 'Bintang 1–3'], ['text', 'Berteks']];
   // Grafik: per bulan memakai ringkasan bulanan (riwayat penuh), per hari/minggu memakai daftar ulasan.
   const g = gran(cw.days); let pts;
   if (g === 'm') { const ms = [...new Set(dates(cw.a, cw.b).map(d => d.slice(0, 7)))]; pts = ms.map(m => { let n = 0, rep = 0, s = 0; for (const [loc, v] of Object.entries(D.g.reviews?.byMonth?.[m] || {})) if (inArea(loc)) { n += v[0]; rep += v[1]; s += v[2]; } return { label: mLabel(m + '-01'), v: n, a: rep, tip: `<b>${mLabel(m + '-01')}</b><div class="t-row"><span>Ulasan</span><b>${fmt(n)}</b></div><div class="t-row"><span>Dibalas</span><b>${fmt(rep)}${n ? ` (${Math.round(rep / n * 100)}%)` : ''}</b></div>${n ? `<div class="t-row"><span>Rata-rata</span><b>${(s / n).toFixed(2).replace('.', ',')} ★</b></div>` : ''}` }; }); }
@@ -534,9 +718,10 @@ function vUlasan(el) {
     ${kpi({ label: 'Dibalas', src: 'MAPS', val: st.n ? Math.round(st.rep / st.n * 100) + '%' : noData, d: st.un ? `<span class="mk-delta down">${fmt(st.un)} perlu dibalas</span>` : '<span class="mk-delta up">beres</span>', foot: 'target 100%, maks 2 hari' })}
   </div>
   <article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Ulasan masuk</h2><p>Arahkan kursor untuk rata-rata bintang</p></div>${granCtl()}</div><div class="mk-legend"><span><i class="box" style="background:var(--s1)"></i>Dibalas</span><span><i class="box" style="background:var(--s2)"></i>Belum dibalas</span></div><div class="mk-chart" id="c-rev"></div></article>
-  <article class="mk-card" data-card="rev"><div class="mk-card-head"><div><h2>Daftar ulasan</h2><p>${esc(periodLabel())} · balas lewat Google Maps atau business.google.com (akun Outlet Excellent)</p></div><a class="mk-pill-link" href="https://business.google.com/reviews" target="_blank" rel="noopener">Buka Google Bisnis ↗</a></div>
+  <article class="mk-card" data-card="rev"><div class="mk-card-head"><div><h2>Daftar ulasan</h2><p>${esc(periodLabel())} · ${ME?.master ? 'klik Balas: saran balasan otomatis, Anda tinggal periksa lalu kirim' : canDraft() ? 'klik Balas untuk menulis draf; Master yang menyetujui & mengirim' : 'balasan dikirim oleh Master'}</p>${S.rFlash ? `<p class="rp-flash" role="status">${esc(S.rFlash)}</p>` : ''}</div><a class="mk-pill-link" href="https://business.google.com/reviews" target="_blank" rel="noopener">Buka Google Bisnis ↗</a></div>
   <div class="mk-filters" style="margin-bottom:12px"><div class="mk-seg" id="mk-rview">${views.map(([k, l]) => `<button type="button" data-rv="${k}" class="${S.revView === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="mk-count">${esc(scopeLabel())}</span></div>
   <div class="mk-reviews">${list.length ? reviewCards(list.slice(pg.from, pg.to)) : `<p class="mk-empty">${S.revView === 'reply' ? 'Semua ulasan di periode ini sudah beres. 🎉' : 'Tidak ada ulasan.'}</p>`}</div>${pg.html}</article>`;
+  S.rFlash = '';
   barChart($('#c-rev'), { name: 'Ulasan', stack: ['var(--s1)', 'var(--s2)'], pts });
   $('#mk-rview').onclick = e => { const b = e.target.closest('[data-rv]'); if (b) { S.revView = b.dataset.rv; S.pg.rev = 0; render(); } };
 }
@@ -579,6 +764,35 @@ function vIklan(el) {
   </div>
   <article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Belanja iklan</h2><p>Semua akun iklan Meta</p></div>${granCtl()}</div><div class="mk-chart" id="c-ads"></div></article>
   <article class="mk-card" data-card="camp"><div class="mk-card-head"><div><h2>Kampanye</h2><p>Kampanye yang berjalan di bulan ${[...months].sort().map(m => mLabel(m + '-01')).join(', ')} · angka per bulan penuh</p></div><span class="mk-count">${fmt(cl.length)} kampanye</span></div>
-  ${cl.length ? `<div class="mk-table-wrap"><table class="mk-table"><thead><tr><th>Kampanye</th><th>Tujuan</th><th>Belanja</th><th>Jangkauan</th><th>Klik link</th><th>Rp / klik</th></tr></thead><tbody>${cl.slice(pg.from, pg.to).map(c => { const o = OBJ[c.obj] || [String(c.obj || '').replace('OUTCOME_', ''), '']; return `<tr><td class="name" style="white-space:normal;max-width:340px">${esc(c.name)}<small>${mLabel(c.last + '-01')}</small></td><td><span class="mk-chip ${o[1]}">${esc(o[0])}</span></td><td>${rp(c.spend)}</td><td>${compact(c.reach)}</td><td>${fmt(c.link)}</td><td>${c.link ? rp(c.spend / c.link) : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>${pg.html}<p class="mk-note">Total ${rp(tsp)}. Tujuan Awareness (kuning) membeli jangkauan; Traffic/Penjualan (hijau) mengarahkan orang bertindak.</p>` : '<p class="mk-empty">Tidak ada kampanye berjalan di periode ini.</p>'}</article>`;
+  ${cl.length ? `<div class="mk-table-wrap"><table class="mk-table"><thead><tr><th>Kampanye</th><th>Tujuan</th><th>Belanja</th><th>Jangkauan</th><th>Klik link</th><th>Rp / klik</th></tr></thead><tbody>${cl.slice(pg.from, pg.to).map(c => { const o = OBJ[c.obj] || [String(c.obj || '').replace('OUTCOME_', ''), '']; return `<tr class="row${S.adCamp === c.name ? ' open' : ''}" data-camp="${esc(c.name)}" title="Lihat iklan di kampanye ini"><td class="name" style="white-space:normal;max-width:340px">${esc(c.name)}<small>${mLabel(c.last + '-01')} · ${fmt(adsIn(months).filter(a => a.camp === c.name).length)} iklan</small></td><td><span class="mk-chip ${o[1]}">${esc(o[0])}</span></td><td>${rp(c.spend)}</td><td>${compact(c.reach)}</td><td>${fmt(c.link)}</td><td>${c.link ? rp(c.spend / c.link) : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>${pg.html}<p class="mk-note">Total ${rp(tsp)}. Klik kampanye untuk melihat iklannya. Tujuan Awareness (kuning) membeli jangkauan; Traffic/Penjualan (hijau) mengarahkan orang bertindak.</p>` : '<p class="mk-empty">Tidak ada kampanye berjalan di periode ini.</p>'}</article>
+  ${adsCard(months)}`;
   barChart($('#c-ads'), { name: 'Belanja', fmtV: rp, pts });
+  el.onclick = e => {
+    const cr = e.target.closest('tr[data-camp]'); if (cr) { S.adCamp = S.adCamp === cr.dataset.camp ? '' : cr.dataset.camp; S.adOpen = null; S.pg.ads = 0; render(); document.querySelector('[data-card="ads"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (e.target.closest('[data-adclear]')) { S.adCamp = ''; S.pg.ads = 0; return render(); }
+    const ar = e.target.closest('[data-ad]'); if (ar && !e.target.closest('a')) { S.adOpen = S.adOpen === ar.dataset.ad ? null : ar.dataset.ad; render(); }
+  };
+}
+// ---- daftar iklan (materi + angka) ----
+const AD_STATUS = { ACTIVE: ['Aktif', 'good'], PAUSED: ['Dijeda', ''], CAMPAIGN_PAUSED: ['Kampanye dijeda', ''], ADSET_PAUSED: ['Set iklan dijeda', ''], ARCHIVED: ['Diarsipkan', ''], DELETED: ['Dihapus', ''], DISAPPROVED: ['Ditolak', 'bad'], WITH_ISSUES: ['Bermasalah', 'bad'], PENDING_REVIEW: ['Ditinjau', 'warn'] };
+const CTA = { LEARN_MORE: 'Pelajari lebih lanjut', SHOP_NOW: 'Belanja sekarang', ORDER_NOW: 'Pesan sekarang', MESSAGE_PAGE: 'Kirim pesan', WHATSAPP_MESSAGE: 'Kirim WhatsApp', GET_DIRECTIONS: 'Petunjuk arah', CALL_NOW: 'Telepon', SEND_MESSAGE: 'Kirim pesan', INSTAGRAM_MESSAGE: 'Kirim pesan IG', VIEW_INSTAGRAM_PROFILE: 'Lihat profil IG', SIGN_UP: 'Daftar', BOOK_TRAVEL: 'Pesan', NO_BUTTON: '' };
+function adsIn(months) {
+  return (D.m.ads?.ads || []).map(a => { const t = [0, 0, 0, 0, 0, 0], ms = []; for (const [m, v] of Object.entries(a.mo || {})) if (months.has(m)) { v.forEach((x, i) => { t[i] += x; }); ms.push(m); } return { ...a, t, ms: ms.sort() }; }).filter(a => a.t[0] > 0);
+}
+function adsCard(months) {
+  if (!D.m.ads?.ads) return '<article class="mk-card" data-card="ads"><div class="mk-card-head"><div><h2>Iklan</h2><p>Materi iklan tampil setelah pembaruan data berikutnya.</p></div></div></article>';
+  let list = adsIn(months); if (S.adCamp) list = list.filter(a => a.camp === S.adCamp);
+  list.sort((a, b) => b.t[0] - a.t[0]);
+  const pg = pager('ads', list.length, 6);
+  const thumb = (a, cls = 'ad-th') => a.thumb ? `<img class="${cls}" src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'${cls} ad-noimg',textContent:'Tanpa gambar'}))">` : `<span class="${cls} ad-noimg">Tanpa gambar</span>`;
+  const st = a => { const x = AD_STATUS[a.status] || [a.status ? a.status.toLowerCase() : '', '']; return x[0] ? `<span class="mk-chip ${x[1]}">${esc(x[0])}</span>` : ''; };
+  const detail = a => { const [sp, imp, reach, link, eng, msg] = a.t, o = OBJ[a.obj] || [String(a.obj || '').replace('OUTCOME_', ''), ''];
+    return `<div class="ad-detail">${thumb(a, 'ad-big')}<div><div class="ad-meta">${st(a)} <span class="mk-chip ${o[1]}">${esc(o[0])}</span>${a.type === 'video' ? ' <span class="mk-chip">Video</span>' : ''}</div>
+      ${a.title ? `<h3>${esc(a.title)}</h3>` : ''}<p class="ad-body">${a.body ? esc(a.body) : '<span class="muted">Teks iklan tidak tersedia (iklan memakai postingan yang sudah ada).</span>'}</p>
+      ${CTA[a.cta] ? `<p class="ad-cta">Tombol: <b>${esc(CTA[a.cta])}</b></p>` : ''}
+      <dl class="ad-stats"><div><dt>Belanja</dt><dd>${rp(sp)}</dd></div><div><dt>Tayangan</dt><dd>${fmt(imp)}</dd></div><div><dt>Jangkauan</dt><dd>${fmt(reach)}</dd></div><div><dt>Klik link</dt><dd>${fmt(link)}</dd></div><div><dt>Rp / klik</dt><dd>${link ? rp(sp / link) : '—'}</dd></div><div><dt>Interaksi</dt><dd>${fmt(eng)}</dd></div><div><dt>Chat dimulai</dt><dd>${fmt(msg)}</dd></div><div><dt>CPM</dt><dd>${imp ? rp(sp / imp * 1000) : '—'}</dd></div></dl>
+      <p class="mk-note" style="margin:8px 0">Kampanye: ${esc(a.camp)} · Set iklan: ${esc(a.set || '—')} · Dibuat ${a.created ? dLabelY(a.created) : '—'} · Angka bulan ${a.ms.map(m => mLabel(m + '-01')).join(', ')}</p>
+      <div class="ad-links">${a.ig ? `<a class="mk-pill-link" href="${esc(a.ig)}" target="_blank" rel="noopener">Lihat di Instagram ↗</a>` : ''}${a.fb ? `<a class="mk-pill-link" href="${esc(a.fb)}" target="_blank" rel="noopener">Lihat di Facebook ↗</a>` : ''}<a class="mk-pill-link" href="https://adsmanager.facebook.com/adsmanager/manage/ads?act=${esc(String(a.acc).replace('act_', ''))}&selected_ad_ids=${esc(a.id)}" target="_blank" rel="noopener">Buka di Ads Manager ↗</a></div></div></div>`; };
+  return `<article class="mk-card" data-card="ads" style="margin-top:14px"><div class="mk-card-head"><div><h2>Iklan</h2><p>${S.adCamp ? `Kampanye <b>${esc(S.adCamp)}</b> · <button type="button" class="mk-link" data-adclear>tampilkan semua</button>` : 'Semua iklan yang berbelanja di periode ini'} · klik untuk melihat materi & rinciannya</p></div><span class="mk-count">${fmt(list.length)} iklan</span></div>
+  ${list.length ? `<div class="ad-list">${list.slice(pg.from, pg.to).map(a => `<div class="ad-row${S.adOpen === a.id ? ' open' : ''}" data-ad="${esc(a.id)}" role="button" tabindex="0" aria-expanded="${S.adOpen === a.id}">${thumb(a)}<div class="ad-txt"><b>${esc(a.name)}</b><span>${esc((a.body || a.title || a.camp).slice(0, 140))}</span><small>${st(a)} ${a.ms.length ? mLabel(a.ms[0] + '-01') + (a.ms.length > 1 ? '–' + mLabel(a.ms.at(-1) + '-01') : '') : ''}</small></div><div class="p-num">${rp(a.t[0])}<small>${fmt(a.t[3])} klik · ${compact(a.t[2])} jangkauan</small></div></div>${S.adOpen === a.id ? detail(a) : ''}`).join('')}</div>${pg.html}` : '<p class="mk-empty">Tidak ada iklan yang berbelanja di periode ini.</p>'}</article>`;
 }
