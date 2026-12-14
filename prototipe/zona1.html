@@ -6791,7 +6791,7 @@ function bcGlyph(k){return '<svg viewBox="0 0 24 24" width="15" height="15" aria
 /* ---------- siapa yang sedang dilawan ---------- */
 function bcWho(){try{
   if(BC.hold)return BC.hold;
-  if(fight){const k=!fight.k?'gump':(fight.k==='tk'||fight.k==='kp')?fight.k:null;return k&&BC.re===k?k:null;}
+  if(fight){const k=!fight.k?'gump':(fight.k==='tk'||fight.k==='kp')?fight.k:null;return k||null;}   /* 14 Des: pertarungan cerita pertama juga dinilai (tanpa papan HUD) */
   if(scene!=='takhta')return null;
   if(R3.on){if(R3.view)return null;return (R3.st==='run'||R3.st==='ko')?'p3':null;}
   if(R2.on){return (R2.st==='run'||R2.st==='ko'||R2.st==='load')?'p2':null;}
@@ -6801,7 +6801,7 @@ function bcRunning(b){try{if(BC.hold)return false;if(b==='gump'||b==='tk'||b==='
 function bcCanRetry(b){try{if(KO||BC.cardOn)return false;if(b==='gump'||b==='tk'||b==='kp')return !!fight&&!fight.end;if(b==='p1')return !PD.end&&PD.st!=='caught';if(b==='p2')return R2.st==='run'&&!R2.ko;if(b==='p3')return R3.st==='run'&&!R3.ko;}catch(_){}return false;}
 function bcNew(b,k){Object.assign(BC,{b,key:k,el:0,fail:[0,0,0],ok:[0,0,0],rest:null,restN:0,thr:0,hit:0,seen:new WeakSet(),kpHit:0,kpEat:0,noise:0,ask:0,bdK:''});}
 function bcFail(i){if(BC.fail[i]||BC.ok[i])return;BC.fail[i]=1;try{tone(392,262,.16,.035,'triangle');}catch(_){}const c=bdEl.querySelectorAll('.bc-k')[i];if(c){c.classList.remove('sh');void c.offsetWidth;c.classList.add('sh');}}
-function bcOk(i){if(BC.ok[i]||BC.fail[i])return;BC.ok[i]=1;try{msJingle('tick');}catch(_){}const c=bdEl.querySelectorAll('.bc-k')[i];if(c){c.classList.remove('pp');void c.offsetWidth;c.classList.add('pp');}}
+function bcOk(i){if(BC.ok[i]||BC.fail[i])return;BC.ok[i]=1;try{if(BC.re)msJingle('tick');}catch(_){}const c=bdEl.querySelectorAll('.bc-k')[i];if(c){c.classList.remove('pp');void c.offsetWidth;c.classList.add('pp');}}
 /* dipanggil tiap frame dari fightTick / pdTick */
 function bcFrame(dt){const b=bcWho();if(!b){if(BC.b&&!BC.hold)BC.b=null;return;}const k=bcKey(b);if(k==null)return;if(b!==BC.b||k!==BC.key)bcNew(b,k);
   if(bcRunning(b))BC.el+=Math.min(dt||0,.1);
@@ -6859,9 +6859,12 @@ bcOv.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('bu
   else if(t.dataset.re){bcClose();BC.hold=null;bcCont=null;bcRetry(b);}});
 addEventListener('keydown',e=>{if(!BC.cardOn)return;if(e.key==='Tab'||e.key==='Enter'||e.key===' ')return;e.stopPropagation();},true);
 /* menang: tahan dulu, tampilkan kartu */
-{const _f=finishFight;finishFight=function(now){const f=fight;if(f&&!f.k&&BC.re==='gump'){f.endT=1e15;bcCard('gump',null,{re:1,lose:f.end!=='win'});return;}return _f.apply(this,arguments);};}
-{const _f=tkFinish;tkFinish=function(now){const f=fight;if(f&&BC.re==='tk'){f.endT=1e15;bcCard('tk',null,{re:1,lose:f.end!=='win'});return;}return _f.apply(this,arguments);};}
-{const _f=kpFinish;kpFinish=function(now){const f=fight;if(f&&BC.re==='kp'){f.done=1;f.endT=1e15;bcCard('kp',null,{re:1,lose:f.end!=='win'});return;}return _f.apply(this,arguments);};}
+/* menang di alur cerita (bukan Tantang lagi): nilai diam-diam → skor & medali tersimpan + masuk papan skor online (owner 14 Des) */
+function bcStory(b,f){try{if(!f||f.end!=='win'||BC.re||BC.b!==b||BC.sj===BC.key)return;BC.sj=BC.key;const R=bcJudge(b);
+  setTimeout(()=>{try{if(!toastEl.classList.contains('on')&&!(typeof DL!=='undefined'&&DL.on))toast('Skor <b>'+bcN(R.sc)+'</b> tercatat di <b>papan skor</b> '+BCD[b].nm+'. Lihat di Buku Misi.',4200);}catch(_){}},3800);}catch(_){}}
+{const _f=finishFight;finishFight=function(now){const f=fight;if(f&&!f.k&&BC.re==='gump'){f.endT=1e15;bcCard('gump',null,{re:1,lose:f.end!=='win'});return;}if(f&&!f.k)bcStory('gump',f);return _f.apply(this,arguments);};}
+{const _f=tkFinish;tkFinish=function(now){const f=fight;if(f&&BC.re==='tk'){f.endT=1e15;bcCard('tk',null,{re:1,lose:f.end!=='win'});return;}bcStory('tk',f);return _f.apply(this,arguments);};}
+{const _f=kpFinish;kpFinish=function(now){const f=fight;if(f&&BC.re==='kp'){f.done=1;f.endT=1e15;bcCard('kp',null,{re:1,lose:f.end!=='win'});return;}bcStory('kp',f);return _f.apply(this,arguments);};}
 {const _f=r3Finale;r3Finale=function(now){if(!BC.pass&&!R3.view){R3.st='hold';bcCard('p3',()=>{BC.pass=1;R3.st='run';try{r3Finale(performance.now());}finally{BC.pass=0;}});return;}return _f.apply(this,arguments);};}
 /* Fase 1 & 2: medali ditempel di kartu akhir yang sudah ada */
 {const _f=pdWin;pdWin=function(now){if(!PD.view&&BC.b==='p1'){BC.p1R=bcJudge('p1');}else BC.p1R=null;return _f.apply(this,arguments);};}
