@@ -90,6 +90,24 @@ exports.jejakGameAdmin = onCall({ memory: '256MiB', maxInstances: 5 }, async (re
   const pr = await peran(req.auth.uid);
   if (!pr.staf) throw new HttpsError('permission-denied', 'Khusus staff.');
   const data = req.data || {};
+  // Hapus catatan uji (Master/Admin Utama): hapus dok pemain + kurangi rekap harian pada hari terakhirnya (tidak mengubah total)
+  if (data.aksi === 'hapusUji') {
+    if (!pr.pengelola) throw new HttpsError('permission-denied', 'Khusus Master/Admin Utama.');
+    const id = bersih(data.id, 60);
+    if (!/^[gu]_[A-Za-z0-9_]{6,58}$/.test(id)) throw new HttpsError('invalid-argument', 'id');
+    const ref = db().doc('gamePemain/' + id);
+    const s = await ref.get();
+    if (!s.exists) return { ok: true, ada: false };
+    const x = s.data() || {};
+    if (!x.staf && x.lastDay && x.lastDay === hariWib(num(x.firstMs, 0))) {
+      const inc = admin.firestore.FieldValue.increment;
+      const h = { pemain: inc(-1), pemainBaru: inc(-1), sesi: inc(-num(x.sesi, 0)), detik: inc(-num(x.detik, 0)) };
+      h[x.member ? 'member' : 'tamu'] = inc(-1); h[x.dev === 'hp' ? 'hp' : 'laptop'] = inc(-1);
+      await db().doc('gameHarian/' + x.lastDay).set(h, { merge: true });
+    }
+    await ref.delete();
+    return { ok: true, ada: true };
+  }
   const urut = data.urut === 'detik' ? 'detik' : 'lastMs';
   const now = Date.now();
   const hariList = [];
