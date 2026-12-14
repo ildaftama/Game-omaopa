@@ -45,7 +45,7 @@ function forecastUserValid(d) {
     && d.id is string && d.id.matches('^[a-z0-9][a-z0-9._-]{2,29}$')
     && d.name is string && d.name.size() > 0 && d.name.size() <= 40
     && d.status in ['pending','active','disabled']
-    && d.role in ['','master','factory','spv','forecaster','analyst','esbadmin','guest','cs']
+    && d.role in ['','master','factory','spv','forecaster','analyst','esbadmin','guest','cs','marketing']
     && (!('char' in d) || d.char in ['','f1','f2','ga1','ga2','ga3','gmk','ghr','gbd','gout','gfba']);
 }
 // Daftar sendiri: hanya akun @forecast.omaopa.fun miliknya, status menunggu, tanpa peran.
@@ -161,7 +161,8 @@ function forecastMasterUser() {
       || forecastUserIn(['master']));
 }
 match /forecastPlans/{key} {
-  allow read: if forecastViewer();
+  // Owner 2026-12-15: dok metrik marketing juga dibaca akun Admin CS & Marketing (halaman /marketing).
+  allow read: if forecastViewer() || (key == 'reference_00000000000000a0_0' && forecastUserIn(['cs','marketing']));
   allow create: if forecastReference(request.resource.data,key) || (forecastPlanner() && forecastRecord(request.resource.data,key)
     && (forecastOpenDate(request.resource.data.date) || (forecastLateEditor() && forecastLateLogged(key, request.resource.data.revision)))
     && request.resource.data.revision == 1

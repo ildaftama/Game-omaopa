@@ -76,7 +76,7 @@ async function resolveRole(user){
  const s=await getDoc(doc(db,'forecastUsers',user.uid)),d=s.exists()?s.data():null;return {src:'forecastUsers',role:window.ForecastRolePolicy.fromUser(d),raw:d};
 }
 const roleOf=(src,d)=>src==='staff'?d:window.ForecastRolePolicy.fromUser(d);
-function deniedText(r){const st=r.raw?.status;return st==='pending'?'Akun Anda sudah terdaftar dan sedang menunggu persetujuan Master.':st==='disabled'?'Akun ini dinonaktifkan Master.':r.src==='forecastUsers'?'Akun ini belum punya peran. Hubungi Master.':'Akun ini belum memiliki akses ke halaman Forecast.';}
+function deniedText(r){const st=r.raw?.status;if(st==='active'&&r.raw?.role==='marketing')return 'Akun ini khusus halaman Marketing (omaopa.fun/marketing).';return st==='pending'?'Akun Anda sudah terdaftar dan sedang menunggu persetujuan Master.':st==='disabled'?'Akun ini dinonaktifkan Master.':r.src==='forecastUsers'?'Akun ini belum punya peran. Hubungi Master.':'Akun ini belum memiliki akses ke halaman Forecast.';}
 // Unduh modul bersamaan dengan data setelah akses terverifikasi. Hanya mengunduh, belum dijalankan.
 function preloadApp(){for(const tag of document.querySelectorAll('script[data-forecast-src]')){const l=document.createElement('link');l.rel='preload';l.as='script';l.href=tag.dataset.forecastSrc;document.head.appendChild(l);}}
 async function loadApp(){if(loaded)return;if(loading)return loading;loading=(async()=>{const tags=[...document.querySelectorAll('script[data-forecast-src]')],N=tags.length,M=Math.max(N-1,1);let done=0;flStage(3,22,22+56/M,`Modul 0 dari ${N-1}`);await nextPaint();await Promise.all(tags.map(tag=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=tag.dataset.forecastSrc;s.async=false;s.onload=()=>{(window.__scriptT||(window.__scriptT=[])).push([tag.dataset.forecastSrc.split('?')[0],Math.round(performance.now())]);done++;if(done>=N-1)flStage(4,78,99,'Menyusun dashboard, mohon tunggu');else flStage(3,22+56*done/M,22+56*(done+1)/M,`Modul ${done} dari ${N-1}`);resolve();};s.onerror=()=>reject(Error('load'));document.head.appendChild(s);})));loaded=true;})();return loading;}
@@ -283,7 +283,7 @@ window.ForecastMasterNotesAPI={
 };
 // Akun saya & ganti password (owner 2026-11-24). Akun ID memasukkan password lama dulu; akun lama
 // (nomor HP + PIN) tidak bisa diganti dari sini.
-const ROLE_NAME={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',super:'Admin Utama',admin:'Admin'};
+const ROLE_NAME={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',cs:'Admin CS',marketing:'Marketing',super:'Admin Utama',admin:'Admin'};
 function accountButton(){
  const out=document.querySelector('[data-forecast-signout]');if(!out||document.querySelector('[data-account-open]'))return;
  const b=document.createElement('button');b.type='button';b.className=out.className;b.dataset.accountOpen='';b.textContent='Akun saya';out.before(b);

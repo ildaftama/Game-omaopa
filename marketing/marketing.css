@@ -141,6 +141,16 @@ table.mk-table{width:100%;border-collapse:collapse;font-size:12.5px}
 .mk-gate input:focus{outline:2px solid #c9d8ee;border-color:var(--s1)}
 .mk-btn{border:0;background:var(--ink);color:#fff;border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer}
 .mk-btn:disabled{opacity:.6}
+.mk-btn-ghost{background:#fff;color:var(--ink);border:1px solid var(--line);width:100%}
+.mk-btn-ghost:hover{border-color:#c9d2df}
+.mk-link{border:0;background:none;padding:0;color:var(--navy);font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.mk-hint{font-size:11px;color:var(--faint);margin-top:-6px}
+.mk-gate .mk-err:empty{display:none}
+.mk-acc{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--grid);flex-wrap:wrap}
+.mk-acc small{display:block;color:var(--faint);font-size:11.5px}
+.mk-acc-acts{display:flex;gap:8px;align-items:center}
+.mk-acc-acts select{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:#fff}
+.mk-acc-acts .mk-btn{padding:7px 12px;font-size:12px}
 .mk-err{color:var(--bad);font-size:12px;margin:4px 0 0}
 .mk-gate .mk-alt{font-size:12px;color:var(--sub);margin-top:14px}
 .mk-bar{height:3px;background:var(--grid);border-radius:2px;overflow:hidden;margin-top:16px}

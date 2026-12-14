@@ -2,7 +2,7 @@
 // Peran Forecast. Akun lama (nomor HP + PIN) memakai flag di staff/{uid}. Akun baru (ID + password,
 // owner 2026-11-24) memakai forecastUsers/{uid} dan dipetakan ke flag yang sama lewat fromUser().
 (function(root){
- const ROLE_LABEL={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',cs:'Admin CS'};
+ const ROLE_LABEL={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',cs:'Admin CS',marketing:'Marketing'};
  const api={
   allowed:r=>!!r&&(r.admin===true||r.super===true||r.master===true),
   manager:r=>!!r&&(r.super===true||r.master===true),
@@ -40,6 +40,8 @@
    if(d.role==='analyst')return {...base,analyst:true,noSettings:true};
    if(d.role==='esbadmin')return {...base,esbadmin:true,noSettings:true};
    if(d.role==='cs')return {...base,cs:true,noSettings:true};
+   // Owner 2026-12-15: akun Marketing hanya membuka omaopa.fun/marketing.
+   if(d.role==='marketing')return {...base,marketing:true,noSettings:true};
    if(d.role==='guest')return {...base,guest:true,noSettings:true,...(!d.char||d.char==='guest'?{audit:true}:{})};
    return null;
   },

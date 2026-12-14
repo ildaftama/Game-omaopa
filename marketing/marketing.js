@@ -1,10 +1,10 @@
 'use strict';
 // /marketing (owner 2026-12-15): metrik Instagram, iklan Meta dan Google Maps. Data dari satu dokumen privat
 // forecastPlans/reference_00000000000000a0_0 (kind 'marketing'), diperbarui otomatis tiap pagi oleh
-// integration/marketing-pull.mjs. Akses: Master, Factory Manager, SPV (dan akun audit).
+// integration/marketing-pull.mjs. Akses: semua akun Forecast aktif + akun Marketing (daftar di sini, disetujui Master).
 import { getApps, getApp, initializeApp } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js';
-import { getFirestore, doc, getDoc } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js';
+import { getFirestore, doc, getDoc, setDoc, updateDoc, getDocs, collection, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
 
 const KEY = 'reference_00000000000000a0_0';
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('dev');
@@ -41,31 +41,95 @@ if (DEV) {
 } else {
   const fbApp = getApps().some(a => a.name === '[DEFAULT]') ? getApp() : initializeApp({ apiKey: 'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg', authDomain: 'oma-opa-game.firebaseapp.com', projectId: 'oma-opa-game', appId: '1:737187594894:web:07e8fdd4dbb2e5fa903fdf' });
   const auth = getAuth(fbApp), db = getFirestore(fbApp), DOMAIN = 'forecast.omaopa.fun';
+  // Owner 2026-12-15: semua akun Forecast yang aktif boleh membuka /marketing; orang baru bisa daftar di sini
+  // (menunggu persetujuan Master, lalu diberi peran Marketing atau peran lain).
+  const idOk = id => /^[a-z0-9][a-z0-9._-]{2,29}$/.test(id), passOk = p => p.length >= 8 && /[a-z]/i.test(p) && /\d/.test(p);
+  let mode = 'id', registering = null;
   $('#mk-signout').onclick = () => signOut(auth);
-  const loginForm = (err = '') => gateMsg(`<p class="mk-sub">Masuk dengan akun tim Forecast.</p><form id="mk-login"><label>ID akun<input name="id" autocomplete="username" autocapitalize="none" required></label><label>Password<input name="pw" type="password" autocomplete="current-password" required></label><button class="mk-btn" type="submit">Masuk</button>${err ? `<p class="mk-err">${esc(err)}</p>` : ''}</form><p class="mk-alt">Masuk memakai nomor HP? <a href="../forecast/">Masuk lewat Forecast</a>, lalu buka halaman ini lagi.</p>`);
-  document.addEventListener('submit', async e => {
-    if (e.target.id !== 'mk-login') return; e.preventDefault();
-    const f = e.target, b = f.querySelector('button'); b.disabled = true; b.textContent = 'Memeriksa…';
-    try { await signInWithEmailAndPassword(auth, f.elements.id.value.trim().toLowerCase() + '@' + DOMAIN, f.elements.pw.value); }
-    catch { loginForm('ID atau password salah.'); }
+  const pw = (n, ac) => `<label>${n === 'pw2' ? 'Ulangi password' : 'Password'}<input name="${n}" type="password" autocomplete="${ac}" maxlength="64" required></label>`;
+  const loginForm = (err = '') => {
+    const e = err ? `<p class="mk-err" role="status">${esc(err)}</p>` : '<p class="mk-err" role="status"></p>';
+    if (mode === 'register') return gateMsg(`<p class="mk-sub">Daftar akun. Akun aktif setelah disetujui Master.</p><form id="mk-register"><label>ID<input name="id" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></label><small class="mk-hint">3–30 huruf kecil, angka, titik, garis bawah, atau strip.</small><label>Nama<input name="name" autocomplete="name" maxlength="40" required></label>${pw('pw', 'new-password')}<small class="mk-hint">Minimal 8 karakter, campuran huruf dan angka.</small>${pw('pw2', 'new-password')}<button class="mk-btn" type="submit">Daftar</button>${e}</form><p class="mk-alt"><button type="button" class="mk-link" data-mode="id">Sudah punya akun? Masuk</button></p>`);
+    if (mode === 'phone') return gateMsg(`<p class="mk-sub">Masuk dengan nomor HP dan PIN (akun Master).</p><form id="mk-phone"><label>Nomor HP<input name="phone" inputmode="tel" autocomplete="tel" required></label><label>PIN<input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label><button class="mk-btn" type="submit">Masuk</button>${e}</form><p class="mk-alt"><button type="button" class="mk-link" data-mode="id">Masuk dengan ID akun</button></p>`);
+    gateMsg(`<p class="mk-sub">Masuk dengan akun Forecast atau akun Marketing.</p><form id="mk-login"><label>ID akun<input name="id" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>${pw('pw', 'current-password')}<button class="mk-btn" type="submit">Masuk</button>${e}</form><p class="mk-alt"><button type="button" class="mk-btn mk-btn-ghost" data-mode="register">Daftar akun baru</button></p><p class="mk-alt"><button type="button" class="mk-link" data-mode="phone">Masuk dengan nomor HP (khusus akun Master)</button></p>`);
+  };
+  gate.addEventListener('click', e => { const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; loginForm(); } });
+  gate.addEventListener('submit', async e => {
+    const f = e.target; if (!['mk-login', 'mk-register', 'mk-phone'].includes(f.id)) return; e.preventDefault();
+    const b = f.querySelector('button[type=submit]'), say = m => { f.querySelector('.mk-err').textContent = m; };
+    if (f.id === 'mk-phone') {
+      let ph = f.elements.phone.value.replace(/\D/g, ''); if (ph.startsWith('0')) ph = '62' + ph.slice(1); else if (ph.startsWith('8')) ph = '62' + ph;
+      b.disabled = true; say('Memeriksa akun…');
+      try { await signInWithEmailAndPassword(auth, ph + '@phone.omaopa.fun', f.elements.pin.value); } catch { say('Nomor HP atau PIN tidak cocok.'); b.disabled = false; }
+      return;
+    }
+    const id = f.elements.id.value.trim().toLowerCase(), p1 = f.elements.pw.value;
+    if (f.id === 'mk-login') {
+      if (!idOk(id)) return say('ID tidak dikenal.');
+      b.disabled = true; say('Memeriksa akun…');
+      try { await signInWithEmailAndPassword(auth, id + '@' + DOMAIN, p1); } catch { say('ID atau password tidak cocok.'); b.disabled = false; }
+      return;
+    }
+    const name = f.elements.name.value.trim();
+    if (!idOk(id)) return say('ID harus 3–30 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
+    if (name.length < 2) return say('Isi nama minimal 2 huruf.');
+    if (!passOk(p1)) return say('Password minimal 8 karakter dan harus berisi huruf dan angka.');
+    if (p1 !== f.elements.pw2.value) return say('Ulangi password belum sama.');
+    b.disabled = true; say('Mendaftarkan akun…');
+    registering = (async () => { const c = await createUserWithEmailAndPassword(auth, id + '@' + DOMAIN, p1); await setDoc(doc(db, 'forecastUsers', c.user.uid), { id, name: name.slice(0, 40), status: 'pending', role: '', createdAt: serverTimestamp() }); })();
+    try { await registering; mode = 'id'; }
+    catch (err) { say(err?.code === 'auth/email-already-in-use' ? 'ID ini sudah dipakai. Pilih ID lain.' : 'Pendaftaran belum berhasil. Periksa koneksi lalu coba lagi.'); b.disabled = false; }
+    finally { registering = null; }
   });
+  const waitMsg = (t) => gateMsg(`<p class="mk-sub">${t}</p><p class="mk-alt"><button type="button" class="mk-btn mk-btn-ghost" data-out>Ganti akun</button></p>`);
+  gate.addEventListener('click', e => { if (e.target.closest('[data-out]')) signOut(auth); });
   onAuthStateChanged(auth, async user => {
-    $('#mk-user').hidden = !user;
+    $('#mk-user').hidden = !user; ME = null; document.querySelector('[data-tab=akun]')?.remove();
     if (!user) return loginForm();
     gateMsg('<p class="mk-sub">Memeriksa akses…</p><div class="mk-bar"><i></i></div>');
     try {
+      if (registering) await registering.catch(() => {});
       const P = window.ForecastRolePolicy;
-      let role, name = '';
-      if (!String(user.email || '').endsWith('@' + DOMAIN)) { const s = await getDoc(doc(db, 'staff', user.uid)); role = s.exists() ? s.data() : null; name = role?.name || ''; }
-      else { const s = await getDoc(doc(db, 'forecastUsers', user.uid)); role = P.fromUser(s.exists() ? s.data() : null); name = role?.name || ''; }
-      $('#mk-name').textContent = name;
-      if (!(P.manager(role) || P.fullSettings?.(role) || role?.audit)) return gateMsg('<p class="mk-sub">Halaman ini khusus Master, Factory Manager, dan SPV.</p><p class="mk-alt"><a href="../forecast/">Kembali ke Forecast</a></p>');
+      let role = null, raw = null;
+      if (!String(user.email || '').endsWith('@' + DOMAIN)) { const s = await getDoc(doc(db, 'staff', user.uid)); raw = s.exists() ? s.data() : null; role = P.allowed(raw) ? raw : null; }
+      else { const s = await getDoc(doc(db, 'forecastUsers', user.uid)); raw = s.exists() ? s.data() : null; role = P.fromUser(raw); }
+      $('#mk-name').textContent = role?.name || raw?.name || '';
+      if (!role) return waitMsg(raw?.status === 'pending' ? 'Akun Anda sudah terdaftar dan menunggu persetujuan Master.' : raw?.status === 'disabled' ? 'Akun ini dinonaktifkan Master.' : 'Akun ini belum punya akses. Hubungi Master.');
+      ME = { uid: user.uid, master: role.master === true, db };
+      if (ME.master) { const t = document.createElement('button'); t.type = 'button'; t.dataset.tab = 'akun'; t.innerHTML = 'Akun <b id="mk-pend-badge" hidden></b>'; $('.mk-tabs').append(t); pendingBadge(); }
       gateMsg('<p class="mk-sub">Mengunduh data marketing…</p><div class="mk-bar"><i></i></div>');
       const s = await getDoc(doc(db, 'forecastPlans', KEY));
       if (!s.exists()) return gateMsg('<p class="mk-sub">Data marketing belum tersedia. Pembaruan otomatis pertama belum berjalan.</p>');
       ready(await decode(s.data()));
-    } catch (e) { gateMsg(`<p class="mk-sub">Data belum bisa dibuka (${esc(e.code || e.message)}). Coba muat ulang.</p>`); }
+    } catch (e) { gateMsg(e?.code === 'permission-denied' ? '<p class="mk-sub">Akun ini belum bisa membaca data marketing. Hubungi Master.</p>' : `<p class="mk-sub">Data belum bisa dibuka (${esc(e.code || e.message)}). Coba muat ulang.</p>`); }
   });
+}
+
+// ---------- akun (khusus Master) ----------
+let ME = null, ACC = null, accMsg = '';
+const ROLE_OPTS = [['marketing', 'Marketing'], ['guest', 'Tamu'], ['analyst', 'Data Analis']];
+async function loadAccounts() { const q = await getDocs(collection(ME.db, 'forecastUsers')); ACC = q.docs.map(d => ({ uid: d.id, ...d.data() })); return ACC; }
+async function pendingBadge() { try { const n = (await loadAccounts()).filter(u => u.status === 'pending').length, b = $('#mk-pend-badge'); if (b) { b.hidden = !n; b.textContent = n; } } catch {} }
+function vAkun(el) {
+  if (!ME?.master) { el.innerHTML = ''; return; }
+  const draw = () => {
+    const pend = (ACC || []).filter(u => u.status === 'pending'), mk = (ACC || []).filter(u => u.role === 'marketing' && u.status !== 'pending');
+    const row = (u, acts) => `<div class="mk-acc" data-uid="${esc(u.uid)}"><div><b>${esc(u.name || u.id)}</b><small>ID: ${esc(u.id)}${u.status === 'disabled' ? ' · nonaktif' : ''}</small></div><div class="mk-acc-acts">${acts}</div></div>`;
+    el.innerHTML = `<article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Menunggu persetujuan</h2><p>Akun yang daftar sendiri dari halaman ini atau dari Forecast. Pilih peran lalu setujui.</p></div></div>
+      ${ACC == null ? '<p class="mk-empty">Memuat akun…</p>' : pend.length ? pend.map(u => row(u, `<select data-role aria-label="Peran">${ROLE_OPTS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select><button type="button" class="mk-btn" data-act="ok">Setujui</button><button type="button" class="mk-quiet" data-act="no">Tolak</button>`)).join('') : '<p class="mk-empty">Tidak ada pendaftaran baru.</p>'}</article>
+      <article class="mk-card"><div class="mk-card-head"><div><h2>Akun Marketing</h2><p>Hanya bisa membuka halaman ini. Akun Forecast lain otomatis ikut bisa membuka halaman ini.</p></div></div>
+      ${mk.length ? mk.map(u => row(u, u.status === 'active' ? '<button type="button" class="mk-quiet" data-act="off">Nonaktifkan</button>' : '<button type="button" class="mk-quiet" data-act="on">Aktifkan lagi</button>')).join('') : '<p class="mk-empty">Belum ada akun Marketing.</p>'}
+      <p class="mk-note" role="status">${esc(accMsg)}</p><p class="mk-note">Peran lain (Forecaster, Admin CS, dll.) tetap diatur di Forecast › Pengaturan › Akun.</p></article>`;
+  };
+  draw(); if (ACC == null) loadAccounts().then(draw, () => { accMsg = 'Daftar akun belum bisa dimuat.'; draw(); });
+  el.onclick = async e => {
+    const btn = e.target.closest('[data-act]'); if (!btn) return; const box = btn.closest('[data-uid]'), uid = box.dataset.uid, u = ACC.find(x => x.uid === uid), act = btn.dataset.act;
+    const patch = act === 'ok' ? { status: 'active', role: box.querySelector('[data-role]').value, approvedBy: ME.uid } : act === 'no' || act === 'off' ? { status: 'disabled' } : { status: 'active' };
+    el.querySelectorAll('button').forEach(b => b.disabled = true);
+    try { await updateDoc(doc(ME.db, 'forecastUsers', uid), patch); Object.assign(u, patch); accMsg = act === 'ok' ? `${u.name || u.id} disetujui sebagai ${ROLE_OPTS.find(r => r[0] === patch.role)[1]}.` : act === 'on' ? `${u.name || u.id} aktif lagi.` : `${u.name || u.id} dinonaktifkan.`; }
+    catch { accMsg = 'Perubahan belum tersimpan. Periksa koneksi lalu coba lagi.'; }
+    draw(); pendingBadge();
+  };
 }
 
 // ---------- persiapan data ----------
@@ -193,8 +257,8 @@ function render() {
   const ageH = (Date.now() - new Date(D.updatedAt)) / 36e5, fr = $('#mk-fresh');
   fr.textContent = `Diperbarui ${new Date(D.updatedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`; fr.classList.toggle('stale', ageH > 36);
   const unrep = (D.g.reviews?.unanswered || []).length, badge = $('#mk-unrep-badge'); badge.hidden = !unrep; badge.textContent = unrep;
-  const fn = { ringkasan: vRingkasan, maps: vMaps, ulasan: vUlasan, ig: vIg, iklan: vIklan }[S.tab];
-  view().innerHTML = ''; view().className = 'mk-fade'; fn(view()); void view().offsetWidth;
+  const fn = { ringkasan: vRingkasan, maps: vMaps, ulasan: vUlasan, ig: vIg, iklan: vIklan, akun: vAkun }[S.tab] || vRingkasan;
+  view().innerHTML = ''; view().onclick = null; view().className = 'mk-fade'; fn(view()); void view().offsetWidth;
 }
 document.addEventListener('click', e => {
   const r = e.target.closest('[data-range]'); if (r) { S.range = +r.dataset.range; S.open = null; return render(); }
