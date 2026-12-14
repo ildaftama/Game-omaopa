@@ -1355,7 +1355,7 @@ function itemHint(w){const sp=w==='spoon';let t=null,sw=null;
   if(sw&&sw!==equip){equip=sw;itemUI();const m=MENU.find(x=>x.id===sw);t+=' Tombol item diganti ke <b>'+(m?m.name:'Bola Air Ajaib')+'</b>.';}
   toast(t,4600);emote('think',1200);sfxTick();}
 bagEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();});bagEl.addEventListener('click',e=>{e.stopPropagation();openInv();});
-addEventListener('keydown',e=>{if(e.key==='Escape'&&invOpen){closeInv();e.preventDefault();}else if((e.key==='i'||e.key==='I')&&!e.repeat){invOpen?closeInv():openInv();e.preventDefault();}},true);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&invOpen){closeInv();e.preventDefault();}else if((e.key==='i'||e.key==='I')&&!e.repeat&&!(e.target&&e.target.closest&&e.target.closest('input,textarea'))){invOpen?closeInv():openInv();e.preventDefault();}},true);
 itemUI();
 function waterWhere(){const a=[],l=BALLS.lembah.filter(b=>!b.got).length,sm=BALLS.sumur.filter(b=>!b.got).length;if(l)a.push(l+' di Lembah Oven');if(sm)a.push(sm+' di bawah tanah');if(!flourDone)a.push('1 hadiah dari warga');if(!bought)a.push('1 di Warung');return a.length?'Masih ada: '+a.join(', ')+'.':'';}
 function flourIcon(){return icoCanvas(g=>{const f=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};f('#5b3a1f',3,5,12,12);f('#5b3a1f',2,7,14,9);f('#f6eedf',4,6,10,10);f('#f6eedf',3,8,12,7);f('#dccbaa',11,8,3,7);f('#5b3a1f',6,2,6,4);f('#f6eedf',7,3,4,2);f('#c48a5c',5,5,8,1);f('#e3a877',6,10,5,4);f('#c48a5c',8,9,1,6);},18,18);}
