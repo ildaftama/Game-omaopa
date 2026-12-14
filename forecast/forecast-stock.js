@@ -391,7 +391,7 @@ window.ForecastStock=(()=>{
   if(!list.length)return '';
   list.sort((a,b)=>(b.it.age5||0)-(a.it.age5||0)||name(a.o.id).localeCompare(name(b.o.id)));
   const n=list.reduce((s,x)=>s+(x.it.age4||0)+(x.it.age5||0),0);
-  return `<section class="st-gaps st-age"><h3>⏳ Sweet Layer umur 4 hari ke atas<small>${nf(n)} pcs di ${nf(new Set(list.map(x=>x.o.id)).size)} outlet</small></h3><p>Dari baris umur di Daily Report, dikurangi yang sudah terjual hari ini (dianggap yang paling tua laku duluan). Hari ke-5 = hari terakhir sebelum jadi waste: jual atau tawarkan duluan.</p><ul>${list.map(({o,it})=>`<li><b>${esc(name(o.id))}</b><span>${esc(LABELS[it.lab])} · ${it.age5?`<b class="st-agec">${nf(it.age5)} hari terakhir</b>`:''}${it.age5&&it.age4?' + ':''}${it.age4?`${nf(it.age4)} umur 4 hr`:''}</span></li>`).join('')}</ul></section>`;
+  return `<section class="st-gaps st-age"><h3>⏳ Sweet Layer umur 4 hari ke atas<small>${nf(n)} pcs di ${nf(new Set(list.map(x=>x.o.id)).size)} outlet</small></h3><p>Dari baris umur di Daily Report, dikurangi yang sudah terjual hari ini (dianggap yang paling tua laku duluan). Hari ke-5 = hari terakhir sebelum jadi waste: jual atau tawarkan duluan.</p><ul>${list.map(({o,it})=>`<li><b>${esc(name(o.id))}</b><span>${esc(LABELS[it.lab])}: ${it.age5?`<b class="st-agec">${nf(it.age5)} pcs hari terakhir</b>`:''}${it.age5&&it.age4?' + ':''}${it.age4?`<b>${nf(it.age4)} pcs umur 4 hari</b>`:''}</span></li>`).join('')}</ul></section>`;
  }
  function view(){
   if(state.view==='hist')return histShell();
