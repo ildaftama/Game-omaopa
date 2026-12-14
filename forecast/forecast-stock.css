@@ -539,3 +539,7 @@ details.st-dad[open]>summary{margin-bottom:8px}
 .st-dad-cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#d64535;color:#fff;font-style:normal;font-size:11.5px;font-weight:800;box-sizing:border-box}
 .st-dad-tg{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:700;color:#a3322b;white-space:nowrap}
 details.st-dad:not([open])>small{display:none}
+/* Umur Sweet Layer (owner 2026-12-15) */
+.st-gaps.st-age{border-left-color:#c2462e}
+.st-agec{color:#b3361f;font-weight:700}
+.st-agew{color:#b3361f}

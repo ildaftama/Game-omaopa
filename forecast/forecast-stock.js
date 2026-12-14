@@ -144,6 +144,9 @@ window.ForecastStock=(()=>{
     if(it.st!=='habis'&&gapLost>0){it.lostNow=gapLost;it.lostDay=gapLost;}
     items.push(it);
    }
+   // Umur Sweet Layer (owner 2026-12-15): peringatan saat umur 4 hari (hari ke-5 = terakhir, lalu waste).
+   // Daily Report mencatat stok per baris umur; yang terjual hari ini dianggap mengambil yang paling tua dulu.
+   for(const it of items){const ag=dr?.[it.lab]?.[6];if(!Array.isArray(ag))continue;const raw=soldNow?.[it.lab]||0,a5=Math.max(0,(ag[4]||0)-raw),a4=Math.max(0,(ag[3]||0)+(ag[4]||0)-raw)-a5;if(a4+a5>0){it.age4=a4;it.age5=a5;}}
    if(items.length)outlets.push({id,items,pendX,day:!!day,wasteIn,planKirim:!!plan});
   }
   return {ok:true,asOf:L.asOf,dailyAt:L.dailyAt,lastH:last?.h,outlets,now};
@@ -165,6 +168,10 @@ window.ForecastStock=(()=>{
  const inGroup=lab=>{const g=GROUPS.find(x=>x[0]===state.group);return !g?.[2]||g[2].includes(FAM[lab]);};
  const pill=(st,txt)=>`<b class="st-pill ${ST[st][1]}">${txt||ST[st][0]}</b>`;
  function cellText(it){
+  if(it.age4||it.age5)return cellText1(it).replace('</small>',` · <b class="st-agec">${nf((it.age4||0)+(it.age5||0))} umur ${it.age5?'5':'4'} hr</b></small>`);
+  return cellText1(it);
+ }
+ function cellText1(it){
   if(it.dad>0)return cellText0(it).replace('</small>',` · <b class="st-dadc">${nf(it.dad)} dipesan</b></small>`);
   return cellText0(it);
  }
@@ -180,7 +187,8 @@ window.ForecastStock=(()=>{
   const rows=o.items.filter(it=>inGroup(it.lab)).map(it=>{const why=it.st==='habis'?`${it.before?`Sudah habis saat tarikan pertama ${hm(it.before)}; jam pastinya belum terekam, diperkirakan ±${hm(it.at)}.`:`Habis sekitar ${hm(it.at)}.`} Lost sejauh ini ±${nf(it.lostNow)} pcs${it.price?` (${rp(it.lostNow*it.price)})`:''}, sampai tutup ±${nf(it.lostDay)} pcs.${it.over?` Terjual ${nf(it.over)} pcs melebihi stok tercatat: cek transfer masuk yang belum dicatat.`:''}`:it.st==='kurang'?`Diperkirakan habis sekitar ${hm(it.at)}, kurang ±${nf(it.short)} pcs sampai tutup.`:it.st==='over'?`Diperkirakan sisa ±${nf(it.extra)} pcs saat tutup.`:it.st==='baru'?'Produk baru di outlet ini, menunggu data untuk estimasi penjualan. Sementara hanya ditampilkan stoknya.':it.st==='na'?(it.bag?'Kemasan: hanya stok (stok jual hari ini dikurangi terjual di ESB), tanpa estimasi habis atau lost.':it.noSales?'Penjualan produk ini belum terbaca dari ESB.':'Belum ada di Daily Report hari ini.'):'Stok cukup sampai tutup.';
    const tfTxt=it.ev?.length?` Transfer hari ini: ${it.ev.map(e=>`${e.d>0?'+':'−'}${nf(Math.abs(e.d))}${e.src==='daily'?' (Daily Report)':` jam ${hm(e.h)}`}`).join(', ')}.`:'';
    const gapTxt=it.gaps?.length?` Sempat kosong ${it.gaps.map(([a,b])=>`±${hm(a)}–${hm(b)}`).join(', ')} sebelum transfer masuk.`:'';
-   const why2=why+gapTxt+tfTxt+(it.st!=='habis'&&it.lostNow>0?` Lost saat kosong ±${nf(it.lostNow)} pcs${it.price?` (${rp(it.lostNow*it.price)})`:''}.`:'');
+   const ageTxt=it.age4||it.age5?` <b class="st-agew">Umur stok: ${it.age5?`${nf(it.age5)} pcs hari ke-5 (hari terakhir, besok jadi waste)`:''}${it.age5&&it.age4?' dan ':''}${it.age4?`${nf(it.age4)} pcs umur 4 hari`:''}, jual duluan.</b>`:'';
+   const why2=why+ageTxt+gapTxt+tfTxt+(it.st!=='habis'&&it.lostNow>0?` Lost saat kosong ±${nf(it.lostNow)} pcs${it.price?` (${rp(it.lostNow*it.price)})`:''}.`:'');
    return `<tr><th scope="row">${esc(LABELS[it.lab])}</th><td>${pill(it.st,it.bag?'Kemasan':null)}</td><td>${nf(it.sell)}${it.old?`<small>${it.oldPending?'termasuk ':''}${nf(it.old)} kemarin</small>`:''}${it.planKirim&&it.kirim?`<small>kiriman ${nf(it.kirim)} dari rencana</small>`:''}</td><td>${nf(it.sold)}${it.ord?`<small>pesanan ${nf(it.ord)} tidak dihitung</small>`:''}</td><td><b>${nf(Math.max(0,it.left))}</b></td><td>${it.st==='habis'||it.st==='baru'||it.bag?'—':`${(it.rate||0).toLocaleString('id-ID',{maximumFractionDigits:1})}/jam`}</td><td>${it.st==='baru'||it.bag?'—':nf(it.rest)}</td><td class="st-why">${why2}</td></tr>`;}).join('');
   return `<div class="st-detail"><table><thead><tr><th>Produk</th><th>Status</th><th>Stok jual hari ini</th><th>Terjual</th><th>Sisa</th><th>Laju sekarang</th><th>Perkiraan laku s.d. tutup</th><th>Keterangan</th></tr></thead><tbody>${rows}</tbody></table>${o.wasteIn?'':'<p class="st-note">Kolom waste hari ini belum diisi. Sisa kemarin Malmil dianggap dibuang; sisa kemarin produk lain masih dihitung bisa dijual.</p>'}</div>`;
  }
@@ -377,6 +385,14 @@ window.ForecastStock=(()=>{
   // Owner 2026-12-11: daftar disembunyikan dalam dropdown; angka merah = jumlah pesanan (baris), bukan jumlah kue.
   return dd.length?`<details class="st-dad" data-st-dad${dadOpen?' open':''}><summary class="st-dad-h"><b>🔔 Pesanan dadakan</b><em class="st-dad-cnt" aria-label="${dd.length} pesanan dadakan">${dd.length}</em><span>Masuk setelah rencana disimpan · kue sudah dipesan, <b>jangan dijual</b> ke pembeli lain</span><i class="st-dad-tg" aria-hidden="true">${dadOpen?'Tutup ▴':'Lihat ▾'}</i></summary><ul>${dd.map(x=>`<li><span class="st-dad-o">${esc(name(x.id))}${x.date!==today()?' <i>besok</i>':''}</span><span class="st-dad-i">${x.items.map(it=>`${esc(it.name)} <b>${nf(it.q)}</b>`).join(' · ')}</span><span class="st-dad-n">${nf(x.pcs)} pcs${x.rp?` · ${rp(x.rp)}`:''}</span></li>`).join('')}</ul><small>${dd.some(x=>x.date===today())?'Stok jual hari ini sudah dikurangi pesanan ini. ':''}Cek transfer dari outlet terdekat bila stok jadi kurang.</small></details>`:'';
  }
+ // Peringatan umur Sweet Layer (owner 2026-12-15).
+ function ageBoxHtml(c,ids){
+  const list=[];for(const o of c.outlets){if(selected!=='__all__'?o.id!==selected:ids&&!ids.has(o.id))continue;for(const it of o.items)if(it.age4||it.age5)list.push({o,it});}
+  if(!list.length)return '';
+  list.sort((a,b)=>(b.it.age5||0)-(a.it.age5||0)||name(a.o.id).localeCompare(name(b.o.id)));
+  const n=list.reduce((s,x)=>s+(x.it.age4||0)+(x.it.age5||0),0);
+  return `<section class="st-gaps st-age"><h3>⏳ Sweet Layer umur 4 hari ke atas<small>${nf(n)} pcs di ${nf(new Set(list.map(x=>x.o.id)).size)} outlet</small></h3><p>Dari baris umur di Daily Report, dikurangi yang sudah terjual hari ini (dianggap yang paling tua laku duluan). Hari ke-5 = hari terakhir sebelum jadi waste: jual atau tawarkan duluan.</p><ul>${list.map(({o,it})=>`<li><b>${esc(name(o.id))}</b><span>${esc(LABELS[it.lab])} · ${it.age5?`<b class="st-agec">${nf(it.age5)} hari terakhir</b>`:''}${it.age5&&it.age4?' + ':''}${it.age4?`${nf(it.age4)} umur 4 hr`:''}</span></li>`).join('')}</ul></section>`;
+ }
  function view(){
   if(state.view==='hist')return histShell();
   const c=compute();
@@ -401,7 +417,7 @@ window.ForecastStock=(()=>{
   const seg=`<div class="st-seg" role="tablist" aria-label="Tampilan">${[['stok','Stok'],['transfer','Rekomendasi transfer'],...(canProd?[['prod','Tambah produksi <small class="st-dev">tahap pengembangan</small>']]:[]),['log','Catatan transfer'],['hist','Riwayat harian']].map(([k,t])=>`<button type="button" role="tab" data-st-view="${k}" aria-selected="${state.view===k}" class="${state.view===k?'on':''}">${t}${k==='transfer'&&nTrips?` <em>${nTrips}</em>`:''}${k==='prod'&&nProd?` <em class="ap">${nProd}</em>`:''}${k==='log'&&nIss?` <em class="warn" title="Transfer di Daily Report yang belum dicatat atau tidak sesuai (hari ini & kemarin)">${nIss} perlu dicek</em>`:k==='log'&&nLog?` <em class="n">${nLog}</em>`:''}</button>`).join('')}</div>${window.ForecastTransferAPI?.canWrite?.()?'<button type="button" class="st-add" data-st-add>+ Catat transfer</button>':''}`;
   const fresh=`<div class="st-fresh${stale?' stale':''}"><i aria-hidden="true"></i><span>Data ${c.lastH!=null?hm(c.lastH):'—'}${stale?` · ${nf(age)} mnt belum berubah`:''}</span><small>Daily Report ${daily}${nPlan?` · ${nf(nPlan)} outlet pakai rencana forecaster (kiriman di Daily Report belum terisi)`:''}</small></div>`;
   const filters=`<div class="st-tools">${selected==='__all__'?sel('area',[['all','Semua area'],...[...byArea.values()].map(a=>[a.key,a.title])],state.area,'Area'):`<span class="st-one"><small>Outlet</small>${esc(name(selected))}</span>`}${['log','prod'].includes(state.view)?'':sel('group',GROUPS.map(([k,t])=>[k,t]),state.group,'Produk')}${state.view==='stok'?sel('status',STATUS_OPTS,state.status||'all','Status'):''}</div>`;
-  const dadBox=dadBoxHtml(ids);
+  const dadBox=dadBoxHtml(ids)+(state.view==='stok'?ageBoxHtml(c,ids):'');
   let body;
   if(state.view==='transfer')body=transferView(c,ids);
   else if(state.view==='prod')body='<div class="wl-build st-devnote" role="status"><b>🚧 Tahap pengembangan</b><span>Saran tambah produksi masih diuji. Pakai sebagai bahan pertimbangan; keputusan akhir tetap di forecaster.</span></div>'+(window.ForecastAddProd?.view?.(c,ids)||'<div class="st-empty"><b>Modul tambah produksi belum termuat.</b></div>');

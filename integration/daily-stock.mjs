@@ -28,17 +28,19 @@ function qty(v) {
   return Number.isFinite(n) ? n : null;
 }
 // Satu hari = 16 kolom: 0 awal, 1-3 tambah, 4-6 transfer, 10 stok akhir.
-export function parseStockTab(rows, year, month, { bags = false } = {}) {
+// ages (owner 2026-12-15): untuk Sweet Layer (19-21) simpan stok jual per baris umur di x[7] = [umur1..umur5].
+// Kiriman masuk baris "1 hari yg lalu" lalu pindah satu baris per hari; waste muncul di umur 5.
+export function parseStockTab(rows, year, month, { bags = false, ages = false } = {}) {
   const head = rows[0] || [], cols = new Map();
   head.forEach((c, i) => { const d = String(c).trim(); if (/^\d{1,2}$/.test(d) && Number(d) >= 1 && Number(d) <= 31 && !cols.has(Number(d))) cols.set(Number(d), i); });
   const out = {};
   for (const [day, c] of cols) {
     const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`, cells = {};
-    let label = null;
+    let label = null, age = 0;
     for (const row of rows.slice(2)) {
       const name = row[1];
       if (!String(name || '').trim()) continue;
-      if (!isAged(name)) label = stockLabel(name, { bags });
+      if (!isAged(name)) { label = stockLabel(name, { bags }); age = 0; } else age = Number(String(name).match(/(\d+)\s*hari/i)?.[1]) || 0;
       if (label == null || c + 10 >= row.length) continue;
       const awal = Math.max(qty(row[c]) || 0, 0), kirim = [1, 2, 3].reduce((s, k) => s + Math.max(qty(row[c + k]) || 0, 0), 0);
       let tfIn = 0, tfOut = 0;
@@ -48,6 +50,7 @@ export function parseStockTab(rows, year, month, { bags = false } = {}) {
       const x = cells[label] || (cells[label] = [0, 0, 0, 0, 0, 1, 0]);
       x[0] += avail; x[1] += kirim; x[2] += tfIn; x[3] += tfOut; x[4] += Math.max(end || 0, 0); x[6] += Math.max(qty(row[c + 7]) || 0, 0);
       if (end == null) x[5] = 0;
+      if (ages && label >= 19 && label <= 21 && age >= 1 && age <= 5 && avail > 0) { const a = x[7] || (x[7] = [0, 0, 0, 0, 0]); a[age - 1] += avail; }
     }
     if (Object.keys(cells).length) out[date] = cells;
   }

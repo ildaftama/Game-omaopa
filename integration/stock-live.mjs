@@ -83,11 +83,11 @@ export async function pullDailyToday(folderId, { now = new Date(), fetcher = fet
     while (cursor < jobs.length) {
       const j = jobs[cursor++];
       try {
-        const cells = carryBags(parseStockTab(parseCsv(await text(`https://docs.google.com/spreadsheets/d/${j.f.id}/export?format=csv&gid=${j.gid}`, fetcher)), j.f.year, j.f.month, { bags: true }), today);
+        const cells = carryBags(parseStockTab(parseCsv(await text(`https://docs.google.com/spreadsheets/d/${j.f.id}/export?format=csv&gid=${j.gid}`, fetcher)), j.f.year, j.f.month, { bags: true, ages: true }), today);
         ok++;
         if (!cells) continue;
         const o = {};
-        for (const [k, x] of Object.entries(cells)) { const [avail, kirim, tfIn, tfOut, end, complete, waste] = x; o[k] = [avail - kirim - tfIn + tfOut, kirim, tfIn, tfOut, waste || 0, complete === 1 ? end : null]; }
+        for (const [k, x] of Object.entries(cells)) { const [avail, kirim, tfIn, tfOut, end, complete, waste, ages] = x; o[k] = [avail - kirim - tfIn + tfOut, kirim, tfIn, tfOut, waste || 0, complete === 1 ? end : null, ...(ages ? [ages] : [])]; }
         out[j.id] = o;
       } catch { /* tab gagal: web memakai angka tarikan sebelumnya */ }
     }
