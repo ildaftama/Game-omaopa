@@ -1,0 +1,110 @@
+/* ================= JEJAK PEMAIN GAME CARI OMA — owner 14 Des =================
+   Rekap siapa saja yang main, total pemain, waktu main (per pemain & rata-rata), bab terjauh, tamat, perangkat.
+   - Game mengirim "jejak" kira-kira tiap 60 dtk selama benar-benar dimainkan (tab terlihat, bukan halaman judul,
+     ada sentuhan/tombol dalam 3 menit terakhir). Login member → tercatat atas nama akun; tanpa login → "Tamu" per perangkat.
+   - gamePemain/{u_uid | g_pid}: ringkasan per pemain. gameHarian/{YYYY-MM-DD}: ringkasan per hari (WIB).
+     settings/jejakGameStat: total keseluruhan + berapa pemain mencapai tiap bab.
+   - Akun staf & perangkat mode Master tetap tercatat di daftar (bertanda staf) tetapi TIDAK masuk angka total. */
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const admin = require('firebase-admin');
+const { peran } = require('./peti')._uji;
+const db = () => admin.firestore();
+const num = (v, d) => { const n = Number(v); return isFinite(n) ? n : d; };
+const hariWib = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10);
+const bersih = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, '').trim().slice(0, n);
+
+const BAB = ['awal', 'a2', 'tk', 'a3', 'kp', 'a4', 'gd', 'p1', 'p2', 'p3', 'p3s', 'pl'];
+const BAB_N = { awal: 'Awal cerita', a2: 'Lembah Oven', tk: 'Lawan Si Tungku', a3: 'Hutan Jamur', kp: 'Lawan Si Kapang', a4: 'Jalan Istana',
+  gd: 'Gudang Istana', p1: 'Paduka · Fase 1', p2: 'Paduka · Fase 2', p3: 'Paduka · Fase 3', p3s: 'Paduka sadar', pl: 'Pulang (tamat)' };
+const MAKS_D = 75;   // detik maksimal per jejak
+
+exports.jejakGame = onCall({ memory: '256MiB', maxInstances: 20 }, async (req) => {
+  const d0 = req.data || {};
+  const pid = bersih(d0.pid, 40);
+  if (!/^[a-z0-9_]{6,40}$/.test(pid)) throw new HttpsError('invalid-argument', 'pid');
+  const uid = req.auth ? req.auth.uid : '';
+  const key = uid ? 'u_' + uid : 'g_' + pid;
+  const bi = Math.max(0, BAB.indexOf(bersih(d0.bab, 8)));
+  const dev = d0.dev === 'hp' ? 'hp' : 'laptop';
+  const baru = !!d0.baru;
+  const sid = bersih(d0.s, 24);
+  let det = Math.max(0, Math.min(MAKS_D, Math.round(num(d0.d, 0))));
+  const now = Date.now(), hari = hariWib(now);
+
+  const pr = uid ? await peran(uid) : { staf: false };
+  const staf = !!(pr.staf || d0.ms);
+  const pref = db().doc('gamePemain/' + key);
+  const href = db().doc('gameHarian/' + hari);
+  const sref = db().doc('settings/jejakGameStat');
+  const inc = admin.firestore.FieldValue.increment;
+
+  await db().runTransaction(async (tx) => {
+    const ps = await tx.get(pref);
+    const p = ps.exists ? (ps.data() || {}) : null;
+    const akhir = p ? num(p.lastMs, 0) : 0;
+    // jangan biarkan jejak lebih cepat dari waktu nyata
+    if (p && !baru && akhir) det = Math.min(det, Math.max(0, Math.round((now - akhir) / 1000) + 5));
+    const hariBaru = !p || p.lastDay !== hari;
+    const sesiBaru = baru && (!p || p.sid !== sid);
+    const lamaMax = p ? num(p.babMax, 0) : -1;
+    const naik = bi > lamaMax;
+
+    let prof = {};
+    if (uid && (!p || sesiBaru || !p.name)) {
+      const us = await tx.get(db().doc('users/' + uid));
+      const u = us.exists ? (us.data() || {}) : {};
+      prof = { name: bersih(u.name, 60) || 'Member', phone: bersih(u.phone || u.hp || u.wa, 20), outlet: bersih(u.homeOutlet || u.outlet, 60) };
+    }
+    const ts = admin.firestore.FieldValue.serverTimestamp();
+    const upd = Object.assign({
+      member: !!uid, uid, pid, staf, dev, last: ts, lastMs: now, lastDay: hari,
+      babNow: BAB[bi], detik: inc(det),
+    }, prof);
+    if (!p) Object.assign(upd, { first: ts, firstMs: now, sesi: 0, hari: 0, babMax: -1, tamat: false });
+    if (sesiBaru) { upd.sesi = inc(1); upd.sid = sid; }
+    if (hariBaru) upd.hari = inc(1);
+    if (naik) { upd.babMax = bi; upd.babMaxId = BAB[bi]; }
+    if (BAB[bi] === 'pl' && !(p && p.tamat)) { upd.tamat = true; upd.tamatMs = now; }
+    tx.set(pref, upd, { merge: true });
+
+    if (staf) return;   // staf/Master: tercatat di daftar saja, tidak masuk angka total
+    const h = { hari, detik: inc(det) };
+    if (sesiBaru) h.sesi = inc(1);
+    if (hariBaru) { h.pemain = inc(1); h[uid ? 'member' : 'tamu'] = inc(1); h[dev] = inc(1); }
+    if (!p) h.pemainBaru = inc(1);
+    tx.set(href, h, { merge: true });
+
+    const s = { detik: inc(det) };
+    if (sesiBaru) s.sesi = inc(1);
+    if (!p) { s.pemain = inc(1); s[uid ? 'member' : 'tamu'] = inc(1); s[dev] = inc(1); }
+    if (naik) for (let i = Math.max(0, lamaMax + 1); i <= bi; i++) s['r_' + BAB[i]] = inc(1);
+    if (BAB[bi] === 'pl' && !(p && p.tamat)) s.tamat = inc(1);
+    tx.set(sref, s, { merge: true });
+  });
+  return { ok: true };
+});
+
+// Rekap untuk admin (semua staf boleh baca)
+exports.jejakGameAdmin = onCall({ memory: '256MiB', maxInstances: 5 }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Masuk dulu ya.');
+  const pr = await peran(req.auth.uid);
+  if (!pr.staf) throw new HttpsError('permission-denied', 'Khusus staff.');
+  const data = req.data || {};
+  const urut = data.urut === 'detik' ? 'detik' : 'lastMs';
+  const now = Date.now();
+  const hariList = [];
+  for (let i = 0; i < 14; i++) hariList.push(hariWib(now - i * 86400000));
+  const [ss, hs, ls] = await Promise.all([
+    db().doc('settings/jejakGameStat').get(),
+    db().getAll(...hariList.map((h) => db().doc('gameHarian/' + h))),
+    db().collection('gamePemain').orderBy(urut, 'desc').limit(Math.min(500, Math.max(20, num(data.n, 200)))).get(),
+  ]);
+  const harian = hs.map((s, i) => Object.assign({ hari: hariList[i] }, s.exists ? s.data() : {}));
+  const list = ls.docs.map((d) => {
+    const x = d.data() || {};
+    return { id: d.id, name: x.name || '', phone: x.phone || '', outlet: x.outlet || '', member: !!x.member, staf: !!x.staf, dev: x.dev || '',
+      detik: num(x.detik, 0), sesi: num(x.sesi, 0), hari: num(x.hari, 0), babMax: x.babMaxId || BAB[Math.max(0, num(x.babMax, 0))],
+      babNow: x.babNow || '', tamat: !!x.tamat, first: num(x.firstMs, 0), last: num(x.lastMs, 0) };
+  });
+  return { stat: ss.exists ? ss.data() : {}, harian, list, bab: BAB.map((k) => ({ k, n: BAB_N[k] })) };
+});

@@ -7808,6 +7808,32 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
  '@media (max-height:460px){.mk-c{padding:20px 14px 10px}.mk-in{font-size:12.5px;margin-bottom:7px}.mk-t{min-height:60px}.mk-k button{flex-basis:calc(25% - 6px);font-size:11.5px}}'+
  '</style>');
 
+/* ================= JEJAK PEMAIN (owner 14 Des) =================
+   Rekap pemain untuk Admin: siapa yang main, waktu main, bab terjauh, tamat, perangkat.
+   - Waktu dihitung per detik hanya saat: tab terlihat, bukan halaman judul, dan ada sentuhan/tombol dalam 3 menit terakhir.
+   - Dikirim ke Cloud Function jejakGame kira-kira tiap 60 dtk (+ saat bab berganti, + saat halaman ditutup).
+   - Login member (akun halaman member di browser yang sama) → tercatat atas nama member; tanpa login → Tamu per perangkat. */
+const JJ={url:'https://asia-southeast2-oma-opa-game.cloudfunctions.net/jejakGame',acc:0,tot:0,lastIn:Date.now(),sid:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+  baru:1,busy:0,tok:'',bab:'',lastSend:0,AFK:180000,EVERY:60000};
+function jjPid(){let p='';try{p=localStorage.getItem('z1pid')||'';}catch(_){}
+  if(!/^[a-z0-9_]{6,40}$/.test(p)){p='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{localStorage.setItem('z1pid',p);}catch(_){}}return p;}
+async function jjTok(){try{const {auth}=await tkFb();const u=auth.currentUser;JJ.tok=u?await u.getIdToken():'';}catch(_){JJ.tok='';}return JJ.tok;}
+function jjBody(d){return JSON.stringify({data:{pid:jjPid(),s:JJ.sid,d,bab:wbCur(),dev:onDev(),baru:JJ.baru,ms:wbMaster()?1:0}});}
+async function jjSend(){if(JJ.busy)return;const d=Math.min(75,JJ.acc);if(JJ.tot<10)return;
+  JJ.busy=1;JJ.lastSend=Date.now();JJ.bab=wbCur();
+  try{const tok=await jjTok();const h={'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;
+    const r=await fetch(JJ.url,{method:'POST',headers:h,body:jjBody(d)});if(r.ok){JJ.acc=Math.max(0,JJ.acc-d);JJ.baru=0;}}
+  catch(_){}finally{JJ.busy=0;}}
+['pointerdown','keydown','touchstart'].forEach(t=>addEventListener(t,()=>{JJ.lastIn=Date.now();},{passive:true,capture:true}));
+setInterval(()=>{if(document.hidden||TT.on)return;if(Date.now()-JJ.lastIn>JJ.AFK)return;JJ.acc++;JJ.tot++;
+  const n=Date.now();if(n-JJ.lastSend>=JJ.EVERY||(JJ.bab&&wbCur()!==JJ.bab&&n-JJ.lastSend>8000))jjSend();
+  else if(JJ.baru&&JJ.tot===10)jjSend();},1000);
+/* halaman ditutup / pindah aplikasi: kirim sisa waktu (token terakhir yang tersimpan) */
+function jjFlush(){if(JJ.acc<3||JJ.tot<10)return;const d=Math.min(75,JJ.acc);const h={'Content-Type':'application/json'};if(JJ.tok)h.Authorization='Bearer '+JJ.tok;
+  try{fetch(JJ.url,{method:'POST',headers:h,body:jjBody(d),keepalive:true});JJ.acc=0;JJ.baru=0;}catch(_){}}
+addEventListener('pagehide',jjFlush);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)jjFlush();});
+
 /* ================= resmi.js · HADIAH PETI RESMI (owner 13 Des) — khusus versi web =================
    Saklar di server: settings/petiGame.mode  (diatur Master di admin › Program › Hadiah Peti Game)
      'mati'  : versi link/uji — tanpa login, hadiah peti hanya tampilan (tidak dikirim)

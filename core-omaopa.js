@@ -2386,6 +2386,8 @@ function isiFeedSpin(){ return _panggilFn('isiFeedSpin', {}); }
 function petiGameAdmin(data){ return _panggilFn('petiGameAdmin', data||{}); }
 // Masukan game Cari Oma (beta): daftar & beri hadiah (Cloud Function masukanGameAdmin)
 function masukanGameAdmin(data){ return _panggilFn('masukanGameAdmin', data||{}); }
+// Rekap pemain game Cari Oma (Cloud Function jejakGameAdmin)
+function jejakGameAdmin(data){ return _panggilFn('jejakGameAdmin', data||{}); }
 const ATURAN_VOUCHER_SPIN='Voucher hadiah spin hanya bisa dipakai 1 per hari dan tidak bisa digabung dengan voucher lain di hari yang sama.';
 function bolehUjiSpin(){ return !!(superFlag||masterFlag); }
 function umumkanSpin(kode){ return _panggilFn('umumkanSpin', { kode:kode }).catch(()=>null); }
@@ -2553,7 +2555,7 @@ window.OmaOpa = {
   listStaff, addStaff, updateStaff, removeStaff,
   listRewardsAdmin, saveReward, setRewardActive, resetRewardClaimed, deleteReward,
   adminSetVoucherStatus, adminClearUsedVouchers, deleteVoucherRec, listVouchersByUid,
-  getAnnouncement, setAnnouncement, getMessages, setMessages, getPromo, setPromo, getSpinConfig, setSpinConfig, spinOdds, spinProgramStats, listSpinTickets, spinSekarang, pastikanTiketSpin, spinPoin, umumkanSpin, getSpinFeed, bolehUjiSpin, cekAturanVoucher, isiFeedSpin, petiGameAdmin, masukanGameAdmin, ATURAN_VOUCHER_SPIN, getSpinPaidStats, saveBanner, listBanners, saveBannerItem, deleteBannerItem, listBannersPublic, logOrder, listOrders,
+  getAnnouncement, setAnnouncement, getMessages, setMessages, getPromo, setPromo, getSpinConfig, setSpinConfig, spinOdds, spinProgramStats, listSpinTickets, spinSekarang, pastikanTiketSpin, spinPoin, umumkanSpin, getSpinFeed, bolehUjiSpin, cekAturanVoucher, isiFeedSpin, petiGameAdmin, masukanGameAdmin, jejakGameAdmin, ATURAN_VOUCHER_SPIN, getSpinPaidStats, saveBanner, listBanners, saveBannerItem, deleteBannerItem, listBannersPublic, logOrder, listOrders,
   setOrderStatus, updateOrder, deleteOrder, adminClearOrders, itemLabel, adminResetPin, deleteMyAccount, adminDeleteMember,
   tierOf, TIERS, getMyTier,
   signOut: doSignOut,

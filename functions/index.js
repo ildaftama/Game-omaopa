@@ -4444,3 +4444,6 @@ exports.petiGameAdmin = _peti.petiGameAdmin;
 const _masukan = require('./masukan');
 exports.masukanGame = _masukan.masukanGame;
 exports.masukanGameAdmin = _masukan.masukanGameAdmin;
+const _jejak = require('./jejak');
+exports.jejakGame = _jejak.jejakGame;
+exports.jejakGameAdmin = _jejak.jejakGameAdmin;

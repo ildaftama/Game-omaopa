@@ -221,7 +221,7 @@
 
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
-<script type="module" src="core-omaopa.js?v=198"></script>
+<script type="module" src="core-omaopa.js?v=199"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -971,7 +971,7 @@
   var progState={ view:'list', key:null };
   function renderGame(){
     ++RG;
-    var src='prototipe/zona1.html?v=44';   // halaman uji hadiah peti (tidak ditautkan): prototipe/uji-hadiah.html (bersih)
+    var src='prototipe/zona1.html?v=45';   // halaman uji hadiah peti (tidak ditautkan): prototipe/uji-hadiah.html (bersih)
     tabEl.innerHTML='<div class="card wide game-card">'
       +'<div class="game-head"><div><div class="nm">🎮 Prototipe Game · Kampung Adonan</div>'
       +'<div class="muted" style="font-size:.76rem;margin-top:3px">Game member “cari Oma”, masih tahap pengembangan. Jalan: tahan sisi kiri/kanan layar (laptop: ← →), Lari: tombol Lari atau Shift, Lompat: tombol atau Spasi, Aksi/Ambil: tombol atau E. Suara & musik bisa dimatikan di pojok kanan atas game.</div></div>'
@@ -983,6 +983,7 @@
     if(progState.view==='detail' && progState.key==='spin'){ renderProgramSpinDetail(_g); return; }
     if(progState.view==='detail' && progState.key==='peti'){ renderProgramPeti(_g); return; }
     if(progState.view==='detail' && progState.key==='masukan'){ renderProgramMasukan(_g); return; }
+    if(progState.view==='detail' && progState.key==='pemain'){ renderProgramPemain(_g); return; }
     if(_g===RG) tabEl.innerHTML='<div class="card"><div class="nm">🎯 Program berjalan</div><div class="muted" style="font-size:.76rem;margin:4px 0 10px">Daftar program promo/engagement. Klik salah satu buat lihat rincian lengkapnya.</div><div id="progList" class="muted">Memuat…</div></div>';
     var cfg=null; try{ cfg=await O.getSpinConfig(); }catch(e){}
     if(_g!==RG) return;
@@ -1000,6 +1001,9 @@
     }
     box.insertAdjacentHTML('beforeend','<div class="row" id="progMasRow" style="cursor:pointer"><div class="grow"><div class="nm">💬 Masukan Game (beta)</div><div class="sub">Masukan member dari game Cari Oma: baca, lalu beri hadiah potongan harga / barang lucu / produk gratis</div></div><span class="tag off" id="progMasTag">…</span></div>');
     var mr=document.getElementById('progMasRow'); if(mr) mr.onclick=function(){ progState={view:'detail', key:'masukan'}; render(); };
+    box.insertAdjacentHTML('beforeend','<div class="row" id="progPemRow" style="cursor:pointer"><div class="grow"><div class="nm">📊 Pemain Game Cari Oma</div><div class="sub">Siapa saja yang main, total pemain, waktu main per pemain & rata-rata, sampai bab mana, tamat</div></div><span class="tag off" id="progPemTag">…</span></div>');
+    var pm=document.getElementById('progPemRow'); if(pm) pm.onclick=function(){ progState={view:'detail', key:'pemain'}; render(); };
+    O.jejakGameAdmin({n:20}).then(function(r){ var t=document.getElementById('progPemTag'); if(!t||!r) return; t.textContent=Number((r.stat||{}).pemain||0)+' PEMAIN'; t.className='tag on'; }).catch(function(){ var t=document.getElementById('progPemTag'); if(t) t.textContent='—'; });
     O.masukanGameAdmin({status:'baru'}).then(function(r){ var t=document.getElementById('progMasTag'); if(!t||!r) return; var n=(r.list||[]).length; t.textContent=n?(n+' BARU'):'0 BARU'; t.className='tag '+(n?'on':'off'); }).catch(function(){ var t=document.getElementById('progMasTag'); if(t) t.textContent='—'; });
 
   }
@@ -1073,6 +1077,59 @@
         else { b.disabled=true; msg.textContent='Menyimpan…'; await O.masukanGameAdmin({aksi:'tandai', id:id, status:a}); msg.innerHTML='<span style="color:#1E7A46">Tersimpan.</span>'; }
         setTimeout(function(){ if(progState.key==='masukan') render(); },900);
       }catch(e){ b.disabled=false; msg.innerHTML='<span style="color:#C0392B">'+esc(e&&e.message||e)+'</span>'; } }; });
+  }
+  // Pemain Game Cari Oma (owner 14 Des) — Cloud Function jejakGameAdmin (semua staf boleh baca)
+  var PEM={urut:'lastMs', jenis:'semua', staf:false, daftar:false};
+  function pmDur(s){ s=Math.round(Number(s)||0); if(s<60) return s+' dtk'; var m=Math.round(s/60); if(m<60) return m+' mnt'; var j=Math.floor(m/60); m=m%60; return j+' jam'+(m?' '+m+' mnt':''); }
+  function pmWaktu(ms){ if(!ms) return '—'; var d=new Date(ms), n=Date.now(), x=(n-ms)/60000; if(x<2) return 'baru saja'; if(x<60) return Math.round(x)+' mnt lalu'; if(x<1440) return Math.round(x/60)+' jam lalu'; return d.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}); }
+  async function renderProgramPemain(_g){
+    if(_g===RG) tabEl.innerHTML='<div class="card wide"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">📊 Pemain Game — Petualangan Opa Mencari Oma</div><button class="btn sm sec" id="progBack" style="width:auto;margin:0">‹ Kembali</button></div><div id="pemWrap" class="muted">Memuat…</div></div>';
+    var bb=document.getElementById('progBack'); if(bb) bb.onclick=function(){ progState={view:'list', key:null}; render(); };
+    var r=null; try{ r=await O.jejakGameAdmin({urut:PEM.urut==='detik'?'detik':'lastMs', n:300}); }catch(e){ if(_g===RG){ var w0=document.getElementById('pemWrap'); if(w0) w0.innerHTML='<span style="color:#C0392B">Gagal memuat: '+esc(e&&e.message||e)+'</span>'; } return; }
+    if(_g!==RG) return; var w=document.getElementById('pemWrap'); if(!w) return; w.classList.remove('muted');
+    var st=r.stat||{}, H=r.harian||[], B=r.bab||[], L=r.list||[];
+    var pem=Number(st.pemain||0), det=Number(st.detik||0), ses=Number(st.sesi||0), tam=Number(st.tamat||0), hi=H[0]||{};
+    var tile=function(lbl,val,sub,col){ return '<div class="card" style="margin:0;padding:10px 12px"><div class="muted" style="font-size:.72rem">'+lbl+'</div><div style="font-size:1.35rem;font-weight:800'+(col?';color:'+col:'')+'">'+val+'</div>'+(sub?'<div class="muted" style="font-size:.72rem">'+sub+'</div>':'')+'</div>'; };
+    var h='<div class="muted" style="font-size:.74rem;margin-bottom:8px">Tercatat sejak 14 Des 2026. Waktu main hanya dihitung saat game benar-benar dimainkan (diam lebih dari 3 menit tidak dihitung). Akun staf & mode Master tidak masuk angka.</div>';
+    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:14px">'
+      +tile('Total pemain', pem, Number(st.member||0)+' member · '+Number(st.tamu||0)+' tamu')
+      +tile('Main hari ini', Number(hi.pemain||0), Number(hi.pemainBaru||0)+' pemain baru','#1E7A46')
+      +tile('Total waktu main', pmDur(det), ses+' sesi main')
+      +tile('Rata-rata per pemain', pmDur(pem?det/pem:0), 'rata-rata per sesi '+pmDur(ses?det/ses:0))
+      +tile('Tamat', tam, pem?Math.round(tam*100/pem)+'% dari pemain':'', '#B45309')
+      +tile('Perangkat', Number(st.hp||0)+' HP', Number(st.laptop||0)+' laptop')
+      +'</div>';
+    // sampai bab mana
+    h+='<div class="nm" style="font-size:.86rem">Sampai bab mana pemain bermain</div><div class="muted" style="font-size:.72rem;margin:2px 0 6px">Jumlah pemain yang pernah mencapai tiap bab.</div><div style="display:grid;gap:4px;margin-bottom:14px">';
+    B.forEach(function(b){ var n=Number(st['r_'+b.k]||0), pc=pem?Math.round(n*100/pem):0;
+      h+='<div style="display:grid;grid-template-columns:130px 1fr 70px;gap:8px;align-items:center;font-size:.78rem"><span>'+esc(b.n)+'</span><span style="background:#EEF1F6;border-radius:6px;height:14px;overflow:hidden"><span style="display:block;height:100%;width:'+pc+'%;background:#1F3A5F;border-radius:6px"></span></span><span style="text-align:right"><b>'+n+'</b> <span class="muted">'+pc+'%</span></span></div>'; });
+    h+='</div>';
+    // 14 hari
+    var mx=1; H.forEach(function(x){ mx=Math.max(mx,Number(x.pemain||0)); });
+    h+='<div class="nm" style="font-size:.86rem">14 hari terakhir</div><div style="overflow:auto;margin:6px 0 14px"><table style="width:100%;border-collapse:collapse;font-size:.78rem"><tr class="muted" style="text-align:left"><th style="padding:4px 6px">Tanggal</th><th style="padding:4px 6px">Pemain</th><th style="padding:4px 6px"></th><th style="padding:4px 6px">Baru</th><th style="padding:4px 6px">Sesi</th><th style="padding:4px 6px">Waktu main</th><th style="padding:4px 6px">Rata-rata/pemain</th></tr>';
+    H.forEach(function(x){ var p=Number(x.pemain||0), d=Number(x.detik||0), dt=new Date(x.hari+'T00:00:00');
+      h+='<tr style="border-top:1px solid #EEF1F6"><td style="padding:5px 6px;white-space:nowrap">'+dt.toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short'})+'</td><td style="padding:5px 6px"><b>'+p+'</b></td><td style="padding:5px 6px;width:30%"><span style="display:block;height:8px;border-radius:4px;background:#1F3A5F;width:'+Math.round(p*100/mx)+'%"></span></td><td style="padding:5px 6px">'+Number(x.pemainBaru||0)+'</td><td style="padding:5px 6px">'+Number(x.sesi||0)+'</td><td style="padding:5px 6px">'+(d?pmDur(d):'—')+'</td><td style="padding:5px 6px">'+(p?pmDur(d/p):'—')+'</td></tr>'; });
+    h+='</table></div>';
+    // daftar pemain (dibuka saat diklik)
+    var F=L.filter(function(x){ if(!PEM.staf && x.staf) return false; if(PEM.jenis==='member') return x.member; if(PEM.jenis==='tamu') return !x.member; return true; });
+    var nb={}; B.forEach(function(b){ nb[b.k]=b.n; });
+    h+='<div class="nm" style="font-size:.86rem">Daftar pemain</div>';
+    if(!PEM.daftar) h+='<button class="btn sm" id="pemBuka" style="width:auto;margin:6px 0 0">Lihat daftar pemain ('+L.filter(function(x){return !x.staf;}).length+(L.length>=300?'+':'')+')</button>';
+    else {
+      h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px">'+[['lastMs','Terakhir main'],['detik','Paling lama main']].map(function(o){ return '<button class="btn sm '+(PEM.urut===o[0]?'':'sec')+'" data-pu="'+o[0]+'" style="width:auto;margin:0">'+o[1]+'</button>'; }).join('')
+        +'<span style="width:10px"></span>'+[['semua','Semua'],['member','Member'],['tamu','Tamu']].map(function(o){ return '<button class="btn sm '+(PEM.jenis===o[0]?'':'sec')+'" data-pj="'+o[0]+'" style="width:auto;margin:0">'+o[1]+'</button>'; }).join('')
+        +'<label style="font-size:.76rem;display:flex;gap:4px;align-items:center;margin-left:6px"><input type="checkbox" id="pemStaf" style="width:auto;margin:0"'+(PEM.staf?' checked':'')+'>tampilkan akun staf</label></div>';
+      h+='<div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:.78rem"><tr class="muted" style="text-align:left"><th style="padding:4px 6px">Pemain</th><th style="padding:4px 6px">Waktu main</th><th style="padding:4px 6px">Sesi</th><th style="padding:4px 6px">Rata-rata/sesi</th><th style="padding:4px 6px">Hari main</th><th style="padding:4px 6px">Bab terjauh</th><th style="padding:4px 6px">Perangkat</th><th style="padding:4px 6px">Terakhir main</th></tr>';
+      F.forEach(function(x){ var nm=x.member?esc(x.name||'Member'):'<span class="muted">Tamu · '+esc(x.id.slice(-4))+'</span>';
+        h+='<tr style="border-top:1px solid #EEF1F6"><td style="padding:6px"><b>'+nm+'</b>'+(x.staf?' <span class="tag off">staf</span>':'')+(x.outlet?'<div class="muted" style="font-size:.72rem">'+esc(x.outlet)+'</div>':'')+'</td><td style="padding:6px"><b>'+pmDur(x.detik)+'</b></td><td style="padding:6px">'+x.sesi+'</td><td style="padding:6px">'+(x.sesi?pmDur(x.detik/x.sesi):'—')+'</td><td style="padding:6px">'+x.hari+'</td><td style="padding:6px">'+esc(nb[x.babMax]||x.babMax)+(x.tamat?' <span class="tag on">tamat</span>':'')+'</td><td style="padding:6px">'+(x.dev==='hp'?'HP':'Laptop')+'</td><td style="padding:6px;white-space:nowrap">'+pmWaktu(x.last)+'</td></tr>'; });
+      if(!F.length) h+='<tr><td colspan="8" class="muted" style="padding:8px 6px">Belum ada pemain di sini.</td></tr>';
+      h+='</table></div>'+(L.length>=300?'<div class="muted" style="font-size:.72rem;margin-top:6px">Menampilkan 300 pemain teratas menurut urutan yang dipilih.</div>':'');
+    }
+    w.innerHTML=h;
+    var pb=document.getElementById('pemBuka'); if(pb) pb.onclick=function(){ PEM.daftar=true; renderProgramPemain(++RG); };
+    w.querySelectorAll('[data-pu]').forEach(function(b){ b.onclick=function(){ PEM.urut=b.dataset.pu; renderProgramPemain(++RG); }; });
+    w.querySelectorAll('[data-pj]').forEach(function(b){ b.onclick=function(){ PEM.jenis=b.dataset.pj; renderProgramPemain(++RG); }; });
+    var cs=document.getElementById('pemStaf'); if(cs) cs.onchange=function(){ PEM.staf=cs.checked; renderProgramPemain(++RG); };
   }
   async function renderProgramSpinDetail(_g){
     if(_g===RG) tabEl.innerHTML='<div class="card wide"><div class="row" style="border:none;padding:0 0 8px">'
