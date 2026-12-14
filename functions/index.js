@@ -928,6 +928,17 @@ async function atasanDari(uidKaryawan) {
   }
   return hasil.length ? hasil : gm;
 }
+// GM = jabatan tertinggi, tidak punya atasan di /tim → cuti/izin/lembur GM langsung disetujui sistem (owner 14 Des 2026); HRD tetap memvalidasi
+async function adalahGM(uid) {
+  const [kw, hr] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get()]);
+  return (hr.exists && hr.get('strukturalLevel') === 'gm') || (kw.exists && (kw.get('strukturalLevel') === 'gm' || kw.get('peran') === 'gm'));
+}
+async function setujuiOtomatisGM(kol, ref, x) {
+  const now = admin.firestore.FieldValue.serverTimestamp(), oto = { status: 'approved', otomatis: true, approvedBy: 'otomatis', approvedAt: now, diputuskanOlehNama: 'Otomatis', diputuskanOlehPeran: 'Sistem (GM)' };
+  await ref.set(kol === 'cuti' ? Object.assign(oto, { catatanHRD: 'Disetujui otomatis (pengajuan GM)' }) : Object.assign(oto, { catatan: 'Disetujui otomatis (pengajuan GM)' }), { merge: true });
+  if (kol === 'cuti') { try { await terapkanCutiKeJadwal(ref.id, x, 'Otomatis'); } catch (e) { console.error('cuti GM→jadwal', e); } }
+  await denyut(kol, 'jadwal');
+}
 async function kirimKeAtasan(uidKaryawan, judul, isi) {
   const atasan = await atasanDari(uidKaryawan); if (!atasan.length) return 0;
   const b = db.batch(), now = admin.firestore.FieldValue.serverTimestamp();
@@ -940,6 +951,7 @@ exports.beritahuAtasan = onCall(async (req) => {
   const ref = db.doc(kol + '/' + String(d.id || '')), s = await ref.get();
   if (!s.exists || s.get('karyawanUid') !== uid) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
   if (s.get('atasanDiberitahu')) return { ok: true, n: 0 };
+  if (s.get('status') === 'pending' && await adalahGM(uid)) { await setujuiOtomatisGM(kol, ref, s.data()); await ref.set({ atasanDiberitahu: 0 }, { merge: true }); return { ok: true, n: 0, otomatis: true }; }
   const nama = ((await db.doc('karyawan/' + uid).get()).get('namaLengkap')) || 'Karyawan', x = s.data();
   const n = await kirimKeAtasan(uid, 'Pengajuan cuti baru', nama + ' mengajukan ' + (x.jenisCuti || 'cuti') + ' (' + (x.tanggalMulai || '') + (x.tanggalSelesai && x.tanggalSelesai !== x.tanggalMulai ? ' s/d ' + x.tanggalSelesai : '') + '). Buka tab Tim saya untuk menyetujui atau menolak.');
   await ref.set({ atasanDiberitahu: n }, { merge: true });
@@ -3140,6 +3152,7 @@ exports.ajukanLembur = onCall(async (req) => {
   await ref.set({ karyawanUid: uid, tanggal, pengajuan: true, alasan, rencanaMulai, rencanaSelesai: rencana, jamSelesaiJadwal: jd.jamSelesai || '', jamKeluarAktual: keluar ? keluar.jj : '',
     durasiLemburMenit: durasi, tabung: d.tabung === true, divisi: hr.divisi || kw.divisi || '', subDivisi: hr.subDivisi || kw.subDivisi || '', outlet: kw.outlet || '',
     status: 'pending', validatedByHRD: false, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+  if (await adalahGM(uid)) { await setujuiOtomatisGM('lembur', ref, {}); return { ok: true, id: ref.id, durasi, sudahKeluar: !!keluar, hariIni: tanggal === hariIni, otomatis: true }; }
   try { await kirimKeAtasan(uid, 'Pengajuan lembur', (kw.namaLengkap || 'Karyawan') + ' mengajukan lembur' + (d.tabung === true ? ' (ditabung jadi saldo jam)' : '') + ' ' + tanggal + (rencanaMulai && rencana ? ' jam ' + rencanaMulai + '–' + rencana : rencana ? ' sampai ' + rencana : '') + ': ' + alasan + '. Buka tab Tim saya untuk menyetujui atau menolak.'); } catch (e) { /* notif gagal tidak menggagalkan pengajuan */ }
   await denyut('lembur');
   return { ok: true, id: ref.id, durasi, sudahKeluar: !!keluar, hariIni: tanggal === hariIni };
@@ -4099,15 +4112,15 @@ exports.ajukanIzin = onCall(async (req) => {
   const cek = await periksaIzin(uid, j, Object.assign({}, d, { dokumenPaths: dok }), '');
   if (cek.blokir.length) throw new HttpsError('failed-precondition', cek.blokir.join(' '));
   const [kw, hr] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get()]); const k = kw.data() || {}, h = hr.data() || {};
-  const a = d.tanggalMulai, b = j.satuan === 'jam' ? a : (d.tanggalSelesai || a), otomatis = j.persetujuan === 'otomatis', now = admin.firestore.FieldValue.serverTimestamp();
+  const a = d.tanggalMulai, b = j.satuan === 'jam' ? a : (d.tanggalSelesai || a), otomatis = j.persetujuan === 'otomatis' || await adalahGM(uid), now = admin.firestore.FieldValue.serverTimestamp();
   const data = { karyawanUid: uid, nama: k.namaLengkap || '', outlet: k.outlet || '', divisi: h.divisi || k.divisi || '', subDivisi: h.subDivisi || k.subDivisi || '',
     jenisId: j.id, jenisNama: j.nama, kategori: j.kategori, satuan: j.satuan, dibayar: j.dibayar, tanggalMulai: a, tanggalSelesai: b, hari: cek.hari,
     jam: j.satuan === 'jam' ? String(d.jam) : '', jamSelesai: j.satuan === 'jam' && d.jamSelesai ? String(d.jamSelesai) : '', alasan, dokumenPaths: dok,
     status: otomatis ? 'approved' : 'pending', otomatis, createdAt: now, validatedByHRD: false };
-  if (otomatis) Object.assign(data, { diputuskanOlehNama: 'Otomatis', diputuskanOlehPeran: 'Sistem', diputuskanPada: now });
+  if (otomatis) Object.assign(data, { diputuskanOlehNama: 'Otomatis', diputuskanOlehPeran: j.persetujuan === 'otomatis' ? 'Sistem' : 'Sistem (GM)', diputuskanPada: now });
   const ref = await db.collection('izin').add(data);
   const ket = j.nama + ' ' + a + (b !== a ? ' s/d ' + b : '') + (data.jam ? ' jam ' + data.jam : '');
-  if (otomatis) { if (j.satuan === 'hari') { try { await terapkanCutiKeJadwal(ref.id, { karyawanUid: uid, tanggalMulai: a, tanggalSelesai: b, jenisCuti: LABEL_IZIN(j) === 'Sakit' ? 'Sakit' : 'Izin' }, 'otomatis', 'izin'); } catch (e) { console.error('izin→jadwal', e); } } }
+  if (otomatis) { if (j.satuan === 'hari' && j.kategori !== 'wfa') { try { await terapkanCutiKeJadwal(ref.id, { karyawanUid: uid, tanggalMulai: a, tanggalSelesai: b, jenisCuti: LABEL_IZIN(j) === 'Sakit' ? 'Sakit' : 'Izin' }, 'otomatis', 'izin'); } catch (e) { console.error('izin→jadwal', e); } } }
   else { try { await kirimKeAtasan(uid, 'Pengajuan izin baru', (k.namaLengkap || 'Karyawan') + ' mengajukan ' + ket + '. Buka tab Tim saya untuk memutuskan.'); } catch (e) { console.error('izin notif', e); } }
   await denyut('izin');
   return { ok: true, id: ref.id, status: data.status };

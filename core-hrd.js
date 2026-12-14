@@ -663,7 +663,8 @@ async function submitCuti(data){
     divisi: hr.divisi||'', subDivisi: hr.subDivisi||'', outlet: outlet,
     status:'pending', createdAt: serverTimestamp()
   });
-  try{ await panggil('beritahuAtasan', { jenis:'cuti', id:ref.id }); }catch(e){}   // notif ke SPV / manajer / atasan di /tim
+  let otomatis=false; try{ const r=await panggil('beritahuAtasan', { jenis:'cuti', id:ref.id }); otomatis=!!(r&&r.otomatis); }catch(e){}   // notif ke SPV / manajer / atasan di /tim; GM → langsung disetujui (14 Des 2026)
+  submitCuti.otomatis=otomatis;
   return ref.id;
 }
 

@@ -93,7 +93,7 @@
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';window.__timErr=[];window.addEventListener('error',function(e){try{var t=e&&e.target;window.__timErr.push(t&&t.src?('gagal memuat '+String(t.src).split('/').pop()):String((e&&e.message)||'error'));}catch(x){}},true);window.addEventListener('unhandledrejection',function(e){try{window.__timErr.push(String((e.reason&&e.reason.message)||e.reason||'promise'));}catch(x){}});</script>
 <script type="module" src="core-omaopa.js?v=196"></script>
-<script type="module" src="core-hrd.js?v=94"></script>
+<script type="module" src="core-hrd.js?v=95"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="idp-vis.js?v=7"></script>
 <script src="slip-gaji.js?v=4"></script>
@@ -2005,7 +2005,7 @@
       busy=true; this.disabled=true; this.textContent='Mengirim…'; msg.innerHTML='';
       try{ var bp=await O.uploadBuktiCuti(bukti.blob), dp=[]; for(var di=0;di<dokumen.length;di++) dp.push(await O.uploadBuktiCuti(dokumen[di].blob));
         await O.submitCuti({ jenisCuti:d.q('#cuJenis').value, tanggalMulai:a, tanggalSelesai:b, alasan:d.q('#cuAlasan').value, buktiPath:bp, dokumenPaths:dp });
-        d.close(); toast('Pengajuan cuti terkirim ke atasanmu.'); cache.cuti=null; busy=false; drawTab(); return;
+        d.close(); toast(O.submitCuti.otomatis?'Cuti tercatat dan langsung disetujui (GM).':'Pengajuan cuti terkirim ke atasanmu.'); cache.cuti=null; busy=false; drawTab(); return;
       }catch(e){ msg.innerHTML='<div class="alert bad">'+esc(errMsg(e,'Gagal mengirim.'))+'</div>'; }
       this.disabled=false; this.textContent='Kirim pengajuan'; busy=false;
     };
@@ -2139,7 +2139,7 @@
       this.disabled=true; this.textContent='Mengirim…';
       try{ var mu=d.q('#lbMulai').value, se=d.q('#lbJam').value; if(!mu||!se){ m.textContent='Isi jam mulai dan jam selesai lembur.'; this.disabled=false; this.textContent='Kirim pengajuan'; return; }
         var r=await O.ajukanLembur({ tanggal:d.q('#lbTgl').value, rencanaMulai:mu, rencanaSelesai:se, alasan:al, tabung:tabung }); d.close();
-        toast(r.sudahKeluar?'Lembur diajukan ('+fmtMenit(r.durasi)+'). Menunggu ACC atasan.':'Lembur diajukan. Jangan lupa absen keluar setelah selesai.'); if(sesudah) sesudah(); }
+        toast(r.otomatis?'Lembur tercatat dan langsung disetujui (GM).':r.sudahKeluar?'Lembur diajukan ('+fmtMenit(r.durasi)+'). Menunggu ACC atasan.':'Lembur diajukan. Jangan lupa absen keluar setelah selesai.'); if(sesudah) sesudah(); }
       catch(e){ m.textContent=errMsg(e); this.disabled=false; this.textContent='Kirim pengajuan'; } };
   }
 
