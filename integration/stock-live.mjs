@@ -41,6 +41,27 @@ export function mergeStockLive(previous, { date, asOf, results, daily, dailyAt }
   };
 }
 
+// Thermal bag (owner 2026-12-15): kemasan tidak dibuang, tapi outlet sering tidak mengisi stok awal
+// (Jebres 14 Des: kiriman 19 tgl 13, stok awal tgl 14-15 kosong). Bila stok awal hari ini kosong,
+// pakai saldo terakhir bulan ini: stok akhir tercatat, atau stok jual hari itu bila akhir kosong.
+export function carryBags(parsed, today) {
+  const cells = { ...(parsed?.[today] || {}) };
+  for (const lab of [22, 23]) {
+    let bal = 0;
+    for (const d of Object.keys(parsed || {}).sort()) {
+      if (d >= today) break;
+      const x = parsed[d][lab];
+      if (!x) continue;
+      const awal = x[0] - x[1] - x[2] + x[3], avail = (awal > 0 ? x[0] : bal + x[0]);
+      bal = x[5] === 1 && (x[4] > 0 || awal > 0 || x[1] > 0) ? x[4] : avail;
+    }
+    const x = cells[lab];
+    if (bal <= 0) continue;
+    if (!x) cells[lab] = [bal, 0, 0, 0, 0, 0, 0];
+    else if (x[0] - x[1] - x[2] + x[3] <= 0) cells[lab] = [x[0] + bal, ...x.slice(1)];
+  }
+  return Object.keys(cells).length ? cells : null;
+}
 async function text(url, fetcher) {
   const r = await fetcher(url, { signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw Error('HTTP ' + r.status);
@@ -62,7 +83,7 @@ export async function pullDailyToday(folderId, { now = new Date(), fetcher = fet
     while (cursor < jobs.length) {
       const j = jobs[cursor++];
       try {
-        const cells = parseStockTab(parseCsv(await text(`https://docs.google.com/spreadsheets/d/${j.f.id}/export?format=csv&gid=${j.gid}`, fetcher)), j.f.year, j.f.month, { bags: true })[today];
+        const cells = carryBags(parseStockTab(parseCsv(await text(`https://docs.google.com/spreadsheets/d/${j.f.id}/export?format=csv&gid=${j.gid}`, fetcher)), j.f.year, j.f.month, { bags: true }), today);
         ok++;
         if (!cells) continue;
         const o = {};
