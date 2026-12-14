@@ -138,7 +138,7 @@ function vAkun(el) {
 
 // ---------- persiapan data ----------
 // Area mengikuti pembagian Forecast: 1 Jogja/Klaten/Magelang/Temanggung, 2 Solo Raya, 3 Semarang/Salatiga/Ambarawa.
-const AREAS = { 1: 'Area 1 · Jogja, Klaten, Magelang', 2: 'Area 2 · Solo Raya', 3: 'Area 3 · Semarang, Salatiga' };
+const AREAS = { 1: 'Area 1 · Jogja & sekitarnya', 2: 'Area 2 · Solo Raya', 3: 'Area 3 · Semarang & sekitarnya' };
 function areaOf(l) { const c = `${l.city || ''} ${l.title || ''}`; if (/semarang|salatiga|ambarawa/i.test(c)) return '3'; if (/surakarta|solo|sukoharjo|karanganyar|sragen|boyolali|nusukan/i.test(c)) return '2'; return '1'; }
 function prep(x) {
   const g = x.gbp || {}, m = x.meta || {};
