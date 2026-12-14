@@ -1494,7 +1494,7 @@ window.ForecastDashboard=(()=>{
     // jual terkini (stok berjalan, 60 menit terakhir) x nilai net per pcs hari ini x jam efektif tersisa
     // (laju menurun ke 0 di 21.00; sebelum 20.00 laju setelah 20.00 dianggap ±setengah laju sekarang).
     let tail=0;try{const L=window.ForecastStockLive,sn=(L?.snaps||[]).map(x=>({h:(([a,b])=>a+b/60)(String(x.t).split(':').map(Number)),s:x.s})).sort((x,y)=>x.h-y.h);
-     const pc=x=>{let t=0;for(const id of ids){const v=x.s[id];if(Array.isArray(v))for(const q of v)t+=q||0;}return t;};
+     const pc=x=>{let t=0;for(const id of ids){const v=x.s[id];if(Array.isArray(v))for(let i=0;i<v.length&&i<22;i++)t+=v[i]||0;}return t;};  // 22+ = thermal bag, bukan kue
      const last=sn.at(-1),ref=last&&[...sn].reverse().find(x=>x.h<=last.h-.75);
      if(last&&ref&&last.h<21){const rate=Math.max(0,pc(last)-pc(ref))/(last.h-ref.h),pcs=pc(last),vpp=pcs>0?sum/pcs:0;
       if(last.h>=20)tail=rate*vpp*Math.min(1,(21-last.h))*.5;}}catch{}

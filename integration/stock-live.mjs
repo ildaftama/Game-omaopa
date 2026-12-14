@@ -3,7 +3,7 @@
 // penjualan kumulatif ESB per tarikan. Web menghitung sisa stok, status, dan lost sales dari sini.
 // Terbukti di Daily Report 1-25 Nov: sisa kemarin - waste + kiriman + transfer - terjual = stok akhir
 // (4.979 dari 4.981 sel). Sheet hanya dibaca. Repo publik: log tanpa angka outlet.
-import { parseFolder, parseStockTab, STOCK_LABELS, TAB_ID } from './daily-stock.mjs';
+import { parseFolder, parseStockTab, LIVE_LABELS, TAB_ID } from './daily-stock.mjs';
 import { parseCsv } from './waste-recap.mjs';
 
 export const STOCK_LIVE_KEY = 'reference_0000000000000003_0';
@@ -14,9 +14,10 @@ export const PCS_TO_STOCK = [0, 1, 2, 3, 6, 6, 6, 7, 8, 9, 11, 12, 13, 14, 15, 1
 const MAX_SNAPS = 170;
 
 export function soldVector(result) {
-  const v = STOCK_LABELS.map(() => 0);
+  const v = LIVE_LABELS.map(() => 0);
   PCS_TO_STOCK.forEach((s, p) => { v[s] += (result.qty?.[p] || 0) + (result.free?.[p] || 0); });
   if (result.layer) { v[19] += result.layer[0] || 0; v[20] += result.layer[1] || 0; v[21] += result.layer[2] || 0; }
+  if (result.bag) { v[22] += result.bag[0] || 0; v[23] += result.bag[1] || 0; }
   return v;
 }
 const hhmm = iso => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
@@ -34,7 +35,7 @@ export function mergeStockLive(previous, { date, asOf, results, daily, dailyAt }
   while (snaps.length > MAX_SNAPS) snaps.shift();
   const keepDaily = daily && Object.keys(daily).length ? { ...(same ? previous.daily || {} : {}), ...daily } : (same ? previous.daily || {} : {});
   return {
-    schemaVersion: 1, kind: 'stock-live', date, asOf, labels: STOCK_LABELS,
+    schemaVersion: 1, kind: 'stock-live', date, asOf, labels: LIVE_LABELS,
     daily: keepDaily, dailyAt: daily && Object.keys(daily).length ? dailyAt : (same ? previous.dailyAt || null : null),
     expected: (results || []).length, snaps,
   };
@@ -61,7 +62,7 @@ export async function pullDailyToday(folderId, { now = new Date(), fetcher = fet
     while (cursor < jobs.length) {
       const j = jobs[cursor++];
       try {
-        const cells = parseStockTab(parseCsv(await text(`https://docs.google.com/spreadsheets/d/${j.f.id}/export?format=csv&gid=${j.gid}`, fetcher)), j.f.year, j.f.month)[today];
+        const cells = parseStockTab(parseCsv(await text(`https://docs.google.com/spreadsheets/d/${j.f.id}/export?format=csv&gid=${j.gid}`, fetcher)), j.f.year, j.f.month, { bags: true })[today];
         ok++;
         if (!cells) continue;
         const o = {};

@@ -35,7 +35,7 @@ export function sku(name){
 }
 export function summarize(rows,{date,branchName}){
  if(!Array.isArray(rows))throw Error('Format rincian ESB tidak sesuai.');
- const qty=PRODUCTS.map(()=>0),free=PRODUCTS.map(()=>0),layer=[0,0,0];let unknownCake=0,netSales=0;const unmappedMenus=new Set();
+ const qty=PRODUCTS.map(()=>0),free=PRODUCTS.map(()=>0),layer=[0,0,0],bag=[0,0];let unknownCake=0,netSales=0;const unmappedMenus=new Set();
  for(const r of rows){
   if(r.salesDate!==date||r.branchName!==branchName)throw Error('Tanggal atau outlet ESB berbeda.');
   if(r.salesType!=='Sales')continue;
@@ -46,6 +46,8 @@ export function summarize(rows,{date,branchName}){
   // Penjualan, jadi pernah meleset puluhan juta/hari dari Net Sales POS asli -- sumber mentah
   // sales-menu-cogs ini sudah dipakai setiap hari untuk PCS, jadi tidak perlu panggilan API baru.
   netSales+=r.total-r.discountTotal;
+  // Thermal bag (owner 2026-12-14): kemasan untuk stok berjalan saja; dihitung juga bila jadi isi paket.
+  {const tb=String(r.menuName).toLowerCase().match(/thermal\s*bag\b.*?(kuning|biru)/);if(tb&&r.rowType!=='PACKAGE_HEADER'&&Number.isSafeInteger(r.qty)&&r.qty>0){bag[tb[1]==='kuning'?0:1]+=r.qty;continue;}}
   if(r.rowType==='PACKAGE_COMPONENT')continue;
   if(!['ALACARTE','PACKAGE_HEADER'].includes(r.rowType))throw Error('Jenis baris ESB belum dikenali.');
   const p=sku(r.menuName),box=String(r.menuName).trim().toLowerCase(),miniBoxes={'mini ogura filling mix':[[4,3],[5,3],[6,3]],'mini ogura filling chocolate':[[5,9]],'mini ogura filling choco & cheese':[[4,4],[5,5]]},parts=miniBoxes[box]||(p===null?null:[[p,1]]);
@@ -68,7 +70,7 @@ export function summarize(rows,{date,branchName}){
   for(const [index,multiplier]of parts)(r.total-r.discountTotal<=0?free:qty)[index]+=r.qty*multiplier;
  }
  if(unknownCake)throw Object.assign(Error('Ada nama menu kue baru yang perlu dipetakan.'),{unmappedMenus:[...unmappedMenus]});
- return {qty,free,mappingVersion:MAPPING_VERSION,netSales,...(layer[0]||layer[1]||layer[2]?{layer}:{})};
+ return {qty,free,mappingVersion:MAPPING_VERSION,netSales,...(layer[0]||layer[1]||layer[2]?{layer}:{}),...(bag[0]||bag[1]?{bag}:{})};
 }
 export function range(from,to){
  const dates=[];

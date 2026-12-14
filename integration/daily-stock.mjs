@@ -3,12 +3,17 @@
 import { parseCsv } from './waste-recap.mjs';
 
 export const STOCK_LABELS = ['Ogura Cheese', 'Ogura Choco', 'Malmil Cheese', 'Malmil Choco', 'Malmil Cheese Less Sugar', 'Malmil Choco Less Sugar', 'Mini Ogura', 'Chiffon Keju', 'Chiffon Ekstra Keju', 'Chiffon Butter', 'Chiffon Kurma', 'Chiffon Lite Ekstra Keju', 'Chiffon Lite Keju', 'Roti Sosis', 'Roti Abon', 'Roti Coklat', 'Roti Coklat Keju', 'Roti Coklat Pisang', 'Roti Vanilla', 'Sweet Layer 150 ml', 'Sweet Layer 300 ml', 'Sweet Layer Tiramisu'];
+// Kemasan (owner 2026-12-14): thermal bag hanya untuk stok berjalan, TIDAK masuk riwayat STOCK_DAILY
+// (waste/lost kue tidak tersentuh). Indeks 22-23 di dokumen stok berjalan.
+export const BAG_LABELS = ['Thermal Bag Kuning', 'Thermal Bag Biru'];
+export const LIVE_LABELS = [...STOCK_LABELS, ...BAG_LABELS];
 export const TAB_ID = { JAKAL: 'jakal-uii', TAJEM: 'tajem', 'NUSA INDAH': 'nusa-indah', UMY: 'umy', GODEAN: 'godean', MERBABU: 'merbabu', RAJAWALI: 'rajawali', MAGELANG: 'pemuda-magelang', MUNTILAN: 'muntilann', TEMANGGUNG: 'temanggung', NGALIYAN: 'ngaliyan', SAMPANGAN: 'sampangan', UNNES: 'unnes', AMBARAWA: 'ambarawa', UKSW: 'uksw', UNDIP: 'undip', UNIMUS: 'unimus', GAJAH: 'gajah-raya', UDINUS: 'udinus', SRAGEN: 'sragen', KARANGANYAR: 'karanganyar', JEBRES: 'uns', NUSUKAN: 'nusukan', BOYOLALI: 'boyolali', SUKOHARJO: 'sukoharjo', LAWEYAN: 'laweyan', 'MAKAM HAJI': 'makamhaji', UMS: 'ums' };
 const MONTHS = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
 const KEEP_DAYS = 75;
 
-export function stockLabel(item) {
+export function stockLabel(item, { bags = false } = {}) {
   const s = String(item).toLowerCase().replace(/\s+/g, ' ').trim();
+  if (bags && /^thermal ?bag\b/.test(s)) return /kuning/.test(s) ? 22 : /biru/.test(s) ? 23 : null;
   const rules = [[/^ogura cheese/, 0], [/^ogura choc/, 1], [/^malmil cheese less/, 4], [/^malmil choc\w* less/, 5], [/^malmil cheese/, 2], [/^malmil choc/, 3], [/^mini ogura - /, 6], [/^cisfon lite - ekstra/, 11], [/^cisfon lite - keju/, 12], [/^cisfon - ekstra/, 8], [/^cisfon - keju/, 7], [/^cisfon - butter/, 9], [/^cisfon - kurma/, 10], [/^roti manis sosis/, 13], [/^roti manis abon/, 14], [/^roti manis coklat meses/, 15], [/^roti manis coklat keju/, 16], [/^roti manis (coklat pisang|pisang coklat)/, 17], [/^roti manis vanilla/, 18], [/^(ogura|sweet) layer\b.*tiramisu/, 21], [/^(ogura|sweet) layer\b.*150/, 19], [/^(ogura|sweet) layer\b.*300/, 20]];
   const hit = rules.find(([re]) => re.test(s));
   return hit ? hit[1] : null;
@@ -23,7 +28,7 @@ function qty(v) {
   return Number.isFinite(n) ? n : null;
 }
 // Satu hari = 16 kolom: 0 awal, 1-3 tambah, 4-6 transfer, 10 stok akhir.
-export function parseStockTab(rows, year, month) {
+export function parseStockTab(rows, year, month, { bags = false } = {}) {
   const head = rows[0] || [], cols = new Map();
   head.forEach((c, i) => { const d = String(c).trim(); if (/^\d{1,2}$/.test(d) && Number(d) >= 1 && Number(d) <= 31 && !cols.has(Number(d))) cols.set(Number(d), i); });
   const out = {};
@@ -33,7 +38,7 @@ export function parseStockTab(rows, year, month) {
     for (const row of rows.slice(2)) {
       const name = row[1];
       if (!String(name || '').trim()) continue;
-      if (!isAged(name)) label = stockLabel(name);
+      if (!isAged(name)) label = stockLabel(name, { bags });
       if (label == null || c + 10 >= row.length) continue;
       const awal = Math.max(qty(row[c]) || 0, 0), kirim = [1, 2, 3].reduce((s, k) => s + Math.max(qty(row[c + k]) || 0, 0), 0);
       let tfIn = 0, tfOut = 0;
