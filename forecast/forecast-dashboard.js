@@ -1479,7 +1479,7 @@ window.ForecastDashboard=(()=>{
   // Sekarang sisa omzet = per outlet x produk: min(perkiraan laku sisa hari, stok yang masih ada) x harga
   // (stok berjalan tab Stok & Transfer), lalu diskalakan ke Net Sales (rasio net real / nilai terjual stok).
   try{const C=window.ForecastStock?.compute?.(),ids=new Set(rows.map(r=>r.id));
-   if(C?.ok){let rem=0,want=0,soldG=0,dd=0,d0=0,out=0;const outO=new Set(),bulkO=new Set();let pendV=0,tailPre=0,leftG=0,wasteH=0,carryH=0,bulkV=0,bulkP=0,ordV=0;const carryF=new Map(),FAMN=['Ogura','Ogura','Malmil','Malmil','Malmil','Malmil','Mini','Chiffon','Chiffon','Chiffon','Chiffon','Chiffon Lite','Chiffon Lite','Roti','Roti','Roti','Roti','Roti','Roti','Sweet Layer','Sweet Layer'];
+   if(C?.ok){let rem=0,want=0,soldG=0,dd=0,d0=0,out=0;const outO=new Set(),bulkO=new Set();let pendV=0,tailPre=0,leftG=0,wasteH=0,carryH=0,bulkV=0,bulkP=0,ordV=0;const carryF=new Map(),FAMN=['Ogura','Ogura','Malmil','Malmil','Malmil','Malmil','Mini','Chiffon','Chiffon','Chiffon','Chiffon','Chiffon Lite','Chiffon Lite','Roti','Roti','Roti','Roti','Roti','Roti','Sweet Layer','Sweet Layer','Sweet Layer'];
     // Estimasi waste (owner 2026-12-01): sisa saat tutup = stok sekarang - laku sampai tutup, dinilai HPP
     // (Pengaturan › Produk / Daftar harga). Produk di luar 12 inti tanpa HPP: harga jual x rasio HPP/harga inti.
     const LAB_CORE={0:0,1:1,2:2,3:3,4:2,5:3,6:4,7:7,8:8,9:9,11:10,12:11},PL=window.ForecastPriceList;

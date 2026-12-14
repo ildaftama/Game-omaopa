@@ -17,7 +17,7 @@ window.ForecastWasteSource=(()=>{
   'Cisfon Lite Ekstra Keju':'Chiffon Lite Ekstra Keju','Cisfon Kurma':'Chiffon Kurma','Malmil Chocolate Less Sugar':'Malmil Choco Less Sugar','Roti Pisang Coklat':'Roti Coklat Pisang',
   'Ogura Layer Chocolate 150 mL':'Sweet Layer 150 ml','Ogura Layer Chocolate 300 mL':'Sweet Layer 300 ml'};
  const KNOWN=['Ogura Cheese','Ogura Choco','Malmil Cheese','Malmil Choco','Malmil Cheese Less Sugar','Malmil Choco Less Sugar','Mini Ogura','Chiffon Keju','Chiffon Ekstra Keju','Chiffon Butter','Chiffon Kurma','Chiffon Lite Ekstra Keju','Chiffon Lite Keju','Roti Sosis','Roti Abon','Roti Coklat','Roti Coklat Keju','Roti Coklat Pisang','Roti Vanilla','Sweet Layer 150 ml','Sweet Layer 300 ml','Sweet Layer Tiramisu'];
- const esbLabel=n=>/^Mini Satuan/i.test(n)?'Mini Ogura':ESB_NAME[n]||(KNOWN.includes(n)?n:null);
+ const esbLabel=n=>/^Mini Satuan/i.test(n)?'Mini Ogura':/layer.*tiramisu/i.test(n)?'Sweet Layer Tiramisu':ESB_NAME[n]||(KNOWN.includes(n)?n:null);
  const CORE=['Ogura Cheese','Ogura Choco','Malmil Cheese','Malmil Choco'];
  let sheet=null,manual={},manualStop=null,sig='',busy=false;
 
