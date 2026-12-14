@@ -59,7 +59,7 @@ if (DEV) {
       if (!String(user.email || '').endsWith('@' + DOMAIN)) { const s = await getDoc(doc(db, 'staff', user.uid)); role = s.exists() ? s.data() : null; name = role?.name || ''; }
       else { const s = await getDoc(doc(db, 'forecastUsers', user.uid)); role = P.fromUser(s.exists() ? s.data() : null); name = role?.name || ''; }
       $('#mk-name').textContent = name;
-      if (!(P.manager(role) || role?.audit)) return gateMsg('<p class="mk-sub">Halaman ini khusus Master, Factory Manager, dan SPV.</p><p class="mk-alt"><a href="../forecast/">Kembali ke Forecast</a></p>');
+      if (!(P.manager(role) || P.fullSettings?.(role) || role?.audit)) return gateMsg('<p class="mk-sub">Halaman ini khusus Master, Factory Manager, dan SPV.</p><p class="mk-alt"><a href="../forecast/">Kembali ke Forecast</a></p>');
       gateMsg('<p class="mk-sub">Mengunduh data marketing…</p><div class="mk-bar"><i></i></div>');
       const s = await getDoc(doc(db, 'forecastPlans', KEY));
       if (!s.exists()) return gateMsg('<p class="mk-sub">Data marketing belum tersedia. Pembaruan otomatis pertama belum berjalan.</p>');
