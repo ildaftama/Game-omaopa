@@ -45,7 +45,7 @@ function forecastUserValid(d) {
     && d.id is string && d.id.matches('^[a-z0-9][a-z0-9._-]{2,29}$')
     && d.name is string && d.name.size() > 0 && d.name.size() <= 40
     && d.status in ['pending','active','disabled']
-    && d.role in ['','master','factory','spv','forecaster','analyst','esbadmin','guest','cs','marketing']
+    && d.role in ['','master','factory','spv','forecaster','analyst','esbadmin','guest','cs']
     && (!('char' in d) || d.char in ['','f1','f2','ga1','ga2','ga3','gmk','ghr','gbd','gout','gfba']);
 }
 // Daftar sendiri: hanya akun @forecast.omaopa.fun miliknya, status menunggu, tanpa peran.
@@ -161,8 +161,7 @@ function forecastMasterUser() {
       || forecastUserIn(['master']));
 }
 match /forecastPlans/{key} {
-  // Owner 2026-12-15: dok metrik marketing juga dibaca akun Admin CS & Marketing (halaman /marketing).
-  allow read: if forecastViewer() || (key == 'reference_00000000000000a0_0' && forecastUserIn(['cs','marketing']));
+  allow read: if forecastViewer();
   allow create: if forecastReference(request.resource.data,key) || (forecastPlanner() && forecastRecord(request.resource.data,key)
     && (forecastOpenDate(request.resource.data.date) || (forecastLateEditor() && forecastLateLogged(key, request.resource.data.revision)))
     && request.resource.data.revision == 1
@@ -511,4 +510,25 @@ match /forecastDraftLive/{date} {
     && request.resource.data.date == date && request.resource.data.by == request.auth.uid
     && request.resource.data.o is map && request.resource.data.t is map;
   allow delete: if forecastMasterUser();
+}
+
+// Owner 2026-12-15 (halaman /marketing) — ditempel sebagai blok tambahan di awal rules live, tanpa
+// mengubah aturan di atas (izin dari blok match yang sama digabung OR oleh Firestore).
+// Dok metrik marketing juga dibaca akun Admin CS & Marketing.
+match /forecastPlans/{key} {
+  allow read: if key == 'reference_00000000000000a0_0' && forecastUserIn(['cs','marketing']);
+}
+// Peran 'marketing' (hanya halaman /marketing) boleh diberikan Master.
+function forecastMarketingUserValid(d) {
+  return d.keys().hasOnly(['id','name','status','role','char','createdAt','approvedBy'])
+    && d.id is string && d.id.matches('^[a-z0-9][a-z0-9._-]{2,29}$')
+    && d.name is string && d.name.size() > 0 && d.name.size() <= 40
+    && d.status in ['pending','active','disabled']
+    && d.role == 'marketing'
+    && (!('char' in d) || d.char == '');
+}
+match /forecastUsers/{uid} {
+  allow create: if forecastMasterUser() && forecastMarketingUserValid(request.resource.data);
+  allow update: if forecastMasterUser() && forecastMarketingUserValid(request.resource.data)
+    && request.resource.data.id == resource.data.id;
 }
