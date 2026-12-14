@@ -7746,7 +7746,10 @@ async function mkCall(data){const u=await mkUser();if(!u){const e=new Error('log
   if(!r.ok||!j||j.error){const m=(j&&j.error&&j.error.message)||'Gagal mengirim. Periksa internet, lalu coba lagi.';const e=new Error(m);if(j&&j.error&&/UNAUTH/i.test(j.error.status||''))e.login=1;throw e;}
   return j.result||j.data||{};}
 function mkWhere(){try{const a=MSAREA.find(x=>x.a===msArea());const t=(typeof SVN!=='undefined'&&SVN[scene])||scene;return {bab:a?a.n:'',tempat:t};}catch(_){return {bab:'',tempat:String(scene||'')};}}
-function mkHp(){const ua=navigator.userAgent||'';const m=ua.match(/\(([^)]+)\)/);return ((m?m[1].split(';').slice(-1)[0]:'')+' '+(/Chrome\/(\d+)/.exec(ua)||['',''])[1]).trim().slice(0,80);}
+function mkHp(){const ua=navigator.userAgent||'';let d='';const an=/Android[^;)]*;\s*([^;)]+?)(?:\s+Build[^;)]*)?\)/.exec(ua);
+if(an)d='Android'+(an[1].trim()==='K'?'':' '+an[1].trim());else if(/iPhone/.test(ua))d='iPhone';else if(/iPad/.test(ua))d='iPad';else if(/Windows/.test(ua))d='Laptop/PC Windows';else if(/Macintosh/.test(ua))d='Mac';else if(/Linux/.test(ua))d='Linux';
+const br=/SamsungBrowser\/(\d+)/.exec(ua)?'Samsung Internet':/EdgA?\/(\d+)/.exec(ua)?'Edge':/CriOS|Chrome\/(\d+)/.exec(ua)?'Chrome':/Firefox|FxiOS/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'';
+return (d+(br?' · '+br:'')).trim().slice(0,80);}
 const mkOv=document.createElement('div');mkOv.className='mk-ov';mkOv.hidden=true;mkOv.setAttribute('role','dialog');mkOv.setAttribute('aria-modal','true');mkOv.setAttribute('aria-label','Kirim masukan');stage.appendChild(mkOv);
 ['pointerdown','touchstart','wheel'].forEach(t=>mkOv.addEventListener(t,e=>e.stopPropagation(),{passive:true}));
 ['keydown','keyup','keypress'].forEach(t=>mkOv.addEventListener(t,e=>{if(e.key==='Escape'&&t==='keydown'){mkClose();e.preventDefault();}e.stopPropagation();}));
