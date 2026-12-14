@@ -7613,6 +7613,31 @@ function svPlace(E){const now=performance.now(),sc=E.sc;try{closeInv();talkStop(
   sfx('chime',{vol:.6});wbSvB.classList.remove('ok');void wbSvB.offsetWidth;wbSvB.classList.add('ok');
   const at=d.ex?(svSafe()?'di <b>'+(SVN[d.ex.sc]||wbBabN(d.bab))+'</b>':'di titik aman terakhir (<b>'+(SVN[d.ex.sc]||wbBabN(d.bab))+'</b>)'):'dari awal bagian <b>'+wbBabN(d.bab)+'</b>';
   toast('<b>Tersimpan!</b> Lanjutkan '+at+' lewat <b>Muat simpanan</b> di halaman utama.',3800);wbTitle();};}
+/* ---------- pengaman Main vs simpanan (owner 14 Des) ----------
+   Laporan: setelah menyalakan layar penuh pertama kali, simpanan "hilang" dan game mulai lagi dari Rumah Opa.
+   Simpanan tidak terhapus; yang terjadi: kartu ajakan layar penuh menutupi tombol Main, lalu tampilan bergeser saat masuk
+   layar penuh / diputar mendatar sehingga ketukan berikutnya mengenai Main (= main dari awal).
+   1) Selama 0,8 dtk sesudah layar penuh berubah / kartu ajakan ditutup, tombol halaman utama tidak menerima ketukan.
+   2) Main saat ada simpanan -> tanya dulu: Muat simpanan (utama) atau Mulai dari awal. */
+let svLock=0,svNewOK=0;
+const svLockNow=()=>{svLock=performance.now()+800;};
+document.addEventListener('fullscreenchange',svLockNow);
+addEventListener('orientationchange',svLockNow);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.gm-fsp button');if(b)setTimeout(svLockNow,0);},true);
+ttEl.insertAdjacentHTML('beforeend','<div class="tt-pan" id="svNewP" role="dialog" aria-modal="true" aria-labelledby="svNewH" hidden><div class="tt-card sv-new"><div class="tt-ch"><b id="svNewH">Lanjutkan petualangan?</b><button class="tt-x" type="button" data-close aria-label="Tutup">&#215;</button></div>'+
+  '<p class="sv-nt">Kamu punya simpanan di <b id="svNewW"></b>. Pilih <b>Muat simpanan</b> untuk melanjutkan dari sana.</p>'+
+  '<div class="sv-act"><button class="tt-btn main" type="button" id="svNewLoad"><span>Muat simpanan</span></button><button class="tt-btn" type="button" id="svNewGo"><span>Mulai dari awal</span></button></div>'+
+  '<p class="sv-ft">Mulai dari awal tidak menghapus simpanan, tapi simpanan lama akan terganti bila nanti kamu menekan Simpan.</p></div></div>');
+const svNewP=document.getElementById('svNewP');
+svNewP.querySelector('[data-close]').addEventListener('click',()=>{ttClick();ttPanel(null);});
+svNewP.addEventListener('click',e=>{if(e.target===svNewP)ttPanel(null);});
+document.getElementById('svNewLoad').addEventListener('click',()=>{ttPanel(null);wbCoB.click();});
+document.getElementById('svNewGo').addEventListener('click',()=>{ttPanel(null);svNewOK=1;ttPlayB.click();svNewOK=0;});
+const svBlock=e=>{e.preventDefault();e.stopImmediatePropagation();};
+ttPlayB.addEventListener('click',e=>{if(performance.now()<svLock)return svBlock(e);if(svNewOK||TT.started)return;const d=wbLoad();if(!d)return;
+  svBlock(e);ttClick();document.getElementById('svNewW').textContent=(d.ex&&SVN[d.ex.sc])||wbBabN(d.bab)||'bagian terakhir';ttPanel('svNewP');},true);
+wbCoB.addEventListener('click',e=>{if(performance.now()<svLock)svBlock(e);},true);
+document.head.insertAdjacentHTML('beforeend','<style>.sv-new{max-width:320px}.sv-new .sv-nt{margin:2px 0 12px;font-size:14px;line-height:1.45}.sv-new .sv-act{display:grid;gap:8px}.sv-new .tt-btn{width:100%;justify-content:center}.sv-new .sv-ft{margin:10px 0 0;font-size:11.5px;line-height:1.4;opacity:.75}</style>');
 
 /* ================= TUKAR POIN MEMBER → KOIN (owner 7 Des) =================
    Kurs 1 poin = 2 koin. Tempat: Pak Warung (Area 1, baris di menu warung) & Bang Jali (Area 4, Jalan ke Istana).
