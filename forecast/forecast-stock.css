@@ -543,3 +543,4 @@ details.st-dad:not([open])>small{display:none}
 .st-gaps.st-age{border-left-color:#c2462e}
 .st-agec{color:#b3361f;font-weight:700}
 .st-agew{color:#b3361f}
+.st-age ul{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
