@@ -6339,7 +6339,7 @@ function hintPlace(){if(!hintEl||!hintEl.offsetParent)return;
     let top=Math.round(gy+12);
     /* saat melawan bos: selalu di atas (langit kosong), lantai & area bara tetap bersih */
     const boss=!!fight||stage.classList.contains('z1-fight');
-    if(boss||top+h>ctl-8){let hb=0;['#z1boss','.z1-tl','.r2-hud','.r3-hud','#z1toast.on'].forEach(q=>{const e=stage.querySelector(q);if(!e||!e.offsetParent||getComputedStyle(e).display==='none'||getComputedStyle(e).opacity==='0')return;const r=e.getBoundingClientRect();if(r.height)hb=Math.max(hb,r.bottom-sr.top);});
+    if(boss||top+h>ctl-8){let hb=0;['#z1boss','.z1-tl','.r2-hud','.r3-hud','#z1toast.on','.ms-pop.on','.ms-trk:not(.dim)'].forEach(q=>{const e=stage.querySelector(q);if(!e||!e.offsetParent||getComputedStyle(e).display==='none'||getComputedStyle(e).opacity==='0')return;const r=e.getBoundingClientRect();if(r.height)hb=Math.max(hb,r.bottom-sr.top);});
       top=Math.round(hb+10);}
     const v=top+'px';if(hintEl.style.top!==v){hintEl.style.top=v;hintEl.style.bottom='auto';}}catch(_){}}
 setInterval(hintPlace,250);addEventListener('resize',()=>setTimeout(hintPlace,60));
@@ -6572,7 +6572,7 @@ function msTrk(bump,dn){const m=MS.tr&&MSD.find(x=>x.id===MS.tr);
         f.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-18px)',opacity:0}],{duration:800,easing:'ease-out'}).onfinish=()=>f.remove();}
       const left=m.g-p;if(left>0&&left<=Math.max(1,Math.round(m.g*.15)))msJingle('tick');}
     msTrk.p=p;}
-  const dim=msBanOn||toastEl.classList.contains('on')||popEl.classList.contains('on')||!msEl.hidden;if(trkEl.classList.contains('dim')!==dim)trkEl.classList.toggle('dim',dim);
+  const dim=msBanOn||!msEl.hidden;   /* 14 Des: kartu misi tetap tampil saat ada pesan/pil; msLay menurunkan pesan & pil ke bawahnya */if(trkEl.classList.contains('dim')!==dim)trkEl.classList.toggle('dim',dim);
   const show=TT.started&&!TT.on;if(trkEl.hidden===show)trkEl.hidden=!show;}
 const msClaimable=m=>!MS.cl[m.id]&&msP(m)>=m.g;
 /* Misi Utama "Tuntaskan area" (owner 13 Des): semua misi diklaim + semua medali bos area itu didapat -> Peti Emas */
@@ -6729,6 +6729,24 @@ function msPeti(){BEKAL.teh=(BEKAL.teh||0)+1;bagEl.classList.add('new');try{item
 {const _f=proEnd;proEnd=function(){const r=_f.apply(this,arguments);if(!opened.cR)setTimeout(()=>{if(scene==='opa'&&!opened.cR&&!CS&&!PRO)toast('<b>Eh, ada yang berkilau di pojok ruangan!</b> Dekati peti itu, lalu tekan <b>Buka</b>.',5200);},2600);return r;};}
 /* kait uji */
 try{Object.assign(window.__z1||{},{ms:()=>MS,msReset:()=>{localStorage.removeItem(MSK);location.reload();},msOpen,msDone:id=>{const m=MSD.find(x=>x.id===id);if(m){MS.done[id]=Date.now();msQ.push(m);msSave();}}});}catch(_){}
+/* ---------- penata bagian atas layar (owner 14 Des): pesan game, pil misi, kartu misi dilacak, banner & petunjuk tidak saling menutupi ----------
+   Urutan tetap: kartu misi dilacak & banner (tidak digeser) → pesan game (toast) → pil kemajuan misi. Petunjuk diatur hintPlace (kontrol.js).
+   Elemen yang bertabrakan dengan yang di atasnya diturunkan tepat di bawahnya; kembali ke posisi asal bila lowong. */
+function msLayVis(e){if(!e||e.hidden)return false;const cs=getComputedStyle(e);return cs.display!=='none'&&cs.visibility!=='hidden'&&+cs.opacity>.04;}
+function msLay(){try{
+  const sr=stage.getBoundingClientRect();if(!sr.width)return;const fixed=[],GAP=6;
+  [trkEl,banEl].forEach(e=>{if(msLayVis(e)&&!e.classList.contains('dim')){const r=e.getBoundingClientRect();if(r.height)fixed.push({l:r.left,r:r.right,t:r.top,b:r.bottom});}});
+  [toastEl,popEl].forEach(e=>{if(!e)return;
+    if(!msLayVis(e)){if(e.style.top&&e.dataset.msl){e.style.top='';delete e.dataset.msl;}return;}
+    if(e.dataset.msl){e.style.top='';}
+    const r=e.getBoundingClientRect();if(!r.height||r.top>sr.top+sr.height*.55){delete e.dataset.msl;return;}   /* hanya yang di bagian atas */
+    let t=r.top,moved=1;
+    for(let k=0;k<6&&moved;k++){moved=0;for(const p of fixed){if(r.left<p.r-2&&r.right>p.l+2&&t<p.b+GAP&&t+r.height>p.t-GAP){t=p.b+GAP;moved=1;}}}
+    if(t!==r.top){e.style.top=Math.round(t-sr.top)+'px';e.dataset.msl=1;}else delete e.dataset.msl;
+    fixed.push({l:r.left,r:r.right,t,b:t+r.height});});
+}catch(_){}}
+setInterval(msLay,120);addEventListener('resize',msLay);
+try{const mo=new MutationObserver(msLay);[toastEl,popEl,banEl,trkEl].forEach(e=>e&&mo.observe(e,{attributes:true,attributeFilter:['class','hidden']}));}catch(_){}   /* tata seketika saat muncul */
 
 /* ================= TANTANGAN BOS (owner 13 Des, Tahap B) =================
    Rancangan: _sumber/RANCANGAN-MISI.md bagian "Tantangan bos" + "Tombol Ulang".
