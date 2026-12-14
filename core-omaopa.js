@@ -253,7 +253,7 @@ async function registerPhonePin(data){
 async function doSignOut(){ await fbSignOut(auth); }
 function askHomeOutlet(){
   if(!user || !profile || document.getElementById('ooOutletAsk')) return;
-  var outs=(window.OMA_OUTLETS||[]); var byArea={}; outs.forEach(function(o){ var a=o.area||'Lainnya'; (byArea[a]=byArea[a]||[]).push((o.name||'').replace(/^Oma Opa Cakery\s*/i,'')); });
+  var outs=(window.OMA_OUTLETS||[]); var byArea={}; outs.forEach(function(o){ if(!o||o.internalOnly) return; var a=o.area||'Lainnya'; (byArea[a]=byArea[a]||[]).push((o.name||'').replace(/^Oma Opa Cakery\s*/i,'')); });
   var opt='<option value="">— pilih outlet terdekat —</option>'; Object.keys(byArea).forEach(function(a){ opt+='<optgroup label="'+a+'">'; byArea[a].forEach(function(n){ opt+='<option>'+n+'</option>'; }); opt+='</optgroup>'; });
   var bk=document.createElement('div'); bk.id='ooOutletAsk';
   bk.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px';
@@ -437,7 +437,7 @@ function renderForm(){
     };
     (async()=>{ try{ const m=await getMessages(); if(m&&m.lupapin){ const a=f.querySelector('#ooForgot'); if(a) a.href='https://wa.me/'+WA_CC+'?text='+encodeURIComponent(m.lupapin); } }catch(e){} })();
   } else {
-    const outletOpts = (function(){ var outs=(window.OMA_OUTLETS||[]); var byArea={}; outs.forEach(function(o){ var a=o.area||'Lainnya'; (byArea[a]=byArea[a]||[]).push((o.name||'').replace(/^Oma Opa Cakery\s*/i,'')); }); var h='<option value="">— pilih outlet terdekat —</option>'; Object.keys(byArea).forEach(function(a){ h+='<optgroup label="'+a+'">'; byArea[a].forEach(function(n){ h+='<option>'+n+'</option>'; }); h+='</optgroup>'; }); return h; })();
+    const outletOpts = (function(){ var outs=(window.OMA_OUTLETS||[]); var byArea={}; outs.forEach(function(o){ if(!o||o.internalOnly) return; var a=o.area||'Lainnya'; (byArea[a]=byArea[a]||[]).push((o.name||'').replace(/^Oma Opa Cakery\s*/i,'')); }); var h='<option value="">— pilih outlet terdekat —</option>'; Object.keys(byArea).forEach(function(a){ h+='<optgroup label="'+a+'">'; byArea[a].forEach(function(n){ h+='<option>'+n+'</option>'; }); h+='</optgroup>'; }); return h; })();
     f.innerHTML = `<div class="oo-f">
       <label class="oo-l">Nama</label>
       <input class="oo-in" id="rName" placeholder="Nama panggilan">
