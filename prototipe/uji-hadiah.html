@@ -7733,6 +7733,78 @@ function prPut(b,s,t,m,rename){prName().then(n=>onW().then(({F,db})=>{const ref=
     const d={s:Math.max(0,Math.min(20000,Math.round(s))),t:Math.max(0,Math.round(t*10)),m:Math.max(0,Math.min(3,m|0)),n,mem:!!PRB.mem,at:F.serverTimestamp()};
     return rename?F.updateDoc(ref,{n,at:F.serverTimestamp()}):F.setDoc(ref,d);})).then(()=>{delete PRB.c[b];}).catch(()=>{});}
 
+/* ================= KIRIM MASUKAN (BETA) — owner 14 Des =================
+   Formulir di dalam game: member (wajib login) mengirim bug/saran. Tersimpan lewat Cloud Function masukanGame.
+   Hadiah TIDAK otomatis: Master/Admin Utama memilih hadiah di Admin › Program › Masukan Game.
+   Tombol: menu Pengaturan dalam game + kartu Jeda. Pertanyaan soal game -> Customer Care (WA), bukan lewat formulir. */
+const MK={url:'https://asia-southeast2-oma-opa-game.cloudfunctions.net/masukanGame',kat:'',busy:0,inv0:false,on:0};
+const MKK=[['bug','Ada yang error'],['sulit','Bingung / terlalu sulit'],['saran','Saran / ide'],['lain','Lainnya']];
+async function mkUser(){try{const {auth}=await tkFb();return auth.currentUser||null;}catch(_){return null;}}
+async function mkCall(data){const u=await mkUser();if(!u){const e=new Error('login');e.login=1;throw e;}let tok='';try{tok=await u.getIdToken();}catch(_){}
+  const r=await fetch(MK.url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({data})});
+  let j=null;try{j=await r.json();}catch(_){}
+  if(!r.ok||!j||j.error){const m=(j&&j.error&&j.error.message)||'Gagal mengirim. Periksa internet, lalu coba lagi.';const e=new Error(m);if(j&&j.error&&/UNAUTH/i.test(j.error.status||''))e.login=1;throw e;}
+  return j.result||j.data||{};}
+function mkWhere(){try{const a=MSAREA.find(x=>x.a===msArea());const t=(typeof SVN!=='undefined'&&SVN[scene])||scene;return {bab:a?a.n:'',tempat:t};}catch(_){return {bab:'',tempat:String(scene||'')};}}
+function mkHp(){const ua=navigator.userAgent||'';const m=ua.match(/\(([^)]+)\)/);return ((m?m[1].split(';').slice(-1)[0]:'')+' '+(/Chrome\/(\d+)/.exec(ua)||['',''])[1]).trim().slice(0,80);}
+const mkOv=document.createElement('div');mkOv.className='mk-ov';mkOv.hidden=true;mkOv.setAttribute('role','dialog');mkOv.setAttribute('aria-modal','true');mkOv.setAttribute('aria-label','Kirim masukan');stage.appendChild(mkOv);
+['pointerdown','touchstart','wheel'].forEach(t=>mkOv.addEventListener(t,e=>e.stopPropagation(),{passive:true}));
+['keydown','keyup','keypress'].forEach(t=>mkOv.addEventListener(t,e=>{if(e.key==='Escape'&&t==='keydown'){mkClose();e.preventDefault();}e.stopPropagation();}));
+function mkClose(){mkOv.classList.remove('on');mkOv.hidden=true;MK.on=0;invOpen=MK.inv0;}
+function mkForm(){const w=mkWhere();
+  mkOv.innerHTML='<div class="mk-c"><button type="button" class="mk-x" aria-label="Tutup">&#215;</button><span class="rib">Kirim masukan · Beta</span>'+
+   '<p class="mk-in">Bantu Oma Opa memperbaiki game ini. Masukan yang membantu bisa dapat <b>hadiah</b>: potongan harga, barang lucu, sampai produk gratis.</p>'+
+   '<div class="mk-k" role="radiogroup" aria-label="Jenis masukan">'+MKK.map(k=>'<button type="button" role="radio" aria-checked="'+(MK.kat===k[0])+'" data-k="'+k[0]+'"'+(MK.kat===k[0]?' class="on"':'')+'>'+k[1]+'</button>').join('')+'</div>'+
+   '<textarea class="mk-t" maxlength="1200" rows="4" placeholder="Ceritakan yang terjadi. Contoh: di Lembah Oven, setelah buka peti, tombol tidak bisa ditekan."></textarea>'+
+   '<p class="mk-w">Tercatat otomatis: kamu sedang di <b>'+(w.tempat||'-')+'</b>'+(w.bab&&w.bab!==w.tempat?' ('+w.bab+')':'')+'.</p>'+
+   '<p class="mk-e" aria-live="polite"></p>'+
+   '<button type="button" class="z1-invb mk-go">Kirim masukan</button>'+
+   '<p class="mk-ft">Ada pertanyaan soal game? Hubungi <b>Customer Care</b> lewat halaman member.</p></div>';}
+function mkLogin(){mkOv.innerHTML='<div class="mk-c"><button type="button" class="mk-x" aria-label="Tutup">&#215;</button><span class="rib">Kirim masukan · Beta</span>'+
+  '<p class="mk-in">Masuk sebagai <b>member Oma Opa</b> dulu, supaya masukanmu tercatat di akunmu dan hadiahnya bisa dikirim ke <b>Voucher Saya</b>.</p>'+
+  '<p class="mk-e" aria-live="polite"></p><div class="mk-act"><button type="button" class="z1-invb mk-lg">Buka halaman member</button><button type="button" class="mk-ok2">Saya sudah masuk</button></div></div>';}
+function mkDone(){mkOv.innerHTML='<div class="mk-c mk-ty"><span class="rib">Terima kasih!</span><div class="mk-hi" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 41s-15-9-15-20a8 8 0 0 1 15-4 8 8 0 0 1 15 4c0 11-15 20-15 20z" fill="#f27aa1" stroke="#5b3a1f" stroke-width="2.6" stroke-linejoin="round"/></svg></div>'+
+  '<p class="mk-in">Masukanmu sudah kami terima. Kalau masukanmu membantu, hadiahnya akan masuk ke <b>Voucher Saya</b> di halaman member.</p><button type="button" class="z1-invb mk-cl">Lanjut main</button></div>';
+  try{sfx('chime',{vol:.6});}catch(_){}}
+async function mkOpen(){if(MK.on)return;try{closeInv();}catch(_){}MK.on=1;MK.inv0=false;invOpen=true;try{dirKey=0;stickEnd();}catch(_){}
+  mkForm();mkOv.hidden=false;void mkOv.offsetWidth;mkOv.classList.add('on');try{sfx('pop',{rate:1.05,vol:.5});}catch(_){}
+  const u=await mkUser();if(!MK.on)return;if(!u)mkLogin();}
+async function mkSend(){if(MK.busy)return;const t=mkOv.querySelector('.mk-t'),e=mkOv.querySelector('.mk-e'),b=mkOv.querySelector('.mk-go');const teks=(t.value||'').trim();
+  if(!MK.kat){e.textContent='Pilih dulu jenis masukannya ya.';return;}
+  if(teks.length<10){e.textContent='Ceritakan sedikit lebih lengkap ya (minimal 10 huruf).';t.focus();return;}
+  MK.busy=1;b.disabled=true;b.textContent='Mengirim…';e.textContent='';
+  try{const w=mkWhere();let ver='';try{ver=ctVer();}catch(_){}
+    await mkCall({kat:MK.kat,teks,bab:w.bab,tempat:w.tempat,ver,hp:mkHp()});MK.kat='';mkDone();}
+  catch(err){if(err.login){mkLogin();}else{e.textContent=err.message;b.disabled=false;b.textContent='Kirim masukan';}}
+  finally{MK.busy=0;}}
+mkOv.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('button');if(!b){if(e.target===mkOv)mkClose();return;}e.stopPropagation();
+  if(b.classList.contains('mk-x')||b.classList.contains('mk-cl'))mkClose();
+  else if(b.dataset.k){MK.kat=b.dataset.k;mkOv.querySelectorAll('.mk-k button').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',on);});const er=mkOv.querySelector('.mk-e');if(er)er.textContent='';}
+  else if(b.classList.contains('mk-go'))mkSend();
+  else if(b.classList.contains('mk-lg'))window.open('/','_blank');
+  else if(b.classList.contains('mk-ok2')){const er=mkOv.querySelector('.mk-e');er.textContent='Memeriksa akun…';const u=await mkUser();if(u){mkForm();}else er.textContent='Belum masuk. Masuk dulu di halaman member, lalu ketuk lagi.';}});
+addEventListener('focus',()=>{if(MK.on&&mkOv.querySelector('.mk-ok2'))mkUser().then(u=>{if(u&&MK.on&&mkOv.querySelector('.mk-ok2'))mkForm();});});
+const MKIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>';
+/* tombol: menu Pengaturan dalam game + kartu Jeda */
+{const act=document.getElementById('z1setact');if(act){const b=document.createElement('button');b.type='button';b.className='z1-invb z1-setsave mk-btn';b.innerHTML=MKIC+'<span>Kirim masukan</span>';act.appendChild(b);b.addEventListener('click',e=>{e.stopPropagation();closeInv();setTimeout(mkOpen,60);});}}
+{const go=document.getElementById('z1pzgo');if(go){const b=document.createElement('button');b.type='button';b.className='mk-pz';b.innerHTML=MKIC+'<span>Kirim masukan (beta)</span>';go.after(b);
+  b.addEventListener('click',e=>{e.stopPropagation();try{pzResume();}catch(_){}setTimeout(mkOpen,80);});}}
+document.head.insertAdjacentHTML('beforeend','<style>'+
+ '.mk-ov{position:absolute;inset:0;z-index:33;display:grid;place-items:center;overflow:auto;padding:14px 10px;box-sizing:border-box;background:rgba(40,24,12,.55);opacity:0;transition:opacity .2s;font-family:Nunito,system-ui,sans-serif}.mk-ov.on{opacity:1}.mk-ov[hidden]{display:none!important}'+
+ '.mk-c{position:relative;width:min(340px,100%);box-sizing:border-box;padding:24px 16px 14px;border-radius:20px;background:#fff8ea;border:3px solid #5b3a1f;box-shadow:0 5px 0 #5b3a1f,0 16px 40px rgba(0,0,0,.35);color:#5b3a1f;text-align:left;margin:auto}'+
+ '.mk-c .rib{position:absolute;top:-14px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#e0913f;color:#fff8ea;border:2.5px solid #5b3a1f;border-radius:999px;padding:3px 14px;font-weight:900;font-size:13px;box-shadow:0 2px 0 #5b3a1f}'+
+ '.mk-x{position:absolute;top:6px;right:8px;width:30px;height:30px;border-radius:50%;border:2px solid #5b3a1f;background:#fff;color:#5b3a1f;font-size:18px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}'+
+ '.mk-in{margin:4px 0 10px;font-size:13.5px;line-height:1.45}'+
+ '.mk-k{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}.mk-k button{flex:1 1 calc(50% - 6px);min-height:34px;border-radius:11px;border:2px solid #d9b98d;background:#fff;color:#5b3a1f;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;padding:5px 6px}.mk-k button.on{border-color:#5b3a1f;background:#ffe39a;box-shadow:0 2px 0 #5b3a1f}'+
+ '.mk-t{display:block;width:100%;box-sizing:border-box;min-height:86px;resize:vertical;border:2px solid #d9b98d;border-radius:12px;padding:8px 10px;font:inherit;font-size:14px;color:#3b2414;background:#fff}.mk-t:focus{outline:none;border-color:#5b3a1f}'+
+ '.mk-w{margin:6px 0 0;font-size:11.5px;opacity:.8}.mk-e{min-height:16px;margin:5px 0 7px;font-size:12.5px;font-weight:800;color:#c2304f}'+
+ '.mk-c .z1-invb{display:block;width:100%;margin:0;font-size:15px}.mk-ft{margin:9px 0 0;font-size:11.5px;text-align:center;opacity:.8}'+
+ '.mk-act{display:grid;gap:8px}.mk-ok2{border:0;background:none;color:#7a5236;font:inherit;font-size:13px;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px}'+
+ '.mk-ty{text-align:center}.mk-hi{width:64px;height:64px;margin:4px auto 6px;animation:mkHb 1.2s ease-in-out infinite}.mk-hi svg{width:100%;height:100%}@keyframes mkHb{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}'+
+ '.mk-pz{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin:8px 0 0;padding:8px 10px;border-radius:12px;border:2px dashed #b88a5a;background:transparent;color:#7a5236;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer}.mk-pz svg,.mk-btn svg{width:18px;height:18px}'+
+ '@media (max-height:460px){.mk-c{padding:20px 14px 10px}.mk-in{font-size:12.5px;margin-bottom:7px}.mk-t{min-height:60px}.mk-k button{flex-basis:calc(25% - 6px);font-size:11.5px}}'+
+ '</style>');
+
 /* ================= resmi.js · HADIAH PETI RESMI (owner 13 Des) — khusus versi web =================
    Saklar di server: settings/petiGame.mode  (diatur Master di admin › Program › Hadiah Peti Game)
      'mati'  : versi link/uji — tanpa login, hadiah peti hanya tampilan (tidak dikirim)

@@ -4440,3 +4440,7 @@ exports.isiFeedSpin = _spin.isiFeedSpin;
 const _peti = require('./peti');
 exports.petiGame = _peti.petiGame;
 exports.petiGameAdmin = _peti.petiGameAdmin;
+// Masukan game Cari Oma (beta) — owner 14 Des
+const _masukan = require('./masukan');
+exports.masukanGame = _masukan.masukanGame;
+exports.masukanGameAdmin = _masukan.masukanGameAdmin;

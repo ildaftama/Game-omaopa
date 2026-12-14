@@ -221,7 +221,7 @@
 
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
-<script type="module" src="core-omaopa.js?v=197"></script>
+<script type="module" src="core-omaopa.js?v=198"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -971,7 +971,7 @@
   var progState={ view:'list', key:null };
   function renderGame(){
     ++RG;
-    var src='prototipe/zona1.html?v=41';   // halaman uji hadiah peti (tidak ditautkan): prototipe/uji-hadiah.html (bersih)
+    var src='prototipe/zona1.html?v=42';   // halaman uji hadiah peti (tidak ditautkan): prototipe/uji-hadiah.html (bersih)
     tabEl.innerHTML='<div class="card wide game-card">'
       +'<div class="game-head"><div><div class="nm">🎮 Prototipe Game · Kampung Adonan</div>'
       +'<div class="muted" style="font-size:.76rem;margin-top:3px">Game member “cari Oma”, masih tahap pengembangan. Jalan: tahan sisi kiri/kanan layar (laptop: ← →), Lari: tombol Lari atau Shift, Lompat: tombol atau Spasi, Aksi/Ambil: tombol atau E. Suara & musik bisa dimatikan di pojok kanan atas game.</div></div>'
@@ -982,6 +982,7 @@
     var _g=++RG;
     if(progState.view==='detail' && progState.key==='spin'){ renderProgramSpinDetail(_g); return; }
     if(progState.view==='detail' && progState.key==='peti'){ renderProgramPeti(_g); return; }
+    if(progState.view==='detail' && progState.key==='masukan'){ renderProgramMasukan(_g); return; }
     if(_g===RG) tabEl.innerHTML='<div class="card"><div class="nm">🎯 Program berjalan</div><div class="muted" style="font-size:.76rem;margin:4px 0 10px">Daftar program promo/engagement. Klik salah satu buat lihat rincian lengkapnya.</div><div id="progList" class="muted">Memuat…</div></div>';
     var cfg=null; try{ cfg=await O.getSpinConfig(); }catch(e){}
     if(_g!==RG) return;
@@ -997,7 +998,12 @@
       var pr=document.getElementById('progPetiRow'); if(pr) pr.onclick=function(){ progState={view:'detail', key:'peti'}; render(); };
       O.petiGameAdmin({}).then(function(r){ var t=document.getElementById('progPetiTag'); if(!t||!r) return; var m=r.cfg.mode; t.textContent=m==='aktif'?'AKTIF':m==='uji'?'UJI':'NONAKTIF'; t.className='tag '+(m==='aktif'?'on':'off'); }).catch(function(){ var t=document.getElementById('progPetiTag'); if(t) t.textContent='—'; });
     }
+    box.insertAdjacentHTML('beforeend','<div class="row" id="progMasRow" style="cursor:pointer"><div class="grow"><div class="nm">💬 Masukan Game (beta)</div><div class="sub">Masukan member dari game Cari Oma: baca, lalu beri hadiah potongan harga / barang lucu / produk gratis</div></div><span class="tag off" id="progMasTag">…</span></div>');
+    var mr=document.getElementById('progMasRow'); if(mr) mr.onclick=function(){ progState={view:'detail', key:'masukan'}; render(); };
+    O.masukanGameAdmin({status:'baru'}).then(function(r){ var t=document.getElementById('progMasTag'); if(!t||!r) return; var n=(r.list||[]).length; t.textContent=n?(n+' BARU'):'0 BARU'; t.className='tag '+(n?'on':'off'); }).catch(function(){ var t=document.getElementById('progMasTag'); if(t) t.textContent='—'; });
+
   }
+  // (baris Masukan Game ditambahkan di akhir renderProgram lewat progMasukanRow)
   // Hadiah Peti Game (owner 13 Des) — semua lewat Cloud Function petiGameAdmin (khusus Master/Admin Utama)
   var PETI_NM={mal:'Malmil Polos',tmal:'Malmil + Topping',sw:'Sweet Layer 150 ml',cim:'Cimory Yogurt',top:'Topping Malmil',bag:'Thermal Bag'};
   var PETI_TIER={0:'Kayu',1:'Emas',2:'Silver',3:'Platinum'};
@@ -1026,6 +1032,47 @@
       b.disabled=true; var msg=document.getElementById('ptMsg'); msg.textContent='Menyimpan…';
       try{ await O.petiGameAdmin({aksi:'atur', mode:m, stok:sk}); msg.innerHTML='<span style="color:#1E7A46">Tersimpan.</span>'; setTimeout(function(){ if(progState.key==='peti') render(); },700); }
       catch(e){ msg.innerHTML='<span style="color:#C0392B">Gagal: '+esc(e&&e.message||e)+'</span>'; b.disabled=false; } };
+  }
+  // Masukan Game Cari Oma (owner 14 Des) — Cloud Function masukanGameAdmin. Baca: staff; beri hadiah/tandai: Master/Admin Utama.
+  var MAS_F='baru';
+  var MAS_ST={baru:['Baru','#B45309','#FEF3C7'],dibaca:['Dibaca','#475569','#F1F5F9'],hadiah:['Diberi hadiah','#1E7A46','#DCFCE7'],ditolak:['Tidak diberi','#9F1239','#FFE4E6']};
+  async function renderProgramMasukan(_g){
+    if(_g===RG) tabEl.innerHTML='<div class="card wide"><div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">💬 Masukan Game (beta) — Cari Oma</div><button class="btn sm sec" id="progBack" style="width:auto;margin:0">‹ Kembali</button></div><div id="masWrap" class="muted">Memuat…</div></div>';
+    var bb=document.getElementById('progBack'); if(bb) bb.onclick=function(){ progState={view:'list', key:null}; render(); };
+    var r=null; try{ r=await O.masukanGameAdmin({status:MAS_F}); }catch(e){ if(_g===RG){ var w0=document.getElementById('masWrap'); if(w0) w0.innerHTML='<span style="color:#C0392B">Gagal memuat: '+esc(e&&e.message||e)+'</span>'; } return; }
+    if(_g!==RG) return; var w=document.getElementById('masWrap'); if(!w) return; w.classList.remove('muted');
+    var st=r.stat||{}, kuota=r.cfg.kuota, pakai=Number(st.hadiah||0), kat=r.kat||{}, P=r.pilihan||{}, dapat=r.dapat||{};
+    var h='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px">'
+      +'<div class="card" style="margin:0;padding:10px"><div class="muted" style="font-size:.72rem">Masukan masuk</div><div style="font-size:1.3rem;font-weight:800">'+Number(st.masuk||0)+'</div></div>'
+      +'<div class="card" style="margin:0;padding:10px"><div class="muted" style="font-size:.72rem">Belum dibaca</div><div style="font-size:1.3rem;font-weight:800;color:#B45309">'+Math.max(0,Number(st.baru||0))+'</div></div>'
+      +'<div class="card" style="margin:0;padding:10px"><div class="muted" style="font-size:.72rem">Hadiah terkirim</div><div style="font-size:1.3rem;font-weight:800;color:#1E7A46">'+pakai+' <span class="muted" style="font-size:.8rem;font-weight:600">/ '+kuota+'</span></div></div></div>';
+    if(r.boleh) h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.8rem;margin-bottom:12px"><span>Kuota hadiah selama beta</span><input type="number" id="masKuota" min="0" max="100000" value="'+kuota+'" style="width:90px;margin:0"><button class="btn sm sec" id="masKSave" style="width:auto;margin:0">Simpan kuota</button><span id="masKMsg"></span></div>';
+    else h+='<div class="muted" style="font-size:.76rem;margin-bottom:10px">Anda bisa membaca masukan. Memberi hadiah khusus Master/Admin Utama.</div>';
+    h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'+[['baru','Baru'],['dibaca','Dibaca'],['hadiah','Diberi hadiah'],['ditolak','Tidak diberi'],['','Semua']].map(function(f){ return '<button class="btn sm '+(MAS_F===f[0]?'':'sec')+'" data-mf="'+f[0]+'" style="width:auto;margin:0">'+f[1]+'</button>'; }).join('')+'</div>';
+    var opt=function(){ var g=[['potongan','Potongan harga'],['barang','Barang lucu'],['produk','Produk gratis']]; return '<option value="">Pilih hadiah…</option>'+g.map(function(x){ return '<optgroup label="'+x[1]+'">'+(P[x[0]]||[]).map(function(o){ return '<option value="'+o.k+'">'+esc(o.n)+'</option>'; }).join('')+'</optgroup>'; }).join(''); };
+    var list=r.list||[];
+    if(!list.length) h+='<div class="muted" style="font-size:.82rem">Belum ada masukan di sini.</div>';
+    list.forEach(function(x){ var S=MAS_ST[x.status]||MAS_ST.baru, d=x.at?new Date(x.at):null, pernah=Number(dapat[x.uid]||0);
+      var wa=String(x.phone||'').replace(/\D/g,'').replace(/^0/,'62');
+      h+='<div class="card" style="margin:0 0 10px;padding:12px" data-mid="'+esc(x.id)+'">'
+        +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>'+esc(x.name||'Member')+'</b><span class="tag" style="background:'+S[2]+';color:'+S[1]+'">'+S[0]+'</span><span class="tag off">'+esc(kat[x.kat]||x.kat||'')+'</span>'+(pernah&&x.status!=='hadiah'?'<span class="tag" style="background:#FEF3C7;color:#92400E">sudah '+pernah+'× dapat hadiah</span>':'')+'<span class="muted" style="margin-left:auto;font-size:.74rem">'+(d?d.toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'')+'</span></div>'
+        +'<div style="white-space:pre-wrap;font-size:.86rem;line-height:1.5;margin:8px 0">'+esc(x.teks||'')+'</div>'
+        +'<div class="muted" style="font-size:.74rem">Di game: '+esc(x.tempat||'-')+(x.bab&&x.bab!==x.tempat?' ('+esc(x.bab)+')':'')+(x.hp?' · '+esc(x.hp):'')+(x.ver?' · v'+esc(x.ver):'')+(wa.length>8?' · <a href="https://wa.me/'+wa+'" target="_blank" rel="noopener">WA member</a>':'')+'</div>'
+        +(x.status==='hadiah'?'<div style="font-size:.8rem;margin-top:6px;color:#1E7A46">Hadiah: <b>'+esc(((P.potongan||[]).concat(P.barang||[],P.produk||[]).find(function(o){return o.k===x.prize;})||{}).n||x.prize)+'</b> · kode '+esc(x.kode)+(x.ekstra?' · hadiah tambahan':'')+'</div>':'')
+        +(r.boleh&&x.status!=='hadiah'?'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px"><select data-mp style="width:auto;margin:0;min-width:190px">'+opt()+'</select>'+(pernah?'<label style="font-size:.76rem;display:flex;gap:4px;align-items:center"><input type="checkbox" data-mx style="width:auto;margin:0">hadiah tambahan</label>':'')+'<button class="btn sm" data-ma="hadiah" style="width:auto;margin:0">Beri hadiah</button>'
+          +(x.status!=='dibaca'?'<button class="btn sm sec" data-ma="dibaca" style="width:auto;margin:0">Tandai dibaca</button>':'')+(x.status!=='ditolak'?'<button class="btn sm sec" data-ma="ditolak" style="width:auto;margin:0">Tidak diberi hadiah</button>':'')+'<span data-mm style="font-size:.78rem"></span></div>':'')
+        +'</div>'; });
+    w.innerHTML=h;
+    w.querySelectorAll('[data-mf]').forEach(function(b){ b.onclick=function(){ MAS_F=b.dataset.mf; render(); }; });
+    var ks=document.getElementById('masKSave'); if(ks) ks.onclick=async function(){ var m=document.getElementById('masKMsg'); m.textContent='Menyimpan…'; try{ await O.masukanGameAdmin({aksi:'atur', kuota:parseInt(document.getElementById('masKuota').value||'0',10)||0}); m.innerHTML='<span style="color:#1E7A46">Tersimpan.</span>'; }catch(e){ m.innerHTML='<span style="color:#C0392B">'+esc(e&&e.message||e)+'</span>'; } };
+    w.querySelectorAll('[data-ma]').forEach(function(b){ b.onclick=async function(){ var c=b.closest('[data-mid]'), id=c.dataset.mid, msg=c.querySelector('[data-mm]'), a=b.dataset.ma;
+      try{
+        if(a==='hadiah'){ var sel=c.querySelector('[data-mp]'), p=sel.value; if(!p){ msg.innerHTML='<span style="color:#C0392B">Pilih hadiahnya dulu.</span>'; return; }
+          var nm=sel.options[sel.selectedIndex].text; if(!confirm('Kirim hadiah "'+nm+'" ke member ini? Voucher langsung masuk ke Voucher Saya.')) return;
+          b.disabled=true; msg.textContent='Mengirim…'; var x=await O.masukanGameAdmin({aksi:'hadiah', id:id, p:p, ekstra:!!(c.querySelector('[data-mx]')||{}).checked}); msg.innerHTML='<span style="color:#1E7A46">Terkirim · kode '+esc(x.kode)+'</span>'; }
+        else { b.disabled=true; msg.textContent='Menyimpan…'; await O.masukanGameAdmin({aksi:'tandai', id:id, status:a}); msg.innerHTML='<span style="color:#1E7A46">Tersimpan.</span>'; }
+        setTimeout(function(){ if(progState.key==='masukan') render(); },900);
+      }catch(e){ b.disabled=false; msg.innerHTML='<span style="color:#C0392B">'+esc(e&&e.message||e)+'</span>'; } }; });
   }
   async function renderProgramSpinDetail(_g){
     if(_g===RG) tabEl.innerHTML='<div class="card wide"><div class="row" style="border:none;padding:0 0 8px">'

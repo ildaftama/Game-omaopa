@@ -218,4 +218,4 @@ exports.petiGameAdmin = onCall({ memory: '256MiB', maxInstances: 5 }, async (req
   return { ok: true, cfg: normCfg(cs.exists ? cs.data() : null), minggu: mingguWib(Date.now()), stokPakai: ss.exists ? ss.data() : {}, stat: st.exists ? st.data() : {}, log, nama: HADIAH };
 });
 
-exports._uji = { infoKunci, mingguWib, normCfg, PELUANG, HADIAH, acak };
+exports._uji = { infoKunci, mingguWib, normCfg, PELUANG, HADIAH, acak, kodeVoucher, peran, HARI_VOUCHER };
