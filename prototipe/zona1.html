@@ -7819,7 +7819,8 @@ function jjPid(){let p='';try{p=localStorage.getItem('z1pid')||'';}catch(_){}
   if(!/^[a-z0-9_]{6,40}$/.test(p)){p='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{localStorage.setItem('z1pid',p);}catch(_){}}return p;}
 async function jjTok(){try{const {auth}=await tkFb();const u=auth.currentUser;JJ.tok=u?await u.getIdToken():'';}catch(_){JJ.tok='';}return JJ.tok;}
 function jjBody(d){return JSON.stringify({data:{pid:jjPid(),s:JJ.sid,d,bab:wbCur(),dev:onDev(),baru:JJ.baru,ms:wbMaster()?1:0}});}
-async function jjSend(){if(JJ.busy)return;const d=Math.min(75,JJ.acc);if(JJ.tot<10)return;
+JJ.lokal=/^(localhost|127\.|\[::1\]|192\.168\.)/.test(location.hostname);   /* uji lokal tidak masuk rekap */
+async function jjSend(){if(JJ.busy||JJ.lokal)return;const d=Math.min(75,JJ.acc);if(JJ.tot<10)return;
   JJ.busy=1;JJ.lastSend=Date.now();JJ.bab=wbCur();
   try{const tok=await jjTok();const h={'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;
     const r=await fetch(JJ.url,{method:'POST',headers:h,body:jjBody(d)});if(r.ok){JJ.acc=Math.max(0,JJ.acc-d);JJ.baru=0;}}
@@ -7829,7 +7830,7 @@ setInterval(()=>{if(document.hidden||TT.on)return;if(Date.now()-JJ.lastIn>JJ.AFK
   const n=Date.now();if(n-JJ.lastSend>=JJ.EVERY||(JJ.bab&&wbCur()!==JJ.bab&&n-JJ.lastSend>8000))jjSend();
   else if(JJ.baru&&JJ.tot===10)jjSend();},1000);
 /* halaman ditutup / pindah aplikasi: kirim sisa waktu (token terakhir yang tersimpan) */
-function jjFlush(){if(JJ.acc<3||JJ.tot<10)return;const d=Math.min(75,JJ.acc);const h={'Content-Type':'application/json'};if(JJ.tok)h.Authorization='Bearer '+JJ.tok;
+function jjFlush(){if(JJ.lokal||JJ.acc<3||JJ.tot<10)return;const d=Math.min(75,JJ.acc);const h={'Content-Type':'application/json'};if(JJ.tok)h.Authorization='Bearer '+JJ.tok;
   try{fetch(JJ.url,{method:'POST',headers:h,body:jjBody(d),keepalive:true});JJ.acc=0;JJ.baru=0;}catch(_){}}
 addEventListener('pagehide',jjFlush);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)jjFlush();});
