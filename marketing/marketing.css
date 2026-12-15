@@ -490,3 +490,30 @@ section>.an-h~.an-h{margin-top:18px}
 .an-seg{flex-wrap:wrap;width:fit-content;max-width:100%;margin:0 0 4px}
 .an-seg button{white-space:nowrap}
 .an-segnote{font-size:11.5px;color:var(--faint);margin:2px 0 8px}
+/* Struktur halaman (owner 15 Des): judul bagian, rapor bulanan, sorotan dua kolom */
+.mk-sec{display:flex;align-items:baseline;gap:10px;margin:26px 0 12px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sub)}
+.mk-sec small{text-transform:none;letter-spacing:0;font-weight:500;color:var(--faint);font-size:12px;min-width:0}
+.mk-sec::after{content:'';flex:1;height:1px;background:var(--line);min-width:20px;align-self:center}
+.mk-kpis+.mk-sec{margin-top:22px}
+.rp-table th{cursor:default}
+.rp-table thead th small{display:block;font-weight:500;color:var(--faint);font-size:10.5px}
+.rp-table thead th.rp-now{color:var(--ink)}
+.rp-table td{vertical-align:top;min-width:92px}
+.rp-table td b{display:block;font-size:13px;font-weight:650;color:var(--ink);margin-bottom:3px}
+.rp-table td .mk-delta{font-size:10.5px;padding:0 6px}
+.rp-table td.rp-part b{color:var(--sub)}
+.rp-table td.rp-na{color:var(--faint)}
+.rp-table td.name{font-weight:500;color:var(--sub);min-width:150px}
+.rp-table tr.rp-g th{text-align:left;padding:16px 0 6px;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--navy);border-bottom:1px solid var(--line)}
+.rp-table tr.rp-g th button{margin-left:10px;padding:3px 9px;text-transform:none;letter-spacing:0;font-size:11.5px;font-weight:600}
+.rp-table tbody tr:first-child.rp-g th{padding-top:4px}
+.so-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.so-grid>section+section{border-left:1px solid var(--line);padding-left:24px}
+.an-h.so-bad{color:var(--bad)}.an-h.so-good{color:var(--good)}
+.an-card{margin-top:0;margin-bottom:14px}
+@media (max-width:700px){.so-grid{grid-template-columns:minmax(0,1fr);gap:16px}.so-grid>section+section{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:14px}.mk-sec{margin:22px 0 10px;flex-wrap:wrap;row-gap:2px}.mk-sec::after{display:none}.rp-table td.name{min-width:0;white-space:normal;padding-right:6px}.rp-table .rp-old{display:none}.rp-table td{min-width:0;padding:9px 4px}.rp-table th{padding:8px 4px}}
+.rp-card{margin:14px 0}
+.an-two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+.an-side{border-left:1px solid var(--line);padding-left:24px}
+.an-side>.an-h:first-child{margin-top:0}
+@media (max-width:900px){.an-two{grid-template-columns:minmax(0,1fr);gap:16px}.an-side{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:14px}}
