@@ -222,7 +222,7 @@ if (DEV) {
 let AK = null, akMsg = '', akBusy = false;
 const ALL_TABS = [['ringkasan', 'Ringkasan'], ['perhatian', 'Perlu perhatian'], ['maps', 'Google Maps'], ['ulasan', 'Ulasan'], ['ig', 'Instagram'], ['iklan', 'Iklan Meta']];
 const ROLE_NAME = { master: 'Master', factory: 'Factory Manager', spv: 'SPV Logistik', forecaster: 'Forecaster', analyst: 'Data Analis', esbadmin: 'Admin ESB', guest: 'Tamu', cs: 'Admin CS', marketing: 'Marketing' };
-const canTab = t => !ME?.jenis || ME.master || ME.jenis.tabs.includes(t === 'perhatian' ? 'ringkasan' : t);
+const canTab = t => !ME?.jenis || ME.master || ME.jenis.tabs.includes(t === 'perhatian' ? 'ringkasan' : t === 'cari' ? 'maps' : t);
 const canDraft = () => !!ME && (ME.master || ME.jenis?.draf);
 // Kelola akun (owner 15 Des): Master, atau jenis akun berizin (mis. Manajer Marketing) untuk akun Marketing timnya.
 function canManage() { return !!ME && (ME.master || !!ME.jenis?.kelolaAkun); }
@@ -605,7 +605,7 @@ const monthName = ym => `${MONTHS[+ym.slice(5) - 1]} ${ym.slice(0, 4)}`;
 const prevMonth = ym => addDays(ym + '-01', -1).slice(0, 7);
 function filterDefaults() { const u = D.until; return { mode: 'm', quick: 28, day: u, month: u.slice(0, 7), year: u.slice(0, 4), from: addDays(u, -29), to: u, area: ME?.area || '', outlet: '', cmp: 'ly', cfrom: addDays(u, -394), cto: addDays(u, -365) }; }
 const pickF = () => Object.fromEntries(FK.map(k => [k, S[k]]));
-function switchTab(tab) { S.tf[S.tab] = pickF(); S.tab = tab; Object.assign(S, S.tf[tab] || filterDefaults()); resetPages(); }
+function switchTab(tab) { S.tf[S.tab] = pickF(); S.tab = tab; const fresh = !S.tf[tab]; Object.assign(S, S.tf[tab] || filterDefaults()); if (fresh && tab === 'cari') { const m = kwAll().at(-1); if (m) S.month = m; } resetPages(); }
 const PRESETS = [['now', 'Bulan ini'], ['prev', 'Bulan lalu'], ['q7', '7 hari terakhir'], ['q28', '28 hari terakhir'], ['q90', '90 hari terakhir'], ['year', 'Tahun ini']];
 function presetOn() {
   const cur = D.until.slice(0, 7);
@@ -614,9 +614,9 @@ function presetOn() {
 }
 function pillLabel() { const p = presetOn(); if (p) return PRESETS.find(x => x[0] === p)[1]; return S.mode === 'm' ? monthName(S.month) : S.mode === 'y' ? `Tahun ${S.year}` : S.mode === 'd' ? dLabelY(S.day) : 'Rentang'; }
 function cmpText(w) { if ((S.cmp || 'ly') === 'none') return 'tanpa pembanding'; return w?.hasLy ? `dibanding ${rangeText(w.pa, w.pb)}` : `pembanding (${cmpName().toLowerCase()}) belum ada datanya`; }
-const SRC_OF = { ringkasan: 'g', maps: 'g', ulasan: 'rv', ig: 'ig', iklan: 'ads' };
+const SRC_OF = { ringkasan: 'g', maps: 'g', cari: 'g', ulasan: 'rv', ig: 'ig', iklan: 'ads' };
 function toolbarHtml() {
-  const u = D.until, months = [], years = [], tab = S.tab, scoped = tab === 'maps' || tab === 'ulasan', areaOk = tab !== 'ig' && tab !== 'iklan';
+  const u = D.until, months = [], years = [], tab = S.tab, scoped = tab === 'maps' || tab === 'ulasan' || tab === 'cari', areaOk = tab !== 'ig' && tab !== 'iklan';
   for (let m = u.slice(0, 7); m >= D.firstAll.slice(0, 7); m = prevMonth(m)) months.push(m);
   for (let y = +u.slice(0, 4); y >= +D.firstAll.slice(0, 4); y--) years.push(String(y));
   const w = wnd(SRC_OF[tab] || 'g'), on = presetOn();
@@ -702,7 +702,7 @@ function render() {
   fr.textContent = `Diperbarui ${pulledTxt()}`; fr.classList.toggle('stale', ageH > 36);
   const un = unrepN(), badge = $('#mk-unrep-badge'); badge.hidden = !un; badge.textContent = un;
   const an = attCount(), ab = $('#mk-att-badge'); if (ab) { ab.hidden = !an; ab.textContent = an; }
-  const fn = { ringkasan: vRingkasan, perhatian: vPerhatian, maps: vMaps, ulasan: vUlasan, ig: vIg, iklan: vIklan, akun: vAkun }[S.tab] || vRingkasan;
+  const fn = { ringkasan: vRingkasan, perhatian: vPerhatian, maps: vMaps, cari: vCari, ulasan: vUlasan, ig: vIg, iklan: vIklan, akun: vAkun }[S.tab] || vRingkasan;
   // Animasi muncul hanya saat pindah tab; klik/filter/data baru di tab yang sama langsung diganti tanpa kedip,
   // tinggi & posisi gulir dijaga supaya halaman tidak melompat (owner 15 Des).
   const v = view(), y = scrollY, fade = lastViewTab !== S.tab; lastViewTab = S.tab;
@@ -813,7 +813,7 @@ const ATT_KINDS = [
   [/Klik rute paling turun/, () => { const w = wnd('g'); const rows = D.perfLocs.filter(l => l.status === 'OPEN' && inArea(l.id)).map(l => { const fn = gVal('dir', l.id), c = curSum(fn, w), p = lySum(fn, w); return { l, c, p, d: pct(c, p) }; }).filter(r => r.p >= Math.max(10, w.days) && r.d != null).sort((a, b) => a.d - b.d).slice(0, 6); return { src: 'maps', go: 'maps', card: 'outlets', viz: vizBars(`Klik rute ${esc(vsLabel())} · 6 outlet paling turun`, rows.map(r => ({ n: r.l.short, v: r.d, txt: `${r.d >= 0 ? '+' : ''}${r.d.toFixed(0)}%` }))), tip: 'Cek foto, jam buka, dan posisi pin outlet di Google. Outlet yang pin-nya meleset atau jamnya salah biasanya turun klik rutenya.' }; }],
   [/Klik telepon turun/, () => { const w = wnd('g'), fc = gVal('call'); return { src: 'maps', go: 'maps', card: 'ix', viz: vizCmp('Klik telepon', curSum(fc, w), lySum(fc, w), fmt), tip: 'Pastikan nomor telepon di profil Google tiap outlet aktif dan diangkat saat jam buka.' }; }],
   [/Kunjungan outlet \(transaksi kasir\)/, () => { const wv = wnd('v'); return { src: 'maps', go: 'maps', card: 'outlets', viz: vizCmp('Transaksi kasir', curSum(vVal(), wv), lySum(vVal(), wv), fmt) + vizTrend('Kunjungan (transaksi kasir)', 'pa2'), tip: 'Bandingkan dengan klik rute: bila keduanya turun, masalahnya di minat/penemuan; bila hanya transaksi yang turun, cek stok & layanan outlet.' }; }],
-  [/Pencarian "Oma Opa" di Google/, () => ({ src: 'maps', go: 'maps', card: 'brand', viz: vizTrend('Pencarian "Oma Opa"', 'pa3'), tip: 'Minat pada merek dibangun lewat konten & promo yang menyebut nama Oma Opa. Pantau setelah ada kampanye baru.' })],
+  [/Pencarian "Oma Opa" di Google/, () => ({ src: 'maps', go: 'cari', card: 'brand', viz: vizTrend('Pencarian "Oma Opa"', 'pa3'), tip: 'Minat pada merek dibangun lewat konten & promo yang menyebut nama Oma Opa. Pantau setelah ada kampanye baru.' })],
   [/tayang di luar Jawa Tengah/, () => { const wa = wnd('ads'), s = regSplit(wa.a, wa.b); return { src: 'iklan', go: 'iklan', card: 'region', viz: vizSplit('Belanja iklan per wilayah', [{ n: 'Jawa Tengah', v: s.jt, cls: 'up' }, { n: 'DIY', v: s.diy, cls: 'up2' }, { n: 'Luar wilayah', v: s.out, cls: 'dn' }], rp), tip: 'Batasi target lokasi iklan ke radius outlet (mis. 10–15 km) di Meta Ads Manager.' }; }],
   [/outlet terbanding makin jarang diklik/, () => { const dg = diagRows().rows.filter(r => r.cls[0] !== 'new'), cd = dg.filter(r => r.cvD != null && r.cvD <= -.1).length; return { src: 'maps', go: 'maps', card: 'diag', viz: vizSplit('Outlet terbanding (90 hari)', [{ n: 'Makin jarang diklik', v: cd, cls: 'dn' }, { n: 'Stabil / naik', v: dg.length - cd, cls: 'up' }]), tip: 'Buka Diagnosa klik rute: tiap outlet punya saran (foto, ulasan, jam buka, posting Google).' }; }],
   [/bertujuan Awareness/, () => { const wa = wnd('ads'), ms = new Set(dates(wa.a, wa.b).map(d => d.slice(0, 7))), camps = (D.m.ads?.campaigns || []).filter(c => ms.has(c.m)), aw = sum(camps.filter(c => /AWARENESS|REACH/.test(c.obj)).map(c => c.spend)), all = sum(camps.map(c => c.spend)); return { src: 'iklan', go: 'iklan', card: 'camp', viz: vizSplit('Belanja iklan per tujuan', [{ n: 'Awareness / jangkauan', v: aw, cls: 'dn' }, { n: 'Tujuan lain (klik, pesan, dll.)', v: all - aw, cls: 'up' }], rp), tip: 'Untuk mendatangkan pembeli, gunakan tujuan Traffic/Messages dengan ajakan ke outlet atau WhatsApp.' }; }],
@@ -1024,7 +1024,6 @@ function vMaps(el) {
   const [sk, sd] = S.sort; rows.sort((a, b) => sk === 'name' ? a.name.localeCompare(b.name) * sd : ((a[sk] ?? -1e9) - (b[sk] ?? -1e9)) * sd);
   const maxImp = Math.max(...rows.map(r => r.imp), 1), shown = S.more.outlets ? rows.length : Math.min(10, rows.length);
   const th = (k, t) => `<th data-sort="${k}" class="${sk === k ? 'sorted' : ''}">${t}${sk === k ? (sd < 0 ? ' ↓' : ' ↑') : ''}</th>`;
-  const kw = D.g.keywords || [], tot = sum(kw.map(k => k[1])) || 1, brand = kw.filter(k => isBrand(k[0])), gen = kw.filter(k => !isBrand(k[0])), bShare = sum(brand.map(k => k[1])) / tot, kwN = S.more.kw ? 30 : 8;
   const detail = r => { const rs = rvIn(wr?.a || w.a, wr?.b || w.b, r.l.id).slice(0, 3); return `<tr class="mk-detail"><td colspan="12"><div class="mk-detail-grid"><div><div class="mk-card-head" style="margin-bottom:6px"><h3>${esc(r.l.title)}</h3>${r.l.maps ? `<a class="mk-pill-link" href="${esc(r.l.maps)}" target="_blank" rel="noopener">Buka di Google Maps ↗</a>` : ''}</div><div class="mk-chart" id="c-loc"></div></div><div><h3 style="margin-bottom:8px">Ulasan di periode ini</h3><div class="mk-reviews">${reviewCards(rs)}</div>${rs.length ? `<button type="button" class="mk-more" data-go="ulasan" data-loc="${esc(r.l.id)}">Lihat semua ulasan ${esc(r.l.short)} →</button>` : ''}</div></div></td></tr>`; };
   el.innerHTML = mapsSummary(w) + sec('Dari Google ke outlet', esc(periodLabel())) + funnelCard(w) + `<article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Tren Google Maps</h2><p>${esc(scopeLabel())}${cw.hasLy || S.cmp === 'none' ? '' : ' · data pembanding belum tersedia'}</p></div><div class="mk-head-ctl">${granCtl()}<div class="mk-seg" id="mk-mseg">${Object.entries(MM).map(([k, v]) => `<button type="button" data-m="${k}" class="${S.mapsMetric === k ? 'on' : ''}">${v}</button>`).join('')}</div></div></div><div class="mk-chart" id="c-maps"></div><div style="margin-top:8px">${legend(cw.hasLy)}</div></article>`
     + outletHighlights(rows, w) + focusCard(rows, w, S.mapsMetric === 'vis' ? (cwnd('v') || cw) : cw)
@@ -1034,18 +1033,14 @@ function vMaps(el) {
   ${rows.slice(0, shown).map((r, ri) => `<tr class="row${S.open === r.l.id ? ' open' : ''}" data-loc="${r.l.id}"><td class="rk">${ri + 1}</td><td class="name">${esc(r.l.short)}<small>${esc(r.l.city)}${r.l.status && r.l.status !== 'OPEN' ? ' · ' + (r.l.status === 'CLOSED_TEMPORARILY' ? 'tutup sementara' : 'tutup') : ''}</small></td><td>${fmt(r.imp)}<span class="mk-bar-in" style="width:${Math.round(r.imp / maxImp * 46)}px"></span></td><td>${delta(r.impD)}</td><td>${fmt(r.dir)}</td><td>${delta(r.dirD)}</td>${D.g.visits ? `<td>${r.vis == null ? '<span class="muted">—</span>' : fmt(r.vis)}</td><td>${r.vis == null ? '' : delta(r.visD)}</td><td>${r.rpk == null ? '<span class="muted">—</span>' : r.rpk.toFixed(1).replace('.', ',')}</td>` : ''}<td>${fmt(r.call)}</td><td>${r.rating ? r.rating.toFixed(1).replace('.', ',') + ' <span class="muted">(' + fmt(r.reviews) + ')</span>' : '<span class="muted">—</span>'}</td><td>${r.un ? `<span class="mk-chip ${r.un >= 10 ? 'bad' : 'warn'}">${r.un}</span>` : '<span class="muted">0</span>'}</td></tr>${S.open === r.l.id ? detail(r) : ''}`).join('')}
   </tbody></table></div>${moreBtn('outlets', rows.length, shown, 'outlet')}<p class="mk-note">Data Google tertinggal ±3 hari (terakhir ${dLabelY(D.src.g.l)}); kolom kunjungan memakai tanggal yang sama${vw && vw !== w ? ` (data kasir s.d. ${dLabelY(vw.b)}, jadi kunjungan & rute/100 dihitung s.d. tanggal itu)` : ''}. Kunjungan = transaksi kasir. Rute/100 kunj. = klik rute Google per 100 transaksi: makin tinggi, makin besar peran Maps membawa pembeli. Rating = seluruh ulasan sejak profil dibuat.</p></article>`)
     + fold('diag', 'Diagnosa klik rute per outlet', esc(outletCoverTxt()) + ' · 90 hari terakhir', diagCard())
-    + fold('months', 'Bulan ke bulan', 'interaksi & pencarian per bulan, 12 bulan · tidak ikut filter periode', monthsCard() + brandCard())
-    + fold('kw', 'Kata kunci pencarian', '6 bulan terakhir · pencarian Oma Opa vs pencarian umum', `<article class="mk-card" data-card="kw"><div class="mk-card-head"><div><h2>Kata kunci pencarian</h2><p>6 bulan terakhir, semua outlet · tidak ikut filter periode & area</p></div></div>
-  <div class="mk-legend"><span><i class="box" style="background:var(--s1)"></i>Oma Opa Cakery ${Math.round(bShare * 100)}%</span><span><i class="box" style="background:var(--s2)"></i>Pencarian umum ${Math.round((1 - bShare) * 100)}%</span></div>
-  <div class="mk-split"><i style="width:${bShare * 100}%;background:var(--s1)"></i><i style="flex:1;background:var(--s2)"></i></div>
-  <div class="mk-grid mk-half" style="margin:0"><div><h3 style="margin:6px 0 8px">Pencarian umum teratas</h3><div class="mk-kw">${gen.slice(0, kwN).map(k => `<span>${esc(k[0])}</span><b>${fmt(k[1])}</b>`).join('') || '<span class="muted">—</span>'}</div></div><div><h3 style="margin:6px 0 8px">Pencarian Oma Opa teratas</h3><div class="mk-kw">${brand.slice(0, kwN).map(k => `<span>${esc(k[0].length > 42 ? k[0].slice(0, 42) + '…' : k[0])}</span><b>${fmt(k[1])}</b>`).join('')}</div></div></div>${Math.max(gen.length, brand.length) > 8 ? `<button type="button" class="mk-more" data-more="kw">${S.more.kw ? 'Ringkas' : 'Tampilkan lebih banyak kata kunci'}</button>` : ''}</article>`);
+    + fold('months', 'Interaksi bulan ke bulan', 'interaksi per bulan, 12 bulan · tidak ikut filter periode', monthsCard())
+    + `<article class="mk-card kw-goto"><div><b>Pencarian Google</b><span>Pencarian "Oma Opa", Malmil, Ogura & kata kunci lain sekarang punya tab sendiri.</span></div><button type="button" class="mk-btn" data-go="cari">Buka tab Pencarian →</button></article>`;
   const cv = S.mapsMetric === 'vis' ? (cwnd('v') || cw) : cw;
   lineChart($('#c-maps'), { pts: series(mmVal(S.mapsMetric), cv), name: MM[S.mapsMetric] });
   $('#mk-mseg').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { S.mapsMetric = b.dataset.m; render(); } };
   if ($('#mk-otable')) $('#mk-otable thead').onclick = e => { const t = e.target.closest('[data-sort]'); if (!t) return; const k = t.dataset.sort; S.sort = [k, S.sort[0] === k ? -S.sort[1] : (k === 'name' ? 1 : -1)]; render(); };
   if ($('#mk-otable')) $('#mk-otable tbody').onclick = e => { if (e.target.closest('[data-go]')) return; const tr = e.target.closest('tr.row'); if (!tr) return; S.open = S.open === tr.dataset.loc ? null : tr.dataset.loc; render(); };
   if ($('#c-ix')) barChart($('#c-ix'), { name: 'Interaksi', pts: S._ixPts, h: 190 });
-  if ($('#c-br')) barChart($('#c-br'), { name: 'Penelusuran', stack: ['var(--s1)', 'var(--s2)'], pts: S._brPts, h: 190 });
   if (S.focus && D.g.perLoc[S.focus] && $('#c-focus')) lineChart($('#c-focus'), { pts: series(mmVal(S.mapsMetric, S.focus), cv), name: MM[S.mapsMetric], h: 180 });
   if (S.open && D.g.perLoc[S.open] && $('#c-loc')) lineChart($('#c-loc'), { pts: series(mmVal(S.mapsMetric, S.open), cv), name: MM[S.mapsMetric], h: 170 });
 }
@@ -1504,6 +1499,91 @@ function brandCard() {
     ${rows.slice().reverse().map(r => `<tr><td class="name">${monthName(r.m)}</td><td><b>${fmt(r.b)}</b></td><td>${r.lb ? delta(pct(r.b, r.lb), 'vs bulan yang sama tahun lalu') : '<span class="muted">—</span>'}</td><td>${fmt(r.g)}</td><td>${r.b + r.g ? pctTxt(r.b / (r.b + r.g)) : '—'}</td></tr>`).join('')}
     </tbody></table></div>
     <p class="mk-note">Dari laporan kata kunci Google Bisnis per outlet. Angka sebulan baru keluar setelah bulannya selesai (tersedia s.d. ${kwLast()}). Google menyamarkan kata kunci yang dicari kurang dari ±15 kali, jadi pakai untuk melihat <b>tren</b>: naik = makin banyak orang sengaja mencari Oma Opa.</p></article>`;
+}
+
+// ---- Tab Pencarian (owner 16 Des): pencarian Google yang menampilkan outlet — merek, Malmil, Ogura, umum ----
+// Kata kunci dari Google Bisnis hanya tersedia PER BULAN (dan baru keluar setelah bulannya selesai). Angka harian
+// = berapa kali profil outlet tampil di Penelusuran Google (semua kata kunci), karena Google tidak memecahnya per kata.
+const KW_G = [['b', 'Oma Opa Cakery', 'pencarian yang menyebut nama Oma Opa (mis. "oma opa", "omaopa terdekat")'], ['ml', 'Malmil', 'kata kunci yang mengandung "malmil"'], ['og', 'Ogura', 'kata kunci yang mengandung "ogura"'], ['t', 'Semua pencarian', 'semua kata kunci yang menampilkan outlet kita, termasuk pencarian umum (mis. "toko kue terdekat")']];
+const KW_N = Object.fromEntries(KW_G.map(([k, n]) => [k, n]));
+const isMalmil = k => /mal\s*mil/i.test(k), isOgura = k => /ogura/i.test(k);
+const kwHas = m => Object.keys(D.g.kwm?.[m] || {}).length > 0;
+const kwAll = () => Object.keys(D.g.kwm || {}).filter(kwHas).sort();
+const kwV2 = () => (D.g.kwv || 1) >= 2;
+function kwSum(m, loc) {
+  const K = D.g.kwm?.[m]; if (!K || !Object.keys(K).length) return null;
+  const o = { b: 0, g: 0, ml: 0, og: 0 };
+  for (const [id, v] of Object.entries(K)) if (loc ? id === loc : inArea(id)) { o.b += v[0] || 0; o.g += v[1] || 0; o.ml += v[2] || 0; o.og += v[3] || 0; }
+  o.t = o.b + o.g; return o;
+}
+function kwTot(ms, loc) { if (!ms.length) return null; const o = { b: 0, g: 0, ml: 0, og: 0, t: 0 }; for (const m of ms) { const r = kwSum(m, loc); if (!r) return null; for (const k in o) o[k] += r[k]; } return o; }
+const kwLyMs = ms => ms.map(m => yearBack(m + '-01').slice(0, 7));
+// Bulan yang tercakup periode pilihan. Periode yang hanya sebagian bulan tetap memakai angka bulan penuh.
+function kwPeriod() {
+  const P = period(); let a, b; if (P.q) { b = D.until; a = addDays(b, -(P.q - 1)); } else { a = P.a; b = P.b; }
+  const ms = kwAll().filter(m => m + '-01' <= b && monthEnd(m) >= a), part = ms.some(m => m + '-01' < a || monthEnd(m) > b);
+  const lyMs = kwLyMs(ms), hasLy = ms.length && lyMs.every(kwHas);
+  return { a, b, ms, part, lyMs: hasLy ? lyMs : null };
+}
+const msText = ms => !ms.length ? '' : ms.length === 1 ? monthName(ms[0]) : `${mLabel(ms[0] + '-01')} – ${mLabel(ms.at(-1) + '-01')} (${ms.length} bulan)`;
+const kwAreaIx = () => S.outlet ? +D.locById[S.outlet]?.area - 1 : S.area ? +S.area - 1 : -1;
+function kwWords(ms) {
+  const ai = kwAreaIx(), m = new Map();
+  for (const mm of ms) for (const r of D.g.kwt?.[mm] || []) { const v = ai < 0 ? r[1] + r[2] + r[3] : r[1 + ai]; if (v) m.set(r[0], (m.get(r[0]) || 0) + v); }
+  return m;
+}
+const kwGroupOf = w => isMalmil(w) ? 'ml' : isOgura(w) ? 'og' : isBrand(w) ? 'b' : 'g';
+function vCari(el) {
+  const all = kwAll();
+  if (!all.length) { el.innerHTML = '<article class="mk-card"><p class="mk-empty">Data kata kunci Google belum tersedia.</p></article>'; return; }
+  const kp = kwPeriod(), cur = kwTot(kp.ms), ly = kp.lyMs ? kwTot(kp.lyMs) : null, v2 = kwV2(), G = S.kwG || 'b', gran = S.kwGran || 'm';
+  const wg = wnd('g'), fs = gVal('search'), sc = curSum(fs, wg), sl = lySum(fs, wg);
+  // KPI: total periode (bulan penuh) + grafik kecil 13 bulan terakhir per kelompok
+  const last13 = all.slice(-13), spk = k => spark(last13.map(m => { const r = kwSum(m), l = kwHas(kwLyMs([m])[0]) ? kwSum(kwLyMs([m])[0]) : null; return { v: r?.[k] ?? null, ly: l?.[k] ?? null }; }));
+  const noMs = !kp.ms.length, foot = noMs ? `angka bulan ini keluar setelah bulan selesai · terakhir ${kwLast()}` : msText(kp.ms) + (kp.part ? ' · bulan penuh' : '');
+  const kk = (k, src = 'GOOGLE') => (k === 'ml' || k === 'og') && !v2 ? '' : kpi({ label: k === 't' ? 'Total pencarian' : `Pencarian ${KW_N[k]}`, src, val: cur ? fmt(cur[k]) + (k === 'b' && cur.t ? `<span class="k-sub"> · ${pctTxt(cur.b / cur.t)} dari semua</span>` : '') : '—', d: cur && ly ? delta(pct(cur[k], ly[k]), 'vs bulan yang sama tahun lalu') : delta(null), foot, sp: spk(k) });
+  const kpis = `<div class="mk-grid mk-kpis kw-kpis">${kk('b')}${kk('ml')}${kk('og')}${kk('t')}${kpi({ label: 'Dilihat lewat Penelusuran', src: 'PER HARI', val: sc == null ? '—' : fmt(sc), d: delta(pct(sc, sl)), foot: wg ? winFoot(wg) + ' · semua kata kunci' : 'belum ada data', sp: spark(sparkPts(fs, wg)) })}</div>`;
+  // Grafik utama: per hari / per bulan / per tahun
+  const gSeg = `<div class="mk-seg kw-seg" data-kwset="gran">${[['d', 'Per hari'], ['m', 'Per bulan'], ['y', 'Per tahun']].map(([k, l]) => `<button type="button" data-kwgran="${k}" class="${gran === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const grpChips = gran === 'd' ? '' : `<div class="kw-chips">${KW_G.filter(([k]) => v2 || (k !== 'ml' && k !== 'og')).map(([k, n, t]) => `<button type="button" data-kwg="${k}" class="${G === k ? 'on' : ''}" title="${esc(t)}">${esc(n)}</button>`).join('')}</div>`;
+  const inP = new Set(kp.ms);
+  if (gran === 'm') S._kwPts = all.map(m => { const r = kwSum(m), lm = kwLyMs([m])[0], l = kwHas(lm) ? kwSum(lm) : null, v = r?.[G] ?? 0;
+    return { label: mLabel(m + '-01'), v, has: inP.has(m), tip: `<b>${monthName(m)}</b><div class="t-row"><span>${esc(KW_N[G])}</span><b>${fmt(v)}</b></div>${l ? `<div class="t-row"><span>${monthName(lm)}</span><b>${fmt(l[G])}</b></div><div class="t-row"><span>Perubahan</span>${delta(pct(v, l[G]), 'vs bulan yang sama tahun lalu')}</div>` : ''}${G !== 't' && r?.t ? `<div class="t-row"><span>Porsi dari semua pencarian</span><b>${pctTxt(v / r.t, 1)}</b></div>` : ''}` }; });
+  if (gran === 'y') { const ys = [...new Set(all.map(m => m.slice(0, 4)))]; S._kwPts = ys.map(y => { const ms = all.filter(m => m.startsWith(y)), t = kwTot(ms), v = t?.[G] ?? 0, full = ms.length === 12;
+    return { label: y, v, part: !full, has: kp.ms.some(m => m.startsWith(y)), tip: `<b>${y}</b>${full ? '' : ` <span style="opacity:.7">(${msText(ms)})</span>`}<div class="t-row"><span>${esc(KW_N[G])}</span><b>${fmt(v)}</b></div><div class="t-row"><span>Rata-rata per bulan</span><b>${fmt(v / ms.length)}</b></div>` }; }); }
+  const chartHead = gran === 'd' ? `<h2>Dilihat lewat Penelusuran Google</h2><p>${esc(scopeLabel())} · ${esc(winFoot(cwnd('g')))} · Google tidak memecah angka harian per kata kunci, jadi ini semua pencarian yang menampilkan outlet</p>`
+    : `<h2>${esc(KW_N[G])} ${gran === 'm' ? 'per bulan' : 'per tahun'}</h2><p>${esc(scopeLabel())} · ${esc(KW_G.find(x => x[0] === G)[2])}${kp.ms.length ? ' · batang oranye = periode pilihan' : ''}</p>`;
+  const chart = `<article class="mk-card" data-card="brand" style="margin-bottom:14px"><div class="mk-card-head kw-head"><div>${chartHead}</div><div class="mk-head-ctl">${gran === 'd' ? granCtl() : ''}${gSeg}</div></div>${grpChips}<div class="mk-chart" id="c-kw"></div>
+    ${gran === 'y' ? '<p class="mk-note">Batang pucat = tahun yang datanya belum 12 bulan (Google menyimpan ±18 bulan; bulan berjalan keluar setelah selesai).</p>' : ''}</article>`;
+  // Kata kunci periode ini
+  const words = kwWords(kp.ms), lyWords = kp.lyMs ? kwWords(kp.lyMs) : null, F = S.kwF || 'all';
+  let wl = [...words].map(([w, n]) => ({ w, n, g: kwGroupOf(w), ly: lyWords ? lyWords.get(w) ?? null : null }));
+  const cnt = { all: wl.length, b: 0, ml: 0, og: 0, g: 0 }; wl.forEach(x => { cnt[x.g]++; if (x.g === 'ml' || x.g === 'og') { if (isBrand(x.w)) cnt.b++; } });
+  wl = wl.filter(x => F === 'all' || (F === 'b' ? isBrand(x.w) : x.g === F)).sort((a, b) => b.n - a.n);
+  const wTot = sum(wl.map(x => x.n)), wMax = wl[0]?.n || 1, wShown = S.more.kwl ? wl.length : Math.min(15, wl.length);
+  const FL = [['all', 'Semua'], ['b', 'Oma Opa'], ['ml', 'Malmil'], ['og', 'Ogura'], ['g', 'Umum']].filter(([k]) => v2 || (k !== 'ml' && k !== 'og'));
+  const wordsCard = `<article class="mk-card" data-card="kwlist" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Kata kunci</h2><p>${esc(S.outlet ? `${AREAS[D.locById[S.outlet]?.area]} (daftar kata kunci per area)` : scopeLabel())} · ${esc(msText(kp.ms) || '—')}</p></div><span class="mk-count">${fmt(wl.length)} kata · <b>${fmt(wTot)}</b> pencarian</span></div>
+    <div class="kw-chips">${FL.map(([k, l]) => `<button type="button" data-kwf="${k}" class="${F === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    ${!kp.ms.length ? `<p class="mk-empty">Belum ada angka kata kunci untuk periode ini. Google mengirim angka sebulan setelah bulannya selesai (tersedia s.d. ${kwLast()}).</p>` : !D.g.kwt ? '<p class="mk-empty">Daftar kata kunci per bulan sedang disiapkan pada pembaruan data berikutnya.</p>' : !wl.length ? '<p class="mk-empty">Tidak ada kata kunci di kelompok ini (Google menyamarkan kata yang dicari kurang dari ±15 kali).</p>'
+    : `<ol class="kw-list">${wl.slice(0, wShown).map((x, i) => `<li><span class="kw-rk">${i + 1}</span><span class="kw-w">${esc(x.w)}<i class="kw-tag ${x.g}">${x.g === 'ml' ? 'Malmil' : x.g === 'og' ? 'Ogura' : x.g === 'b' ? 'Oma Opa' : 'Umum'}</i></span><span class="kw-bar"><i class="${x.g}" style="width:${(x.n / wMax * 100).toFixed(1)}%"></i></span><b>${fmt(x.n)}</b>${lyWords ? (x.ly ? delta(pct(x.n, x.ly), 'vs bulan yang sama tahun lalu') : '<span class="mk-delta flat" title="Tahun lalu belum muncul / disamarkan Google">baru</span>') : ''}</li>`).join('')}</ol>${moreBtn('kwl', wl.length, wShown, 'kata kunci')}`}
+  </article>`;
+  // Per outlet
+  const O = G === 'g' ? 'b' : G, rows = kp.ms.length ? D.perfLocs.filter(l => inArea(l.id)).map(l => { const c = kwTot(kp.ms, l.id), p = kp.lyMs ? kwTot(kp.lyMs, l.id) : null; return { l, c, v: c?.[O] || 0, d: c && p ? pct(c[O], p[O]) : null }; }).filter(r => r.c && r.c.t) : [];
+  rows.sort((a, b) => b.v - a.v); const oMax = rows[0]?.v || 1, oShown = S.more.kwo ? rows.length : Math.min(10, rows.length);
+  const outCard = rows.length ? `<article class="mk-card" data-card="kwout" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>${esc(KW_N[O])} per outlet</h2><p>${esc(msText(kp.ms))} · klik outlet untuk melihat hanya outlet itu${S.outlet ? '' : ''}</p></div></div>
+    <ol class="kw-list kw-out">${rows.slice(0, oShown).map((r, i) => `<li data-kwloc="${r.l.id}" class="${S.outlet === r.l.id ? 'on' : ''}"><span class="kw-rk">${i + 1}</span><span class="kw-w">${esc(r.l.short)}<small>${v2 ? `Malmil ${fmt(r.c.ml)} · Ogura ${fmt(r.c.og)} · semua ${fmt(r.c.t)}` : `semua ${fmt(r.c.t)}`}</small></span><span class="kw-bar"><i class="${O}" style="width:${(r.v / oMax * 100).toFixed(1)}%"></i></span><b>${fmt(r.v)}</b>${kp.lyMs ? delta(r.d, 'vs bulan yang sama tahun lalu') : ''}</li>`).join('')}</ol>${moreBtn('kwo', rows.length, oShown, 'outlet')}</article>` : '';
+  const note = `<p class="mk-note">Sumber: laporan kata kunci Google Bisnis tiap outlet. Google memberi angka kata kunci <b>per bulan</b> dan baru setelah bulannya selesai (tersedia s.d. ${kwLast()}); kata yang dicari kurang dari ±15 kali sebulan disamarkan sehingga tidak terhitung. Satu pencarian bisa menampilkan beberapa outlet, jadi totalnya = jumlah kali outlet tampil. Malmil & Ogura bisa tumpang tindih dengan Oma Opa (mis. "ogura oma opa"). Angka per hari = berapa kali profil outlet tampil di Penelusuran Google (semua kata kunci).</p>`;
+  el.innerHTML = sec('Ringkasan', esc(noMs ? periodLabel() : msText(kp.ms))) + (noMs ? `<article class="mk-card kw-warn"><p>Periode ${esc(periodLabel())} belum punya angka kata kunci — Google mengirimnya setelah bulan selesai. Angka di bawah memakai data terakhir yang ada atau pilih bulan lain di filter periode. <button type="button" class="mk-quiet" data-kwlast>Lihat ${esc(kwLast())} →</button></p></article>` : '')
+    + kpis + sec('Tren', gran === 'd' ? 'per hari' : gran === 'm' ? 'per bulan' : 'per tahun') + chart + sec('Rincian', esc(msText(kp.ms) || '')) + `<div class="kw-two">${wordsCard}${outCard}</div>` + note;
+  if (gran === 'd') { const cw = cwnd('g'); lineChart($('#c-kw'), { pts: cw ? series(fs, cw) : [], name: 'Dilihat lewat Penelusuran' }); }
+  else barChart($('#c-kw'), { name: KW_N[G], pts: S._kwPts, h: 220 });
+  el.onclick = e => {
+    const g = e.target.closest('[data-kwg]'); if (g) { S.kwG = g.dataset.kwg; return render(); }
+    const gr = e.target.closest('[data-kwgran]'); if (gr) { S.kwGran = gr.dataset.kwgran; return render(); }
+    const f = e.target.closest('[data-kwf]'); if (f) { S.kwF = f.dataset.kwf; S.more.kwl = false; return render(); }
+    const lo = e.target.closest('[data-kwloc]'); if (lo) { S.outlet = S.outlet === lo.dataset.kwloc ? '' : lo.dataset.kwloc; render(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (e.target.closest('[data-kwlast]')) { S.mode = 'm'; S.month = all.at(-1); return render(); }
+  };
 }
 
 // ---- 4. Diagnosa klik rute per outlet ----

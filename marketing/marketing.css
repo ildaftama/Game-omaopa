@@ -789,3 +789,43 @@ section>.an-h~.an-h{margin-top:18px}
 .mk-online i{width:8px;height:8px;border-radius:50%;background:#2fb36b;box-shadow:0 0 0 3px #dff3e6}
 .mk-online:hover{border-color:#b9c7d8}
 .fc-btn{background:var(--navy,#1d3557)}
+/* Tab Pencarian (owner 16 Des) */
+.mk-tabs button[data-tab=cari]{--c:#7a55c2}
+#mk-app[data-sect=cari]{--tc:#7a55c2}
+.kw-kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.kw-head{flex-wrap:wrap;gap:10px}
+.kw-seg button{white-space:nowrap}
+.kw-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
+.kw-chips button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 12px;font:inherit;font-size:12px;font-weight:600;color:var(--sub);cursor:pointer}
+.kw-chips button:hover{border-color:#b9c7d8;color:var(--ink)}
+.kw-chips button.on{background:var(--tc);border-color:var(--tc);color:#fff}
+.kw-two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
+.kw-two>.mk-card{margin-bottom:0!important}
+.kw-two:has(>.mk-card:only-child){grid-template-columns:1fr}
+.kw-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.kw-list li{display:grid;grid-template-columns:22px minmax(0,1.3fr) minmax(60px,1fr) auto auto;align-items:center;gap:10px;padding:6px 6px;border-radius:8px;font-size:13px}
+.kw-list li:hover{background:#f6f8fb}
+.kw-rk{color:var(--sub);font-size:11px;text-align:right}
+.kw-w{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.kw-w small{display:block;color:var(--sub);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kw-tag{font-style:normal;font-size:10px;font-weight:700;border-radius:10px;padding:1px 6px;margin-left:6px;vertical-align:1px;background:#eef1f6;color:#5b6b80}
+.kw-tag.b{background:#e5eefb;color:#2a5fae}.kw-tag.ml{background:#fbeee2;color:#b05a14}.kw-tag.og{background:#efe8fa;color:#6a45b0}
+.kw-bar{height:8px;border-radius:4px;background:#f1f4f8;position:relative;overflow:hidden}
+.kw-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#9fb1c7}
+.kw-bar i.b{background:#5b93e0}.kw-bar i.ml{background:#e9a066}.kw-bar i.og{background:#a487d8}.kw-bar i.t{background:#7a8ea8}
+.kw-list li>b{font-variant-numeric:tabular-nums;text-align:right;min-width:44px}
+.kw-list li>.mk-delta{justify-self:end}
+.kw-out li{cursor:pointer}
+.kw-out li.on{background:color-mix(in srgb,var(--tc) 9%,#fff);box-shadow:inset 3px 0 0 var(--tc)}
+.kw-warn{margin-bottom:14px;background:#fffaf2;border-color:#f1dfc2}
+.kw-warn p{margin:0;font-size:13px;color:#7a5a24}
+.kw-goto{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-left:4px solid #7a55c2}
+.kw-goto div{display:grid;gap:2px}.kw-goto span{font-size:12.5px;color:var(--sub)}
+@media (max-width:860px){.kw-two{grid-template-columns:1fr}}
+@media (max-width:480px){
+  .kw-list li{grid-template-columns:18px minmax(0,1fr) auto auto;gap:7px;row-gap:3px}
+  .kw-list li .kw-bar{grid-column:2/-1;grid-row:2;height:6px}
+  .kw-head .mk-head-ctl{width:100%}
+  .kw-goto{flex-direction:column;align-items:flex-start}
+}
+@media (max-width:900px){.kw-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}

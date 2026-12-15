@@ -168,6 +168,11 @@ const GM = ['BUSINESS_IMPRESSIONS_DESKTOP_MAPS', 'BUSINESS_IMPRESSIONS_DESKTOP_S
 // Interaksi lain (owner 15 Des: interaksi Google Maps per bulan): chat, klik menu, pesan makanan, booking.
 // Merek = "Oma Opa" sebagai satu nama (owner 15 Des: jangan dipisah): oma opa, omaopa, oma & opa, oma opa cakery...
 export const IS_BRAND = k => /oma\s*(&|dan|n|and)?\s*opa/i.test(k);
+// Tab Pencarian (owner 16 Des): kata kunci yang menyebut produk andalan.
+export const IS_MALMIL = k => /mal\s*mil/i.test(k), IS_OGURA = k => /ogura/i.test(k);
+// Area sama dengan halaman (marketing.js areaOf): 3 Semarang/Salatiga/Ambarawa, 2 Solo Raya, 1 sisanya.
+const areaIdx = l => { const c = `${l.city || ''} ${l.title || ''}`; return /semarang|salatiga|ambarawa/i.test(c) ? 2 : /surakarta|solo|sukoharjo|karanganyar|sragen|boyolali|nusukan/i.test(c) ? 1 : 0; };
+const KWV = 2;
 const GM_X = { BUSINESS_CONVERSATIONS: 'chat', BUSINESS_FOOD_MENU_CLICKS: 'menu', BUSINESS_FOOD_ORDERS: 'food', BUSINESS_BOOKINGS: 'book' };
 const shortName = t => t.replace(/^Chiffon by Cisfon \| /, '').replace(/^Oma Opa Cakery /, '').replace(/ (Semarang|Solo|Jogja|Klaten|Magelang|Sukoharjo|Boyolali|Sragen|Salatiga)$/, '').trim();
 
@@ -234,20 +239,27 @@ async function pullGbp(env, until, prevG = null) {
   }
   const keywords = Object.entries(kw).sort((a, b) => b[1] - a[1]).slice(0, 60);
 
-  // Penelusuran bermerek per bulan (owner 15 Des): kwm[YYYY-MM][lokasi] = [tayangan kata kunci merek (oma/opa), umum].
+  // Penelusuran bermerek per bulan (owner 15 Des): kwm[YYYY-MM][lokasi] = [merek (oma/opa), umum, malmil, ogura]
+  // (malmil & ogura sejak versi 2, 16 Des: bisa tumpang tindih dengan merek, mis. "ogura oma opa").
+  // kwt[YYYY-MM] = daftar kata kunci bulan itu [kata, area1, area2, area3]: 80 teratas + semua yang menyebut malmil/ogura.
   // Google hanya memberi angka per kata kunci (yang < ambang ±15 disamarkan, tidak terhitung). Bulan lama tidak berubah,
   // jadi diambil sekali dan disimpan; tiap hari hanya 2 bulan terakhir yang ditarik ulang.
-  const kwm = { ...(prevG?.kwm || {}) }, curM = until.slice(0, 7), prevM = addDays(curM + '-01', -1).slice(0, 7), months = [];
-  for (let m = from.slice(0, 7); m <= curM; m = addDays(m + '-28', 5).slice(0, 7)) if (!kwm[m] || m >= prevM) months.push(m);
+  const same = prevG?.kwv === KWV, kwm = same ? { ...(prevG?.kwm || {}) } : {}, kwt = same ? { ...(prevG?.kwt || {}) } : {}, curM = until.slice(0, 7), prevM = addDays(curM + '-01', -1).slice(0, 7), months = [];
+  for (let m = from.slice(0, 7); m <= curM; m = addDays(m + '-28', 5).slice(0, 7)) if (!kwm[m] || !kwt[m] || m >= prevM) months.push(m);
   const perfLocs = locs.filter(l => !l.noPerf);
   for (const m of months) {
-    const [y, mo] = m.split('-').map(Number), row = {};
+    const [y, mo] = m.split('-').map(Number), row = {}, words = {};
     for (let i = 0; i < perfLocs.length; i += 6) await Promise.all(perfLocs.slice(i, i + 6).map(async l => {
       const rows = await pages(`https://businessprofileperformance.googleapis.com/v1/locations/${l.id}/searchkeywords/impressions/monthly?pageSize=100&monthlyRange.start_month.year=${y}&monthlyRange.start_month.month=${mo}&monthlyRange.end_month.year=${y}&monthlyRange.end_month.month=${mo}`, 'searchKeywordsCounts');
-      let b = 0, g = 0; for (const k of rows) { const v = num(k.insightsValue?.value); if (IS_BRAND(String(k.searchKeyword || ''))) b += v; else g += v; }
-      if (b || g) row[l.id] = [b, g];
+      let b = 0, g = 0, ml = 0, og = 0; const ai = areaIdx(l);
+      for (const k of rows) { const w = String(k.searchKeyword || '').toLowerCase().trim(), v = num(k.insightsValue?.value); if (!w || !v) continue;
+        if (IS_BRAND(w)) b += v; else g += v; if (IS_MALMIL(w)) ml += v; if (IS_OGURA(w)) og += v;
+        (words[w] ||= [0, 0, 0])[ai] += v; }
+      if (b || g) row[l.id] = [b, g, ml, og];
     }));
     if (Object.keys(row).length || !kwm[m]) kwm[m] = row;
+    const list = Object.entries(words).map(([w, a]) => [w, ...a]).sort((p, q) => (q[1] + q[2] + q[3]) - (p[1] + p[2] + p[3]));
+    if (list.length || !kwt[m]) kwt[m] = list.filter((r, i) => i < 80 || IS_MALMIL(r[0]) || IS_OGURA(r[0]));
   }
 
   // Ulasan (API v4): semua ulasan -> ringkasan per outlet per bulan (seluruh riwayat) + daftar lengkap
@@ -270,7 +282,7 @@ async function pullGbp(env, until, prevG = null) {
   reviews.list.sort((a, b) => b[1].localeCompare(a[1]));
   log(`Google: ${locs.length} lokasi, performa s.d. ${days[last]}, ${keywords.length} kata kunci, ${reviews.list.length} ulasan sejak ${from}`);
   log(`Penelusuran bermerek: ${months.length} bulan ditarik, ${Object.keys(kwm).length} bulan tersimpan`);
-  return { locations: locs, start: from, last: days[last], perLoc, keywords, kwm, reviews };
+  return { locations: locs, start: from, last: days[last], perLoc, keywords, kwm, kwt, kwv: KWV, reviews };
 }
 
 // ---------- Kunjungan outlet (owner 2026-12-15) ----------
