@@ -336,14 +336,17 @@ function prep(x) {
   // Klik rute bisa terlambat lebih lama dari tayangan (tercatat 0 dulu): hari ekornya juga diabaikan (owner 15 Des).
   const allDir = new Array(n).fill(0); for (const l of perfLocs) g.perLoc[l.id].dir.forEach((v, i) => { allDir[i] += v; });
   const tail = arr => { let i = n - 1; while (i > 14) { const med = arr.slice(i - 14, i).sort((a, b) => a - b)[7]; if (arr[i] >= med * .6) break; i--; } return i; };
-  const li = Math.min(tail(allImp), tail(allDir));
+  // Semua komponen Interaksi dipotong ke tanggal lengkap yang paling lama (owner 15 Des), supaya total adil.
+  const tails = { imp: tail(allImp), dir: tail(allDir) };
+  for (const k of IX_KEYS) { if (k === 'dir') continue; const a = new Array(n).fill(0); for (const l of perfLocs) g.perLoc[l.id][k].forEach((v, i) => { a[i] += v || 0; }); const med = a.slice(-30, -14).sort((x, y) => x - y)[8] || 0; if (med >= 20) tails[k] = tail(a); }
+  const li = Math.min(...Object.values(tails));
   const ig = m.ig || null, igDays = ig ? Object.keys(ig.reach || {}).sort() : [];
   const adsByDay = {}; for (const r of m.ads?.daily || []) { const a = (adsByDay[r.d] ||= { spend: 0, imp: 0, link: 0, reach: 0 }); a.spend += r.spend; a.imp += r.imp; a.link += r.link; a.reach += r.reach || 0; }
   const adsDays = Object.keys(adsByDay).sort();
   const rv = (g.reviews?.list || []).map(r => ({ loc: locations[r[0]]?.id, d: r[1], s: r[2], rep: !!r[3], txt: r[4] || '', who: r[5] || '', rid: r[6] || '' })).filter(r => r.loc);
   const rvFirst = rv.length ? rv[rv.length - 1].d : g.start;
   const src = {
-    g: { f: g.start, l: n ? addDays(g.start, li) : null, lImp: n ? addDays(g.start, tail(allImp)) : null, lDir: n ? addDays(g.start, tail(allDir)) : null, name: 'Google' },
+    g: { f: g.start, l: n ? addDays(g.start, li) : null, lImp: n ? addDays(g.start, tail(allImp)) : null, lDir: n ? addDays(g.start, tail(allDir)) : null, ends: n ? Object.fromEntries(Object.entries(tails).map(([k, i]) => [k, addDays(g.start, i)])) : {}, name: 'Google' },
     ig: { f: igDays[0], l: igDays.at(-1), name: 'Instagram' },
     ads: { f: adsDays[0] || x.until, l: x.until, name: 'Iklan' },
     rv: { f: rvFirst < g.start ? rvFirst : g.start, l: x.until, name: 'Ulasan' },
@@ -613,7 +616,8 @@ function drawToolbar() { const t = $('#mk-toolbar'); t.hidden = S.tab === 'akun'
 const pulledTxt = () => new Date(D.updatedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\./g, '.') + ' WIB';
 const kwLast = () => { const K = D.g.kwm || {}; const m = Object.keys(K).filter(k => Object.keys(K[k] || {}).length).sort().at(-1); return m ? monthName(m) : null; };
 // Catatan singkat di rincian Interaksi (owner 15 Des: taruh di sini, bukan panel terpisah).
-const ixNote = () => `Data s.d. ${dLabel(D.src.g.l)} · ditarik ${pulledTxt()}. Google mengirim data ±3–8 hari kemudian.`;
+const ixNote = () => { const g = D.src.g, slow = IX.find(([k]) => g.ends?.[k] === g.l), fast = Object.values(g.ends || {}).sort().at(-1);
+  return `Semua rincian dihitung s.d. ${dLabel(g.l)}${slow ? `, ikut data paling lambat (${slow[1].toLowerCase()})` : ''}${fast && fast > g.l ? `; data yang sudah masuk s.d. ${dLabel(fast)} belum dihitung supaya adil` : ''}. Ditarik ${pulledTxt()}; Google mengirim data ±3–8 hari kemudian.`; };
 // ---------- tampilan ----------
 const view = () => $('#mk-view');
 function render() {
