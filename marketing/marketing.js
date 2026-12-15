@@ -797,14 +797,16 @@ function adsCard(months) {
   ${list.length ? `<div class="ad-list">${list.slice(pg.from, pg.to).map(a => `<div class="ad-row${S.adOpen === a.id ? ' open' : ''}" data-ad="${esc(a.id)}" role="button" tabindex="0" aria-expanded="${S.adOpen === a.id}">${thumb(a)}<div class="ad-txt"><b>${esc(a.name)}</b><span>${esc((a.body || a.title || a.camp).slice(0, 140))}</span><small>${st(a)} ${a.ms.length ? mLabel(a.ms[0] + '-01') + (a.ms.length > 1 ? '–' + mLabel(a.ms.at(-1) + '-01') : '') : ''}</small></div><div class="p-num">${rp(a.t[0])}<small>${fmt(a.t[3])} klik · ${compact(a.t[2])} jangkauan</small></div></div>${S.adOpen === a.id ? detail(a) : ''}`).join('')}</div>${pg.html}` : '<p class="mk-empty">Tidak ada iklan yang berbelanja di periode ini.</p>'}</article>`;
 }
 
-// ---------- Analisa otomatis (owner 15 Des): kesimpulan, konten & iklan pemenang + cirinya ----------
+// ---------- Analisa otomatis (owner 15 Des): kesimpulan, konten & iklan winning + cirinya ----------
+// Winning = skor gabungan beberapa aspek (persentil terhadap riwayat), bukan jangkauan saja.
 const medOf = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 const inter = p => p.inter || (p.like || 0) + (p.com || 0);
-// Ciri isi caption/iklan. Urutan = urutan tampil.
+const pctl = (arr, v) => { if (!arr.length || v == null || !isFinite(v)) return 0; let n = 0; for (const x of arr) if (x < v) n++; return n / arr.length; };
+const pc1 = v => (v * 100).toFixed(v * 100 < 10 ? 1 : 0).replace('.', ',') + '%';
 const POST_TRAITS = [
   ['drama', 'Judul drama / "berita"', /🚨|dicari|klarifikasi|breaking|alert|ditemukan|hilang|pengumuman/i],
   ['promo', 'Promo jelas', /gratis|free|beli \d|buy \d|diskon|potongan|cashback|bayar (hanya )?1|flash sale/i],
-  ['bts', 'Cerita karyawan', /minmil|karyawan|kasir|\bsop\b|crew|behind/i],
+  ['bts', 'Cerita karyawan', /minmil|karyawan|\bsop\b|crew|behind the scene|(mbak|mas|kak) kasir/i],
   ['humor', 'Humor / relate', /wkwk|haha|😭|🤣|😂|\bpov\b|ending|kocak|lucu|receh|move on/i],
   ['ajak', 'Ajak komen / tebak', /komen|tebak|jawab|tag teman|mention/i],
   ['musim', 'Momen hari raya', /hampers|lebaran|ramadh?an|natal|nataru|imlek|idul|merdeka|valentine/i],
@@ -819,103 +821,131 @@ const AD_TRAITS = [
 ];
 const TN2 = { reel: 'Reels', carousel: 'Carousel', foto: 'Foto', video: 'Video' };
 const traitsOf = (txt, list) => list.filter(t => t[2].test(txt || '')).map(t => t[0]);
-// Skor postingan = jangkauan dibanding median postingan 60 hari di sekitarnya, supaya bulan
-// yang sedang ramai iklan tidak membuat semua postingannya tampak menang.
+const traitName = (list, k) => list.find(t => t[0] === k)[1].split(' (')[0];
+// Aspek postingan: jangkauan relatif (vs median ±30 hari, netral terhadap musim iklan), ER, simpan+bagikan, komentar.
+const P_ASP = [['rr', 'Jangkauan', .3, 'Jangkauan tinggi'], ['er', 'ER', .3, 'ER tinggi'], ['sv', 'Simpan & bagikan', .25, 'Banyak disimpan/dibagikan'], ['cr', 'Komentar', .15, 'Banyak komentar']];
 function postScores() {
   if (D.cache.pscore) return D.cache.pscore;
   const P = D.ig.posts.slice().sort((a, b) => a.d.localeCompare(b.d));
-  const out = P.map(p => { const a = addDays(p.d, -30), b = addDays(p.d, 30), around = P.filter(q => q.d >= a && q.d <= b).map(q => q.reach), m = Math.max(1, medOf(around));
-    return { p, rr: p.reach / m, er: inter(p) / Math.max(1, p.reach), tr: traitsOf(p.cap, POST_TRAITS) }; });
+  const out = P.map(p => { const a = addDays(p.d, -30), b = addDays(p.d, 30), m = Math.max(1, medOf(P.filter(q => q.d >= a && q.d <= b).map(q => q.reach))), r = Math.max(1, p.reach);
+    return { id: p.url, p, rr: p.reach / m, er: inter(p) / r, sv: ((p.saved || 0) + (p.shares || 0)) / r, cr: (p.com || 0) / r, tr: traitsOf(p.cap, POST_TRAITS) }; });
+  const col = Object.fromEntries(P_ASP.map(([k]) => [k, out.map(x => x[k])]));
+  for (const x of out) { x.pc = {}; x.score = 0; for (const [k, , w] of P_ASP) { x.pc[k] = pctl(col[k], x[k]); x.score += w * x.pc[k]; } }
   return (D.cache.pscore = out);
 }
-function liftRows(items, isWin, traits, minN = 3) {
-  const W = items.filter(isWin), rows = [];
-  for (const [k, name] of traits) { const all = items.filter(x => x.tr.includes(k)); if (all.length < minN) continue; const w = W.filter(x => x.tr.includes(k)).length;
-    const lift = (w / Math.max(1, W.length)) / (all.length / items.length); rows.push({ k, name, n: all.length, w, lift }); }
-  return rows.sort((a, b) => b.lift - a.lift);
+// Aspek iklan (makin tinggi persentil makin bagus): CTR, Rp/klik, chat per Rp1 jt, Rp per interaksi, CPM.
+const A_ASP = [['ctr', 'CTR', .25, 1, 'CTR tinggi'], ['cpc', 'Rp/klik', .3, -1, 'Klik murah'], ['chat', 'Chat', .2, 1, 'Banyak chat'], ['cpe', 'Rp/interaksi', .1, -1, 'Interaksi murah'], ['cpm', 'CPM', .15, -1, 'Tayangan murah']];
+function adMetrics(a, t) { const [sp, imp, , link, eng, msg] = t; return { a, t, ctr: imp ? link / imp : 0, cpc: link ? sp / link : Infinity, chat: sp ? msg / sp * 1e6 : 0, cpe: eng ? sp / eng : Infinity, cpm: imp ? sp / imp * 1000 : Infinity, tr: traitsOf((a.title || '') + ' ' + (a.body || ''), AD_TRAITS) }; }
+function adRef() {
+  if (D.cache.adref) return D.cache.adref;
+  const H = (D.m.ads?.ads || []).map(a => adMetrics(a, adTotals(a))).filter(x => x.t[0] >= 100000 && x.t[1] > 0);
+  const col = Object.fromEntries(A_ASP.map(([k, , , s]) => [k, H.map(x => s * (isFinite(x[k]) ? x[k] : (s > 0 ? 0 : -1e12)))]));
+  return (D.cache.adref = { H, col });
 }
+function adScore(x) { const { col } = adRef(); x.pc = {}; x.score = 0; for (const [k, , w, s] of A_ASP) { x.pc[k] = pctl(col[k], s * (isFinite(x[k]) ? x[k] : (s > 0 ? 0 : -1e12))); x.score += w * x.pc[k]; } return x; }
 function adTotals(a, months) { const t = [0, 0, 0, 0, 0, 0]; for (const [m, v] of Object.entries(a.mo || {})) if (!months || months.has(m)) v.forEach((x, i) => { t[i] += x; }); return t; }
 const isAware = o => /AWARENESS|REACH/.test(o || '');
-const verdictChip = (ok, txt) => `<span class="mk-chip ${ok === true ? 'good' : ok === false ? 'bad' : 'warn'}">${txt}</span>`;
+const aspChips = (x, asp, hi = .75) => asp.filter(([k]) => x.pc[k] >= hi).map(a => `<span class="mk-chip good">${esc(a.at(-1))}</span>`).join('');
+const scoreBadge = x => `<div class="an-num"><b>${Math.round(x.score * 100)}</b><small>skor winning</small></div>`;
+
+function postDetail(x) {
+  const p = x.p, m = [['Jangkauan', fmt(p.reach), `${x.rr.toFixed(1).replace('.', ',')}× jangkauan biasa`], ['ER', pc1(x.er), 'interaksi ÷ jangkauan'], ['Interaksi', fmt(inter(p)), ''], ['Suka', fmt(p.like || 0), ''], ['Komentar', fmt(p.com || 0), ''], ['Simpan', fmt(p.saved || 0), ''], ['Bagikan', fmt(p.shares || 0), ''], ['Tayangan', p.views ? fmt(p.views) : '—', '']];
+  return `<div class="an-detail"><div class="an-dmeta"><span class="mk-chip">${TN2[p.t] || p.t}</span> ${dLabelY(p.d)}</div><p class="an-full">${esc(p.cap || '(tanpa caption)')}</p>
+    <dl class="ad-stats">${m.map(([k, v, s]) => `<div><dt>${k}</dt><dd>${v}</dd>${s ? `<small>${s}</small>` : ''}</div>`).join('')}</dl>
+    <div class="an-why"><b>Kenapa winning</b><ul>${P_ASP.map(([k, n]) => `<li><span>${n}</span><i><em style="width:${Math.round(x.pc[k] * 100)}%"></em></i><b>lebih baik dari ${Math.round(x.pc[k] * 100)}% postingan</b></li>`).join('')}</ul>${x.tr.length ? `<p>Ciri: ${x.tr.map(k => `<span class="mk-chip info">${esc(traitName(POST_TRAITS, k))}</span>`).join(' ')}</p>` : ''}</div>
+    <div class="ad-links"><a class="mk-pill-link" href="${esc(p.url)}" target="_blank" rel="noopener">Buka di Instagram ↗</a></div></div>`;
+}
+function adDetail(x, good) {
+  const a = x.a, [sp, imp, reach, link, eng, msg] = x.t, o = OBJ[a.obj] || [String(a.obj || '').replace('OUTCOME_', ''), ''];
+  const m = [['Belanja', rp(sp)], ['Tayangan', fmt(imp)], ['Jangkauan', fmt(reach)], ['Klik link', fmt(link)], ['CTR', pc1(x.ctr)], ['Rp / klik', link ? rp(x.cpc) : '—'], ['CPM', imp ? rp(x.cpm) : '—'], ['Interaksi', fmt(eng)], ['Chat dimulai', fmt(msg)], ['Rp / chat', msg ? rp(sp / msg) : '—']];
+  return `<div class="an-detail an-adetail">${a.thumb ? `<img class="ad-big" src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<div>
+    <div class="an-dmeta"><span class="mk-chip ${o[1]}">${esc(o[0])}</span>${a.type === 'video' ? ' <span class="mk-chip">Video</span>' : ''} ${esc(a.name)} · ${esc(a.camp)}</div>
+    ${a.title ? `<h3>${esc(a.title)}</h3>` : ''}<p class="an-full">${a.body ? esc(a.body) : '<span class="muted">Teks iklan tidak tersedia (memakai postingan yang sudah ada).</span>'}</p>
+    ${CTA[a.cta] ? `<p class="ad-cta">Tombol: <b>${esc(CTA[a.cta])}</b></p>` : ''}
+    <dl class="ad-stats">${m.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    <div class="an-why"><b>${good ? 'Kenapa winning' : 'Kenapa boros'}</b><ul>${A_ASP.map(([k, n]) => `<li><span>${n}</span><i><em style="width:${Math.round(x.pc[k] * 100)}%"></em></i><b>lebih baik dari ${Math.round(x.pc[k] * 100)}% iklan</b></li>`).join('')}</ul>${x.tr.length ? `<p>Ciri: ${x.tr.map(k => `<span class="mk-chip info">${esc(traitName(AD_TRAITS, k))}</span>`).join(' ')}</p>` : ''}</div>
+    <div class="ad-links"><button type="button" class="mk-pill-link" data-goad="${esc(a.id)}">Lihat di tab Iklan →</button>${a.ig ? `<a class="mk-pill-link" href="${esc(a.ig)}" target="_blank" rel="noopener">Instagram ↗</a>` : ''}${a.fb ? `<a class="mk-pill-link" href="${esc(a.fb)}" target="_blank" rel="noopener">Facebook ↗</a>` : ''}<a class="mk-pill-link" href="https://adsmanager.facebook.com/adsmanager/manage/ads?act=${esc(String(a.acc).replace('act_', ''))}&selected_ad_ids=${esc(a.id)}" target="_blank" rel="noopener">Ads Manager ↗</a></div></div></div>`;
+}
 
 function analisaHtml() {
   const wi = wnd('ig'), wa = wnd('ads'), wg = wnd('g'), L = [];
-  // --- Instagram
+  // --- Kesimpulan: Instagram
   if (D.ig && wi) {
     const c = curSum(igVal, wi), p = lySum(igVal, wi), d = pct(c, p);
     if (d != null) L.push([d >= 0 ? 'good' : 'bad', d >= 0 ? '▲' : '▼', `Jangkauan Instagram ${d >= 0 ? 'naik' : 'turun'} ${Math.abs(d).toFixed(0)}% ${vsLabel()} (${compact(c)} vs ${compact(p)}).`, '']);
-    // bulan terbaik & pengaruh iklan, 12 bulan terakhir
     const ms = {}; for (const [k, v] of Object.entries(D.ig.reach || {})) { if (k < addDays(wi.b, -365)) continue; ms[k.slice(0, 7)] = (ms[k.slice(0, 7)] || 0) + v; }
     const adM = {}; for (const r of D.m.ads?.monthly || []) adM[r.m] = (adM[r.m] || 0) + r.spend;
     const mk = Object.keys(ms).filter(m => m < D.src.ig.l.slice(0, 7)).sort(), withAd = mk.filter(m => (adM[m] || 0) >= 500000), noAd = mk.filter(m => (adM[m] || 0) < 500000);
     if (withAd.length && noAd.length) { const a = medOf(withAd.map(m => ms[m])), b = medOf(noAd.map(m => ms[m])); if (b > 0 && a / b >= 1.5) L.push(['info', 'Rp', `Bulan dengan iklan menjangkau ±${(a / b).toFixed(1).replace('.', ',')}× lebih banyak akun daripada bulan tanpa iklan.`, `Median 12 bulan: ${compact(a)} vs ${compact(b)} per bulan. Jangkauan organik belum tumbuh sendiri — saat iklan berhenti, jangkauan ikut turun.`]); }
     const cur = D.ig.posts.filter(x => x.d >= wi.a && x.d <= wi.b), prev3 = D.ig.posts.filter(x => x.d >= addDays(wi.a, -90) && x.d < wi.a);
-    if (cur.length >= 3 && prev3.length >= 6) { const a = sum(cur.map(x => x.reach)) / cur.length, b = sum(prev3.map(x => x.reach)) / prev3.length, dd = pct(a, b); if (Math.abs(dd) >= 15) L.push([dd > 0 ? 'good' : 'bad', dd > 0 ? '▲' : '▼', `Rata-rata jangkauan per postingan ${dd > 0 ? 'naik' : 'turun'} ${Math.abs(dd).toFixed(0)}% dibanding 3 bulan sebelumnya.`, `${compact(a)} per postingan (${fmt(cur.length)} postingan) vs ${compact(b)} (${fmt(prev3.length)} postingan).`]); }
+    if (cur.length >= 3 && prev3.length >= 6) {
+      const a = sum(cur.map(x => x.reach)) / cur.length, b = sum(prev3.map(x => x.reach)) / prev3.length, dd = pct(a, b);
+      const ea = sum(cur.map(inter)) / Math.max(1, sum(cur.map(x => x.reach))), eb = sum(prev3.map(inter)) / Math.max(1, sum(prev3.map(x => x.reach)));
+      if (Math.abs(dd) >= 15) L.push([dd > 0 ? 'good' : 'bad', dd > 0 ? '▲' : '▼', `Rata-rata jangkauan per postingan ${dd > 0 ? 'naik' : 'turun'} ${Math.abs(dd).toFixed(0)}% dibanding 3 bulan sebelumnya.`, `${compact(a)} per postingan (${fmt(cur.length)} postingan) vs ${compact(b)} (${fmt(prev3.length)} postingan). ER ${pc1(ea)} vs ${pc1(eb)}.`]);
+    }
   }
-  // --- Iklan
-  const allAds = (D.m.ads?.ads || []);
-  let months = wa ? new Set(dates(wa.a, wa.b).map(d => d.slice(0, 7))) : new Set(), adsP = allAds.map(a => ({ a, t: adTotals(a, months) })).filter(x => x.t[0] > 0), fallback = false;
-  if (!adsP.length && allAds.length) { fallback = true; const from = addDays(D.until, -365).slice(0, 7); months = new Set(allAds.flatMap(a => Object.keys(a.mo || {})).filter(m => m >= from)); adsP = allAds.map(a => ({ a, t: adTotals(a, months) })).filter(x => x.t[0] > 0); }
+  // --- Kesimpulan: iklan
+  const allAds = D.m.ads?.ads || [];
+  let months = wa ? new Set(dates(wa.a, wa.b).map(d => d.slice(0, 7))) : new Set(), adsP = allAds.map(a => adMetrics(a, adTotals(a, months))).filter(x => x.t[0] > 0), fallback = false;
+  if (!adsP.length && allAds.length) { fallback = true; const from = addDays(D.until, -365).slice(0, 7); months = new Set(allAds.flatMap(a => Object.keys(a.mo || {})).filter(m => m >= from)); adsP = allAds.map(a => adMetrics(a, adTotals(a, months))).filter(x => x.t[0] > 0); }
   const hist = allAds.map(a => adTotals(a)).filter(t => t[0] > 0), hSp = sum(hist.map(t => t[0])), hCpm = hSp / Math.max(1, sum(hist.map(t => t[1]))) * 1000, hCpc = hSp / Math.max(1, sum(hist.map(t => t[3])));
-  // Penilaian: periode terpilih; bila periode ini tanpa iklan, bulan terakhir yang ada iklannya.
   let vMs = fallback ? null : months, vLabel = 'periode ini';
   if (fallback) { const lastM = Object.keys((D.m.ads?.monthly || []).reduce((o, r) => (r.spend > 0 && (o[r.m] = 1), o), {})).sort().at(-1); if (lastM) { vMs = new Set([lastM]); vLabel = `terakhir (${mLabel(lastM + '-01')})`; } }
   const adsV = vMs ? allAds.map(a => ({ a, t: adTotals(a, vMs) })).filter(x => x.t[0] > 0) : [];
   if (adsV.length) {
     const sp = sum(adsV.map(x => x.t[0])), imp = sum(adsV.map(x => x.t[1])), link = sum(adsV.map(x => x.t[3])), msg = sum(adsV.map(x => x.t[5])), cpm = sp / Math.max(1, imp) * 1000, cpc = link ? sp / link : Infinity;
-    const eff = cpm <= hCpm, effv = cpc <= hCpc * 1.1;
-    const verdict = eff && effv ? 'efisien & efektif' : eff ? 'efisien, tapi belum efektif' : effv ? 'efektif, tapi mahal' : 'belum efisien & belum efektif';
-    L.push([eff && effv ? 'good' : !eff && !effv ? 'bad' : 'warn', 'Rp', `Iklan ${vLabel}: <b>${verdict}</b>.`, `Rp${fmt(Math.round(cpm))} per 1.000 tayangan (rata-rata semua iklan sejak ${mLabel(D.src.ads.f.slice(0, 7) + '-01')} Rp${fmt(Math.round(hCpm))}) · ${isFinite(cpc) ? `Rp${fmt(Math.round(cpc))} per klik link (rata-rata Rp${fmt(Math.round(hCpc))})` : 'tidak ada klik link'} · ${fmt(msg)} chat.${fallback ? ' Periode terpilih belum ada iklan berjalan — jangkauan Instagram biasanya ikut turun.' : ''}`]);
+    const eff = cpm <= hCpm, effv = cpc <= hCpc * 1.1, verdict = eff && effv ? 'efisien & efektif' : eff ? 'efisien, tapi belum efektif' : effv ? 'efektif, tapi mahal' : 'belum efisien & belum efektif';
+    L.push([eff && effv ? 'good' : !eff && !effv ? 'bad' : 'warn', 'Rp', `Iklan ${vLabel}: <b>${verdict}</b>.`, `Rp${fmt(Math.round(cpm))} per 1.000 tayangan (rata-rata semua iklan sejak ${mLabel(D.src.ads.f.slice(0, 7) + '-01')} Rp${fmt(Math.round(hCpm))}) · ${isFinite(cpc) ? `Rp${fmt(Math.round(cpc))} per klik link (rata-rata Rp${fmt(Math.round(hCpc))})` : 'tidak ada klik link'} · CTR ${pc1(link / Math.max(1, imp))} · ${fmt(msg)} chat.${fallback ? ' Periode terpilih belum ada iklan berjalan — jangkauan Instagram biasanya ikut turun.' : ''}`]);
   }
-  // --- Maps
+  // --- Kesimpulan: Maps
   if (wg?.hasLy) { const iv = pct(curSum(gVal('imp'), wg), lySum(gVal('imp'), wg)), dv = pct(curSum(gVal('dir'), wg), lySum(gVal('dir'), wg)); if (iv != null && dv != null && iv - dv >= 15) L.push(['bad', 'G', `Outlet makin sering dilihat di Google (${iv >= 0 ? '+' : ''}${iv.toFixed(0)}%), tapi klik rute ${dv >= 0 ? '+' : ''}${dv.toFixed(0)}% ${vsLabel()}.`, 'Orang menemukan outlet tapi tidak jadi datang: periksa foto, jam buka, dan balasan ulasan di profil Google.']); }
 
-  // --- Konten pemenang
+  // --- Konten winning
   let postsHtml = '<p class="mk-empty">Belum ada postingan di periode ini.</p>', postTraits = '';
   if (D.ig && wi) {
-    const sc = postScores(), cur = sc.filter(x => x.p.d >= wi.a && x.p.d <= wi.b), erMed = medOf(sc.map(x => x.er));
-    const top = cur.slice().sort((a, b) => b.rr * (0.6 + 0.4 * Math.min(3, b.er / erMed)) - a.rr * (0.6 + 0.4 * Math.min(3, a.er / erMed))).slice(0, 4);
-    if (top.length) postsHtml = `<div class="an-list">${top.map(x => `<a class="an-row" href="${esc(x.p.url)}" target="_blank" rel="noopener"><div class="an-num"><b>${x.rr >= 1.05 ? x.rr.toFixed(1).replace('.', ',') + '×' : compact(x.p.reach)}</b><small>${x.rr >= 1.05 ? 'jangkauan biasa' : 'jangkauan'}</small></div><div class="an-txt"><span class="an-cap">${esc(x.p.cap || '(tanpa caption)')}</span><span class="an-tags"><span class="mk-chip">${TN2[x.p.t] || x.p.t}</span>${x.tr.map(k => `<span class="mk-chip info">${esc(POST_TRAITS.find(t => t[0] === k)[1])}</span>`).join('')}</span><small>${dLabelY(x.p.d)} · ${fmt(x.p.reach)} jangkauan · ${fmt(inter(x.p))} interaksi (${(x.er * 100).toFixed(1).replace('.', ',')}%)${x.p.saved + x.p.shares ? ` · ${fmt(x.p.saved + x.p.shares)} simpan/bagikan` : ''}</small></div></a>`).join('')}</div>`;
-    // ciri: 6 bulan sampai akhir periode, pemenang = 20% teratas menurut skor jangkauan relatif
+    const sc = postScores(), top = sc.filter(x => x.p.d >= wi.a && x.p.d <= wi.b).sort((a, b) => b.score - a.score).slice(0, 4);
+    if (top.length) postsHtml = `<div class="an-list">${top.map(x => { const open = S.anOpen === 'p:' + x.id; return `<div class="an-item${open ? ' open' : ''}"><button type="button" class="an-row" data-anopen="p:${esc(x.id)}" aria-expanded="${open}">${scoreBadge(x)}<div class="an-txt"><span class="an-cap">${esc(x.p.cap || '(tanpa caption)')}</span><span class="an-tags"><span class="mk-chip">${TN2[x.p.t] || x.p.t}</span>${aspChips(x, P_ASP)}${x.tr.map(k => `<span class="mk-chip info">${esc(traitName(POST_TRAITS, k))}</span>`).join('')}</span><small>${dLabelY(x.p.d)} · ${fmt(x.p.reach)} jangkauan · ER ${pc1(x.er)} · ${fmt((x.p.saved || 0) + (x.p.shares || 0))} simpan/bagikan</small></div><span class="an-caret">${open ? '▴' : '▾'}</span></button>${open ? postDetail(x) : ''}</div>`; }).join('')}</div>`;
     const base = sc.filter(x => x.p.d <= wi.b && x.p.d >= addDays(wi.b, -365));
     if (base.length >= 20) {
-      const cut = base.map(x => x.rr).sort((a, b) => b - a)[Math.floor(base.length * .2)], isW = x => x.rr > cut;
-      const tr = liftRows(base, isW, POST_TRAITS).filter(r => r.lift >= 1.3 && r.w >= 2).slice(0, 4);
-      const ty = Object.keys(TN2).map(t => { const g = base.filter(x => x.p.t === t); return { t, n: g.length, er: medOf(g.map(x => x.er)), rr: medOf(g.map(x => x.rr)) }; }).filter(x => x.n >= 5).sort((a, b) => b.er - a.er);
-      postTraits = `<h3 class="an-h">Ciri konten yang menang <small>12 bulan terakhir · ${fmt(base.length)} postingan</small></h3><ul class="an-traits">${tr.map(r => `<li><b>${esc(r.name)}</b><span>${r.lift.toFixed(1).replace('.', ',')}× lebih sering di 20% postingan teratas <small>(${r.w} dari ${r.n} postingan jenis ini masuk teratas)</small></span></li>`).join('')}${ty.length > 1 ? `<li><b>${TN2[ty[0].t]}</b><span>interaksi tertinggi per postingan: ${(ty[0].er * 100).toFixed(1).replace('.', ',')}% vs ${ty.slice(1).map(x => `${TN2[x.t]} ${(x.er * 100).toFixed(1).replace('.', ',')}%`).join(', ')}</span></li>` : ''}</ul>${tr.length ? '' : '<p class="mk-note">Belum ada pola isi caption yang menonjol di 12 bulan ini.</p>'}`;
+      const cut = base.map(x => x.score).sort((a, b) => b - a)[Math.floor(base.length * .2)], W = base.filter(x => x.score > cut), rows = [];
+      for (const [k, name] of POST_TRAITS) { const all = base.filter(x => x.tr.includes(k)); if (all.length < 3) continue; const w = W.filter(x => x.tr.includes(k)).length, lift = (w / Math.max(1, W.length)) / (all.length / base.length); if (lift >= 1.3 && w >= 2) rows.push({ name, n: all.length, w, lift, er: medOf(all.map(x => x.er)) }); }
+      rows.sort((a, b) => b.lift - a.lift);
+      const erAll = medOf(base.map(x => x.er)), ty = Object.keys(TN2).map(t => { const g = base.filter(x => x.p.t === t); return { t, n: g.length, er: medOf(g.map(x => x.er)), sv: medOf(g.map(x => x.sv)), win: g.filter(x => x.score > cut).length / Math.max(1, g.length) }; }).filter(x => x.n >= 5).sort((a, b) => b.win - a.win);
+      postTraits = `<h3 class="an-h">Ciri konten winning <small>12 bulan terakhir · ${fmt(base.length)} postingan · 20% skor teratas</small></h3><ul class="an-traits">${rows.slice(0, 4).map(r => `<li><b>${esc(r.name)}</b><span>${r.lift.toFixed(1).replace('.', ',')}× lebih sering di konten winning · ER median ${pc1(r.er)} (semua ${pc1(erAll)}) <small>(${r.w} dari ${r.n} postingan masuk winning)</small></span></li>`).join('')}${ty.length > 1 ? `<li><b>${TN2[ty[0].t]} paling sering winning</b><span>${ty.map(x => `${TN2[x.t]} ${Math.round(x.win * 100)}% winning, ER ${pc1(x.er)}`).join(' · ')}</span></li>` : ''}</ul>${rows.length ? '' : '<p class="mk-note">Belum ada pola isi caption yang menonjol di 12 bulan ini.</p>'}`;
     }
   }
-  // --- Iklan pemenang & boros
+  // --- Iklan winning & boros
   let adsHtml = '<p class="mk-empty">Belum ada data materi iklan.</p>', adTraits = '';
   if (adsP.length) {
-    const big = adsP.filter(x => x.t[0] >= 100000 && x.t[1] > 0), cpcOf = x => x.t[3] ? x.t[0] / x.t[3] : Infinity;
-    const win = big.filter(x => x.t[3] >= 30).sort((a, b) => cpcOf(a) - cpcOf(b)).slice(0, 3), winIds = new Set(win.map(x => x.a.id));
-    const lose = big.filter(x => !winIds.has(x.a.id) && x.t[0] >= 200000).sort((a, b) => cpcOf(b) - cpcOf(a)).slice(0, 2);
-    const row = (x, good) => { const a = x.a, o = OBJ[a.obj] || [String(a.obj || '').replace('OUTCOME_', ''), ''], c = cpcOf(x), tr = traitsOf((a.title || '') + ' ' + (a.body || ''), AD_TRAITS);
-      return `<button type="button" class="an-row an-ad" data-goad="${esc(a.id)}">${a.thumb ? `<img src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : '<span class="ad-noimg">—</span>'}<div class="an-txt"><span class="an-cap"><b>${esc(a.title || a.name)}</b> ${esc((a.body || '').slice(0, 120))}</span><span class="an-tags">${verdictChip(good, good ? 'Pemenang' : 'Boros')}<span class="mk-chip ${o[1]}">${esc(o[0])}</span>${tr.map(k => `<span class="mk-chip info">${esc(AD_TRAITS.find(t => t[0] === k)[1].split(' (')[0])}</span>`).join('')}</span><small>${rp(x.t[0])} · ${isFinite(c) ? `<b>Rp${fmt(Math.round(c))}/klik</b>` : '0 klik'} · CTR ${(x.t[3] / x.t[1] * 100).toFixed(2).replace('.', ',')}% · ${fmt(x.t[5])} chat · ${esc(a.name)}</small></div></button>`; };
+    const big = adsP.filter(x => x.t[0] >= 100000 && x.t[1] > 0).map(adScore);
+    const win = big.filter(x => x.t[3] >= 30).sort((a, b) => b.score - a.score).slice(0, 3), ids = new Set(win.map(x => x.a.id));
+    const lose = big.filter(x => !ids.has(x.a.id) && x.t[0] >= 200000).sort((a, b) => a.score - b.score).slice(0, 2);
+    const row = (x, good) => { const a = x.a, o = OBJ[a.obj] || [String(a.obj || '').replace('OUTCOME_', ''), ''], open = S.anOpen === 'a:' + a.id;
+      return `<div class="an-item${open ? ' open' : ''}"><button type="button" class="an-row an-ad" data-anopen="a:${esc(a.id)}" aria-expanded="${open}">${a.thumb ? `<img src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ad-noimg',textContent:'—'}))">` : '<span class="ad-noimg">—</span>'}<div class="an-txt"><span class="an-cap"><b>${esc(a.title || a.name)}</b> ${esc((a.body || '').slice(0, 120))}</span><span class="an-tags">${good ? '<span class="mk-chip good">Winning</span>' : '<span class="mk-chip bad">Boros</span>'}<span class="mk-chip ${o[1]}">${esc(o[0])}</span>${good ? aspChips(x, A_ASP) : ''}</span><small>Skor ${Math.round(x.score * 100)} · ${rp(x.t[0])} · ${isFinite(x.cpc) ? `Rp${fmt(Math.round(x.cpc))}/klik` : '0 klik'} · CTR ${pc1(x.ctr)} · ${fmt(x.t[5])} chat</small></div><span class="an-caret">${open ? '▴' : '▾'}</span></button>${open ? adDetail(x, good) : ''}</div>`; };
     adsHtml = win.length || lose.length ? `<div class="an-list">${win.map(x => row(x, true)).join('')}${lose.map(x => row(x, false)).join('')}</div>` : '<p class="mk-empty">Belum ada iklan dengan belanja ≥ Rp100rb.</p>';
-    // ciri: seluruh riwayat iklan ≥ Rp100rb
-    const H = allAds.map(a => ({ a, t: adTotals(a) })).filter(x => x.t[0] >= 100000 && x.t[1] > 0).map(x => ({ ...x, tr: traitsOf((x.a.title || '') + ' ' + (x.a.body || ''), AD_TRAITS) }));
-    const grp = f => { const g = H.filter(f), s = sum(g.map(x => x.t[0])), l = sum(g.map(x => x.t[3])); return { n: g.length, cpc: l ? s / l : null, msg: sum(g.map(x => x.t[5])), sp: s }; };
+    const H = adRef().H.map(adScore), grp = f => { const g = H.filter(f), s = sum(g.map(x => x.t[0])), l = sum(g.map(x => x.t[3])), im = sum(g.map(x => x.t[1])); return { n: g.length, cpc: l ? s / l : null, ctr: im ? l / im : 0, msg: sum(g.map(x => x.t[5])) }; };
     const aw = grp(x => isAware(x.a.obj)), act = grp(x => !isAware(x.a.obj)), li = [];
-    if (aw.n >= 3 && act.n >= 3 && aw.cpc && act.cpc) li.push(`<li><b>Tujuan Klik/Interaksi, bukan Awareness</b><span>Rp${fmt(Math.round(act.cpc))}/klik dan ${fmt(act.msg)} chat, vs Awareness Rp${fmt(Math.round(aw.cpc))}/klik (${(aw.cpc / act.cpc).toFixed(0)}× lebih mahal) dan ${fmt(aw.msg)} chat.</span></li>`);
-    const NA = H.filter(x => !isAware(x.a.obj));
-    for (const [k, name] of AD_TRAITS) { const y = NA.filter(x => x.tr.includes(k)), n = NA.filter(x => !x.tr.includes(k)); if (y.length < 3 || n.length < 3) continue; const cy = sum(y.map(x => x.t[0])) / Math.max(1, sum(y.map(x => x.t[3]))), cn = sum(n.map(x => x.t[0])) / Math.max(1, sum(n.map(x => x.t[3])));
-      if (cy < cn * .85) li.push(`<li><b>${esc(name)}</b><span>Rp${fmt(Math.round(cy))}/klik vs Rp${fmt(Math.round(cn))} tanpa ini · ${fmt(sum(y.map(x => x.t[5])))} chat dari ${y.length} iklan.</span></li>`);
-      else if (cy > cn * 1.25) li.push(`<li><b>Hindari: ${esc(name.toLowerCase())}</b><span>Rp${fmt(Math.round(cy))}/klik vs Rp${fmt(Math.round(cn))} tanpa ini.</span></li>`); }
-    const vid = grp(x => !isAware(x.a.obj) && x.a.type === 'video'), img = grp(x => !isAware(x.a.obj) && x.a.type !== 'video');
-    if (vid.n >= 3 && img.n >= 3 && vid.cpc && img.cpc) li.push(`<li><b>${img.cpc < vid.cpc ? 'Gambar/poster' : 'Video'} lebih murah per klik</b><span>Gambar Rp${fmt(Math.round(img.cpc))}/klik (${fmt(img.msg)} chat) vs video Rp${fmt(Math.round(vid.cpc))}/klik (${fmt(vid.msg)} chat).</span></li>`);
-    adTraits = li.length ? `<h3 class="an-h">Ciri iklan yang menang <small>semua iklan ≥ Rp100rb · ${fmt(H.length)} iklan</small></h3><ul class="an-traits">${li.join('')}</ul>` : '';
+    if (aw.n >= 3 && act.n >= 3 && aw.cpc && act.cpc) li.push(`<li><b>Tujuan Klik/Interaksi, bukan Awareness</b><span>Rp${fmt(Math.round(act.cpc))}/klik, CTR ${pc1(act.ctr)}, ${fmt(act.msg)} chat · Awareness Rp${fmt(Math.round(aw.cpc))}/klik (${(aw.cpc / act.cpc).toFixed(0)}× lebih mahal), CTR ${pc1(aw.ctr)}, ${fmt(aw.msg)} chat.</span></li>`);
+    const NA = H.filter(x => !isAware(x.a.obj)), avgS = g => sum(g.map(x => x.score)) / Math.max(1, g.length);
+    for (const [k, name] of AD_TRAITS) { const y = NA.filter(x => x.tr.includes(k)), n = NA.filter(x => !x.tr.includes(k)); if (y.length < 3 || n.length < 3) continue; const gy = grp(x => !isAware(x.a.obj) && x.tr.includes(k)), gn = grp(x => !isAware(x.a.obj) && !x.tr.includes(k)), sy = avgS(y), sn = avgS(n);
+      const cheaper = gy.cpc && gn.cpc ? gy.cpc < gn.cpc : null;   // hanya tampil bila skor & Rp/klik searah
+      if (sy >= sn + .08 && cheaper !== false) li.push(`<li><b>${esc(name)}</b><span>skor rata-rata ${Math.round(sy * 100)} vs ${Math.round(sn * 100)} · Rp${fmt(Math.round(gy.cpc))}/klik vs Rp${fmt(Math.round(gn.cpc))} · ${fmt(gy.msg)} chat dari ${y.length} iklan.</span></li>`);
+      else if (sy <= sn - .08 && cheaper !== true) li.push(`<li><b>Hindari: ${esc(name.toLowerCase())}</b><span>skor rata-rata ${Math.round(sy * 100)} vs ${Math.round(sn * 100)} tanpa ini · Rp${fmt(Math.round(gy.cpc))}/klik vs Rp${fmt(Math.round(gn.cpc))}.</span></li>`); }
+    const vid = NA.filter(x => x.a.type === 'video'), img = NA.filter(x => x.a.type !== 'video');
+    if (vid.length >= 3 && img.length >= 3) { const gv = grp(x => !isAware(x.a.obj) && x.a.type === 'video'), gi = grp(x => !isAware(x.a.obj) && x.a.type !== 'video'), si = avgS(img), sv = avgS(vid); li.push(`<li><b>${si >= sv ? 'Gambar/poster' : 'Video'} lebih sering winning</b><span>Gambar skor ${Math.round(si * 100)}, Rp${fmt(Math.round(gi.cpc))}/klik, ${fmt(gi.msg)} chat · Video skor ${Math.round(sv * 100)}, Rp${fmt(Math.round(gv.cpc))}/klik, ${fmt(gv.msg)} chat.</span></li>`); }
+    adTraits = li.length ? `<h3 class="an-h">Ciri iklan winning <small>semua iklan ≥ Rp100rb · ${fmt(H.length)} iklan</small></h3><ul class="an-traits">${li.join('')}</ul>` : '';
   }
   const kes = L.length ? `<ul class="mk-insights">${L.map(([c, ic, t, s]) => `<li><span class="ic ${c === 'warn' ? 'info' : c}">${ic}</span><div>${t}${s ? `<small>${s}</small>` : ''}</div></li>`).join('')}</ul>` : '<p class="mk-empty">Belum cukup data untuk periode ini.</p>';
   return `<article class="mk-card an-card" data-card="analisa"><div class="mk-card-head"><div><h2>Analisa otomatis</h2><p>${esc(periodLabel())} · ${esc(cmpText(wi || wa || wg))} · dihitung ulang tiap data baru masuk</p></div></div>
   <div class="an-grid"><section><h3 class="an-h">Kesimpulan</h3>${kes}</section>
-  <section><h3 class="an-h">Konten pemenang <small>periode ini · klik untuk buka</small></h3>${postsHtml}${postTraits}</section>
-  <section><h3 class="an-h">Iklan pemenang & boros <small>${fallback ? '12 bulan terakhir (periode ini tanpa iklan)' : 'periode ini'} · belanja ≥ Rp100rb</small></h3>${adsHtml}${adTraits}</section></div>
-  <p class="mk-note">Konten pemenang = jangkauan dibanding postingan lain di ±30 hari sekitarnya (mis. 3× = tiga kali jangkauan biasa), ditimbang dengan tingkat interaksi. Iklan pemenang = biaya per klik link termurah. "Efisien" = biaya per 1.000 tayangan di bawah rata-rata; "efektif" = biaya per klik di bawah rata-rata.</p></article>`;
+  <section><h3 class="an-h">Konten winning <small>periode ini · klik untuk rincian</small></h3>${postsHtml}${postTraits}</section>
+  <section><h3 class="an-h">Iklan winning & boros <small>${fallback ? '12 bulan terakhir (periode ini tanpa iklan)' : 'periode ini'} · belanja ≥ Rp100rb · klik untuk rincian</small></h3>${adsHtml}${adTraits}</section></div>
+  <p class="mk-note">Skor winning 0–100 menggabungkan beberapa aspek, dibandingkan dengan seluruh riwayat. Konten: jangkauan (dibanding postingan lain ±30 hari, supaya bulan beriklan tidak curang) 30%, ER = interaksi ÷ jangkauan 30%, simpan & bagikan 25%, komentar 15%. Iklan: Rp/klik 30%, CTR 25%, chat per Rp1 jt 20%, CPM 15%, Rp/interaksi 10%. "Efisien" = CPM di bawah rata-rata; "efektif" = Rp/klik di bawah rata-rata.</p></article>`;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-goad]'); if (!b || !D) return;
+  if (!D) return;
+  const o = e.target.closest('[data-anopen]'); if (o) { S.anOpen = S.anOpen === o.dataset.anopen ? null : o.dataset.anopen; const top = o.getBoundingClientRect().top; render(); const n = document.querySelector(`[data-anopen="${CSS.escape(o.dataset.anopen)}"]`); if (n) scrollBy(0, n.getBoundingClientRect().top - top); return; }
+  const b = e.target.closest('[data-goad]'); if (!b) return;
   const a = (D.m.ads?.ads || []).find(x => x.id === b.dataset.goad); if (!a) return;
   const best = Object.entries(a.mo || {}).sort((x, y) => y[1][0] - x[1][0])[0]?.[0]; switchTab('iklan');
   if (best) Object.assign(S, { mode: 'm', month: best });

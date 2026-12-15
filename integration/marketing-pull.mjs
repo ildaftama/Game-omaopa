@@ -74,7 +74,7 @@ async function pullMeta(token, prev, until) {
       for (const v of res.data || []) {
         const id = v.id, o = byAd[id], c = v.creative || {}; if (!o) continue;
         const story = c.effective_object_story_id || '';
-        Object.assign(o, { status: v.effective_status || '', created: (v.created_time || '').slice(0, 10), thumb: c.image_url || c.thumbnail_url || '', body: String(c.body || '').slice(0, 500), title: String(c.title || '').slice(0, 120), cta: c.call_to_action_type || '', type: c.video_id ? 'video' : (c.object_type || '').toLowerCase(), ig: c.instagram_permalink_url || '', fb: story ? 'https://www.facebook.com/' + story.replace('_', '/posts/') : '' });
+        Object.assign(o, { status: v.effective_status || '', created: (v.created_time || '').slice(0, 10), thumb: c.image_url || c.thumbnail_url || '', body: String(c.body || '').slice(0, 1000), title: String(c.title || '').slice(0, 120), cta: c.call_to_action_type || '', type: c.video_id ? 'video' : (c.object_type || '').toLowerCase(), ig: c.instagram_permalink_url || '', fb: story ? 'https://www.facebook.com/' + story.replace('_', '/posts/') : '' });
       }
     }
     out.ads.ads.push(...Object.values(byAd));
@@ -107,7 +107,7 @@ async function pullMeta(token, prev, until) {
   const fresh = addDays(until, -45), outPosts = [];
   for (const p of posts) {
     const d = p.timestamp.slice(0, 10), o = old.get(p.id);
-    const row = { id: p.id, d, t: p.media_product_type === 'REELS' ? 'reel' : p.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : p.media_type === 'VIDEO' ? 'video' : 'foto', cap: (p.caption || '').replace(/\s+/g, ' ').slice(0, 140), url: p.permalink, like: num(p.like_count), com: num(p.comments_count), reach: o?.reach ?? 0, views: o?.views ?? 0, saved: o?.saved ?? 0, shares: o?.shares ?? 0, inter: o?.inter ?? 0 };
+    const row = { id: p.id, d, t: p.media_product_type === 'REELS' ? 'reel' : p.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : p.media_type === 'VIDEO' ? 'video' : 'foto', cap: (p.caption || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 600), url: p.permalink, like: num(p.like_count), com: num(p.comments_count), reach: o?.reach ?? 0, views: o?.views ?? 0, saved: o?.saved ?? 0, shares: o?.shares ?? 0, inter: o?.inter ?? 0 };
     if (!o || d >= fresh) {
       for (const metric of ['reach,views,saved,shares,total_interactions', 'reach,saved,shares,total_interactions']) {
         const r = await m.get(`${p.id}/insights`, { metric }, { allowFail: true, retries: 2 });
