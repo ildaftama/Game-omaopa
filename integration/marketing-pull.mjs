@@ -167,12 +167,12 @@ const STAR = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 const GM = ['BUSINESS_IMPRESSIONS_DESKTOP_MAPS', 'BUSINESS_IMPRESSIONS_DESKTOP_SEARCH', 'BUSINESS_IMPRESSIONS_MOBILE_MAPS', 'BUSINESS_IMPRESSIONS_MOBILE_SEARCH', 'BUSINESS_DIRECTION_REQUESTS', 'CALL_CLICKS', 'WEBSITE_CLICKS'];
 // Interaksi lain (owner 15 Des: interaksi Google Maps per bulan): chat, klik menu, pesan makanan, booking.
 // Merek = "Oma Opa" sebagai satu nama (owner 15 Des: jangan dipisah): oma opa, omaopa, oma & opa, oma opa cakery...
-export const IS_BRAND = k => /oma\s*(&|dan|n|and)?\s*opa/i.test(k);
+export const IS_BRAND = k => /oma\s*(&|dan|n|and)?\s*opa|opa\s*(&|dan|n|and)?\s*oma/i.test(k);
 // Tab Pencarian (owner 16 Des): kata kunci yang menyebut produk andalan.
 export const IS_MALMIL = k => /mal\s*mil/i.test(k), IS_OGURA = k => /ogura/i.test(k);
 // Area sama dengan halaman (marketing.js areaOf): 3 Semarang/Salatiga/Ambarawa, 2 Solo Raya, 1 sisanya.
 const areaIdx = l => { const c = `${l.city || ''} ${l.title || ''}`; return /semarang|salatiga|ambarawa/i.test(c) ? 2 : /surakarta|solo|sukoharjo|karanganyar|sragen|boyolali|nusukan/i.test(c) ? 1 : 0; };
-const KWV = 2;
+const KWV = 3;
 const GM_X = { BUSINESS_CONVERSATIONS: 'chat', BUSINESS_FOOD_MENU_CLICKS: 'menu', BUSINESS_FOOD_ORDERS: 'food', BUSINESS_BOOKINGS: 'book' };
 const shortName = t => t.replace(/^Chiffon by Cisfon \| /, '').replace(/^Oma Opa Cakery /, '').replace(/ (Semarang|Solo|Jogja|Klaten|Magelang|Sukoharjo|Boyolali|Sragen|Salatiga)$/, '').trim();
 

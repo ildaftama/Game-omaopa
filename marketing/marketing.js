@@ -382,7 +382,7 @@ async function replyAction(act, rid, el) {
 // ---------- persiapan data ----------
 // Area mengikuti pembagian Forecast: 1 Jogja/Klaten/Magelang/Temanggung, 2 Solo Raya, 3 Semarang/Salatiga/Ambarawa.
 // Merek = "Oma Opa" sebagai satu nama (owner 15 Des): oma opa, omaopa, oma & opa, oma opa cakery...
-const isBrand = k => /oma\s*(&|dan|n|and)?\s*opa/i.test(k);
+const isBrand = k => /oma\s*(&|dan|n|and)?\s*opa|opa\s*(&|dan|n|and)?\s*oma/i.test(k);
 const IX = [['dir', 'Klik rute'], ['call', 'Telepon'], ['web', 'Klik situs'], ['chat', 'Chat'], ['menu', 'Klik menu'], ['food', 'Pesan makanan'], ['book', 'Booking']], IX_KEYS = IX.map(x => x[0]);
 const AREAS = { 1: 'Area 1 · Jogja & sekitarnya', 2: 'Area 2 · Solo Raya', 3: 'Area 3 · Semarang & sekitarnya' };
 function areaOf(l) { const c = `${l.city || ''} ${l.title || ''}`; if (/semarang|salatiga|ambarawa/i.test(c)) return '3'; if (/surakarta|solo|sukoharjo|karanganyar|sragen|boyolali|nusukan/i.test(c)) return '2'; return '1'; }
