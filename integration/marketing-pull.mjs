@@ -164,6 +164,10 @@ async function pullMeta(token, prev, until) {
 // ---------- Google Business Profile ----------
 const STAR = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 const GM = ['BUSINESS_IMPRESSIONS_DESKTOP_MAPS', 'BUSINESS_IMPRESSIONS_DESKTOP_SEARCH', 'BUSINESS_IMPRESSIONS_MOBILE_MAPS', 'BUSINESS_IMPRESSIONS_MOBILE_SEARCH', 'BUSINESS_DIRECTION_REQUESTS', 'CALL_CLICKS', 'WEBSITE_CLICKS'];
+// Interaksi lain (owner 15 Des: interaksi Google Maps per bulan): chat, klik menu, pesan makanan, booking.
+// Merek = "Oma Opa" sebagai satu nama (owner 15 Des: jangan dipisah): oma opa, omaopa, oma & opa, oma opa cakery...
+export const IS_BRAND = k => /oma\s*(&|dan|n|and)?\s*opa/i.test(k);
+const GM_X = { BUSINESS_CONVERSATIONS: 'chat', BUSINESS_FOOD_MENU_CLICKS: 'menu', BUSINESS_FOOD_ORDERS: 'food', BUSINESS_BOOKINGS: 'book' };
 const shortName = t => t.replace(/^Chiffon by Cisfon \| /, '').replace(/^Oma Opa Cakery /, '').replace(/ (Semarang|Solo|Jogja|Klaten|Magelang|Sukoharjo|Boyolali|Sragen|Salatiga)$/, '').trim();
 
 async function gbpToken(env) {
@@ -174,7 +178,7 @@ async function gbpToken(env) {
   return j.access_token;
 }
 
-async function pullGbp(env, until) {
+async function pullGbp(env, until, prevG = null) {
   const tok = await gbpToken(env), H = { headers: { Authorization: 'Bearer ' + tok } };
   const pages = async (url, key) => { const out = []; let t = ''; do { const r = await getJson(url + (url.includes('?') ? '&' : '?') + (t ? 'pageToken=' + encodeURIComponent(t) : ''), { ...H, allowFail: true }); if (r._error) { log('  ! ' + r._error); break; } out.push(...(r[key] || [])); t = r.nextPageToken || ''; } while (t); return out; };
   const accounts = await pages('https://mybusinessaccountmanagement.googleapis.com/v1/accounts', 'accounts');
@@ -197,16 +201,20 @@ async function pullGbp(env, until) {
   const blank = () => days.map(() => 0);
   const perLoc = {};
   for (const l of locs) {
-    const q = new URLSearchParams(); GM.forEach(x => q.append('dailyMetrics', x));
     const [y0, m0, d0] = from.split('-').map(Number), [y1, m1, d1] = until.split('-').map(Number);
-    Object.entries({ 'dailyRange.start_date.year': y0, 'dailyRange.start_date.month': m0, 'dailyRange.start_date.day': d0, 'dailyRange.end_date.year': y1, 'dailyRange.end_date.month': m1, 'dailyRange.end_date.day': d1 }).forEach(([k, v]) => q.append(k, v));
-    const r = await getJson(`https://businessprofileperformance.googleapis.com/v1/locations/${l.id}:fetchMultiDailyMetricsTimeSeries?${q}`, { ...H, allowFail: true });
+    const ask = metrics => { const q = new URLSearchParams(); metrics.forEach(x => q.append('dailyMetrics', x));
+      Object.entries({ 'dailyRange.start_date.year': y0, 'dailyRange.start_date.month': m0, 'dailyRange.start_date.day': d0, 'dailyRange.end_date.year': y1, 'dailyRange.end_date.month': m1, 'dailyRange.end_date.day': d1 }).forEach(([k, v]) => q.append(k, v));
+      return getJson(`https://businessprofileperformance.googleapis.com/v1/locations/${l.id}:fetchMultiDailyMetricsTimeSeries?${q}`, { ...H, allowFail: true }); };
+    // Metrik interaksi tambahan ditolak? Ulangi dengan metrik inti saja supaya data utama tidak hilang.
+    let r = await ask([...GM, ...Object.keys(GM_X)]);
+    if (r._error) { log('  interaksi tambahan ditolak (' + r._error + '), memakai metrik inti'); r = await ask(GM); }
     if (r._error) { l.noPerf = true; continue; }
-    const s = { search: blank(), maps: blank(), dir: blank(), call: blank(), web: blank() };
+    const s = { search: blank(), maps: blank(), dir: blank(), call: blank(), web: blank(), chat: blank(), menu: blank(), food: blank(), book: blank() };
     for (const g of r.multiDailyMetricTimeSeries || []) for (const ts of g.dailyMetricTimeSeries || []) {
-      const key = ts.dailyMetric.includes('MAPS') ? 'maps' : ts.dailyMetric.includes('SEARCH') ? 'search' : ts.dailyMetric === 'BUSINESS_DIRECTION_REQUESTS' ? 'dir' : ts.dailyMetric === 'CALL_CLICKS' ? 'call' : 'web';
+      const key = GM_X[ts.dailyMetric] || (ts.dailyMetric.includes('MAPS') ? 'maps' : ts.dailyMetric.includes('SEARCH') ? 'search' : ts.dailyMetric === 'BUSINESS_DIRECTION_REQUESTS' ? 'dir' : ts.dailyMetric === 'CALL_CLICKS' ? 'call' : 'web');
       for (const dv of ts.timeSeries?.datedValues || []) { const k = `${dv.date.year}-${String(dv.date.month).padStart(2, '0')}-${String(dv.date.day).padStart(2, '0')}`; if (k in idx) s[key][idx[k]] += num(dv.value); }
     }
+    for (const k of Object.values(GM_X)) if (!s[k].some(Boolean)) delete s[k];
     perLoc[l.id] = s;
     await sleep(200);
   }
@@ -224,6 +232,22 @@ async function pullGbp(env, until) {
     for (const k of rows) { const w = String(k.searchKeyword || '').toLowerCase(); const v = num(k.insightsValue?.value); if (w && v) kw[w] = (kw[w] || 0) + v; }
   }
   const keywords = Object.entries(kw).sort((a, b) => b[1] - a[1]).slice(0, 60);
+
+  // Penelusuran bermerek per bulan (owner 15 Des): kwm[YYYY-MM][lokasi] = [tayangan kata kunci merek (oma/opa), umum].
+  // Google hanya memberi angka per kata kunci (yang < ambang ±15 disamarkan, tidak terhitung). Bulan lama tidak berubah,
+  // jadi diambil sekali dan disimpan; tiap hari hanya 2 bulan terakhir yang ditarik ulang.
+  const kwm = { ...(prevG?.kwm || {}) }, curM = until.slice(0, 7), prevM = addDays(curM + '-01', -1).slice(0, 7), months = [];
+  for (let m = from.slice(0, 7); m <= curM; m = addDays(m + '-28', 5).slice(0, 7)) if (!kwm[m] || m >= prevM) months.push(m);
+  const perfLocs = locs.filter(l => !l.noPerf);
+  for (const m of months) {
+    const [y, mo] = m.split('-').map(Number), row = {};
+    for (let i = 0; i < perfLocs.length; i += 6) await Promise.all(perfLocs.slice(i, i + 6).map(async l => {
+      const rows = await pages(`https://businessprofileperformance.googleapis.com/v1/locations/${l.id}/searchkeywords/impressions/monthly?pageSize=100&monthlyRange.start_month.year=${y}&monthlyRange.start_month.month=${mo}&monthlyRange.end_month.year=${y}&monthlyRange.end_month.month=${mo}`, 'searchKeywordsCounts');
+      let b = 0, g = 0; for (const k of rows) { const v = num(k.insightsValue?.value); if (IS_BRAND(String(k.searchKeyword || ''))) b += v; else g += v; }
+      if (b || g) row[l.id] = [b, g];
+    }));
+    if (Object.keys(row).length || !kwm[m]) kwm[m] = row;
+  }
 
   // Ulasan (API v4): semua ulasan -> ringkasan per outlet per bulan (seluruh riwayat) + daftar lengkap
   // ulasan sejak awal jendela performa (±18 bulan) dalam bentuk ringkas, supaya halaman bisa menyaring
@@ -244,7 +268,8 @@ async function pullGbp(env, until) {
   for (const l of locs) delete l._i;
   reviews.list.sort((a, b) => b[1].localeCompare(a[1]));
   log(`Google: ${locs.length} lokasi, performa s.d. ${days[last]}, ${keywords.length} kata kunci, ${reviews.list.length} ulasan sejak ${from}`);
-  return { locations: locs, start: from, last: days[last], perLoc, keywords, reviews };
+  log(`Penelusuran bermerek: ${months.length} bulan ditarik, ${Object.keys(kwm).length} bulan tersimpan`);
+  return { locations: locs, start: from, last: days[last], perLoc, keywords, kwm, reviews };
 }
 
 // ---------- Kunjungan outlet (owner 2026-12-15) ----------
@@ -310,7 +335,7 @@ export async function main(argv = process.argv.slice(2)) {
   else if (fs.existsSync(outFile)) { try { prev = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch {} }
   const [metaPart, gbp] = await Promise.all([
     pullMeta(env.META_TOKEN, prev, until).catch(e => { log('Meta gagal: ' + e.message); return prev?.meta || null; }),
-    pullGbp(env, until).catch(e => { log('Google gagal: ' + e.message); return prev?.gbp || null; }),
+    pullGbp(env, until, prev?.gbp).catch(e => { log('Google gagal: ' + e.message); return prev?.gbp || null; }),
   ]);
   if (gbp && !auth && env.FIREBASE_SYNC_EMAIL) try { auth = await signIn(env); } catch {}
   if (gbp) {
