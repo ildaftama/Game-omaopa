@@ -713,7 +713,8 @@ function sorotanCard() {
 }
 
 function vRingkasan(el) {
-  el.innerHTML = kpiBlock() + raporCard() + sorotanCard();
+  el.innerHTML = kpiBlock() + trendSection() + sorotanCard();
+  bindTrend(el);
 }
 // ---------- Rapor bulanan (owner 15 Des): progress marketing bulan ke bulan, semua sumber, Δ tanggal sama tahun lalu ----------
 function srcWin(k, m) { const s = D.src[k]; if (!s?.l || !s?.f) return null; const a0 = m + '-01', b0 = monthEnd(m), a = a0 < s.f ? s.f : a0, b = b0 > s.l ? s.l : b0; return a <= b ? { a, b, part: b < b0 } : null; }
@@ -746,23 +747,56 @@ function dChip(c, p, dk, inv) {
   const d = c - p, sh = dk === 'pp' ? d * 100 : d, up = sh >= (dk === 'pp' ? .1 : .01), dn = sh <= -(dk === 'pp' ? .1 : .01), good = inv ? dn : up, bad = inv ? up : dn;
   return `<span class="mk-delta ${good ? 'up' : bad ? 'down' : 'flat'}" title="vs tanggal sama tahun lalu">${up ? '▲' : dn ? '▼' : '•'} ${dk === 'pp' ? Math.abs(sh).toFixed(1).replace('.', ',') + ' poin' : Math.abs(sh).toFixed(2).replace('.', ',')}</span>`;
 }
-function raporCard() {
-  const end = D.until.slice(0, 7), ms = []; let m = end; for (let i = 0; i < 6; i++) { ms.unshift(m); m = prevMonth(m); }
-  const bm = Object.fromEntries(brandMonths().map(r => [r.m, r]));
-  const cell = (x, mm) => {
-    const o = ms.indexOf(mm) < ms.length - 3 ? ' rp-old' : '';
-    if (x.k === 'kw') { const r = bm[mm]; return r ? `<td class="${o}"><b>${x.f(r.b)}</b>${dChip(r.b, r.lb)}</td>` : `<td class="rp-na${o}" title="Belum dikirim Google">—</td>`; }
-    const w = srcWin(x.k, mm); if (!w) return `<td class="rp-na${o}">—</td>`;
-    const c = x.v(w.a, w.b); if (c == null) return `<td class="rp-na${o}">—</td>`;
-    const ly = srcLy(x.k, w), p = ly ? x.v(ly.a, ly.b) : null;
-    return `<td title="${rangeText(w.a, w.b)}${ly ? ` vs ${rangeText(ly.a, ly.b)}` : ''}" class="${w.part ? 'rp-part' : ''}${o}"><b>${x.f(c)}</b>${dChip(c, p, x.dk, x.inv)}</td>`;
-  };
-  const head = ms.map((mm, i) => `<th class="${mm === end ? 'rp-now' : ''}${i < ms.length - 3 ? ' rp-old' : ''}">${mLabel(mm + '-01')}${mm === end ? '<small>berjalan</small>' : ''}</th>`).join('');
-  const body = RAPOR().filter(([, go]) => canTab(go)).map(([g, go, rows]) => `<tr class="rp-g"><th colspan="${ms.length + 1}"><span>${g}</span><button type="button" class="mk-quiet" data-go="${go}">Buka tab →</button></th></tr>${rows.map(x => `<tr><td class="name"${x.t ? ` title="${esc(x.t)}"` : ''}>${x.n}</td>${ms.map(mm => cell(x, mm)).join('')}</tr>`).join('')}`).join('');
-  const lag = [['g', 'Google'], ['ig', 'Instagram'], ['ads', 'iklan'], ['v', 'kasir']].filter(([k]) => D.src[k]?.l).map(([k, n]) => `${n} s.d. ${dLabel(D.src[k].l)}`).join(', ');
-  return `<article class="mk-card rp-card" data-card="rapor"><div class="mk-card-head"><div><h2>Rapor bulanan</h2><p>${esc(scopeLabel())} untuk Google, outlet & ulasan · Instagram & iklan untuk semua akun · tiap angka dibanding tanggal sama tahun lalu</p></div></div>
-    <div class="mk-table-wrap"><table class="mk-table rp-table"><thead><tr><th>Ukuran</th>${head}</tr></thead><tbody>${body}</tbody></table></div>
-    <p class="mk-note">Bulan berjalan belum lengkap: ${lag}. Persen kecil di bawah angka = perubahan vs tanggal sama tahun lalu (kosong bila tahun lalu belum ada data). Arahkan kursor ke angka untuk melihat tanggalnya. "—" = data belum ada.</p></article>`;
+// Tren bulanan sebagai grafik kecil per ukuran (owner 15 Des: tabel rapor kurang enak dilihat).
+// Batang = bulan itu, garis abu = bulan yang sama tahun lalu (tanggal sama), batang pucat = bulan berjalan.
+function trendData(x, ms, bm) {
+  return ms.map(mm => {
+    if (x.k === 'kw') { const r = bm[mm]; return { m: mm, v: r ? r.b : null, ly: r?.lb ?? null }; }
+    const w = srcWin(x.k, mm); if (!w) return { m: mm, v: null, ly: null };
+    const v = x.v(w.a, w.b), l = srcLy(x.k, w);
+    return { m: mm, v, ly: l ? x.v(l.a, l.b) : null, part: w.part, a: w.a, b: w.b };
+  });
+}
+function miniBars(id, pts, x) {
+  const W = 240, H = 64, n = pts.length, gap = 3, bw = (W - gap * (n - 1)) / n;
+  const max = Math.max(...pts.map(p => Math.max(p.v || 0, p.ly || 0)), 1e-9), y = v => H - 2 - (H - 6) * (v / max);
+  let g = `<line x1="0" x2="${W}" y1="${H - 1.5}" y2="${H - 1.5}" stroke="var(--line)"/>`;
+  pts.forEach((p, i) => {
+    const x0 = i * (bw + gap);
+    if (p.v) { const y0 = y(p.v), h = H - 2 - y0, r = Math.min(3, bw / 2, h); g += `<path d="M${x0},${H - 2}V${y0 + r}q0,-${r} ${r},-${r}H${x0 + bw - r}q${r},0 ${r},${r}V${H - 2}Z" fill="var(--s1)"${p.part ? ' opacity=".35"' : ''}/>`; }
+    if (p.ly != null && p.ly > 0) { const yl = y(p.ly); g += `<line x1="${x0 - 1}" x2="${x0 + bw + 1}" y1="${yl}" y2="${yl}" stroke="var(--paper)" stroke-width="4.5" stroke-linecap="round"/><line x1="${x0 - 1}" x2="${x0 + bw + 1}" y1="${yl}" y2="${yl}" stroke="var(--s2)" stroke-width="2.2" stroke-linecap="round"/>`; }
+    g += `<rect data-i="${i}" x="${x0 - gap / 2}" y="0" width="${bw + gap}" height="${H}" fill="transparent"/>`;
+  });
+  S._tr = S._tr || {}; S._tr[id] = pts.map(p => `<b>${monthName(p.m)}${p.part ? ` (s.d. ${dLabel(p.b)})` : ''}</b><div class="t-row"><span>${esc(x.n)}</span><b>${p.v == null ? '—' : x.f(p.v)}</b></div>${p.ly != null ? `<div class="t-row"><span>Tahun lalu${p.part ? ' (tgl sama)' : ''}</span><b>${x.f(p.ly)}</b></div>` : ''}${p.v != null && p.ly != null ? `<div class="t-row"><span>Perubahan</span>${dChip(p.v, p.ly, x.dk, x.inv) || '—'}</div>` : ''}`);
+  return `<svg class="tr-svg" data-tr="${id}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(x.n)} per bulan">${g}</svg>`;
+}
+function trendTile(x, ms, bm, id) {
+  const pts = trendData(x, ms, bm), full = pts.filter(p => p.v != null && !p.part), last = full.at(-1), run = pts.at(-1);
+  if (!pts.some(p => p.v)) return '';
+  const runTxt = run.part && run.v != null ? `${MON[+run.m.slice(5) - 1]} berjalan: ${x.f(run.v)}` : '';
+  return `<article class="mk-card tr-tile"${x.t ? ` title="${esc(x.t)}"` : ''}><div class="tr-top"><span class="k-label">${x.n}</span>${last ? dChip(last.v, last.ly, x.dk, x.inv) : ''}</div>
+    <div class="tr-val">${last ? x.f(last.v) : '—'}<small>${last ? monthName(last.m) : ''}</small></div>
+    ${miniBars(id, pts, x)}<div class="tr-axis"><span>${mLabel(ms[0] + '-01')}</span><span class="tr-run">${runTxt}</span><span>${mLabel(ms.at(-1) + '-01')}</span></div></article>`;
+}
+function trendSection() {
+  const end = D.until.slice(0, 7), ms = []; let m = end; for (let i = 0; i < 12; i++) { ms.unshift(m); m = prevMonth(m); }
+  const bm = Object.fromEntries(brandMonths().map(r => [r.m, r])); S._tr = {}; let k = 0;
+  const groups = RAPOR().filter(([, go]) => canTab(go));
+  // Outlet (kunjungan kasir) digabung ke kelompok Google Maps supaya alurnya terbaca: dilihat → klik → datang.
+  const gm = groups.find(g => g[0] === 'Google Maps'), out = groups.find(g => g[0] === 'Outlet');
+  if (gm && out) { gm[0] = 'Google Maps & outlet'; gm[2] = [...gm[2], ...out[2]]; groups.splice(groups.indexOf(out), 1); }
+  const body = groups.map(([g, go, rows]) => { const t = rows.map(x => trendTile(x, ms, bm, 't' + k++)).join(''); return t ? `<div class="tr-group"><div class="tr-ghead"><h3>${g}</h3><button type="button" class="mk-quiet" data-go="${go}">Buka tab →</button></div><div class="tr-grid" style="--n:${Math.min(5, rows.length)}">${t}</div></div>` : ''; }).join('');
+  const lag = [['g', 'Google'], ['ig', 'Instagram'], ['ads', 'iklan'], ['v', 'kasir']].filter(([kk]) => D.src[kk]?.l).map(([kk, n]) => `${n} s.d. ${dLabel(D.src[kk].l)}`).join(', ');
+  return `<section class="tr-sec" data-card="tren"><div class="tr-head"><div><h2>Tren 12 bulan</h2><p>${esc(scopeLabel())} untuk Google, outlet & ulasan · Instagram & iklan semua akun · angka besar = bulan lengkap terakhir, dibanding bulan yang sama tahun lalu</p></div>
+    <div class="mk-legend tr-leg"><span><i class="box" style="background:var(--s1)"></i>Bulan itu</span><span><i class="tr-lyk"></i>Tahun lalu</span><span><i class="box" style="background:var(--s1);opacity:.35"></i>Bulan berjalan</span></div></div>
+    ${body}<p class="mk-note">Arahkan kursor (atau ketuk) batang untuk angka per bulan. Bulan berjalan belum lengkap: ${lag}.</p></section>`;
+}
+function bindTrend(el) {
+  el.querySelectorAll('.tr-svg').forEach(svg => {
+    const tips = S._tr?.[svg.dataset.tr]; if (!tips) return;
+    svg.addEventListener('pointermove', e => { const i = e.target.dataset?.i; if (i == null) return hideTip(); showTip(e, tips[i]); });
+    svg.addEventListener('pointerleave', hideTip);
+  });
 }
 const sec = (t, sub) => `<h3 class="mk-sec"><span>${t}</span>${sub ? `<small>${sub}</small>` : ''}</h3>`;
 

@@ -517,3 +517,27 @@ section>.an-h~.an-h{margin-top:18px}
 .an-side{border-left:1px solid var(--line);padding-left:24px}
 .an-side>.an-h:first-child{margin-top:0}
 @media (max-width:900px){.an-two{grid-template-columns:minmax(0,1fr);gap:16px}.an-side{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:14px}}
+/* Tren 12 bulan: grafik kecil per ukuran (owner 15 Des) */
+.tr-sec{margin:22px 0 14px}
+.tr-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+.tr-head h2{font-size:17px;margin:0 0 3px}
+.tr-head p{margin:0;font-size:12.5px;color:var(--sub);max-width:640px}
+.tr-leg{margin:0}
+.tr-lyk{display:inline-block;width:14px;height:0;border-top:2.2px solid var(--s2);border-radius:2px;vertical-align:middle}
+.tr-group{margin-top:16px}
+.tr-ghead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.tr-ghead h3{margin:0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--navy)}
+.tr-ghead button{padding:3px 9px;font-size:11.5px;font-weight:600}
+.tr-ghead::after{content:'';flex:1;height:1px;background:var(--line);order:3}
+.tr-ghead button{order:4}
+.tr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.tr-tile{padding:14px 16px 10px;display:flex;flex-direction:column;min-width:0}
+.tr-top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:20px}
+.tr-top .k-label{font-size:12.5px;color:var(--sub);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr-val{font-size:22px;font-weight:700;color:var(--ink);letter-spacing:-.01em;margin:4px 0 8px;font-variant-numeric:tabular-nums;line-height:1.1}
+.tr-val small{display:block;font-size:11px;font-weight:500;color:var(--faint);letter-spacing:0;margin-top:2px}
+.tr-svg{width:100%;height:64px;display:block;overflow:visible;cursor:crosshair}
+.tr-axis{display:flex;justify-content:space-between;gap:6px;font-size:10.5px;color:var(--faint);margin-top:5px}
+.tr-axis .tr-run{color:var(--sub);text-align:center;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:700px){.tr-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tr-tile{padding:11px 11px 8px}.tr-val{font-size:18px}.tr-top{flex-direction:column;align-items:flex-start;gap:4px}.tr-top .k-label{font-size:11.5px;white-space:normal}.tr-axis .tr-run{display:none}.tr-grid>.tr-tile:last-child:nth-child(odd){grid-column:1/-1}.tr-svg{height:52px}.tr-head p{font-size:12px}}
+@media (min-width:1100px){.tr-grid{grid-template-columns:repeat(var(--n,4),minmax(0,1fr))}}
