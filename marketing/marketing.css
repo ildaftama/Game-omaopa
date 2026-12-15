@@ -679,3 +679,24 @@ section>.an-h~.an-h{margin-top:18px}
   .mk-tabs b{position:absolute;top:1px;left:calc(50% + 6px);font-size:9px;padding:0 5px;line-height:15px;box-shadow:0 0 0 2px var(--bg)}
 }
 @media (max-width:700px){.mk-head-ctl{flex-wrap:wrap;max-width:100%;min-width:0}.mk-head-ctl .mk-seg{overflow-x:auto;max-width:100%;scrollbar-width:none}.mk-head-ctl .mk-seg button{flex:none}}
+/* Rincian satu outlet + peringkat (owner 15 Des) */
+.oh-rank{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-2px 0 12px;font-size:12.5px;color:var(--sub)}
+.oh-rank span{margin-right:4px}
+.oh-rank button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 12px;font:inherit;font-size:12px;font-weight:600;color:var(--tc,var(--navy));cursor:pointer}
+.oh-rank button:hover{border-color:var(--tc,var(--navy));background:color-mix(in srgb,var(--tc,var(--navy)) 6%,#fff)}
+.oh-row.on{background:color-mix(in srgb,var(--tc,var(--navy)) 8%,#fff);box-shadow:inset 3px 0 0 var(--tc,var(--navy))}
+.of-card{margin-bottom:14px;border-top:4px solid var(--tc,var(--navy))}
+.of-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.of-ms{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:4px 0 16px}
+.of-m{background:var(--bg);border-radius:10px;padding:10px 12px;min-width:0}
+.of-m>span{display:block;font-size:11.5px;color:var(--sub)}
+.of-m>b{display:block;font-size:19px;margin:3px 0 4px;font-variant-numeric:tabular-nums}
+.of-m>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:18px}
+.of-m small{font-size:11px;color:var(--faint)}
+.of-chart-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;font-size:13px;font-weight:650}
+.of-chart-h .mk-seg{overflow-x:auto;max-width:100%;scrollbar-width:none}.of-chart-h .mk-seg button{flex:none}
+.of-rh{margin:16px 0 8px;font-size:14px}
+.mk-table th.rk,.mk-table td.rk{width:28px;color:var(--faint);font-variant-numeric:tabular-nums;text-align:right;padding-right:4px}
+@media (max-width:700px){.of-ms{grid-template-columns:1fr 1fr;gap:8px}.of-m>b{font-size:17px}}
+.mk-table td.name,.mk-table th[data-sort=name]{text-align:left}
+.mk-table th.rk,.mk-table td.rk{padding-left:0}
