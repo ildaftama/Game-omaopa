@@ -292,13 +292,18 @@ export function mapVisits(tx, gbp, until) {
   const keys = new Set(); for (const d of Object.values(tx.days)) for (const k of Object.keys(d)) keys.add(k);
   const keyToLoc = esbToLoc(keys, gbp);
   const n = Math.round((Date.parse(until) - Date.parse(gbp.start)) / 864e5) + 1, byLoc = {};
+  // Omzet kasir (total pembayaran, ribuan rupiah) per outlet per hari — untuk menilai dampak iklan (owner 15 Des).
+  // Mulai 1 Nov 2025 (iklan mulai Des 2025 + 28 hari pembanding) supaya dokumen tetap kecil.
+  const rStart = gbp.start > '2025-11-01' ? gbp.start : '2025-11-01', rn = Math.round((Date.parse(until) - Date.parse(rStart)) / 864e5) + 1, rp = {};
   let last = '';
   for (const [d, row] of Object.entries(tx.days)) {
     const i = Math.round((Date.parse(d) - Date.parse(gbp.start)) / 864e5); if (i < 0 || i >= n) continue;
-    for (const [k, v] of Object.entries(row)) { const id = keyToLoc[k]; if (!id) continue; (byLoc[id] ||= new Array(n).fill(0))[i] += num(v[0]); if (d > last) last = d; }
+    const j = Math.round((Date.parse(d) - Date.parse(rStart)) / 864e5);
+    for (const [k, v] of Object.entries(row)) { const id = keyToLoc[k]; if (!id) continue; (byLoc[id] ||= new Array(n).fill(0))[i] += num(v[0]); if (j >= 0 && j < rn) (rp[id] ||= new Array(rn).fill(0))[j] += num(v[1]) / 1000; if (d > last) last = d; }
   }
+  for (const a of Object.values(rp)) for (let i = 0; i < a.length; i++) a[i] = Math.round(a[i]);
   const unmapped = [...keys].filter(k => !keyToLoc[k]).map(k => tx.names?.[k] || k);
-  return { start: gbp.start, last, byLoc, unmapped, src: 'ESB' };
+  return { start: gbp.start, last, byLoc, rp: { start: rStart, byLoc: rp }, unmapped, src: 'ESB' };
 }
 
 // Lost sales per outlet per bulan (owner 2026-12-15: cocokkan keluhan "habis" di ulasan dengan data stok).

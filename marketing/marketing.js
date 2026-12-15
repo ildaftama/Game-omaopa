@@ -1125,7 +1125,7 @@ function vIklan(el) {
   </div>${attStrip(['iklan'], 'Iklan Meta')}
   ${sp ? `<article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Belanja iklan</h2><p>Semua akun iklan Meta</p></div>${granCtl()}</div><div class="mk-chart" id="c-ads"></div></article>` : ''}
   ${adsTrend()}
-  ${(o => o.filter(Boolean).length === 2 ? `<div class="ad-two">${o.join('')}</div>` : o.join(''))([adsObjCard(months), adsTxViz(w)])}
+  ${adsTxViz(w)}${adsObjCard(months)}
   ${sec('Materi iklan', esc(periodLabel()))}${adWinCard()}
   ${sec('Rincian', 'klik untuk membuka')}${fold('camp', 'Kampanye', `${fmt(cl.length)} kampanye · belanja, jangkauan, klik, biaya per klik`, `<article class="mk-card" data-card="camp"><div class="mk-card-head"><div><h2>Kampanye</h2><p>Kampanye yang berjalan di bulan ${[...months].sort().map(m => mLabel(m + '-01')).join(', ')} · angka per bulan penuh</p></div><span class="mk-count">${fmt(cl.length)} kampanye</span></div>
   ${cl.length ? `<div class="mk-table-wrap"><table class="mk-table"><thead><tr><th>Kampanye</th><th>Tujuan</th><th>Belanja</th><th>Jangkauan</th><th>Klik link</th><th>Rp / klik</th></tr></thead><tbody>${cl.slice(pg.from, pg.to).map(c => { const o = OBJ[c.obj] || [String(c.obj || '').replace('OUTCOME_', ''), '']; return `<tr class="row${S.adCamp === c.name ? ' open' : ''}" data-camp="${esc(c.name)}" title="Lihat iklan di kampanye ini"><td class="name" style="white-space:normal;max-width:340px">${esc(c.name)}<small>${mLabel(c.last + '-01')} · ${fmt(adsIn(months).filter(a => a.camp === c.name).length)} iklan</small></td><td><span class="mk-chip ${o[1]}">${esc(o[0])}</span></td><td>${rp(c.spend)}</td><td>${compact(c.reach)}</td><td>${fmt(c.link)}</td><td>${c.link ? rp(c.spend / c.link) : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>${pg.html}<p class="mk-note">Total ${rp(tsp)}. Klik kampanye untuk melihat iklannya. Tujuan Awareness (kuning) membeli jangkauan; Traffic/Penjualan (hijau) mengarahkan orang bertindak.</p>` : '<p class="mk-empty">Tidak ada kampanye berjalan di periode ini.</p>'}</article>`)}${fold('adlist', 'Semua materi iklan', `${S.adCamp ? 'kampanye ' + esc(S.adCamp) + ' · ' : ''}tiap iklan dengan gambar & angkanya`, adsCard(months))}${(t => t ? fold('adstx', 'Iklan vs transaksi outlet', 'tabel lengkap per periode iklan, pembanding & tren transaksi', t) : '')(adsTxCard(w))}${(t => t ? fold('target', 'Sasaran iklan', 'wilayah tayang & audiens iklan', t) : '')(regionCard(w, months) + adsDemoCard(months))}`;
@@ -1153,20 +1153,70 @@ function adsObjCard(months) {
   if (!cs.length) return '';
   const g = {}; for (const c of cs) { const o = OBJ[c.obj] || [String(c.obj || '').replace('OUTCOME_', ''), '']; const x = (g[o[0]] ||= { n: o[0], cls: o[1], sp: 0, link: 0, reach: 0, msg: 0 }); x.sp += c.spend; x.link += c.link; x.reach += c.reach; x.msg += c.msg || 0; }
   const rows = Object.values(g).sort((a, b) => b.sp - a.sp), tot = sum(rows.map(r => r.sp)) || 1, cheap = rows.filter(r => r.link >= 20).sort((a, b) => a.sp / a.link - b.sp / b.link)[0];
-  return `<article class="mk-card" data-card="adobj"><div class="mk-card-head"><div><h2>Ke mana belanja iklan</h2><p>per tujuan kampanye · ${fb ? '12 bulan terakhir (periode ini tanpa iklan)' : esc(periodLabel())}</p></div></div>
+  return `<article class="mk-card" data-card="adobj" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Ke mana belanja iklan</h2><p>per tujuan kampanye · ${fb ? '12 bulan terakhir (periode ini tanpa iklan)' : esc(periodLabel())}</p></div></div>
     <div class="ob-rows">${rows.map(r => `<div class="ob-row"><div class="ob-top"><span class="mk-chip ${r.cls}">${esc(r.n)}</span><b>${rp(r.sp)}</b><small>${pctTxt(r.sp / tot)}</small></div><div class="ob-track"><i style="width:${Math.max(1, r.sp / tot * 100)}%"></i></div><div class="ob-sub"><span>${r.link ? `<b>${rp(r.sp / r.link)}</b> per klik` : 'tanpa klik link'}</span><span>${compact(r.link)} klik</span><span>${compact(r.reach)} jangkauan</span>${r.msg ? `<span>${fmt(r.msg)} chat</span>` : ''}</div></div>`).join('')}</div>
     ${rows.length > 1 && cheap ? `<p class="dm-sum">Klik termurah lewat tujuan <b>${esc(cheap.n)}</b>: ${rp(cheap.sp / cheap.link)} per klik.</p>` : ''}</article>`;
 }
+document.addEventListener('click', e => {
+  if (!D) return;
+  const t = e.target.closest('[data-txsel]'), m = e.target.closest('[data-txm]');
+  if (t) { S.txSel = t.dataset.txsel; const y = scrollY; render(); scrollTo(0, y); if (innerWidth <= 860) document.querySelector('.tx-det')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  else if (m && !m.disabled) { S.txM = m.dataset.txm; const y = scrollY; render(); scrollTo(0, y); }
+});
+const TXK = { tx: { n: 'Transaksi', u: 'transaksi', f: v => fmt(Math.round(v)) }, rp: { n: 'Omzet', u: 'omzet', f: v => rp(v) } };
+const CMP_NAME = f => f.tgt === 'jt' ? 'outlet DIY' : f.tgt === 'diy' ? 'outlet Jawa Tengah' : '';
 function adsTxViz(w) {
   if (!D.g.visits?.last) return '';
-  const fl = flights().filter(f => f.v?.lift != null && f.tgt !== 'out').slice(0, 8);
+  const fl = flights().filter(f => f.m?.tx && f.tgt !== 'out').slice(0, 8);
   if (!fl.length) return '';
-  const max = Math.max(...fl.map(f => Math.abs(f.v.lift)), .05), good = fl.filter(f => f.v.lift >= .05).length;
-  const row = f => { const L = f.v.lift, wv = Math.abs(L) / max * 50; return `<button type="button" class="lv-row${f.a <= w.b && f.b >= w.a ? ' lv-in' : ''}" data-go="iklan" data-gocard="adstxt"><span class="lv-l">${rangeText(f.a, f.b)}<small>${rp(f.sp)} · ${TGT[f.tgt]}</small></span><span class="lv-track"><i class="${L >= 0 ? 'up' : 'dn'}" style="${L >= 0 ? 'left' : 'right'}:50%;width:${wv.toFixed(1)}%"></i></span><b class="${L >= .05 ? 'up' : L <= -.05 ? 'dn' : ''}">${sgn(L * 100)}</b></button>`; };
-  return `<article class="mk-card" data-card="adstx"><div class="mk-card-head"><div><h2>Dampak iklan ke transaksi outlet</h2><p>${fmt(fl.length)} periode iklan terakhir · kenaikan transaksi kasir dibanding wilayah pembanding</p></div></div>
-    <p class="dm-sum"><b>${fmt(good)} dari ${fmt(fl.length)}</b> periode iklan diikuti transaksi yang naik lebih cepat dari pembanding.</p>
-    <div class="lv-rows">${fl.map(row).join('')}<div class="lv-row lv-ax" aria-hidden="true"><span></span><span class="lv-axt"><span>← lebih lambat</span><span>lebih cepat →</span></span><span></span></div></div>
-    <button type="button" class="mk-quiet" data-go="iklan" data-gocard="adstxt">Lihat tabel lengkap →</button></article>`;
+  const k = S.txM === 'rp' && fl.some(f => f.m.rp) ? 'rp' : 'tx', L = f => f.m[k]?.lift, sel = fl.find(f => f.a === S.txSel) || fl[0];
+  const max = Math.max(...fl.map(f => Math.abs(L(f) ?? 0)), .05), ok = fl.filter(f => L(f) != null), good = ok.filter(f => L(f) >= .05).length;
+  const row = f => { const v = L(f); if (v == null) return `<button type="button" class="lv-row${f === sel ? ' on' : ''}" data-txsel="${f.a}"><span class="lv-l">${rangeText(f.a, f.b)}<small>${rp(f.sp)} · ${TGT[f.tgt]}</small></span><span class="lv-track"></span><b class="muted">—</b></button>`;
+    const wv = Math.abs(v) / max * 50; return `<button type="button" class="lv-row${f === sel ? ' on' : ''}${f.a <= w.b && f.b >= w.a ? ' lv-in' : ''}" data-txsel="${f.a}"><span class="lv-l">${rangeText(f.a, f.b)}<small>${rp(f.sp)} · ${TGT[f.tgt]}</small></span><span class="lv-track"><i class="${v >= 0 ? 'up' : 'dn'}" style="${v >= 0 ? 'left' : 'right'}:50%;width:${wv.toFixed(1)}%"></i></span><b class="${v >= .05 ? 'up' : v <= -.05 ? 'dn' : ''}">${sgn(v * 100)}</b></button>`; };
+  return `<article class="mk-card tx-card" data-card="adstx" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Dampak iklan ke outlet</h2><p>Apakah transaksi & omzet kasir di wilayah yang diiklankan naik lebih dari biasanya · ${fmt(fl.length)} periode iklan terakhir</p></div>
+    <div class="mk-seg" role="tablist">${Object.entries(TXK).map(([kk, x]) => `<button type="button" data-txm="${kk}" class="${k === kk ? 'on' : ''}"${kk === 'rp' && !fl.some(f => f.m.rp) ? ' disabled title="Data omzet tersedia setelah pembaruan pagi"' : ''}>${x.n}</button>`).join('')}</div></div>
+    <ol class="tx-how"><li><b>Sebelum iklan</b><span>rata-rata ${TXK[k].u} per hari selama 28 hari sebelum iklan mulai, di outlet wilayah sasaran iklan.</span></li>
+      <li><b>Seperti biasa (tanpa iklan)</b><span>angka sebelum iklan × perubahan di <i>outlet pembanding</i> — provinsi yang tidak diiklankan — pada tanggal yang sama. Pembanding ikut kena musim, gajian, cuaca & libur yang sama, jadi sisanya kemungkinan karena iklan.</span></li>
+      <li><b>Dampak iklan</b><span>angka nyata selama iklan − perkiraan seperti biasa. Bar hijau = naik lebih cepat dari biasanya.</span></li></ol>
+    <div class="tx-body"><section><p class="dm-sum"><b>${fmt(good)} dari ${fmt(ok.length)}</b> periode iklan diikuti ${TXK[k].u} yang naik lebih cepat dari biasanya. Klik periode untuk rinciannya.</p>
+      <div class="lv-rows">${fl.map(row).join('')}<div class="lv-row lv-ax" aria-hidden="true"><span></span><span class="lv-axt"><span>← di bawah biasanya</span><span>di atas biasanya →</span></span><span></span></div></div></section>
+      <section class="tx-det">${txDetail(sel, k)}</section></div>
+    <details class="tx-more"><summary>Kenapa cara ini, dan batasannya</summary><ul>
+      <li>Membandingkan dengan bulan lalu saja menyesatkan: transaksi naik-turun karena musim, tanggal gajian, libur sekolah, cuaca. Outlet pembanding mengalami hal yang sama di tanggal yang sama, jadi bedanya lebih mungkin karena iklan.</li>
+      <li>Sasaran iklan dibaca dari belanja iklan per provinsi (Meta). Iklan ke Jawa Tengah → pembanding outlet DIY, dan sebaliknya. Iklan ke Jateng + DIY sekaligus tidak punya pembanding → dipakai pola tanggal yang sama tahun lalu (hari yang sama, 364 hari sebelumnya).</li>
+      <li>Kalau pembanding ikut sedikit kena iklan, dampak terbaca lebih kecil dari sebenarnya. DIY hanya beberapa outlet, jadi baca sebagai arah, bukan angka pasti.</li>
+      <li>Omzet = total pembayaran di kasir ESB (termasuk pesanan yang dibayar di outlet). Pesanan besar di satu hari bisa membuat omzet melonjak — cek juga transaksi.</li>
+      <li>Iklan di Instagram/Facebook juga bisa mendorong pembelian lewat ojol atau pesanan CS yang tidak tercatat di kasir outlet, jadi dampak ini cenderung batas bawah.</li></ul></details>
+    <button type="button" class="mk-quiet" data-go="iklan" data-gocard="adstxt">Lihat tabel lengkap semua periode →</button></article>`;
+}
+function txIdx(m, f) {
+  const P = m.pts; if (!P?.length) return '';
+  const W = 520, H = 150, l = 34, r = 8, t = 10, bt = 22, vs = P.flatMap(p => [p.t, p.c]).filter(v => v != null), lo = Math.min(80, ...vs), hi = Math.max(120, ...vs);
+  const x = i => l + i * (W - l - r) / Math.max(1, P.length - 1), y = v => t + (H - t - bt) * (1 - (v - lo) / (hi - lo));
+  const path = key => { let o = '', pen = false; P.forEach((p, i) => { if (p[key] == null) { pen = false; return; } o += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`; pen = true; }); return o; };
+  const ia = P.findIndex(p => p.d >= f.a), ib = P.findLastIndex(p => p.d <= (f.m.tx?.pts ? f.b : f.b));
+  let g = `<rect x="${x(ia)}" y="${t}" width="${Math.max(2, x(ib) - x(ia))}" height="${H - t - bt}" fill="#eaf1fb"/><text x="${(x(ia) + x(ib)) / 2}" y="${t + 11}" text-anchor="middle" class="tx-lbl">iklan</text>`;
+  for (const v of [lo, 100, hi]) g += `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 100 ? '#9aa8bb' : 'var(--grid)'}"${v === 100 ? ' stroke-dasharray="3 3"' : ''}/><text x="${l - 5}" y="${y(v) + 3.5}" text-anchor="end">${Math.round(v)}</text>`;
+  g += `<text x="${l}" y="${H - 6}">${dLabel(P[0].d)}</text><text x="${W - r}" y="${H - 6}" text-anchor="end">${dLabel(P.at(-1).d)}</text>`;
+  if (P.some(p => p.c != null)) g += `<path d="${path('c')}" fill="none" stroke="#9aa8bb" stroke-width="1.6"/>`;
+  g += `<path d="${path('t')}" fill="none" stroke="var(--s1)" stroke-width="2.2"/>`;
+  return `<svg class="tx-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Indeks harian">${g}</svg>`;
+}
+function txDetail(f, k) {
+  const m = f.m[k], X = TXK[k], cn = CMP_NAME(f);
+  if (!m) return `<p class="mk-empty">Data ${X.u} untuk periode ini belum tersedia.</p>`;
+  const bName = m.base === 'c' ? `${cn} (tidak diiklankan) ${sgn(m.cCh * 100)}` : m.base === 'ly' ? `tanggal yang sama tahun lalu ${sgn(m.ly * 100)}` : 'tidak ada pembanding — dianggap sama dengan sebelum iklan';
+  const verdict = m.lift >= .05 ? ['good', 'Naik lebih cepat dari biasanya'] : m.lift <= -.05 ? ['bad', 'Di bawah biasanya'] : ['', 'Tidak terlihat beda dari biasanya'];
+  const mx = Math.max(m.pre, m.exp, m.now) || 1, bar = (n, v, cls, sub) => `<div class="tx-b"><span>${n}<small>${sub}</small></span><span class="tx-bt"><i class="${cls}" style="width:${(v / mx * 100).toFixed(1)}%"></i></span><b>${X.f(v)}</b></div>`;
+  const tx = f.m.tx, r = f.m.rp, roas = r && r.extra > 0 ? r.extra / f.sp : null, cpt = tx && tx.extra > 0 ? f.sp / tx.extra : null;
+  const seasonWarn = m.base === 'c' && m.ly != null && Math.abs(m.ly - m.ch) < .03 ? `<li>Tanggal yang sama tahun lalu (tanpa iklan) juga ${sgn(m.ly * 100)} — sebagian kenaikan bisa karena musim.</li>` : m.base === 'c' && m.ly != null ? `<li>Pola tanggal sama tahun lalu: ${sgn(m.ly * 100)}.</li>` : '';
+  return `<div class="tx-dh"><div><b>${rangeText(f.a, f.b)}</b><small>${f.days} hari · belanja ${rp(f.sp)} · sasaran ${TGT[f.tgt]}${f.season.length ? ' · ' + esc(f.season.join(', ')) : ''}</small></div><span class="mk-chip ${verdict[0]}">${verdict[1]}</span></div>
+    <p class="tx-story">${X.n} outlet ${TGT[f.tgt]} rata-rata <b>${X.f(m.pre)}/hari</b> sebelum iklan, menjadi <b>${X.f(m.now)}/hari</b> selama iklan (${sgn(m.ch * 100)}). Pembanding: ${bName}. Jadi <b>seperti biasa</b> diperkirakan ${X.f(m.exp)}/hari; selisihnya <b class="${m.lift >= 0 ? 'pos' : 'neg'}">${sgn(m.lift * 100)}</b> ≈ <b>${m.extra >= 0 ? '+' : '−'}${X.f(Math.abs(m.extra))}</b> ${X.u} selama ${f.v?.n || f.days} hari.</p>
+    <div class="tx-bars">${bar('Sebelum iklan', m.pre, 'pre', '28 hari sebelumnya')}${bar('Seperti biasa', m.exp, 'exp', 'perkiraan tanpa iklan')}${bar('Nyata', m.now, m.now >= m.exp ? 'up' : 'dn', 'selama iklan')}</div>
+    <div class="tx-kpi">${tx ? `<div><small>Transaksi tambahan</small><b class="${tx.extra >= 0 ? 'pos' : 'neg'}">${tx.extra >= 0 ? '+' : '−'}${fmt(Math.round(Math.abs(tx.extra)))}</b></div>` : ''}${r ? `<div><small>Omzet tambahan</small><b class="${r.extra >= 0 ? 'pos' : 'neg'}">${r.extra >= 0 ? '+' : '−'}${rp(Math.abs(r.extra))}</b></div>` : ''}<div><small>Belanja iklan</small><b>${rp(f.sp)}</b></div>${roas != null ? `<div title="omzet tambahan ÷ belanja iklan"><small>Omzet tambahan per Rp1 iklan</small><b>Rp${roas.toFixed(1).replace('.', ',')}</b></div>` : cpt != null ? `<div><small>Biaya per transaksi tambahan</small><b>${rp(cpt)}</b></div>` : ''}</div>
+    <h4 class="tx-h">Pergerakan harian <small>rata-rata 7 hari · 100 = rata-rata sebelum iklan</small></h4>${txIdx(m, f)}
+    <div class="mk-legend"><span><i class="line" style="background:var(--s1)"></i>Outlet ${TGT[f.tgt]} (diiklankan)</span>${m.pts.some(p => p.c != null) ? `<span><i class="line" style="background:#9aa8bb"></i>${cn ? cn[0].toUpperCase() + cn.slice(1) : 'Pembanding'} (pembanding)</span>` : ''}</div>
+    <ul class="tx-notes">${seasonWarn}${f.camps.length ? `<li>Kampanye: ${esc(f.camps.join(' · '))}</li>` : ''}${m.base !== 'c' ? '<li>Tanpa outlet pembanding (iklan menyasar Jateng & DIY), jadi hasil ini lebih kasar.</li>' : ''}</ul>`;
 }
 // ---- daftar iklan (materi + angka) ----
 const AD_STATUS = { ACTIVE: ['Aktif', 'good'], PAUSED: ['Dijeda', ''], CAMPAIGN_PAUSED: ['Kampanye dijeda', ''], ADSET_PAUSED: ['Set iklan dijeda', ''], ARCHIVED: ['Diarsipkan', ''], DELETED: ['Dihapus', ''], DISAPPROVED: ['Ditolak', 'bad'], WITH_ISSUES: ['Bermasalah', 'bad'], PENDING_REVIEW: ['Ditinjau', 'warn'] };
@@ -1272,7 +1322,21 @@ function flights() {
     const tNow = avg(T, f.a, b), tPre = avg(T, pa, pb), ch = tPre ? tNow / tPre - 1 : null;
     const cCh = C?.length ? (() => { const x = avg(C, f.a, b), y = avg(C, pa, pb); return y ? x / y - 1 : null; })() : null;
     const lift = ch == null ? null : cCh == null ? ch : ch - cCh, extra = lift != null && tPre ? tPre * (1 + (cCh ?? 0)) * lift * n : null;
-    o.v = { n, b, tNow, tPre, ch, cCh, lift, extra, nT: T.length, nC: C?.length || 0, sparkPts: dates(addDays(f.a, -28), (addDays(b, 14) > V.last ? V.last : addDays(b, 14))).map(d => ({ v: (() => { let t = 0; const i = daysBetween(V.start, d); for (const l of T) t += V.byLoc[l.id][i] || 0; return t; })(), d })) };
+    // Dampak per ukuran (owner 15 Des): transaksi & omzet kasir. "Seperti biasa" = sebelum iklan × perubahan pembanding
+    // (provinsi yang tidak diiklankan, tanggal sama); tanpa pembanding pakai pola tanggal sama tahun lalu (−364 hari, hari sama).
+    const src = k => k === 'rp' ? (V.rp?.byLoc ? { by: V.rp.byLoc, st: V.rp.start, x: 1000 } : null) : { by: V.byLoc, st: V.start, x: 1 };
+    const dayV = (S, locs, d) => { const i = daysBetween(S.st, d); let t = 0; for (const l of locs) t += S.by[l.id]?.[i] || 0; return t * S.x; };
+    const avgK = (S, locs, a2, b2) => { if (!S || !locs?.length || a2 < S.st) return null; let t = 0; for (const d of dates(a2, b2)) t += dayV(S, locs, d); return t / (daysBetween(a2, b2) + 1); };
+    const calc = k => { const S = src(k), pre = avgK(S, T, pa, pb), now = avgK(S, T, f.a, b); if (!pre || now == null) return null;
+      const cPre = avgK(S, C, pa, pb), cNow = avgK(S, C, f.a, b), cChK = cPre ? cNow / cPre - 1 : null;
+      const lyA = avgK(S, T, addDays(f.a, -364), addDays(b, -364)), lyP = avgK(S, T, addDays(pa, -364), addDays(pb, -364)), ly = lyA != null && lyP ? lyA / lyP - 1 : null;
+      const base = cChK != null ? 'c' : ly != null ? 'ly' : 'pre', bCh = cChK ?? ly ?? 0, ch = now / pre - 1, exp = pre * (1 + bCh);
+      const lo = addDays(f.a, -28), hi = addDays(b, 14) > V.last ? V.last : addDays(b, 14), roll = (locs, d, ref) => { let t = 0; for (let j = 0; j < 7; j++) t += dayV(S, locs, addDays(d, -j)); return t / 7 / ref * 100; };
+      const pts = dates(lo, hi).map(d => ({ d, t: roll(T, d, pre), c: cPre ? roll(C, d, cPre) : null }));
+      return { pre, now, ch, cPre, cNow, cCh: cChK, ly, base, bCh, exp, lift: ch - bCh, extraDay: now - exp, extra: (now - exp) * n, pts };
+    };
+    o.m = { tx: calc('tx'), rp: calc('rp') };
+    o.v = { n, b, tNow, tPre, ch, cCh, lift: o.m.tx ? o.m.tx.lift : lift, extra: o.m.tx ? o.m.tx.extra : extra, nT: T.length, nC: C?.length || 0, sparkPts: dates(addDays(f.a, -28), (addDays(b, 14) > V.last ? V.last : addDays(b, 14))).map(d => ({ v: (() => { let t = 0; const i = daysBetween(V.start, d); for (const l of T) t += V.byLoc[l.id][i] || 0; return t; })(), d })) };
     return o;
   }).filter(f => f.sp >= 200000 && f.days >= 3).reverse();
   return (D.cache.fl = res);
@@ -1294,7 +1358,7 @@ function adsTxCard(w) {
   return `<article class="mk-card" data-card="adstxt"><div class="mk-card-head"><div><h2>Iklan vs transaksi outlet</h2><p>Apakah periode iklan menaikkan transaksi kasir di wilayah sasarannya · semua periode iklan, tidak ikut filter periode</p></div><span class="mk-count">${fmt(fl.length)} periode iklan</span></div>
     ${ok.length ? `<p class="dm-sum"><b>${fmt(good.length)} dari ${fmt(ok.length)} periode iklan</b> diikuti kenaikan transaksi yang lebih cepat dari pembanding${exOk ? ` · ±${fmt(exOk)} transaksi tambahan` : ''}.</p>` : ''}
     <div class="mk-table-wrap"><table class="mk-table tx-table"><thead><tr><th>Periode iklan</th><th>Belanja</th><th>Sasaran</th><th>Transaksi/hari</th><th>Perubahan</th><th>Pembanding</th><th>Hasil</th><th>Tren transaksi</th></tr></thead><tbody>
-    ${rows.map(f => { const v = f.v; return `<tr class="${inP(f) ? 'tx-in' : ''}"><td class="name" style="white-space:normal;min-width:180px">${rangeText(f.a, f.b)}<small>${f.days} hari${f.camps.length ? ' · ' + esc(f.camps.join(' · ')).slice(0, 110) : ''}</small>${f.season.length ? `<span class="mk-chip info">${esc(f.season.join(', '))}</span>` : ''}</td><td>${rp(f.sp)}</td><td>${TGT[f.tgt]}<small class="muted" style="display:block">${f.sh.map((x, i) => x >= .05 ? ['Jateng', 'DIY', 'luar'][i] + ' ' + pctTxt(x) : '').filter(Boolean).join(' · ')}</small></td><td>${v ? `${fmt(v.tNow)}<small class="muted" style="display:block">sebelumnya ${fmt(v.tPre)}</small>` : '—'}</td><td>${v?.ch != null ? `<b class="${v.ch >= 0 ? 'pos' : 'neg'}">${sgn(v.ch * 100)}</b>` : '—'}</td><td>${v?.cCh != null ? `${sgn(v.cCh * 100)}<small class="muted" style="display:block">${v.nC} outlet ${f.tgt === 'jt' ? 'DIY' : 'Jateng'}${(f.tgt === 'jt' ? f.sh[1] : f.sh[0]) >= .1 ? ` · ikut kena ${pctTxt(f.tgt === 'jt' ? f.sh[1] : f.sh[0])} iklan` : ''}</small>` : '<span class="muted">tidak ada</span>'}</td><td>${verdict(f)}${v?.lift >= .05 && v.extra > 0 ? `<small class="muted" style="display:block">±${fmt(v.extra)} transaksi · ${rp(f.sp / v.extra)}/transaksi</small>` : ''}</td><td class="tx-sp">${v ? spark(v.sparkPts.map(p => ({ v: p.v }))) : ''}</td></tr>`; }).join('')}
+    ${rows.map(f => { const v = f.v; return `<tr class="${inP(f) ? 'tx-in' : ''}"><td class="name" style="white-space:normal;min-width:180px">${rangeText(f.a, f.b)}<small>${f.days} hari${f.camps.length ? ' · ' + esc(f.camps.join(' · ')).slice(0, 110) : ''}</small>${f.season.length ? `<span class="mk-chip info">${esc(f.season.join(', '))}</span>` : ''}</td><td>${rp(f.sp)}</td><td>${TGT[f.tgt]}<small class="muted" style="display:block">${f.sh.map((x, i) => x >= .05 ? ['Jateng', 'DIY', 'luar'][i] + ' ' + pctTxt(x) : '').filter(Boolean).join(' · ')}</small></td><td>${v ? `${fmt(v.tNow)}<small class="muted" style="display:block">sebelumnya ${fmt(v.tPre)}</small>` : '—'}</td><td>${v?.ch != null ? `<b class="${v.ch >= 0 ? 'pos' : 'neg'}">${sgn(v.ch * 100)}</b>` : '—'}</td><td>${v?.cCh != null ? `${sgn(v.cCh * 100)}<small class="muted" style="display:block">${v.nC} outlet ${f.tgt === 'jt' ? 'DIY' : 'Jateng'}${(f.tgt === 'jt' ? f.sh[1] : f.sh[0]) >= .1 ? ` · ikut kena ${pctTxt(f.tgt === 'jt' ? f.sh[1] : f.sh[0])} iklan` : ''}</small>` : (f.m?.tx?.base === 'ly' ? `${sgn(f.m.tx.ly * 100)}<small class="muted" style="display:block">pola tanggal sama tahun lalu</small>` : '<span class="muted">tidak ada</span>')}</td><td>${verdict(f)}${v?.lift >= .05 && v.extra > 0 ? `<small class="muted" style="display:block">±${fmt(v.extra)} transaksi · ${rp(f.sp / v.extra)}/transaksi</small>` : ''}</td><td class="tx-sp">${v ? spark(v.sparkPts.map(p => ({ v: p.v }))) : ''}</td></tr>`; }).join('')}
     </tbody></table></div>${moreBtn('flights', fl.length, rows.length, 'periode iklan')}
     <p class="mk-note">Transaksi/hari = rata-rata transaksi kasir outlet di provinsi sasaran selama iklan; "sebelumnya" = 28 hari sebelum iklan mulai. Pembanding = perubahan outlet di provinsi lain pada tanggal yang sama (menyaring efek musim, gajian, libur). Hasil = selisih keduanya: "Naik" bila ≥5 poin lebih tinggi dari pembanding. Pembanding yang ikut kena iklan membuat hasil cenderung terlalu kecil; pembanding DIY hanya 4 outlet, jadi baca sebagai arah, bukan angka pasti. Tanpa pembanding (sasaran Jateng + DIY), perubahan bisa karena musim — lihat label musim. Baris biru = berjalan di periode terpilih. Grafik: transaksi harian dari 28 hari sebelum sampai 14 hari sesudah iklan.</p></article>`;
 }
