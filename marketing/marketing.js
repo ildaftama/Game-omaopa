@@ -663,11 +663,16 @@ function vRingkasan(el) {
 // ---- Google Maps ----
 const MM = { imp: 'Dilihat', dir: 'Klik rute', vis: 'Kunjungan', call: 'Telepon', web: 'Klik website' };
 const mmVal = (k, loc) => k === 'vis' ? vVal(loc) : gVal(k, loc);
+// Jendela Google dipotong ke hari terakhir data kasir, supaya Google & kunjungan selalu bertanggal sama.
+function visWin(w) {
+  const L = D.g.visits?.last; if (!w || !L || L < w.a) return null; if (L >= w.b) return w;
+  return { ...w, b: L, days: daysBetween(w.a, L) + 1, pb: w.hasLy ? (w.shift(L) || w.pb) : w.pb, clip: true };
+}
 // Corong Google -> outlet pada tanggal yang sama (data Google tertinggal ±3 hari, jadi ikut jendela Google).
 function funnelCard(w) {
   if (!D.g.visits?.last) return '';
-  const vw = wnd('v'), b = w.b < (vw?.b || w.b) ? w.b : vw.b, ww = { ...w, b, days: daysBetween(w.a, b) + 1 }, ww2 = w.hasLy ? { ...ww, pb: w.pa ? addDays(w.pa, daysBetween(w.a, b)) : w.pb } : ww;
-  const val = (fn) => [curSum(fn, ww), w.hasLy ? lySum(fn, ww2) : null], [imp, impP] = val(gVal('imp')), [dir, dirP] = val(gVal('dir')), [vis, visP] = val(vVal());
+  const ww = visWin(w); if (!ww) return '';
+  const val = fn => [curSum(fn, ww), lySum(fn, ww)], [imp, impP] = val(gVal('imp')), [dir, dirP] = val(gVal('dir')), [vis, visP] = val(vVal());
   if (!vis) return '';
   const step = (lab, v, p, sub) => `<div class="fn-step"><span>${lab}</span><b>${compact(v)}</b>${delta(pct(v, p))}<small>${sub}</small></div>`;
   return `<article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Dari Google ke outlet</h2><p>${esc(scopeLabel())} · ${rangeText(ww.a, ww.b)} · tanggal sama untuk ketiga angka</p></div></div>
@@ -677,10 +682,11 @@ function funnelCard(w) {
 function vMaps(el) {
   const w = wnd('g'), cw = cwnd('g'), wr = wnd('rv');
   if (!w) { el.innerHTML = '<article class="mk-card"><p class="mk-empty">Data Google belum ada untuk periode ini (tersedia mulai ' + dLabelY(D.src.g.f) + ').</p></article>'; return; }
+  const vw = visWin(w);
   const rows = D.perfLocs.filter(l => inArea(l.id)).map(l => {
     const r = { l, name: l.short };
     for (const k of ['imp', 'dir', 'call']) { const fn = gVal(k, l.id); r[k] = curSum(fn, w) || 0; r[k + 'P'] = lySum(fn, w); r[k + 'D'] = pct(r[k], r[k + 'P']); }
-    { const fn = vVal(l.id); r.vis = curSum(fn, w); r.visD = pct(r.vis, lySum(fn, w)); r.rpk = r.vis ? r.dir / r.vis * 100 : null; }
+    if (vw) { const fn = vVal(l.id); r.vis = curSum(fn, vw); r.visD = pct(r.vis, lySum(fn, vw)); const dd = vw === w ? r.dir : curSum(gVal('dir', l.id), vw); r.rpk = r.vis ? dd / r.vis * 100 : null; } else r.vis = r.rpk = null;
     r.un = wr ? rvIn(wr.a, wr.b, l.id).filter(needsReply).length : 0; r.rating = l.rating; r.reviews = l.reviews; return r; });
   const [sk, sd] = S.sort; rows.sort((a, b) => sk === 'name' ? a.name.localeCompare(b.name) * sd : ((a[sk] ?? -1e9) - (b[sk] ?? -1e9)) * sd);
   const maxImp = Math.max(...rows.map(r => r.imp), 1), shown = S.more.outlets ? rows.length : Math.min(10, rows.length);
@@ -691,7 +697,7 @@ function vMaps(el) {
   <article class="mk-card" style="margin-bottom:14px" data-card="outlets"><div class="mk-card-head"><div><h2>Per outlet</h2><p>Klik baris untuk tren dan ulasan outlet · Δ = ${esc(vsLabel())} · ${winFoot(w)}</p></div><span class="mk-count">${fmt(rows.length)} outlet</span></div>
   <div class="mk-table-wrap"><table class="mk-table" id="mk-otable"><thead><tr>${th('name', 'Outlet')}${th('imp', 'Dilihat')}${th('impD', 'Δ')}${th('dir', 'Klik rute')}${th('dirD', 'Δ')}${D.g.visits ? th('vis', 'Kunjungan') + th('visD', 'Δ') + th('rpk', 'Rute/100 kunj.') : ''}${th('call', 'Telepon')}${th('rating', 'Rating')}${th('un', 'Perlu dibalas')}</tr></thead><tbody>
   ${rows.slice(0, shown).map(r => `<tr class="row${S.open === r.l.id ? ' open' : ''}" data-loc="${r.l.id}"><td class="name">${esc(r.l.short)}<small>${esc(r.l.city)}${r.l.status && r.l.status !== 'OPEN' ? ' · ' + (r.l.status === 'CLOSED_TEMPORARILY' ? 'tutup sementara' : 'tutup') : ''}</small></td><td>${fmt(r.imp)}<span class="mk-bar-in" style="width:${Math.round(r.imp / maxImp * 46)}px"></span></td><td>${delta(r.impD)}</td><td>${fmt(r.dir)}</td><td>${delta(r.dirD)}</td>${D.g.visits ? `<td>${r.vis == null ? '<span class="muted">—</span>' : fmt(r.vis)}</td><td>${r.vis == null ? '' : delta(r.visD)}</td><td>${r.rpk == null ? '<span class="muted">—</span>' : r.rpk.toFixed(1).replace('.', ',')}</td>` : ''}<td>${fmt(r.call)}</td><td>${r.rating ? r.rating.toFixed(1).replace('.', ',') + ' <span class="muted">(' + fmt(r.reviews) + ')</span>' : '<span class="muted">—</span>'}</td><td>${r.un ? `<span class="mk-chip ${r.un >= 10 ? 'bad' : 'warn'}">${r.un}</span>` : '<span class="muted">0</span>'}</td></tr>${S.open === r.l.id ? detail(r) : ''}`).join('')}
-  </tbody></table></div>${moreBtn('outlets', rows.length, shown, 'outlet')}<p class="mk-note">Data Google tertinggal ±3 hari (terakhir ${dLabelY(D.src.g.l)}); kolom kunjungan memakai tanggal yang sama. Kunjungan = transaksi kasir. Rute/100 kunj. = klik rute Google per 100 transaksi: makin tinggi, makin besar peran Maps membawa pembeli. Rating = seluruh ulasan sejak profil dibuat.</p></article>
+  </tbody></table></div>${moreBtn('outlets', rows.length, shown, 'outlet')}<p class="mk-note">Data Google tertinggal ±3 hari (terakhir ${dLabelY(D.src.g.l)}); kolom kunjungan memakai tanggal yang sama${vw && vw !== w ? ` (data kasir s.d. ${dLabelY(vw.b)}, jadi kunjungan & rute/100 dihitung s.d. tanggal itu)` : ''}. Kunjungan = transaksi kasir. Rute/100 kunj. = klik rute Google per 100 transaksi: makin tinggi, makin besar peran Maps membawa pembeli. Rating = seluruh ulasan sejak profil dibuat.</p></article>
   <article class="mk-card" data-card="kw"><div class="mk-card-head"><div><h2>Kata kunci pencarian</h2><p>6 bulan terakhir, semua outlet · tidak ikut filter periode & area</p></div></div>
   <div class="mk-legend"><span><i class="box" style="background:var(--s1)"></i>Nama merek ${Math.round(bShare * 100)}%</span><span><i class="box" style="background:var(--s2)"></i>Pencarian umum ${Math.round((1 - bShare) * 100)}%</span></div>
   <div class="mk-split"><i style="width:${bShare * 100}%;background:var(--s1)"></i><i style="flex:1;background:var(--s2)"></i></div>

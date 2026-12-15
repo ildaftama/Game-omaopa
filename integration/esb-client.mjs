@@ -12,7 +12,7 @@ export function createEsbClient({username,password,fetcher=fetch,pause=ms=>new P
  async function login(){
   if(!username||!password)throw Error('Akses ESB belum dikonfigurasi.');
   const response=await request('auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});
-  if(!response.ok)throw Error('Login API ESB gagal (HTTP '+response.status+').');
+  if(!response.ok){let why='';try{const b=await response.json();why=String(b?.message||b?.error||b?.errors?.[0]?.message||'').replace(/\d{4,}/g,'#').replace(/[^\w .,:;()\-\/]/g,' ').slice(0,120);}catch{}throw Error('Login API ESB gagal (HTTP '+response.status+')'+(why?': '+why:'')+'.');}
   const body=await response.json();token=body.result?.accessToken;
   if(typeof token!=='string'||!token){token=null;throw Error('Token API ESB tidak tersedia.');}
  }
