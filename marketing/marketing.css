@@ -832,3 +832,15 @@ section>.an-h~.an-h{margin-top:18px}
 .kw-list li .kw-w:has(.kw-t){display:flex;align-items:center;gap:6px}
 .kw-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kw-w .kw-tag{flex:none;margin-left:0}
+/* Tab Pencarian v2 (owner 16 Des): format sama dengan Ringkasan */
+.kw-story .mk-insights{margin:0}
+.kw-story .kw-warn{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:#fffaf2;border:1px solid #f1dfc2;font-size:12.5px;color:#7a5a24}
+.kw-tiles{margin-bottom:14px}
+.kw-tiles .tr-val small{white-space:normal}
+.mk-legend i.box.kw-ringk{background:transparent;border:1.6px solid #33475f}
+#mk-view .kw-head .mk-head-ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+[data-card=kwout] .mk-card-head{flex-wrap:wrap;gap:10px}
+.kw-out .kw-w small{white-space:normal}
+@media (max-width:1099px){.kw-tiles .tr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kw-out li .kw-w:has(.kw-t){display:block}.kw-out .kw-t{display:block}
+@media (min-width:701px) and (max-width:1099px){.tr-grid[style*="--n:4"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
