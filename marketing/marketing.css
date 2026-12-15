@@ -480,3 +480,5 @@ section>.an-h~.an-h{margin-top:18px}
 .ix-list li:first-child{border-top:0}.ix-list span{color:var(--sub)}.ix-list b{text-align:right}.ix-list small{color:var(--faint);text-align:right}.ix-list .mk-delta{justify-self:end}
 .ix-table tr.row{cursor:pointer}.ix-car{color:var(--faint);font-size:10px;margin-left:2px}
 .ix-detail{position:sticky;left:0;max-width:min(460px,calc(100vw - 72px));padding:4px 0 8px}.ix-detail>b{font-size:12.5px}
+.ix-kpi .ix-list li{grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.ix-kpi .ix-list small{display:none}
+.ix-list span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
