@@ -4,7 +4,7 @@
 // integration/marketing-pull.mjs. Akses: semua akun Forecast aktif + akun Marketing (daftar di sini, disetujui Master).
 import { getApps, getApp, initializeApp } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, query, where, orderBy, limit, onSnapshot, Timestamp, deleteDoc, updateDoc, getDocs } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-functions.js';
 
 const KEY = 'reference_00000000000000a0_0';
@@ -40,6 +40,62 @@ async function decode(d) {
   if (hash !== d.sha256) throw Error('checksum');
   const x = JSON.parse(new TextDecoder().decode(raw)); if (x.kind !== 'marketing') throw Error('kind'); return x;
 }
+// ---- Chat tim marketing & siapa yang online (owner 15 Des) ----
+// Modul chat Forecast (../forecast/forecast-chat.js) dipakai ulang dengan ruang sendiri: marketingChat + marketingPresence.
+// Pengirim & Master melihat siapa yang sudah/belum membaca dan jam bacanya; Master juga melihat tab yang sedang dibuka.
+function chatName(user, role, raw) {
+  let n = String(role?.name || raw?.name || raw?.nama || '').trim();
+  if (!n || /^\+?\d{8,}$/.test(n)) n = String(user.email || '').endsWith('@' + DOMAIN) ? user.email.split('@')[0] : (ME?.master ? 'Master' : 'Admin');
+  return n.slice(0, 60);
+}
+const chatRole = () => (ME?.master ? 'Master' : ME?.jenis?.nama || 'Akun Forecast').slice(0, 30);
+const tabName = t => ALL_TABS.find(x => x[0] === t)?.[1] || (t === 'akun' ? 'Akun' : t);
+function chatInit(user, name) {
+  if (window.ForecastChatAPI) return;
+  const DAY = 864e5, common = { title: 'Chat tim marketing', sub: 'Dibaca semua akun yang membuka halaman Marketing', storeKey: 'mk-chat-read-', uid: () => user.uid, isMaster: () => !!ME?.master, tabName };
+  window.ForecastAuth = { role: { name } };
+  if (DEV) {   // uji lokal tanpa Firestore
+    const now = Date.now(), msgs = [{ id: 'a', uid: 'u1', name: 'Rina', text: 'Pagi tim, konten Holiday Package jangkauannya bagus 👍', at: now - 50 * 60e3 }, { id: 'b', uid: user.uid, name, text: 'Siap, iklan Jateng minggu depan kita lanjut.', at: now - 20 * 60e3 }];
+    const pres = [{ uid: user.uid, name, role: chatRole(), at: now, online: true, tab: S.tab }, { uid: 'u1', name: 'Rina', role: 'Staf Marketing', at: now - 60e3, online: true, tab: 'ig', chatRead: now - 20 * 60e3, chatReads: [{ m: now - 20 * 60e3, s: now - 12 * 60e3 }] }, { uid: 'u2', name: 'Budi', role: 'Admin Marketing', at: now - 3 * 36e5, online: false }];
+    let cbM = null, cbP = null; const push = () => { cbM?.(msgs.slice()); cbP?.(pres.slice()); };
+    window.ForecastChatAPI = { ...common, listen(cb) { cbM = cb; setTimeout(push, 50); return () => {}; }, listenPresence(cb) { cbP = cb; setTimeout(push, 60); return () => {}; },
+      async send(t) { msgs.push({ id: 'm' + Date.now(), uid: user.uid, name, text: t, at: Date.now() }); push(); }, async remove(id) { const i = msgs.findIndex(m => m.id === id); if (i >= 0) msgs.splice(i, 1); push(); },
+      async edit(id, t) { const m = msgs.find(x => x.id === id); if (m) { m.text = t; m.editedAt = Date.now(); } push(); }, async markSeen() {} };
+    return;
+  }
+  const col = collection(db, 'marketingChat'), presRef = uid => doc(db, 'marketingPresence', uid);
+  const beat = (online = true, extra) => setDoc(presRef(user.uid), { name, role: chatRole(), tab: String(S.tab || '').slice(0, 20), at: serverTimestamp(), online, ...(extra || {}) }, { merge: true }).catch(() => {});
+  let off = null, log = null, sent = 0;
+  // Jam baca dikoreksi ke jam server (jam HP bisa maju/mundur): selisih diukur sekali per sesi.
+  const clock = async () => { if (off != null) return off; const t0 = Date.now(); await beat(true); try { const at = (await getDoc(presRef(user.uid))).data()?.at?.toMillis?.(); off = at ? at - (t0 + Date.now()) / 2 : 0; } catch { off = 0; } return off; };
+  window.ForecastChatAPI = { ...common,
+    listen(cb) { return onSnapshot(query(col, where('at', '>=', Timestamp.fromMillis(Math.floor(Date.now() / DAY) * DAY - 30 * DAY)), orderBy('at', 'desc'), limit(300)), s => cb(s.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })).reverse()), () => cb(null)); },
+    send(text) { const t = String(text).trim().slice(0, 1000); if (!t) return Promise.resolve(); return setDoc(doc(col), { uid: user.uid, name, text: t, at: serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + 30 * DAY) }); },
+    remove(id) { return deleteDoc(doc(db, 'marketingChat', id)); },
+    edit(id, text) { const t = String(text).trim().slice(0, 1000); if (!t) return Promise.reject(Error('kosong')); return updateDoc(doc(db, 'marketingChat', id), { text: t, editedAt: serverTimestamp() }); },
+    async cleanup() { const s = await getDocs(query(col, where('expireAt', '<', Timestamp.now()), limit(100))); await Promise.all(s.docs.map(d => deleteDoc(d.ref).catch(() => {}))); },
+    listenPresence(cb) { return onSnapshot(collection(db, 'marketingPresence'), s => cb(s.docs.map(d => ({ uid: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))), () => cb(null)); },
+    async markSeen(field, t) {
+      if (field !== 'chatRead' || !(t > 0) || t <= sent) return; sent = t;
+      if (!log) { try { log = ((await getDoc(presRef(user.uid))).data()?.chatReads || []).filter(x => x && x.m > 0).slice(-30); } catch { log = []; } }
+      if ((log.at(-1)?.m || 0) >= Math.floor(t)) return beat(true, { chatRead: Timestamp.fromMillis(Math.floor(t)) });
+      const o = await clock(); log = [...log, { m: Math.floor(t), s: Date.now() + o }].slice(-30);
+      return beat(true, { chatRead: Timestamp.fromMillis(Math.floor(t)), chatReads: log });
+    },
+  };
+  // Detak online tiap 2 menit saat tab dilihat (hemat baca), langsung saat tab dibuka lagi / pindah bagian.
+  beat(true); setInterval(() => { if (!document.hidden) beat(true); }, 120e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(true); });
+  addEventListener('pagehide', () => beat(false));
+  let lastTab = S.tab; setInterval(() => { if (S.tab !== lastTab && !document.hidden) { lastTab = S.tab; beat(true); } }, 15e3);
+}
+// Chip "N online" di kepala halaman: siapa saja yang sedang membuka /marketing; klik = buka chat.
+addEventListener('fc-presence', e => {
+  const b = $('#mk-online'); if (!b) return; const on = (e.detail || []).filter(p => p.online);
+  b.hidden = false; b.innerHTML = `<i></i>${on.length} online`; b.title = on.map(p => p.name + (p.uid === ME?.uid ? ' (Anda)' : '')).join(', ') || 'Tidak ada yang online';
+});
+document.addEventListener('click', e => { if (e.target.closest('#mk-online')) document.querySelector('.fc-btn')?.click(); });
+
 function ready(data) {
   const first = !D; D = prep(data); applyAccess();
   if (first) { Object.assign(S, filterDefaults()); restoreState(); }
@@ -75,7 +131,7 @@ if (DEV) {
     if (fn === 'mkBalasan') { if (d.aksi === 'daftar') return { list: Object.values(mem.rb) }; const rid = d.name.split('/').pop(); if (d.aksi === 'draf') mem.rb[rid] = { rid, teks: d.teks, status: 'draf', olehNama: 'Uji' }; if (d.aksi === 'hapus') delete mem.rb[rid]; return { ok: true }; }
     if (fn === 'mkKirimBalasan') { const rid = d.name.split('/').pop(); mem.rb[rid] = { rid, teks: d.teks, status: 'terkirim', dikirimOlehNama: 'Master' }; return { ok: true }; } };
   if (canManage()) { addAkunTab(); loadAkun().catch(() => {}); }
-  fetch('./.dev-data.json').then(r => r.json()).then(async x => { await loadReplies(); ready(x); }).catch(e => gateMsg(`<p class="mk-sub">Data uji lokal tidak ada: ${esc(e.message)}</p>`));
+  fetch('./.dev-data.json').then(r => r.json()).then(async x => { await loadReplies(); ready(x); $('#mk-user').hidden = false; chatInit({ uid: ME.uid, email: 'uji' }, ME.master ? 'Master' : 'Uji'); }).catch(e => gateMsg(`<p class="mk-sub">Data uji lokal tidak ada: ${esc(e.message)}</p>`));
 } else {
   const fbApp = getApps().some(a => a.name === '[DEFAULT]') ? getApp() : initializeApp({ apiKey: 'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg', authDomain: 'oma-opa-game.firebaseapp.com', projectId: 'oma-opa-game', appId: '1:737187594894:web:07e8fdd4dbb2e5fa903fdf' });
   const auth = getAuth(fbApp), db = getFirestore(fbApp), DOMAIN = 'forecast.omaopa.fun', fns = getFunctions(fbApp, 'asia-southeast2');
@@ -142,6 +198,7 @@ if (DEV) {
       const s = await getDoc(doc(db, 'forecastPlans', KEY));
       if (!s.exists()) return gateMsg('<p class="mk-sub">Data marketing belum tersedia. Pembaruan otomatis pertama belum berjalan.</p>');
       const x = await decode(s.data()); x._sha = s.data().sha256; await loadReplies(); ready(x);
+      chatInit(user, chatName(user, role, raw));
     } catch (e) { gateMsg(e?.code === 'permission-denied' ? '<p class="mk-sub">Akun ini belum bisa membaca data marketing. Hubungi Master.</p>' : `<p class="mk-sub">Data belum bisa dibuka (${esc(e.code || e.message)}). Coba muat ulang.</p>`); }
   });
   // cek versi & data
@@ -1213,9 +1270,12 @@ function txDetail(f, k) {
     + (m.base === 'c' && m.lift >= .05 && m.ch < .03 ? `<li>Hati-hati: ${X.u} wilayah iklan sendiri ${m.ch < 0 ? 'justru turun' : 'hanya naik'} ${sgn(m.ch * 100)}; dampak terbaca besar karena ${cn} turun ${sgn(m.cCh * 100)}. Cek apakah ada hal lain di sana (outlet tutup/renovasi, stok habis, cuaca).</li>` : '')
     + (m.base === 'c' && m.lift <= -.05 && m.ch > -.03 ? `<li>${X.u[0].toUpperCase() + X.u.slice(1)} wilayah iklan sendiri ${sgn(m.ch * 100)}, tapi ${cn} naik lebih cepat (${sgn(m.cCh * 100)}).</li>` : '');
   return `<div class="tx-dh"><div><b>${rangeText(f.a, f.b)}</b><small>${f.days} hari · belanja ${rp(f.sp)} · sasaran ${TGT[f.tgt]}${f.season.length ? ' · ' + esc(f.season.join(', ')) : ''}</small></div><span class="mk-chip ${verdict[0]}">${verdict[1]}</span></div>
-    <p class="tx-story">${X.n} outlet ${TGT[f.tgt]} rata-rata <b>${X.f(m.pre)}/hari</b> sebelum iklan, menjadi <b>${X.f(m.now)}/hari</b> selama iklan (${sgn(m.ch * 100)}). Pembanding: ${bName}. Jadi <b>seperti biasa</b> diperkirakan ${X.f(m.exp)}/hari; selisihnya <b class="${m.lift >= 0 ? 'pos' : 'neg'}">${sgn(m.lift * 100)}</b> ≈ <b>${m.extra >= 0 ? '+' : '−'}${X.f(Math.abs(m.extra))}</b> ${X.u} selama ${f.v?.n || f.days} hari.</p>
-    <div class="tx-bars">${bar('Sebelum iklan', m.pre, 'pre', '28 hari sebelumnya')}${bar('Seperti biasa', m.exp, 'exp', 'perkiraan tanpa iklan')}${bar('Nyata', m.now, m.now >= m.exp ? 'up' : 'dn', 'selama iklan')}</div>
-    <div class="tx-kpi">${tx ? `<div><small>Transaksi tambahan</small><b class="${tx.extra >= 0 ? 'pos' : 'neg'}">${tx.extra >= 0 ? '+' : '−'}${fmt(Math.round(Math.abs(tx.extra)))}</b></div>` : ''}${r ? `<div><small>Omzet tambahan</small><b class="${r.extra >= 0 ? 'pos' : 'neg'}">${r.extra >= 0 ? '+' : '−'}${rp(Math.abs(r.extra))}</b></div>` : ''}<div><small>Belanja iklan</small><b>${rp(f.sp)}</b></div>${roas != null ? `<div title="omzet tambahan ÷ belanja iklan"><small>Omzet tambahan per Rp1 iklan</small><b>Rp${roas.toFixed(1).replace('.', ',')}</b></div>` : cpt != null ? `<div><small>Biaya per transaksi tambahan</small><b>${rp(cpt)}</b></div>` : ''}</div>
+    ${(() => { const chg = v => `${v >= 0 ? 'naik' : 'turun'} ${pctTxt(Math.abs(v))}`, nd = f.v?.n || f.days, perDay = m.now - m.exp;
+      const head = m.lift >= .05 ? `Iklan kemungkinan membantu: ${X.u} <b class="pos">${X.f(Math.abs(m.extra))} lebih banyak</b> dari perkiraan tanpa iklan.` : m.lift <= -.05 ? `Tidak terlihat dampak iklan: ${X.u} <b class="neg">${X.f(Math.abs(m.extra))} lebih sedikit</b> dari perkiraan tanpa iklan.` : `Tidak terlihat beda: ${X.u} hampir sama dengan perkiraan tanpa iklan.`;
+      const s2 = m.base === 'c' ? `<li><b>${cn[0].toUpperCase() + cn.slice(1)}</b> (tidak diiklankan), tanggal sama: ${chg(m.cCh)}.${Math.abs(m.cCh) >= .03 ? ` Artinya periode ini secara umum memang sedang ${m.cCh < 0 ? 'sepi' : 'ramai'}.` : ''}</li>` : m.base === 'ly' ? `<li><b>Tanggal sama tahun lalu</b> (tanpa iklan): ${chg(m.ly)} — dipakai sebagai pola biasa karena tidak ada outlet pembanding.</li>` : '<li>Tidak ada pembanding, jadi perkiraan tanpa iklan dianggap sama dengan sebelum iklan.</li>';
+      return `<p class="tx-head">${head}</p><ol class="tx-steps"><li><b>Outlet ${TGT[f.tgt]}</b> (diiklankan): ${X.u} ${chg(m.ch)}, dari ${X.f(m.pre)} menjadi ${X.f(m.now)} per hari.</li>${s2}<li>Kalau ${TGT[f.tgt]} mengikuti pola itu, perkiraannya <b>${X.f(m.exp)}/hari</b>. Nyatanya <b>${X.f(m.now)}/hari</b> → ${X.f(Math.abs(perDay))} per hari ${perDay >= 0 ? 'lebih banyak' : 'lebih sedikit'}, atau <b>${X.f(Math.abs(m.extra))}</b> selama ${nd} hari.</li></ol>${nd < 7 ? `<p class="tx-warn">Periode pendek (${nd} hari): angka mudah dipengaruhi satu-dua hari tertentu, anggap sebagai petunjuk kasar.</p>` : ''}`; })()}
+    <div class="tx-bars">${bar('Sebelum iklan', m.pre, 'pre', 'rata-rata per hari')}${bar('Tanpa iklan', m.exp, 'exp', 'perkiraan per hari')}${bar('Selama iklan', m.now, m.now >= m.exp ? 'up' : 'dn', 'nyata per hari')}</div>
+    <div class="tx-kpi">${tx ? `<div><small>Transaksi vs perkiraan tanpa iklan</small><b class="${tx.extra >= 0 ? 'pos' : 'neg'}">${tx.extra >= 0 ? '+' : '−'}${fmt(Math.round(Math.abs(tx.extra)))}</b></div>` : ''}${r ? `<div><small>Omzet vs perkiraan tanpa iklan</small><b class="${r.extra >= 0 ? 'pos' : 'neg'}">${r.extra >= 0 ? '+' : '−'}${rp(Math.abs(r.extra))}</b></div>` : ''}<div><small>Belanja iklan</small><b>${rp(f.sp)}</b></div>${roas != null ? `<div title="omzet tambahan ÷ belanja iklan"><small>Tiap Rp1 iklan menghasilkan omzet tambahan</small><b>±Rp${roas.toFixed(0)}</b></div>` : cpt != null ? `<div><small>Biaya per transaksi tambahan</small><b>${rp(cpt)}</b></div>` : ''}</div>
     <h4 class="tx-h">Pergerakan harian <small>rata-rata 7 hari · 100 = rata-rata sebelum iklan</small></h4>${txIdx(m, f)}
     <div class="mk-legend"><span><i class="line" style="background:var(--s1)"></i>Outlet ${TGT[f.tgt]} (diiklankan)</span>${m.pts.some(p => p.c != null) ? `<span><i class="line" style="background:#9aa8bb"></i>${cn ? cn[0].toUpperCase() + cn.slice(1) : 'Pembanding'} (pembanding)</span>` : ''}</div>
     <ul class="tx-notes">${seasonWarn}${f.camps.length ? `<li>Kampanye: ${esc(f.camps.join(' · '))}</li>` : ''}${m.base !== 'c' ? '<li>Tanpa outlet pembanding (iklan menyasar Jateng & DIY), jadi hasil ini lebih kasar.</li>' : ''}</ul>`;

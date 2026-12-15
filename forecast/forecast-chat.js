@@ -10,12 +10,14 @@ window.ForecastChat=(()=>{
  const UNSEND=120e3,EDIT=600e3,mmss=v=>{const t=Math.max(0,Math.ceil(v/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');},ONLINE=330e3,ms=t=>t?.toMillis?.()??(typeof t==='number'?t:0);
  let notes=[],notesFirst=true,msgs=[],pres=[],open=false,stopM=null,stopP=null,first=true,unread=0,el=null,tick=null,cleaned=false,audio=null,editing=null,busy=false;
  const A=()=>window.ForecastChatAPI,me=()=>A()?.uid?.();
- const readKey=()=>'forecast-chat-read-'+me();
+ const readKey=()=>(A()?.storeKey||'forecast-chat-read-')+me();
+ // Owner 2026-12-15: modul yang sama dipakai chat tim /marketing (ruang & penyimpanan terpisah lewat API).
+ const roleName=r=>ROLE[r]||(r&&!/^[a-z]+$/.test(r)?r:'');
  const myPres=()=>pres.find(p=>p.uid===me());
  const lastRead=()=>{let l=0;try{l=+localStorage.getItem(readKey())||0;}catch{}return Math.max(l,ms(myPres()?.chatRead));};
  const lastAt=()=>Math.max(msgs.length?ms(msgs.at(-1).at):0,notes.length?ms(notes.at(-1).at):0)||Date.now();
  const N=()=>window.ForecastNotice,rich=t=>N()?.rich?N().rich(t):esc(t);
- const markRead=()=>{const t=lastAt();try{localStorage.setItem(readKey(),String(t));}catch{}window.ForecastMarkSeen?.('chatRead',t);unread=0;badge();};
+ const markRead=()=>{const t=lastAt();try{localStorage.setItem(readKey(),String(t));}catch{}(A()?.markSeen||window.ForecastMarkSeen)?.('chatRead',t);unread=0;badge();};
  // Penerima = akun yang aktif 30 hari terakhir selain pengirim. Sudah baca bila tanda bacanya >= waktu pesan.
  let rcptOpen=null;
  // Jam baca: catatan pertama yang mencakup pesan ini (chatReads/noticeReads di status online pembaca).
@@ -47,7 +49,7 @@ window.ForecastChat=(()=>{
  function people(){
   const list=pres.slice().sort((a,b)=>isOnline(b)-isOnline(a)||ms(b.at)-ms(a.at)).filter(p=>isOnline(p)||Date.now()-ms(p.at)<30*864e5);
   const on=list.filter(isOnline).length;
-  return `<div class="fc-people${peopleOpen?' open':''}"><span class="fc-count">${on} online</span>${list.length>2?`<button type="button" class="fc-ptoggle" data-fc-people aria-expanded="${peopleOpen}">${peopleOpen?'Tutup ▴':`Semua (${list.length}) ▾`}</button>`:''}${list.map(p=>`<span class="fc-person ${isOnline(p)?'on':''}" title="${esc(isOnline(p)?'Sedang membuka web':'Terakhir '+ago(p.at))}"><i></i>${esc(p.name)}${p.uid===me()?' (Anda)':''}<small>${esc(ROLE[p.role]||'')}</small></span>`).join('')}</div>`;
+  return `<div class="fc-people${peopleOpen?' open':''}"><span class="fc-count">${on} online</span>${list.length>2?`<button type="button" class="fc-ptoggle" data-fc-people aria-expanded="${peopleOpen}">${peopleOpen?'Tutup ▴':`Semua (${list.length}) ▾`}</button>`:''}${list.map(p=>`<span class="fc-person ${isOnline(p)?'on':''}" title="${esc(isOnline(p)?'Sedang membuka web':'Terakhir '+ago(p.at))}"><i></i>${esc(p.name)}${p.uid===me()?' (Anda)':''}<small>${esc(roleName(p.role))}${A()?.isMaster?.()&&isOnline(p)&&p.tab?' · buka '+esc(A().tabName?.(p.tab)||p.tab):''}${A()?.isMaster?.()&&!isOnline(p)?' · '+esc(ago(p.at)):''}</small></span>`).join('')}</div>`;
  }
  function sysMsg(n,master){
   const lab=N()?.linkLabel?.(n.link),t=ms(n.at),rc=master||n.by===me()?receipt('n:'+n.id,n.by,n.at,p=>(n.chat&&ms(p.chatRead)>=t)||(n.notif&&ms(p.noticeRead)>=t),['chatReads','noticeReads']):'';
@@ -59,7 +61,7 @@ window.ForecastChat=(()=>{
   const all=msgs.map(m=>({m})).concat(notes.map(n=>({n}))).sort((a,b)=>ms((a.m||a.n).at)-ms((b.m||b.n).at));
   for(const x of all){const m=x.m||x.n,d=dayLabel(m.at);if(d!==day){day=d;out+=`<div class="fc-day">${esc(d)}</div>`;}
    if(x.n){out+=sysMsg(x.n,master);continue;}
-   const mine=m.uid===me(),age=now-ms(m.at),left=UNSEND-age,eLeft=EDIT-age,pr=pres.find(p=>p.uid===m.uid),role=ROLE[pr?.role]||'',ed=editing===m.id;
+   const mine=m.uid===me(),age=now-ms(m.at),left=UNSEND-age,eLeft=EDIT-age,pr=pres.find(p=>p.uid===m.uid),role=roleName(pr?.role),ed=editing===m.id;
    const act=(mine&&eLeft>0&&!ed?`<button type="button" class="fc-edit" data-fc-edit="${esc(m.id)}" title="Bisa diedit sampai 10 menit setelah dikirim">Edit (${mmss(eLeft)})</button>`:'')
     +(mine&&left>0?`<button type="button" data-fc-unsend="${esc(m.id)}" title="Bisa ditarik sampai 2 menit setelah dikirim">Tarik (${mmss(left)})</button>`:master?`<button type="button" data-fc-del="${esc(m.id)}">Hapus</button>`:'');
    const body=ed?`<div class="fc-editbox"><textarea data-fc-edit-text maxlength="1000" aria-label="Edit pesan">${esc(m.text)}</textarea><div><button type="button" data-fc-save="${esc(m.id)}" ${eLeft>0&&!busy?'':'disabled'}>${busy?'Menyimpan…':'Simpan'}</button><button type="button" data-fc-cancel>Batal</button><span>${eLeft>0?`sisa waktu edit ${mmss(eLeft)} · Enter simpan, Esc batal`:'Waktu edit 10 menit sudah habis.'}</span></div></div>`:`<p>${rich(m.text)}</p>`;
@@ -75,7 +77,7 @@ window.ForecastChat=(()=>{
   if(!keepScroll||atBottom)box.scrollTop=box.scrollHeight;
  }
  function mount(){
-  el=document.createElement('div');el.className='fc';el.innerHTML=`<button type="button" class="fc-btn" aria-label="Chat tim" aria-expanded="false"><span aria-hidden="true">💬</span><b class="fc-badge" hidden>0</b></button><section class="fc-panel" role="dialog" aria-label="Chat tim" hidden><header><div><h2>Chat tim</h2><span>Bisa dibaca semua akun Forecast</span></div><div class="fc-head-acts">${A()?.isMaster?.()&&window.ForecastNotice?'<button type="button" class="fc-sysbtn" title="Kirim pengumuman atas nama System, bisa dengan tautan ke tab">📣 Pesan System</button>':''}<button type="button" class="fc-close" aria-label="Tutup chat">✕</button></div></header><div class="fc-people-wrap"></div><div class="fc-list" aria-live="polite"></div><form class="fc-form"><textarea rows="1" maxlength="1000" placeholder="Tulis pesan… (Enter kirim, Shift+Enter baris baru)" aria-label="Pesan"></textarea><button type="submit">Kirim</button></form><p class="fc-err" role="status"></p></section>`;
+  el=document.createElement('div');el.className='fc';el.innerHTML=`<button type="button" class="fc-btn" aria-label="Chat tim" aria-expanded="false"><span aria-hidden="true">💬</span><b class="fc-badge" hidden>0</b></button><section class="fc-panel" role="dialog" aria-label="Chat tim" hidden><header><div><h2>${esc(A()?.title||'Chat tim')}</h2><span>${esc(A()?.sub||'Bisa dibaca semua akun Forecast')}</span></div><div class="fc-head-acts">${A()?.isMaster?.()&&window.ForecastNotice?'<button type="button" class="fc-sysbtn" title="Kirim pengumuman atas nama System, bisa dengan tautan ke tab">📣 Pesan System</button>':''}<button type="button" class="fc-close" aria-label="Tutup chat">✕</button></div></header><div class="fc-people-wrap"></div><div class="fc-list" aria-live="polite"></div><form class="fc-form"><textarea rows="1" maxlength="1000" placeholder="Tulis pesan… (Enter kirim, Shift+Enter baris baru)" aria-label="Pesan"></textarea><button type="submit">Kirim</button></form><p class="fc-err" role="status"></p></section>`;
   document.body.appendChild(el);
   const panel=el.querySelector('.fc-panel'),btn=el.querySelector('.fc-btn'),ta=el.querySelector('textarea'),err=el.querySelector('.fc-err');
   const setOpen=v=>{open=v;panel.hidden=!v;btn.setAttribute('aria-expanded',String(v));clearInterval(tick);if(v){markRead();paint();tick=setInterval(()=>{if(editing||msgs.some(m=>m.uid===me()&&Date.now()-ms(m.at)<EDIT+1500))paint(true);else el.querySelector('.fc-people-wrap').innerHTML=people();},1000);setTimeout(()=>ta.focus(),0);}else btn.focus();};
@@ -120,7 +122,7 @@ window.ForecastChat=(()=>{
    badge();if(open)paint(true);
    if(!cleaned&&A().isMaster?.()){cleaned=true;A().cleanup?.().catch(()=>{});}
   });
-  stopP=A().listenPresence(list=>{if(list){pres=list;if(open)paint(true);}});
+  stopP=A().listenPresence(list=>{if(list){pres=list;window.dispatchEvent(new CustomEvent('fc-presence',{detail:list.map(p=>({...p,online:isOnline(p)}))}));if(open)paint(true);}});
   const onNotes=all=>{const list=(all||[]).filter(n=>n.chat),prev=new Set(notes.map(n=>n.id)),fresh=list.filter(n=>!prev.has(n.id)&&n.by!==me());notes=list;
    if(notesFirst){notesFirst=false;const lr=lastRead();unread+=notes.filter(n=>n.by!==me()&&ms(n.at)>lr).length;}
    else if(fresh.length){ting();if(open&&!document.hidden)markRead();else unread+=fresh.length;}

@@ -781,3 +781,11 @@ section>.an-h~.an-h{margin-top:18px}
 @media (max-width:860px){.tx-how{grid-template-columns:minmax(0,1fr)}.tx-body{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){.tx-b{grid-template-columns:92px minmax(0,1fr) 70px}.tx-det{padding:12px 10px}.tx-dh{flex-direction:column}}
 @media (max-width:480px){.tx-svg{font-size:15px}}
+.tx-head{margin:0;font-size:14px;line-height:1.5;color:var(--ink);font-weight:500}.tx-head b.pos{color:#1f8a57}.tx-head b.neg{color:#c0504a}
+.tx-steps{margin:0;padding-left:20px;display:grid;gap:5px;font-size:13px;line-height:1.5;color:var(--sub)}.tx-steps b{color:var(--ink)}
+.tx-warn{margin:0;font-size:12px;color:#8a5a12;background:#fdf3e1;border-radius:8px;padding:6px 10px}
+/* Chat tim marketing & status online (owner 15 Des) */
+.mk-online{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer}
+.mk-online i{width:8px;height:8px;border-radius:50%;background:#2fb36b;box-shadow:0 0 0 3px #dff3e6}
+.mk-online:hover{border-color:#b9c7d8}
+.fc-btn{background:var(--navy,#1d3557)}
