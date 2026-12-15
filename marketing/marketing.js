@@ -611,28 +611,10 @@ function drawToolbar() { const t = $('#mk-toolbar'); t.hidden = S.tab === 'akun'
 
 // ---------- keterangan kapan data ditarik & sampai tanggal berapa (owner 15 Des) ----------
 const pulledTxt = () => new Date(D.updatedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\./g, '.') + ' WIB';
-const dTxt = s => s ? dLabelY(s) : 'belum ada';
-const lagTxt = s => { if (!s) return ''; const n = daysBetween(s, D.updatedAt.slice(0, 10)); return n > 1 ? ` <span class="sp-lag">tertinggal ${n - 1} hari</span>` : ''; };
 const kwLast = () => { const K = D.g.kwm || {}; const m = Object.keys(K).filter(k => Object.keys(K[k] || {}).length).sort().at(-1); return m ? monthName(m) : null; };
+// Catatan singkat di rincian Interaksi (owner 15 Des: taruh di sini, bukan panel terpisah).
+const ixNote = () => `Data s.d. ${dLabel(D.src.g.l)} · ditarik ${pulledTxt()}. Google mengirim data ±3–8 hari kemudian.`;
 const gDataNote = () => `Ditarik ${pulledTxt()}. Google baru memberi data s.d. ${dLabel(D.src.g.lImp || D.src.g.l)}${D.src.g.lDir && D.src.g.lDir < D.src.g.lImp ? `, klik rute s.d. ${dLabel(D.src.g.lDir)}` : ''} — Google memang tertinggal ±3–8 hari, angkanya bertambah sendiri tiap hari.`;
-function srcPanel() {
-  const p = $('#mk-srcp'); if (!p) return;
-  const S2 = D.src, rows = [
-    ['Google Maps — dilihat, telepon, klik menu', S2.g.lImp, 'Google mengirim ±3–4 hari kemudian'],
-    ['Google Maps — klik rute', S2.g.lDir, 'paling lambat, ±5–8 hari; Interaksi ikut dipotong di tanggal ini'],
-    ['Penelusuran Oma Opa Cakery (kata kunci)', null, 'per bulan; angka sebulan baru keluar setelah bulannya selesai', true],
-    ['Kunjungan outlet (transaksi kasir)', S2.v.l, 'dari ESB, H-1'],
-    ['Instagram', S2.ig.l, 'H-1'],
-    ['Iklan Meta', S2.ads.l, 'H-1'],
-    ['Ulasan Google', S2.rv.l, 'ulasan baru masuk saat penarikan'],
-  ];
-  p.innerHTML = `<div class="sp-head"><b>Kapan data ditarik?</b><span>Otomatis tiap hari · terakhir <b>${pulledTxt()}</b></span></div>
-    <table class="sp-table"><thead><tr><th>Sumber</th><th>Data tersedia s.d.</th><th>Keterangan</th></tr></thead><tbody>
-    ${rows.map(([n, l, k, kw]) => `<tr><td>${n}</td><td><b>${kw ? (kwLast() || '—') : dTxt(l)}</b>${kw ? '' : lagTxt(l)}</td><td>${k}</td></tr>`).join('')}</tbody></table>
-    <p class="sp-note">Keterlambatan Google berasal dari Google sendiri (dashboard Google Bisnis pun sama). Untuk memantau minggu ini, pakai Kunjungan outlet & Instagram; angka Google cocok untuk tren mingguan/bulanan.</p>`;
-}
-document.addEventListener('click', e => { const b = e.target.closest('#mk-srcbtn'); if (!b) return; const p = $('#mk-srcp'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); b.textContent = p.hidden ? 'Data s.d. tanggal berapa? ▾' : 'Tutup keterangan ▴'; });
-
 // ---------- tampilan ----------
 const view = () => $('#mk-view');
 function render() {
@@ -640,7 +622,7 @@ function render() {
   drawToolbar();
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
   const ageH = (Date.now() - new Date(D.updatedAt)) / 36e5, fr = $('#mk-fresh');
-  fr.textContent = `Diperbarui ${pulledTxt()}`; fr.classList.toggle('stale', ageH > 36); srcPanel();
+  fr.textContent = `Diperbarui ${pulledTxt()}`; fr.classList.toggle('stale', ageH > 36);
   const un = D.rv.filter(r => needsReply(r) && r.d >= addDays(D.until, -119)).length, badge = $('#mk-unrep-badge'); badge.hidden = !un; badge.textContent = un;
   const fn = { ringkasan: vRingkasan, maps: vMaps, ulasan: vUlasan, ig: vIg, iklan: vIklan, akun: vAkun }[S.tab] || vRingkasan;
   view().innerHTML = ''; view().onclick = null; view().className = 'mk-fade'; fn(view());
@@ -673,7 +655,7 @@ function ixBreak(w, a = w.a, b = w.b, pa = w.pa, pb = w.pb, hasLy = w.hasLy) {
 const ixList = (rows, tot) => `<ul class="ix-list">${rows.map(x => `<li><span>${x.n}</span><b>${fmt(x.c)}</b><small>${tot ? shareTxt(x.c, tot) : ''}</small>${x.p != null ? delta(pct(x.c, x.p)) : '<span></span>'}</li>`).join('')}</ul>`;
 function ixKpi() {
   const w = wnd('g'), fn = gVal('inter'), c = curSum(fn, w), open = !!S.ixOpen;
-  return `<article class="mk-card mk-kpi ix-kpi${open ? ' open' : ''}" data-ixk role="button" tabindex="0" aria-expanded="${open}"><div class="k-top"><span class="k-label">Interaksi</span><span class="mk-src">MAPS</span></div><div class="k-val">${c == null ? noData : compact(c)}</div><div class="k-foot"><span>${w ? `s.d. ${dLabel(w.b)} · ` : ''}${open ? 'tutup ▴' : 'rincian ▾'}</span>${delta(pct(c, lySum(fn, w)))}</div>${open && w ? ixList(ixBreak(w), c) : spark(sparkPts(fn, w))}</article>`;
+  return `<article class="mk-card mk-kpi ix-kpi${open ? ' open' : ''}" data-ixk role="button" tabindex="0" aria-expanded="${open}"><div class="k-top"><span class="k-label">Interaksi</span><span class="mk-src">MAPS</span></div><div class="k-val">${c == null ? noData : compact(c)}</div><div class="k-foot"><span>${w ? `s.d. ${dLabel(w.b)} · ` : ''}${open ? 'tutup ▴' : 'rincian ▾'}</span>${delta(pct(c, lySum(fn, w)))}</div>${open && w ? ixList(ixBreak(w), c) + `<p class="ix-note">${ixNote()}</p>` : spark(sparkPts(fn, w))}</article>`;
 }
 function kpiBlock() {
   const wi = wnd('ig'), wa = wnd('ads'), wr = wnd('rv');
@@ -1089,7 +1071,7 @@ function monthsCard() {
     <div class="mk-chart" id="c-ix"></div>
     <div class="mk-table-wrap"><table class="mk-table ix-table"><thead><tr><th>Bulan</th><th>Interaksi</th><th>Δ tahun lalu</th><th title="Interaksi per 1.000 kali profil dilihat">Per 1.000 dilihat</th></tr></thead><tbody>
     ${rows.slice().reverse().map(r => { const open = S.ixM === r.m, w = mWin(r.m), ly = w && r.ly != null ? [yearBack(w[0]), yearBack(w[1])] : null;
-      return `<tr class="row${open ? ' open' : ''}" data-ixm="${r.m}"><td class="name">${monthName(r.m)} <span class="ix-car">${open ? '▾' : '▸'}</span>${monthEnd(r.m) > D.src.g.l ? `<small>s.d. ${dLabel(D.src.g.l)}</small>` : ''}</td><td><b>${fmt(r.tot)}</b></td><td>${r.ly != null ? delta(pct(r.tot, r.ly), 'vs bulan yang sama tahun lalu (tanggal sama)') : '<span class="muted">—</span>'}</td><td>${r.imp ? (r.tot / r.imp * 1000).toFixed(0) : '—'}</td></tr>${open && w ? `<tr class="mk-detail"><td colspan="4"><div class="ix-detail"><b>Rincian ${monthName(r.m)}</b>${ixList(ixBreak(null, w[0], w[1], ly?.[0], ly?.[1], !!ly), r.tot)}</div></td></tr>` : ''}`; }).join('')}
+      return `<tr class="row${open ? ' open' : ''}" data-ixm="${r.m}"><td class="name">${monthName(r.m)} <span class="ix-car">${open ? '▾' : '▸'}</span>${monthEnd(r.m) > D.src.g.l ? `<small>s.d. ${dLabel(D.src.g.l)}</small>` : ''}</td><td><b>${fmt(r.tot)}</b></td><td>${r.ly != null ? delta(pct(r.tot, r.ly), 'vs bulan yang sama tahun lalu (tanggal sama)') : '<span class="muted">—</span>'}</td><td>${r.imp ? (r.tot / r.imp * 1000).toFixed(0) : '—'}</td></tr>${open && w ? `<tr class="mk-detail"><td colspan="4"><div class="ix-detail"><b>Rincian ${monthName(r.m)}</b>${ixList(ixBreak(null, w[0], w[1], ly?.[0], ly?.[1], !!ly), r.tot)}${monthEnd(r.m) > D.src.g.l ? `<p class="ix-note">${ixNote()}</p>` : ''}</div></td></tr>` : ''}`; }).join('')}
     </tbody></table></div>
     <p class="mk-note">Interaksi = semua tindakan orang di profil Google outlet: klik rute, telepon, klik menu, klik situs, chat, booking (sama seperti hitungan "Interaksi" di Google Bisnis). Δ tahun lalu memakai tanggal yang sama, jadi bulan berjalan tetap adil. ${gDataNote()}${prev ? '' : ''}</p></article>`;
 }
