@@ -2,7 +2,9 @@
 // Semua lewat server supaya tidak perlu aturan Firestore baru:
 //  - marketingAkses/{uid}  = jenis akun + area tiap pengguna; marketingAkses/_jenis = daftar jenis & hak aksesnya
 //  - marketingBalasan/{reviewId} = draf / balasan terkirim
-// Menyetujui & mengirim balasan ke Google: KHUSUS MASTER (owner 15 Des 2026).
+// Mengirim balasan ke Google: Master, atau jenis akun yang diberi izin kirim oleh Master (owner 15 Des 2026):
+//   kirim 'tidak' | 'positif' (hanya ulasan bintang 4-5) | 'semua'; batas = maks kirim per akun per hari (0 = tanpa batas);
+//   areaSaja = hanya ulasan outlet di area akunnya. Bintang & area dicek langsung ke Google, bukan dari data halaman.
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const admin = require('firebase-admin');
@@ -11,12 +13,18 @@ const TS = () => admin.firestore.FieldValue.serverTimestamp();
 
 const DOMAIN = 'forecast.omaopa.fun';
 const TABS = ['ringkasan', 'maps', 'ulasan', 'ig', 'iklan'];
+const KIRIM = ['tidak', 'positif', 'semua'];
 const JENIS_BAWAAN = [
-  { id: 'admin', nama: 'Admin Marketing', tabs: TABS, draf: true, ket: 'Melihat semua data dan menulis draf balasan ulasan.' },
-  { id: 'staf', nama: 'Staf Marketing', tabs: TABS, draf: true, ket: 'Melihat semua data dan menulis draf balasan ulasan.' },
-  { id: 'outlet', nama: 'Tim Outlet', tabs: ['ringkasan', 'maps', 'ulasan'], draf: false, ket: 'Melihat Google Maps & ulasan, biasanya dibatasi satu area.' },
-  { id: 'pemantau', nama: 'Pemantau', tabs: TABS, draf: false, ket: 'Hanya melihat.' },
+  { id: 'admin', nama: 'Admin Marketing', tabs: TABS, draf: true, kirim: 'tidak', batas: 20, areaSaja: false, ket: 'Melihat semua data dan menulis draf balasan ulasan.' },
+  { id: 'staf', nama: 'Staf Marketing', tabs: TABS, draf: true, kirim: 'tidak', batas: 20, areaSaja: false, ket: 'Melihat semua data dan menulis draf balasan ulasan.' },
+  { id: 'outlet', nama: 'Tim Outlet', tabs: ['ringkasan', 'maps', 'ulasan'], draf: false, kirim: 'tidak', batas: 10, areaSaja: true, ket: 'Melihat Google Maps & ulasan, biasanya dibatasi satu area.' },
+  { id: 'pemantau', nama: 'Pemantau', tabs: TABS, draf: false, kirim: 'tidak', batas: 0, areaSaja: false, ket: 'Hanya melihat.' },
 ];
+const bersihJenis = (j) => ({ id: String(j.id), nama: String(j.nama || j.id), tabs: (j.tabs || []).filter((t) => TABS.includes(t)), draf: !!j.draf, kirim: KIRIM.includes(j.kirim) ? j.kirim : 'tidak', batas: Math.max(0, Math.min(500, Math.round(Number(j.batas) || 0))), areaSaja: !!j.areaSaja, ket: String(j.ket || '') });
+const MASTER_J = { id: 'master', nama: 'Master', tabs: TABS, draf: true, kirim: 'semua', batas: 0, areaSaja: false };
+// Area mengikuti halaman (marketing.js areaOf): 3 Semarang/Salatiga/Ambarawa, 2 Solo Raya, 1 sisanya.
+const areaDari = (c) => /semarang|salatiga|ambarawa/i.test(c) ? '3' : /surakarta|solo|sukoharjo|karanganyar|sragen|boyolali|nusukan/i.test(c) ? '2' : '1';
+const hariWIB = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const idOk = (id) => /^[a-z0-9][a-z0-9._-]{2,29}$/.test(id);
 const passOk = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 64 && /[a-z]/i.test(p) && /\d/.test(p);
 const areaOk = (a) => ['', '1', '2', '3'].includes(String(a || ''));
@@ -24,7 +32,7 @@ const areaOk = (a) => ['', '1', '2', '3'].includes(String(a || ''));
 async function bacaJenis() {
   const s = await db().doc('marketingAkses/_jenis').get();
   const list = s.exists && Array.isArray(s.get('list')) && s.get('list').length ? s.get('list') : JENIS_BAWAAN;
-  return list.map((j) => ({ id: String(j.id), nama: String(j.nama || j.id), tabs: (j.tabs || []).filter((t) => TABS.includes(t)), draf: !!j.draf, ket: String(j.ket || '') }));
+  return list.map(bersihJenis);
 }
 // Siapa pemanggilnya: Master, akun Forecast/Marketing aktif, atau staf admin (mengikuti ForecastRolePolicy).
 async function pengguna(req) {
@@ -42,7 +50,7 @@ async function pengguna(req) {
   const [ak, jenis] = await Promise.all([db().doc('marketingAkses/' + uid).get(), bacaJenis()]);
   const a = ak.exists ? ak.data() : {};
   const jid = master ? 'master' : (a.jenis && jenis.some((j) => j.id === a.jenis) ? a.jenis : (role === 'marketing' ? 'staf' : 'pemantau'));
-  const j = master ? { id: 'master', nama: 'Master', tabs: TABS, draf: true } : jenis.find((x) => x.id === jid);
+  const j = master ? MASTER_J : jenis.find((x) => x.id === jid);
   return { uid, nama, master, role, jenis: j, area: master ? '' : String(a.area || ''), daftarJenis: jenis };
 }
 async function butuhMaster(req) { const p = await pengguna(req); if (!p.master) throw new HttpsError('permission-denied', 'Khusus Master.'); return p; }
@@ -103,7 +111,7 @@ exports.mkAkses = onCall(async (req) => {
     for (const j of list) {
       const id = String(j.id || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20), nama = String(j.nama || '').trim().slice(0, 30);
       if (!id || !nama || seen.has(id) || id === 'master') continue; seen.add(id);
-      bersih.push({ id, nama, tabs: (j.tabs || []).filter((t) => TABS.includes(t)), draf: !!j.draf, ket: String(j.ket || '').slice(0, 120) });
+      bersih.push({ ...bersihJenis({ ...j, id, nama }), ket: String(j.ket || '').slice(0, 120) });
     }
     if (!bersih.length) throw new HttpsError('invalid-argument', 'Minimal satu jenis akun.');
     await db().doc('marketingAkses/_jenis').set({ list: bersih, diaturOleh: p.uid, diaturPada: TS() });
@@ -149,21 +157,44 @@ async function tokenGoogle() {
 }
 exports.buatKirimBalasan = () => { GBP_CLIENT_ID = defineSecret('GBP_CLIENT_ID'); GBP_CLIENT_SECRET = defineSecret('GBP_CLIENT_SECRET'); GBP_REFRESH_TOKEN = defineSecret('GBP_REFRESH_TOKEN');
   return onCall({ secrets: [GBP_CLIENT_ID, GBP_CLIENT_SECRET, GBP_REFRESH_TOKEN] }, kirimBalasan); };
+const BINTANG = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 async function kirimBalasan(req) {
-  const p = await butuhMaster(req), d = req.data || {}, name = String(d.name || ''), teks = String(d.teks || '').trim();
+  const p = await pengguna(req), d = req.data || {}, name = String(d.name || ''), teks = String(d.teks || '').trim(), j = p.jenis;
+  if (!p.master && (!j.tabs.includes('ulasan') || !['positif', 'semua'].includes(j.kirim))) throw new HttpsError('permission-denied', 'Jenis akunmu belum boleh mengirim balasan ke Google. Simpan sebagai draf untuk Master.');
   if (!NAMA_ULASAN.test(name)) throw new HttpsError('invalid-argument', 'Ulasan tidak dikenal.');
   if (teks.length < 5 || teks.length > 4000) throw new HttpsError('invalid-argument', 'Balasan 5–4.000 karakter.');
   const ref = db().doc('marketingBalasan/' + ridDari(name)), cur = await ref.get();
-  if (cur.exists && cur.get('status') === 'terkirim' && !d.ubah) throw new HttpsError('failed-precondition', 'Ulasan ini sudah dibalas.');
+  if (cur.exists && cur.get('status') === 'terkirim' && !(d.ubah && p.master)) throw new HttpsError('failed-precondition', 'Ulasan ini sudah dibalas.');
   const tok = await tokenGoogle();
+  if (!p.master) {
+    const H = { headers: { authorization: 'Bearer ' + tok } };
+    if (j.kirim === 'positif') {
+      const rv = await (await fetch('https://mybusiness.googleapis.com/v4/' + name, H)).json().catch(() => ({}));
+      const st = BINTANG[rv.starRating] || 0;
+      if (st < 4) throw new HttpsError('permission-denied', st ? 'Ulasan bintang ' + st + ' dibalas oleh Master (jenis akunmu hanya boleh mengirim untuk ulasan bintang 4–5). Simpan sebagai draf.' : 'Bintang ulasan belum terbaca dari Google, coba lagi.');
+    }
+    if (j.areaSaja && p.area) {
+      const locId = name.split('/')[3];
+      const lo = await (await fetch('https://mybusinessbusinessinformation.googleapis.com/v1/locations/' + locId + '?readMask=title,storefrontAddress', H)).json().catch(() => ({}));
+      if (!lo.title) throw new HttpsError('unavailable', 'Lokasi outlet belum terbaca dari Google, coba lagi.');
+      if (areaDari((lo.storefrontAddress && lo.storefrontAddress.locality || '') + ' ' + lo.title) !== p.area) throw new HttpsError('permission-denied', 'Outlet ini di luar area akunmu.');
+    }
+    if (j.batas > 0) {
+      const ak = db().doc('marketingAkses/' + p.uid), hari = hariWIB();
+      await db().runTransaction(async (t) => { const s = await t.get(ak), k = s.exists ? s.get('kirimHari') : null, n = k && k.d === hari ? Number(k.n) || 0 : 0;
+        if (n >= j.batas) throw new HttpsError('resource-exhausted', 'Batas kirim hari ini (' + j.batas + ' balasan) sudah tercapai. Lanjutkan besok atau minta Master.');
+        t.set(ak, { kirimHari: { d: hari, n: n + 1 } }, { merge: true }); });
+    }
+  }
   const r = await fetch('https://mybusiness.googleapis.com/v4/' + name + '/reply', { method: 'PUT', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify({ comment: teks }) });
-  const j = await r.json().catch(() => ({}));
+  const g = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const err = String((j.error && j.error.message) || r.status).slice(0, 200);
+    const err = String((g.error && g.error.message) || r.status).slice(0, 200);
     await ref.set({ name, loc: String(d.loc || ''), teks, status: 'gagal', err, diubahPada: TS() }, { merge: true });
+    if (!p.master && j.batas > 0) await db().doc('marketingAkses/' + p.uid).update({ 'kirimHari.n': admin.firestore.FieldValue.increment(-1) }).catch(() => {});
     throw new HttpsError('internal', 'Google menolak balasan: ' + err);
   }
-  await ref.set({ name, loc: String(d.loc || ''), teks, status: 'terkirim', err: '', dikirimOleh: p.uid, dikirimOlehNama: p.nama || 'Master', dikirimPada: TS(), diubahPada: TS(),
+  await ref.set({ name, loc: String(d.loc || ''), teks, status: 'terkirim', err: '', dikirimOleh: p.uid, dikirimOlehNama: p.nama || (p.master ? 'Master' : 'Marketing'), dikirimPada: TS(), diubahPada: TS(),
     oleh: cur.exists ? cur.get('oleh') || p.uid : p.uid, olehNama: cur.exists ? cur.get('olehNama') || p.nama : p.nama }, { merge: true });
   return { ok: true };
 }

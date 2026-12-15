@@ -162,6 +162,12 @@ const ALL_TABS = [['ringkasan', 'Ringkasan'], ['maps', 'Google Maps'], ['ulasan'
 const ROLE_NAME = { master: 'Master', factory: 'Factory Manager', spv: 'SPV Logistik', forecaster: 'Forecaster', analyst: 'Data Analis', esbadmin: 'Admin ESB', guest: 'Tamu', cs: 'Admin CS', marketing: 'Marketing' };
 const canTab = t => !ME?.jenis || ME.master || ME.jenis.tabs.includes(t);
 const canDraft = () => !!ME && (ME.master || ME.jenis?.draf);
+// Kirim ke Google (owner 15 Des): Master, atau jenis akun berizin kirim (semua / hanya bintang 4-5), bisa dibatasi area akun.
+// Server mengecek ulang bintang, area, dan batas harian langsung ke Google.
+const sendLevel = () => ME?.master ? 'semua' : (ME?.jenis?.kirim || 'tidak');
+const outOfArea = r => !ME?.master && ME?.jenis?.areaSaja && ME?.area && D.locById[r.loc]?.area !== ME.area;
+const canSend = r => !!ME && (ME.master || (canTab('ulasan') && !outOfArea(r) && (sendLevel() === 'semua' || (sendLevel() === 'positif' && r.s >= 4))));
+const KIRIM_OPT = [['tidak', 'Tidak boleh'], ['positif', 'Hanya bintang 4–5'], ['semua', 'Semua ulasan']];
 function applyAccess() {
   document.querySelectorAll('.mk-tabs [data-tab]').forEach(b => { b.hidden = b.dataset.tab !== 'akun' && !canTab(b.dataset.tab); });
   if (S.tab !== 'akun' && !canTab(S.tab)) S.tab = ALL_TABS.map(x => x[0]).find(canTab) || 'ringkasan';
@@ -199,14 +205,14 @@ function vAkun(el) {
     <article class="mk-card" data-card="akun" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Semua akun</h2><p>Ubah jenis atau area langsung tersimpan. Akun Forecast ikut bisa membuka halaman ini; perannya di Forecast tidak berubah.</p></div><span class="mk-count">${fmt(rows.length)} akun</span></div>
       <div class="ak-tools"><input type="search" id="ak-q" placeholder="Cari nama atau ID" value="${esc(S.akQ || '')}"><div class="mk-seg" id="ak-f">${[['', 'Semua'], ['mk', 'Marketing'], ['fc', 'Forecast'], ['off', 'Nonaktif']].map(([k, l]) => `<button type="button" data-f2="${k}" class="${fl === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       ${rows.length ? rows.slice(pg.from, pg.to).map(row).join('') : '<p class="mk-empty">Tidak ada akun.</p>'}${pg.html}</article>
-    <article class="mk-card"><div class="mk-card-head"><div><h2>Jenis akun & hak akses</h2><p>Atur tab yang boleh dibuka tiap jenis dan siapa yang boleh menulis draf balasan ulasan. <b>Menyetujui & mengirim balasan ke Google: khusus Master.</b></p></div></div>
-      <div class="mk-table-wrap"><table class="mk-table ak-jt"><thead><tr><th>Jenis akun</th>${ALL_TABS.map(([, l]) => `<th>${l}</th>`).join('')}<th>Tulis draf balasan</th><th>Dipakai</th><th></th></tr></thead><tbody>
-      ${(S.akJ || J).map((j, i) => `<tr data-ji="${i}"><td><input class="ak-jn" value="${esc(j.nama)}" maxlength="30" aria-label="Nama jenis"><input class="ak-jk" value="${esc(j.ket || '')}" maxlength="120" placeholder="Keterangan" aria-label="Keterangan"></td>${ALL_TABS.map(([t]) => `<td><input type="checkbox" data-jt="${t}"${j.tabs.includes(t) ? ' checked' : ''} aria-label="${t}"></td>`).join('')}<td><input type="checkbox" data-jd${j.draf ? ' checked' : ''} aria-label="Tulis draf"></td><td>${fmt(AK.akun.filter(u => u.status !== 'pending' && u.role !== 'master' && jenisOf(u) === j.id).length)}</td><td>${(S.akJ || J).length > 1 ? `<button type="button" class="mk-quiet" data-jdel="${i}" aria-label="Hapus jenis">Hapus</button>` : ''}</td></tr>`).join('')}
+    <article class="mk-card"><div class="mk-card-head"><div><h2>Jenis akun & hak akses</h2><p>Atur tab yang boleh dibuka tiap jenis, siapa yang boleh menulis draf, dan siapa yang boleh <b>mengirim balasan ke Google</b> tanpa lewat Master. Balasan tampil publik atas nama outlet — beri izin kirim hanya ke orang yang dipercaya. Master selalu boleh semuanya.</p></div></div>
+      <div class="mk-table-wrap"><table class="mk-table ak-jt"><thead><tr><th>Jenis akun</th>${ALL_TABS.map(([, l]) => `<th>${l}</th>`).join('')}<th>Tulis draf balasan</th><th class="tl">Kirim ke Google</th><th title="Maksimal balasan yang boleh dikirim satu akun per hari; 0 = tanpa batas">Batas kirim / hari</th><th title="Hanya boleh mengirim balasan untuk outlet di area akunnya (area diatur per akun di atas)">Hanya area sendiri</th><th>Dipakai</th><th></th></tr></thead><tbody>
+      ${(S.akJ || J).map((j, i) => `<tr data-ji="${i}"><td><input class="ak-jn" value="${esc(j.nama)}" maxlength="30" aria-label="Nama jenis"><input class="ak-jk" value="${esc(j.ket || '')}" maxlength="120" placeholder="Keterangan" aria-label="Keterangan"></td>${ALL_TABS.map(([t]) => `<td><input type="checkbox" data-jt="${t}"${j.tabs.includes(t) ? ' checked' : ''} aria-label="${t}"></td>`).join('')}<td><input type="checkbox" data-jd${j.draf ? ' checked' : ''} aria-label="Tulis draf"></td><td class="tl"><select data-jkirim aria-label="Kirim ke Google">${KIRIM_OPT.map(([v, l]) => `<option value="${v}"${(j.kirim || 'tidak') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td><td><input type="number" class="ak-jb" data-jbatas min="0" max="500" step="1" value="${j.batas ?? 0}" aria-label="Batas kirim per hari"></td><td><input type="checkbox" data-jarea${j.areaSaja ? ' checked' : ''} aria-label="Hanya area sendiri"></td><td>${fmt(AK.akun.filter(u => u.status !== 'pending' && u.role !== 'master' && jenisOf(u) === j.id).length)}</td><td>${(S.akJ || J).length > 1 ? `<button type="button" class="mk-quiet" data-jdel="${i}" aria-label="Hapus jenis">Hapus</button>` : ''}</td></tr>`).join('')}
       </tbody></table></div><div class="ak-jbar"><button type="button" class="mk-quiet" data-jadd>+ Tambah jenis</button><button type="button" class="mk-btn" data-jsave${akBusy ? ' disabled' : ''}>Simpan jenis akun</button></div></article>`;
   };
   const say = m => { akMsg = m; draw(); };
   const call = async (data, okMsg) => { akBusy = true; draw(); try { await CALL('mkAkses', data); await loadAkun(); akMsg = okMsg; } catch (e) { akMsg = e?.message?.replace(/^.*?: /, '') || 'Belum berhasil, coba lagi.'; } akBusy = false; draw(); };
-  const readJ = () => [...el.querySelectorAll('.ak-jt tbody tr')].map((tr, i) => { const base = (S.akJ || AK.jenis)[i]; return { id: base.id, nama: tr.querySelector('.ak-jn').value.trim(), ket: tr.querySelector('.ak-jk').value.trim(), tabs: [...tr.querySelectorAll('[data-jt]')].filter(c => c.checked).map(c => c.dataset.jt), draf: tr.querySelector('[data-jd]').checked }; });
+  const readJ = () => [...el.querySelectorAll('.ak-jt tbody tr')].map((tr, i) => { const base = (S.akJ || AK.jenis)[i]; return { id: base.id, nama: tr.querySelector('.ak-jn').value.trim(), ket: tr.querySelector('.ak-jk').value.trim(), tabs: [...tr.querySelectorAll('[data-jt]')].filter(c => c.checked).map(c => c.dataset.jt), draf: tr.querySelector('[data-jd]').checked, kirim: tr.querySelector('[data-jkirim]').value, batas: Math.max(0, Math.round(+tr.querySelector('[data-jbatas]').value || 0)), areaSaja: tr.querySelector('[data-jarea]').checked }; });
   draw(); if (!AK) loadAkun().then(draw, e => say('Daftar akun belum bisa dimuat (' + (e?.message || 'galat') + ').'));
   el.onsubmit = async e => {
     e.preventDefault(); if (e.target.getAttribute('id') !== 'ak-new') return; const f = e.target, v = Object.fromEntries(new FormData(f));
@@ -216,7 +222,7 @@ function vAkun(el) {
   el.onclick = async e => {
     if (e.target.closest('[data-gen]')) { el.querySelector('#ak-new [name=password]').value = genPass(); return; }
     const f2 = e.target.closest('[data-f2]'); if (f2) { S.akF = f2.dataset.f2; S.pg.akun = 0; return draw(); }
-    if (e.target.closest('[data-jadd]')) { S.akJ = readJ(); S.akJ.push({ id: 'jenis' + Date.now().toString(36).slice(-4), nama: 'Jenis baru', ket: '', tabs: ALL_TABS.map(x => x[0]), draf: false }); return draw(); }
+    if (e.target.closest('[data-jadd]')) { S.akJ = readJ(); S.akJ.push({ id: 'jenis' + Date.now().toString(36).slice(-4), nama: 'Jenis baru', ket: '', tabs: ALL_TABS.map(x => x[0]), draf: false, kirim: 'tidak', batas: 10, areaSaja: false }); return draw(); }
     const jd = e.target.closest('[data-jdel]'); if (jd) { S.akJ = readJ(); S.akJ.splice(+jd.dataset.jdel, 1); return draw(); }
     if (e.target.closest('[data-jsave]')) { const list = readJ(); if (list.some(j => !j.nama)) return say('Nama jenis akun tidak boleh kosong.'); await call({ aksi: 'simpanJenis', list }, 'Jenis akun tersimpan.'); S.akJ = null; return draw(); }
     const x = e.target.closest('[data-akx]'); if (!x) return; const box = x.closest('[data-uid]'), uid = box.dataset.uid, u = AK.akun.find(a => a.uid === uid), act = x.dataset.akx;
@@ -275,15 +281,15 @@ function replyBox(r) {
   return `<div class="rp-box" data-busy><textarea class="rp-txt" rows="6" maxlength="4000" data-rid="${esc(r.rid)}">${esc(txt)}</textarea>
     <div class="rp-bar"><button type="button" class="mk-quiet" data-rp="alt">Ganti saran</button><span class="rp-sp"></span>
     ${rb?.status === 'draf' ? '<button type="button" class="mk-quiet" data-rp="del">Hapus draf</button>' : ''}
-    ${canDraft() && !ME?.master ? '<button type="button" class="mk-btn" data-rp="save">Simpan draf untuk Master</button>' : ''}
-    ${ME?.master ? `<button type="button" class="mk-quiet" data-rp="save">Simpan draf</button><button type="button" class="mk-btn${S.rConfirm === r.rid ? ' rp-warn' : ''}" data-rp="send">${S.rConfirm === r.rid ? 'Yakin? Klik lagi untuk kirim' : 'Kirim ke Google'}</button>` : ''}
+    ${canDraft() && !canSend(r) ? '<button type="button" class="mk-btn" data-rp="save">Simpan draf untuk Master</button>' : ''}
+    ${canSend(r) ? `${canDraft() ? '<button type="button" class="mk-quiet" data-rp="save">Simpan draf</button>' : ''}<button type="button" class="mk-btn${S.rConfirm === r.rid ? ' rp-warn' : ''}" data-rp="send">${S.rConfirm === r.rid ? 'Yakin? Klik lagi untuk kirim' : 'Kirim ke Google'}</button>` : ''}
     <button type="button" class="mk-quiet" data-rp="close">Tutup</button></div>
-    <p class="mk-note rp-msg" role="status">${esc(S.rMsg?.[r.rid] || (ME?.master ? 'Balasan tampil publik di Google Maps atas nama outlet. Bisa diubah lagi nanti.' : 'Draf akan muncul di daftar Master untuk disetujui.'))}</p></div>`;
+    <p class="mk-note rp-msg" role="status">${esc(S.rMsg?.[r.rid] || (canSend(r) ? `Balasan tampil publik di Google Maps atas nama outlet.${!ME?.master && ME?.jenis?.batas ? ` Batas ${ME.jenis.batas} balasan per hari.` : ''}` : sendLevel() === 'positif' && r.s < 4 ? 'Ulasan bintang 1–3 dikirim oleh Master — simpan sebagai draf.' : outOfArea(r) ? 'Outlet ini di luar area akunmu — simpan sebagai draf.' : 'Draf akan muncul di daftar Master untuk disetujui.'))}</p></div>`;
 }
 function replyChip(r) {
   const rb = RB[r.rid]; if (!rb) return '';
   if (rb.status === 'terkirim') return ` · <span class="mk-chip good" title="Dikirim ${esc(rb.dikirimOlehNama)}">dibalas lewat web</span>`;
-  if (rb.status === 'draf') return ` · <span class="mk-chip warn" title="Draf oleh ${esc(rb.olehNama)}">draf menunggu Master</span>`;
+  if (rb.status === 'draf') return ` · <span class="mk-chip warn" title="Draf oleh ${esc(rb.olehNama)}">draf menunggu dikirim</span>`;
   if (rb.status === 'gagal') return ` · <span class="mk-chip bad" title="${esc(rb.err)}">gagal kirim</span>`;
   return '';
 }
@@ -718,10 +724,10 @@ function vMaps(el) {
 function reviewCards(list) {
   if (!list.length) return '<p class="mk-empty">Tidak ada ulasan.</p>';
   return list.map(r => {
-    const rb = RB[r.rid], canAct = r.rid && !r.rep && rb?.status !== 'terkirim' && (canDraft() || (ME?.master)), open = S.rOpen === r.rid && canAct;
+    const rb = RB[r.rid], canAct = r.rid && !r.rep && rb?.status !== 'terkirim' && (canDraft() || canSend(r)), open = S.rOpen === r.rid && canAct;
     const state = r.rep ? ' · <span class="mk-chip good">dibalas</span>' : rb ? replyChip(r) : needsReply(r) ? ' · <span class="mk-chip warn">belum dibalas</span>' : '';
-    const btn = canAct && !open ? `<button type="button" class="rp-open" data-rbtn="${esc(r.rid)}">${rb?.status === 'draf' ? (ME?.master ? 'Tinjau draf' : 'Ubah draf') : 'Balas'}</button>` : '';
-    return `<div class="mk-review${open ? ' rp-on' : ''}"><div class="r-top"><span><span class="mk-stars${r.s <= 3 ? ' low' : ''}">${'★'.repeat(r.s)}<span style="opacity:.25">${'★'.repeat(5 - r.s)}</span></span> · <b>${esc(D.locById[r.loc]?.short || '')}</b>${r.who ? ` · ${esc(r.who)}` : ''}</span><span>${dLabelY(r.d)}${state}</span></div><p class="${r.txt ? '' : 'empty'}">${r.txt ? esc(r.txt) : 'Tanpa teks (hanya bintang)'}</p>${rb?.status === 'terkirim' ? `<div class="rp-sent"><b>Balasan Oma Opa Cakery</b>${esc(rb.teks)}</div>` : ''}${btn}${open ? replyBox(r) : ''}</div>`;
+    const btn = canAct && !open ? `<button type="button" class="rp-open" data-rbtn="${esc(r.rid)}">${rb?.status === 'draf' ? (canSend(r) ? 'Tinjau draf' : 'Ubah draf') : 'Balas'}</button>` : '';
+    return `<div class="mk-review${open ? ' rp-on' : ''}"><div class="r-top"><span><span class="mk-stars${r.s <= 3 ? ' low' : ''}">${'★'.repeat(r.s)}<span style="opacity:.25">${'★'.repeat(5 - r.s)}</span></span> · <b>${esc(D.locById[r.loc]?.short || '')}</b>${r.who ? ` · ${esc(r.who)}` : ''}</span><span>${dLabelY(r.d)}${state}</span></div><p class="${r.txt ? '' : 'empty'}">${r.txt ? esc(r.txt) : 'Tanpa teks (hanya bintang)'}</p>${rb?.status === 'terkirim' ? `<div class="rp-sent"><b>Balasan Oma Opa Cakery</b>${esc(rb.teks)}${rb.dikirimOlehNama ? `<small>dikirim oleh ${esc(rb.dikirimOlehNama)}</small>` : ''}</div>` : ''}${btn}${open ? replyBox(r) : ''}</div>`;
   }).join('');
 }
 document.addEventListener('click', e => {
@@ -756,7 +762,7 @@ function vUlasan(el) {
   </div>
   ${topicCard(w, inP)}
   <article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Ulasan masuk</h2><p>Arahkan kursor untuk rata-rata bintang</p></div>${granCtl()}</div><div class="mk-legend"><span><i class="box" style="background:var(--s1)"></i>Dibalas</span><span><i class="box" style="background:var(--s2)"></i>Belum dibalas</span></div><div class="mk-chart" id="c-rev"></div></article>
-  <article class="mk-card" data-card="rev"><div class="mk-card-head"><div><h2>Daftar ulasan</h2><p>${esc(periodLabel())} · ${ME?.master ? 'klik Balas: saran balasan otomatis, Anda tinggal periksa lalu kirim' : canDraft() ? 'klik Balas untuk menulis draf; Master yang menyetujui & mengirim' : 'balasan dikirim oleh Master'}</p>${S.rFlash ? `<p class="rp-flash" role="status">${esc(S.rFlash)}</p>` : ''}</div><a class="mk-pill-link" href="https://business.google.com/reviews" target="_blank" rel="noopener">Buka Google Bisnis ↗</a></div>
+  <article class="mk-card" data-card="rev"><div class="mk-card-head"><div><h2>Daftar ulasan</h2><p>${esc(periodLabel())} · ${ME?.master ? 'klik Balas: saran balasan otomatis, Anda tinggal periksa lalu kirim' : sendLevel() === 'semua' ? 'klik Balas: saran balasan otomatis, periksa lalu kirim' : sendLevel() === 'positif' ? 'klik Balas: bintang 4–5 bisa langsung kamu kirim, bintang 1–3 disimpan sebagai draf untuk Master' : canDraft() ? 'klik Balas untuk menulis draf; Master yang menyetujui & mengirim' : 'balasan dikirim oleh Master'}</p>${S.rFlash ? `<p class="rp-flash" role="status">${esc(S.rFlash)}</p>` : ''}</div><a class="mk-pill-link" href="https://business.google.com/reviews" target="_blank" rel="noopener">Buka Google Bisnis ↗</a></div>
   <div class="mk-filters" style="margin-bottom:12px"><div class="mk-seg" id="mk-rview">${views.map(([k, l]) => `<button type="button" data-rv="${k}" class="${S.revView === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="mk-count">${S.revTopic ? `Topik: <b>${esc(tName(S.revTopic))}</b> · <button type="button" class="mk-link" data-topic="">hapus</button> · ` : ''}${esc(scopeLabel())}</span></div>
   <div class="mk-reviews">${list.length ? reviewCards(list.slice(pg.from, pg.to)) : `<p class="mk-empty">${S.revView === 'reply' ? 'Semua ulasan di periode ini sudah beres. 🎉' : 'Tidak ada ulasan.'}</p>`}</div>${pg.html}</article>`;
   S.rFlash = '';
