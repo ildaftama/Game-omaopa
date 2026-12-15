@@ -1452,7 +1452,7 @@ document.addEventListener('click', e => {
 const medOf = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 const inter = p => p.inter || (p.like || 0) + (p.com || 0);
 const pctl = (arr, v) => { if (!arr.length || v == null || !isFinite(v)) return 0; let n = 0; for (const x of arr) if (x < v) n++; return n / arr.length; };
-const pc1 = v => (v * 100).toFixed(v * 100 < 10 ? 1 : 0).replace('.', ',') + '%';
+const pc1 = v => (v * 100).toFixed(v * 100 < 1 ? 2 : v * 100 < 10 ? 1 : 0).replace('.', ',') + '%';
 const POST_TRAITS = [
   ['drama', 'Judul drama / "berita"', /🚨|dicari|klarifikasi|breaking|alert|ditemukan|hilang|pengumuman/i],
   ['promo', 'Promo jelas', /gratis|free|beli \d|buy \d|diskon|potongan|cashback|bayar (hanya )?1|flash sale/i],
