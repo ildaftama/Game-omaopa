@@ -591,7 +591,11 @@ window.ForecastDashboard=(()=>{
  // saran tambah kiriman produk yang sering habis & jarang sisa. Data s.d. D-2 (sama dengan kunci), mulai FROM modul;
  // setelah forecaster menyimpan, angkanya ikut terkunci lewat potret prediksi.
  const demAt=(date,outletId)=>{try{return window.ForecastDemandAdd?.expectRevenue?.(date,outletId)||0;}catch{return 0;}};
- const capW=date=>date>=LOST_CAP_FROM?LOST_CAP[new Date(date+'T12:00:00Z').getUTCDay()]:0;
+ // Kalibrasi berbasis permintaan (owner 2026-12-15): mulai DEM_FROM, kalibrasi membandingkan prediksi dengan terjual +
+ // DEM_K x lost murni. Tambahan lost lama (LOST_CAP + skala yang menyusut sendiri karena omzet tertahan stok) dimatikan
+ // untuk tanggal itu supaya tidak dobel. K=0,5: estimasi lost per sel masih kasar & uji 25 Nov-3 Des menaikkan penuh menurunkan laba.
+ const DEM_FROM='2099-01-01',DEM_MAX=1.15,demK=()=>{const v=Number(window.__demK);return Number.isFinite(v)?v:.5;};
+ const capW=date=>date>=LOST_CAP_FROM&&date<DEM_FROM?LOST_CAP[new Date(date+'T12:00:00Z').getUTCDay()]:0;
  const CAP_SCALE=new Map();let capScaleFn=null;
  const capScale=date=>{if(date<LOST_CAP_FROM)return 0;try{if(capScaleFn)return capScaleFn(date);}catch{}return 1;};
  const lostCap=date=>1+capW(date)*capScale(date);
@@ -637,6 +641,7 @@ window.ForecastDashboard=(()=>{
   const panels=window.PcsPanels.data(),planner=window.ForecastPlanner,cloud=window.ForecastPlanCloud,math=window.PcsMath;
   if(!panels.sales||!panels.orders)return null;
   const list=outletIds(outletId,panels.sales),expected=list.length;
+  const lostRpDay=d=>{try{return window.ForecastWasteLost?.lostRpDay?.(d,list)??null;}catch{return null;}};
   const byDate=new Map();
   for(const row of panels.sales.days){
    if(!list.includes(row.id))continue;
@@ -765,14 +770,18 @@ window.ForecastDashboard=(()=>{
   // 14 hari terakhir 5,49% -> 4,99% (bias +3,7% -> +2,0%), Minggu +11,2% -> +8,7%.
   // Hanya untuk tanggal >= CALIB_FROM supaya prediksi lama yang sudah tampil tidak berubah.
   const CALIB_FROM='2026-11-14',pureVal=new Map(pureSeries.map(r=>[r.date,r.value])),calibCache=new Map();
-  function calib(date){
+  function calib(date,Kx){
    if(date<CALIB_FROM||!lastActual)return 1;
-   const end=isLock(date)?planner.shift(date,-1):date<=lastActual?date:planner.shift(lastActual,1);if(calibCache.has(date+'|'+end))return calibCache.get(date+'|'+end);
+   const dem=Kx!=null||date>=DEM_FROM,K=Kx!=null?Kx:dem?demK():0,ck=date+'|'+(isLock(date)?planner.shift(date,-1):date<=lastActual?date:planner.shift(lastActual,1))+'|'+K;
+   const end=isLock(date)?planner.shift(date,-1):date<=lastActual?date:planner.shift(lastActual,1);if(calibCache.has(ck))return calibCache.get(ck);
    const wd=new Date(date+'T12:00:00Z').getUTCDay();let gA=0,gF=0,gn=0,wA=0,wF=0,wn=0;
-   for(let k=1;k<=84;k++){const d=planner.shift(end,-k),a=pureVal.get(d);if(a==null)continue;const f0=frozenAt(d).pure;if(f0==null||!(f0>0))continue;const f=f0*lostCapFull(d);   // real vs prediksi termasuk tambahan lost penuh, supaya tidak terhitung dua kali
+   for(let k=1;k<=84;k++){const d=planner.shift(end,-k);let a=pureVal.get(d);if(a==null)continue;const f0=frozenAt(d).pure;if(f0==null||!(f0>0))continue;const f=dem?f0:f0*lostCapFull(d);
+    // Owner 2026-12-15 ("prediksi makin kurang, lost tetap tinggi"): pembanding = PERMINTAAN, bukan penjualan yang terpotong
+    // stok habis. a = terjual + K x lost murni (Rupiah). Tanggal tanpa catatan lost dilewati supaya tidak menarik turun.
+    if(dem){const lr=lostRpDay(d);if(lr==null)continue;a+=K*lr;}   // real vs prediksi termasuk tambahan lost penuh, supaya tidak terhitung dua kali
     if(k<=28){gA+=a;gF+=f;gn++;}if(new Date(d+'T12:00:00Z').getUTCDay()===wd){wA+=a;wF+=f;wn++;}}
-   let c=1;if(gn>=7&&gF>0){const g=gA/gF,kw=wn/(wn+4);c=wn&&wF>0?g*(1-kw)+(wA/wF)*kw:g;c=Math.max(.85,Math.min(1.1,1+(c-1)*.75));}
-   calibCache.set(date+'|'+end,c);return c;
+   let c=1;if(gn>=7&&gF>0){const g=gA/gF,kw=wn/(wn+4);c=wn&&wF>0?g*(1-kw)+(wA/wF)*kw:g;c=Math.max(.85,Math.min(dem?DEM_MAX:1.1,1+(c-1)*.75));}
+   calibCache.set(ck,c);return c;
   }
   // Mode optimis (owner 2026-11-23): penjualan yang habis stok tidak boleh menurunkan prediksi berikutnya.
   const OPT_FROM='2026-11-25',calibUsed=date=>{const k=calib(date);return date>=OPT_FROM&&window.ForecastSettings?.get?.().display?.optimistic!==false?Math.max(1,k):k;};
@@ -784,7 +793,7 @@ window.ForecastDashboard=(()=>{
     const obs=sc>0?Math.max(0,Math.min(1,su/sc)):1,s=(n*obs+4)/(n+4);CAP_SCALE.set(k,s);return s;};
    capScaleFn=scaleAt;}
   // Alat uji mundur (owner 2026-12-08, koreksi akhir pekan): tidak dipakai tampilan.
-  if(outletId==='__all__')window.__fdBT=ds=>ds.map(d=>{const f=frozenAt(d).pure;return {d,a:pureVal.get(d)??null,f,c:calib(d),cu:calibUsed(d),adj:adj(d),perf:perf(d),cap:lostCap(d)};});
+  if(outletId==='__all__')window.__fdBT=(ds,Kx)=>ds.map(d=>{const f=frozenAt(d).pure;return {d,a:pureVal.get(d)??null,lr:lostRpDay(d),f,cd:Kx!=null?calib(d,Kx):null,c:calib(d),cu:calibUsed(d),adj:adj(d),perf:perf(d),cap:lostCap(d)};});
   const forecastPureAt=date=>{const fz=isPast(date)||isLock(date),v=fz?frozenAt(date).pure:pureEngine.forecastAt(date);return v==null?null:v*calibUsed(date)*adj(date)*perf(date)*lostCap(date)+(isPast(date)?0:demAt(date,outletId));};
   // Pesanan ikut dikunci (owner 2026-12-09, mulai tanggal 9 Des saja; 10 Des dibiarkan): nilai pesanan yang tercatat
   // di rencana tim saat forecaster menyimpan (baseline, harga rencana), bukan pesanan yang masuk sesudahnya.
