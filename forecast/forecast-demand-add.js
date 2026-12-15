@@ -14,7 +14,9 @@
 window.ForecastDemandAdd=(()=>{
  // indeks rencana (12 produk inti) -> indeks label stok/lost harian
  const PLAN_LAB=[0,1,2,3,6,6,6,7,8,9,11,12];
- const BETA={0:.25,1:.5,3:.5,7:.75,8:.75,10:.75,11:.75};
+ // Owner 2026-12-15: "chiffon langsung naikkan saja, fokus cover lost di Chiffon" -> Chiffon tutup lost penuh (1,0).
+ const BETA={0:.25,1:.5,3:.5,7:1,8:1,10:1,11:1};
+ const CHIF_P=new Set([7,8,10,11]);
  // bagian tambahan yang diperkirakan terjual (uji mundur, lost dianggap 30% lebih kecil supaya tidak optimis)
  const CONV={0:.45,1:.45,3:.45,7:.75,8:.75,10:.75,11:.75};
  const REF={0:56000,1:56000,3:18800,7:33000,8:34000,10:19000,11:18000};
@@ -37,7 +39,7 @@ window.ForecastDemandAdd=(()=>{
     const w=Math.max(S.days[sh(d,1)]?.[id]?.[lab]?.[6]||0,recap[d]?.[id]?.[name]?.[0]||0);
     n++;sup+=x[0]||0;lost+=lo[1]||0;waste+=w;}
    if(n<MIN_N||sup<=0||waste/sup>WMAX)continue;
-   const add=Math.min(Math.round(beta*lost/n),Math.max(2,Math.ceil(.6*sup/n)));
+   const add=Math.min(Math.round(beta*lost/n),Math.max(2,Math.ceil((CHIF_P.has(p)?1:.6)*sup/n)));
    if(add>0)list.push({id,p,add,lostPerDay:lost/n,wastePct:waste/sup*100,n});
   }
   const v={date,list,pcs:list.reduce((s,x)=>s+x.add,0)};cache={key,v};return capChiffon(v);
@@ -58,7 +60,10 @@ window.ForecastDemandAdd=(()=>{
  function baseEstimate(date,p){const S=window.STOCK_DAILY,lab=PLAN_LAB[p];let n=0,t=0;
   for(let k=2;k<=15&&n<7;k++){const d=sh(date,-k),day=S?.days?.[d];if(!day)continue;let s=0;for(const c of Object.values(day))s+=c?.[lab]?.[1]||0;if(s>0){n++;t+=Math.max(0,s-outletOrders(d,p));}}
   return n?Math.round(t/n)+outletOrders(date,p):null;}
- function capChiffon(v){const F=window.ForecastFactoryProd?.days?.[v.date];if(!F)return v;
+ // Owner 2026-12-15 ("chiffon langsung naikkan saja"): mulai CHIF_FREE tambahan Chiffon TIDAK dibatasi stok pabrik
+ // saat ini -- angka Chiffon di rencana menjadi acuan produksi berikutnya (opsi B), jadi batas stok mengunci produksi tetap rendah.
+ const CHIF_FREE='2026-12-16';
+ function capChiffon(v){if(v.date>=CHIF_FREE)return v;const F=window.ForecastFactoryProd?.days?.[v.date];if(!F)return v;
   const fac=factoryOrders(v.date),exact=bases[v.date],info={};let list=v.list;
   for(const p of CHIFFON){const stock=F[p]?.pcs;if(!(stock>0))continue;
    // base = pembagian dasar outlet (+ pesanan outlet); pesanan pabrik dikurangkan terpisah
@@ -75,5 +80,5 @@ window.ForecastDemandAdd=(()=>{
  function expectRevenue(date,outletId,priceOf){const r=forDate(date);if(!r)return 0;let s=0;
   for(const x of r.list){if(outletId&&outletId!=='__all__'&&x.id!==outletId)continue;const pr=(priceOf&&priceOf(x.id,x.p))||REF[x.p]||0;s+=x.add*pr*(CONV[x.p]||0);}
   return s;}
- return {forDate,expectRevenue,setBase,BETA,CONV,FROM};
+ return {forDate,expectRevenue,setBase,BETA,CONV,FROM,CHIF_FREE};
 })();

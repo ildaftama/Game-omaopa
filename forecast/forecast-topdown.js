@@ -394,7 +394,8 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   const cutTip=Object.entries(T).filter(([,x])=>x.cut>0).map(([p,x])=>`${DM_NAME[p]}: `+Object.entries(x.cutBy).map(([id,n])=>`${name(id)} −${n}`).join(', ')).join('\n');
   const trimT=(shortL.length?`<div class="ft-boost ft-alert"><span><b>⚠ Pesanan Chiffon melebihi stok pabrik</b> — ${esc(shortL.join(' · '))}. Kiriman reguler varian ini sudah dinolkan, tapi pesanan customer tetap bisa tidak kebagian. Segera minta dapur buat tambahan atau hubungi pemesan / kurangi pesanan pabrik.</span></div>`:'')
    +(cutL.length?`<div class="ft-boost" title="${esc(cutTip)}"><span><b>Chiffon dipotong otomatis supaya pas stok pabrik</b> (Rekap Produksi): ${esc(cutL.join(' · '))}. Pesanan tidak dipotong — yang dikurangi kiriman reguler di outlet yang biasanya paling banyak sisa. Arahkan kursor untuk rincian per outlet.</span></div>`:'');
-  const overT0=over.length?`<div class="ft-boost"><span><b>Chiffon melebihi stok pabrik</b> (hasil shift pagi di Rekap Produksi): ${esc(over.join(' · '))}. Kurangi di outlet yang sisanya biasanya paling banyak sebelum Simpan.</span></div>`:'';
+  const free=date>=(window.ForecastDemandAdd?.CHIF_FREE||'9999');
+  const overT0=over.length?(free?`<div class="ft-boost ft-alert"><span><b>Chiffon dinaikkan untuk menutup lost sales</b> — rencana melebihi stok pabrik saat ini (Rekap Produksi): ${esc(over.join(' · ').replace(/ → kurangi/g,' → perlu tambah'))}. <b>Kabari dapur untuk menambah produksi Chiffon.</b></span></div>`:`<div class="ft-boost"><span><b>Chiffon melebihi stok pabrik</b> (hasil shift pagi di Rekap Produksi): ${esc(over.join(' · '))}. Kurangi di outlet yang sisanya biasanya paling banyak sebelum Simpan.</span></div>`):'';
   const overT=trimT+overT0;
   if(!r?.pcs)return overT;
   if(draft.dmN>0)return overT+`<div class="ft-boost done"><span>Pembagian otomatis sudah termasuk <b>+${nf(r.pcs)} pcs</b> untuk produk yang sering habis & jarang sisa di ${ids.size} outlet (Chiffon, Malmil Choco, Ogura) — sebagian dari lost harian, sesuai kenaikan prediksi.${chT}</span></div>`;
@@ -414,7 +415,7 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   applyCenters(cells);
   applyTargetedRaise(cells);
   lastDmN=applyDemandAdd(cells);
-  lastTrim=applyStockTrim(cells);
+  lastTrim=date>=(window.ForecastDemandAdd?.CHIF_FREE||'9999')?null:applyStockTrim(cells);
   for(const id in cells)cells[id]=cells[id].map(String);
   return cells;
  }
