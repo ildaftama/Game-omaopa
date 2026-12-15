@@ -210,10 +210,16 @@ function beat(online=true,extra){if(!auth.currentUser||!window.ForecastAuth)retu
 const seenSent={};
 // Owner 2026-11-27: simpan juga JAM baca (30 catatan terakhir) supaya pengirim tahu siapa baca jam berapa.
 const seenLog={},LOGK={chatRead:'chatReads',noticeRead:'noticeReads'};
+// Owner 2026-12-15: jam baca tercatat dari jam perangkat pembaca (HP yang jamnya maju 10 menit tercatat "baca 19.08"
+// padahal baru 18.59). Selisih jam perangkat vs server diukur sekali per sesi (1 baca), lalu jam baca dikoreksi.
+let clockOff=null,clockP=null;
+function serverClock(){if(clockOff!=null)return Promise.resolve(clockOff);if(clockP)return clockP;const u=auth.currentUser;if(!u)return Promise.resolve(0);
+ clockP=(async()=>{try{const t0=Date.now();await setDoc(presRef(u.uid),{at:serverTimestamp(),online:true},{merge:true});const t1=Date.now(),d=await getDoc(presRef(u.uid)),at=d.data()?.at?.toMillis?.();
+  clockOff=at?Math.round(at-(t0+t1)/2):0;if(Math.abs(clockOff)<30e3)clockOff=0;}catch{clockOff=0;}return clockOff;})();return clockP;}
 window.ForecastMarkSeen=async(field,t)=>{if(!['chatRead','noticeRead'].includes(field)||!(t>0)||t<=(seenSent[field]||0)||!auth.currentUser)return;seenSent[field]=t;const k=LOGK[field];
  if(!seenLog[k]){try{const d=await getDoc(presRef(auth.currentUser.uid));seenLog[k]=(d.data()?.[k]||[]).filter(x=>x&&x.m>0).slice(-30);}catch{seenLog[k]=[];}}
  if((seenLog[k].at(-1)?.m||0)>=Math.floor(t))return beat(true,{[field]:Timestamp.fromMillis(Math.floor(t))});
- seenLog[k]=[...seenLog[k],{m:Math.floor(t),s:Date.now()}].slice(-30);
+ const off=await serverClock();seenLog[k]=[...seenLog[k],{m:Math.floor(t),s:Date.now()+off}].slice(-30);
  const base={name:myName(),role:myRole(),char:String(window.ForecastAuth?.role?.char||''),at:serverTimestamp(),online:true,[field]:Timestamp.fromMillis(Math.floor(t))};
  return setDoc(presRef(auth.currentUser.uid),{...base,[k]:seenLog[k]},{merge:true}).catch(()=>setDoc(presRef(auth.currentUser.uid),base,{merge:true}).catch(()=>{}));};
 // Hemat Firestore (owner 2026-12-04): setiap detak dibaca ulang oleh semua tab yang terbuka. Detak tiap 2 menit
