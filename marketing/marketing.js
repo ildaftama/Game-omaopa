@@ -1177,9 +1177,9 @@ function adsTxViz(w) {
     <div class="mk-seg" role="tablist">${Object.entries(TXK).map(([kk, x]) => `<button type="button" data-txm="${kk}" class="${k === kk ? 'on' : ''}"${kk === 'rp' && !fl.some(f => f.m.rp) ? ' disabled title="Data omzet tersedia setelah pembaruan pagi"' : ''}>${x.n}</button>`).join('')}</div></div>
     <ol class="tx-how"><li><b>Sebelum iklan</b><span>rata-rata ${TXK[k].u} per hari selama 28 hari sebelum iklan mulai, di outlet wilayah sasaran iklan.</span></li>
       <li><b>Seperti biasa (tanpa iklan)</b><span>angka sebelum iklan × perubahan di <i>outlet pembanding</i> — provinsi yang tidak diiklankan — pada tanggal yang sama. Pembanding ikut kena musim, gajian, cuaca & libur yang sama, jadi sisanya kemungkinan karena iklan.</span></li>
-      <li><b>Dampak iklan</b><span>angka nyata selama iklan − perkiraan seperti biasa. Bar hijau = naik lebih cepat dari biasanya.</span></li></ol>
-    <div class="tx-body"><section><p class="dm-sum"><b>${fmt(good)} dari ${fmt(ok.length)}</b> periode iklan diikuti ${TXK[k].u} yang naik lebih cepat dari biasanya. Klik periode untuk rinciannya.</p>
-      <div class="lv-rows">${fl.map(row).join('')}<div class="lv-row lv-ax" aria-hidden="true"><span></span><span class="lv-axt"><span>← di bawah biasanya</span><span>di atas biasanya →</span></span><span></span></div></div></section>
+      <li><b>Dampak iklan</b><span>angka nyata selama iklan − perkiraan seperti biasa. Bar hijau = lebih baik dari perkiraan tanpa iklan, merah muda = lebih buruk.</span></li></ol>
+    <div class="tx-body"><section><p class="dm-sum"><b>${fmt(good)} dari ${fmt(ok.length)}</b> periode iklan, ${TXK[k].u} outlet lebih baik dari perkiraan tanpa iklan. Klik periode untuk rinciannya.</p>
+      <div class="lv-rows">${fl.map(row).join('')}<div class="lv-row lv-ax" aria-hidden="true"><span></span><span class="lv-axt"><span>← lebih buruk dari perkiraan</span><span>lebih baik →</span></span><span></span></div></div></section>
       <section class="tx-det">${txDetail(sel, k)}</section></div>
     <details class="tx-more"><summary>Kenapa cara ini, dan batasannya</summary><ul>
       <li>Membandingkan dengan bulan lalu saja menyesatkan: transaksi naik-turun karena musim, tanggal gajian, libur sekolah, cuaca. Outlet pembanding mengalami hal yang sama di tanggal yang sama, jadi bedanya lebih mungkin karena iklan.</li>
@@ -1206,11 +1206,11 @@ function txDetail(f, k) {
   const m = f.m[k], X = TXK[k], cn = CMP_NAME(f);
   if (!m) return `<p class="mk-empty">Data ${X.u} untuk periode ini belum tersedia.</p>`;
   const bName = m.base === 'c' ? `${cn} (tidak diiklankan) ${sgn(m.cCh * 100)}` : m.base === 'ly' ? `tanggal yang sama tahun lalu ${sgn(m.ly * 100)}` : 'tidak ada pembanding — dianggap sama dengan sebelum iklan';
-  const verdict = m.lift >= .05 ? ['good', 'Naik lebih cepat dari biasanya'] : m.lift <= -.05 ? ['bad', 'Di bawah biasanya'] : ['', 'Tidak terlihat beda dari biasanya'];
+  const verdict = m.lift >= .05 ? ['good', 'Lebih baik dari perkiraan tanpa iklan'] : m.lift <= -.05 ? ['bad', 'Lebih buruk dari perkiraan tanpa iklan'] : ['', 'Sama dengan perkiraan tanpa iklan'];
   const mx = Math.max(m.pre, m.exp, m.now) || 1, bar = (n, v, cls, sub) => `<div class="tx-b"><span>${n}<small>${sub}</small></span><span class="tx-bt"><i class="${cls}" style="width:${(v / mx * 100).toFixed(1)}%"></i></span><b>${X.f(v)}</b></div>`;
   const tx = f.m.tx, r = f.m.rp, roas = r && r.extra > 0 ? r.extra / f.sp : null, cpt = tx && tx.extra > 0 ? f.sp / tx.extra : null;
   const seasonWarn = (m.base === 'c' && m.ly != null ? (m.ly >= .03 && m.ch >= .03 && Math.abs(m.ly - m.ch) < .03 ? `<li>Tanggal yang sama tahun lalu (tanpa iklan) juga ${sgn(m.ly * 100)} — sebagian kenaikan bisa karena musim.</li>` : `<li>Pola tanggal sama tahun lalu (tanpa iklan): ${sgn(m.ly * 100)}.</li>`) : '')
-    + (m.base === 'c' && m.lift >= .05 && m.ch < .03 ? `<li>Hati-hati: ${X.u} wilayah iklan sendiri hanya ${sgn(m.ch * 100)}; dampak terbaca besar karena ${cn} turun ${sgn(m.cCh * 100)}. Cek apakah ada hal lain di sana (outlet tutup/renovasi, stok habis, cuaca).</li>` : '')
+    + (m.base === 'c' && m.lift >= .05 && m.ch < .03 ? `<li>Hati-hati: ${X.u} wilayah iklan sendiri ${m.ch < 0 ? 'justru turun' : 'hanya naik'} ${sgn(m.ch * 100)}; dampak terbaca besar karena ${cn} turun ${sgn(m.cCh * 100)}. Cek apakah ada hal lain di sana (outlet tutup/renovasi, stok habis, cuaca).</li>` : '')
     + (m.base === 'c' && m.lift <= -.05 && m.ch > -.03 ? `<li>${X.u[0].toUpperCase() + X.u.slice(1)} wilayah iklan sendiri ${sgn(m.ch * 100)}, tapi ${cn} naik lebih cepat (${sgn(m.cCh * 100)}).</li>` : '');
   return `<div class="tx-dh"><div><b>${rangeText(f.a, f.b)}</b><small>${f.days} hari · belanja ${rp(f.sp)} · sasaran ${TGT[f.tgt]}${f.season.length ? ' · ' + esc(f.season.join(', ')) : ''}</small></div><span class="mk-chip ${verdict[0]}">${verdict[1]}</span></div>
     <p class="tx-story">${X.n} outlet ${TGT[f.tgt]} rata-rata <b>${X.f(m.pre)}/hari</b> sebelum iklan, menjadi <b>${X.f(m.now)}/hari</b> selama iklan (${sgn(m.ch * 100)}). Pembanding: ${bName}. Jadi <b>seperti biasa</b> diperkirakan ${X.f(m.exp)}/hari; selisihnya <b class="${m.lift >= 0 ? 'pos' : 'neg'}">${sgn(m.lift * 100)}</b> ≈ <b>${m.extra >= 0 ? '+' : '−'}${X.f(Math.abs(m.extra))}</b> ${X.u} selama ${f.v?.n || f.days} hari.</p>
