@@ -15,13 +15,26 @@ window.ForecastUrgent=(()=>{
  const saveRead=()=>{try{localStorage.setItem(RK(),JSON.stringify([...read].slice(-100)));}catch{}};
  const pending=()=>items.filter(n=>n.by!==me()&&!read.has(n.id)).sort((a,b)=>ms(b.at)-ms(a.at));
 
+ // ---------- Suara alarm (owner 2026-12-15: "suara notifnya kenceng") ----------
+ // Bunyi keras 3 kali saat pop-up muncul. Browser hanya mengizinkan suara setelah ada klik/ketik di halaman; bila belum,
+ // bunyi diputar pada klik/ketik pertama berikutnya.
+ let ac=null,pendingAlarm=false;
+ function alarmNow(){
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();if(ac.state!=='running')return false;
+  const t0=ac.currentTime,k=ac.createDynamicsCompressor();k.threshold.value=-6;k.knee.value=4;k.ratio.value=3;k.connect(ac.destination);
+  for(let r=0;r<3;r++)[[880,0],[1318.5,.18],[880,.36],[1318.5,.54]].forEach(([f,d])=>{const st=t0+r*1.0+d,o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain();
+   o.type='square';o.frequency.value=f;o2.type='sawtooth';o2.frequency.value=f*1.005;g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(.9,st+.01);g.gain.setValueAtTime(.9,st+.13);g.gain.exponentialRampToValueAtTime(.0001,st+.17);
+   o.connect(g);o2.connect(g);g.connect(k);o.start(st);o2.start(st);o.stop(st+.18);o2.stop(st+.18);});
+  return true;}
+ function alarm(){try{if(alarmNow())return;}catch{}pendingAlarm=true;}
+ for(const ev of ['pointerdown','keydown','touchstart'])window.addEventListener(ev,()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().then(()=>{if(pendingAlarm){pendingAlarm=false;try{alarmNow();}catch{}}});else if(pendingAlarm){pendingAlarm=false;alarmNow();}}catch{}},{capture:true,passive:true});
  // ---------- Pop-up ----------
  function popup(force){
   if(showing||document.hidden)return;const list=pending().filter(n=>force||!(snooze[n.id]>Date.now()));const n=list[0];if(!n)return;
   showing=n.id;const m=document.createElement('div');m.className='ur-modal';const more=list.length>1?`<span class="ur-more">+${list.length-1} pemberitahuan urgent lain</span>`:'';
   m.innerHTML=`<div class="ur-card" role="alertdialog" aria-modal="true" aria-labelledby="ur-t" aria-describedby="ur-x"><div class="ur-head"><span class="ur-badge">⚠️ URGENT</span>${more}</div><h3 id="ur-t">${esc(n.title||'Pemberitahuan penting')}</h3><div id="ur-x" class="ur-text">${rich(n.text)}</div><p class="ur-meta">Dari ${esc(n.byName||'Master')} · ${esc(fmt(n.at))}</p><p class="ur-msg" role="status"></p><div class="ur-actions">${n.link?`<button type="button" class="button quiet" data-ur-go="${esc(n.link)}">Buka ${esc(N()?.linkLabel?.(n.link)||'tab')} →</button>`:''}<button type="button" class="button quiet" data-ur-later>Nanti</button><button type="button" class="button fp-primary" data-ur-read>Tandai sudah dibaca</button></div></div>`;
-  document.body.appendChild(m);setTimeout(()=>m.querySelector('[data-ur-read]')?.focus(),0);
-  const close=()=>{m.remove();showing=null;};
+  document.body.appendChild(m);setTimeout(()=>m.querySelector('[data-ur-read]')?.focus(),0);alarm();
+  const close=()=>{m.remove();showing=null;pendingAlarm=false;};
   m.addEventListener('click',async e=>{
    if(e.target.closest('[data-ur-later]')){snooze[n.id]=Date.now()+REPEAT_MIN*60e3;close();setTimeout(()=>popup(),300);return;}
    const go=e.target.closest('[data-ur-go]');if(go){snooze[n.id]=Date.now()+REPEAT_MIN*60e3;close();N()?.goTo?.(go.dataset.urGo);return;}

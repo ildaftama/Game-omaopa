@@ -18,7 +18,7 @@ window.ForecastNotice=(()=>{
  const linkLabel=k=>(LINKS.find(l=>l[0]===k)||[])[1]||'';
  const shortLabel=k=>linkLabel(k).split(' · ').pop();
  // Teks aman (sudah di-escape) dengan alamat web dijadikan tautan.
- const rich=t=>esc(t).replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g,u=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+ const rich=t=>esc(t).replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g,u=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`).replace(/\*\*([^*\n]{1,200})\*\*/g,'<b>$1</b>');   // **tebal** (owner 2026-12-15)
  const A=()=>window.ForecastNoticeAPI,me=()=>A()?.uid?.();
  let items=[],first=true,el=null,open=false,seenBefore=0,toastT=null,audio=null,cleaned=false;
  const readKey=()=>'forecast-notice-read-'+me();
