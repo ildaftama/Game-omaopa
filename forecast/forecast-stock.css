@@ -544,3 +544,11 @@ details.st-dad:not([open])>small{display:none}
 .st-agec{color:#b3361f;font-weight:700}
 .st-agew{color:#b3361f}
 .st-age ul{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+
+/* Owner 2026-12-15: lebar kolom produk sama di semua tabel area, supaya stok mudah dibaca ke bawah (vertikal). */
+.st-grid{table-layout:fixed;min-width:calc(190px + var(--stc,14) * 78px)}
+.st-grid thead th:first-child{width:190px}
+.st-grid thead th:not(:first-child){overflow:hidden;text-overflow:ellipsis}
+.st-grid td{white-space:normal;overflow-wrap:anywhere}
+.st-grid tbody th{white-space:normal}
+@media (max-width:720px){.st-grid{min-width:calc(140px + var(--stc,14) * 70px)}.st-grid thead th:first-child{width:140px}}

@@ -142,7 +142,7 @@ window.addEventListener('pcs-selection-changed',()=>{if(['pcs','orders'].include
 // Performa forecaster (owner 2026-11-24): tab utama paling kanan, khusus Master, Factory Manager, SPV.
 // Owner 2026-12-01: pindah aplikasi Forecast / CS · Pesanan untuk akun yang boleh mengisi pesanan CS.
 {const ap=document.getElementById('app-switch');if(ap)ap.hidden=!window.ForecastRolePolicy?.csUser?.(window.ForecastAuth?.role);}
-if(!window.ForecastRolePolicy?.auditView?.(window.ForecastAuth?.role)){const pf=document.querySelector('[data-focus="perf"]');if(pf)pf.hidden=true;}
+if(!window.ForecastRolePolicy?.auditView?.(window.ForecastAuth?.role)&&!window.ForecastRolePolicy?.forecasterOnly?.(window.ForecastAuth?.role)){const pf=document.querySelector('[data-focus="perf"]');if(pf)pf.hidden=true;}
 // Catatan (owner 2026-12-07): tab khusus Master.
 {const nt=document.querySelector('[data-focus="notes"]');if(nt)nt.hidden=!window.ForecastRolePolicy?.auditView?.(window.ForecastAuth?.role);window.ForecastMasterNotes?.badge?.();}
 window.addEventListener('forecast-perf-render',()=>{if(focus==='perf')schedule();});
