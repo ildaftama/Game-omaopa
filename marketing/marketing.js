@@ -330,6 +330,7 @@ function prep(x) {
     ig: { f: igDays[0], l: igDays.at(-1), name: 'Instagram' },
     ads: { f: adsDays[0] || x.until, l: x.until, name: 'Iklan' },
     rv: { f: rvFirst < g.start ? rvFirst : g.start, l: x.until, name: 'Ulasan' },
+    v: { f: g.visits?.last ? g.visits.start : null, l: g.visits?.last || null, name: 'Kasir' },
   };
   const firstAll = [src.g.f, src.ig.f, src.ads.f].filter(Boolean).sort()[0] || x.until;
   return { raw: x, until: x.until, updatedAt: x.updatedAt, g, m, locations, locById, perfLocs, ig, adsByDay, rv, src, firstAll, cache: {} };
@@ -346,6 +347,13 @@ function gTot(key) {
   return (D.cache[ck] = t);
 }
 const gVal = (key, loc) => { const arr = loc ? D.g.perLoc[loc][key] : gTot(key); return d => { const i = gIdx(d); return i >= 0 && i < arr.length ? arr[i] : null; }; };
+// Kunjungan outlet = jumlah transaksi kasir ESB per hari (Google tidak memberi jumlah pengunjung).
+function vTot() {
+  const ck = 'v' + S.area + '|' + S.outlet; if (D.cache[ck]) return D.cache[ck];
+  const t = []; for (const [id, a] of Object.entries(D.g.visits?.byLoc || {})) if (inArea(id)) a.forEach((x, i) => { t[i] = (t[i] || 0) + x; });
+  return (D.cache[ck] = t);
+}
+const vVal = loc => { const V = D.g.visits; if (!V?.last) return () => null; const arr = loc ? V.byLoc[loc] : vTot(); if (!arr) return () => null; return d => d < V.start || d > V.last ? null : (arr[daysBetween(V.start, d)] || 0); };
 const igVal = d => D.ig?.reach?.[d] ?? (d >= D.src.ig.f && d <= D.src.ig.l ? 0 : null);
 const adsVal = (k = 'spend') => d => D.adsByDay[d]?.[k] ?? (d >= D.src.ads.f && d <= D.src.ads.l ? 0 : null);
 const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
@@ -620,7 +628,9 @@ function gKpi(label, key) {
 function kpiBlock() {
   const wi = wnd('ig'), wa = wnd('ads'), wr = wnd('rv');
   const igc = curSum(igVal, wi), sp = curSum(adsVal(), wa), r = wr ? rvStats(rvIn(wr.a, wr.b)) : null;
-  return `<div class="mk-grid mk-kpis">${gKpi('Dilihat di Google', 'imp')}${gKpi('Klik rute ke outlet', 'dir')}${gKpi('Klik telepon', 'call')}
+  const wv = wnd('v'), vc = curSum(vVal(), wv);
+  const vk = D.g.visits ? kpi({ label: 'Kunjungan outlet', src: 'KASIR', val: vc == null ? noData : compact(vc), d: delta(pct(vc, lySum(vVal(), wv))), foot: wv ? winFoot(wv) + ' · transaksi' : 'belum ada data', sp: spark(sparkPts(vVal(), wv)), go: 'maps' }) : '';
+  return `<div class="mk-grid mk-kpis">${gKpi('Dilihat di Google', 'imp')}${gKpi('Klik rute ke outlet', 'dir')}${vk}${gKpi('Klik telepon', 'call')}
     ${D.ig ? kpi({ label: 'Jangkauan Instagram', src: 'IG', val: igc == null ? noData : compact(igc), d: delta(pct(igc, lySum(igVal, wi))), foot: winFoot(wi), sp: spark(sparkPts(igVal, wi)), go: 'ig' }) : ''}
     ${kpi({ label: 'Belanja iklan Meta', src: 'ADS', val: sp == null ? noData : rp(sp), d: delta(pct(sp, lySum(adsVal(), wa))), foot: winFoot(wa), sp: spark(sparkPts(adsVal(), wa)), go: 'iklan' })}
     ${kpi({ label: 'Ulasan Google', src: 'MAPS', val: r?.n ? `${r.avg.toFixed(2).replace('.', ',')}<span class="k-sub"> ★ · ${fmt(r.n)} ulasan</span>` : noData, d: r?.n ? `<span class="mk-delta ${r.rep / r.n < .5 ? 'down' : 'up'}" title="Ulasan yang sudah dibalas">${Math.round(r.rep / r.n * 100)}% dibalas</span>` : '', foot: winFoot(wr), go: 'ulasan' })}</div>`;
@@ -634,6 +644,7 @@ function insights() {
     if (rows.length > 1 && w.days >= 7) { const lo = rows[0], hi = rows.at(-1); if (lo.d < 0) L.push(['bad', '▼', `Klik rute paling turun: ${esc(lo.l.short)} (${lo.d.toFixed(0)}% ${vsLabel()}).`, `${fmt(lo.c)} klik rute, pembanding ${fmt(lo.p)}.`]); if (hi.d > 0) L.push(['good', '▲', `Klik rute paling naik: ${esc(hi.l.short)} (+${hi.d.toFixed(0)}%).`, `${fmt(hi.c)} klik rute, pembanding ${fmt(hi.p)}.`]); }
     const fc = gVal('call'), p = pct(curSum(fc, w), lySum(fc, w)); if (p != null && p < -20) L.push(['bad', '☎', `Klik telepon turun ${Math.abs(p).toFixed(0)}% ${vsLabel()}.`, 'Periksa nomor telepon di profil Google tiap outlet masih aktif dan diangkat.']);
   }
+  const wv = wnd('v'); if (wv?.hasLy && wv.days >= 7) { const c = curSum(vVal(), wv), p = pct(c, lySum(vVal(), wv)), pd = w?.hasLy ? pct(curSum(gVal('dir'), w), lySum(gVal('dir'), w)) : null; if (p != null) L.push([p < -5 ? 'bad' : p > 5 ? 'good' : 'info', '⌂', `Kunjungan outlet (transaksi kasir) ${p >= 0 ? 'naik' : 'turun'} ${Math.abs(p).toFixed(0)}% ${vsLabel()}.`, `${fmt(c)} transaksi${pd != null ? ` · klik rute Google ${pd >= 0 ? '+' : ''}${pd.toFixed(0)}%` : ''}. ${pd != null && pd < p - 15 ? 'Klik rute turun lebih dalam dari kunjungan: pelanggan lama datang tanpa Maps, pelanggan baru dari Maps berkurang.' : ''}`]); }
   const kw = D.g.keywords || []; if (kw.length) { const tot = sum(kw.map(k => k[1])), br = sum(kw.filter(k => /oma|opa/.test(k[0])).map(k => k[1])); L.push(['info', 'G', `${Math.round(br / tot * 100)}% pencarian yang menemukan outlet memakai nama merek.`, 'Pencarian umum seperti "toko roti terdekat" masih kecil — ruang untuk pelanggan baru (data 6 bulan terakhir).']); }
   const wa = wnd('ads');
   if (wa) { const ms = new Set(dates(wa.a, wa.b).map(d => d.slice(0, 7))), camps = (D.m.ads?.campaigns || []).filter(c => ms.has(c.m)), spd = sum(camps.map(c => c.spend)), aw = sum(camps.filter(c => /AWARENESS|REACH/.test(c.obj)).map(c => c.spend)); if (spd > 0) L.push([aw / spd > .6 ? 'bad' : 'info', 'Rp', `${Math.round(aw / spd * 100)}% belanja iklan bertujuan Awareness.`, 'Awareness membeli jangkauan murah, tapi jarang mendorong kunjungan. Traffic ke Google Maps/WhatsApp lebih dekat ke penjualan.']); }
@@ -650,33 +661,47 @@ function vRingkasan(el) {
 }
 
 // ---- Google Maps ----
-const MM = { imp: 'Dilihat', dir: 'Klik rute', call: 'Telepon', web: 'Klik website' };
+const MM = { imp: 'Dilihat', dir: 'Klik rute', vis: 'Kunjungan', call: 'Telepon', web: 'Klik website' };
+const mmVal = (k, loc) => k === 'vis' ? vVal(loc) : gVal(k, loc);
+// Corong Google -> outlet pada tanggal yang sama (data Google tertinggal ±3 hari, jadi ikut jendela Google).
+function funnelCard(w) {
+  if (!D.g.visits?.last) return '';
+  const vw = wnd('v'), b = w.b < (vw?.b || w.b) ? w.b : vw.b, ww = { ...w, b, days: daysBetween(w.a, b) + 1 }, ww2 = w.hasLy ? { ...ww, pb: w.pa ? addDays(w.pa, daysBetween(w.a, b)) : w.pb } : ww;
+  const val = (fn) => [curSum(fn, ww), w.hasLy ? lySum(fn, ww2) : null], [imp, impP] = val(gVal('imp')), [dir, dirP] = val(gVal('dir')), [vis, visP] = val(vVal());
+  if (!vis) return '';
+  const step = (lab, v, p, sub) => `<div class="fn-step"><span>${lab}</span><b>${compact(v)}</b>${delta(pct(v, p))}<small>${sub}</small></div>`;
+  return `<article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Dari Google ke outlet</h2><p>${esc(scopeLabel())} · ${rangeText(ww.a, ww.b)} · tanggal sama untuk ketiga angka</p></div></div>
+    <div class="fn-row">${step('Dilihat di Google', imp, impP, 'Penelusuran + Maps')}<i class="fn-arr">→</i>${step('Klik rute', dir, dirP, imp ? `${(dir / imp * 100).toFixed(1).replace('.', ',')}% dari yang melihat` : '')}<i class="fn-arr">→</i>${step('Kunjungan outlet', vis, visP, `transaksi kasir · ${dir ? fmt(Math.round(dir / vis * 100)) + ' klik rute per 100 kunjungan' : ''}`)}</div>
+    <p class="mk-note">Google tidak memberi jumlah orang yang benar-benar datang. Kunjungan = jumlah transaksi kasir (ESB) di outlet: orang yang datang dan membeli (nota dengan dua cara bayar terhitung dua). Data kasir s.d. ${dLabelY(D.g.visits.last)}.</p></article>`;
+}
 function vMaps(el) {
   const w = wnd('g'), cw = cwnd('g'), wr = wnd('rv');
   if (!w) { el.innerHTML = '<article class="mk-card"><p class="mk-empty">Data Google belum ada untuk periode ini (tersedia mulai ' + dLabelY(D.src.g.f) + ').</p></article>'; return; }
   const rows = D.perfLocs.filter(l => inArea(l.id)).map(l => {
     const r = { l, name: l.short };
     for (const k of ['imp', 'dir', 'call']) { const fn = gVal(k, l.id); r[k] = curSum(fn, w) || 0; r[k + 'P'] = lySum(fn, w); r[k + 'D'] = pct(r[k], r[k + 'P']); }
+    { const fn = vVal(l.id); r.vis = curSum(fn, w); r.visD = pct(r.vis, lySum(fn, w)); r.rpk = r.vis ? r.dir / r.vis * 100 : null; }
     r.un = wr ? rvIn(wr.a, wr.b, l.id).filter(needsReply).length : 0; r.rating = l.rating; r.reviews = l.reviews; return r; });
   const [sk, sd] = S.sort; rows.sort((a, b) => sk === 'name' ? a.name.localeCompare(b.name) * sd : ((a[sk] ?? -1e9) - (b[sk] ?? -1e9)) * sd);
   const maxImp = Math.max(...rows.map(r => r.imp), 1), shown = S.more.outlets ? rows.length : Math.min(10, rows.length);
   const th = (k, t) => `<th data-sort="${k}" class="${sk === k ? 'sorted' : ''}">${t}${sk === k ? (sd < 0 ? ' ↓' : ' ↑') : ''}</th>`;
   const kw = D.g.keywords || [], tot = sum(kw.map(k => k[1])) || 1, brand = kw.filter(k => /oma|opa/.test(k[0])), gen = kw.filter(k => !/oma|opa/.test(k[0])), bShare = sum(brand.map(k => k[1])) / tot, kwN = S.more.kw ? 30 : 8;
-  const detail = r => { const rs = rvIn(wr?.a || w.a, wr?.b || w.b, r.l.id).slice(0, 3); return `<tr class="mk-detail"><td colspan="8"><div class="mk-detail-grid"><div><div class="mk-card-head" style="margin-bottom:6px"><h3>${esc(r.l.title)}</h3>${r.l.maps ? `<a class="mk-pill-link" href="${esc(r.l.maps)}" target="_blank" rel="noopener">Buka di Google Maps ↗</a>` : ''}</div><div class="mk-chart" id="c-loc"></div></div><div><h3 style="margin-bottom:8px">Ulasan di periode ini</h3><div class="mk-reviews">${reviewCards(rs)}</div>${rs.length ? `<button type="button" class="mk-more" data-go="ulasan" data-loc="${esc(r.l.id)}">Lihat semua ulasan ${esc(r.l.short)} →</button>` : ''}</div></div></td></tr>`; };
-  el.innerHTML = `<article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Tren Google Maps</h2><p>${esc(scopeLabel())}${cw.hasLy || S.cmp === 'none' ? '' : ' · data pembanding belum tersedia'}</p></div><div class="mk-head-ctl">${granCtl()}<div class="mk-seg" id="mk-mseg">${Object.entries(MM).map(([k, v]) => `<button type="button" data-m="${k}" class="${S.mapsMetric === k ? 'on' : ''}">${v}</button>`).join('')}</div></div></div><div class="mk-chart" id="c-maps"></div><div style="margin-top:8px">${legend(cw.hasLy)}</div></article>
+  const detail = r => { const rs = rvIn(wr?.a || w.a, wr?.b || w.b, r.l.id).slice(0, 3); return `<tr class="mk-detail"><td colspan="11"><div class="mk-detail-grid"><div><div class="mk-card-head" style="margin-bottom:6px"><h3>${esc(r.l.title)}</h3>${r.l.maps ? `<a class="mk-pill-link" href="${esc(r.l.maps)}" target="_blank" rel="noopener">Buka di Google Maps ↗</a>` : ''}</div><div class="mk-chart" id="c-loc"></div></div><div><h3 style="margin-bottom:8px">Ulasan di periode ini</h3><div class="mk-reviews">${reviewCards(rs)}</div>${rs.length ? `<button type="button" class="mk-more" data-go="ulasan" data-loc="${esc(r.l.id)}">Lihat semua ulasan ${esc(r.l.short)} →</button>` : ''}</div></div></td></tr>`; };
+  el.innerHTML = funnelCard(w) + `<article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Tren Google Maps</h2><p>${esc(scopeLabel())}${cw.hasLy || S.cmp === 'none' ? '' : ' · data pembanding belum tersedia'}</p></div><div class="mk-head-ctl">${granCtl()}<div class="mk-seg" id="mk-mseg">${Object.entries(MM).map(([k, v]) => `<button type="button" data-m="${k}" class="${S.mapsMetric === k ? 'on' : ''}">${v}</button>`).join('')}</div></div></div><div class="mk-chart" id="c-maps"></div><div style="margin-top:8px">${legend(cw.hasLy)}</div></article>
   <article class="mk-card" style="margin-bottom:14px" data-card="outlets"><div class="mk-card-head"><div><h2>Per outlet</h2><p>Klik baris untuk tren dan ulasan outlet · Δ = ${esc(vsLabel())} · ${winFoot(w)}</p></div><span class="mk-count">${fmt(rows.length)} outlet</span></div>
-  <div class="mk-table-wrap"><table class="mk-table" id="mk-otable"><thead><tr>${th('name', 'Outlet')}${th('imp', 'Dilihat')}${th('impD', 'Δ')}${th('dir', 'Klik rute')}${th('dirD', 'Δ')}${th('call', 'Telepon')}${th('rating', 'Rating')}${th('un', 'Perlu dibalas')}</tr></thead><tbody>
-  ${rows.slice(0, shown).map(r => `<tr class="row${S.open === r.l.id ? ' open' : ''}" data-loc="${r.l.id}"><td class="name">${esc(r.l.short)}<small>${esc(r.l.city)}${r.l.status && r.l.status !== 'OPEN' ? ' · ' + (r.l.status === 'CLOSED_TEMPORARILY' ? 'tutup sementara' : 'tutup') : ''}</small></td><td>${fmt(r.imp)}<span class="mk-bar-in" style="width:${Math.round(r.imp / maxImp * 46)}px"></span></td><td>${delta(r.impD)}</td><td>${fmt(r.dir)}</td><td>${delta(r.dirD)}</td><td>${fmt(r.call)}</td><td>${r.rating ? r.rating.toFixed(1).replace('.', ',') + ' <span class="muted">(' + fmt(r.reviews) + ')</span>' : '<span class="muted">—</span>'}</td><td>${r.un ? `<span class="mk-chip ${r.un >= 10 ? 'bad' : 'warn'}">${r.un}</span>` : '<span class="muted">0</span>'}</td></tr>${S.open === r.l.id ? detail(r) : ''}`).join('')}
-  </tbody></table></div>${moreBtn('outlets', rows.length, shown, 'outlet')}<p class="mk-note">Data Google tertinggal ±3 hari (terakhir ${dLabelY(D.src.g.l)}). Rating = seluruh ulasan sejak profil dibuat.</p></article>
+  <div class="mk-table-wrap"><table class="mk-table" id="mk-otable"><thead><tr>${th('name', 'Outlet')}${th('imp', 'Dilihat')}${th('impD', 'Δ')}${th('dir', 'Klik rute')}${th('dirD', 'Δ')}${D.g.visits ? th('vis', 'Kunjungan') + th('visD', 'Δ') + th('rpk', 'Rute/100 kunj.') : ''}${th('call', 'Telepon')}${th('rating', 'Rating')}${th('un', 'Perlu dibalas')}</tr></thead><tbody>
+  ${rows.slice(0, shown).map(r => `<tr class="row${S.open === r.l.id ? ' open' : ''}" data-loc="${r.l.id}"><td class="name">${esc(r.l.short)}<small>${esc(r.l.city)}${r.l.status && r.l.status !== 'OPEN' ? ' · ' + (r.l.status === 'CLOSED_TEMPORARILY' ? 'tutup sementara' : 'tutup') : ''}</small></td><td>${fmt(r.imp)}<span class="mk-bar-in" style="width:${Math.round(r.imp / maxImp * 46)}px"></span></td><td>${delta(r.impD)}</td><td>${fmt(r.dir)}</td><td>${delta(r.dirD)}</td>${D.g.visits ? `<td>${r.vis == null ? '<span class="muted">—</span>' : fmt(r.vis)}</td><td>${r.vis == null ? '' : delta(r.visD)}</td><td>${r.rpk == null ? '<span class="muted">—</span>' : r.rpk.toFixed(1).replace('.', ',')}</td>` : ''}<td>${fmt(r.call)}</td><td>${r.rating ? r.rating.toFixed(1).replace('.', ',') + ' <span class="muted">(' + fmt(r.reviews) + ')</span>' : '<span class="muted">—</span>'}</td><td>${r.un ? `<span class="mk-chip ${r.un >= 10 ? 'bad' : 'warn'}">${r.un}</span>` : '<span class="muted">0</span>'}</td></tr>${S.open === r.l.id ? detail(r) : ''}`).join('')}
+  </tbody></table></div>${moreBtn('outlets', rows.length, shown, 'outlet')}<p class="mk-note">Data Google tertinggal ±3 hari (terakhir ${dLabelY(D.src.g.l)}); kolom kunjungan memakai tanggal yang sama. Kunjungan = transaksi kasir. Rute/100 kunj. = klik rute Google per 100 transaksi: makin tinggi, makin besar peran Maps membawa pembeli. Rating = seluruh ulasan sejak profil dibuat.</p></article>
   <article class="mk-card" data-card="kw"><div class="mk-card-head"><div><h2>Kata kunci pencarian</h2><p>6 bulan terakhir, semua outlet · tidak ikut filter periode & area</p></div></div>
   <div class="mk-legend"><span><i class="box" style="background:var(--s1)"></i>Nama merek ${Math.round(bShare * 100)}%</span><span><i class="box" style="background:var(--s2)"></i>Pencarian umum ${Math.round((1 - bShare) * 100)}%</span></div>
   <div class="mk-split"><i style="width:${bShare * 100}%;background:var(--s1)"></i><i style="flex:1;background:var(--s2)"></i></div>
   <div class="mk-grid mk-half" style="margin:0"><div><h3 style="margin:6px 0 8px">Pencarian umum teratas</h3><div class="mk-kw">${gen.slice(0, kwN).map(k => `<span>${esc(k[0])}</span><b>${fmt(k[1])}</b>`).join('') || '<span class="muted">—</span>'}</div></div><div><h3 style="margin:6px 0 8px">Nama merek teratas</h3><div class="mk-kw">${brand.slice(0, kwN).map(k => `<span>${esc(k[0].length > 42 ? k[0].slice(0, 42) + '…' : k[0])}</span><b>${fmt(k[1])}</b>`).join('')}</div></div></div>${Math.max(gen.length, brand.length) > 8 ? `<button type="button" class="mk-more" data-more="kw">${S.more.kw ? 'Ringkas' : 'Tampilkan lebih banyak kata kunci'}</button>` : ''}</article>`;
-  lineChart($('#c-maps'), { pts: series(gVal(S.mapsMetric), cw), name: MM[S.mapsMetric] });
+  const cv = S.mapsMetric === 'vis' ? (cwnd('v') || cw) : cw;
+  lineChart($('#c-maps'), { pts: series(mmVal(S.mapsMetric), cv), name: MM[S.mapsMetric] });
   $('#mk-mseg').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { S.mapsMetric = b.dataset.m; render(); } };
   $('#mk-otable thead').onclick = e => { const t = e.target.closest('[data-sort]'); if (!t) return; const k = t.dataset.sort; S.sort = [k, S.sort[0] === k ? -S.sort[1] : (k === 'name' ? 1 : -1)]; render(); };
   $('#mk-otable tbody').onclick = e => { if (e.target.closest('[data-go]')) return; const tr = e.target.closest('tr.row'); if (!tr) return; S.open = S.open === tr.dataset.loc ? null : tr.dataset.loc; render(); };
-  if (S.open && D.g.perLoc[S.open]) lineChart($('#c-loc'), { pts: series(gVal(S.mapsMetric, S.open), cw), name: MM[S.mapsMetric], h: 170 });
+  if (S.open && D.g.perLoc[S.open]) lineChart($('#c-loc'), { pts: series(mmVal(S.mapsMetric, S.open), cv), name: MM[S.mapsMetric], h: 170 });
 }
 
 function reviewCards(list) {
@@ -742,10 +767,48 @@ function vIg(el) {
     ${kpi({ label: 'Rata-rata jangkauan / postingan', src: 'IG', val: posts.length ? compact(avg(posts)) : noData, d: delta(lyPosts.length && posts.length ? pct(avg(posts), avg(lyPosts)) : null), foot: `${fmt(posts.length)} postingan · ${fmt(inter)} interaksi` })}
   </div>
   <article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Jangkauan</h2><p>Akun yang dijangkau</p></div>${granCtl()}</div>${legend(cw.hasLy)}<div class="mk-chart" id="c-igr"></div></article>
-  <div class="mk-grid mk-two"><article class="mk-card" data-card="posts"><div class="mk-card-head"><div><h2>Postingan</h2><p>${esc(periodLabel())} · klik untuk membuka di Instagram</p></div><div class="mk-seg" id="mk-psort"><button type="button" data-ps="reach" class="${S.postSort !== 'new' ? 'on' : ''}">Terbaik</button><button type="button" data-ps="new" class="${S.postSort === 'new' ? 'on' : ''}">Terbaru</button></div></div><div class="mk-posts">${sorted.slice(pg.from, pg.to).map(p => `<a class="mk-post" href="${esc(p.url)}" target="_blank" rel="noopener"><span class="p-date">${dLabel(p.d)}<br><span class="mk-chip">${TN[p.t] || p.t}</span></span><span class="p-cap">${esc(p.cap || '(tanpa caption)')}</span><span class="p-num">${compact(p.reach)}<small>${fmt(p.inter || p.like + p.com)} interaksi</small></span></a>`).join('') || '<p class="mk-empty">Tidak ada postingan di periode ini.</p>'}</div>${pg.html}</article>
+  ${igDemoCard()}
+  <div class="mk-grid mk-two"><article class="mk-card" data-card="posts"><div class="mk-card-head"><div><h2>Postingan</h2><p>${esc(periodLabel())} · klik untuk rincian, skor winning & audiens</p></div><div class="mk-seg" id="mk-psort"><button type="button" data-ps="reach" class="${S.postSort !== 'new' ? 'on' : ''}">Terbaik</button><button type="button" data-ps="new" class="${S.postSort === 'new' ? 'on' : ''}">Terbaru</button></div></div><div class="mk-posts">${sorted.slice(pg.from, pg.to).map(p => { const open = S.anOpen === 'p:' + p.url, x = open ? postScores().find(y => y.id === p.url) : null; return `<div class="an-item${open ? ' open' : ''}"><button type="button" class="mk-post mk-postbtn" data-anopen="p:${esc(p.url)}" aria-expanded="${open}"><span class="p-date">${dLabel(p.d)}<br><span class="mk-chip">${TN[p.t] || p.t}</span></span><span class="p-cap">${esc(p.cap || '(tanpa caption)')}</span><span class="p-num">${compact(p.reach)}<small>${fmt(p.inter || p.like + p.com)} interaksi</small></span></button>${x ? postDetail(x, `Skor winning ${Math.round(x.score * 100)} · per aspek`) : ''}</div>`; }).join('') || '<p class="mk-empty">Tidak ada postingan di periode ini.</p>'}</div>${pg.html}</article>
   <article class="mk-card"><div class="mk-card-head"><div><h2>Jenis konten</h2><p>Rata-rata jangkauan per postingan</p></div></div><div class="mk-hbars">${tRows.map(r => `<div class="mk-hbar"><span>${TN[r.t] || r.t} <span style="color:var(--faint)">(${r.n})</span></span><div class="track"><i style="width:${r.avg / tMax * 100}%"></i></div><b>${compact(r.avg)}</b></div>`).join('') || '<p class="mk-empty">—</p>'}</div><p class="mk-note">Interaksi = suka, komentar, simpan, dan bagikan. Followers hanya tersedia angka terkini.</p></article></div>`;
   lineChart($('#c-igr'), { pts: series(igVal, cw), name: 'Jangkauan' });
   $('#mk-psort').onclick = e => { const b = e.target.closest('[data-ps]'); if (b) { S.postSort = b.dataset.ps; S.pg.posts = 0; render(); } };
+}
+
+// Demografi akun Instagram (kondisi terkini; Instagram tidak memberi riwayat, riwayat bulanan disimpan sendiri).
+const DSETS = [['fol', 'Followers'], ['reachM', 'Dijangkau bulan ini'], ['engM', 'Berinteraksi bulan ini'], ['reachW', 'Dijangkau minggu ini'], ['engW', 'Berinteraksi minggu ini']];
+function igDemoCard() {
+  const dm = D.ig?.demo;
+  if (!dm) return '<article class="mk-card" data-card="demo" id="mk-demo" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Demografi audiens</h2><p>Tampil setelah pembaruan data pagi berikutnya.</p></div></div></article>';
+  const sets = DSETS.filter(x => dm[x[0]]), k = sets.some(x => x[0] === S.demoSet) ? S.demoSet : (sets[0]?.[0] || 'fol'), set = dm[k] || {}, d = demoNorm(set.ag), f = demoNorm(dm.fol?.ag);
+  const pctOf = (o, g) => o.t ? o.g[g] / o.t : 0;
+  let cmp = '';
+  if (k !== 'fol' && f.t && d.t) {
+    const top = AGES.filter(a => d.a[a]).sort((x, y) => d.a[y].t - d.a[x].t)[0], dF = pctOf(d, 'F') - pctOf(f, 'F');
+    cmp = ` <span class="dm-vs">Dibanding followers: perempuan ${shareTxt(pctOf(d, 'F'), 1)} vs ${shareTxt(pctOf(f, 'F'), 1)}${top ? `, umur ${top} ${shareTxt(d.a[top].t, d.t)} vs ${shareTxt(f.a[top]?.t || 0, f.t)}` : ''}${Math.abs(dF) >= .1 ? (dF < 0 ? ' — konten/iklan lebih banyak menjangkau laki-laki daripada profil followers.' : ' — lebih banyak menjangkau perempuan daripada profil followers.') : '.'}</span>`;
+  }
+  const ct = Object.values(set.country || {}).reduce((a, b) => a + b, 0);
+  return `<article class="mk-card" data-card="demo" id="mk-demo" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Demografi audiens</h2><p>@${esc(D.ig.username)} · kondisi s.d. ${dLabelY(dm.at)} · tidak ikut filter periode</p></div></div>
+    <div class="mk-seg dm-seg" id="mk-dseg">${sets.map(([v, l]) => `<button type="button" data-ds="${v}" class="${k === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <p class="dm-sum"><b>${esc(demoSummary(d))}</b> · ${fmt(d.t)} orang${cmp}</p>
+    <div class="dm-grid"><section><h4>Gender & umur</h4>${demoBars(d)}</section><section><h4>Kota teratas</h4>${placeList(set.city, d.t, 10)}</section><section><h4>Negara</h4>${placeList(set.country, ct, 5, c => regionNames?.of(c) || c)}</section></div>
+    <p class="mk-note">Instagram hanya memberi kondisi terkini (bulan & minggu berjalan); riwayat per bulan mulai tersimpan Desember 2026. Umur/gender per postingan organik tidak dibuka Instagram — buka rincian postingan untuk perkiraannya, atau rincian iklan untuk audiens iklan yang sebenarnya.</p></article>`;
+}
+document.addEventListener('click', e => {
+  if (!D) return;
+  const b = e.target.closest('[data-ds]'); if (b) { S.demoSet = b.dataset.ds; const y = scrollY; render(); scrollTo(0, y); return; }
+  if (e.target.closest('[data-godemo]')) { if (S.tab !== 'ig') { switchTab('ig'); render(); } setTimeout(() => $('#mk-demo')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }
+});
+// Demografi iklan per periode (bulan penuh, semua iklan).
+function adsDemoCard(months) {
+  const rows = (D.m.ads?.demo || []).filter(r => months.has(r[0]));
+  if (!rows.length) return D.m.ads?.demo ? '' : '<article class="mk-card" style="margin-top:14px"><div class="mk-card-head"><div><h2>Audiens iklan</h2><p>Tampil setelah pembaruan data pagi berikutnya.</p></div></div></article>';
+  const imp = {}, clk = {}, rg = {}; for (const [, k, i, c] of rows) { imp[k] = (imp[k] || 0) + i; clk[k] = (clk[k] || 0) + c; }
+  for (const [m, k, i] of D.m.ads.region || []) if (months.has(m)) rg[k] = (rg[k] || 0) + i;
+  const d = demoNorm(imp), c = demoNorm(clk), rt = Object.values(rg).reduce((a, b) => a + b, 0);
+  return `<article class="mk-card" data-card="adsdemo" style="margin-top:14px"><div class="mk-card-head"><div><h2>Audiens iklan</h2><p>Siapa yang melihat & mengeklik iklan · bulan ${[...months].sort().map(m => mLabel(m + '-01')).join(', ')} · % dari ${fmt(d.t)} tayangan</p></div></div>
+    <p class="dm-sum"><b>${esc(demoSummary(d))}</b> · ${fmt(c.t)} klik link</p>
+    <div class="dm-grid two"><section><h4>Gender & umur <small>CTR = klik ÷ tayangan</small></h4>${demoBars(d, c, 'tayangan')}</section><section><h4>Provinsi</h4>${placeList(rg, rt, 8)}</section></div>
+    <p class="mk-note">Buka satu iklan di daftar bawah untuk audiens iklan itu sendiri.</p></article>`;
 }
 
 // ---- Iklan Meta ----
@@ -765,6 +828,7 @@ function vIklan(el) {
   <article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Belanja iklan</h2><p>Semua akun iklan Meta</p></div>${granCtl()}</div><div class="mk-chart" id="c-ads"></div></article>
   <article class="mk-card" data-card="camp"><div class="mk-card-head"><div><h2>Kampanye</h2><p>Kampanye yang berjalan di bulan ${[...months].sort().map(m => mLabel(m + '-01')).join(', ')} · angka per bulan penuh</p></div><span class="mk-count">${fmt(cl.length)} kampanye</span></div>
   ${cl.length ? `<div class="mk-table-wrap"><table class="mk-table"><thead><tr><th>Kampanye</th><th>Tujuan</th><th>Belanja</th><th>Jangkauan</th><th>Klik link</th><th>Rp / klik</th></tr></thead><tbody>${cl.slice(pg.from, pg.to).map(c => { const o = OBJ[c.obj] || [String(c.obj || '').replace('OUTCOME_', ''), '']; return `<tr class="row${S.adCamp === c.name ? ' open' : ''}" data-camp="${esc(c.name)}" title="Lihat iklan di kampanye ini"><td class="name" style="white-space:normal;max-width:340px">${esc(c.name)}<small>${mLabel(c.last + '-01')} · ${fmt(adsIn(months).filter(a => a.camp === c.name).length)} iklan</small></td><td><span class="mk-chip ${o[1]}">${esc(o[0])}</span></td><td>${rp(c.spend)}</td><td>${compact(c.reach)}</td><td>${fmt(c.link)}</td><td>${c.link ? rp(c.spend / c.link) : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>${pg.html}<p class="mk-note">Total ${rp(tsp)}. Klik kampanye untuk melihat iklannya. Tujuan Awareness (kuning) membeli jangkauan; Traffic/Penjualan (hijau) mengarahkan orang bertindak.</p>` : '<p class="mk-empty">Tidak ada kampanye berjalan di periode ini.</p>'}</article>
+  ${adsDemoCard(months)}
   ${adsCard(months)}`;
   barChart($('#c-ads'), { name: 'Belanja', fmtV: rp, pts });
   el.onclick = e => {
@@ -791,6 +855,7 @@ function adsCard(months) {
       ${a.title ? `<h3>${esc(a.title)}</h3>` : ''}<p class="ad-body">${a.body ? esc(a.body) : '<span class="muted">Teks iklan tidak tersedia (iklan memakai postingan yang sudah ada).</span>'}</p>
       ${CTA[a.cta] ? `<p class="ad-cta">Tombol: <b>${esc(CTA[a.cta])}</b></p>` : ''}
       <dl class="ad-stats"><div><dt>Belanja</dt><dd>${rp(sp)}</dd></div><div><dt>Tayangan</dt><dd>${fmt(imp)}</dd></div><div><dt>Jangkauan</dt><dd>${fmt(reach)}</dd></div><div><dt>Klik link</dt><dd>${fmt(link)}</dd></div><div><dt>Rp / klik</dt><dd>${link ? rp(sp / link) : '—'}</dd></div><div><dt>Interaksi</dt><dd>${fmt(eng)}</dd></div><div><dt>Chat dimulai</dt><dd>${fmt(msg)}</dd></div><div><dt>CPM</dt><dd>${imp ? rp(sp / imp * 1000) : '—'}</dd></div></dl>
+      ${adAud(a)}
       <p class="mk-note" style="margin:8px 0">Kampanye: ${esc(a.camp)} · Set iklan: ${esc(a.set || '—')} · Dibuat ${a.created ? dLabelY(a.created) : '—'} · Angka bulan ${a.ms.map(m => mLabel(m + '-01')).join(', ')}</p>
       <div class="ad-links">${a.ig ? `<a class="mk-pill-link" href="${esc(a.ig)}" target="_blank" rel="noopener">Lihat di Instagram ↗</a>` : ''}${a.fb ? `<a class="mk-pill-link" href="${esc(a.fb)}" target="_blank" rel="noopener">Lihat di Facebook ↗</a>` : ''}<a class="mk-pill-link" href="https://adsmanager.facebook.com/adsmanager/manage/ads?act=${esc(String(a.acc).replace('act_', ''))}&selected_ad_ids=${esc(a.id)}" target="_blank" rel="noopener">Buka di Ads Manager ↗</a></div></div></div>`; };
   return `<article class="mk-card" data-card="ads" style="margin-top:14px"><div class="mk-card-head"><div><h2>Iklan</h2><p>${S.adCamp ? `Kampanye <b>${esc(S.adCamp)}</b> · <button type="button" class="mk-link" data-adclear>tampilkan semua</button>` : 'Semua iklan yang berbelanja di periode ini'} · klik untuk melihat materi & rinciannya</p></div><span class="mk-count">${fmt(list.length)} iklan</span></div>
@@ -848,11 +913,72 @@ const isAware = o => /AWARENESS|REACH/.test(o || '');
 const aspChips = (x, asp, hi = .75) => asp.filter(([k]) => x.pc[k] >= hi).map(a => `<span class="mk-chip good">${esc(a.at(-1))}</span>`).join('');
 const scoreBadge = x => `<div class="an-num"><b>${Math.round(x.score * 100)}</b><small>skor winning</small></div>`;
 
-function postDetail(x) {
+// ---------- Demografi (owner 15 Des): akun IG, per iklan, per bulan iklan ----------
+// IG: kunci 'umur|F/M/U' -> orang. Iklan: ag = [tayangan, klik] berurutan AG_KEYS (umur x female/male/unknown).
+const AGES = ['13-17', '18-24', '25-34', '35-44', '45-54', '55-64', '65+'], GK = ['F', 'M', 'U'];
+const GNAME = { F: 'Perempuan', M: 'Laki-laki', U: 'Tidak diketahui' }, GCOL = { F: 'var(--s1)', M: 'var(--s2)', U: '#c5cdd8' };
+const gOf = g => /^f/i.test(g) ? 'F' : /^m/i.test(g) ? 'M' : 'U';
+// -> { t: total, g: {F,M,U}, a: {umur: {F,M,U,t}} }
+function demoNorm(map) {
+  const o = { t: 0, g: { F: 0, M: 0, U: 0 }, a: {} };
+  for (const [k, v] of Object.entries(map || {})) { const [age, g0] = k.split('|'), g = gOf(g0 || 'U'), n = +v || 0; if (!n) continue; const r = (o.a[age] ||= { F: 0, M: 0, U: 0, t: 0 }); r[g] += n; r.t += n; o.g[g] += n; o.t += n; }
+  return o;
+}
+const AG_KEYS = AGES.flatMap(a => ['female', 'male', 'unknown'].map(g => a + '|' + g));
+function adAg(arr) { const imp = {}, clk = {}; if (!arr) return null; AG_KEYS.forEach((k, j) => { if (arr[j * 2]) imp[k] = arr[j * 2]; if (arr[j * 2 + 1]) clk[k] = arr[j * 2 + 1]; }); return { imp: demoNorm(imp), clk: demoNorm(clk) }; }
+const shareTxt = (n, t) => !t ? '—' : n > 0 && n / t < .005 ? '<1%' : Math.round(n / t * 100) + '%';
+function demoSummary(d) {
+  if (!d?.t) return '';
+  const gs = GK.filter(g => g !== 'U').sort((x, y) => d.g[y] - d.g[x]), known = d.g.F + d.g.M, ages = AGES.filter(a => d.a[a]).sort((x, y) => d.a[y].t - d.a[x].t);
+  return `${known ? `${GNAME[gs[0]]} ${shareTxt(d.g[gs[0]], d.t)}, ${GNAME[gs[1]].toLowerCase()} ${shareTxt(d.g[gs[1]], d.t)}` : 'Gender tidak diketahui'}${ages[0] ? ` · terbanyak umur ${ages[0]} (${shareTxt(d.a[ages[0]].t, d.t)})` : ''}`;
+}
+// Batang umur bertumpuk per gender; bila ada klik, tampilkan CTR per umur & segmen paling responsif.
+function demoBars(d, clk = null, unit = 'orang') {
+  if (!d?.t) return '<p class="mk-empty">Belum ada data demografi.</p>';
+  const max = Math.max(...AGES.map(a => d.a[a]?.t || 0), 1), known = d.g.F + d.g.M + d.g.U;
+  const gbar = `<div class="dm-split">${GK.filter(g => d.g[g]).map(g => `<i style="width:${d.g[g] / known * 100}%;background:${GCOL[g]}" title="${GNAME[g]} ${shareTxt(d.g[g], known)}"></i>`).join('')}</div>
+    <div class="mk-legend dm-leg">${GK.filter(g => d.g[g]).map(g => `<span><i class="box" style="background:${GCOL[g]}"></i>${GNAME[g]} <b>${shareTxt(d.g[g], known)}</b></span>`).join('')}</div>`;
+  const rows = AGES.filter(a => d.a[a]?.t).map(a => { const r = d.a[a], c = clk?.a[a]?.t || 0;
+    return `<div class="dm-row${clk ? ' ck' : ''}"><span>${a}</span><div class="dm-track" title="${a}: ${fmt(r.t)} ${unit}">${GK.filter(g => r[g]).map(g => `<i style="width:${r[g] / max * 100}%;background:${GCOL[g]}"></i>`).join('')}</div><b>${shareTxt(r.t, d.t)}</b>${clk ? `<small>${c ? 'CTR ' + pc1(c / r.t) : '—'}</small>` : ''}</div>`; }).join('');
+  let hot = '';
+  if (clk?.t) {
+    const seg = []; for (const a of AGES) for (const g of ['F', 'M']) { const n = d.a[a]?.[g] || 0, c = clk.a[a]?.[g] || 0; if (n >= d.t * .03 && c) seg.push({ a, g, n, c, ctr: c / n }); }
+    const top = seg.sort((x, y) => y.n - x.n)[0], best = seg.slice().sort((x, y) => y.ctr - x.ctr)[0];
+    if (top && best) hot = `<p class="dm-hot">Paling banyak dilihat: <b>${GNAME[top.g]} ${top.a}</b> (${shareTxt(top.n, d.t)}) · Paling responsif: <b>${GNAME[best.g]} ${best.a}</b> (CTR ${pc1(best.ctr)} vs rata-rata ${pc1(clk.t / d.t)})</p>`;
+  }
+  return gbar + `<div class="dm-rows">${rows}</div>` + hot;
+}
+const PROV = { 'Central Java': 'Jawa Tengah', 'Special Region of Yogyakarta': 'DI Yogyakarta', 'East Java': 'Jawa Timur', 'West Java': 'Jawa Barat', Jakarta: 'DKI Jakarta', 'Jakarta Special Capital Region': 'DKI Jakarta', Banten: 'Banten', Bali: 'Bali', 'Riau Islands': 'Kepulauan Riau', Lampung: 'Lampung' };
+const placeName = s => { const [c, p] = String(s).split(', '); return PROV[c] || c.replace(/ Regency$/, ' (kab.)').replace(/ City$/, '') + (p && !/Central Java|Special Region/.test(p) ? ` · ${PROV[p.replace(/ Province$/, '')] || p.replace(/ Province$/, '')}` : ''); };
+let regionNames; try { regionNames = new Intl.DisplayNames(['id'], { type: 'region' }); } catch {}
+function placeList(obj, total, n = 8, nameFn = placeName) {
+  const e = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, n); if (!e.length) return '<p class="mk-empty">—</p>';
+  const max = e[0][1];
+  return `<div class="mk-hbars dm-places">${e.map(([k, v]) => `<div class="mk-hbar"><span title="${esc(k)}">${esc(nameFn(k))}</span><div class="track"><i style="width:${v / max * 100}%"></i></div><b>${total ? shareTxt(v, total) : fmt(v)}</b></div>`).join('')}</div>`;
+}
+// Audiens satu iklan (seluruh masa tayang).
+function adAud(a) {
+  const d = adAg(a.ag);
+  if (!d?.imp.t) return '<div class="dm-box"><b>Audiens iklan ini</b><p class="mk-note" style="margin:4px 0 0">Demografi iklan ini belum tersedia (tampil setelah pembaruan data pagi berikutnya).</p></div>';
+  const rg = Object.fromEntries((a.rg || []).map(r => [r[0], r[1]])), rt = sum((a.rg || []).map(r => r[1]));
+  return `<div class="dm-box"><b>Audiens iklan ini</b> <small>selama tayang · % dari tayangan, CTR = klik ÷ tayangan</small>${demoBars(d.imp, d.clk, 'tayangan')}${rt ? `<h4>Provinsi</h4>${placeList(rg, rt, 4)}` : ''}</div>`;
+}
+// Audiens postingan organik: Instagram tidak membuka demografi per postingan. Perkiraan terdekat =
+// orang yang berinteraksi dengan akun di bulan yang sama (snapshot bulanan, tersimpan sejak Des 2026).
+function postAud(p) {
+  const dm = D.ig?.demo, mon = p.d.slice(0, 7), h = dm?.hist?.[mon]?.eng || (dm?.at?.slice(0, 7) === mon ? dm?.engM?.ag : null);
+  const lead = '<b>Audiens konten</b> <small>Instagram tidak membuka umur/gender per postingan organik</small>';
+  if (!h) return `<div class="dm-box">${lead}<p class="mk-note" style="margin:4px 0 0">Perkiraan audiens tersedia untuk postingan mulai Desember 2026 (riwayat demografi akun baru tersimpan sejak itu). Lihat <button type="button" class="mk-link" data-godemo>demografi akun</button>.</p></div>`;
+  const d = demoNorm(h);
+  return `<div class="dm-box">${lead}<p class="mk-note" style="margin:4px 0 6px">Perkiraan dari orang yang berinteraksi dengan akun di ${monthName(mon)}: ${esc(demoSummary(d))}.</p>${demoBars(d)}</div>`;
+}
+
+function postDetail(x, why = 'Kenapa winning') {
   const p = x.p, m = [['Jangkauan', fmt(p.reach), `${x.rr.toFixed(1).replace('.', ',')}× jangkauan biasa`], ['ER', pc1(x.er), 'interaksi ÷ jangkauan'], ['Interaksi', fmt(inter(p)), ''], ['Suka', fmt(p.like || 0), ''], ['Komentar', fmt(p.com || 0), ''], ['Simpan', fmt(p.saved || 0), ''], ['Bagikan', fmt(p.shares || 0), ''], ['Tayangan', p.views ? fmt(p.views) : '—', '']];
   return `<div class="an-detail"><div class="an-dmeta"><span class="mk-chip">${TN2[p.t] || p.t}</span> ${dLabelY(p.d)}</div><p class="an-full">${esc(p.cap || '(tanpa caption)')}</p>
     <dl class="ad-stats">${m.map(([k, v, s]) => `<div><dt>${k}</dt><dd>${v}</dd>${s ? `<small>${s}</small>` : ''}</div>`).join('')}</dl>
-    <div class="an-why"><b>Kenapa winning</b><ul>${P_ASP.map(([k, n]) => `<li><span>${n}</span><i><em style="width:${Math.round(x.pc[k] * 100)}%"></em></i><b>lebih baik dari ${Math.round(x.pc[k] * 100)}% postingan</b></li>`).join('')}</ul>${x.tr.length ? `<p>Ciri: ${x.tr.map(k => `<span class="mk-chip info">${esc(traitName(POST_TRAITS, k))}</span>`).join(' ')}</p>` : ''}</div>
+    <div class="an-why"><b>${why}</b><ul>${P_ASP.map(([k, n]) => `<li><span>${n}</span><i><em style="width:${Math.round(x.pc[k] * 100)}%"></em></i><b>lebih baik dari ${Math.round(x.pc[k] * 100)}% postingan</b></li>`).join('')}</ul>${x.tr.length ? `<p>Ciri: ${x.tr.map(k => `<span class="mk-chip info">${esc(traitName(POST_TRAITS, k))}</span>`).join(' ')}</p>` : ''}</div>
+    ${postAud(p)}
     <div class="ad-links"><a class="mk-pill-link" href="${esc(p.url)}" target="_blank" rel="noopener">Buka di Instagram ↗</a></div></div>`;
 }
 function adDetail(x, good) {
@@ -864,6 +990,7 @@ function adDetail(x, good) {
     ${CTA[a.cta] ? `<p class="ad-cta">Tombol: <b>${esc(CTA[a.cta])}</b></p>` : ''}
     <dl class="ad-stats">${m.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
     <div class="an-why"><b>${good ? 'Kenapa winning' : 'Kenapa boros'}</b><ul>${A_ASP.map(([k, n]) => `<li><span>${n}</span><i><em style="width:${Math.round(x.pc[k] * 100)}%"></em></i><b>lebih baik dari ${Math.round(x.pc[k] * 100)}% iklan</b></li>`).join('')}</ul>${x.tr.length ? `<p>Ciri: ${x.tr.map(k => `<span class="mk-chip info">${esc(traitName(AD_TRAITS, k))}</span>`).join(' ')}</p>` : ''}</div>
+    ${adAud(a)}
     <div class="ad-links"><button type="button" class="mk-pill-link" data-goad="${esc(a.id)}">Lihat di tab Iklan →</button>${a.ig ? `<a class="mk-pill-link" href="${esc(a.ig)}" target="_blank" rel="noopener">Instagram ↗</a>` : ''}${a.fb ? `<a class="mk-pill-link" href="${esc(a.fb)}" target="_blank" rel="noopener">Facebook ↗</a>` : ''}<a class="mk-pill-link" href="https://adsmanager.facebook.com/adsmanager/manage/ads?act=${esc(String(a.acc).replace('act_', ''))}&selected_ad_ids=${esc(a.id)}" target="_blank" rel="noopener">Ads Manager ↗</a></div></div></div>`;
 }
 
