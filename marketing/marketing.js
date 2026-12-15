@@ -763,8 +763,10 @@ function miniBars(id, pts, x) {
   let g = `<line x1="0" x2="${W}" y1="${H - 1.5}" y2="${H - 1.5}" stroke="var(--line)"/>`;
   pts.forEach((p, i) => {
     const x0 = i * (bw + gap);
-    if (p.v) { const y0 = y(p.v), h = H - 2 - y0, r = Math.min(3, bw / 2, h); g += `<path d="M${x0},${H - 2}V${y0 + r}q0,-${r} ${r},-${r}H${x0 + bw - r}q${r},0 ${r},${r}V${H - 2}Z" fill="var(--s1)"${p.part ? ' opacity=".35"' : ''}/>`; }
-    if (p.ly != null && p.ly > 0) { const yl = y(p.ly); g += `<line x1="${x0 - 1}" x2="${x0 + bw + 1}" y1="${yl}" y2="${yl}" stroke="var(--paper)" stroke-width="4.5" stroke-linecap="round"/><line x1="${x0 - 1}" x2="${x0 + bw + 1}" y1="${yl}" y2="${yl}" stroke="var(--s2)" stroke-width="2.2" stroke-linecap="round"/>`; }
+    // Warna (owner 15 Des): hijau lembut = lebih baik dari tahun lalu, merah muda lembut = lebih buruk, abu-biru = belum ada pembanding.
+    const tone = p.v == null || p.ly == null || !p.ly ? 'tr-n' : Math.abs(p.v / p.ly - 1) < .005 ? 'tr-n' : ((p.v > p.ly) !== !!x.inv ? 'tr-up' : 'tr-dn');
+    if (p.v) { const y0 = y(p.v), h = H - 2 - y0, r = Math.min(3, bw / 2, h); g += `<path class="${tone}${p.part ? ' tr-part' : ''}" d="M${x0},${H - 2}V${y0 + r}q0,-${r} ${r},-${r}H${x0 + bw - r}q${r},0 ${r},${r}V${H - 2}Z"/>`; }
+    if (p.ly != null && p.ly > 0) { const yl = y(p.ly); g += `<line class="tr-ly" x1="${x0 - 1}" x2="${x0 + bw + 1}" y1="${yl}" y2="${yl}"/>`; }
     g += `<rect data-i="${i}" x="${x0 - gap / 2}" y="0" width="${bw + gap}" height="${H}" fill="transparent"/>`;
   });
   S._tr = S._tr || {}; S._tr[id] = pts.map(p => `<b>${monthName(p.m)}${p.part ? ` (s.d. ${dLabel(p.b)})` : ''}</b><div class="t-row"><span>${esc(x.n)}</span><b>${p.v == null ? '—' : x.f(p.v)}</b></div>${p.ly != null ? `<div class="t-row"><span>Tahun lalu${p.part ? ' (tgl sama)' : ''}</span><b>${x.f(p.ly)}</b></div>` : ''}${p.v != null && p.ly != null ? `<div class="t-row"><span>Perubahan</span>${dChip(p.v, p.ly, x.dk, x.inv) || '—'}</div>` : ''}`);
@@ -788,7 +790,7 @@ function trendSection() {
   const body = groups.map(([g, go, rows]) => { const t = rows.map(x => trendTile(x, ms, bm, 't' + k++)).join(''); return t ? `<div class="tr-group"><div class="tr-ghead"><h3>${g}</h3><button type="button" class="mk-quiet" data-go="${go}">Buka tab →</button></div><div class="tr-grid" style="--n:${Math.min(5, rows.length)}">${t}</div></div>` : ''; }).join('');
   const lag = [['g', 'Google'], ['ig', 'Instagram'], ['ads', 'iklan'], ['v', 'kasir']].filter(([kk]) => D.src[kk]?.l).map(([kk, n]) => `${n} s.d. ${dLabel(D.src[kk].l)}`).join(', ');
   return `<section class="tr-sec" data-card="tren"><div class="tr-head"><div><h2>Tren 12 bulan</h2><p>${esc(scopeLabel())} untuk Google, outlet & ulasan · Instagram & iklan semua akun · angka besar = bulan lengkap terakhir, dibanding bulan yang sama tahun lalu</p></div>
-    <div class="mk-legend tr-leg"><span><i class="box" style="background:var(--s1)"></i>Bulan itu</span><span><i class="tr-lyk"></i>Tahun lalu</span><span><i class="box" style="background:var(--s1);opacity:.35"></i>Bulan berjalan</span></div></div>
+    <div class="mk-legend tr-leg"><span><i class="box tr-up"></i>Lebih baik dari tahun lalu</span><span><i class="box tr-dn"></i>Lebih buruk</span><span><i class="box tr-n"></i>Belum ada pembanding</span><span><i class="tr-lyk"></i>Tahun lalu</span></div></div>
     ${body}<p class="mk-note">Arahkan kursor (atau ketuk) batang untuk angka per bulan. Bulan berjalan belum lengkap: ${lag}.</p></section>`;
 }
 function bindTrend(el) {
