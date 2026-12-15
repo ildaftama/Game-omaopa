@@ -1210,6 +1210,14 @@ function adTotals(a, months) { const t = [0, 0, 0, 0, 0, 0]; for (const [m, v] o
 const isAware = o => /AWARENESS|REACH/.test(o || '');
 const aspChips = (x, asp, hi = .75) => asp.filter(([k]) => x.pc[k] >= hi).map(a => `<span class="mk-chip good">${esc(a.at(-1))}</span>`).join('');
 const scoreBadge = x => `<div class="an-num"><b>${Math.round(x.score * 100)}</b><small>skor winning</small></div>`;
+// Konten winning per aspek (owner 15 Des): gabungan, jangkauan, ER, simpan & bagikan, komentar.
+const WIN_BY = [
+  ['skor', 'Gabungan', x => x.score, x => scoreBadge(x), 'skor gabungan semua aspek'],
+  ['reach', 'Jangkauan', x => x.p.reach, x => `<div class="an-num"><b>${compact(x.p.reach)}</b><small>jangkauan</small></div>`, 'jangkauan terbanyak'],
+  ['er', 'ER', x => x.er, x => `<div class="an-num"><b>${pc1(x.er)}</b><small>ER</small></div>`, 'ER tertinggi (interaksi ÷ jangkauan), jangkauan sangat kecil tidak dihitung'],
+  ['sv', 'Simpan & bagikan', x => (x.p.saved || 0) + (x.p.shares || 0), x => `<div class="an-num"><b>${fmt((x.p.saved || 0) + (x.p.shares || 0))}</b><small>simpan & bagikan</small></div>`, 'paling banyak disimpan & dibagikan'],
+  ['com', 'Komentar', x => x.p.com || 0, x => `<div class="an-num"><b>${fmt(x.p.com || 0)}</b><small>komentar</small></div>`, 'paling banyak dikomentari'],
+];
 
 // ---------- Demografi (owner 15 Des): akun IG, per iklan, per bulan iklan ----------
 // IG: kunci 'umur|F/M/U' -> orang. Iklan: ag = [tayangan, klik] berurutan AG_KEYS (umur x female/male/unknown).
@@ -1328,8 +1336,10 @@ function analisaHtml() {
   // --- Konten winning
   let postsHtml = '<p class="mk-empty">Belum ada postingan di periode ini.</p>', postTraits = '';
   if (D.ig && wi) {
-    const sc = postScores(), top = sc.filter(x => x.p.d >= wi.a && x.p.d <= wi.b).sort((a, b) => b.score - a.score).slice(0, 4);
-    if (top.length) postsHtml = `<div class="an-list">${top.map(x => { const open = S.anOpen === 'p:' + x.id; return `<div class="an-item${open ? ' open' : ''}"><button type="button" class="an-row" data-anopen="p:${esc(x.id)}" aria-expanded="${open}">${scoreBadge(x)}<div class="an-txt"><span class="an-cap">${esc(x.p.cap || '(tanpa caption)')}</span><span class="an-tags"><span class="mk-chip">${TN2[x.p.t] || x.p.t}</span>${aspChips(x, P_ASP)}${x.tr.map(k => `<span class="mk-chip info">${esc(traitName(POST_TRAITS, k))}</span>`).join('')}</span><small>${dLabelY(x.p.d)} · ${fmt(x.p.reach)} jangkauan · ER ${pc1(x.er)} · ${fmt((x.p.saved || 0) + (x.p.shares || 0))} simpan/bagikan</small></div><span class="an-caret">${open ? '▴' : '▾'}</span></button>${open ? postDetail(x) : ''}</div>`; }).join('')}</div>`;
+    const sc = postScores(), wb = WIN_BY.find(b => b[0] === S.winBy) || WIN_BY[0], inP = sc.filter(x => x.p.d >= wi.a && x.p.d <= wi.b), medR = medOf(inP.map(x => x.p.reach));
+    const top = inP.filter(x => wb[0] !== 'er' || x.p.reach >= medR * .3).sort((a, b) => wb[2](b) - wb[2](a) || b.score - a.score).slice(0, 4);
+    const seg = inP.length ? `<div class="mk-seg an-seg" role="tablist" aria-label="Winning berdasarkan">${WIN_BY.map(b => `<button type="button" role="tab" data-winby="${b[0]}" aria-selected="${b === wb}" class="${b === wb ? 'on' : ''}">${b[1]}</button>`).join('')}</div><p class="an-segnote">Urut: ${wb[4]}.</p>` : '';
+    if (top.length) postsHtml = seg + `<div class="an-list">${top.map(x => { const open = S.anOpen === 'p:' + x.id; return `<div class="an-item${open ? ' open' : ''}"><button type="button" class="an-row" data-anopen="p:${esc(x.id)}" aria-expanded="${open}">${wb[3](x)}<div class="an-txt"><span class="an-cap">${esc(x.p.cap || '(tanpa caption)')}</span><span class="an-tags"><span class="mk-chip">${TN2[x.p.t] || x.p.t}</span>${aspChips(x, P_ASP)}${x.tr.map(k => `<span class="mk-chip info">${esc(traitName(POST_TRAITS, k))}</span>`).join('')}</span><small>${dLabelY(x.p.d)} · ${fmt(x.p.reach)} jangkauan · ER ${pc1(x.er)} · ${fmt((x.p.saved || 0) + (x.p.shares || 0))} simpan/bagikan</small></div><span class="an-caret">${open ? '▴' : '▾'}</span></button>${open ? postDetail(x) : ''}</div>`; }).join('')}</div>`;
     const base = sc.filter(x => x.p.d <= wi.b && x.p.d >= addDays(wi.b, -365));
     if (base.length >= 20) {
       const cut = base.map(x => x.score).sort((a, b) => b - a)[Math.floor(base.length * .2)], W = base.filter(x => x.score > cut), rows = [];
@@ -1369,6 +1379,7 @@ function analisaHtml() {
 }
 document.addEventListener('click', e => {
   if (!D) return;
+  const wbb = e.target.closest('[data-winby]'); if (wbb) { S.winBy = wbb.dataset.winby; S.anOpen = null; const top = wbb.getBoundingClientRect().top; render(); const n = document.querySelector(`[data-winby="${wbb.dataset.winby}"]`); if (n) scrollBy(0, n.getBoundingClientRect().top - top); return; }
   const o = e.target.closest('[data-anopen]'); if (o) { S.anOpen = S.anOpen === o.dataset.anopen ? null : o.dataset.anopen; const top = o.getBoundingClientRect().top; render(); const n = document.querySelector(`[data-anopen="${CSS.escape(o.dataset.anopen)}"]`); if (n) scrollBy(0, n.getBoundingClientRect().top - top); return; }
   const b = e.target.closest('[data-goad]'); if (!b) return;
   const a = (D.m.ads?.ads || []).find(x => x.id === b.dataset.goad); if (!a) return;
