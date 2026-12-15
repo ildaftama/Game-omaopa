@@ -176,11 +176,12 @@ const outOfArea = r => !ME?.master && ME?.jenis?.areaSaja && ME?.area && D.locBy
 const canSend = r => !!ME && (ME.master || (canTab('ulasan') && !outOfArea(r) && (sendLevel() === 'semua' || (sendLevel() === 'positif' && r.s >= 4))));
 const KIRIM_OPT = [['tidak', 'Tidak boleh'], ['positif', 'Hanya bintang 4–5'], ['semua', 'Semua ulasan']];
 function applyAccess() {
-  document.querySelectorAll('.mk-tabs [data-tab]').forEach(b => { b.hidden = b.dataset.tab !== 'akun' && !canTab(b.dataset.tab); });
+  // Ulasan sekarang bagian dari tab Google Maps (owner 15 Des): tombol Maps tampil bila salah satu boleh.
+  document.querySelectorAll('.mk-tabs [data-tab]').forEach(b => { const t = b.dataset.tab; b.hidden = t !== 'akun' && !(t === 'maps' ? canTab('maps') || canTab('ulasan') : canTab(t)); });
   if (S.tab !== 'akun' && !canTab(S.tab)) S.tab = ALL_TABS.map(x => x[0]).find(canTab) || 'ringkasan';
   if (ME?.area) S.area = ME.area;
 }
-function addAkunTab() { if (document.querySelector('[data-tab=akun]')) return; const t = document.createElement('button'); t.type = 'button'; t.dataset.tab = 'akun'; t.innerHTML = 'Akun <b id="mk-pend-badge" hidden></b>'; $('.mk-tabs').append(t); }
+function addAkunTab() { if (document.querySelector('[data-tab=akun]')) return; const t = document.createElement('button'); t.type = 'button'; t.dataset.tab = 'akun'; t.title = 'Akun'; t.innerHTML = '<span class="ti"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span><span class="tl">Akun</span> <b id="mk-pend-badge" hidden></b>'; $('.mk-tabs').append(t); }
 async function loadAkun() { AK = await CALL('mkAkses', { aksi: 'daftar' }); pendingBadge(); return AK; }
 function pendingBadge() { const b = $('#mk-pend-badge'); if (!b || !AK) return; const n = AK.akun.filter(u => u.status === 'pending').length; b.hidden = !n; b.textContent = n; }
 const genPass = () => { const c = 'abcdefghjkmnpqrstuvwxyz', d = '23456789', r = n => crypto.getRandomValues(new Uint32Array(n)); const a = [...r(6)].map(x => c[x % c.length]).join(''), b = [...r(3)].map(x => d[x % d.length]).join(''); return a[0].toUpperCase() + a.slice(1) + b; };
@@ -624,14 +625,25 @@ const kwLast = () => { const K = D.g.kwm || {}; const m = Object.keys(K).filter(
 const ixNote = () => { const g = D.src.g, slow = IX.find(([k]) => g.ends?.[k] === g.l), fast = Object.values(g.ends || {}).sort().at(-1);
   return `Semua rincian dihitung s.d. ${dLabel(g.l)}${slow ? `, ikut data paling lambat (${slow[1].toLowerCase()})` : ''}${fast && fast > g.l ? `; data yang sudah masuk s.d. ${dLabel(fast)} belum dihitung supaya adil` : ''}. Ditarik ${pulledTxt()}; Google mengirim data ±3–8 hari kemudian.`; };
 // ---------- tampilan ----------
+// Sub-tab Google Maps: Performa (maps) & Ulasan (ulasan). Nilai S.tab tetap dua supaya hak akses & filter per bagian tidak berubah.
+const MAPS_GRP = ['maps', 'ulasan'];
+const unrepN = () => D.rv.filter(r => needsReply(r) && r.d >= addDays(D.until, -119)).length;
+function drawSubtabs() {
+  const box = $('#mk-subtabs'), on = MAPS_GRP.includes(S.tab), opts = [['maps', 'Performa outlet'], ['ulasan', 'Ulasan']].filter(([t]) => canTab(t));
+  box.hidden = !on || opts.length < 2; if (box.hidden) return;
+  const un = unrepN();
+  box.innerHTML = `<div class="mk-seg" role="tablist" aria-label="Bagian Google Maps">${opts.map(([t, n]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${S.tab === t}" class="${S.tab === t ? 'on' : ''}">${n}${t === 'ulasan' && un ? ` <b>${un}</b>` : ''}</button>`).join('')}</div>`;
+}
 const view = () => $('#mk-view');
 function render() {
   hideTip();
   drawToolbar();
-  document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+  const grp = MAPS_GRP.includes(S.tab) ? 'maps' : S.tab;
+  document.querySelectorAll('.mk-tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === grp));
+  app.dataset.sect = grp; drawSubtabs();
   const ageH = (Date.now() - new Date(D.updatedAt)) / 36e5, fr = $('#mk-fresh');
   fr.textContent = `Diperbarui ${pulledTxt()}`; fr.classList.toggle('stale', ageH > 36);
-  const un = D.rv.filter(r => needsReply(r) && r.d >= addDays(D.until, -119)).length, badge = $('#mk-unrep-badge'); badge.hidden = !un; badge.textContent = un;
+  const un = unrepN(), badge = $('#mk-unrep-badge'); badge.hidden = !un; badge.textContent = un;
   const fn = { ringkasan: vRingkasan, maps: vMaps, ulasan: vUlasan, ig: vIg, iklan: vIklan, akun: vAkun }[S.tab] || vRingkasan;
   // Animasi muncul hanya saat pindah tab; klik/filter/data baru di tab yang sama langsung diganti tanpa kedip,
   // tinggi & posisi gulir dijaga supaya halaman tidak melompat (owner 15 Des).
@@ -643,7 +655,7 @@ function render() {
 }
 document.addEventListener('click', e => {
   if (!D) return;
-  const t = e.target.closest('[data-tab]'); if (t) { if (t.dataset.tab !== S.tab) switchTab(t.dataset.tab); S.popOpen = false; return render(); }
+  const t = e.target.closest('[data-tab]'); if (t) { let to = t.dataset.tab; if (to === 'maps' && t.closest('.mk-tabs')) { if (MAPS_GRP.includes(S.tab)) to = S.tab; else if (!canTab('maps')) to = 'ulasan'; } if (to !== S.tab) switchTab(to); S.popOpen = false; return render(); }
   const go = e.target.closest('[data-go]'); if (go) { const keep = pickF(); switchTab(go.dataset.go); Object.assign(S, keep); if (go.dataset.loc != null) S.outlet = go.dataset.loc; render(); scrollTo({ top: 0 }); return; }
   const pg = e.target.closest('[data-pg]'); if (pg) { const card = pg.closest('.mk-card'), top = card?.getBoundingClientRect().top; S.pg[pg.dataset.pg] = (S.pg[pg.dataset.pg] || 0) + +pg.dataset.d; render(); const c2 = document.querySelector(`[data-card="${card?.dataset.card}"]`); if (c2 && top != null && top < 0) c2.scrollIntoView({ block: 'start' }); return; }
   const mo = e.target.closest('[data-more]'); if (mo) { S.more[mo.dataset.more] = !S.more[mo.dataset.more]; return render(); }

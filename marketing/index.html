@@ -7,9 +7,9 @@
 <link rel="icon" href="../forecast/logo-omaopa.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
-<link rel="stylesheet" href="marketing.css?v=20261215-65">
+<link rel="stylesheet" href="marketing.css?v=20261215-69">
 <script defer src="../forecast/forecast-role-policy.js?v=20261215-mk1"></script>
-<script type="module" src="marketing.js?v=20261215-65"></script>
+<script type="module" src="marketing.js?v=20261215-69"></script>
 </head>
 <body>
 <header class="mk-top">
@@ -24,8 +24,9 @@
 
     </div>
     <nav class="mk-tabs" aria-label="Bagian">
-      <button type="button" data-tab="ringkasan" class="on">Ringkasan</button><button type="button" data-tab="maps">Google Maps</button><button type="button" data-tab="ulasan">Ulasan <b id="mk-unrep-badge" hidden></b></button><button type="button" data-tab="ig">Instagram</button><button type="button" data-tab="iklan">Iklan Meta</button>
+      <button type="button" data-tab="ringkasan" title="Ringkasan" class="on"><span class="ti"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span><span class="tl">Ringkasan</span></button><button type="button" data-tab="maps" title="Google Maps"><span class="ti"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span><span class="tl">Google Maps</span> <b id="mk-unrep-badge" hidden></b></button><button type="button" data-tab="ig" title="Instagram"><span class="ti"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg></span><span class="tl">Instagram</span></button><button type="button" data-tab="iklan" title="Iklan Meta"><span class="ti"><svg viewBox="0 0 24 24"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></span><span class="tl">Iklan Meta</span></button>
     </nav>
+    <div class="mk-subtabs" id="mk-subtabs" hidden></div>
     <div class="mk-toolbar" id="mk-toolbar" aria-label="Filter data"></div>
     <div id="mk-view"></div>
   </div>
