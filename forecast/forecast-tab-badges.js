@@ -41,7 +41,8 @@ window.ForecastTabBadge=(()=>{
  }
  function wastelost(){
   const W=window.ForecastWasteLost;if(!W?.health)return;
-  try{const h=W.health();const crit=(h?.items||[]).filter(x=>x.critical);const rec=W.addRecs?.()?.items||[];unseen('wastelost',[...crit.map(x=>`wl|${x.label}`),...rec.map(x=>`rec|${x.label}`)],[crit.length?`${crit.length} produk kritis: ${crit.map(x=>x.label).slice(0,4).join(', ')}`:'',rec.length?`saran tambah kiriman: ${rec.map(x=>x.label).slice(0,4).join(', ')}`:''].filter(Boolean).join(' · '));}catch{}
+  try{const h=W.health();const crit=(h?.items||[]).filter(x=>x.critical);const rec=[];   // owner 2026-12-15: kartu rekomendasi tambah kiriman dihapus
+  unseen('wastelost',[...crit.map(x=>`wl|${x.label}`),...rec.map(x=>`rec|${x.label}`)],[crit.length?`${crit.length} produk kritis: ${crit.map(x=>x.label).slice(0,4).join(', ')}`:'',rec.length?`saran tambah kiriman: ${rec.map(x=>x.label).slice(0,4).join(', ')}`:''].filter(Boolean).join(' · '));}catch{}
  }
  function recap(){
   const A=window.ForecastDailyRecapAPI;if(!A?.canEdit?.()){set('recap',0);return;}
