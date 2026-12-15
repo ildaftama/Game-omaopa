@@ -484,3 +484,5 @@ section>.an-h~.an-h{margin-top:18px}
 .ix-list span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ix-note{margin:8px 0 0;font-size:11.5px;line-height:1.45;color:var(--faint)}
 @media(max-width:700px){.ix-kpi.open,.mk-kpis:has(.ix-kpi.open)>.mk-kpi:first-child{grid-column:1/-1}}
+.ad-off{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-bottom:14px;padding:14px 18px;border:1px solid #f1d9a6;background:#fff8ea;border-radius:12px}
+.ad-off b{display:block;font-size:13.5px;color:var(--ink)}.ad-off span{display:block;margin-top:3px;font-size:12.5px;color:var(--sub)}.ad-off .mk-quiet{white-space:nowrap}
