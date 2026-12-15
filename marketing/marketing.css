@@ -829,3 +829,6 @@ section>.an-h~.an-h{margin-top:18px}
   .kw-goto{flex-direction:column;align-items:flex-start}
 }
 @media (max-width:900px){.kw-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kw-list li .kw-w:has(.kw-t){display:flex;align-items:center;gap:6px}
+.kw-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kw-w .kw-tag{flex:none;margin-left:0}
