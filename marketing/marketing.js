@@ -45,7 +45,7 @@ async function decode(d) {
 // Pengirim & Master melihat siapa yang sudah/belum membaca dan jam bacanya; Master juga melihat tab yang sedang dibuka.
 function chatName(user, role, raw) {
   let n = String(role?.name || raw?.name || raw?.nama || '').trim();
-  if (!n || /^\+?\d{8,}$/.test(n)) n = String(user.email || '').endsWith('@' + DOMAIN) ? user.email.split('@')[0] : (ME?.master ? 'Master' : 'Admin');
+  if (!n || /^\+?\d{8,}$/.test(n)) n = String(user.email || '').endsWith('@forecast.omaopa.fun') ? user.email.split('@')[0] : (ME?.master ? 'Master' : 'Admin');
   return n.slice(0, 60);
 }
 const chatRole = () => (ME?.master ? 'Master' : ME?.jenis?.nama || 'Akun Forecast').slice(0, 30);
@@ -63,7 +63,7 @@ function chatInit(user, name) {
       async edit(id, t) { const m = msgs.find(x => x.id === id); if (m) { m.text = t; m.editedAt = Date.now(); } push(); }, async markSeen() {} };
     return;
   }
-  const col = collection(db, 'marketingChat'), presRef = uid => doc(db, 'marketingPresence', uid);
+  const db = ME.db, col = collection(db, 'marketingChat'), presRef = uid => doc(db, 'marketingPresence', uid);
   const beat = (online = true, extra) => setDoc(presRef(user.uid), { name, role: chatRole(), tab: String(S.tab || '').slice(0, 20), at: serverTimestamp(), online, ...(extra || {}) }, { merge: true }).catch(() => {});
   let off = null, log = null, sent = 0;
   // Jam baca dikoreksi ke jam server (jam HP bisa maju/mundur): selisih diukur sekali per sesi.
@@ -198,7 +198,7 @@ if (DEV) {
       const s = await getDoc(doc(db, 'forecastPlans', KEY));
       if (!s.exists()) return gateMsg('<p class="mk-sub">Data marketing belum tersedia. Pembaruan otomatis pertama belum berjalan.</p>');
       const x = await decode(s.data()); x._sha = s.data().sha256; await loadReplies(); ready(x);
-      chatInit(user, chatName(user, role, raw));
+      try { chatInit(user, chatName(user, role, raw)); } catch (e) { console.warn('chat', e); }
     } catch (e) { gateMsg(e?.code === 'permission-denied' ? '<p class="mk-sub">Akun ini belum bisa membaca data marketing. Hubungi Master.</p>' : `<p class="mk-sub">Data belum bisa dibuka (${esc(e.code || e.message)}). Coba muat ulang.</p>`); }
   });
   // cek versi & data
