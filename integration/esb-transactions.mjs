@@ -34,17 +34,18 @@ async function main(){
  const todo=[];for(let d=START;d<=yesterday;d=addDays(d,1))if(!doc.days[d]||d>=addDays(yesterday,-2))todo.push(d);
  console.log('Tanggal yang perlu ditarik: '+todo.length+'.');
  const client=createEsbClient({username:process.env.ESB_USERNAME,password:process.env.ESB_PASSWORD});
- let done=0,failed=0,sinceSave=0;
+ let done=0,failed=0,sinceSave=0;const errs=new Set();
  const save=async()=>{doc.updatedAt=new Date().toISOString();await writeSmallDoc(TX_KEY,doc,idToken,uid);sinceSave=0;};
  try{
   let i=0;
   const worker=async()=>{while(i<todo.length){const d=todo[i++];
-   try{const {day,names}=summarize(await client.report('sales-payment-summary',{salesDate:d}),d,codeToId);
-    if(Object.keys(day).length){doc.days[d]=day;Object.assign(doc.names,names);done++;sinceSave++;}else failed++;}
-   catch{failed++;}
+   try{const rows=await client.report('sales-payment-summary',{salesDate:d});const {day,names}=summarize(rows,d,codeToId);
+    if(Object.keys(day).length){doc.days[d]=day;Object.assign(doc.names,names);done++;sinceSave++;}else{failed++;const m='laporan kosong ('+(Array.isArray(rows)?rows.length+' baris, tanggal '+String(rows[0]?.salesDate).slice(0,19):typeof rows)+')';if(!errs.has(m)){errs.add(m);console.log('Gagal '+d+': '+m);}}}
+   catch(e){failed++;const m=String(e?.message||e).replace(/\d{4,}/g,'#').slice(0,120);if(!errs.has(m)){errs.add(m);console.log('Gagal '+d+': '+m);}}
    if(sinceSave>=60)await save();
   }};
-  await Promise.all([worker(),worker(),worker()]);
+  // Satu per satu (owner 2026-12-15): tarikan paralel dengan login bersamaan gagal semua sejak awal Des.
+  await (todo.length>60?Promise.all([worker(),worker(),worker()]):worker());
  }finally{client.close();}
  await save();
  console.log('Selesai: '+done+' hari tersimpan, '+failed+' gagal, total '+Object.keys(doc.days).length+' hari.');
