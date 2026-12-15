@@ -14,7 +14,9 @@ const TS = () => admin.firestore.FieldValue.serverTimestamp();
 const DOMAIN = 'forecast.omaopa.fun';
 const TABS = ['ringkasan', 'maps', 'ulasan', 'ig', 'iklan'];
 const KIRIM = ['tidak', 'positif', 'semua'];
+const MANAJER = { id: 'manajer', nama: 'Manajer Marketing', tabs: TABS, draf: true, kirim: 'semua', batas: 50, areaSaja: false, ket: 'Memimpin tim marketing: melihat semua data, menyetujui draf & mengirim balasan ulasan ke Google.' };
 const JENIS_BAWAAN = [
+  MANAJER,
   { id: 'admin', nama: 'Admin Marketing', tabs: TABS, draf: true, kirim: 'tidak', batas: 20, areaSaja: false, ket: 'Melihat semua data dan menulis draf balasan ulasan.' },
   { id: 'staf', nama: 'Staf Marketing', tabs: TABS, draf: true, kirim: 'tidak', batas: 20, areaSaja: false, ket: 'Melihat semua data dan menulis draf balasan ulasan.' },
   { id: 'outlet', nama: 'Tim Outlet', tabs: ['ringkasan', 'maps', 'ulasan'], draf: false, kirim: 'tidak', batas: 10, areaSaja: true, ket: 'Melihat Google Maps & ulasan, biasanya dibatasi satu area.' },
@@ -31,7 +33,10 @@ const areaOk = (a) => ['', '1', '2', '3'].includes(String(a || ''));
 
 async function bacaJenis() {
   const s = await db().doc('marketingAkses/_jenis').get();
-  const list = s.exists && Array.isArray(s.get('list')) && s.get('list').length ? s.get('list') : JENIS_BAWAAN;
+  let list = s.exists && Array.isArray(s.get('list')) && s.get('list').length ? s.get('list') : JENIS_BAWAAN;
+  // Jenis Manajer Marketing ditambahkan 15 Des 2026: daftar lama (versi < 2) ikut mendapatkannya; sesudah Master
+  // menyimpan daftar (versi 2), Manajer boleh dihapus/diubah tanpa muncul lagi.
+  if (s.exists && (Number(s.get('versi')) || 1) < 2 && !list.some((j) => j.id === MANAJER.id)) list = [MANAJER, ...list];
   return list.map(bersihJenis);
 }
 // Siapa pemanggilnya: Master, akun Forecast/Marketing aktif, atau staf admin (mengikuti ForecastRolePolicy).
@@ -114,7 +119,7 @@ exports.mkAkses = onCall(async (req) => {
       bersih.push({ ...bersihJenis({ ...j, id, nama }), ket: String(j.ket || '').slice(0, 120) });
     }
     if (!bersih.length) throw new HttpsError('invalid-argument', 'Minimal satu jenis akun.');
-    await db().doc('marketingAkses/_jenis').set({ list: bersih, diaturOleh: p.uid, diaturPada: TS() });
+    await db().doc('marketingAkses/_jenis').set({ list: bersih, versi: 2, diaturOleh: p.uid, diaturPada: TS() });
     return { ok: true, jenis: bersih };
   }
   throw new HttpsError('invalid-argument', 'Aksi tidak dikenal.');
