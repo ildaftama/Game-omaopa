@@ -351,7 +351,9 @@ window.ForecastWasteLost=(()=>{
  }
  function paint(){const el=document.getElementById('wl-root');if(el)el.innerHTML=view();}
  // Kartu Pantau Chiffon memakai stok berjalan & log transfer: perbarui kartunya saja saat data itu datang (tanpa gambar ulang tab).
- for(const ev of ['forecast-stock-live','forecast-transfer'])window.addEventListener?.(ev,()=>{const old=document.querySelector('#wl-root .wl-chf');if(!old)return;const open=!!old.querySelector('details[open]'),t=document.createElement('div');t.innerHTML=chiffonHtml();const nu=t.firstElementChild;if(!nu)return;if(open)nu.querySelector('details')?.setAttribute('open','');old.replaceWith(nu);});
+ const chfRefresh=()=>{const old=document.querySelector('#wl-root .wl-chf');if(!old)return;const open=!!old.querySelector('details[open]'),t=document.createElement('div');t.innerHTML=chiffonHtml();const nu=t.firstElementChild;if(!nu)return;if(open)nu.querySelector('details')?.setAttribute('open','');if(nu.innerHTML!==old.innerHTML)old.replaceWith(nu);};
+ for(const ev of ['forecast-stock-live','forecast-transfer','forecast-plans-changed','forecast-data-refreshed'])window.addEventListener?.(ev,()=>setTimeout(chfRefresh,300));
+ setInterval(()=>{if(!document.hidden)chfRefresh();},60e3);setTimeout(chfRefresh,8e3);setTimeout(chfRefresh,20e3);
  document.addEventListener('keydown',e=>{const t=e.target.closest?.('#wl-root [data-wl-detail],#wl-root [data-wl-day]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click();}});
  document.addEventListener('change',e=>{const op=e.target.closest?.('#wl-root [data-wl-outlet-pick]');if(op){const g=document.getElementById('workspace-outlet');if(g){g.value=op.value;g.dispatchEvent(new Event('change',{bubbles:true}));}return;}const s=e.target.closest?.('#wl-root [data-wl-sel]');if(!s)return;const k=s.dataset.wlSel,cur=today().slice(0,7);
   if(k==='period'){state.period=s.value;if(s.value==='range'&&!state.from){state.from=shiftM(cur,-2);state.to=cur;}if(s.value==='days'&&!state.dFrom){state.dTo=yesterday();state.dFrom=addD(state.dTo,-6);}if(s.value==='day'&&!state.day)state.day=yesterday();}else state[k]=s.value;
