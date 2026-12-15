@@ -11,9 +11,13 @@ import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { signIn, readSmallDoc, writeSmallDoc } from './pack-forecast-reference.mjs';
 import { TX_KEY } from './esb-transactions.mjs';
+import { LOST_DAILY_KEY } from './lost-daily.mjs';
 
 export const MARKETING_KEY = 'reference_00000000000000a0_0';
 const GRAPH = 'https://graph.facebook.com/v23.0';
+// Wilayah outlet: Jawa Tengah (Area 2 Solo Raya, Area 3 Semarang, sebagian Area 1) dan DI Yogyakarta (Area 1).
+export const REG_IDX = { 'Central Java': 0, 'Special Region of Yogyakarta': 1 };
+export const inServiceArea = city => /, (Central Java|Special Region of Yogyakarta)$/.test(city);
 const IG_USER = process.env.MARKETING_IG || 'omaopacakery_jateng';
 const SINCE = '2025-01-01';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -49,7 +53,7 @@ export const AG_KEYS = ['13-17', '18-24', '25-34', '35-44', '45-54', '55-64', '6
 const act = (r, t) => num((r.actions || []).find(a => a.action_type === t)?.value);
 
 async function pullMeta(token, prev, until) {
-  const m = meta(token), out = { ads: { accounts: [], monthly: [], daily: [], campaigns: [], ads: [], demo: [], region: [] }, ig: null };
+  const m = meta(token), out = { ads: { accounts: [], monthly: [], daily: [], campaigns: [], ads: [], demo: [], region: [], dayReg: {} }, ig: null };
   // Iklan: per bulan (akun & kampanye) sejak 2025 + harian 120 hari terakhir.
   const accts = await m.all('me/adaccounts', { fields: 'id,name,currency,account_status', limit: 100 });
   const F = 'campaign_name,objective,spend,impressions,reach,clicks,inline_link_clicks,actions';
@@ -85,10 +89,14 @@ async function pullMeta(token, prev, until) {
     const v3 = r => [num(r.impressions), num(r.inline_link_clicks), Math.round(num(r.spend))];
     // Per iklan ringkas: ag = [tayangan, klik] berurutan menurut AG_KEYS; rg = 6 provinsi teratas [nama, tayangan, klik].
     for (const r of await seg('ad', 'age,gender')) { const o = byAd[r.ad_id], j = AG_KEYS.indexOf(r.age + '|' + r.gender); if (o && j >= 0) { o.ag ||= new Array(AG_KEYS.length * 2).fill(0); o.ag[j * 2] = num(r.impressions); o.ag[j * 2 + 1] = num(r.inline_link_clicks); } }
-    for (const r of await seg('ad', 'region')) { const o = byAd[r.ad_id]; if (o && num(r.impressions)) (o.rg ||= []).push([r.region, num(r.impressions), num(r.inline_link_clicks)]); }
+    for (const r of await seg('ad', 'region')) { const o = byAd[r.ad_id]; if (o && num(r.impressions)) (o.rg ||= []).push([r.region, num(r.impressions), num(r.inline_link_clicks), Math.round(num(r.spend))]); }
     for (const o of Object.values(byAd)) { if (o.rg) o.rg = o.rg.sort((x, y) => y[1] - x[1]).slice(0, 6); if (o.ag && !o.ag.some(Boolean)) delete o.ag; }
     for (const r of await seg('account', 'age,gender', { time_increment: 'monthly' })) out.ads.demo.push([r.date_start.slice(0, 7), r.age + '|' + r.gender, ...v3(r)]);
     for (const r of await seg('account', 'region', { time_increment: 'monthly' })) out.ads.region.push([r.date_start.slice(0, 7), r.region, ...v3(r)]);
+    // Belanja harian per wilayah (owner 2026-12-15: iklan vs transaksi outlet): [Jawa Tengah, DIY, luar wilayah outlet].
+    for (const r of await seg('account', 'region', { time_increment: 1, time_range: JSON.stringify({ since: addDays(until, -400), until }) })) {
+      const sp = num(r.spend); if (!sp) continue; const k = REG_IDX[r.region] ?? 2, row = (out.ads.dayReg[r.date_start] ||= [0, 0, 0]); row[k] = Math.round(row[k] + sp);
+    }
     out.ads.ads.push(...Object.values(byAd));
   }
   log(`Meta Ads: ${accts.length} akun, ${out.ads.monthly.length} baris bulanan, ${out.ads.campaigns.length} kampanye-bulan, ${out.ads.ads.length} iklan (${out.ads.ads.filter(x => x.thumb).length} bergambar)`);
@@ -139,7 +147,9 @@ async function pullMeta(token, prev, until) {
   const dset = async (metric, tf) => {
     const ag = await dq(metric, tf, 'age,gender'); if (ag._error) { log(`  demografi ${metric}/${tf}: ${ag._error}`); return null; }
     const ci = await dq(metric, tf, 'city'), co = await dq(metric, tf, 'country');
-    return { ag: res(ag), city: top(res(ci), 15), country: top(res(co), 8) };
+    const cities = res(ci); let cin = 0, ctot = 0; for (const [c, v] of Object.entries(cities)) { ctot += v; if (inServiceArea(c)) cin += v; }
+    // loc = [di Jawa Tengah & DIY, total kota yang terdata] (Instagram hanya memberi kota teratas).
+    return { ag: res(ag), city: top(cities, 15), country: top(res(co), 8), loc: [cin, ctot] };
   };
   const demo = { at: until, fol: await dset('follower_demographics', 'this_month'), reachM: await dset('reached_audience_demographics', 'this_month'), reachW: await dset('reached_audience_demographics', 'this_week'), engM: await dset('engaged_audience_demographics', 'this_month'), engW: await dset('engaged_audience_demographics', 'this_week') };
   const mon = wibToday().slice(0, 7);
@@ -170,9 +180,14 @@ async function pullGbp(env, until) {
   const accounts = await pages('https://mybusinessaccountmanagement.googleapis.com/v1/accounts', 'accounts');
   const locs = [], seen = new Set();
   for (const a of accounts) {
-    for (const l of await pages(`https://mybusinessbusinessinformation.googleapis.com/v1/${a.name}/locations?pageSize=100&readMask=name,title,storefrontAddress,metadata,openInfo`, 'locations')) {
+    // Kelengkapan profil (owner 2026-12-15: diagnosa klik rute): jam buka, deskripsi, situs, telepon, kategori.
+    const base = `https://mybusinessbusinessinformation.googleapis.com/v1/${a.name}/locations?pageSize=100&readMask=name,title,storefrontAddress,metadata,openInfo`;
+    let list = await pages(base + ',regularHours,specialHours,profile,websiteUri,phoneNumbers,categories', 'locations');
+    if (!list.length) list = await pages(base, 'locations');
+    for (const l of list) {
       if (seen.has(l.name)) continue; seen.add(l.name);
-      locs.push({ id: l.name.split('/')[1], acc: a.name, title: l.title, short: shortName(l.title), city: l.storefrontAddress?.locality || '', status: l.openInfo?.status || '', maps: l.metadata?.mapsUri || '' });
+      const prof = l.categories ? { hours: !!l.regularHours?.periods?.length, special: (l.specialHours?.specialHourPeriods || []).filter(p => { const e = p.endDate || p.startDate; return e && `${e.year}-${String(e.month).padStart(2, '0')}-${String(e.day).padStart(2, '0')}` >= addDays(until, -60); }).length, desc: (l.profile?.description || '').length, web: !!l.websiteUri, phone: !!l.phoneNumbers?.primaryPhone, cat: l.categories?.primaryCategory?.displayName || '', cats: (l.categories?.additionalCategories || []).length } : null;
+      locs.push({ id: l.name.split('/')[1], acc: a.name, title: l.title, short: shortName(l.title), city: l.storefrontAddress?.locality || '', status: l.openInfo?.status || '', maps: l.metadata?.mapsUri || '', ...(prof ? { prof } : {}) });
     }
   }
   // Performa harian 540 hari terakhir (batas Google ±18 bulan). Data Google tertinggal ±3 hari.
@@ -237,16 +252,19 @@ async function pullGbp(env, until) {
 // jumlah transaksi kasir ESB per outlet per hari (dokumen privat transaksi, ditarik esb-transactions.mjs),
 // dipasangkan ke lokasi Google Maps. Hanya JUMLAH transaksi yang disalin, tanpa nominal.
 const ESB2GBP = { sukoharjo: 'sudirman', boyolali: 'pandanaran', sragen: 'sukowati', 'pemuda-magelang': 'pemuda', muntilann: 'muntilan', 'jakal-uii': 'jakal uii', 'gajah-raya': 'gajah raya', 'x:OOC3': 'borobudur', 'x:BYMN': 'pleburan' };
-export function mapVisits(tx, gbp, until) {
-  if (!tx?.days || !gbp?.locations?.length || !gbp.start) return null;
-  const byShort = {};
+export function esbToLoc(keys, gbp) {
+  const byShort = {}, keyToLoc = {};
   for (const l of gbp.locations) (byShort[l.short.toLowerCase()] ||= []).push(l);
-  const keyToLoc = {};
-  const keys = new Set(); for (const d of Object.values(tx.days)) for (const k of Object.keys(d)) keys.add(k);
   for (const k of keys) {
     const c = byShort[ESB2GBP[k] || k.replace(/-/g, ' ')] || [];
     const l = c.find(x => gbp.perLoc?.[x.id]) || c[0]; if (l) keyToLoc[k] = l.id;
   }
+  return keyToLoc;
+}
+export function mapVisits(tx, gbp, until) {
+  if (!tx?.days || !gbp?.locations?.length || !gbp.start) return null;
+  const keys = new Set(); for (const d of Object.values(tx.days)) for (const k of Object.keys(d)) keys.add(k);
+  const keyToLoc = esbToLoc(keys, gbp);
   const n = Math.round((Date.parse(until) - Date.parse(gbp.start)) / 864e5) + 1, byLoc = {};
   let last = '';
   for (const [d, row] of Object.entries(tx.days)) {
@@ -255,6 +273,21 @@ export function mapVisits(tx, gbp, until) {
   }
   const unmapped = [...keys].filter(k => !keyToLoc[k]).map(k => tx.names?.[k] || k);
   return { start: gbp.start, last, byLoc, unmapped, src: 'ESB' };
+}
+
+// Lost sales per outlet per bulan (owner 2026-12-15: cocokkan keluhan "habis" di ulasan dengan data stok).
+// Dari riwayat lost harian (stok berjalan, ±150 hari): byLoc[locId][YYYY-MM] = [terjual pcs, lost pcs, sel habis, sel].
+export function mapLost(doc, gbp) {
+  if (!doc?.days || !gbp?.locations?.length) return null;
+  const keys = new Set(); for (const d of Object.values(doc.days)) for (const k of Object.keys(d || {})) keys.add(k);
+  const keyToLoc = esbToLoc(keys, gbp), byLoc = {}; let from = '', to = '';
+  for (const [d, row] of Object.entries(doc.days)) for (const [k, cells] of Object.entries(row || {})) {
+    const id = keyToLoc[k]; if (!id) continue; const m = d.slice(0, 7), t = ((byLoc[id] ||= {})[m] ||= [0, 0, 0, 0]);
+    for (const c of Object.values(cells || {})) { if (!Array.isArray(c)) continue; t[0] += num(c[0]); t[1] += num(c[1]); t[2] += c[3] ? 1 : 0; t[3]++; }
+    if (!from || d < from) from = d; if (d > to) to = d;
+  }
+  for (const o of Object.values(byLoc)) for (const t of Object.values(o)) t[1] = Math.round(t[1]);
+  return { from, to, byLoc };
 }
 
 // ---------- utama ----------
@@ -284,6 +317,10 @@ export async function main(argv = process.argv.slice(2)) {
     let v = null;
     try { v = auth ? mapVisits(await readSmallDoc(TX_KEY, auth.idToken), gbp, until) : null; } catch (e) { log('Kunjungan outlet dilewati: ' + e.message); }
     gbp.visits = v || prev?.gbp?.visits || null;
+    let lo = null;
+    try { lo = auth ? mapLost(await readSmallDoc(LOST_DAILY_KEY, auth.idToken), gbp) : null; } catch (e) { log('Lost sales dilewati: ' + e.message); }
+    gbp.lost = lo || prev?.gbp?.lost || null;
+    if (lo) log(`Lost sales: ${Object.keys(lo.byLoc).length} outlet, ${lo.from} s.d. ${lo.to}`);
     if (v) log(`Kunjungan (transaksi kasir): ${Object.keys(v.byLoc).length} outlet s.d. ${v.last}` + (v.unmapped.length ? `; tanpa profil Maps: ${v.unmapped.join(', ')}` : ''));
   }
   const doc = { kind: 'marketing', schema: 1, updatedAt: new Date().toISOString(), until, meta: metaPart, gbp };

@@ -319,7 +319,10 @@ function prep(x) {
   for (const l of perfLocs) { const s = g.perLoc[l.id]; s.imp = s.search.map((v, i) => v + s.maps[i]); }
   const allImp = new Array(n).fill(0); for (const l of perfLocs) g.perLoc[l.id].imp.forEach((v, i) => { allImp[i] += v; });
   // Google mengisi hari terakhir bertahap: abaikan hari ekor yang < 60% median 14 hari sebelumnya.
-  let li = n - 1; while (li > 14) { const med = allImp.slice(li - 14, li).sort((a, b) => a - b)[7]; if (allImp[li] >= med * .6) break; li--; }
+  // Klik rute bisa terlambat lebih lama dari tayangan (tercatat 0 dulu): hari ekornya juga diabaikan (owner 15 Des).
+  const allDir = new Array(n).fill(0); for (const l of perfLocs) g.perLoc[l.id].dir.forEach((v, i) => { allDir[i] += v; });
+  const tail = arr => { let i = n - 1; while (i > 14) { const med = arr.slice(i - 14, i).sort((a, b) => a - b)[7]; if (arr[i] >= med * .6) break; i--; } return i; };
+  const li = Math.min(tail(allImp), tail(allDir));
   const ig = m.ig || null, igDays = ig ? Object.keys(ig.reach || {}).sort() : [];
   const adsByDay = {}; for (const r of m.ads?.daily || []) { const a = (adsByDay[r.d] ||= { spend: 0, imp: 0, link: 0, reach: 0 }); a.spend += r.spend; a.imp += r.imp; a.link += r.link; a.reach += r.reach || 0; }
   const adsDays = Object.keys(adsByDay).sort();
@@ -647,10 +650,12 @@ function insights() {
   const wv = wnd('v'); if (wv?.hasLy && wv.days >= 7) { const c = curSum(vVal(), wv), p = pct(c, lySum(vVal(), wv)), pd = w?.hasLy ? pct(curSum(gVal('dir'), w), lySum(gVal('dir'), w)) : null; if (p != null) L.push([p < -5 ? 'bad' : p > 5 ? 'good' : 'info', '⌂', `Kunjungan outlet (transaksi kasir) ${p >= 0 ? 'naik' : 'turun'} ${Math.abs(p).toFixed(0)}% ${vsLabel()}.`, `${fmt(c)} transaksi${pd != null ? ` · klik rute Google ${pd >= 0 ? '+' : ''}${pd.toFixed(0)}%` : ''}. ${pd != null && pd < p - 15 ? 'Klik rute turun lebih dalam dari kunjungan: pelanggan lama datang tanpa Maps, pelanggan baru dari Maps berkurang.' : ''}`]); }
   const kw = D.g.keywords || []; if (kw.length) { const tot = sum(kw.map(k => k[1])), br = sum(kw.filter(k => /oma|opa/.test(k[0])).map(k => k[1])); L.push(['info', 'G', `${Math.round(br / tot * 100)}% pencarian yang menemukan outlet memakai nama merek.`, 'Pencarian umum seperti "toko roti terdekat" masih kecil — ruang untuk pelanggan baru (data 6 bulan terakhir).']); }
   const wa = wnd('ads');
+  if (wa) { const s = regSplit(wa.a, wa.b), t = s.jt + s.diy + s.out; if (t && s.out / t >= .15) L.push([s.out / t >= .5 ? 'bad' : 'info', '⌖', `${pctTxt(s.out / t)} belanja iklan (${rp(s.out)}) tayang di luar Jawa Tengah & DIY.`, 'Orang di luar wilayah outlet hampir tidak bisa datang membeli. Lihat kartu Wilayah iklan di tab Iklan Meta.']); }
+  if (D.src.g.l) { const dg = diagRows().rows.filter(r => r.cls[0] !== 'new'), cd = dg.filter(r => r.cvD != null && r.cvD <= -.1).length; if (dg.length >= 5 && cd / dg.length >= .5) L.push(['bad', '⌕', `${cd} dari ${dg.length} outlet makin jarang diklik rutenya (90 hari terakhir).`, 'Lihat Diagnosa klik rute di tab Google Maps untuk saran per outlet.']); }
   if (wa) { const ms = new Set(dates(wa.a, wa.b).map(d => d.slice(0, 7))), camps = (D.m.ads?.campaigns || []).filter(c => ms.has(c.m)), spd = sum(camps.map(c => c.spend)), aw = sum(camps.filter(c => /AWARENESS|REACH/.test(c.obj)).map(c => c.spend)); if (spd > 0) L.push([aw / spd > .6 ? 'bad' : 'info', 'Rp', `${Math.round(aw / spd * 100)}% belanja iklan bertujuan Awareness.`, 'Awareness membeli jangkauan murah, tapi jarang mendorong kunjungan. Traffic ke Google Maps/WhatsApp lebih dekat ke penjualan.']); }
   const wi = wnd('ig'); if (D.ig && wi) { const best = D.ig.posts.filter(p => p.d >= wi.a && p.d <= wi.b).sort((x, y) => y.reach - x.reach)[0]; if (best) L.push(['good', '★', `Postingan terbaik: ${fmt(best.reach)} jangkauan.`, `${esc(best.cap.slice(0, 90))}${best.cap.length > 90 ? '…' : ''}`]); }
   if (!L.length) return '<p class="mk-empty">Belum ada sorotan untuk periode ini.</p>';
-  return `<ul class="mk-insights">${L.slice(0, 6).map(([c, ic, t, s]) => `<li><span class="ic ${c}">${ic}</span><div>${t}${s ? `<small>${s}</small>` : ''}</div></li>`).join('')}</ul>`;
+  return `<ul class="mk-insights">${L.slice(0, 8).map(([c, ic, t, s]) => `<li><span class="ic ${c}">${ic}</span><div>${t}${s ? `<small>${s}</small>` : ''}</div></li>`).join('')}</ul>`;
 }
 
 function vRingkasan(el) {
@@ -693,7 +698,7 @@ function vMaps(el) {
   const th = (k, t) => `<th data-sort="${k}" class="${sk === k ? 'sorted' : ''}">${t}${sk === k ? (sd < 0 ? ' ↓' : ' ↑') : ''}</th>`;
   const kw = D.g.keywords || [], tot = sum(kw.map(k => k[1])) || 1, brand = kw.filter(k => /oma|opa/.test(k[0])), gen = kw.filter(k => !/oma|opa/.test(k[0])), bShare = sum(brand.map(k => k[1])) / tot, kwN = S.more.kw ? 30 : 8;
   const detail = r => { const rs = rvIn(wr?.a || w.a, wr?.b || w.b, r.l.id).slice(0, 3); return `<tr class="mk-detail"><td colspan="11"><div class="mk-detail-grid"><div><div class="mk-card-head" style="margin-bottom:6px"><h3>${esc(r.l.title)}</h3>${r.l.maps ? `<a class="mk-pill-link" href="${esc(r.l.maps)}" target="_blank" rel="noopener">Buka di Google Maps ↗</a>` : ''}</div><div class="mk-chart" id="c-loc"></div></div><div><h3 style="margin-bottom:8px">Ulasan di periode ini</h3><div class="mk-reviews">${reviewCards(rs)}</div>${rs.length ? `<button type="button" class="mk-more" data-go="ulasan" data-loc="${esc(r.l.id)}">Lihat semua ulasan ${esc(r.l.short)} →</button>` : ''}</div></div></td></tr>`; };
-  el.innerHTML = funnelCard(w) + `<article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Tren Google Maps</h2><p>${esc(scopeLabel())}${cw.hasLy || S.cmp === 'none' ? '' : ' · data pembanding belum tersedia'}</p></div><div class="mk-head-ctl">${granCtl()}<div class="mk-seg" id="mk-mseg">${Object.entries(MM).map(([k, v]) => `<button type="button" data-m="${k}" class="${S.mapsMetric === k ? 'on' : ''}">${v}</button>`).join('')}</div></div></div><div class="mk-chart" id="c-maps"></div><div style="margin-top:8px">${legend(cw.hasLy)}</div></article>
+  el.innerHTML = funnelCard(w) + diagCard() + `<article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Tren Google Maps</h2><p>${esc(scopeLabel())}${cw.hasLy || S.cmp === 'none' ? '' : ' · data pembanding belum tersedia'}</p></div><div class="mk-head-ctl">${granCtl()}<div class="mk-seg" id="mk-mseg">${Object.entries(MM).map(([k, v]) => `<button type="button" data-m="${k}" class="${S.mapsMetric === k ? 'on' : ''}">${v}</button>`).join('')}</div></div></div><div class="mk-chart" id="c-maps"></div><div style="margin-top:8px">${legend(cw.hasLy)}</div></article>
   <article class="mk-card" style="margin-bottom:14px" data-card="outlets"><div class="mk-card-head"><div><h2>Per outlet</h2><p>Klik baris untuk tren dan ulasan outlet · Δ = ${esc(vsLabel())} · ${winFoot(w)}</p></div><span class="mk-count">${fmt(rows.length)} outlet</span></div>
   <div class="mk-table-wrap"><table class="mk-table" id="mk-otable"><thead><tr>${th('name', 'Outlet')}${th('imp', 'Dilihat')}${th('impD', 'Δ')}${th('dir', 'Klik rute')}${th('dirD', 'Δ')}${D.g.visits ? th('vis', 'Kunjungan') + th('visD', 'Δ') + th('rpk', 'Rute/100 kunj.') : ''}${th('call', 'Telepon')}${th('rating', 'Rating')}${th('un', 'Perlu dibalas')}</tr></thead><tbody>
   ${rows.slice(0, shown).map(r => `<tr class="row${S.open === r.l.id ? ' open' : ''}" data-loc="${r.l.id}"><td class="name">${esc(r.l.short)}<small>${esc(r.l.city)}${r.l.status && r.l.status !== 'OPEN' ? ' · ' + (r.l.status === 'CLOSED_TEMPORARILY' ? 'tutup sementara' : 'tutup') : ''}</small></td><td>${fmt(r.imp)}<span class="mk-bar-in" style="width:${Math.round(r.imp / maxImp * 46)}px"></span></td><td>${delta(r.impD)}</td><td>${fmt(r.dir)}</td><td>${delta(r.dirD)}</td>${D.g.visits ? `<td>${r.vis == null ? '<span class="muted">—</span>' : fmt(r.vis)}</td><td>${r.vis == null ? '' : delta(r.visD)}</td><td>${r.rpk == null ? '<span class="muted">—</span>' : r.rpk.toFixed(1).replace('.', ',')}</td>` : ''}<td>${fmt(r.call)}</td><td>${r.rating ? r.rating.toFixed(1).replace('.', ',') + ' <span class="muted">(' + fmt(r.reviews) + ')</span>' : '<span class="muted">—</span>'}</td><td>${r.un ? `<span class="mk-chip ${r.un >= 10 ? 'bad' : 'warn'}">${r.un}</span>` : '<span class="muted">0</span>'}</td></tr>${S.open === r.l.id ? detail(r) : ''}`).join('')}
@@ -736,6 +741,7 @@ function vUlasan(el) {
   else if (S.revView === 'low') list = list.filter(r => r.s <= 3);
   else if (S.revView === 'text') list = list.filter(r => r.txt);
   else if (S.revView === 'draf') list = list.filter(r => RB[r.rid]?.status === 'draf' && !isRep(r));
+  if (S.revTopic) list = list.filter(r => topicsOf(r).includes(S.revTopic));
   const pg = pager('rev', list.length, 8);
   const nDraf = inP.filter(r => RB[r.rid]?.status === 'draf' && !isRep(r)).length;
   const views = [['reply', 'Perlu dibalas'], ...(nDraf || S.revView === 'draf' ? [['draf', `Draf menunggu (${nDraf})`]] : []), ['all', 'Semua'], ['low', 'Bintang 1–3'], ['text', 'Berteks']];
@@ -748,9 +754,10 @@ function vUlasan(el) {
     ${kpi({ label: 'Rata-rata bintang', src: 'MAPS', val: st.n ? st.avg.toFixed(2).replace('.', ',') + ' ★' : noData, d: ly?.n ? `<span class="mk-delta flat" title="${esc(cmpName())}">${esc(cmpName().toLowerCase())} ${ly.avg.toFixed(2).replace('.', ',')}</span>` : '', foot: esc(scopeLabel()) })}
     ${kpi({ label: 'Dibalas', src: 'MAPS', val: st.n ? Math.round(st.rep / st.n * 100) + '%' : noData, d: st.un ? `<span class="mk-delta down">${fmt(st.un)} perlu dibalas</span>` : '<span class="mk-delta up">beres</span>', foot: 'target 100%, maks 2 hari' })}
   </div>
+  ${topicCard(w, inP)}
   <article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Ulasan masuk</h2><p>Arahkan kursor untuk rata-rata bintang</p></div>${granCtl()}</div><div class="mk-legend"><span><i class="box" style="background:var(--s1)"></i>Dibalas</span><span><i class="box" style="background:var(--s2)"></i>Belum dibalas</span></div><div class="mk-chart" id="c-rev"></div></article>
   <article class="mk-card" data-card="rev"><div class="mk-card-head"><div><h2>Daftar ulasan</h2><p>${esc(periodLabel())} · ${ME?.master ? 'klik Balas: saran balasan otomatis, Anda tinggal periksa lalu kirim' : canDraft() ? 'klik Balas untuk menulis draf; Master yang menyetujui & mengirim' : 'balasan dikirim oleh Master'}</p>${S.rFlash ? `<p class="rp-flash" role="status">${esc(S.rFlash)}</p>` : ''}</div><a class="mk-pill-link" href="https://business.google.com/reviews" target="_blank" rel="noopener">Buka Google Bisnis ↗</a></div>
-  <div class="mk-filters" style="margin-bottom:12px"><div class="mk-seg" id="mk-rview">${views.map(([k, l]) => `<button type="button" data-rv="${k}" class="${S.revView === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="mk-count">${esc(scopeLabel())}</span></div>
+  <div class="mk-filters" style="margin-bottom:12px"><div class="mk-seg" id="mk-rview">${views.map(([k, l]) => `<button type="button" data-rv="${k}" class="${S.revView === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="mk-count">${S.revTopic ? `Topik: <b>${esc(tName(S.revTopic))}</b> · <button type="button" class="mk-link" data-topic="">hapus</button> · ` : ''}${esc(scopeLabel())}</span></div>
   <div class="mk-reviews">${list.length ? reviewCards(list.slice(pg.from, pg.to)) : `<p class="mk-empty">${S.revView === 'reply' ? 'Semua ulasan di periode ini sudah beres. 🎉' : 'Tidak ada ulasan.'}</p>`}</div>${pg.html}</article>`;
   S.rFlash = '';
   barChart($('#c-rev'), { name: 'Ulasan', stack: ['var(--s1)', 'var(--s2)'], pts });
@@ -795,7 +802,7 @@ function igDemoCard() {
   const ct = Object.values(set.country || {}).reduce((a, b) => a + b, 0);
   return `<article class="mk-card" data-card="demo" id="mk-demo" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Demografi audiens</h2><p>@${esc(D.ig.username)} · kondisi s.d. ${dLabelY(dm.at)} · tidak ikut filter periode</p></div></div>
     <div class="mk-seg dm-seg" id="mk-dseg">${sets.map(([v, l]) => `<button type="button" data-ds="${v}" class="${k === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <p class="dm-sum"><b>${esc(demoSummary(d))}</b> · ${fmt(d.t)} orang${cmp}</p>
+    <p class="dm-sum"><b>${esc(demoSummary(d))}</b> · ${fmt(d.t)} orang${cmp}</p>${igLocLine(set, dm.fol)}
     <div class="dm-grid"><section><h4>Gender & umur</h4>${demoBars(d)}</section><section><h4>Kota teratas</h4>${placeList(set.city, d.t, 10)}</section><section><h4>Negara</h4>${placeList(set.country, ct, 5, c => regionNames?.of(c) || c)}</section></div>
     <p class="mk-note">Instagram hanya memberi kondisi terkini (bulan & minggu berjalan); riwayat per bulan mulai tersimpan Desember 2026. Umur/gender per postingan organik tidak dibuka Instagram — buka rincian postingan untuk perkiraannya, atau rincian iklan untuk audiens iklan yang sebenarnya.</p></article>`;
 }
@@ -832,11 +839,13 @@ function vIklan(el) {
     ${kpi({ label: 'Klik link', src: 'ADS', val: compact(link), d: delta(pct(link, lySum(adsVal('link'), w))), foot: link ? `${rp(sp / link)} per klik` : 'tidak ada klik link' })}
   </div>
   <article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Belanja iklan</h2><p>Semua akun iklan Meta</p></div>${granCtl()}</div><div class="mk-chart" id="c-ads"></div></article>
+  ${regionCard(w, months)}${adsTxCard(w)}
   <article class="mk-card" data-card="camp"><div class="mk-card-head"><div><h2>Kampanye</h2><p>Kampanye yang berjalan di bulan ${[...months].sort().map(m => mLabel(m + '-01')).join(', ')} · angka per bulan penuh</p></div><span class="mk-count">${fmt(cl.length)} kampanye</span></div>
   ${cl.length ? `<div class="mk-table-wrap"><table class="mk-table"><thead><tr><th>Kampanye</th><th>Tujuan</th><th>Belanja</th><th>Jangkauan</th><th>Klik link</th><th>Rp / klik</th></tr></thead><tbody>${cl.slice(pg.from, pg.to).map(c => { const o = OBJ[c.obj] || [String(c.obj || '').replace('OUTCOME_', ''), '']; return `<tr class="row${S.adCamp === c.name ? ' open' : ''}" data-camp="${esc(c.name)}" title="Lihat iklan di kampanye ini"><td class="name" style="white-space:normal;max-width:340px">${esc(c.name)}<small>${mLabel(c.last + '-01')} · ${fmt(adsIn(months).filter(a => a.camp === c.name).length)} iklan</small></td><td><span class="mk-chip ${o[1]}">${esc(o[0])}</span></td><td>${rp(c.spend)}</td><td>${compact(c.reach)}</td><td>${fmt(c.link)}</td><td>${c.link ? rp(c.spend / c.link) : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>${pg.html}<p class="mk-note">Total ${rp(tsp)}. Klik kampanye untuk melihat iklannya. Tujuan Awareness (kuning) membeli jangkauan; Traffic/Penjualan (hijau) mengarahkan orang bertindak.</p>` : '<p class="mk-empty">Tidak ada kampanye berjalan di periode ini.</p>'}</article>
   ${adsDemoCard(months)}
   ${adsCard(months)}`;
   barChart($('#c-ads'), { name: 'Belanja', fmtV: rp, pts });
+  if ($('#c-reg')) barChart($('#c-reg'), { name: 'Belanja', fmtV: rp, stack: ['var(--s1)', 'var(--s2)'], pts: S._regPts, h: 170 });
   el.onclick = e => {
     const cr = e.target.closest('tr[data-camp]'); if (cr) { S.adCamp = S.adCamp === cr.dataset.camp ? '' : cr.dataset.camp; S.adOpen = null; S.pg.ads = 0; render(); document.querySelector('[data-card="ads"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (e.target.closest('[data-adclear]')) { S.adCamp = ''; S.pg.ads = 0; return render(); }
@@ -867,6 +876,200 @@ function adsCard(months) {
   return `<article class="mk-card" data-card="ads" style="margin-top:14px"><div class="mk-card-head"><div><h2>Iklan</h2><p>${S.adCamp ? `Kampanye <b>${esc(S.adCamp)}</b> · <button type="button" class="mk-link" data-adclear>tampilkan semua</button>` : 'Semua iklan yang berbelanja di periode ini'} · klik untuk melihat materi & rinciannya</p></div><span class="mk-count">${fmt(list.length)} iklan</span></div>
   ${list.length ? `<div class="ad-list">${list.slice(pg.from, pg.to).map(a => `<div class="ad-row${S.adOpen === a.id ? ' open' : ''}" data-ad="${esc(a.id)}" role="button" tabindex="0" aria-expanded="${S.adOpen === a.id}">${thumb(a)}<div class="ad-txt"><b>${esc(a.name)}</b><span>${esc((a.body || a.title || a.camp).slice(0, 140))}</span><small>${st(a)} ${a.ms.length ? mLabel(a.ms[0] + '-01') + (a.ms.length > 1 ? '–' + mLabel(a.ms.at(-1) + '-01') : '') : ''}</small></div><div class="p-num">${rp(a.t[0])}<small>${fmt(a.t[3])} klik · ${compact(a.t[2])} jangkauan</small></div></div>${S.adOpen === a.id ? detail(a) : ''}`).join('')}</div>${pg.html}` : '<p class="mk-empty">Tidak ada iklan yang berbelanja di periode ini.</p>'}</article>`;
 }
+
+// ================= Upgrade 15 Des: wilayah iklan, iklan vs transaksi, topik ulasan, diagnosa klik rute =================
+const PROV_IN = { 'Central Java': 'jt', 'Special Region of Yogyakarta': 'diy' };
+const regIn = r => !!PROV_IN[r];
+const provOfLoc = l => /sleman|yogyakarta|bantul|kulon ?progo|gunung ?kidul|jogja/i.test(`${l.city} ${l.title}`) ? 'diy' : 'jt';
+const pctTxt = (v, d = 0) => (v * 100).toFixed(d).replace('.', ',') + '%';
+const sgn = (v, d = 0) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d).replace('.', ',') + '%';
+
+// ---- 1. Wilayah iklan: berapa belanja jatuh di luar Jawa Tengah & DIY ----
+// Belanja per hari per wilayah (dayReg) bila ada; kalau belum, bulanan akun (region).
+function regSplit(a, b) {
+  const dr = D.m.ads?.dayReg;
+  if (dr && Object.keys(dr).length) { const t = [0, 0, 0]; for (const [d, v] of Object.entries(dr)) if (d >= a && d <= b) v.forEach((x, i) => { t[i] += x; }); return { jt: t[0], diy: t[1], out: t[2], exact: true }; }
+  const ms = new Set(dates(a, b).map(d => d.slice(0, 7))), t = { jt: 0, diy: 0, out: 0, exact: false };
+  for (const [m, r, , , sp] of D.m.ads?.region || []) if (ms.has(m)) t[PROV_IN[r] || 'out'] += sp || 0;
+  return t;
+}
+// Perkiraan belanja luar wilayah per kampanye: belanja iklan x porsi wilayah iklan itu (selama tayang).
+function campOutside(months) {
+  const o = {};
+  for (const a of adsIn(months)) {
+    const rg = a.rg || []; if (!rg.length) continue;
+    const useSp = rg.some(r => r[3] != null), tot = sum(rg.map(r => useSp ? r[3] : r[1])); if (!tot) continue;
+    const outShare = sum(rg.filter(r => !regIn(r[0])).map(r => useSp ? r[3] : r[1])) / tot;
+    const c = (o[a.camp] ||= { name: a.camp, obj: a.obj, spend: 0, out: 0, prov: {} }); c.spend += a.t[0]; c.out += a.t[0] * outShare;
+    for (const r of rg) c.prov[r[0]] = (c.prov[r[0]] || 0) + (useSp ? r[3] : r[1]) / tot * a.t[0];
+  }
+  return Object.values(o).filter(c => c.spend > 0).map(c => ({ ...c, share: c.out / c.spend })).sort((x, y) => y.out - x.out);
+}
+function regionCard(w, months) {
+  const s = regSplit(w.a, w.b), tot = s.jt + s.diy + s.out;
+  if (!tot) return '';
+  const out = s.out / tot, camps = campOutside(months).filter(c => c.share >= .2 && c.out >= 10000);
+  const cw = cwnd('ads'), ms = [...new Set(dates(cw.a, cw.b).map(d => d.slice(0, 7)))];
+  const pts = ms.map(m => { const r = regSplit(m + '-01', monthEnd(m)), t = r.jt + r.diy + r.out; return { label: mLabel(m + '-01'), v: t, a: r.jt + r.diy, tip: `<b>${mLabel(m + '-01')}</b><div class="t-row"><span>Jawa Tengah & DIY</span><b>${rp(r.jt + r.diy)}</b></div><div class="t-row"><span>Luar wilayah outlet</span><b>${rp(r.out)}${t ? ` (${pctTxt(r.out / t)})` : ''}</b></div>` }; });
+  S._regPts = pts;
+  const topProv = c => Object.entries(c.prov).filter(([k]) => !regIn(k)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => PROV[k] || k).join(', ');
+  return `<article class="mk-card" data-card="region" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Wilayah iklan</h2><p>Apakah belanja iklan jatuh di wilayah outlet (Jawa Tengah & DIY) · ${esc(periodLabel())}</p></div>${out >= .15 ? `<span class="mk-chip ${out >= .5 ? 'bad' : 'warn'}">${pctTxt(out)} di luar wilayah</span>` : '<span class="mk-chip good">Tepat wilayah</span>'}</div>
+    <div class="rg-stats"><div><span>Jawa Tengah</span><b>${rp(s.jt)}</b><small>${shareTxt(s.jt, tot)}</small></div><div><span>DI Yogyakarta</span><b>${rp(s.diy)}</b><small>${shareTxt(s.diy, tot)}</small></div><div class="${out >= .15 ? 'is-bad' : ''}"><span>Luar wilayah outlet</span><b>${rp(s.out)}</b><small>${shareTxt(s.out, tot)}</small></div></div>
+    <div class="mk-split" role="img" aria-label="Porsi belanja per wilayah"><i style="width:${s.jt / tot * 100}%;background:var(--s1)"></i><i style="width:${s.diy / tot * 100}%;background:#7aa5e3"></i><i style="flex:1;background:var(--s2)"></i></div>
+    <div class="mk-legend"><span><i class="box" style="background:var(--s1)"></i>Jawa Tengah</span><span><i class="box" style="background:#7aa5e3"></i>DI Yogyakarta</span><span><i class="box" style="background:var(--s2)"></i>Luar wilayah</span></div>
+    ${ms.length > 1 ? `<h3 class="rg-h">Per bulan <small>arahkan kursor untuk rinciannya</small></h3><div class="mk-chart" id="c-reg"></div>` : ''}
+    ${camps.length ? `<h3 class="rg-h">Kampanye yang banyak tayang di luar wilayah</h3><div class="mk-table-wrap"><table class="mk-table"><thead><tr><th>Kampanye</th><th>Belanja</th><th>Luar wilayah</th><th class="tl">Provinsi terbanyak</th></tr></thead><tbody>${camps.slice(0, 8).map(c => `<tr><td class="name" style="white-space:normal;max-width:340px;min-width:170px">${esc(c.name)}</td><td>${rp(c.spend)}</td><td><span class="mk-chip ${c.share >= .5 ? 'bad' : 'warn'}">${pctTxt(c.share)}</span> <span class="muted">≈${rp(c.out)}</span></td><td class="tl" style="white-space:normal">${esc(topProv(c))}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <p class="mk-note">${s.exact ? 'Belanja per hari per provinsi dari Meta.' : 'Belanja per bulan penuh per provinsi dari Meta.'} Belanja per kampanye di luar wilayah = perkiraan dari porsi provinsi iklannya. Kalau memang disengaja (mis. menyasar pelancong yang akan membeli oleh-oleh), abaikan; kalau tidak, batasi lokasi di set iklan ke Jawa Tengah & DIY atau radius outlet.</p></article>`;
+}
+// Porsi audiens IG di wilayah outlet (dari kota yang terdata).
+function igLocLine(set, fol) {
+  const sh = x => x?.loc?.[1] ? x.loc[0] / x.loc[1] : null, a = sh(set), f = sh(fol);
+  if (a == null) return '';
+  const bad = a < .5;
+  return `<p class="dm-loc ${bad ? 'is-bad' : ''}"><b>${pctTxt(a)}</b> berada di Jawa Tengah & DIY <small>(wilayah outlet, dari kota yang terdata)</small>${f != null && set !== fol ? ` · followers ${pctTxt(f)}` : ''}.${bad ? ' Sebagian besar audiens ini tidak bisa datang ke outlet.' : ''}</p>`;
+}
+
+// ---- 2. Iklan vs transaksi outlet ----
+// Periode iklan = hari berurutan dengan belanja (jeda ≤3 hari digabung). Dibandingkan transaksi kasir outlet di
+// provinsi sasaran: selama iklan vs 28 hari sebelumnya, dikoreksi perubahan outlet di provinsi lain (pembanding).
+const SEASONS = [['2025-03-01', '2025-04-07', 'Ramadan & Lebaran'], ['2026-02-17', '2026-03-28', 'Ramadan & Lebaran'], ['2025-12-18', '2026-01-03', 'Nataru'], ['2026-12-18', '2027-01-03', 'Nataru'], ['2025-06-20', '2025-07-13', 'Libur sekolah'], ['2026-06-20', '2026-07-12', 'Libur sekolah']];
+function flights() {
+  if (D.cache.fl) return D.cache.fl;
+  const dr = D.m.ads?.dayReg || {}, day = {};
+  for (const [d, v] of Object.entries(dr)) day[d] = { sp: sum(v), r: v };
+  if (!Object.keys(day).length) for (const [d, v] of Object.entries(D.adsByDay)) day[d] = { sp: v.spend, r: null };
+  const ds = Object.keys(day).filter(d => day[d].sp >= 20000).sort(), out = [];
+  for (const d of ds) { const f = out.at(-1); if (f && daysBetween(f.b, d) <= 4) f.b = d; else out.push({ a: d, b: d }); }
+  const V = D.g.visits;
+  const res = out.map(f => {
+    const r = [0, 0, 0]; let sp = 0; for (const d of dates(f.a, f.b)) { const x = day[d]; if (!x) continue; sp += x.sp; if (x.r) x.r.forEach((v, i) => { r[i] += v; }); }
+    if (!r[0] && !r[1] && !r[2]) { const ms = new Set(dates(f.a, f.b).map(d => d.slice(0, 7))); for (const [m, k, , , s] of D.m.ads?.region || []) if (ms.has(m)) r[k === 'Central Java' ? 0 : k === 'Special Region of Yogyakarta' ? 1 : 2] += s; }
+    const rt = sum(r) || 1, sh = r.map(x => x / rt);
+    const tgt = sh[2] >= .6 ? 'out' : sh[0] >= .7 ? 'jt' : sh[1] >= .7 ? 'diy' : 'all';
+    const o = { ...f, days: daysBetween(f.a, f.b) + 1, sp, sh, tgt, season: SEASONS.filter(s => f.a <= s[1] && f.b >= s[0]).map(s => s[2]) };
+    o.camps = [...new Set((D.m.ads?.campaigns || []).filter(c => c.m >= f.a.slice(0, 7) && c.m <= f.b.slice(0, 7)).sort((x, y) => y.spend - x.spend).map(c => c.name))].slice(0, 3);
+    if (!V?.last || f.a < addDays(V.start, 28) || f.a > V.last) return o;
+    const b = f.b > V.last ? V.last : f.b, n = daysBetween(f.a, b) + 1, pa = addDays(f.a, -28), pb = addDays(f.a, -1);
+    const grp = p => D.locations.filter(l => V.byLoc[l.id] && (p === 'all' || provOfLoc(l) === p));
+    const avg = (locs, a2, b2) => { let t = 0; const nd = daysBetween(a2, b2) + 1; for (const l of locs) { const arr = V.byLoc[l.id]; for (let i = daysBetween(V.start, a2); i <= daysBetween(V.start, b2); i++) t += arr[i] || 0; } return t / nd; };
+    const T = tgt === 'out' ? grp('all') : grp(tgt === 'all' ? 'all' : tgt), C = tgt === 'jt' ? grp('diy') : tgt === 'diy' ? grp('jt') : null;
+    const tNow = avg(T, f.a, b), tPre = avg(T, pa, pb), ch = tPre ? tNow / tPre - 1 : null;
+    const cCh = C?.length ? (() => { const x = avg(C, f.a, b), y = avg(C, pa, pb); return y ? x / y - 1 : null; })() : null;
+    const lift = ch == null ? null : cCh == null ? ch : ch - cCh, extra = lift != null && tPre ? tPre * (1 + (cCh ?? 0)) * lift * n : null;
+    o.v = { n, b, tNow, tPre, ch, cCh, lift, extra, nT: T.length, nC: C?.length || 0, sparkPts: dates(addDays(f.a, -28), (addDays(b, 14) > V.last ? V.last : addDays(b, 14))).map(d => ({ v: (() => { let t = 0; const i = daysBetween(V.start, d); for (const l of T) t += V.byLoc[l.id][i] || 0; return t; })(), d })) };
+    return o;
+  }).filter(f => f.sp >= 200000 && f.days >= 3).reverse();
+  return (D.cache.fl = res);
+}
+const TGT = { jt: 'Jawa Tengah', diy: 'DI Yogyakarta', all: 'Jateng + DIY', out: 'Luar wilayah' };
+function adsTxCard(w) {
+  if (!D.g.visits?.last) return '';
+  const fl = flights(); if (!fl.length) return '';
+  const inP = f => f.a <= w.b && f.b >= w.a;
+  const rows = S.more.flights ? fl : fl.slice(0, 8);
+  const verdict = f => { const v = f.v; if (!v) return '<span class="muted">data kasir belum ada</span>';
+    if (f.tgt === 'out') return '<span class="mk-chip warn">Sasaran di luar wilayah outlet</span>';
+    const L = v.lift; if (L == null) return '<span class="muted">—</span>';
+    if (L >= .05) return `<span class="mk-chip good">Naik ${sgn(L * 100)}</span>`;
+    if (L <= -.05) return `<span class="mk-chip bad">Tidak terlihat dampak</span>`;
+    return '<span class="mk-chip">Tidak terlihat beda</span>'; };
+  const ok = fl.filter(f => f.v?.lift != null && f.tgt !== 'out'), good = ok.filter(f => f.v.lift >= .05);
+  const spOk = sum(ok.map(f => f.sp)), exOk = sum(good.map(f => Math.max(0, f.v.extra || 0)));
+  return `<article class="mk-card" data-card="adstx" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Iklan vs transaksi outlet</h2><p>Apakah periode iklan menaikkan transaksi kasir di wilayah sasarannya · semua periode iklan, tidak ikut filter periode</p></div><span class="mk-count">${fmt(fl.length)} periode iklan</span></div>
+    ${ok.length ? `<p class="dm-sum"><b>${fmt(good.length)} dari ${fmt(ok.length)} periode iklan</b> diikuti kenaikan transaksi yang lebih cepat dari pembanding${exOk ? ` · ±${fmt(exOk)} transaksi tambahan` : ''}.</p>` : ''}
+    <div class="mk-table-wrap"><table class="mk-table tx-table"><thead><tr><th>Periode iklan</th><th>Belanja</th><th>Sasaran</th><th>Transaksi/hari</th><th>Perubahan</th><th>Pembanding</th><th>Hasil</th><th>Tren transaksi</th></tr></thead><tbody>
+    ${rows.map(f => { const v = f.v; return `<tr class="${inP(f) ? 'tx-in' : ''}"><td class="name" style="white-space:normal;min-width:180px">${rangeText(f.a, f.b)}<small>${f.days} hari${f.camps.length ? ' · ' + esc(f.camps.join(' · ')).slice(0, 110) : ''}</small>${f.season.length ? `<span class="mk-chip info">${esc(f.season.join(', '))}</span>` : ''}</td><td>${rp(f.sp)}</td><td>${TGT[f.tgt]}<small class="muted" style="display:block">${f.sh.map((x, i) => x >= .05 ? ['Jateng', 'DIY', 'luar'][i] + ' ' + pctTxt(x) : '').filter(Boolean).join(' · ')}</small></td><td>${v ? `${fmt(v.tNow)}<small class="muted" style="display:block">sebelumnya ${fmt(v.tPre)}</small>` : '—'}</td><td>${v?.ch != null ? `<b class="${v.ch >= 0 ? 'pos' : 'neg'}">${sgn(v.ch * 100)}</b>` : '—'}</td><td>${v?.cCh != null ? `${sgn(v.cCh * 100)}<small class="muted" style="display:block">${v.nC} outlet ${f.tgt === 'jt' ? 'DIY' : 'Jateng'}</small>` : '<span class="muted">tidak ada</span>'}</td><td>${verdict(f)}${v?.lift >= .05 && v.extra > 0 ? `<small class="muted" style="display:block">±${fmt(v.extra)} transaksi · ${rp(f.sp / v.extra)}/transaksi</small>` : ''}</td><td class="tx-sp">${v ? spark(v.sparkPts.map(p => ({ v: p.v }))) : ''}</td></tr>`; }).join('')}
+    </tbody></table></div>${moreBtn('flights', fl.length, rows.length, 'periode iklan')}
+    <p class="mk-note">Transaksi/hari = rata-rata transaksi kasir outlet di provinsi sasaran selama iklan; "sebelumnya" = 28 hari sebelum iklan mulai. Pembanding = perubahan outlet di provinsi lain pada tanggal yang sama (menyaring efek musim, gajian, libur). Hasil = selisih keduanya: "Naik" bila ≥5 poin lebih tinggi dari pembanding. Tanpa pembanding (sasaran Jateng + DIY), perubahan bisa karena musim — lihat label musim. Baris biru = berjalan di periode terpilih. Grafik: transaksi harian dari 28 hari sebelum sampai 14 hari sesudah iklan.</p></article>`;
+}
+
+// ---- 3. Topik ulasan ----
+const TOPICS = [
+  ['habis', 'Produk habis', /\b(habis|kehabisan|kosong|sold ?out|stok|stock|tinggal dikit|tinggal sedikit|ga ada|gak ada|nggak ada|ngga ada|tidak ada|ndak ada|udah abis|abis)\b/i],
+  ['segar', 'Kesegaran & kualitas', /\b(basi|jamur|berjamur|asam|kecut|keras|alot|kering|bantet|lembek|bau|kadaluarsa|expired|tidak fresh|ga fresh|kurang fresh|gak fresh|seret)\b/i],
+  ['rasa', 'Rasa', /\b(enak|lezat|rasa|rasanya|manis|kemanisan|hambar|gurih|lembut|empuk|moist|nagih|mantap|mantab|recommended|favorit)\b/i],
+  ['layan', 'Pelayanan & staf', /\b(pelayanan|layanan|melayani|pelayan|kasir|mbak|mas|staf|staff|karyawan|pegawai|ramah|jutek|judes|cuek|sopan|jutek|senyum|service|servis|admin)\b/i],
+  ['harga', 'Harga & promo', /\b(harga|mahal|murah|promo|diskon|terjangkau|worth|pricey|ekonomis|kemahalan|member|poin)\b/i],
+  ['antre', 'Antre & lama', /\b(antri|antre|ngantri|lama|lambat|nunggu|menunggu|ditunggu|lelet)\b/i],
+  ['tempat', 'Tempat & kebersihan', /\b(bersih|kotor|tempat|tempatnya|parkir|parkiran|nyaman|sempit|panas|ac|toilet|lalat|semut|outlet|toko|lokasi|strategis)\b/i],
+  ['pesan', 'Pesanan & kemasan', /\b(pesan|pesanan|order|kirim|dikirim|ojol|gofood|grabfood|shopee|delivery|diantar|salah|kemasan|packaging|box|dus|hampers|tulisan)\b/i],
+];
+const topicsOf = r => r.txt ? TOPICS.filter(t => t[2].test(r.txt)).map(t => t[0]) : [];
+const tName = k => TOPICS.find(t => t[0] === k)?.[1] || k;
+function lostOf(locId, a, b) {
+  const L = D.g.lost?.byLoc?.[locId]; if (!L) return null;
+  const t = [0, 0, 0, 0]; for (const [m, v] of Object.entries(L)) if (m >= a.slice(0, 7) && m <= b.slice(0, 7)) v.forEach((x, i) => { t[i] += x; });
+  return t[0] + t[1] ? { lost: t[1] / (t[0] + t[1]), so: t[3] ? t[2] / t[3] : 0 } : null;
+}
+function topicCard(w, inP) {
+  const all = inP.filter(r => r.txt), neg = all.filter(r => r.s <= 3);
+  if (!all.length) return '';
+  const lyList = w.hasLy ? rvIn(w.pa, w.pb).filter(r => r.txt) : [];
+  const rows = TOPICS.map(([k, n]) => { const m = all.filter(r => topicsOf(r).includes(k)), ng = m.filter(r => r.s <= 3), ly = lyList.filter(r => topicsOf(r).includes(k) && r.s <= 3).length; return { k, n, tot: m.length, neg: ng.length, pos: m.length - ng.length, ly }; }).filter(r => r.tot).sort((a, b) => b.neg - a.neg || b.tot - a.tot);
+  const max = Math.max(...rows.map(r => r.tot), 1);
+  const locs = {}; for (const r of neg) { const o = (locs[r.loc] ||= { n: 0, t: {} }); o.n++; for (const k of topicsOf(r)) o.t[k] = (o.t[k] || 0) + 1; }
+  const lr = Object.entries(locs).map(([id, o]) => ({ id, ...o, lo: lostOf(id, w.a, w.b) })).sort((a, b) => b.n - a.n);
+  const allLost = (() => { if (!D.g.lost) return null; const xs = D.locations.map(l => lostOf(l.id, w.a, w.b)).filter(Boolean); return xs.length ? sum(xs.map(x => x.lost)) / xs.length : null; })();
+  const habisN = rows.find(r => r.k === 'habis')?.neg || 0;
+  return `<article class="mk-card" data-card="topics" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Topik ulasan</h2><p>${esc(periodLabel())} · ${fmt(all.length)} ulasan berteks, ${fmt(neg.length)} bintang 1–3 · klik topik untuk menyaring daftar</p></div>${S.revTopic ? `<button type="button" class="mk-link" data-topic="">Hapus saringan topik</button>` : ''}</div>
+    <div class="tp-grid"><section><div class="mk-legend"><span><i class="box" style="background:var(--bad)"></i>Keluhan (★1–3)</span><span><i class="box" style="background:var(--good)"></i>Pujian / netral (★4–5)</span></div>
+    <div class="tp-head"><span>Topik</span><span>keluhan / semua sebutan</span></div><div class="tp-rows">${rows.map(r => `<button type="button" class="tp-row${S.revTopic === r.k ? ' on' : ''}" data-topic="${r.k}"><span class="tp-n">${esc(r.n)}</span><span class="tp-track"><i class="neg" style="width:${r.neg / max * 100}%"></i><i class="pos" style="width:${r.pos / max * 100}%"></i></span><b>${fmt(r.neg)}<small> / ${fmt(r.tot)}</small></b>${w.hasLy && (r.neg || r.ly) ? `<small class="tp-ly">${esc(cmpName().toLowerCase())}: ${fmt(r.ly)} keluhan</small>` : '<small class="tp-ly"></small>'}</button>`).join('')}</div></section>
+    <section><h4 class="tp-h">Keluhan per outlet</h4>${lr.length ? `<div class="mk-table-wrap"><table class="mk-table tp-table"><thead><tr><th>Outlet</th><th>Keluhan</th><th class="tl">Topik</th>${D.g.lost ? '<th title="Lost sales = permintaan yang tidak terlayani karena habis, dari data stok berjalan">Lost sales</th>' : ''}</tr></thead><tbody>${lr.slice(0, 8).map(o => `<tr><td class="name">${esc(D.locById[o.id]?.short || '')}</td><td>${fmt(o.n)}</td><td class="tl" style="white-space:normal">${Object.entries(o.t).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="mk-chip${k === 'habis' ? ' warn' : ''}">${esc(tName(k))}${n > 1 ? ' ' + n : ''}</span>`).join(' ') || '<span class="muted">lainnya</span>'}</td>${D.g.lost ? `<td>${o.lo ? `<b class="${allLost != null && o.lo.lost > allLost * 1.2 ? 'neg' : ''}">${pctTxt(o.lo.lost, 1)}</b>` : '<span class="muted">—</span>'}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<p class="mk-empty">Tidak ada keluhan (bintang 1–3) di periode ini. 🎉</p>'}
+    ${D.g.lost && allLost != null ? `<p class="mk-note">Lost sales = bagian permintaan yang tidak terlayani karena produk habis (data stok berjalan forecast, tersedia ${dLabelY(D.g.lost.from)} – ${dLabelY(D.g.lost.to)}). Rata-rata semua outlet ${pctTxt(allLost, 1)}; merah = ≥20% di atas rata-rata.${habisN ? ` ${fmt(habisN)} keluhan "produk habis" di periode ini.` : ''}</p>` : ''}</section></div>
+    <p class="mk-note">Topik dikenali dari kata di ulasan (mis. "habis", "basi", "jutek", "antri"), satu ulasan bisa masuk beberapa topik. Ulasan tanpa teks tidak dihitung.</p></article>`;
+}
+
+// ---- 4. Diagnosa klik rute per outlet ----
+// Jendela tetap 90 hari terakhir data Google vs 90 hari yang sama tahun lalu (cukup panjang supaya tidak acak).
+function diagRows() {
+  if (D.cache['dg' + S.area + S.outlet]) return D.cache['dg' + S.area + S.outlet];
+  const b = D.src.g.l, a = addDays(b, -89), hasLy = yearBack(a) >= D.g.start, pa = hasLy ? yearBack(a) : addDays(a, -90), pb = hasLy ? yearBack(b) : addDays(a, -1);
+  const S2 = (fn, x, y) => sumWin(fn, x, y) || 0, V = D.g.visits;
+  const rows = D.perfLocs.filter(l => inArea(l.id) && l.status === 'OPEN').map(l => {
+    const r = { l, imp: S2(gVal('imp', l.id), a, b), impP: S2(gVal('imp', l.id), pa, pb), dir: S2(gVal('dir', l.id), a, b), dirP: S2(gVal('dir', l.id), pa, pb) };
+    r.impD = r.impP ? r.imp / r.impP - 1 : null; r.dirD = r.dirP ? r.dir / r.dirP - 1 : null;
+    r.cv = r.imp ? r.dir / r.imp * 1000 : null; r.cvP = r.impP ? r.dirP / r.impP * 1000 : null; r.cvD = r.cv != null && r.cvP ? r.cv / r.cvP - 1 : null;
+    if (V?.last && V.byLoc[l.id]) { const vb = V.last < b ? V.last : b, va = addDays(vb, -89), f = vVal(l.id); const c = sumWin(f, va, vb), p = sumWin(f, hasLy ? yearBack(va) : addDays(va, -90), hasLy ? yearBack(vb) : addDays(va, -1)); r.visD = c != null && p ? c / p - 1 : null; }
+    const rv = rvIn(a, b, l.id), rvP = rvIn(pa, pb, l.id); r.rvN = rv.length; r.avg = rv.length ? sum(rv.map(x => x.s)) / rv.length : null; r.avgP = rvP.length ? sum(rvP.map(x => x.s)) / rvP.length : null; r.neg = rv.filter(x => x.s <= 3).length; r.un = rv.filter(needsReply).length; r.rep = rv.length ? rv.filter(isRep).length / rv.length : null;
+    const tops = {}; for (const x of rv.filter(x => x.s <= 3)) for (const k of topicsOf(x)) tops[k] = (tops[k] || 0) + 1; r.tops = Object.entries(tops).sort((x, y) => y[1] - x[1]).map(x => x[0]);
+    // Diagnosa utama + saran
+    const tips = [], p = l.prof;
+    if (r.impP < 300 || r.impD == null || r.impD <= -.6) { r.cls = ['new', 'Profil baru / pindah', '']; r.tips = ['Belum bisa dibandingkan dengan tahun lalu (profil baru atau outlet pindah).']; return r; }
+    if (r.dirD != null && r.dirD >= -.05) r.cls = ['ok', 'Aman', 'good'];
+    else if (r.impD <= -.1 && (r.cvD == null || r.cvD > -.1)) r.cls = ['vis', 'Makin jarang tampil', 'warn'];
+    else if (r.cvD != null && r.cvD <= -.1) r.cls = ['conv', 'Dilihat, tapi jarang diklik', 'bad'];
+    else r.cls = ['mix', 'Turun ringan', 'warn'];
+    if (r.cls[0] === 'vis') tips.push('Tambah foto & posting update (Penawaran/Info) tiap minggu supaya Google lebih sering menampilkan');
+    if (r.avg != null && r.avgP != null && r.avg < r.avgP - .15) tips.push(`Rating ulasan baru turun (${r.avgP.toFixed(1).replace('.', ',')} → ${r.avg.toFixed(1).replace('.', ',')} ★)`);
+    if (r.neg) tips.push(`${r.neg} ulasan bintang 1–3${r.tops.length ? ' (' + r.tops.slice(0, 2).map(tName).join(', ').toLowerCase() + ')' : ''}`);
+    if (r.un) tips.push(`${r.un} ulasan belum dibalas`);
+    if (p) { if (!p.hours) tips.push('Jam buka belum diisi'); if (!p.desc || p.desc < 120) tips.push('Deskripsi profil kosong/terlalu pendek'); if (!p.phone) tips.push('Nomor telepon kosong'); if (!p.web) tips.push('Belum ada link pesan/situs (mis. WhatsApp)'); if (!p.cats) tips.push('Tambah kategori pendukung (Toko roti, Toko kue)'); }
+    if (r.cls[0] === 'conv' && tips.length < 2) tips.push('Ganti foto sampul & foto produk terbaru, cek titik peta & jam buka benar');
+    r.tips = tips; return r;
+  }).sort((x, y) => (x.cls[0] === 'new') - (y.cls[0] === 'new') || (x.dirD ?? 9) - (y.dirD ?? 9));
+  return (D.cache['dg' + S.area + S.outlet] = { rows, a, b, pa, pb, hasLy });
+}
+function diagCard() {
+  if (!D.src.g.l) return '';
+  const { rows, a, b, pa, pb, hasLy } = diagRows(), cmp = rows.filter(r => r.cls[0] !== 'new');
+  if (!cmp.length) return '';
+  const convDown = cmp.filter(r => r.cvD != null && r.cvD <= -.1).length, dirDown = cmp.filter(r => r.dirD != null && r.dirD < -.05).length;
+  const tot = k => sum(cmp.map(r => r[k])), dD = pct(tot('dir'), tot('dirP')), iD = pct(tot('imp'), tot('impP')), cvNow = tot('dir') / tot('imp') * 1000, cvP = tot('dirP') / tot('impP') * 1000;
+  const shared = convDown / cmp.length >= .6;
+  const shown = S.more.diag ? rows : rows.slice(0, 10), cnt = k => cmp.filter(r => r.cls[0] === k).length;
+  return `<article class="mk-card" data-card="diag" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Diagnosa klik rute</h2><p>${esc(scopeLabel())} · 90 hari terakhir (${rangeText(a, b)}) vs ${hasLy ? 'tanggal sama tahun lalu' : '90 hari sebelumnya'} · tidak ikut filter periode</p></div><span class="mk-count">${fmt(dirDown)} dari ${fmt(cmp.length)} outlet turun</span></div>
+    <div class="rg-stats"><div><span>Klik rute</span><b>${delta(dD, hasLy ? 'vs tahun lalu' : 'vs 90 hari sebelumnya')}</b><small>${fmt(tot('dir'))} klik</small></div><div><span>Dilihat di Google</span><b>${delta(iD, hasLy ? 'vs tahun lalu' : 'vs 90 hari sebelumnya')}</b><small>${compact(tot('imp'))} kali</small></div><div><span>Klik rute per 1.000 dilihat</span><b>${cvNow.toFixed(0)} <small class="muted">dari ${cvP.toFixed(0)}</small></b><small>${sgn((cvNow / cvP - 1) * 100)}</small></div></div>
+    <div class="dg-sum">${[['ok', 'Aman', 'good'], ['vis', 'Makin jarang tampil', 'warn'], ['conv', 'Dilihat, tapi jarang diklik', 'bad'], ['mix', 'Turun ringan', 'warn']].filter(([k]) => cnt(k)).map(([k, n, c]) => `<span class="mk-chip ${c}">${n}: ${cnt(k)}</span>`).join(' ')}</div>
+    ${shared ? `<p class="dg-alert"><b>Turun serentak:</b> ${fmt(convDown)} dari ${fmt(cmp.length)} outlet makin jarang diklik rutenya walau tetap dilihat. Penyebab terbesar kemungkinan <b>bersama</b> — perubahan tampilan Google Maps, persaingan toko kue sekitar, atau minat merek — bukan masalah satu outlet. Perbaikan profil per outlet di bawah tetap membantu.</p>` : ''}
+    <div class="mk-table-wrap"><table class="mk-table dg-table"><thead><tr><th>Outlet</th><th>Klik rute</th><th>Dilihat</th><th>Rute / 1.000 dilihat</th>${D.g.visits ? '<th>Kunjungan</th>' : ''}<th>Diagnosa</th><th class="tl">Yang bisa diperbaiki</th></tr></thead><tbody>
+    ${shown.map(r => `<tr><td class="name">${esc(r.l.short)}<small>${esc(r.l.city)}</small></td><td>${r.dirD == null ? '—' : delta(r.dirD * 100, '')}<small class="muted" style="display:block">${fmt(r.dir)}</small></td><td>${r.impD == null ? '—' : delta(r.impD * 100, '')}</td><td>${r.cv == null ? '—' : `${r.cv.toFixed(0)} <span class="muted">dari ${r.cvP?.toFixed(0) ?? '—'}</span>`}</td>${D.g.visits ? `<td>${r.visD == null ? '<span class="muted">—</span>' : delta(r.visD * 100, '')}</td>` : ''}<td><span class="mk-chip ${r.cls[2]}">${esc(r.cls[1])}</span></td><td class="dg-tips">${r.tips.length ? `<ul>${r.tips.slice(0, 4).map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<span class="muted">—</span>'}</td></tr>`).join('')}
+    </tbody></table></div>${moreBtn('diag', rows.length, shown.length, 'outlet')}
+    <p class="mk-note">Makin jarang tampil = jumlah dilihat turun ≥10% (masalah visibilitas: foto, posting, kategori). Dilihat tapi jarang diklik = klik rute per 1.000 dilihat turun ≥10% (masalah daya tarik: foto sampul, rating, ulasan negatif, info profil). Kelengkapan profil dibaca langsung dari Google Business Profile${D.locations.some(l => l.prof) ? '' : ' (tampil setelah pembaruan data pagi berikutnya)'}.</p></article>`;
+}
+document.addEventListener('click', e => {
+  if (!D) return;
+  const t = e.target.closest('[data-topic]'); if (t) { S.revTopic = S.revTopic === t.dataset.topic ? '' : t.dataset.topic; S.pg.rev = 0; const y = scrollY; render(); scrollTo(0, y); }
+});
 
 // ---------- Analisa otomatis (owner 15 Des): kesimpulan, konten & iklan winning + cirinya ----------
 // Winning = skor gabungan beberapa aspek (persentil terhadap riwayat), bukan jangkauan saja.
