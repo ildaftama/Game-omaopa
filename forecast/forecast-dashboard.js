@@ -577,10 +577,12 @@ window.ForecastDashboard=(()=>{
  // Target "Bagi otomatis" di Buat forecast TIDAK ikut naik (tambahan ini dikirim lewat tombol saran Malmil).
  // Beku saat rencana disimpan (owner 2026-12-09): mulai SNAP_FROM, prediksi jaringan tanggal D = angka yang tersimpan di
  // forecastPredLock/D saat forecaster terakhir menekan Simpan sebelum 00.00 hari H. Tanpa simpanan -> aturan data s.d. D-2.
- const SNAP_FROM='2026-12-11';let PIN={},pinStop=null;
+ const SNAP_FROM='2026-12-11';
+ // Owner 2026-12-15: 16 Des tidak dikunci -- prediksi memakai kalibrasi permintaan terbaru walau rencana sudah disimpan.
+ const PIN_SKIP=new Set(['2026-12-16']);let PIN={},pinStop=null;
  function pinWatch(){if(pinStop||!window.ForecastPredLockAPI||!window.ForecastAuth?.role)return;pinStop=window.ForecastPredLockAPI.listen(SNAP_FROM,o=>{if(!o)return;PIN=o;window.dispatchEvent(new Event('forecast-pred-lock'));});}
  const capT=new Map();
- window.ForecastPredCapture=date=>{if(!(date>=SNAP_FROM)||date<=today()||!window.ForecastPredLockAPI)return;clearTimeout(capT.get(date));capT.set(date,setTimeout(()=>{capT.delete(date);
+ window.ForecastPredCapture=date=>{if(!(date>=SNAP_FROM)||PIN_SKIP.has(date)||date<=today()||!window.ForecastPredLockAPI)return;clearTimeout(capT.get(date));capT.set(date,setTimeout(()=>{capT.delete(date);
   try{const r=predict(date,true);if(!r||!Number.isFinite(r.pure)||!Number.isFinite(r.total))return;window.ForecastPredLockAPI.put(date,{pure:Math.round(r.pure),pes:Math.round(r.total-r.pure),total:Math.round(r.total)}).catch(e=>console.warn('pred-lock',e?.code||e));}catch(e){console.warn('pred-lock',e);}},4000));};
  const LOCK_FROM='2026-12-09',LOST_CAP_FROM='2026-12-05',LOST_CAP=[.0199,.0180,.0193,.0218,.0182,.0179,.0192];
  // Belajar harian (owner 2026-12-04 "pantau setiap hari & langsung belajar"): skala 0..1 dari 7 hari terakhir
@@ -839,7 +841,7 @@ window.ForecastDashboard=(()=>{
   const t=today(),ym=t.slice(0,7),ymNext=addMonth(ym),dates=[...monthDates(ym),...monthDates(ymNext)];
   pinWatch();
   const rowsRaw=dates.map(date=>({date,actualPure:actualPureByDate.has(date)?actualPureByDate.get(date):null,actualTotal:actualAt(date),actualPesanan:actualPesananByDate.has(date)?actualPesananByDate.get(date):null,forecastPure:forecastPureAt(date),forecastTotal:forecastTotalAt(date),plan:planAt(date)}));
-  const rowsGross=outletId==='__all__'?rowsRaw.map(r=>{const k=PIN[r.date];return k&&r.date>=SNAP_FROM&&Number.isFinite(k.pure)&&Number.isFinite(k.total)?{...r,forecastPure:k.pure,forecastTotal:k.total,pinned:k.at?.toMillis?.()||true}:r;}):rowsRaw;
+  const rowsGross=outletId==='__all__'?rowsRaw.map(r=>{const k=PIN[r.date];return k&&r.date>=SNAP_FROM&&!PIN_SKIP.has(r.date)&&Number.isFinite(k.pure)&&Number.isFinite(k.total)?{...r,forecastPure:k.pure,forecastTotal:k.total,pinned:k.at?.toMillis?.()||true}:r;}):rowsRaw;
   // ---- Omzet = NET SALES ESB (owner 2026-11-25: "omzet itu ada di net sales, patokannya sana") ----
   // Mesin prediksi tetap belajar dari PCS x harga (net sales ESB baru tersimpan sejak ~22 Okt 2026,
   // riwayat 2025 untuk pola tahun lalu hanya ada PCS x harga) dan predict() untuk pembagian target
