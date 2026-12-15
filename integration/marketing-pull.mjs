@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { signIn, readSmallDoc, writeSmallDoc } from './pack-forecast-reference.mjs';
+import { TX_KEY } from './esb-transactions.mjs';
 
 export const MARKETING_KEY = 'reference_00000000000000a0_0';
 const GRAPH = 'https://graph.facebook.com/v23.0';
@@ -44,10 +45,11 @@ function meta(token) {
   return { get, all };
 }
 const num = v => (v === undefined || v === null || v === '' ? 0 : Number(v));
+export const AG_KEYS = ['13-17', '18-24', '25-34', '35-44', '45-54', '55-64', '65+'].flatMap(a => ['female', 'male', 'unknown'].map(g => a + '|' + g));
 const act = (r, t) => num((r.actions || []).find(a => a.action_type === t)?.value);
 
 async function pullMeta(token, prev, until) {
-  const m = meta(token), out = { ads: { accounts: [], monthly: [], daily: [], campaigns: [], ads: [] }, ig: null };
+  const m = meta(token), out = { ads: { accounts: [], monthly: [], daily: [], campaigns: [], ads: [], demo: [], region: [] }, ig: null };
   // Iklan: per bulan (akun & kampanye) sejak 2025 + harian 120 hari terakhir.
   const accts = await m.all('me/adaccounts', { fields: 'id,name,currency,account_status', limit: 100 });
   const F = 'campaign_name,objective,spend,impressions,reach,clicks,inline_link_clicks,actions';
@@ -77,6 +79,16 @@ async function pullMeta(token, prev, until) {
         Object.assign(o, { status: v.effective_status || '', created: (v.created_time || '').slice(0, 10), thumb: c.image_url || c.thumbnail_url || '', body: String(c.body || '').slice(0, 1000), title: String(c.title || '').slice(0, 120), cta: c.call_to_action_type || '', type: c.video_id ? 'video' : (c.object_type || '').toLowerCase(), ig: c.instagram_permalink_url || '', fb: story ? 'https://www.facebook.com/' + story.replace('_', '/posts/') : '' });
       }
     }
+    // Demografi iklan (owner 2026-12-15: audiens per konten): umur x gender & provinsi, per iklan (seluruh masa
+    // tayang) dan per bulan untuk akun. Angka: [tayangan, klik link, belanja]. Jangkauan tidak bisa dijumlah per segmen.
+    const seg = async (level, bd, extra = {}) => { try { return await m.all(`${a.id}/insights`, { level, breakdowns: bd, time_range: tr, fields: (level === 'ad' ? 'ad_id,' : '') + 'spend,impressions,inline_link_clicks', limit: 500, ...extra }); } catch (e) { log('Demografi iklan (' + bd + ') dilewati: ' + e.message); return []; } };
+    const v3 = r => [num(r.impressions), num(r.inline_link_clicks), Math.round(num(r.spend))];
+    // Per iklan ringkas: ag = [tayangan, klik] berurutan menurut AG_KEYS; rg = 6 provinsi teratas [nama, tayangan, klik].
+    for (const r of await seg('ad', 'age,gender')) { const o = byAd[r.ad_id], j = AG_KEYS.indexOf(r.age + '|' + r.gender); if (o && j >= 0) { o.ag ||= new Array(AG_KEYS.length * 2).fill(0); o.ag[j * 2] = num(r.impressions); o.ag[j * 2 + 1] = num(r.inline_link_clicks); } }
+    for (const r of await seg('ad', 'region')) { const o = byAd[r.ad_id]; if (o && num(r.impressions)) (o.rg ||= []).push([r.region, num(r.impressions), num(r.inline_link_clicks)]); }
+    for (const o of Object.values(byAd)) { if (o.rg) o.rg = o.rg.sort((x, y) => y[1] - x[1]).slice(0, 6); if (o.ag && !o.ag.some(Boolean)) delete o.ag; }
+    for (const r of await seg('account', 'age,gender', { time_increment: 'monthly' })) out.ads.demo.push([r.date_start.slice(0, 7), r.age + '|' + r.gender, ...v3(r)]);
+    for (const r of await seg('account', 'region', { time_increment: 'monthly' })) out.ads.region.push([r.date_start.slice(0, 7), r.region, ...v3(r)]);
     out.ads.ads.push(...Object.values(byAd));
   }
   log(`Meta Ads: ${accts.length} akun, ${out.ads.monthly.length} baris bulanan, ${out.ads.campaigns.length} kampanye-bulan, ${out.ads.ads.length} iklan (${out.ads.ads.filter(x => x.thumb).length} bergambar)`);
@@ -118,7 +130,22 @@ async function pullMeta(token, prev, until) {
     }
     outPosts.push(row);
   }
-  out.ig = { username: ig.username, followers: num(ig.followers_count), follows: num(ig.follows_count), media: num(ig.media_count), reach, posts: outPosts,
+  // Demografi akun (owner 2026-12-15). Instagram hanya memberi kondisi SAAT INI: followers, serta orang yang
+  // dijangkau / berinteraksi pada minggu & bulan berjalan; per postingan organik tidak tersedia di API.
+  // Riwayat per bulan dibangun sendiri: snapshot terakhir tiap bulan disimpan di hist.
+  const dq = (metric, timeframe, breakdown) => m.get(`${ig.id}/insights`, { metric, period: 'lifetime', metric_type: 'total_value', timeframe, breakdown }, { allowFail: true, retries: 2 });
+  const res = r => { const o = {}; for (const x of r.data?.[0]?.total_value?.breakdowns?.[0]?.results || []) o[x.dimension_values.join('|')] = num(x.value); return o; };
+  const top = (o, n) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n));
+  const dset = async (metric, tf) => {
+    const ag = await dq(metric, tf, 'age,gender'); if (ag._error) { log(`  demografi ${metric}/${tf}: ${ag._error}`); return null; }
+    const ci = await dq(metric, tf, 'city'), co = await dq(metric, tf, 'country');
+    return { ag: res(ag), city: top(res(ci), 15), country: top(res(co), 8) };
+  };
+  const demo = { at: until, fol: await dset('follower_demographics', 'this_month'), reachM: await dset('reached_audience_demographics', 'this_month'), reachW: await dset('reached_audience_demographics', 'this_week'), engM: await dset('engaged_audience_demographics', 'this_month'), engW: await dset('engaged_audience_demographics', 'this_week') };
+  const mon = wibToday().slice(0, 7);
+  demo.hist = { ...(prev?.meta?.ig?.demo?.hist || {}) };
+  if (demo.fol || demo.reachM) demo.hist[mon] = { at: wibToday(), fol: demo.fol?.ag || null, reach: demo.reachM?.ag || null, eng: demo.engM?.ag || null };
+  out.ig = { username: ig.username, followers: num(ig.followers_count), follows: num(ig.follows_count), media: num(ig.media_count), reach, posts: outPosts, demo,
     followersHist: { ...(prev?.meta?.ig?.followersHist || {}), [until]: num(ig.followers_count) } };
   log(`Instagram @${ig.username}: ${num(ig.followers_count)} followers, ${outPosts.length} postingan, ${Object.keys(reach).length} hari jangkauan`);
   return out;
@@ -205,6 +232,31 @@ async function pullGbp(env, until) {
   return { locations: locs, start: from, last: days[last], perLoc, keywords, reviews };
 }
 
+// ---------- Kunjungan outlet (owner 2026-12-15) ----------
+// Google tidak memberi jumlah pengunjung lewat API (hanya tayangan, klik rute, telepon, situs). Kunjungan nyata =
+// jumlah transaksi kasir ESB per outlet per hari (dokumen privat transaksi, ditarik esb-transactions.mjs),
+// dipasangkan ke lokasi Google Maps. Hanya JUMLAH transaksi yang disalin, tanpa nominal.
+const ESB2GBP = { sukoharjo: 'sudirman', boyolali: 'pandanaran', sragen: 'sukowati', 'pemuda-magelang': 'pemuda', muntilann: 'muntilan', 'jakal-uii': 'jakal uii', 'gajah-raya': 'gajah raya', 'x:OOC3': 'borobudur', 'x:BYMN': 'pleburan' };
+export function mapVisits(tx, gbp, until) {
+  if (!tx?.days || !gbp?.locations?.length || !gbp.start) return null;
+  const byShort = {};
+  for (const l of gbp.locations) (byShort[l.short.toLowerCase()] ||= []).push(l);
+  const keyToLoc = {};
+  const keys = new Set(); for (const d of Object.values(tx.days)) for (const k of Object.keys(d)) keys.add(k);
+  for (const k of keys) {
+    const c = byShort[ESB2GBP[k] || k.replace(/-/g, ' ')] || [];
+    const l = c.find(x => gbp.perLoc?.[x.id]) || c[0]; if (l) keyToLoc[k] = l.id;
+  }
+  const n = Math.round((Date.parse(until) - Date.parse(gbp.start)) / 864e5) + 1, byLoc = {};
+  let last = '';
+  for (const [d, row] of Object.entries(tx.days)) {
+    const i = Math.round((Date.parse(d) - Date.parse(gbp.start)) / 864e5); if (i < 0 || i >= n) continue;
+    for (const [k, v] of Object.entries(row)) { const id = keyToLoc[k]; if (!id) continue; (byLoc[id] ||= new Array(n).fill(0))[i] += num(v[0]); if (d > last) last = d; }
+  }
+  const unmapped = [...keys].filter(k => !keyToLoc[k]).map(k => tx.names?.[k] || k);
+  return { start: gbp.start, last, byLoc, unmapped, src: 'ESB' };
+}
+
 // ---------- utama ----------
 function localSecrets() {
   const base = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -227,6 +279,13 @@ export async function main(argv = process.argv.slice(2)) {
     pullMeta(env.META_TOKEN, prev, until).catch(e => { log('Meta gagal: ' + e.message); return prev?.meta || null; }),
     pullGbp(env, until).catch(e => { log('Google gagal: ' + e.message); return prev?.gbp || null; }),
   ]);
+  if (gbp && !auth && env.FIREBASE_SYNC_EMAIL) try { auth = await signIn(env); } catch {}
+  if (gbp) {
+    let v = null;
+    try { v = auth ? mapVisits(await readSmallDoc(TX_KEY, auth.idToken), gbp, until) : null; } catch (e) { log('Kunjungan outlet dilewati: ' + e.message); }
+    gbp.visits = v || prev?.gbp?.visits || null;
+    if (v) log(`Kunjungan (transaksi kasir): ${Object.keys(v.byLoc).length} outlet s.d. ${v.last}` + (v.unmapped.length ? `; tanpa profil Maps: ${v.unmapped.join(', ')}` : ''));
+  }
   const doc = { kind: 'marketing', schema: 1, updatedAt: new Date().toISOString(), until, meta: metaPart, gbp };
   const size = Buffer.byteLength(JSON.stringify(doc));
   log(`Ukuran data: ${(size / 1024).toFixed(0)} KB (mentah)`);

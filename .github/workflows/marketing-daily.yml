@@ -13,12 +13,23 @@ concurrency:
 jobs:
   pull:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      # Kunjungan outlet = jumlah transaksi kasir ESB (owner 2026-12-15); dokumen transaksi ikut diperbarui tiap pagi.
+      - name: Perbarui jumlah transaksi outlet
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          ESB_USERNAME: ${{ secrets.ESB_USERNAME }}
+          ESB_PASSWORD: ${{ secrets.ESB_PASSWORD }}
+          FIREBASE_SYNC_EMAIL: ${{ secrets.FIREBASE_SYNC_EMAIL }}
+          FIREBASE_SYNC_PASSWORD: ${{ secrets.FIREBASE_SYNC_PASSWORD }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+        run: node integration/esb-transactions.mjs
       - name: Tarik metrik marketing dan simpan
         env:
           META_TOKEN: ${{ secrets.META_TOKEN }}
