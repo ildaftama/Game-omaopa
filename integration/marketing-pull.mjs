@@ -7,6 +7,7 @@
 // Rahasia (env): META_TOKEN, GBP_CLIENT_ID, GBP_CLIENT_SECRET, GBP_REFRESH_TOKEN, + FIREBASE_SYNC_* untuk simpan.
 // --local-secrets membaca token dari meta-api/.meta-token.json dan gbp-api/ (folder induk repo, hanya di laptop owner).
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { signIn, readSmallDoc, writeSmallDoc } from './pack-forecast-reference.mjs';
@@ -117,7 +118,7 @@ async function pullMeta(token, prev, until) {
   // Postingan sejak 2025; insight diperbarui untuk postingan 45 hari terakhir, sisanya dari dokumen sebelumnya.
   const old = new Map((prev?.meta?.ig?.posts || []).map(p => [p.id, p]));
   const posts = [];
-  let page = await m.get(`${ig.id}/media`, { fields: 'id,timestamp,media_type,media_product_type,caption,like_count,comments_count,permalink', limit: 100 });
+  let page = await m.get(`${ig.id}/media`, { fields: 'id,timestamp,media_type,media_product_type,caption,like_count,comments_count,permalink,media_url,thumbnail_url', limit: 100 });
   for (;;) {
     const batch = page.data || [];
     posts.push(...batch.filter(p => p.timestamp.slice(0, 10) >= SINCE));
@@ -127,7 +128,7 @@ async function pullMeta(token, prev, until) {
   const fresh = addDays(until, -45), outPosts = [];
   for (const p of posts) {
     const d = p.timestamp.slice(0, 10), o = old.get(p.id);
-    const row = { id: p.id, d, t: p.media_product_type === 'REELS' ? 'reel' : p.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : p.media_type === 'VIDEO' ? 'video' : 'foto', cap: (p.caption || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 600), url: p.permalink, like: num(p.like_count), com: num(p.comments_count), reach: o?.reach ?? 0, views: o?.views ?? 0, saved: o?.saved ?? 0, shares: o?.shares ?? 0, inter: o?.inter ?? 0 };
+    const row = { id: p.id, d, t: p.media_product_type === 'REELS' ? 'reel' : p.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : p.media_type === 'VIDEO' ? 'video' : 'foto', cap: (p.caption || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 600), url: p.permalink, img: (p.media_type === 'VIDEO' ? p.thumbnail_url : p.media_url) || p.thumbnail_url || '', like: num(p.like_count), com: num(p.comments_count), reach: o?.reach ?? 0, views: o?.views ?? 0, saved: o?.saved ?? 0, shares: o?.shares ?? 0, inter: o?.inter ?? 0 };
     if (!o || d >= fresh) {
       for (const metric of ['reach,views,saved,shares,total_interactions', 'reach,saved,shares,total_interactions']) {
         const r = await m.get(`${p.id}/insights`, { metric }, { allowFail: true, retries: 2 });
@@ -349,11 +350,26 @@ export async function main(argv = process.argv.slice(2)) {
     if (v) log(`Kunjungan (transaksi kasir): ${Object.keys(v.byLoc).length} outlet s.d. ${v.last}` + (v.unmapped.length ? `; tanpa profil Maps: ${v.unmapped.join(', ')}` : ''));
   }
   const doc = { kind: 'marketing', schema: 1, updatedAt: new Date().toISOString(), until, meta: metaPart, gbp };
+  fitMedia(doc, until);
   const size = Buffer.byteLength(JSON.stringify(doc));
   log(`Ukuran data: ${(size / 1024).toFixed(0)} KB (mentah)`);
   if (outFile) { fs.writeFileSync(outFile, JSON.stringify(doc)); log('Tersimpan ke ' + outFile); return; }
   await writeSmallDoc(MARKETING_KEY, doc, auth.idToken, auth.uid);
   log('Tersimpan ke Firestore.');
+}
+
+// Gambar postingan IG & thumbnail iklan (owner 15 Des) memakai alamat CDN Meta yang panjang & kedaluwarsa (diperbarui tiap pagi).
+// Dokumen harus muat satu chunk (700 KB base64 gzip): simpan gambar hanya untuk 150 hari terakhir, persempit bila masih terlalu besar.
+function fitMedia(doc, until) {
+  const size = () => zlib.gzipSync(Buffer.from(JSON.stringify(doc))).toString('base64').length;
+  const posts = doc.meta?.ig?.posts || [], ads = doc.meta?.ads?.ads || [];
+  // Urutan pangkas: thumbnail iklan lama dulu, baru gambar postingan.
+  for (const [pd, ad] of [[150, 9999], [150, 365], [150, 240], [150, 150], [120, 120], [90, 90], [60, 60], [30, 30], [0, 0]]) {
+    const cut = addDays(until, -pd), cm = addDays(until, -ad).slice(0, 7);
+    for (const p of posts) if (p.d < cut) delete p.img;
+    for (const a of ads) { const last = Object.keys(a.mo || {}).sort().at(-1) || ''; if (last < cm) delete a.thumb; }
+    const n = size(); if (n <= 660000) { log(`Gambar: ${posts.filter(p => p.img).length} postingan (${pd} hari) & ${ads.filter(a => a.thumb).length} iklan, ${(n / 1024).toFixed(0)} KB terkemas`); return; }
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(e => { console.error('Tarikan marketing gagal: ' + e.message); process.exitCode = 1; });
