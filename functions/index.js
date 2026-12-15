@@ -4464,4 +4464,4 @@ exports.jejakGameAdmin = _jejak.jejakGameAdmin;
 const _mk = require('./marketing');
 exports.mkAkses = _mk.mkAkses;
 exports.mkBalasan = _mk.mkBalasan;
-// exports.mkKirimBalasan = _mk.buatKirimBalasan();   // aktifkan setelah rahasia GBP_* dipasang di Secret Manager
+exports.mkKirimBalasan = _mk.buatKirimBalasan();   // rahasia GBP_* dipasang owner 15 Des 2026
