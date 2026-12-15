@@ -14,7 +14,9 @@ const TS = () => admin.firestore.FieldValue.serverTimestamp();
 const DOMAIN = 'forecast.omaopa.fun';
 const TABS = ['ringkasan', 'maps', 'ulasan', 'ig', 'iklan'];
 const KIRIM = ['tidak', 'positif', 'semua'];
-const MANAJER = { id: 'manajer', nama: 'Manajer Marketing', tabs: TABS, draf: true, kirim: 'semua', batas: 50, areaSaja: false, ket: 'Memimpin tim marketing: melihat semua data, menyetujui draf & mengirim balasan ulasan ke Google.' };
+// kelolaAkun (owner 15 Des): boleh membuat/mengatur akun Marketing, tapi tidak bisa memberi atau mengubah jenis yang
+// juga boleh kelola akun (tidak bisa menaikkan pangkat), tidak menyentuh akun Forecast/Master, dan tidak mengubah hak akses jenis.
+const MANAJER = { id: 'manajer', nama: 'Manajer Marketing', tabs: TABS, draf: true, kirim: 'semua', batas: 50, areaSaja: false, kelolaAkun: true, ket: 'Memimpin tim marketing: semua data, kirim balasan ulasan, kelola akun tim.' };
 const JENIS_BAWAAN = [
   MANAJER,
   { id: 'admin', nama: 'Admin Marketing', tabs: TABS, draf: true, kirim: 'tidak', batas: 20, areaSaja: false, ket: 'Melihat semua data dan menulis draf balasan ulasan.' },
@@ -22,8 +24,8 @@ const JENIS_BAWAAN = [
   { id: 'outlet', nama: 'Tim Outlet', tabs: ['ringkasan', 'maps', 'ulasan'], draf: false, kirim: 'tidak', batas: 10, areaSaja: true, ket: 'Melihat Google Maps & ulasan, biasanya dibatasi satu area.' },
   { id: 'pemantau', nama: 'Pemantau', tabs: TABS, draf: false, kirim: 'tidak', batas: 0, areaSaja: false, ket: 'Hanya melihat.' },
 ];
-const bersihJenis = (j) => ({ id: String(j.id), nama: String(j.nama || j.id), tabs: (j.tabs || []).filter((t) => TABS.includes(t)), draf: !!j.draf, kirim: KIRIM.includes(j.kirim) ? j.kirim : 'tidak', batas: Math.max(0, Math.min(500, Math.round(Number(j.batas) || 0))), areaSaja: !!j.areaSaja, ket: String(j.ket || '') });
-const MASTER_J = { id: 'master', nama: 'Master', tabs: TABS, draf: true, kirim: 'semua', batas: 0, areaSaja: false };
+const bersihJenis = (j) => ({ id: String(j.id), nama: String(j.nama || j.id), tabs: (j.tabs || []).filter((t) => TABS.includes(t)), draf: !!j.draf, kelolaAkun: !!j.kelolaAkun, kirim: KIRIM.includes(j.kirim) ? j.kirim : 'tidak', batas: Math.max(0, Math.min(500, Math.round(Number(j.batas) || 0))), areaSaja: !!j.areaSaja, ket: String(j.ket || '') });
+const MASTER_J = { id: 'master', nama: 'Master', tabs: TABS, draf: true, kirim: 'semua', batas: 0, areaSaja: false, kelolaAkun: true };
 // Area mengikuti halaman (marketing.js areaOf): 3 Semarang/Salatiga/Ambarawa, 2 Solo Raya, 1 sisanya.
 const areaDari = (c) => /semarang|salatiga|ambarawa/i.test(c) ? '3' : /surakarta|solo|sukoharjo|karanganyar|sragen|boyolali|nusukan/i.test(c) ? '2' : '1';
 const hariWIB = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
@@ -67,12 +69,23 @@ exports.mkAkses = onCall(async (req) => {
     const p = await pengguna(req);
     return { master: p.master, nama: p.nama, jenis: p.jenis, area: p.area };
   }
-  const p = await butuhMaster(req);
+  const p = await pengguna(req);
+  if (!p.master && !p.jenis.kelolaAkun) throw new HttpsError('permission-denied', 'Khusus Master atau jenis akun yang boleh kelola akun.');
+  const jenisKelola = (id) => !!(p.daftarJenis.find((j) => j.id === id) || {}).kelolaAkun;
+  const bolehBeri = (id) => p.master || !jenisKelola(id);
+  // Akun yang boleh diatur pengelola non-Master: akun Marketing / pendaftar baru, bukan dirinya, bukan sesama pengelola.
+  const bolehAtur = async (uid, v) => {
+    if (p.master) return true;
+    if (uid === p.uid || !(v.role === 'marketing' || (v.status === 'pending' && !v.role))) return false;
+    const a = await db().doc('marketingAkses/' + uid).get(), jid = a.exists && a.get('jenis') ? a.get('jenis') : 'staf';
+    return !jenisKelola(jid);
+  };
   if (aksi === 'daftar') {
     const [us, ak] = await Promise.all([db().collection('forecastUsers').get(), db().collection('marketingAkses').get()]);
     const mk = {}; ak.forEach((x) => { if (x.id !== '_jenis') mk[x.id] = x.data(); });
-    const akun = us.docs.map((x) => { const v = x.data(); return { uid: x.id, id: v.id || '', name: v.name || '', role: v.role || '', status: v.status || '', dibuat: v.createdAt ? v.createdAt.toMillis() : 0, jenis: (mk[x.id] || {}).jenis || '', area: (mk[x.id] || {}).area || '' }; });
-    return { akun, jenis: p.daftarJenis, tabs: TABS };
+    let akun = us.docs.map((x) => { const v = x.data(); return { uid: x.id, id: v.id || '', name: v.name || '', role: v.role || '', status: v.status || '', dibuat: v.createdAt ? v.createdAt.toMillis() : 0, jenis: (mk[x.id] || {}).jenis || '', area: (mk[x.id] || {}).area || '' }; });
+    if (!p.master) akun = akun.filter((u) => u.uid !== p.uid && (u.role === 'marketing' || (u.status === 'pending' && !u.role)) && !jenisKelola(u.jenis || 'staf'));
+    return { akun, jenis: p.daftarJenis, tabs: TABS, master: p.master };
   }
   if (aksi === 'buat') {
     const id = String(d.id || '').trim().toLowerCase(), name = String(d.name || '').trim().slice(0, 40), jenis = String(d.jenis || ''), area = String(d.area || '');
@@ -80,6 +93,7 @@ exports.mkAkses = onCall(async (req) => {
     if (name.length < 2) throw new HttpsError('invalid-argument', 'Isi nama minimal 2 huruf.');
     if (!passOk(d.password)) throw new HttpsError('invalid-argument', 'Password minimal 8 karakter dan harus berisi huruf dan angka.');
     if (!p.daftarJenis.some((j) => j.id === jenis) || !areaOk(area)) throw new HttpsError('invalid-argument', 'Jenis akun atau area tidak dikenal.');
+    if (!bolehBeri(jenis)) throw new HttpsError('permission-denied', 'Jenis akun ini hanya bisa diberikan Master.');
     let u;
     try { u = await admin.auth().createUser({ email: id + '@' + DOMAIN, password: d.password, displayName: name }); }
     catch (e) { if (e.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'ID "' + id + '" sudah dipakai. Pilih ID lain.'); throw e; }
@@ -91,6 +105,8 @@ exports.mkAkses = onCall(async (req) => {
     const uid = String(d.uid || ''); const s = await db().doc('forecastUsers/' + uid).get();
     if (!s.exists) throw new HttpsError('not-found', 'Akun tidak ditemukan.');
     const v = s.data(); if (v.role === 'master') throw new HttpsError('permission-denied', 'Akun Master tidak bisa diubah dari sini.');
+    if (!(await bolehAtur(uid, v))) throw new HttpsError('permission-denied', 'Akun ini hanya bisa diatur Master.');
+    if (d.jenis != null && !bolehBeri(d.jenis)) throw new HttpsError('permission-denied', 'Jenis akun ini hanya bisa diberikan Master.');
     const up = {};
     if (d.status != null) { if (!['active', 'disabled'].includes(d.status)) throw new HttpsError('invalid-argument', 'Status tidak dikenal.'); up.status = d.status; }
     if (d.setujui) { up.status = 'active'; up.role = v.role || 'marketing'; up.approvedBy = p.uid; }
@@ -111,6 +127,7 @@ exports.mkAkses = onCall(async (req) => {
     return { ok: true };
   }
   if (aksi === 'simpanJenis') {
+    if (!p.master) throw new HttpsError('permission-denied', 'Hak akses jenis akun hanya bisa diubah Master.');
     const list = Array.isArray(d.list) ? d.list.slice(0, 12) : [];
     const seen = new Set(), bersih = [];
     for (const j of list) {
