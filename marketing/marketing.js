@@ -28,7 +28,11 @@ const OBJ = { OUTCOME_AWARENESS: ['Awareness', 'warn'], OUTCOME_TRAFFIC: ['Traff
 let ME = null, CALL = null;   // pengguna (jenis akun & area) dan pemanggil Cloud Function
 let D = null, S = { tf: {}, popOpen: false, adCamp: '', adOpen: null, mode: 'm', quick: 28, day: '', month: '', year: '', from: '', to: '', area: '', outlet: '', gran: 'auto', tab: 'ringkasan', mapsMetric: 'imp', sort: ['imp', -1], open: null, revView: 'reply', postSort: 'reach', pg: {}, more: {} };
 const gate = $('#mk-gate'), app = $('#mk-app');
+let lastViewTab = null;   // tab yang terakhir digambar (animasi muncul hanya saat pindah tab)
+app.addEventListener('animationend', () => app.classList.remove('mk-fade'));
 function gateMsg(html) { gate.hidden = false; app.hidden = true; gate.innerHTML = `<div class="mk-card mk-gate-card mk-fade"><span class="mk-eyebrow">OMA OPA CAKERY</span><h1>Marketing</h1>${html}</div>`; }
+// Status memuat: kartu yang sama, hanya teksnya berganti (tanpa animasi ulang = tidak berkedip; owner 15 Des).
+function gateLoad(t) { const c = gate.querySelector('[data-load]'); if (c && !gate.hidden) { c.querySelector('.mk-sub').textContent = t; return; } gateMsg(`<p class="mk-sub">${esc(t)}</p><div class="mk-bar"><i></i></div>`); gate.firstElementChild.dataset.load = ''; }
 async function decode(d) {
   const bytes = Uint8Array.from(atob(d.payload), c => c.charCodeAt(0));
   const raw = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -39,6 +43,7 @@ async function decode(d) {
 function ready(data) {
   const first = !D; D = prep(data); applyAccess();
   if (first) { Object.assign(S, filterDefaults()); restoreState(); }
+  if (app.hidden) { app.classList.add('mk-fade'); lastViewTab = S.tab; }
   gate.hidden = true; app.hidden = false; render();
   if (first && S._scroll) { const y = S._scroll; delete S._scroll; setTimeout(() => scrollTo(0, y), 60); }
 }
@@ -121,7 +126,7 @@ if (DEV) {
   onAuthStateChanged(auth, async user => {
     $('#mk-user').hidden = !user; ME = null; document.querySelector('[data-tab=akun]')?.remove();
     if (!user) return loginForm();
-    gateMsg('<p class="mk-sub">Memeriksa akses…</p><div class="mk-bar"><i></i></div>');
+    gateLoad('Memeriksa akses…');
     try {
       if (registering) await registering.catch(() => {});
       const P = window.ForecastRolePolicy;
@@ -133,7 +138,7 @@ if (DEV) {
       ME = { uid: user.uid, master: role.master === true, db, jenis: null, area: '' };
       try { const a = await CALL('mkAkses', { aksi: 'saya' }); Object.assign(ME, { master: a.master, jenis: a.jenis, area: a.area || '' }); } catch {}
       if (canManage()) { addAkunTab(); loadAkun().catch(() => {}); }
-      gateMsg('<p class="mk-sub">Mengunduh data marketing…</p><div class="mk-bar"><i></i></div>');
+      gateLoad('Mengunduh data marketing…');
       const s = await getDoc(doc(db, 'forecastPlans', KEY));
       if (!s.exists()) return gateMsg('<p class="mk-sub">Data marketing belum tersedia. Pembaruan otomatis pertama belum berjalan.</p>');
       const x = await decode(s.data()); x._sha = s.data().sha256; await loadReplies(); ready(x);
@@ -628,7 +633,13 @@ function render() {
   fr.textContent = `Diperbarui ${pulledTxt()}`; fr.classList.toggle('stale', ageH > 36);
   const un = D.rv.filter(r => needsReply(r) && r.d >= addDays(D.until, -119)).length, badge = $('#mk-unrep-badge'); badge.hidden = !un; badge.textContent = un;
   const fn = { ringkasan: vRingkasan, maps: vMaps, ulasan: vUlasan, ig: vIg, iklan: vIklan, akun: vAkun }[S.tab] || vRingkasan;
-  view().innerHTML = ''; view().onclick = null; view().className = 'mk-fade'; fn(view());
+  // Animasi muncul hanya saat pindah tab; klik/filter/data baru di tab yang sama langsung diganti tanpa kedip,
+  // tinggi & posisi gulir dijaga supaya halaman tidak melompat (owner 15 Des).
+  const v = view(), y = scrollY, fade = lastViewTab !== S.tab; lastViewTab = S.tab;
+  if (!fade) v.style.minHeight = v.offsetHeight + 'px';
+  v.innerHTML = ''; v.onclick = null; v.className = fade ? 'mk-fade' : ''; fn(v);
+  v.style.minHeight = '';
+  if (!fade && Math.abs(scrollY - y) > 1) scrollTo(0, y);
 }
 document.addEventListener('click', e => {
   if (!D) return;
@@ -637,7 +648,8 @@ document.addEventListener('click', e => {
   const pg = e.target.closest('[data-pg]'); if (pg) { const card = pg.closest('.mk-card'), top = card?.getBoundingClientRect().top; S.pg[pg.dataset.pg] = (S.pg[pg.dataset.pg] || 0) + +pg.dataset.d; render(); const c2 = document.querySelector(`[data-card="${card?.dataset.card}"]`); if (c2 && top != null && top < 0) c2.scrollIntoView({ block: 'start' }); return; }
   const mo = e.target.closest('[data-more]'); if (mo) { S.more[mo.dataset.more] = !S.more[mo.dataset.more]; return render(); }
 });
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => D && render(), 180); });
+// HP: bilah alamat yang naik-turun saat menggulir memicu resize tinggi saja — jangan gambar ulang.
+let rz, rzW = innerWidth; addEventListener('resize', () => { if (innerWidth === rzW) return; rzW = innerWidth; clearTimeout(rz); rz = setTimeout(() => D && render(), 180); });
 
 function kpi({ label, src, val, d, foot, sp, go }) { return `<article class="mk-card mk-kpi"${go ? ` data-go="${go}"` : ''}><div class="k-top"><span class="k-label">${label}</span><span class="mk-src">${src}</span></div><div class="k-val">${val}</div><div class="k-foot"><span>${foot}</span>${d}</div>${sp ?? ''}</article>`; }
 const noData = '<span class="mk-nodata">—</span>';
@@ -1373,7 +1385,7 @@ function analisaHtml() {
   const kes = L.length ? `<ul class="mk-insights">${L.map(([c, ic, t, s]) => `<li><span class="ic ${c === 'warn' ? 'info' : c}">${ic}</span><div>${t}${s ? `<small>${s}</small>` : ''}</div></li>`).join('')}</ul>` : '<p class="mk-empty">Belum cukup data untuk periode ini.</p>';
   return `<article class="mk-card an-card" data-card="analisa"><div class="mk-card-head"><div><h2>Analisa otomatis</h2><p>${esc(periodLabel())} · ${esc(cmpText(wi || wa || wg))} · dihitung ulang tiap data baru masuk</p></div></div>
   <div class="an-grid"><section><h3 class="an-h">Kesimpulan</h3>${kes}</section>
-  <section><h3 class="an-h">Konten winning <small>periode ini · klik untuk rincian</small></h3>${postsHtml}${postTraits}</section>
+  <section><h3 class="an-h">Konten winning <small>postingan organik (feed, bukan iklan) · periode ini · klik untuk rincian</small></h3>${postsHtml}${postTraits}</section>
   <section><h3 class="an-h">Iklan winning & boros <small>${fallback ? '12 bulan terakhir (periode ini tanpa iklan)' : 'periode ini'} · belanja ≥ Rp100rb · klik untuk rincian</small></h3>${adsHtml}${adTraits}</section></div>
   <p class="mk-note">Skor winning 0–100 menggabungkan beberapa aspek, dibandingkan dengan seluruh riwayat. Konten: jangkauan (dibanding postingan lain ±30 hari, supaya bulan beriklan tidak curang) 30%, ER = interaksi ÷ jangkauan 30%, simpan & bagikan 25%, komentar 15%. Iklan: Rp/klik 30%, CTR 25%, chat per Rp1 jt 20%, CPM 15%, Rp/interaksi 10%. "Efisien" = CPM di bawah rata-rata; "efektif" = Rp/klik di bawah rata-rata.</p></article>`;
 }
