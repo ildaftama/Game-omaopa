@@ -594,12 +594,14 @@ window.ForecastDashboard=(()=>{
  // Kalibrasi berbasis permintaan (owner 2026-12-15): mulai DEM_FROM, kalibrasi membandingkan prediksi dengan terjual +
  // DEM_K x lost murni. Tambahan lost lama (LOST_CAP + skala yang menyusut sendiri karena omzet tertahan stok) dimatikan
  // untuk tanggal itu supaya tidak dobel. K=0,5: estimasi lost per sel masih kasar & uji 25 Nov-3 Des menaikkan penuh menurunkan laba.
- const DEM_FROM='2099-01-01',DEM_MAX=1.15,demK=()=>{const v=Number(window.__demK);return Number.isFinite(v)?v:.5;};
+ const DEM_FROM='2026-12-16',DEM_MAX=1.25,DEM_MIN=.9,demK=()=>{const v=Number(window.__demK);return Number.isFinite(v)?v:.5;};
  const capW=date=>date>=LOST_CAP_FROM&&date<DEM_FROM?LOST_CAP[new Date(date+'T12:00:00Z').getUTCDay()]:0;
  const CAP_SCALE=new Map();let capScaleFn=null;
  const capScale=date=>{if(date<LOST_CAP_FROM)return 0;try{if(capScaleFn)return capScaleFn(date);}catch{}return 1;};
  const lostCap=date=>1+capW(date)*capScale(date);
  const lostCapFull=date=>1+capW(date);
+ // Produk rencana (12 kolom) -> indeks label stok/lost (sama dengan LOST_LAB di forecast-planner-model.js).
+ const PLAN_LOST_LAB=[0,1,2,3,6,6,6,7,8,9,11,12];
  const PERF_NO_CUT_FROM='2026-11-24',PERF_V2_FROM='2026-11-18',PERF_FROM='2026-11-13',PERF_MARGIN=0.3,PERF_MAX_CUT=12,PERF_CUT_GAIN=2.5,PERF_MAX_ADD=4,PERF_LOST_GAIN=0.5;
  const perfCache=new Map();
  function perfAdjust(asOf){
@@ -780,11 +782,11 @@ window.ForecastDashboard=(()=>{
     // stok habis. a = terjual + K x lost murni (Rupiah). Tanggal tanpa catatan lost dilewati supaya tidak menarik turun.
     if(dem){const lr=lostRpDay(d);if(lr==null)continue;a+=K*lr;}   // real vs prediksi termasuk tambahan lost penuh, supaya tidak terhitung dua kali
     if(k<=28){gA+=a;gF+=f;gn++;}if(new Date(d+'T12:00:00Z').getUTCDay()===wd){wA+=a;wF+=f;wn++;}}
-   let c=1;if(gn>=7&&gF>0){const g=gA/gF,kw=wn/(wn+4);c=wn&&wF>0?g*(1-kw)+(wA/wF)*kw:g;c=Math.max(.85,Math.min(dem?DEM_MAX:1.1,1+(c-1)*.75));}
+   let c=1;if(gn>=7&&gF>0){const g=gA/gF,kw=wn/(wn+(dem?1:4));c=wn&&wF>0?g*(1-kw)+(wA/wF)*kw:g;c=dem?Math.max(DEM_MIN,Math.min(DEM_MAX,c)):Math.max(.85,Math.min(1.1,1+(c-1)*.75));}
    calibCache.set(ck,c);return c;
   }
   // Mode optimis (owner 2026-11-23): penjualan yang habis stok tidak boleh menurunkan prediksi berikutnya.
-  const OPT_FROM='2026-11-25',calibUsed=date=>{const k=calib(date);return date>=OPT_FROM&&window.ForecastSettings?.get?.().display?.optimistic!==false?Math.max(1,k):k;};
+  const OPT_FROM='2026-11-25',calibUsed=date=>{const k=calib(date);if(date>=DEM_FROM)return k;return date>=OPT_FROM&&window.ForecastSettings?.get?.().display?.optimistic!==false?Math.max(1,k):k;};
   // Skala tambahan lost (lihat capScale): dihitung dari tampilan jaringan (semua outlet), dipakai semua tampilan.
   if(outletId==='__all__'){const scaleAt=date=>{
     const asOf=isLock(date)?planner.shift(date,-1):isPast(date)?date:(lastActual?planner.shift(lastActual,1):date),k=asOf+'|'+lastActual;if(CAP_SCALE.has(k))return CAP_SCALE.get(k);
@@ -1426,7 +1428,7 @@ window.ForecastDashboard=(()=>{
   // jumlah yang benar2 dikirim setelah penyesuaian produksi (gagal/kelebihan produksi).
   const cloud=window.ForecastPlanCloud,panels=window.PcsPanels.data(),planner=window.ForecastPlanner;
   if(['ready','readonly'].includes(cloud?.state)&&panels.sales&&panels.orders){
-   const plan={F:0,A:0,E:0,n:0},ship={F:0,A:0,E:0,n:0};est={w:0,sv:0,pcs:0,n:0,pool:new Map()};
+   const plan={F:0,A:0,E:0,n:0,D:0},ship={F:0,A:0,E:0,n:0};est={w:0,sv:0,pcs:0,n:0,pool:new Map()};
    for(const r of cloud.records||[]){
     if(!r.date.startsWith(trend.ym)||r.date>trend.lastActual||(outletId!=='__all__'&&r.outlet!==outletId))continue;
     const fc=fulfillmentFor(r.key),shipped=!fc.loading&&fc.data?fc.data.shipped:null;
@@ -1434,13 +1436,13 @@ window.ForecastDashboard=(()=>{
     if(c.est){est.w+=c.estWasteValue;est.sv+=c.soldValue;est.pcs+=c.estWastePcs;est.n++;c.est.forEach((e,p)=>{const k=r.date+'|'+p,q=est.pool.get(k)||{out:0,sold:0,h:0};q.out+=e.out;q.sold+=e.sold;q.h=e.h;est.pool.set(k,q);});}
     if(!c.eligible||!c.complete)continue;
     const price=p=>Number(finalRec(r).baseline.prices?.[p]?.value)||0;
-    let pf=0,pa=0,pe=0,sf=0,se=0;
-    for(const row of c.rows){const v=price(row.p);pf+=row.planned*v;pa+=row.actual*v;pe+=Math.abs(row.planned-row.actual)*v;if(c.hasShipped){sf+=row.shipped*v;se+=Math.abs(row.shipped-row.actual)*v;}}
+    let pf=0,pa=0,pe=0,sf=0,se=0,pl=0;const ld=window.ForecastLostDaily?.days?.[r.date]?.[r.outlet],seen=new Set();
+    for(const row of c.rows){const v=price(row.p);pf+=row.planned*v;pa+=row.actual*v;{const li=PLAN_LOST_LAB[row.p];if(ld&&li!=null&&!seen.has(li)){seen.add(li);pl+=(ld[li]?.[1]||0)*v;}}pe+=Math.abs(row.planned-row.actual)*v;if(c.hasShipped){sf+=row.shipped*v;se+=Math.abs(row.shipped-row.actual)*v;}}
     if(!(pa>0))continue;
-    plan.F+=pf;plan.A+=pa;plan.E+=pe;plan.n++;
+    plan.F+=pf;plan.A+=pa;plan.E+=pe;plan.n++;plan.D+=pa+.5*pl;
     if(c.hasShipped){ship.F+=sf;ship.A+=pa;ship.E+=se;ship.n++;}
    }
-   const add=(o,label,verb,empty)=>rows.push(o.n&&o.A>0?{label,sub:`${o.n} rencana`,acc:Math.max(0,100-o.E/o.A*100),bias:(o.F-o.A)/o.A*100,F:o.F,A:o.A,verb}:{label,empty});
+   const add=(o,label,verb,empty)=>rows.push(o.n&&o.A>0?{label,sub:`${o.n} rencana`,acc:Math.max(0,100-o.E/o.A*100),bias:(o.F-o.A)/o.A*100,F:o.F,A:o.A,verb,...(o.D>o.A?{D:o.D,biasD:(o.F-o.D)/o.D*100}:{})}:{label,empty});
    add(plan,'Rencana forecaster (final)','rencana','Belum ada rencana bulan ini');
    add(ship,'Pengiriman real','kiriman','Jumlah kiriman real belum dicatat');
   }
@@ -1700,7 +1702,11 @@ window.ForecastDashboard=(()=>{
   ].join('');
   const items=[];
   if(net.wastePct!=null&&net.wastePct>WASTE_THRESHOLD)items.push({sev:3+net.wastePct/WASTE_THRESHOLD,tone:'bad',html:`<b>Waste ${pct1(net.wastePct)}</b>, di atas batas ${W_TH}${wOver.length?` — ${wOver.length} outlet di atas batas, tertinggi ${nameList(wOver.slice(0,3).map(r=>r.name))}`:''}. Kiriman sebaiknya dikurangi.`});
-  for(const r of briefAcc?.rows||[])if(r.label!=='Prediksi sistem'&&Math.abs(r.bias)>=3){const up=r.bias>0;items.push({sev:2+Math.abs(r.bias)/10,tone:up?'warn':'info',html:`<b>${esc(r.label)}</b> ${pct1(Math.abs(r.bias))} ${up?'di atas':'di bawah'} real bulan ini — ${up?'kurangi':'tambah'} ${esc(r.verb)} sekitar ${Math.round(Math.abs(r.bias))}%.`});}
+  for(const r of briefAcc?.rows||[])if(r.label!=='Prediksi sistem'&&Math.abs(r.bias)>=3){const up=r.bias>0;
+   // Owner 2026-12-15: penjualan tercatat terpotong stok habis. Rencana di atas penjualan tapi di bawah permintaan
+   // (terjual + separuh lost) BUKAN kelebihan -- jangan disuruh mengurangi.
+   if(up&&r.biasD!=null&&r.biasD<3){items.push({sev:2+Math.abs(r.bias)/10,tone:'info',html:`<b>${esc(r.label)}</b> ${pct1(r.bias)} di atas penjualan tercatat, tapi ${r.biasD<0?`masih ${pct1(-r.biasD)} di bawah`:'setara'} permintaan (terjual + separuh lost sales) — <b>jangan dikurangi</b>; waste yang ada karena salah tempat/produk, geser kelebihan Ogura & Malmil ke outlet yang sering habis.`});continue;}
+   items.push({sev:2+Math.abs(r.bias)/10,tone:up?'warn':'info',html:`<b>${esc(r.label)}</b> ${pct1(Math.abs(r.bias))} ${up?'di atas':'di bawah'} real bulan ini — ${up?'kurangi':'tambah'} ${esc(r.verb)} sekitar ${Math.round(Math.abs(r.bias))}%.`});}
   if(briefAcc?.est&&briefAcc.est.pct>WASTE_THRESHOLD)items.push({sev:1.5+briefAcc.est.pct/10,tone:'warn',html:`Rencana tim menyisakan <b>±${pct1(briefAcc.est.pct)}</b> kiriman (${Math.round(briefAcc.est.pcs).toLocaleString('id-ID')} pcs) sebelum transfer — cek outlet yang selalu bersisa di Monitoring.`});
   for(let i=0;i<7;i++){const d=P.shift(t1,i),b=trend.weekdayBias?.(d);if(!b||b.n<4||Math.abs(b.biasPct)<3)continue;const near=i<2,when=i===0?'Besok':i===1?'Lusa':'';
    items.push({sev:(near?2.5:0.5)+Math.abs(b.biasPct)/20,tone:b.biasPct>0?'warn':'info',html:`${when?`<b>${when} (${H[b.wd]})</b>`:`<b>${H[b.wd]}</b>`}: omzet real ${b.biasPct>0?'di bawah':'di atas'} prediksi ${b.biasPct>0?b.over:b.n-b.over} dari ${b.n} kali terakhir (${pct1(Math.abs(b.biasPct))}) — ${b.biasPct>0?'hindari buffer plus':'pastikan stok produk laris cukup'}.`});}
