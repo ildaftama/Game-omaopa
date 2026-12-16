@@ -732,33 +732,35 @@ function briefFor(srcs) {
 }
 // Cincin momentum (owner 16 Des: visual yang memberi kesan canggih) — dihitung dari tanda ▲/▼ yang tampil di kartu panel,
 // jadi selalu sama dengan angka yang dilihat. Abu-abu = tanpa pembanding / sama.
-function momentumRing(up, down, all) {
-  const n = up + down; if (!n || S.cmp === 'none') return '';
-  const r = 26, C = 2 * Math.PI * r, fu = up / all, fd = down / all;
-  return `<div class="hx-ring" title="${up} ukuran membaik, ${down} memburuk, ${all - up - down} stabil / tanpa pembanding — dibanding ${esc(cmpName().toLowerCase())}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" class="rg-bg"/><circle cx="32" cy="32" r="${r}" class="rg-dn" stroke-dasharray="${(fd * C).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-fu * C).toFixed(1)}"/><circle cx="32" cy="32" r="${r}" class="rg-up" stroke-dasharray="${(fu * C).toFixed(1)} ${C.toFixed(1)}"/></svg><div class="rg-c"><b>${up}<small>/${all}</small></b></div><div class="rg-t"><b>Momentum</b><span>${up} dari ${all} ukuran membaik${down ? `, ${down} memburuk` : ''}</span><span class="rg-sub">${esc(vsLabel())}</span></div></div>`;
+// items: [{ n: nama ukuran, v: nilai, c: 'up'|'down'|'flat'|'none', d: html perubahan }] — diklik → rincian per ukuran (owner 16 Des).
+function momentumRing(items) {
+  const cmpd = items.filter(i => i.c !== 'none'), up = cmpd.filter(i => i.c === 'up').length, down = cmpd.filter(i => i.c === 'down').length, all = cmpd.length;
+  if (!up && !down || S.cmp === 'none') return '';
+  const r = 26, C = 2 * Math.PI * r, fu = up / all, fd = down / all, open = !!S.ringOpen;
+  const ord = { down: 0, up: 1, flat: 2, none: 3 }, list = items.slice().sort((a, b) => ord[a.c] - ord[b.c]);
+  const tag = { up: 'Membaik', down: 'Memburuk', flat: 'Stabil', none: 'Tanpa pembanding' };
+  return `<div class="hx-mo${open ? ' open' : ''}"><button type="button" class="hx-ring" data-ring aria-expanded="${open}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" class="rg-bg"/><circle cx="32" cy="32" r="${r}" class="rg-dn" stroke-dasharray="${(fd * C).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-fu * C).toFixed(1)}"/><circle cx="32" cy="32" r="${r}" class="rg-up" stroke-dasharray="${(fu * C).toFixed(1)} ${C.toFixed(1)}"/></svg><span class="rg-c"><b>${up}<small>/${all}</small></b></span><span class="rg-t"><b>Momentum</b><span>${up} dari ${all} ukuran membaik${down ? `, ${down} memburuk` : ''}</span><span class="rg-sub">${esc(vsLabel())} · <u>${open ? 'tutup rincian' : 'lihat rincian'}</u></span></span><i class="rg-car" aria-hidden="true"></i></button>
+    <ul class="rg-list">${list.map(i => `<li class="${i.c}"><span class="rg-tag">${tag[i.c]}</span><span class="rg-n">${esc(i.n)}</span><b>${esc(i.v)}</b>${i.d || '<span class="rg-na">—</span>'}</li>`).join('')}</ul></div>`;
 }
-// Angka berjalan naik saat tab dibuka (dimatikan bila pengguna memilih kurangi animasi).
-function countUp(root) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  root.querySelectorAll('.kw-hero .k-val, .kh-big, .kh-stat > b, .ka-v').forEach(el => {
-    const tn = [...el.childNodes].find(n => n.nodeType === 3 && /\d/.test(n.textContent)); if (!tn) return;
-    const src = tn.textContent, m = src.match(/(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?/); if (!m) return;
-    const ip = m[1].replace(/\./g, ''), dec = m[2] || '', target = parseFloat(ip + (dec ? '.' + dec : '')); if (!target) return;
-    const f = v => { const [i, d] = (dec ? v.toFixed(dec.length) : String(Math.round(v))).split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d ? ',' + d : ''); };
-    const pre = src.slice(0, m.index), post = src.slice(m.index + m[0].length), t0 = performance.now(), dur = 950;
-    const step = now => { const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3); tn.textContent = pre + f(target * e) + post; if (p < 1) requestAnimationFrame(step); else tn.textContent = src; };
-    tn.textContent = pre + f(0) + post; requestAnimationFrame(step);
+// Kumpulkan ukuran dari kartu yang tampil, supaya rincian Momentum selalu sama dengan angka di kartu.
+function kpiItems(g) {
+  return [...g.querySelectorAll(':scope>.mk-kpi')].map(k => {
+    let d = k.querySelector('.mk-delta'); if (d && /dibalas/i.test(d.textContent + (d.title || ''))) d = null; const val = k.querySelector('.k-val');
+    const v = val ? ([...val.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() || val.textContent.trim()) : '';
+    const c = !d ? 'none' : d.classList.contains('up') ? 'up' : d.classList.contains('down') ? 'down' : d.textContent.trim() === '—' ? 'none' : 'flat';
+    return { n: k.querySelector('.k-label')?.textContent.trim() || '', v, c, d: c === 'none' ? '' : d.outerHTML };
   });
 }
+document.addEventListener('click', e => { const b = e.target.closest('[data-ring]'); if (!b) return; S.ringOpen = !S.ringOpen; const w = b.closest('.hx-mo'); w.classList.toggle('open', S.ringOpen); b.setAttribute('aria-expanded', S.ringOpen); const u = b.querySelector('u'); if (u) u.textContent = S.ringOpen ? 'tutup rincian' : 'lihat rincian'; });
 function heroize(v) {
   const H = HERO[S.tab]; if (!H) return; const g = v.querySelector('.mk-kpis'); if (!g || g.closest('.hx')) return;
   const prev = g.previousElementSibling; if (prev?.matches('h3.mk-sec')) prev.remove();
   const nx = g.nextElementSibling; if (nx?.matches('.ms-att')) nx.remove();
   const items = briefFor(H[1]), bad = items.some(i => i[0] === 'bad' || i[0] === 'warn');
   const eye = S.tab === 'ig' && D.ig ? `Instagram · @${D.ig.username}` : S.tab === 'iklan' ? 'Iklan Meta · semua akun' : `${H[0]} · ${scopeLabel()}`;
-  const box = document.createElement('section'); box.className = 'kw-hero hx'; box.dataset.t = S.tab;
+  const box = document.createElement('section'); box.className = 'kw-hero hx' + (S.tab === 'maps' || S.tab === 'ulasan' ? ' lt' : ''); box.dataset.t = S.tab;
   box.innerHTML = `<div class="kh-top"><span class="kh-eye">${esc(eye)}</span><span class="kh-when">${esc(periodLabel())} · ${esc(S.cmp === 'none' ? 'tanpa pembanding' : vsLabel())}</span></div>
-    <div class="hx-grid"><div class="hx-main"></div><div class="kh-brief">${(() => { const q = c => g.querySelectorAll(`.mk-delta${c}:not([title*="dibalas"])`).length; return momentumRing(q('.up'), q('.down'), q('')); })()}<span class="kh-lab">Inti temuan</span>${items.length ? `<ol>${items.map(([c, , t, s]) => `<li class="${c === 'warn' ? 'bad' : c}"${c === 'bad' || c === 'warn' ? ` data-att="${esc(attKey(t))}" role="link" tabindex="0"` : ''}>${t}${s ? `<small>${s}</small>` : ''}</li>`).join('')}</ol>` : '<p class="hx-none">Tidak ada catatan khusus untuk periode ini — semua ukuran dalam batas wajar.</p>'}
+    <div class="hx-grid"><div class="hx-main"></div><div class="kh-brief">${momentumRing(kpiItems(g))}<span class="kh-lab">Inti temuan</span>${items.length ? `<ol>${items.map(([c, , t, s]) => `<li class="${c === 'warn' ? 'bad' : c}"${c === 'bad' || c === 'warn' ? ` data-att="${esc(attKey(t))}" role="link" tabindex="0"` : ''}>${t}${s ? `<small>${s}</small>` : ''}</li>`).join('')}</ol>` : '<p class="hx-none">Tidak ada catatan khusus untuk periode ini — semua ukuran dalam batas wajar.</p>'}
     <small class="kh-foot">Dihitung otomatis dari data terbaru${bad ? ' · klik butir merah untuk grafiknya' : ''}</small></div></div>`;
   const nk = g.querySelectorAll(':scope>.mk-kpi').length; g.classList.add(nk === 2 || nk === 4 ? 'c2' : 'c3');
   g.replaceWith(box); box.querySelector('.hx-main').append(g);
@@ -799,7 +801,7 @@ function render() {
   const v = view(), y = scrollY, fade = lastViewTab !== S.tab; lastViewTab = S.tab;
   if (!fade) v.style.minHeight = v.offsetHeight + 'px';
   v.innerHTML = ''; v.onclick = null; v.className = fade ? 'mk-fade' : ''; fn(v);
-  try { heroize(v); if (fade) countUp(v); } catch (err) { console.warn('hero', err); }
+  try { heroize(v); } catch (err) { console.warn('hero', err); }
   v.style.minHeight = '';
   if (!fade && Math.abs(scrollY - y) > 1) scrollTo(0, y);
 }
@@ -921,6 +923,9 @@ function attList() {
     .filter(a => { if (!a.kd) return true; try { a.m = a.kd(); } catch { a.m = null; } return !a.m || canTab(a.m.go); })
     .sort((a, b) => (a.c === 'bad' ? 0 : 1) - (b.c === 'bad' ? 0 : 1));
 }
+// Hitungan berat (temuan, analisa, daftar perhatian) disimpan per filter + versi data — owner 16 Des: web terasa lambat.
+const memoF = fn => { let k0 = null, d0 = null, v0; return function () { const k = JSON.stringify(pickF()) + '|' + (S.anOpen || '') + '|' + (S.winBy || ''); if (k !== k0 || d0 !== D) { v0 = fn(); k0 = k; d0 = D; } return v0; }; };
+insights = memoF(insights); analisa = memoF(analisa); attList = memoF(attList);
 let attCache = null;
 function attCount() {
   const f = S.tab === 'perhatian' ? pickF() : (S.tf.perhatian || filterDefaults()), key = JSON.stringify(f) + D.updatedAt + (ME?.uid || '');
@@ -1062,7 +1067,7 @@ function funnelCard(w) {
 const FOLD_OF = { outlets: 'outlets', diag: 'diag', ix: 'months', brand: 'months', kw: 'kw', posts: 'posts', demo: 'igdemo', camp: 'camp', ads: 'adlist', region: 'target', adsdemo: 'target', adstxt: 'adstx' };
 function fold(id, title, sub, html) {
   const open = !!S.fold?.[id];
-  return `<section class="mk-fold${open ? ' open' : ''}"><button type="button" class="mk-fold-h" data-fold="${id}" aria-expanded="${open}"><span><b>${title}</b><small>${sub}</small></span><span class="mk-fold-c">${open ? 'Tutup' : 'Lihat'}<i>▾</i></span></button>${open ? `<div class="mk-fold-b">${html}</div>` : ''}</section>`;
+  return `<section class="mk-fold${open ? ' open' : ''}"><button type="button" class="mk-fold-h" data-fold="${id}" aria-expanded="${open}"><span><b>${title}</b><small>${sub}</small></span><span class="mk-fold-c">${open ? 'Tutup' : 'Lihat'}<i>▾</i></span></button>${open ? `<div class="mk-fold-b">${typeof html === 'function' ? html() : html}</div>` : ''}</section>`;
 }
 document.addEventListener('click', e => { const f = e.target.closest('[data-fold]'); if (!f || !D) return; S.fold = S.fold || {}; S.fold[f.dataset.fold] = !S.fold[f.dataset.fold]; render(); });
 // Ringkasan performa Google Maps: angka utama periode terpilih + hal yang perlu perhatian (klik → tab Perlu perhatian).
@@ -1075,6 +1080,7 @@ function mapsSummary(w) {
   return sec('Ringkasan performa', `${esc(scopeLabel())} · ${esc(periodLabel())} · ubah periode, area, atau outlet di filter atas`) + `<div class="mk-grid mk-kpis ms-kpis">${k('Dilihat di Google', 'imp')}${ixKpi()}${k('Klik rute', 'dir', fmt)}${k('Klik telepon', 'call', fmt)}${vk}${rk}</div>` + strip;
 }
 function attStrip(srcs, name) {
+  if (HERO[S.tab]) return ''; // diganti "Inti temuan" di panel utama
   let att = []; try { att = attList().filter(a => a.m && srcs.includes(a.m.src)); } catch { att = []; }
   return att.length ? `<div class="ms-att"><span class="ms-att-h"><i>!</i>${fmt(att.length)} hal perlu perhatian</span>${att.map(a => `<button type="button" class="ms-att-i ${a.c}" data-att="${esc(a.key)}">${a.t.replace(/<[^>]+>/g, '')}</button>`).join('')}</div>` : `<div class="ms-att ok"><span class="ms-att-h"><i>✓</i>Tidak ada yang perlu perhatian di ${name} untuk periode ini.</span></div>`;
 }
@@ -1127,8 +1133,8 @@ function vMaps(el) {
   <div class="mk-table-wrap"><table class="mk-table" id="mk-otable"><thead><tr><th class="rk">#</th>${th('name', 'Outlet')}${th('imp', 'Dilihat')}${th('impD', 'Δ')}${th('dir', 'Klik rute')}${th('dirD', 'Δ')}${D.g.visits ? th('vis', 'Kunjungan') + th('visD', 'Δ') + th('rpk', 'Rute/100 kunj.') : ''}${th('call', 'Telepon')}${th('rating', 'Rating')}${th('un', 'Perlu dibalas')}</tr></thead><tbody>
   ${rows.slice(0, shown).map((r, ri) => `<tr class="row${S.open === r.l.id ? ' open' : ''}" data-loc="${r.l.id}"><td class="rk">${ri + 1}</td><td class="name">${esc(r.l.short)}<small>${esc(r.l.city)}${r.l.status && r.l.status !== 'OPEN' ? ' · ' + (r.l.status === 'CLOSED_TEMPORARILY' ? 'tutup sementara' : 'tutup') : ''}</small></td><td>${fmt(r.imp)}<span class="mk-bar-in" style="width:${Math.round(r.imp / maxImp * 46)}px"></span></td><td>${delta(r.impD)}</td><td>${fmt(r.dir)}</td><td>${delta(r.dirD)}</td>${D.g.visits ? `<td>${r.vis == null ? '<span class="muted">—</span>' : fmt(r.vis)}</td><td>${r.vis == null ? '' : delta(r.visD)}</td><td>${r.rpk == null ? '<span class="muted">—</span>' : r.rpk.toFixed(1).replace('.', ',')}</td>` : ''}<td>${fmt(r.call)}</td><td>${r.rating ? r.rating.toFixed(1).replace('.', ',') + ' <span class="muted">(' + fmt(r.reviews) + ')</span>' : '<span class="muted">—</span>'}</td><td>${r.un ? `<span class="mk-chip ${r.un >= 10 ? 'bad' : 'warn'}">${r.un}</span>` : '<span class="muted">0</span>'}</td></tr>${S.open === r.l.id ? detail(r) : ''}`).join('')}
   </tbody></table></div>${moreBtn('outlets', rows.length, shown, 'outlet')}<p class="mk-note">Data Google tertinggal ±3 hari (terakhir ${dLabelY(D.src.g.l)}); kolom kunjungan memakai tanggal yang sama${vw && vw !== w ? ` (data kasir s.d. ${dLabelY(vw.b)}, jadi kunjungan & rute/100 dihitung s.d. tanggal itu)` : ''}. Kunjungan = transaksi kasir. Rute/100 kunj. = klik rute Google per 100 transaksi: makin tinggi, makin besar peran Maps membawa pembeli. Rating = seluruh ulasan sejak profil dibuat.</p></article>`)
-    + fold('diag', 'Diagnosa klik rute per outlet', esc(outletCoverTxt()) + ' · 90 hari terakhir', diagCard())
-    + fold('months', 'Interaksi bulan ke bulan', 'interaksi per bulan, 12 bulan · tidak ikut filter periode', monthsCard())
+    + fold('diag', 'Diagnosa klik rute per outlet', esc(outletCoverTxt()) + ' · 90 hari terakhir', diagCard)
+    + fold('months', 'Interaksi bulan ke bulan', 'interaksi per bulan, 12 bulan · tidak ikut filter periode', monthsCard)
     + `<article class="mk-card kw-goto"><div><b>Pencarian Google</b><span>Pencarian "Oma Opa", Malmil, Ogura & kata kunci lain sekarang punya tab sendiri.</span></div><button type="button" class="mk-btn" data-go="cari">Buka tab Pencarian →</button></article>`;
   const cv = S.mapsMetric === 'vis' ? (cwnd('v') || cw) : cw;
   lineChart($('#c-maps'), { pts: series(mmVal(S.mapsMetric), cv), name: MM[S.mapsMetric] });
@@ -1681,7 +1687,7 @@ function vCari(el) {
   const stat = (k, n) => `<div class="kh-stat"><span>${n}</span><b>${cur ? fmt(cur[k]) : '—'}</b>${ly ? dPill(cur[k], ly[k]) : ''}<small>${ly ? 'tahun lalu ' + fmt(ly[k]) : ''}</small></div>`;
   const bShare = cur?.t ? cur.b / cur.t : 0;
   const brief = kwBrief(kp);
-  const hUp = keys.filter(k => cur && ly && pct(cur[k], ly[k]) >= .5).length, hDn = keys.filter(k => cur && ly && pct(cur[k], ly[k]) <= -.5).length;
+  const mItems = ly ? keys.map(k => { const p = pct(cur[k], ly[k]); return { n: k === 't' ? 'Semua pencarian' : k === 'b' ? 'Pencarian "Oma Opa"' : 'Pencarian ' + (KW_N[k] || k), v: fmt(cur[k]), c: p == null ? 'none' : p >= .5 ? 'up' : p <= -.5 ? 'down' : 'flat', d: p == null ? '' : dPill(cur[k], ly[k]) }; }) : [];
   const hero = `<section class="kw-hero" data-t="cari">
     <div class="kh-top"><span class="kh-eye">Pencarian Google · ${esc(scopeLabel())}</span><span class="kh-when">${esc(when)}${ly ? ' · dibanding ' + esc(lyWhen) : ''}</span></div>
     ${noMs ? `<div class="kh-note">Angka kata kunci ${esc(periodLabel())} belum dikirim Google (keluar setelah bulan selesai) — yang tampil ${esc(monthName(lastM))}.</div>` : ''}
@@ -1691,7 +1697,7 @@ function vCari(el) {
         <div class="kh-spark">${sp}<div class="kh-sx"><span>${mLabel(m12[0] + '-01')}</span><span><i class="kh-l1"></i>12 bulan <i class="kh-l2"></i>tahun lalu</span><span>${mLabel(m12.at(-1) + '-01')}</span></div></div></div>
       <div class="kh-stats">${stat('t', 'Semua pencarian')}${v2 ? stat('og', 'Mengandung "ogura"') + stat('ml', 'Mengandung "malmil"') : stat('g', 'Pencarian umum')}
         <div class="kh-mix"><div class="kh-mixh"><span>Komposisi</span><span>${pctTxt(bShare)} merek · ${pctTxt(1 - bShare)} umum</span></div><div class="kh-bar"><i style="width:${(bShare * 100).toFixed(1)}%"></i></div></div></div>
-      <div class="kh-brief">${ly ? momentumRing(hUp, hDn, keys.length) : ''}<span class="kh-lab">Inti temuan</span><ol>${brief.map(([c, txt]) => `<li class="${c}">${txt}</li>`).join('')}</ol><small class="kh-foot">Dihitung otomatis dari data terbaru · berubah setiap ada data baru</small></div>
+      <div class="kh-brief">${ly ? momentumRing(mItems) : ''}<span class="kh-lab">Inti temuan</span><ol>${brief.map(([c, txt]) => `<li class="${c}">${txt}</li>`).join('')}</ol><small class="kh-foot">Dihitung otomatis dari data terbaru · berubah setiap ada data baru</small></div>
     </div></section>`;
   // ---------- 2. Tren 12 bulan (format Ringkasan) ----------
   const tiles = `<section class="tr-sec kw-tiles"><div class="tr-head"><div><h2>Tren 12 bulan</h2><p>angka besar = ${esc(when)}, dibanding bulan yang sama tahun lalu</p></div>
