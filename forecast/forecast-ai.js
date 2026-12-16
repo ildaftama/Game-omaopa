@@ -10,6 +10,29 @@ const rich=t=>window.ForecastNotice?.rich?window.ForecastNotice.rich(t):esc(t).r
 const can=()=>!!window.ForecastRolePolicy?.planner?.(window.ForecastAuth?.role);
 let fn=null;const call=d=>{if(!fn)fn=httpsCallable(getFunctions(getApp(),'asia-southeast2'),'fcTanyaAI',{timeout:300000});return fn(d).then(r=>r.data);};
 const KEY='omaopa-fc-ai-v1';
+const boss=()=>{const r=window.ForecastAuth?.role;return !!(r&&(r.master||r.factory));};
+const rpf=v=>'Rp'+Math.round(v||0).toLocaleString('id-ID');
+const wib=ms=>new Date(ms).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const monthKey=ms=>new Date(ms+7*3600e3).toISOString().slice(0,7);
+const monthName=k=>new Date(k+'-15T00:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+// Ringkasan biaya & log (owner 2026-12-16): hanya Master & Factory Manager; server juga menolak peran lain.
+async function openCost(){
+ let m=document.getElementById('fai-modal');if(!m){m=document.createElement('div');m.id='fai-modal';m.className='fai-modal';document.body.appendChild(m);}
+ const shell=b=>`<div class="fai-mcard" role="dialog" aria-modal="true" aria-label="Biaya & log Tanya AI"><div class="fai-mhead"><div><b>Biaya & pemakaian Tanya AI</b><small>hanya terlihat oleh Master & Factory Manager</small></div><button type="button" class="fai-x" data-fai-close aria-label="Tutup">×</button></div>${b}</div>`;
+ m.innerHTML=shell('<div class="fai-busy"><span class="fai-spin"></span>Memuat…</div>');m.hidden=false;
+ let r;try{r=await call({aksi:'ringkasan'});}catch(e){m.innerHTML=shell(`<p class="fai-err">${esc(errMsg(e))}</p>`);return;}
+ const now=monthKey(Date.now()),prev=monthKey(Date.UTC(+now.slice(0,4),+now.slice(5)-2,15)),by={};
+ for(const x of r.sesi){const k=monthKey(x.at),b=by[k]||(by[k]={rp:0,cek:0,tanya:0,org:{}});b.rp+=x.rp;b.cek++;b.tanya+=x.tanya;const o=b.org[x.nama]||(b.org[x.nama]={cek:0,tanya:0,rp:0});o.cek++;o.tanya+=x.tanya;o.rp+=x.rp;}
+ const cur=by[now]||{rp:0,cek:0,tanya:0,org:{}},pv=by[prev];
+ const kpi=(l,v,sub)=>`<div class="fai-kpi"><span>${l}</span><strong>${v}</strong><small>${sub}</small></div>`;
+ const kpis=`<div class="fai-kpis">${kpi(esc(monthName(now)),rpf(cur.rp),`${cur.cek} cek draf · ${cur.tanya} pertanyaan`)}${kpi(esc(monthName(prev)),pv?rpf(pv.rp):'—',pv?`${pv.cek} cek draf · ${pv.tanya} pertanyaan`:'belum ada pemakaian')}${kpi('Total sejak awal',rpf(r.total.rp),`${r.total.cek} cek draf · ${r.total.tanya} pertanyaan`)}</div>`;
+ const org=Object.entries(cur.org).sort((a,b)=>b[1].rp-a[1].rp);
+ const tb=org.length?`<table class="fai-tb"><thead><tr><th>Akun</th><th>Cek draf</th><th>Pertanyaan</th><th>Biaya</th></tr></thead><tbody>${org.map(([n,o])=>`<tr><td>${esc(n)}</td><td>${o.cek}</td><td>${o.tanya}</td><td>${rpf(o.rp)}</td></tr>`).join('')}</tbody></table>`:'<p class="fai-note">Belum ada pemakaian bulan ini.</p>';
+ const log=r.sesi.map(x=>`<details class="fai-log"><summary><span>${esc(wib(x.at))}</span><b>${esc(x.nama)}</b><em>kiriman ${esc(x.tanggal)} · ${x.tanya} pertanyaan</em><strong>${rpf(x.rp)}</strong></summary><div class="fai-log-b">${x.log.map((t,i)=>`${t.q?`<div class="fai-q-me"><span>${esc(x.nama)}</span><p>${esc(t.q)}</p></div>`:''}<div class="fai-a"><span>AI${i===0?' · cek draf':''} · ${rpf(t.rp)}</span><div class="fai-txt">${rich(t.a)}</div></div>`).join('')}</div></details>`).join('');
+ m.innerHTML=shell(`<div class="fai-mbody">${kpis}<p class="fai-note">Biaya dihitung dari token yang benar-benar dipakai (Claude Opus 5.5, kurs Rp16.500/USD). Batas: ${r.cekMaks} cek draf per akun per hari, ${r.tanyaMaks} pertanyaan per cek draf.</p><h4>Per akun · ${esc(monthName(now))}</h4>${tb}${r.sesi.length?`<details class="fai-logs"><summary>Lihat log pemakaian (${r.sesi.length} cek draf, 3 bulan terakhir)</summary>${log}</details>`:''}</div>`);
+}
+document.addEventListener('click',e=>{const m=document.getElementById('fai-modal');if(!m||m.hidden)return;if(e.target===m||e.target.closest('[data-fai-close]')){m.hidden=true;}},true);
+document.addEventListener('keydown',e=>{const m=document.getElementById('fai-modal');if(e.key==='Escape'&&m&&!m.hidden)m.hidden=true;});
 const S={byDate:{},status:null,busy:false,err:'',open:true,statusAsked:false};
 try{const v=JSON.parse(sessionStorage.getItem(KEY)||'null');if(v&&v.uid===window.ForecastAuth?.uid)S.byDate=v.byDate||{};}catch{}
 const save=()=>{try{sessionStorage.setItem(KEY,JSON.stringify({uid:window.ForecastAuth?.uid,byDate:S.byDate}));}catch{}};
@@ -31,7 +54,7 @@ function slot(){
  const err=S.err?`<p class="fai-err" role="alert">${esc(S.err)}</p>`:'';
  const cekBtn=`<button type="button" class="button ${ses?'quiet':'fp-primary'}" data-fai-cek ${S.busy||left===0?'disabled':''}>${ses?'Cek ulang draf (setelah revisi)':'Cek draf saya'}</button>`;
  const ask=ses?(ses.tanyaSisa>0?`<form class="fai-ask" data-fai-ask><textarea name="q" rows="2" maxlength="800" placeholder="Tanya lanjutan, mis. “UNDIP Chiffon EK 30 kebanyakan nggak?”" ${S.busy?'disabled':''}></textarea><div><small>sisa ${ses.tanyaSisa} pertanyaan untuk cek draf ini</small><button type="submit" class="button fp-primary" ${S.busy?'disabled':''}>Tanya</button></div></form>`:`<p class="fai-note">Batas ${tm} pertanyaan untuk cek draf ini sudah habis. Klik “Cek ulang draf” setelah merevisi bila masih ragu.</p>`):'';
- return `<section class="fai open" id="fai-box">${head}<div class="fai-body">${ses?'':intro}${items||busy?`<div class="fai-chat">${items}${busy}</div>`:''}${err}${ask}<div class="fai-act">${cekBtn}${left===0?'<small>Jatah cek draf hari ini habis.</small>':''}</div></div></section>`;
+ return `<section class="fai open" id="fai-box">${head}<div class="fai-body">${ses?'':intro}${items||busy?`<div class="fai-chat">${items}${busy}</div>`:''}${err}${ask}<div class="fai-act">${cekBtn}${left===0?'<small>Jatah cek draf hari ini habis.</small>':''}${boss()?'<button type="button" class="fai-cost-btn" data-fai-cost>Biaya & log AI</button>':''}</div></div></section>`;
 }
 
 async function cek(){
@@ -49,6 +72,7 @@ async function tanya(q){
  S.busy=false;paint();
 }
 document.addEventListener('click',e=>{
+ if(e.target.closest?.('#fai-box [data-fai-cost]')){e.preventDefault();e.stopPropagation();openCost();return;}
  const t=e.target.closest?.('#fai-box [data-fai-toggle],#fai-box [data-fai-cek]');if(!t)return;
  e.preventDefault();e.stopPropagation();
  if(t.matches('[data-fai-toggle]')){S.open=!S.open;paint();return;}

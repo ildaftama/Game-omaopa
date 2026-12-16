@@ -47,7 +47,8 @@ async function pengguna(req) {
   const f = fu.exists ? fu.data() : null, s = st.exists ? st.data() : null;
   const ok = (f && f.status === 'active' && PERAN.includes(f.role)) || (s && (s.master || s.super || s.admin));
   if (!ok) throw new HttpsError('permission-denied', 'Tanya AI hanya untuk tim perencana Forecast.');
-  return { uid, nama: String((f && (f.name || f.id)) || (s && s.master ? 'Master' : 'Forecast')).slice(0, 60) };
+  const boss = !!((f && f.status === 'active' && (f.role === 'master' || f.role === 'factory')) || (s && s.master));
+  return { uid, boss, nama: String((f && (f.name || f.id)) || (s && s.master ? 'Master' : 'Forecast')).slice(0, 60) };
 }
 
 const biaya = (u) => { const usd = ((u.input_tokens || 0) * HARGA.in + (u.cache_creation_input_tokens || 0) * HARGA.tulisCache + (u.cache_read_input_tokens || 0) * HARGA.bacaCache + (u.output_tokens || 0) * HARGA.out) / 1e6; return Math.round(usd * HARGA.kurs); };
@@ -70,7 +71,16 @@ async function tanyaAI(req, kunci) {
   const p = await pengguna(req), d = req.data || {}, aksi = String(d.aksi || 'status'), tgl = tglWIB();
   const kuota = db().doc('forecastAI/_pakai');
   const pakaiSaya = async () => { const s = await kuota.get(); return s.exists && s.get('tgl') === tgl ? Number((s.get('per') || {})[p.uid]) || 0 : 0; };
-  if (aksi === 'status') return { cekMaks: CEK_MAKS, tanyaMaks: TANYA_MAKS, cekPakai: await pakaiSaya() };
+  // Ringkasan biaya & log pemakaian — hanya Master & Factory Manager (owner 16 Des 2026).
+  if (aksi === 'ringkasan') {
+    if (!p.boss) throw new HttpsError('permission-denied', 'Ringkasan biaya AI hanya untuk Master & Factory Manager.');
+    const now = new Date(Date.now() + 7 * 3600e3), dari = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, 1) - 7 * 3600e3);
+    const [q, b] = await Promise.all([db().collection('forecastAI').where('dibuat', '>=', admin.firestore.Timestamp.fromDate(dari)).orderBy('dibuat', 'desc').limit(300).get(), db().doc('forecastAI/_biaya').get()]);
+    const sesi = q.docs.map((x) => { const v = x.data(); return { id: x.id, nama: v.nama || '', tanggal: v.tanggal || '', at: v.dibuat ? v.dibuat.toMillis() : 0, rp: Number(v.rp) || 0, tanya: Number(v.tanya) || 0,
+      log: (v.tanyaLog || []).map((t) => ({ q: String(t.q || '').slice(0, 800), a: String(t.a || '').slice(0, 6000), rp: Number(t.rp) || 0 })) }; });
+    return { sesi, total: b.exists ? { rp: Number(b.get('rp')) || 0, cek: Number(b.get('cek')) || 0, tanya: Number(b.get('tanya')) || 0 } : { rp: 0, cek: 0, tanya: 0 }, cekMaks: CEK_MAKS, tanyaMaks: TANYA_MAKS };
+  }
+  if (aksi === 'status') return { cekMaks: CEK_MAKS, tanyaMaks: TANYA_MAKS, cekPakai: await pakaiSaya(), boss: p.boss };
 
   if (aksi === 'cek') {
     const isi = JSON.stringify(d.konteks || null);
