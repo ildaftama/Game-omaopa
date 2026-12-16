@@ -260,6 +260,12 @@ Tugas Anda: menilai satu draf iklan berdasarkan riwayat iklan & postingan Instag
 - Patuhi batas budget di data (harian & bulanan). Jangan menyarankan melebihi batas.
 - Tulis dalam Bahasa Indonesia yang santai tapi rapi, singkat, tanpa jargon berlebihan. Rupiah ditulis seperti Rp60.000.
 - Bila gambar materi dilampirkan (foto, atau beberapa bingkai video berurutan), nilai juga visualnya — untuk video termasuk pembuka 1–2 detik pertama dan alurnya: produk terlihat jelas & menggugah, teks di gambar terbaca di layar HP, tidak terlalu ramai, cocok dengan caption & tujuan iklan. Masukkan temuan visual ke kekuatan/risiko/saran (bagian "materi"). Jangan mengarang detail yang tidak terlihat.
+- Tata letak layar (owner 16 Des), wajib dicek bila ada gambar/bingkai video. Perhatikan rasio gambar: aturan area aman ini berlaku penuh untuk materi tegak 9:16 (Reels/Stories); untuk 4:5 atau 1:1 (feed) cukup cek keterbacaan & kerapian.
+  • Area tertutup tampilan Instagram/Meta: ±35% bawah (caption, nama akun, tombol ajakan iklan), ±15% sisi kanan (tombol suka/komentar/bagikan), ±14% atas (nama akun & label Bersponsor). Teks penting, harga, promo, logo, dan produk utama TIDAK boleh berada di area ini — sebut bila ada yang tertutup.
+  • Teks di layar / subtitle sebaiknya di tengah layar (di bawah wajah, di atas area bawah), bukan di bagian paling bawah.
+  • Bila ada orang bicara ke kamera: garis mata sebaiknya sekitar sepertiga atas layar — jangan terlalu tinggi (kepala terpotong / mepet tepi atas) dan jangan terlalu rendah (banyak ruang kosong di atas).
+  • Setiap elemen (judul/teks atas, wajah, subtitle, produk/gambar pendukung) punya ruangnya sendiri dan tidak saling menumpuk — ini yang membuat video terlihat profesional.
+  • Tulis temuan tata letak sebagai risiko/saran bagian "materi", dengan posisi yang jelas (mis. "harga di 20% bawah layar akan tertutup caption — naikkan ke tengah"). Bila tata letak sudah rapi, boleh sebut sebagai kekuatan. Jangan menilai tata letak bila tidak ada gambar.
 - teks_alternatif: satu caption iklan siap pakai (maks ±400 karakter) gaya akun toko ini; kosongkan bila teks draf sudah bagus.
 Fakta merek (wajib dipatuhi di semua teks yang Anda tulis, termasuk teks_alternatif, saran, dan ringkasan):
 - Nama merek ditulis "Oma Opa" atau "Oma Opa Cakery" — selalu dengan spasi dan huruf besar O di kedua kata. JANGAN menulis "OmaOpa", "Omaopa", "omaopa", atau "Oma-Opa", walaupun caption lama di data ada yang menulis begitu. Pengecualian hanya untuk handle/alamat: @omaopacakery_jateng dan omaopa.fun.
@@ -339,7 +345,7 @@ async function analisaIklan(req, kunci) {
     if (!gb.length) { const s = await db().doc('marketingIklan/' + untuk).get(); gb = await ambilGambarList({ url: s.get('ringkas')?.img }); } }
   else gb = await ambilGambarList(d.gambar);
   const crypto = require('crypto'), gbHash = gb.length ? crypto.createHash('sha256').update(gb.map((x) => x.data).join('|')).digest('hex') : '-';
-  const id = crypto.createHash('sha256').update(AI_MODEL + '|' + peran + '|' + gbHash + '|' + isi).digest('hex').slice(0, 40);
+  const id = crypto.createHash('sha256').update(AI_MODEL + '|tl1|' + peran + '|' + gbHash + '|' + isi).digest('hex').slice(0, 40);
   const ref = db().doc('marketingAI/' + id), lama = await ref.get(), ikRef = untuk ? db().doc('marketingIklan/' + untuk) : null;
   if (lama.exists && !d.ulang) { const out = { ...lama.data().hasil, meta: { ...lama.data().meta, dariSimpanan: true } }; if (ikRef) await ikRef.set({ aiPenyetuju: out }, { merge: true }); return out; }
   const atur = await bacaAtur(), maks = M ? atur.aiManajerMaks : atur.aiStafMaks, tgl = tglWIB(), kuota = db().doc('marketingAkses/_aiPakai');
