@@ -10,7 +10,7 @@ import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/
 const KEY = 'reference_00000000000000a0_0';
 // Arsip permanen performa harian Google (owner 16 Des): hari yang sudah keluar dari jendela ±540 hari Google.
 const ARC_KEY = 'reference_00000000000000a1_0';
-// Iklan aktif (owner 16 Des): dokumen kecil terpisah, diperbarui tiap ±2 jam oleh integration/marketing-live.mjs.
+// Iklan aktif (owner 16 Des): dokumen kecil terpisah, diperbarui tiap ±1 jam oleh integration/marketing-live.mjs.
 const LIVE_KEY = 'reference_00000000000000a2_0';
 let LIVE_GET = null;
 let ARC = null;
@@ -1438,7 +1438,7 @@ function adsDemoCard(months) {
 
 // ---- Iklan Meta ----
 // ---------- Iklan aktif (owner 16 Des 2026): monitoring iklan yang sedang berjalan ----------
-// Data: dokumen marketing-live (tiap ±2 jam 07.00–21.00 WIB). Angka hari ini masih berjalan.
+// Data: dokumen marketing-live (tiap ±1 jam 07.00–21.00 WIB). Angka hari ini masih berjalan.
 const LIVE = { doc: null, at: 0, msg: '', busy: false };
 const AK_ST = { ACTIVE: ['Berjalan', 'good'], PENDING_REVIEW: ['Ditinjau Meta', 'mid'], IN_PROCESS: ['Diproses Meta', 'mid'], PREAPPROVED: ['Lolos tinjauan awal', 'mid'], WITH_ISSUES: ['Ada masalah', 'bad'],
   DISAPPROVED: ['Ditolak Meta', 'bad'], PENDING_BILLING_INFO: ['Pembayaran bermasalah', 'bad'], PAUSED: ['Dijeda', ''], ADSET_PAUSED: ['Set iklan dijeda', ''], CAMPAIGN_PAUSED: ['Kampanye dijeda', ''], ARCHIVED: ['Diarsipkan', ''], DELETED: ['Dihapus', ''] };
@@ -1523,10 +1523,10 @@ function vAktif(el) {
   const L = LIVE.doc, jalan = liveAktif().map(a => ({ a, k: akHitung(a) })).sort((x, y) => x.k.skor - y.k.skor || y.k.t[0] - x.k.t[0]);
   const henti = (L?.ads || []).filter(a => !AK_JALAN.includes(a.status));
   const up = L?.updatedAt ? new Date(L.updatedAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(':', '.') + ' WIB' : '—';
-  const head = `<div class="ak-head"><div><h2>Iklan aktif</h2><p>Data Meta diperbarui ${esc(up)} · otomatis tiap ±2 jam (07.00–21.00 WIB) · angka hari ini masih berjalan</p></div><button type="button" class="mk-quiet" data-akmuat${LIVE.busy ? ' disabled' : ''}>${LIVE.busy ? 'Memuat…' : 'Muat ulang'}</button></div>`;
+  const head = `<div class="ak-head"><div><h2>Iklan aktif</h2><p>Data Meta diperbarui ${esc(up)} · otomatis tiap ±1 jam (07.00–21.00 WIB) · angka hari ini masih berjalan</p></div><button type="button" class="mk-quiet" data-akmuat${LIVE.busy ? ' disabled' : ''}>${LIVE.busy ? 'Memuat…' : 'Muat ulang'}</button></div>`;
   let body;
   if (LIVE.msg) body = `<article class="mk-card"><p class="mk-empty">${esc(LIVE.msg)}</p></article>`;
-  else if (!L) body = '<article class="mk-card"><p class="mk-empty">Data iklan aktif belum tersedia. Tarikan otomatis pertama berjalan dalam ±2 jam.</p></article>';
+  else if (!L) body = '<article class="mk-card"><p class="mk-empty">Data iklan aktif belum tersedia. Tarikan otomatis pertama berjalan dalam ±1 jam.</p></article>';
   else if (!jalan.length) {
     const last = Object.keys(D.adsByDay || {}).filter(d => D.adsByDay[d].spend > 0).sort().at(-1);
     body = `<article class="mk-card ak-empty"><b>Tidak ada iklan yang sedang berjalan.</b><span>${last ? `Iklan terakhir tayang ${dLabelY(last)} (${fmt(daysBetween(last, D.until))} hari lalu).` : ''} Begitu iklan berjalan di Meta, iklannya muncul di sini lengkap dengan budget, hasil, dan peringatannya.</span>${canBuat() ? '<button type="button" class="mk-quiet" data-tab="buat">Buat iklan</button>' : ''}</article>`;
