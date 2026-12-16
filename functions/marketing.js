@@ -63,14 +63,29 @@ async function pengguna(req) {
   const j = master ? MASTER_J : jenis.find((x) => x.id === jid);
   return { uid, nama, master, role, jenis: j, area: master ? '' : String(a.area || ''), daftarJenis: jenis };
 }
+// Pengaturan tim (owner 16 Des 2026): ambang "Perlu perhatian", ulasan, dan batas iklan — diubah Master di tab Pengaturan.
+const ATUR_BAWAAN = { balasTarget: 50, telpTurun: 20, dilihatAmbang: 5, merekAmbang: 3, luarWilayah: 15, umurUlasan: 120, penutup: 'Salam hangat,\nOma Opa Cakery', iklanHarianMaks: 200000, iklanBulananMaks: 5000000, iklanRadius: 5, iklanDurasi: 7 };
+const ATUR_BATAS = { balasTarget: [10, 100], telpTurun: [5, 90], dilihatAmbang: [1, 50], merekAmbang: [1, 50], luarWilayah: [5, 90], umurUlasan: [30, 540], iklanHarianMaks: [10000, 10000000], iklanBulananMaks: [50000, 200000000], iklanRadius: [1, 50], iklanDurasi: [1, 90] };
+const bersihAtur = (x = {}) => {
+  const o = {};
+  for (const [k, [a, b]] of Object.entries(ATUR_BATAS)) { const n = Math.round(Number(x[k])); o[k] = x[k] != null && x[k] !== '' && Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : ATUR_BAWAAN[k]; }
+  o.penutup = String(x.penutup == null ? ATUR_BAWAAN.penutup : x.penutup).replace(/\r/g, '').slice(0, 120);
+  return o;
+};
+async function bacaAtur() { const s = await db().doc('marketingAkses/_atur').get(); return bersihAtur(s.exists ? s.data() : {}); }
 async function butuhMaster(req) { const p = await pengguna(req); if (!p.master) throw new HttpsError('permission-denied', 'Khusus Master.'); return p; }
 
 // ---------------------------------------------------------------- akun & hak akses
 exports.mkAkses = onCall(async (req) => {
   const d = req.data || {}, aksi = String(d.aksi || 'saya');
   if (aksi === 'saya') {
-    const p = await pengguna(req);
-    return { master: p.master, nama: p.nama, jenis: p.jenis, area: p.area };
+    const [p, atur] = await Promise.all([pengguna(req), bacaAtur()]);
+    return { master: p.master, nama: p.nama, jenis: p.jenis, area: p.area, atur };
+  }
+  if (aksi === 'simpanAtur') {
+    const p = await butuhMaster(req), atur = bersihAtur(d.atur || {});
+    await db().doc('marketingAkses/_atur').set({ ...atur, diaturOleh: p.uid, diaturPada: TS() });
+    return { ok: true, atur };
   }
   const p = await pengguna(req);
   if (!p.master && !p.jenis.kelolaAkun) throw new HttpsError('permission-denied', 'Khusus Master atau jenis akun yang boleh kelola akun.');
@@ -85,7 +100,7 @@ exports.mkAkses = onCall(async (req) => {
   };
   if (aksi === 'daftar') {
     const [us, ak] = await Promise.all([db().collection('forecastUsers').get(), db().collection('marketingAkses').get()]);
-    const mk = {}; ak.forEach((x) => { if (x.id !== '_jenis') mk[x.id] = x.data(); });
+    const mk = {}; ak.forEach((x) => { if (!x.id.startsWith('_')) mk[x.id] = x.data(); });
     let akun = us.docs.map((x) => { const v = x.data(); return { uid: x.id, id: v.id || '', name: v.name || '', role: v.role || '', status: v.status || '', dibuat: v.createdAt ? v.createdAt.toMillis() : 0, jenis: (mk[x.id] || {}).jenis || '', area: (mk[x.id] || {}).area || '' }; });
     if (!p.master) akun = akun.filter((u) => u.uid !== p.uid && (u.role === 'marketing' || (u.status === 'pending' && !u.role)) && !jenisKelola(u.jenis || 'staf'));
     return { akun, jenis: p.daftarJenis, tabs: TABS, master: p.master };

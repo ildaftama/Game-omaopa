@@ -30,6 +30,12 @@ const OBJ = { OUTCOME_AWARENESS: ['Awareness', 'warn'], OUTCOME_TRAFFIC: ['Traff
 // ---------- akses ----------
 let ME = null, CALL = null;   // pengguna (jenis akun & area) dan pemanggil Cloud Function
 let D = null, S = { tf: {}, popOpen: false, adCamp: '', adOpen: null, mode: 'm', quick: 28, day: '', month: '', year: '', from: '', to: '', area: '', outlet: '', gran: 'auto', tab: 'ringkasan', mapsMetric: 'imp', sort: ['imp', -1], open: null, revView: 'reply', postSort: 'reach', pg: {}, more: {} };
+// Pengaturan (owner 16 Des 2026): aturan tim dari server (mkAkses 'saya', diubah Master) + tampilan pribadi di perangkat ini.
+const ATUR_DEF = { balasTarget: 50, telpTurun: 20, dilihatAmbang: 5, merekAmbang: 3, luarWilayah: 15, umurUlasan: 120, penutup: 'Salam hangat,\nOma Opa Cakery', iklanHarianMaks: 200000, iklanBulananMaks: 5000000, iklanRadius: 5, iklanDurasi: 7 };
+let ATUR = { ...ATUR_DEF };
+const PREF_DEF = { tabAwal: 'ringkasan', cmpAwal: 'ly' };
+const pref = () => { try { return { ...PREF_DEF, ...JSON.parse(localStorage.getItem('mk-pref') || '{}') }; } catch { return { ...PREF_DEF }; } };
+const FORM_TABS = ['akun', 'atur', 'buat'];
 const gate = $('#mk-gate'), app = $('#mk-app');
 let lastViewTab = null;   // tab yang terakhir digambar (animasi muncul hanya saat pindah tab)
 app.addEventListener('animationend', () => app.classList.remove('mk-fade'));
@@ -52,7 +58,7 @@ function chatName(user, role, raw) {
   return n.slice(0, 60);
 }
 const chatRole = () => (ME?.master ? 'Master' : ME?.jenis?.nama || 'Akun Forecast').slice(0, 30);
-const tabName = t => ALL_TABS.find(x => x[0] === t)?.[1] || (t === 'akun' ? 'Akun' : t);
+const tabName = t => ALL_TABS.find(x => x[0] === t)?.[1] || ({ akun: 'Akun', atur: 'Pengaturan', buat: 'Buat Iklan', cari: 'Pencarian' })[t] || t;
 function chatInit(user, name) {
   if (window.ForecastChatAPI) return;
   const DAY = 864e5, common = { title: 'Chat tim marketing', sub: 'Dibaca semua akun yang membuka halaman Marketing', storeKey: 'mk-chat-read-', uid: () => user.uid, isMaster: () => !!ME?.master, tabName };
@@ -109,7 +115,7 @@ function prewarm() {
 }
 function ready(data) {
   const first = !D; D = prep(data); applyAccess();
-  if (first) { Object.assign(S, filterDefaults()); restoreState(); }
+  if (first) { Object.assign(S, filterDefaults()); const pt = pref().tabAwal; if (pt !== 'ringkasan' && ALL_TABS.some(x => x[0] === pt) && canTab(pt)) switchTab(pt); restoreState(); }
   if (app.hidden) { app.classList.add('mk-fade'); lastViewTab = S.tab; }
   gate.hidden = true; app.hidden = false; render(); prewarm();
   if (first && S._scroll) { const y = S._scroll; delete S._scroll; setTimeout(() => scrollTo(0, y), 60); }
@@ -203,7 +209,7 @@ if (DEV) {
       $('#mk-name').textContent = role?.name || raw?.name || '';
       if (!role) return waitMsg(raw?.status === 'pending' ? 'Akun Anda sudah terdaftar dan menunggu persetujuan Master.' : raw?.status === 'disabled' ? 'Akun ini dinonaktifkan Master.' : 'Akun ini belum punya akses. Hubungi Master.');
       ME = { uid: user.uid, master: role.master === true, db, jenis: null, area: '' };
-      try { const a = await CALL('mkAkses', { aksi: 'saya' }); Object.assign(ME, { master: a.master, jenis: a.jenis, area: a.area || '' }); } catch {}
+      try { const a = await CALL('mkAkses', { aksi: 'saya' }); Object.assign(ME, { master: a.master, jenis: a.jenis, area: a.area || '' }); if (a.atur) ATUR = { ...ATUR_DEF, ...a.atur }; } catch {}
       if (canManage()) { addAkunTab(); loadAkun().catch(() => {}); }
       gateLoad('Mengunduh data marketing…');
       const [s, sa] = await Promise.all([getDoc(doc(db, 'forecastPlans', KEY)), getDoc(doc(db, 'forecastPlans', ARC_KEY)).catch(() => null)]);
@@ -234,7 +240,7 @@ if (DEV) {
 let AK = null, akMsg = '', akBusy = false;
 const ALL_TABS = [['ringkasan', 'Ringkasan'], ['perhatian', 'Perlu perhatian'], ['maps', 'Google Maps'], ['ulasan', 'Ulasan'], ['ig', 'Instagram'], ['iklan', 'Iklan Meta']];
 const ROLE_NAME = { master: 'Master', factory: 'Factory Manager', spv: 'SPV Logistik', forecaster: 'Forecaster', analyst: 'Data Analis', esbadmin: 'Admin ESB', guest: 'Tamu', cs: 'Admin CS', marketing: 'Marketing' };
-const canTab = t => !ME?.jenis || ME.master || ME.jenis.tabs.includes(t === 'perhatian' && !(ME.jenis.tabsV >= 2) ? 'ringkasan' : t === 'cari' ? 'maps' : t);
+const canTab = t => t === 'buat' || t === 'atur' || !ME?.jenis || ME.master || ME.jenis.tabs.includes(t === 'perhatian' && !(ME.jenis.tabsV >= 2) ? 'ringkasan' : t === 'cari' ? 'maps' : t);
 const canDraft = () => !!ME && (ME.master || ME.jenis?.draf);
 // Kelola akun (owner 15 Des): Master, atau jenis akun berizin (mis. Manajer Marketing) untuk akun Marketing timnya.
 function canManage() { return !!ME && (ME.master || !!ME.jenis?.kelolaAkun); }
@@ -250,7 +256,8 @@ function applyAccess() {
   if (S.tab !== 'akun' && !canTab(S.tab)) S.tab = ALL_TABS.map(x => x[0]).find(canTab) || 'ringkasan';
   if (ME?.area) S.area = ME.area;
 }
-function addAkunTab() { if (document.querySelector('[data-tab=akun]')) return; const t = document.createElement('button'); t.type = 'button'; t.dataset.tab = 'akun'; t.title = 'Akun'; t.innerHTML = '<span class="ti"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span><span class="ts">Akun</span><span class="tl">Akun</span> <b id="mk-pend-badge" hidden></b>'; $('.mk-tabs').append(t); }
+// Akun & Pengaturan pindah ke pojok kanan atas (owner 16 Des 2026).
+function addAkunTab() { if (document.querySelector('[data-tab=akun]')) return; const t = document.createElement('button'); t.type = 'button'; t.className = 'mk-hbtn'; t.dataset.tab = 'akun'; t.title = 'Akun'; t.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span>Akun</span><b id="mk-pend-badge" hidden></b>'; $('#mk-user [data-tab=atur]').before(t); }
 async function loadAkun() { AK = await CALL('mkAkses', { aksi: 'daftar' }); pendingBadge(); return AK; }
 function pendingBadge() { const b = $('#mk-pend-badge'); if (!b || !AK) return; const n = AK.akun.filter(u => u.status === 'pending').length; b.hidden = !n; b.textContent = n; }
 const genPass = () => { const c = 'abcdefghjkmnpqrstuvwxyz', d = '23456789', r = n => crypto.getRandomValues(new Uint32Array(n)); const a = [...r(6)].map(x => c[x % c.length]).join(''), b = [...r(3)].map(x => d[x % d.length]).join(''); return a[0].toUpperCase() + a.slice(1) + b; };
@@ -329,7 +336,7 @@ function draftFor(r, v = 0) {
   const parkir = has(/parkir/), rude = !parkir && has(/jutek|judes|cuek|kasar|tidak ramah|ga ramah|gak ramah|kurang ramah|mines|minus|galak/), stock = has(/habis|kosong|stok|tidak ada|ga ada|gak ada|nggak ada|ndak ada/), wait = has(/lama|antri|antre|lambat|nunggu|menunggu/);
   const bad = has(/basi|keras|bau|asam|kering|gosong|jamur|rusak|kecewa|tidak enak|ga enak|gak enak|kurang enak|hambar|eneg/), clean = has(/kotor|jorok|lalat|semut/);
   const taste = has(/enak|lembut|mantap|lezat|empuk|moist|rasa|endul|juara|favorit/), service = has(/ramah|pelayan|staf|staff|kasir|karyawan|cepat|sigap|helpful|informatif/), price = has(/murah|harga|terjangkau|worth/), place = has(/bersih|nyaman|adem|tempat/);
-  const sign = '\n\nSalam hangat,\nOma Opa Cakery';
+  const sign = ATUR.penutup.trim() ? '\n\n' + ATUR.penutup.trim() : '';
   if (r.s >= 4) {
     const open = pick([`Terima kasih banyak, ${kak}! 🙏`, `Halo ${kak}, terima kasih sudah mampir ke Oma Opa Cakery ${out}! 😊`, `Wah, terima kasih untuk ulasannya, ${kak}! 🥰`]);
     const mid = [];
@@ -628,7 +635,7 @@ const FK = ['mode', 'quick', 'day', 'month', 'year', 'from', 'to', 'area', 'outl
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const monthName = ym => `${MONTHS[+ym.slice(5) - 1]} ${ym.slice(0, 4)}`;
 const prevMonth = ym => addDays(ym + '-01', -1).slice(0, 7);
-function filterDefaults() { const u = D.until; return { mode: 'm', quick: 28, day: u, month: u.slice(0, 7), year: u.slice(0, 4), from: addDays(u, -29), to: u, area: ME?.area || '', outlet: '', cmp: 'ly', cfrom: addDays(u, -394), cto: addDays(u, -365) }; }
+function filterDefaults() { const u = D.until; return { mode: 'm', quick: 28, day: u, month: u.slice(0, 7), year: u.slice(0, 4), from: addDays(u, -29), to: u, area: ME?.area || '', outlet: '', cmp: pref().cmpAwal === 'prev' ? 'prev' : 'ly', cfrom: addDays(u, -394), cto: addDays(u, -365) }; }
 const pickF = () => Object.fromEntries(FK.map(k => [k, S[k]]));
 function switchTab(tab) { S.tf[S.tab] = pickF(); S.tab = tab; const fresh = !S.tf[tab]; Object.assign(S, S.tf[tab] || filterDefaults()); if (fresh && tab === 'cari') { const m = kwAll().at(-1); if (m) S.month = m; } resetPages(); }
 const PRESETS = [['now', 'Bulan ini'], ['prev', 'Bulan lalu'], ['q7', '7 hari terakhir'], ['q28', '28 hari terakhir'], ['q90', '90 hari terakhir'], ['year', 'Tahun ini']];
@@ -790,7 +797,7 @@ function heroize(v) {
   g.replaceWith(box); box.querySelector('.hx-main').append(g);
 }
 function resetPages() { S.pg = {}; S.open = null; }
-function drawToolbar() { const t = $('#mk-toolbar'); t.hidden = S.tab === 'akun'; if (!t.hidden) { t.innerHTML = toolbarHtml(); t.classList.toggle('pop-on', S.popOpen === 'o' || S.popOpen === 'a'); if (S.popOpen === 'o' && matchMedia('(pointer:fine)').matches) t.querySelector('[data-osearch]')?.focus(); } }
+function drawToolbar() { const t = $('#mk-toolbar'); t.hidden = FORM_TABS.includes(S.tab); if (!t.hidden) { t.innerHTML = toolbarHtml(); t.classList.toggle('pop-on', S.popOpen === 'o' || S.popOpen === 'a'); if (S.popOpen === 'o' && matchMedia('(pointer:fine)').matches) t.querySelector('[data-osearch]')?.focus(); } }
 
 // ---------- keterangan kapan data ditarik & sampai tanggal berapa (owner 15 Des) ----------
 const pulledTxt = () => new Date(D.updatedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\./g, '.') + ' WIB';
@@ -801,7 +808,7 @@ const ixNote = () => { const g = D.src.g, slow = IX.find(([k]) => g.ends?.[k] ==
 // ---------- tampilan ----------
 // Sub-tab Google Maps: Performa (maps) & Ulasan (ulasan). Nilai S.tab tetap dua supaya hak akses & filter per bagian tidak berubah.
 const MAPS_GRP = ['maps', 'ulasan'];
-const unrepN = () => D.rv.filter(r => needsReply(r) && r.d >= addDays(D.until, -119)).length;
+const unrepN = () => D.rv.filter(r => needsReply(r) && r.d >= addDays(D.until, 1 - ATUR.umurUlasan)).length;
 function drawSubtabs() {
   const box = $('#mk-subtabs'), on = MAPS_GRP.includes(S.tab), opts = [['maps', 'Performa outlet'], ['ulasan', 'Ulasan']].filter(([t]) => canTab(t));
   box.hidden = !on || opts.length < 2; if (box.hidden) return;
@@ -815,14 +822,14 @@ function render() {
   hideTip();
   drawToolbar();
   const grp = MAPS_GRP.includes(S.tab) ? 'maps' : S.tab;
-  document.querySelectorAll('.mk-tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === grp));
+  document.querySelectorAll('.mk-tabs [data-tab], .mk-user [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === grp));
   app.dataset.sect = grp; drawSubtabs();
   const ageH = (Date.now() - new Date(D.updatedAt)) / 36e5, fr = $('#mk-fresh');
   fr.textContent = `Diperbarui ${pulledTxt()}`; fr.classList.toggle('stale', ageH > 36);
   const un = unrepN(), badge = $('#mk-unrep-badge'); badge.hidden = !un; badge.textContent = un;
   // Badge dihitung setelah halaman tampil (dulu ±200 ms menahan tampilan pertama).
   const ab = $('#mk-att-badge'); if (ab) requestAnimationFrame(() => setTimeout(() => { const an = attCount(); ab.hidden = !an; ab.textContent = an; }, 0));
-  const fn = { ringkasan: vRingkasan, perhatian: vPerhatian, maps: vMaps, cari: vCari, ulasan: vUlasan, ig: vIg, iklan: vIklan, akun: vAkun }[S.tab] || vRingkasan;
+  const fn = { ringkasan: vRingkasan, perhatian: vPerhatian, maps: vMaps, cari: vCari, ulasan: vUlasan, ig: vIg, iklan: vIklan, akun: vAkun, atur: vAtur, buat: vBuat }[S.tab] || vRingkasan;
   // Animasi muncul hanya saat pindah tab; klik/filter/data baru di tab yang sama langsung diganti tanpa kedip,
   // tinggi & posisi gulir dijaga supaya halaman tidak melompat (owner 15 Des).
   const v = view(), y = scrollY, fade = lastViewTab !== S.tab; lastViewTab = S.tab;
@@ -836,7 +843,7 @@ function render() {
   } else {
     v.innerHTML = ''; v.onclick = null; v.className = fade ? 'mk-fade' : ''; fn(v);
     try { heroize(v); } catch (err) { console.warn('hero', err); }
-    const k2 = viewKey(); if (k2 && S.tab !== 'akun') VCACHE.set(S.tab, { k: k2, d: D, nodes: [...v.childNodes], onclick: v.onclick, tr: S._tr }); else VCACHE.delete(S.tab);
+    const k2 = viewKey(); if (k2 && !FORM_TABS.includes(S.tab)) VCACHE.set(S.tab, { k: k2, d: D, nodes: [...v.childNodes], onclick: v.onclick, tr: S._tr }); else VCACHE.delete(S.tab);
   }
   v.style.minHeight = '';
   if (!fade && Math.abs(scrollY - y) > 1) scrollTo(0, y);
@@ -886,18 +893,18 @@ function kpiBlock() {
 
 function insights() {
   const L = [], w = wnd('g'), wr = wnd('rv');
-  if (wr) { const r = rvStats(rvIn(wr.a, wr.b)); if (r.n) { const p = r.rep / r.n; L.push([p < .5 ? 'bad' : 'good', p < .5 ? '!' : '✓', (r.rep === 0 ? `Belum ada ulasan Google yang dibalas (${fmt(r.n)} ulasan masuk periode ini).` : r.rep === r.n ? `Semua ${fmt(r.n)} ulasan Google periode ini sudah dibalas.` : `Baru ${fmt(r.rep)} dari ${fmt(r.n)} ulasan Google yang dibalas (${Math.round(p * 100)}%).`), p < .5 ? `${fmt(r.un)} ulasan perlu dibalas (berteks atau bintang 1–3). Balasan ulasan ikut menentukan peringkat di Maps.` : 'Pertahankan: balas ulasan baru maksimal 2 hari.']); } }
+  if (wr) { const r = rvStats(rvIn(wr.a, wr.b)); if (r.n) { const p = r.rep / r.n; L.push([p < ATUR.balasTarget / 100 ? 'bad' : 'good', p < ATUR.balasTarget / 100 ? '!' : '✓', (r.rep === 0 ? `Belum ada ulasan Google yang dibalas (${fmt(r.n)} ulasan masuk periode ini).` : r.rep === r.n ? `Semua ${fmt(r.n)} ulasan Google periode ini sudah dibalas.` : `Baru ${fmt(r.rep)} dari ${fmt(r.n)} ulasan Google yang dibalas (${Math.round(p * 100)}%).`), p < .5 ? `${fmt(r.un)} ulasan perlu dibalas (berteks atau bintang 1–3). Balasan ulasan ikut menentukan peringkat di Maps.` : 'Pertahankan: balas ulasan baru maksimal 2 hari.']); } }
   if (w?.hasLy) {
     const rows = D.perfLocs.filter(l => l.status === 'OPEN' && inArea(l.id)).map(l => { const fn = gVal('dir', l.id), c = curSum(fn, w), p = lySum(fn, w); return { l, c, p, d: pct(c, p) }; }).filter(r => r.p >= Math.max(10, w.days) && r.d != null).sort((a, b) => a.d - b.d);
     if (rows.length > 1 && w.days >= 7) { const lo = rows[0], hi = rows.at(-1); if (lo.d < 0) L.push(['bad', '▼', `Klik rute paling turun: ${esc(lo.l.short)} (${lo.d.toFixed(0)}% ${vsLabel()}).`, `${fmt(lo.c)} klik rute, pembanding ${fmt(lo.p)}.`]); if (hi.d > 0) L.push(['good', '▲', `Klik rute paling naik: ${esc(hi.l.short)} (+${hi.d.toFixed(0)}%).`, `${fmt(hi.c)} klik rute, pembanding ${fmt(hi.p)}.`]); }
-    const fc = gVal('call'), p = pct(curSum(fc, w), lySum(fc, w)); if (p != null && p < -20) L.push(['bad', '☎', `Klik telepon turun ${Math.abs(p).toFixed(0)}% ${vsLabel()}.`, 'Periksa nomor telepon di profil Google tiap outlet masih aktif dan diangkat.']);
+    const fc = gVal('call'), p = pct(curSum(fc, w), lySum(fc, w)); if (p != null && p < -ATUR.telpTurun) L.push(['bad', '☎', `Klik telepon turun ${Math.abs(p).toFixed(0)}% ${vsLabel()}.`, 'Periksa nomor telepon di profil Google tiap outlet masih aktif dan diangkat.']);
   }
-  const wv = wnd('v'); if (wv?.hasLy && wv.days >= 7) { const c = curSum(vVal(), wv), p = pct(c, lySum(vVal(), wv)), pd = w?.hasLy ? pct(curSum(gVal('dir'), w), lySum(gVal('dir'), w)) : null; if (p != null) L.push([p < -5 ? 'bad' : p > 5 ? 'good' : 'info', '⌂', `Kunjungan outlet (transaksi kasir) ${p >= 0 ? 'naik' : 'turun'} ${Math.abs(p).toFixed(0)}% ${vsLabel()}.`, `${fmt(c)} transaksi${pd != null ? ` · klik rute Google ${pd >= 0 ? '+' : ''}${pd.toFixed(0)}%` : ''}. ${pd != null && pd < p - 15 ? 'Klik rute turun lebih dalam dari kunjungan: pelanggan lama datang tanpa Maps, pelanggan baru dari Maps berkurang.' : ''}`]); }
+  const wv = wnd('v'); if (wv?.hasLy && wv.days >= 7) { const c = curSum(vVal(), wv), p = pct(c, lySum(vVal(), wv)), pd = w?.hasLy ? pct(curSum(gVal('dir'), w), lySum(gVal('dir'), w)) : null; if (p != null) L.push([p < -ATUR.dilihatAmbang ? 'bad' : p > ATUR.dilihatAmbang ? 'good' : 'info', '⌂', `Kunjungan outlet (transaksi kasir) ${p >= 0 ? 'naik' : 'turun'} ${Math.abs(p).toFixed(0)}% ${vsLabel()}.`, `${fmt(c)} transaksi${pd != null ? ` · klik rute Google ${pd >= 0 ? '+' : ''}${pd.toFixed(0)}%` : ''}. ${pd != null && pd < p - 15 ? 'Klik rute turun lebih dalam dari kunjungan: pelanggan lama datang tanpa Maps, pelanggan baru dari Maps berkurang.' : ''}`]); }
   const bm = brandMonths(); const bl = bm.at(-1);
-  if (bl?.lb) { const p = pct(bl.b, bl.lb); L.push([p >= 3 ? 'good' : p <= -3 ? 'bad' : 'info', 'G', `Pencarian "Oma Opa" di Google ${monthName(bl.m)}: ${fmt(bl.b)} (${p >= 0 ? '+' : ''}${p.toFixed(1).replace('.', ',')}% vs tahun lalu).`, `Ukuran minat pada merek. ${bl.b + bl.g ? pctTxt(bl.b / (bl.b + bl.g)) : ''} orang yang menemukan outlet memang mencari Oma Opa; sisanya dari pencarian umum seperti "toko roti terdekat".${(() => { const rows = kwOutRows({ ms: [bl.m], lyMs: [kwLyM(bl.m)] }, 'b').filter(r => r.d != null && r.pv >= 100).sort((x, y) => x.d - y.d); if (rows.length < 3) return ''; const up = rows.filter(r => r.d >= 3).length, dn = rows.filter(r => r.d <= -3).length, f = r => `${esc(r.l.short)} ${r.d >= 0 ? '+' : '−'}${Math.abs(r.d).toFixed(0)}%`; return ` Per outlet: ${up} naik, ${dn} turun (terbesar: ${f(rows.at(-1))}; ${f(rows[0])}).`; })()}`]); }
+  if (bl?.lb) { const p = pct(bl.b, bl.lb); L.push([p >= ATUR.merekAmbang ? 'good' : p <= -ATUR.merekAmbang ? 'bad' : 'info', 'G', `Pencarian "Oma Opa" di Google ${monthName(bl.m)}: ${fmt(bl.b)} (${p >= 0 ? '+' : ''}${p.toFixed(1).replace('.', ',')}% vs tahun lalu).`, `Ukuran minat pada merek. ${bl.b + bl.g ? pctTxt(bl.b / (bl.b + bl.g)) : ''} orang yang menemukan outlet memang mencari Oma Opa; sisanya dari pencarian umum seperti "toko roti terdekat".${(() => { const rows = kwOutRows({ ms: [bl.m], lyMs: [kwLyM(bl.m)] }, 'b').filter(r => r.d != null && r.pv >= 100).sort((x, y) => x.d - y.d); if (rows.length < 3) return ''; const up = rows.filter(r => r.d >= 3).length, dn = rows.filter(r => r.d <= -3).length, f = r => `${esc(r.l.short)} ${r.d >= 0 ? '+' : '−'}${Math.abs(r.d).toFixed(0)}%`; return ` Per outlet: ${up} naik, ${dn} turun (terbesar: ${f(rows.at(-1))}; ${f(rows[0])}).`; })()}`]); }
   else { const kw = D.g.keywords || []; if (kw.length) { const tot = sum(kw.map(k => k[1])), br = sum(kw.filter(k => isBrand(k[0])).map(k => k[1])); L.push(['info', 'G', `${Math.round(br / tot * 100)}% pencarian yang menemukan outlet menyebut Oma Opa.`, 'Pencarian umum seperti "toko roti terdekat" masih kecil — ruang untuk pelanggan baru (data 6 bulan terakhir).']); } }
   const wa = wnd('ads');
-  if (wa) { const s = regSplit(wa.a, wa.b), t = s.jt + s.diy + s.out; if (t && s.out / t >= .15) L.push([s.out / t >= .5 ? 'bad' : 'info', '⌖', `${pctTxt(s.out / t)} belanja iklan (${rp(s.out)}) tayang di luar Jawa Tengah & DIY.`, 'Orang di luar wilayah outlet hampir tidak bisa datang membeli. Lihat kartu Wilayah iklan di tab Iklan Meta.']); }
+  if (wa) { const s = regSplit(wa.a, wa.b), t = s.jt + s.diy + s.out; if (t && s.out / t >= ATUR.luarWilayah / 100) L.push([s.out / t >= .5 ? 'bad' : 'info', '⌖', `${pctTxt(s.out / t)} belanja iklan (${rp(s.out)}) tayang di luar Jawa Tengah & DIY.`, 'Orang di luar wilayah outlet hampir tidak bisa datang membeli. Lihat kartu Wilayah iklan di tab Iklan Meta.']); }
   if (D.src.g.l) { const dg = diagRows().rows.filter(r => r.cls[0] !== 'new'), cd = dg.filter(r => r.cvD != null && r.cvD <= -.1).length; if (dg.length >= 5 && cd / dg.length >= .5) L.push(['bad', '⌕', `${cd} dari ${dg.length} outlet terbanding makin jarang diklik rutenya (90 hari terakhir).`, `${outletCoverTxt()}. Lihat Diagnosa klik rute di tab Google Maps untuk saran per outlet.`]); }
   if (wa) { const ms = new Set(dates(wa.a, wa.b).map(d => d.slice(0, 7))), camps = (D.m.ads?.campaigns || []).filter(c => ms.has(c.m)), spd = sum(camps.map(c => c.spend)), aw = sum(camps.filter(c => /AWARENESS|REACH/.test(c.obj)).map(c => c.spend)); if (spd > 0) L.push([aw / spd > .6 ? 'bad' : 'info', 'Rp', `${Math.round(aw / spd * 100)}% belanja iklan bertujuan Awareness.`, 'Awareness membeli jangkauan murah, tapi jarang mendorong kunjungan. Traffic ke Google Maps/WhatsApp lebih dekat ke penjualan.']); }
   const wi = wnd('ig'); if (D.ig && wi) { const best = D.ig.posts.filter(p => p.d >= wi.a && p.d <= wi.b).sort((x, y) => y.reach - x.reach)[0]; if (best) L.push(['good', '★', `Postingan terbaik: ${fmt(best.reach)} jangkauan.`, `${esc(best.cap.slice(0, 90))}${best.cap.length > 90 ? '…' : ''}`]); }
@@ -2127,3 +2134,168 @@ document.addEventListener('click', e => {
   S.adCamp = a.camp; S.adOpen = a.id; S.pg.ads = 0; render();
   setTimeout(() => document.querySelector(`[data-ad="${CSS.escape(a.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
 });
+
+
+// ---------- Tab Pengaturan (owner 16 Des 2026) ----------
+// Dua bagian: "Tampilan saya" (tiap akun, tersimpan di perangkat ini) dan "Aturan tim" (semua melihat, hanya Master mengubah;
+// disimpan lewat mkAkses 'simpanAtur' → marketingAkses/_atur). Ambang di sini dipakai langsung oleh Ringkasan & Perlu perhatian.
+const ATUR_F = [
+  ['Perlu perhatian', 'Kapan sebuah angka masuk daftar Perlu perhatian & Sorotan.', [
+    ['balasTarget', 'Ulasan Google yang dibalas minimal', '%', 'Di bawah ini, balasan ulasan ditandai perlu perhatian.'],
+    ['telpTurun', 'Klik telepon dianggap turun bila lebih dari', '%', 'Dibanding pembanding yang dipilih.'],
+    ['dilihatAmbang', '"Dilihat di Google" dianggap naik/turun bila lebih dari', '%', 'Perubahan lebih kecil dicatat sebagai stabil.'],
+    ['merekAmbang', 'Pencarian "Oma Opa" dianggap naik/turun bila lebih dari', '%', 'Dibanding bulan yang sama tahun lalu.'],
+    ['luarWilayah', 'Belanja iklan di luar Jateng & DIY mulai dicatat dari', '%', 'Di atas 50% selalu ditandai penting.']]],
+  ['Ulasan Google', 'Penghitungan & draf balasan.', [
+    ['umurUlasan', 'Ulasan belum dibalas dihitung sampai umur', 'hari', 'Angka merah di tab Google Maps.'],
+    ['penutup', 'Penutup draf balasan', 'text', 'Ditambahkan di akhir semua saran balasan otomatis. Kosongkan bila tidak perlu.']]],
+  ['Buat Iklan', 'Pengaman uang saat fitur buat iklan aktif.', [
+    ['iklanHarianMaks', 'Budget harian maksimal per iklan', 'Rp', 'Formulir menolak budget di atas angka ini.'],
+    ['iklanBulananMaks', 'Total iklan baru maksimal per bulan', 'Rp', 'Dijumlah dari semua iklan baru dalam satu bulan.'],
+    ['iklanRadius', 'Radius sasaran bawaan dari outlet', 'km', 'Bisa diubah di tiap iklan.'],
+    ['iklanDurasi', 'Lama tayang bawaan', 'hari', 'Bisa diubah di tiap iklan.']]],
+];
+let aturMsg = '', aturBusy = false, prefMsg = '';
+const rpFull = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
+function vAtur(el) {
+  const M = !!ME?.master, P = pref();
+  const tabOpt = ALL_TABS.filter(([t]) => t !== 'ulasan' && canTab(t)).concat([['cari', 'Pencarian']]).filter(([t]) => canTab(t));
+  const field = ([k, lab, unit, help]) => {
+    const v = ATUR[k], dv = ATUR_DEF[k], beda = String(v) !== String(dv);
+    const inp = unit === 'text' ? `<textarea data-atur="${k}" rows="2" maxlength="120">${esc(v)}</textarea>`
+      : `<span class="at-in${unit === 'Rp' ? ' rp' : ''}">${unit === 'Rp' ? '<i>Rp</i>' : ''}<input type="number" inputmode="numeric" data-atur="${k}" value="${v}" step="${unit === 'Rp' ? 10000 : 1}" min="0">${unit !== 'Rp' ? `<i>${unit}</i>` : ''}</span>`;
+    const dtxt = unit === 'text' ? dv.replace(/\n/g, ' · ') : unit === 'Rp' ? rpFull(dv) : dv + ' ' + unit;
+    return `<label class="at-row"><span class="at-l"><b>${esc(lab)}</b><small>${esc(help)}${help ? ' · ' : ''}bawaan ${esc(dtxt)}${beda ? ' · <em>diubah</em>' : ''}</small></span>${inp}</label>`;
+  };
+  el.innerHTML = `<div class="at-wrap">
+    <article class="mk-card"><div class="mk-card-head"><div><h2>Tampilan saya</h2><p>Hanya untuk akun Anda di perangkat ini · langsung tersimpan</p></div>${prefMsg ? `<span class="at-ok">✓ ${esc(prefMsg)}</span>` : ''}</div>
+      <label class="at-row"><span class="at-l"><b>Tab yang dibuka pertama</b><small>Saat halaman Marketing dibuka</small></span><select data-pref="tabAwal">${tabOpt.map(([t, l]) => `<option value="${t}"${P.tabAwal === t ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <label class="at-row"><span class="at-l"><b>Pembanding bawaan</b><small>Pilihan awal "Bandingkan" di semua tab</small></span><select data-pref="cmpAwal"><option value="ly"${P.cmpAwal !== 'prev' ? ' selected' : ''}>Tahun lalu</option><option value="prev"${P.cmpAwal === 'prev' ? ' selected' : ''}>Periode sebelumnya</option></select></label>
+    </article>
+    <article class="mk-card"><div class="mk-card-head"><div><h2>Aturan tim</h2><p>${M ? 'Berlaku untuk semua akun Marketing setelah disimpan' : 'Hanya Master yang bisa mengubah · Anda bisa melihat'}</p></div>${aturMsg ? `<span class="at-ok${/gagal|belum/i.test(aturMsg) ? ' bad' : ''}">${esc(aturMsg)}</span>` : ''}</div>
+      <fieldset class="at-fs"${M ? '' : ' disabled'}>${ATUR_F.map(([h, sub, fs]) => `<section class="at-sec"><h3>${esc(h)}<small>${esc(sub)}</small></h3>${fs.map(field).join('')}</section>`).join('')}
+      <section class="at-sec"><h3>Selalu berlaku<small>Tidak bisa diubah dari web</small></h3><div class="at-row at-lock"><span class="at-l"><b>Iklan baru dibuat dalam keadaan dijeda</b><small>Baru tayang setelah disetujui Master, lalu ditinjau Meta.</small></span><span class="at-pill">🔒 Terkunci</span></div></section></fieldset>
+      ${M ? `<div class="at-bar"><button type="button" class="mk-quiet" data-atur-reset>Kembalikan bawaan</button><button type="button" class="mk-btn" data-atur-save${aturBusy ? ' disabled' : ''}>${aturBusy ? 'Menyimpan…' : 'Simpan aturan tim'}</button></div>` : ''}
+    </article></div>`;
+  el.onchange = e => {
+    const pf = e.target.closest('[data-pref]'); if (!pf) return;
+    try { localStorage.setItem('mk-pref', JSON.stringify({ ...pref(), [pf.dataset.pref]: pf.value })); prefMsg = 'Tersimpan'; } catch { prefMsg = ''; }
+    vAtur(el);
+  };
+  el.onclick = async e => {
+    if (e.target.closest('[data-atur-reset]')) { el.querySelectorAll('[data-atur]').forEach(i => { i.value = ATUR_DEF[i.dataset.atur]; }); aturMsg = 'Bawaan dimuat — klik Simpan untuk memakai'; return; }
+    if (!e.target.closest('[data-atur-save]') || !M || aturBusy) return;
+    const atur = {}; el.querySelectorAll('[data-atur]').forEach(i => { atur[i.dataset.atur] = i.tagName === 'TEXTAREA' ? i.value : Number(i.value); });
+    aturBusy = true; aturMsg = ''; vAtur(el);
+    try { const r = await CALL('mkAkses', { aksi: 'simpanAtur', atur }); ATUR = { ...ATUR_DEF, ...r.atur }; aturMsg = '✓ Aturan tim tersimpan';
+      D = { ...D }; attCache = null; VCACHE.clear(); }
+    catch (err) { aturMsg = 'Gagal menyimpan: ' + (err?.message || 'periksa koneksi'); }
+    aturBusy = false; if (S.tab === 'atur') vAtur(el);
+    const ab = $('#mk-att-badge'); if (ab) { const an = attCount(); ab.hidden = !an; ab.textContent = an; }
+  };
+}
+
+// ---------- Tab Buat Iklan (owner 16 Des 2026) — TAHAP PENGEMBANGAN ----------
+// Semua akun hanya melihat; Master bisa mencoba mengisi. Belum terkirim ke Meta: token masih ads_read
+// (butuh ads_management + peran "Manage campaigns"). Alur nanti: draf DIJEDA → disetujui Master → ditinjau Meta → tayang.
+// Video/gambar diperiksa di perangkat (format, ukuran, rasio, durasi) — belum diunggah ke mana pun.
+const BK_TUJUAN = [['pesan', 'Chat & pesan', 'Orang mengirim DM atau WhatsApp'], ['kunjungan', 'Kunjungan outlet', 'Membuka profil atau rute ke outlet'], ['jangkauan', 'Jangkauan', 'Dilihat sebanyak mungkin orang sekitar'], ['interaksi', 'Interaksi', 'Suka, komentar, simpan']];
+const BK_CTA = ['Kirim pesan', 'Pesan sekarang', 'Selengkapnya', 'Petunjuk arah', 'Hubungi kami'];
+let BK = null, BKF = null, bkMsg = '';
+const todayWIB = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+function bkInit() {
+  if (BK) return BK;
+  const mulai = addDays(todayWIB(), 1);
+  BK = { src: 'ig', post: '', teks: '', judul: '', cta: 'Kirim pesan', tujuan: 'pesan', outlets: [], radius: ATUR.iklanRadius, u1: 18, u2: 45, harian: Math.min(100000, ATUR.iklanHarianMaks), mulai, selesai: addDays(mulai, ATUR.iklanDurasi - 1) };
+  try { const x = JSON.parse(localStorage.getItem('mk-iklan-draf') || 'null'); if (x && ME?.master) Object.assign(BK, x, { src: 'ig' }); } catch {}
+  return BK;
+}
+async function bkFile(f) {
+  if (BKF?.url) URL.revokeObjectURL(BKF.url);
+  const vid = /^video\//.test(f.type), img = /^image\/(jpeg|png|webp)/.test(f.type), warn = [], bad = [];
+  if (!vid && !img) bad.push('Format belum didukung. Pakai video MP4/MOV atau gambar JPG/PNG.');
+  if (vid && !/mp4|quicktime/.test(f.type)) warn.push('Format video sebaiknya MP4 atau MOV.');
+  const lim = vid ? 500 : 30; if (f.size > lim * 1048576) bad.push(`Ukuran ${(f.size / 1048576).toFixed(0)} MB melebihi batas ${lim} MB.`);
+  const url = URL.createObjectURL(f); let w = 0, h = 0, dur = 0;
+  try {
+    if (vid) { const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.src = url; await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = no; setTimeout(no, 15000); }); w = v.videoWidth; h = v.videoHeight; dur = v.duration; }
+    else if (img) { const im = new Image(); im.src = url; await im.decode(); w = im.naturalWidth; h = im.naturalHeight; }
+  } catch { if (!bad.length) warn.push('Ukuran atau durasi tidak terbaca di perangkat ini.'); }
+  const r = w && h ? w / h : 0, fit = !r ? '' : Math.abs(r - 9 / 16) < .03 ? '9:16 · pas untuk Reels & Story' : Math.abs(r - .8) < .03 ? '4:5 · pas untuk Feed' : Math.abs(r - 1) < .03 ? '1:1 · pas untuk Feed' : '';
+  if (r && !fit) warn.push(`Rasio ${w}×${h} tidak standar — Meta akan memotongnya. Sarannya 9:16 (Reels/Story) atau 4:5 (Feed).`);
+  if (vid && dur) { if (dur > 60) warn.push(`Durasi ${Math.round(dur)} detik — iklan paling efektif 15–30 detik.`); else if (dur < 3) warn.push('Video kurang dari 3 detik.'); }
+  if (img && w && w < 600) warn.push('Resolusi rendah (lebar < 600 px), bisa terlihat buram.');
+  BKF = { url, vid, name: f.name, size: f.size, w, h, dur, fit, warn, bad };
+}
+function bkMedia() {
+  const b = BK, post = b.src === 'ig' ? (D.ig?.posts || []).find(p => p.url === b.post) : null;
+  if (b.src === 'file' && BKF && !BKF.bad.length) return BKF.vid ? `<video src="${BKF.url}" muted loop playsinline autoplay></video>` : `<img src="${BKF.url}" alt="">`;
+  if (post?.img) return `<img src="${esc(post.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`;
+  return `<div class="bk-ph"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/></svg>Pilih materi iklan</div>`;
+}
+function bkCapTxt() { const b = BK, post = b.src === 'ig' ? (D.ig?.posts || []).find(p => p.url === b.post) : null, t = b.teks || post?.cap || 'Teks iklan tampil di sini.'; return `<b>omaopacakery_jateng</b> ${esc(t.slice(0, 200))}${t.length > 200 ? '… <i>selengkapnya</i>' : ''}`; }
+function bkChecks() {
+  const b = BK, hari = Math.max(0, daysBetween(b.mulai, b.selesai) + 1), total = b.harian * hari, L = [];
+  const hasMedia = b.src === 'ig' ? !!b.post : !!(BKF && !BKF.bad.length);
+  L.push([hasMedia, hasMedia ? 'Materi iklan siap' : 'Materi iklan belum dipilih']);
+  L.push([!!(b.teks.trim() || (b.src === 'ig' && b.post)), b.teks.trim() || b.src !== 'ig' ? (b.teks.trim() ? 'Teks iklan terisi' : 'Teks iklan masih kosong') : (b.post ? 'Teks memakai caption postingan' : 'Teks iklan masih kosong')]);
+  L.push([b.outlets.length > 0, b.outlets.length ? `${b.outlets.length} outlet · radius ${b.radius} km` : 'Belum ada outlet sasaran']);
+  L.push([b.harian > 0 && b.harian <= ATUR.iklanHarianMaks, b.harian > ATUR.iklanHarianMaks ? `Budget harian melebihi batas ${rpFull(ATUR.iklanHarianMaks)}` : `Budget harian ${rpFull(b.harian)}`]);
+  L.push([hari > 0 && b.mulai >= todayWIB(), hari <= 0 ? 'Tanggal selesai sebelum tanggal mulai' : b.mulai < todayWIB() ? 'Tanggal mulai sudah lewat' : `${hari} hari tayang`]);
+  L.push([total <= ATUR.iklanBulananMaks, total > ATUR.iklanBulananMaks ? `Total ${rpFull(total)} melebihi batas bulanan ${rpFull(ATUR.iklanBulananMaks)}` : `Total maksimal ${rpFull(total)}`]);
+  return { L, hari, total, ok: L.every(x => x[0]) };
+}
+function bkSum() {
+  const c = bkChecks();
+  return `<h3 class="bk-h">Ringkasan</h3><div class="bk-tot"><span>Perkiraan belanja</span><b>${rpFull(c.total)}</b><small>${rpFull(BK.harian)} × ${c.hari} hari · ditagih ke akun iklan, bukan lewat web</small></div>
+    <ul class="bk-chk">${c.L.map(([ok, t]) => `<li class="${ok ? 'ok' : 'no'}"><i>${ok ? '✓' : '!'}</i>${esc(t)}</li>`).join('')}</ul>`;
+}
+function vBuat(el) {
+  const M = !!ME?.master, b = bkInit(), posts = (D.ig?.posts || []).slice().sort((x, y) => y.d.localeCompare(x.d)).slice(0, 12);
+  const locs = D.perfLocs.filter(l => l.status === 'OPEN'), byArea = [1, 2, 3].map(a => [a, locs.filter(l => +l.area === a)]).filter(x => x[1].length);
+  const F = BKF;
+  el.innerHTML = `<div class="bk-dev"><span class="bk-dev-ic">🛠</span><div><b>Tahap pengembangan</b><p>Tab ini masih dibangun. ${M ? 'Anda (Master) bisa mencoba mengisi formulir; iklan <u>belum terkirim</u> ke Meta.' : 'Semua akun hanya bisa melihat — hanya Master yang bisa mengisi.'} Pengiriman ke Meta aktif setelah izin <code>ads_management</code> ditambahkan di Meta Business.</p></div></div>
+  <ol class="bk-flow">${['Isi draf', 'Disetujui Master', 'Ditinjau Meta', 'Tayang'].map((t, i) => `<li class="${i === 0 ? 'on' : ''}"><i>${i + 1}</i>${t}</li>`).join('')}</ol>
+  <div class="bk-grid"><form class="mk-card bk-form" onsubmit="return false"><fieldset${M ? '' : ' disabled'}>
+    <section><h3 class="bk-h"><i>1</i>Materi</h3>
+      <div class="bk-seg" role="tablist"><button type="button" data-bksrc="ig" class="${b.src === 'ig' ? 'on' : ''}">Postingan IG yang ada</button><button type="button" data-bksrc="file" class="${b.src === 'file' ? 'on' : ''}">Unggah video / gambar</button></div>
+      ${b.src === 'ig' ? (posts.length ? `<div class="bk-posts">${posts.map(p => `<button type="button" class="bk-post${b.post === p.url ? ' on' : ''}" data-bkpost="${esc(p.url)}" title="${esc(p.cap.slice(0, 120))}">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${fmt(p.reach)} jangkauan</span></button>`).join('')}</div><p class="bk-note">Memakai postingan yang sudah ada: suka & komentarnya ikut tampil di iklan.</p>` : '<p class="mk-empty">Belum ada postingan Instagram.</p>')
+      : `<label class="bk-drop"><input type="file" accept="video/mp4,video/quicktime,image/jpeg,image/png" data-bkfile><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><b>${F ? 'Ganti file' : 'Pilih video atau gambar'}</b><small>Video MP4/MOV maks. 500 MB · gambar JPG/PNG maks. 30 MB · rasio 9:16 atau 4:5</small></label>
+        ${F ? `<div class="bk-file"><b>${esc(F.name)}</b><span>${(F.size / 1048576).toFixed(1).replace('.', ',')} MB${F.w ? ` · ${F.w}×${F.h}` : ''}${F.dur ? ` · ${Math.round(F.dur)} detik` : ''}${F.fit ? ` · ${F.fit}` : ''}</span>${[...F.bad.map(t => `<p class="bad">✕ ${esc(t)}</p>`), ...F.warn.map(t => `<p class="warn">! ${esc(t)}</p>`)].join('')}${!F.bad.length && !F.warn.length ? '<p class="ok">✓ Siap dipakai</p>' : ''}</div>` : ''}`}
+    </section>
+    <section><h3 class="bk-h"><i>2</i>Teks iklan</h3>
+      <label class="bk-f"><span>Teks utama</span><textarea data-bk="teks" rows="3" maxlength="1000" placeholder="${b.src === 'ig' ? 'Kosongkan untuk memakai caption postingan' : 'Contoh: Bolu Ogura lembut, cocok untuk kumpul keluarga 🍰'}">${esc(b.teks)}</textarea></label>
+      <div class="bk-2"><label class="bk-f"><span>Judul</span><input data-bk="judul" maxlength="40" value="${esc(b.judul)}" placeholder="Oma Opa Cakery"></label>
+      <label class="bk-f"><span>Tombol ajakan</span><select data-bk="cta">${BK_CTA.map(c => `<option${c === b.cta ? ' selected' : ''}>${c}</option>`).join('')}</select></label></div>
+    </section>
+    <section><h3 class="bk-h"><i>3</i>Tujuan</h3><div class="bk-goals">${BK_TUJUAN.map(([v, t, d]) => `<label class="bk-goal${b.tujuan === v ? ' on' : ''}"><input type="radio" name="bk-tuj" value="${v}" data-bk="tujuan"${b.tujuan === v ? ' checked' : ''}><b>${t}</b><small>${d}</small></label>`).join('')}</div></section>
+    <section><h3 class="bk-h"><i>4</i>Sasaran</h3>
+      ${byArea.map(([a, ls]) => `<div class="bk-area"><span>${esc(AREAS[a])}</span><div>${ls.map(l => `<label class="bk-chip${b.outlets.includes(l.id) ? ' on' : ''}"><input type="checkbox" data-bkout="${esc(l.id)}"${b.outlets.includes(l.id) ? ' checked' : ''}>${esc(l.short)}</label>`).join('')}</div></div>`).join('')}
+      <div class="bk-3"><label class="bk-f"><span>Radius dari outlet</span><span class="at-in"><input type="number" data-bk="radius" min="1" max="50" value="${b.radius}"><i>km</i></span></label>
+      <label class="bk-f"><span>Usia dari</span><span class="at-in"><input type="number" data-bk="u1" min="13" max="65" value="${b.u1}"><i>th</i></span></label>
+      <label class="bk-f"><span>sampai</span><span class="at-in"><input type="number" data-bk="u2" min="13" max="65" value="${b.u2}"><i>th</i></span></label></div>
+    </section>
+    <section><h3 class="bk-h"><i>5</i>Budget & jadwal</h3>
+      <div class="bk-3"><label class="bk-f"><span>Budget harian</span><span class="at-in rp"><i>Rp</i><input type="number" data-bk="harian" min="10000" step="10000" value="${b.harian}"></span></label>
+      <label class="bk-f"><span>Mulai</span><input type="date" data-bk="mulai" value="${b.mulai}"></label>
+      <label class="bk-f"><span>Selesai</span><input type="date" data-bk="selesai" value="${b.selesai}"></label></div>
+      <p class="bk-note">Batas dari Pengaturan: maks. ${rpFull(ATUR.iklanHarianMaks)}/hari per iklan · ${rpFull(ATUR.iklanBulananMaks)}/bulan.</p>
+    </section></fieldset></form>
+    <aside class="bk-side"><div class="mk-card bk-prevc"><h3 class="bk-h">Pratinjau</h3><div class="bk-phone"><div class="bk-ph-top"><img src="../forecast/logo-omaopa.webp" alt=""><div><b>omaopacakery_jateng</b><small>Bersponsor</small></div></div><div class="bk-media" id="bk-media">${bkMedia()}</div><div class="bk-cta"><span id="bk-judul">${esc(b.judul || 'Oma Opa Cakery')}</span><em id="bk-ctat">${esc(b.cta)}</em></div><p class="bk-cap" id="bk-cap">${bkCapTxt()}</p></div></div>
+      <div class="mk-card" id="bk-sum">${bkSum()}</div>
+      <div class="bk-act">${M ? `<button type="button" class="mk-quiet" data-bksave>Simpan draf di perangkat ini</button><button type="button" class="mk-btn bk-send" disabled title="Menunggu izin ads_management dari Meta">Kirim ke Meta (dijeda)</button>${bkMsg ? `<span class="at-ok">${esc(bkMsg)}</span>` : ''}` : '<p class="bk-note">Hanya Master yang bisa mengisi selama tahap pengembangan.</p>'}</div>
+    </aside></div>`;
+  const upd = () => { $('#bk-cap').innerHTML = bkCapTxt(); $('#bk-judul').textContent = b.judul || 'Oma Opa Cakery'; $('#bk-ctat').textContent = b.cta; $('#bk-sum').innerHTML = bkSum(); };
+  el.oninput = e => { const k = e.target.dataset?.bk; if (!k || !M) return; const v = e.target.value; b[k] = ['radius', 'u1', 'u2', 'harian'].includes(k) ? Math.max(0, Math.round(+v || 0)) : v; if (k === 'tujuan') el.querySelectorAll('.bk-goal').forEach(g => g.classList.toggle('on', g.querySelector('input').checked)); upd(); };
+  el.onchange = async e => {
+    if (!M) return;
+    const o = e.target.closest('[data-bkout]'); if (o) { const id = o.dataset.bkout; b.outlets = o.checked ? [...new Set([...b.outlets, id])] : b.outlets.filter(x => x !== id); o.closest('.bk-chip').classList.toggle('on', o.checked); return upd(); }
+    const f = e.target.closest('[data-bkfile]'); if (f?.files?.[0]) { await bkFile(f.files[0]); bkMsg = ''; vBuat(el); }
+  };
+  el.onclick = e => {
+    if (!M) return;
+    const s = e.target.closest('[data-bksrc]'); if (s) { b.src = s.dataset.bksrc; return vBuat(el); }
+    const p = e.target.closest('[data-bkpost]'); if (p) { b.post = b.post === p.dataset.bkpost ? '' : p.dataset.bkpost; el.querySelectorAll('.bk-post').forEach(x => x.classList.toggle('on', x.dataset.bkpost === b.post)); $('#bk-media').innerHTML = bkMedia(); return upd(); }
+    if (e.target.closest('[data-bksave]')) { try { const { src, ...rest } = b; localStorage.setItem('mk-iklan-draf', JSON.stringify(rest)); bkMsg = '✓ Draf tersimpan (tanpa file unggahan)'; } catch { bkMsg = 'Draf belum tersimpan'; } vBuat(el); }
+  };
+}
