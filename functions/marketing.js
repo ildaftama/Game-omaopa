@@ -386,9 +386,32 @@ exports.mkIklan = onCall(async (req) => {
   if (!isPembuat(p)) throw new HttpsError('permission-denied', 'Akun ini hanya bisa melihat.');
   const col = db().collection('marketingIklan'), butuhM = () => { if (!M) throw new HttpsError('permission-denied', 'Khusus Master & Manajer Marketing.'); };
   const keluar = (x) => { const { draf, ...v } = x.data(); return { id: x.id, ...v, diajukanPada: iso(v.diajukanPada), diputuskanPada: iso(v.diputuskanPada) }; };
-  if (aksi === 'hitung') {   // notif: penyetuju → jumlah menunggu; pengaju → keputusan baru atas pengajuannya
-    const [a, b] = await Promise.all([M ? col.where('status', '==', 'menunggu').count().get() : null, col.where('diajukanOleh', '==', p.uid).where('kabarBaru', '==', true).get()]);
-    return { n: a ? a.data().count : 0, kabar: b.docs.map((x) => ({ id: x.id, status: x.get('status'), oleh: x.get('diputuskanNama') || '', judul: x.get('ringkas')?.judul || '' })) };
+  // Lonceng notifikasi (owner 16 Des): marketingNotif/{uid}.baca = kapan lonceng terakhir dibuka.
+  const notifRef = db().doc('marketingNotif/' + p.uid);
+  const bacaSejak = async () => { const s = await notifRef.get(), t = s.get('baca'); return t && t.toDate ? t.toDate() : new Date(Date.now() - 7 * 864e5); };
+  if (aksi === 'hitung') {   // notif: penyetuju → jumlah menunggu; pengaju → keputusan baru atas pengajuannya; bel = belum dibaca di lonceng
+    const [a, b, sejak] = await Promise.all([M ? col.where('status', '==', 'menunggu').count().get() : null, col.where('diajukanOleh', '==', p.uid).where('kabarBaru', '==', true).get(), bacaSejak()]);
+    let bel = b.docs.length;
+    if (M) {   // hanya dokumen yang berubah sejak lonceng dibuka (biasanya 0–2 dokumen → murah)
+      const [q1, q2] = await Promise.all([col.where('diajukanPada', '>', sejak).get(), col.where('diputuskanPada', '>', sejak).get()]);
+      bel += q1.docs.filter((x) => x.get('diajukanOleh') !== p.uid).length + q2.docs.filter((x) => x.get('diputuskanOleh') !== p.uid && x.get('diajukanOleh') !== p.uid).length;
+    }
+    return { n: a ? a.data().count : 0, bel, kabar: b.docs.map((x) => ({ id: x.id, status: x.get('status'), oleh: x.get('diputuskanNama') || '', judul: x.get('ringkas')?.judul || '' })) };
+  }
+  if (aksi === 'notif') {   // isi lonceng: siapa mengajukan/memutuskan, kapan; membuka lonceng = semua dianggap terbaca
+    const dari = new Date(Date.now() - 60 * 864e5), sejak = await bacaSejak();
+    const [semua, milik] = await Promise.all([M ? col.where('diajukanPada', '>=', dari).orderBy('diajukanPada', 'desc').limit(60).get() : null, col.where('diajukanOleh', '==', p.uid).limit(60).get()]);
+    const docs = new Map(); for (const x of [...(semua ? semua.docs : []), ...milik.docs]) docs.set(x.id, x);
+    const ev = [];
+    for (const x of docs.values()) {
+      const v = x.data(), r = v.ringkas || {}, aju = v.diajukanPada?.toDate?.(), put = v.diputuskanPada?.toDate?.(), mine = v.diajukanOleh === p.uid;
+      const dasar = { id: x.id, judul: r.judul || '', img: r.img || '', harian: r.harian || 0, hari: r.hari || 0, status: v.status || '', pengaju: v.diajukanNama || '', milikSaya: mine };
+      if (M && aju && !mine) ev.push({ ...dasar, jenis: 'ajukan', oleh: v.diajukanNama || '', pada: aju.toISOString(), baru: aju > sejak });
+      if (put && v.diputuskanOleh !== p.uid && (mine || M)) ev.push({ ...dasar, jenis: v.status, oleh: v.diputuskanNama || '', catatan: v.catatan || '', pada: put.toISOString(), baru: put > sejak || (mine && !!v.kabarBaru) });
+    }
+    ev.sort((a, b) => b.pada.localeCompare(a.pada));
+    await Promise.all([notifRef.set({ baca: TS() }, { merge: true }), ...milik.docs.filter((x) => x.get('kabarBaru')).map((x) => x.ref.update({ kabarBaru: false }))]);
+    return { list: ev.slice(0, 40) };
   }
   if (aksi === 'daftar') {   // Approval: semua (penyetuju); Pengajuan: milik sendiri
     const [semua, milik] = await Promise.all([M ? col.orderBy('diajukanPada', 'desc').limit(40).get() : null, col.where('diajukanOleh', '==', p.uid).limit(60).get()]);

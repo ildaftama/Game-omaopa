@@ -153,7 +153,11 @@ if (DEV) {
         { id: 'i0', status: 'disetujui', diajukanOleh: me, diajukanNama: 'Saya', diajukanPada: '2026-12-15T03:00:00Z', diputuskanNama: 'Anisa', diputuskanPada: '2026-12-15T05:00:00Z', kabarBaru: !P, ringkas: { judul: 'Promo Lucky Wheel', tujuan: 'Dapat chat / WA', target: '28 outlet · radius 5 km', harian: 100000, hari: 7, mulai: '2026-12-16', materi: 'Video baru' } },
         { id: 'i9', status: 'ditolak', diajukanOleh: me, diajukanNama: 'Saya', diajukanPada: '2026-12-14T03:00:00Z', diputuskanNama: 'Anisa', diputuskanPada: '2026-12-14T06:00:00Z', catatan: 'Teks terlalu panjang, pakai foto Chiffon.', draf: { src: 'ig', teks: 'Draf lama dari uji', tujuan: 'chat', areas: ['1'], harian: 50000, hari: 3 }, ringkas: { judul: 'Chiffon pandan akhir pekan', tujuan: 'Dapat chat / WA', target: '12 outlet (Jogja) · radius 5 km', harian: 50000, hari: 3, mulai: '2026-12-15' } }];
       const keluar = x => { const { draf, ...r } = x; return r; };
-      if (d.aksi === 'hitung') return { n: P ? mem.ik.filter(x => x.status === 'menunggu').length : 0, kabar: mem.ik.filter(x => x.diajukanOleh === me && x.kabarBaru).map(x => ({ id: x.id, status: x.status, oleh: x.diputuskanNama, judul: x.ringkas?.judul })) };
+      if (d.aksi === 'notif') { const ev = []; for (const x of mem.ik) { const mine = x.diajukanOleh === me, b = { id: x.id, judul: x.ringkas?.judul, harian: x.ringkas?.harian, hari: x.ringkas?.hari, status: x.status, pengaju: x.diajukanNama, milikSaya: mine };
+        if (P && !mine) ev.push({ ...b, jenis: 'ajukan', oleh: x.diajukanNama, pada: x.diajukanPada, baru: !mem.belBaca });
+        if (x.diputuskanPada && x.diputuskanNama !== (ME.master ? 'Master' : 'Uji') && (mine || P)) ev.push({ ...b, jenis: x.status, oleh: x.diputuskanNama, catatan: x.catatan, pada: x.diputuskanPada, baru: !mem.belBaca || !!x.kabarBaru }); }
+        mem.belBaca = 1; mem.ik.forEach(x => { if (x.diajukanOleh === me) x.kabarBaru = false; }); return { list: ev.sort((a, b) => b.pada.localeCompare(a.pada)) }; }
+      if (d.aksi === 'hitung') return { bel: mem.belBaca ? mem.ik.filter(x => x.diajukanOleh === me && x.kabarBaru).length : 3, n: P ? mem.ik.filter(x => x.status === 'menunggu').length : 0, kabar: mem.ik.filter(x => x.diajukanOleh === me && x.kabarBaru).map(x => ({ id: x.id, status: x.status, oleh: x.diputuskanNama, judul: x.ringkas?.judul })) };
       if (d.aksi === 'daftar') return { approval: P ? mem.ik.map(keluar) : null, milik: mem.ik.filter(x => x.diajukanOleh === me).map(keluar) };
       if (d.aksi === 'lihat') { mem.ik.forEach(x => { if (x.diajukanOleh === me) x.kabarBaru = false; }); return { ok: true }; }
       if (d.aksi === 'draf') return { draf: mem.ik.find(y => y.id === d.id)?.draf || null };
@@ -308,7 +312,7 @@ function vAkun(el) {
       <div class="ak-tools"><input type="search" id="ak-q" placeholder="Cari nama atau ID" value="${esc(S.akQ || '')}"><div class="mk-seg" id="ak-f">${(M ? [['', 'Semua'], ['mk', 'Marketing'], ['fc', 'Forecast'], ['off', 'Nonaktif']] : [['', 'Semua'], ['off', 'Nonaktif']]).map(([k, l]) => `<button type="button" data-f2="${k}" class="${fl === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       ${rows.length ? rows.slice(pg.from, pg.to).map(row).join('') : '<p class="mk-empty">Tidak ada akun.</p>'}${pg.html}</article>
     <article class="mk-card"><div class="mk-card-head"><div><h2>Jenis akun & hak akses</h2><p>${M ? '' : '<b>Hanya Master yang bisa mengubah tabel ini.</b> '}Atur tab yang boleh dibuka tiap jenis, siapa yang boleh menulis draf, dan siapa yang boleh <b>mengirim balasan ke Google</b> tanpa lewat Master. Balasan tampil publik atas nama outlet — beri izin kirim hanya ke orang yang dipercaya. Master selalu boleh semuanya.</p></div></div>
-      <div class="mk-table-wrap"><table class="mk-table ak-jt"><thead><tr><th>Jenis akun</th>${ALL_TABS.map(([, l]) => `<th>${l}</th>`).join('')}<th>Tulis draf balasan</th><th class="tl">Kirim ke Google</th><th title="Maksimal balasan yang boleh dikirim satu akun per hari; 0 = tanpa batas">Batas kirim / hari</th><th title="Hanya boleh mengirim balasan untuk outlet di area akunnya (area diatur per akun di atas)">Hanya area sendiri</th><th title="Boleh membuat & mengatur akun Marketing tim (tidak bisa memberi jenis yang juga boleh kelola akun)">Kelola akun tim</th><th>Dipakai</th><th></th></tr></thead><tbody>
+      <div class="mk-table-wrap"><table class="mk-table ak-jt"><thead><tr><th>Jenis akun</th>${ALL_TABS.map(([, l]) => `<th>${l}</th>`).join('')}<th title="Menulis draf balasan ulasan, serta membuat & mengajukan iklan">Tulis draf<br><small>balasan & iklan</small></th><th class="tl">Kirim ke Google</th><th title="Maksimal balasan yang boleh dikirim satu akun per hari; 0 = tanpa batas">Batas kirim / hari</th><th title="Hanya boleh mengirim balasan untuk outlet di area akunnya (area diatur per akun di atas)">Hanya area sendiri</th><th title="Boleh membuat & mengatur akun Marketing tim (tidak bisa memberi jenis yang juga boleh kelola akun)">Kelola akun tim</th><th>Dipakai</th><th></th></tr></thead><tbody>
       ${(S.akJ || J).map((j, i) => `<tr data-ji="${i}"><td><input class="ak-jn" value="${esc(j.nama)}" maxlength="30" aria-label="Nama jenis"><input class="ak-jk" value="${esc(j.ket || '')}" maxlength="120" placeholder="Keterangan" aria-label="Keterangan"></td>${ALL_TABS.map(([t]) => `<td><input type="checkbox" data-jt="${t}"${j.tabs.includes(t) ? ' checked' : ''} aria-label="${t}"></td>`).join('')}<td><input type="checkbox" data-jd${j.draf ? ' checked' : ''} aria-label="Tulis draf"></td><td class="tl"><select data-jkirim aria-label="Kirim ke Google">${KIRIM_OPT.map(([v, l]) => `<option value="${v}"${(j.kirim || 'tidak') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td><td><input type="number" class="ak-jb" data-jbatas min="0" max="500" step="1" value="${j.batas ?? 0}" aria-label="Batas kirim per hari"></td><td><input type="checkbox" data-jarea${j.areaSaja ? ' checked' : ''} aria-label="Hanya area sendiri"></td><td><input type="checkbox" data-jkelola${j.kelolaAkun ? ' checked' : ''} aria-label="Kelola akun tim"></td><td>${fmt(AK.akun.filter(u => u.status !== 'pending' && u.role !== 'master' && jenisOf(u) === j.id).length)}</td><td>${(S.akJ || J).length > 1 ? `<button type="button" class="mk-quiet" data-jdel="${i}" aria-label="Hapus jenis">Hapus</button>` : ''}</td></tr>`).join('')}
       </tbody></table></div>${M ? `<div class="ak-jbar"><button type="button" class="mk-quiet" data-jadd>+ Tambah jenis</button><button type="button" class="mk-btn" data-jsave${akBusy ? ' disabled' : ''}>Simpan jenis akun</button></div>` : ''}</article>`;
     if (!M) { el.querySelectorAll('.ak-jt input, .ak-jt select').forEach(x => { x.disabled = true; }); el.querySelectorAll('[data-jdel]').forEach(x => x.remove()); }
@@ -2441,13 +2445,13 @@ function ikToast(title, sub, go) {
 function ikBadge() {
   const btn = $('.mk-tabs [data-tab=buat]'); if (!btn) return; let bd = btn.querySelector('#mk-buat-badge'); if (!bd) { bd = document.createElement('b'); bd.id = 'mk-buat-badge'; btn.append(bd); }
   const n = (isPenyetuju() ? IK.n : 0) + IK.kabar.length; bd.hidden = !n; bd.textContent = n;
-  btn.title = [isPenyetuju() && IK.n ? `${IK.n} iklan menunggu persetujuan` : '', IK.kabar.length ? `${IK.kabar.length} kabar pengajuan` : ''].filter(Boolean).join(' · ') || 'Buat iklan Meta (tahap pengembangan)';
+  btn.title = [isPenyetuju() && IK.n ? `${IK.n} iklan menunggu persetujuan` : '', IK.kabar.length ? `${IK.kabar.length} kabar pengajuan` : ''].filter(Boolean).join(' · ') || 'Buat iklan Meta';
   document.querySelectorAll('[data-bzsub-n]').forEach(x => { const v = x.dataset.bzsubN === 'approval' ? IK.n : IK.kabar.length; x.hidden = !v; x.textContent = v; });
 }
 async function ikHitung() {
   if (!canBuat()) return;
   let r; try { r = await CALL('mkIklan', { aksi: 'hitung' }); } catch { return; }
-  const naik = (r.n || 0) > IK.n; IK.n = r.n || 0; IK.kabar = r.kabar || []; ikBadge();
+  const naik = (r.n || 0) > IK.n; IK.n = r.n || 0; IK.kabar = r.kabar || []; IK.bel = r.bel || 0; ikBadge(); belBadge();
   const baru = IK.kabar.filter(k => !ikShown.has(k.id));
   if (baru.length) { const k = baru[0]; baru.forEach(x => ikShown.add(x.id)); try { sessionStorage.setItem('mk-ik-kabar', JSON.stringify([...ikShown])); } catch {}
     ikToast(baru.length > 1 ? `${baru.length} pengajuan iklan Anda sudah diputuskan` : `Iklan Anda ${k.status === 'disetujui' ? 'disetujui' : 'ditolak'} oleh ${k.oleh}`, k.judul ? `"${k.judul.slice(0, 60)}" — ketuk untuk melihat.` : 'Ketuk untuk melihat di Pengajuan.', 'pengajuan'); }
@@ -2459,7 +2463,52 @@ async function ikDaftar(el) {
   catch (e) { IK.milik = IK.milik || []; IK.approval = IK.approval || (isPenyetuju() ? [] : null); IK.msg = errMsg(e, 'Daftar pengajuan gagal dimuat.'); }
   ikBadge(); if (el && S.tab === 'buat') vBuat(el);
 }
-function mgrInit() { if (!canBuat() || mgrInit.done) return; mgrInit.done = true; ikHitung(); setInterval(() => { if (!document.hidden) ikHitung(); }, 3 * 60e3); }
+function mgrInit() { if (!canBuat() || mgrInit.done) return; mgrInit.done = true; belInit(); ikHitung(); setInterval(() => { if (!document.hidden) ikHitung(); }, 3 * 60e3); }
+// ---- Lonceng notifikasi (owner 16 Des): pengajuan masuk / disetujui / ditolak / ditarik, lengkap siapa & kapan ----
+const BEL = { open: false, list: null, msg: '' };
+const BEL_IKON = { ajukan: ['↑', 'aju'], disetujui: ['✓', 'ok'], ditolak: ['✕', 'no'], dibatalkan: ['↩', 'off'] };
+function belInit() {
+  const box = $('#mk-user'), atur = box?.querySelector('[data-tab=atur]'); if (!box || $('#mk-bell')) return;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'mk-hbtn mk-bell'; b.id = 'mk-bell'; b.setAttribute('aria-label', 'Notifikasi'); b.setAttribute('aria-expanded', 'false');
+  b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><b id="mk-bell-n" hidden></b>';
+  box.insertBefore(b, atur || box.querySelector('#mk-signout'));
+  b.addEventListener('click', e => { e.stopPropagation(); BEL.open ? belTutup() : belBuka(); });
+  document.addEventListener('click', e => { if (BEL.open && !e.target.closest('#mk-notif, #mk-bell')) belTutup(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && BEL.open) belTutup(); });
+}
+function belBadge() { const n = IK.bel || 0, x = $('#mk-bell-n'); if (!x) return; x.hidden = !n; x.textContent = n > 99 ? '99+' : n; $('#mk-bell').title = n ? `${n} notifikasi baru` : 'Notifikasi'; }
+function belTutup() { BEL.open = false; $('#mk-notif')?.remove(); $('#mk-bell')?.setAttribute('aria-expanded', 'false'); }
+async function belBuka() {
+  BEL.open = true; $('#mk-bell').setAttribute('aria-expanded', 'true'); BEL.msg = ''; belGambar();
+  try { const r = await CALL('mkIklan', { aksi: 'notif' }); BEL.list = r.list || []; IK.bel = 0; IK.kabar = []; belBadge(); ikBadge(); }
+  catch (e) { BEL.msg = errMsg(e, 'Notifikasi gagal dimuat.'); }
+  if (BEL.open) belGambar();
+}
+const belWaktu = v => { const d = new Date(v), m = Math.round((Date.now() - d) / 6e4), TZ = 'Asia/Jakarta', jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: TZ }).replace(':', '.');
+  const tglW = x => new Date(x.getTime() + 7 * 36e5).toISOString().slice(0, 10), sel = Math.round((new Date(tglW(new Date())) - new Date(tglW(d))) / 864e5);
+  const tgl = sel === 0 ? 'Hari ini' : sel === 1 ? 'Kemarin' : d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', timeZone: TZ, year: tglW(d).slice(0, 4) === tglW(new Date()).slice(0, 4) ? undefined : 'numeric' });
+  const rel = m < 1 ? 'baru saja' : m < 60 ? `${m} menit lalu` : m < 1440 ? `${Math.round(m / 60)} jam lalu` : `${Math.round(m / 1440)} hari lalu`;
+  return { full: `${tgl}, ${jam} WIB`, rel }; };
+function belItem(x) {
+  const [ik, cls] = BEL_IKON[x.jenis] || ['•', 'off'], w = belWaktu(x.pada), siapa = `<b>${esc(x.oleh || 'Seseorang')}</b>`;
+  const dari = x.milikSaya ? 'iklan Anda' : `iklan dari <b>${esc(x.pengaju || '—')}</b>`;
+  const kal = x.jenis === 'ajukan' ? `${siapa} mengajukan iklan baru` : x.jenis === 'disetujui' ? `${siapa} menyetujui ${dari}` : x.jenis === 'ditolak' ? `${siapa} menolak ${dari}` : `${siapa} menarik pengajuan${x.milikSaya ? ' Anda' : ''}`;
+  const tunggu = x.jenis === 'ajukan' && x.status === 'menunggu' ? '<span class="mk-chip mid">menunggu keputusan</span>' : x.jenis === 'ajukan' && ST_NM[x.status] ? `<span class="mk-chip ${ST_NM[x.status][1]}">${ST_NM[x.status][0].toLowerCase()}</span>` : '';
+  return `<button type="button" class="nt-it${x.baru ? ' baru' : ''}" data-notif="${esc(x.id)}" data-nsub="${x.milikSaya ? 'pengajuan' : 'approval'}">
+    <span class="nt-ic ${cls}">${ik}</span><span class="nt-b"><span class="nt-k">${kal}</span>
+    <span class="nt-j">“${esc((x.judul || 'Iklan tanpa teks').slice(0, 80))}”${x.harian ? ` · ${rpFull(x.harian)}/hari × ${x.hari} hari` : ''}</span>
+    ${x.catatan ? `<span class="nt-c">Catatan: ${esc(x.catatan)}</span>` : ''}
+    <span class="nt-w"><time datetime="${esc(x.pada)}">${esc(w.full)}</time> · ${esc(w.rel)}${tunggu ? ' ' + tunggu : ''}</span></span>${x.baru ? '<i class="nt-dot" aria-label="baru"></i>' : ''}</button>`;
+}
+function belGambar() {
+  let p = $('#mk-notif'); if (!p) { p = document.createElement('div'); p.id = 'mk-notif'; p.className = 'mk-notif'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Notifikasi'); document.body.append(p);
+    p.addEventListener('click', e => { const it = e.target.closest('[data-notif]'); if (!it) return; belTutup(); IK.open = it.dataset.notif; S.bzSub = isPenyetuju() ? it.dataset.nsub : 'pengajuan'; S.tab = 'buat'; IK.milik = null; render(); scrollTo(0, 0); }); }
+  const L = BEL.list, nb = (L || []).filter(x => x.baru).length;
+  p.innerHTML = `<div class="nt-h"><b>Notifikasi</b><span>${L ? (nb ? `${nb} baru` : 'semua sudah dibaca') : ''}</span><button type="button" class="nt-x" aria-label="Tutup">✕</button></div>
+    <div class="nt-l">${BEL.msg ? `<p class="mk-empty">${esc(BEL.msg)}</p>` : !L ? '<p class="mk-empty">Memuat…</p>' : L.length ? L.map(belItem).join('') : `<p class="mk-empty">Belum ada notifikasi. ${isPenyetuju() ? 'Pengajuan iklan dari tim akan muncul di sini.' : 'Kabar disetujui atau ditolaknya iklan Anda akan muncul di sini.'}</p>`}</div>
+    <p class="nt-f">Pengajuan & keputusan iklan 60 hari terakhir</p>`;
+  p.querySelector('.nt-x').onclick = () => belTutup();
+}
 const ST_NM = { menunggu: ['Menunggu persetujuan', 'mid'], disetujui: ['Disetujui', 'good'], ditolak: ['Ditolak', 'bad'], dibatalkan: ['Ditarik', ''] };
 const aiMini = (r, who) => r ? `<span class="ik-ai ${r.skor >= 70 ? 'good' : r.skor >= 45 ? 'mid' : 'bad'}" title="Analisa AI ${who}">AI ${who} ${r.skor}</span>` : '';
 function ikRows(r) {
@@ -2552,7 +2601,8 @@ function vBuat(el) {
   if (E && sub !== 'buat' && !IK.milik && !IK.loading) { IK.loading = true; ikDaftar(el).finally(() => { IK.loading = false; }); }
   if (sub === 'pengajuan' && IK.kabar.length) { IK.kabar = []; ikBadge(); CALL('mkIklan', { aksi: 'lihat' }).catch(() => {}); }
   const tabs = E ? `<div class="bz-sub" role="tablist">${[['buat', 'Buat iklan'], ['pengajuan', 'Pengajuan'], ...(P ? [['approval', 'Approval']] : [])].map(([k, t]) => `<button type="button" role="tab" data-bzsub="${k}" class="${sub === k ? 'on' : ''}">${t}${k !== 'buat' ? `<b data-bzsub-n="${k}"${(k === 'approval' ? IK.n : IK.kabar.length) ? '' : ' hidden'}>${k === 'approval' ? IK.n : IK.kabar.length}</b>` : ''}</button>`).join('')}</div>` : '';
-  const dev = `<div class="bz-dev"><b>🛠 Tahap pengembangan</b> · ${E ? 'Alur pengajuan & approval sudah bisa dipakai; iklan belum terkirim ke Meta.' : 'Hanya bisa dilihat.'}</div>`;
+  // Label "Tahap pengembangan" dihapus (owner 16 Des: fitur selesai). Akun tanpa hak draf tetap diberi tahu kenapa tidak bisa mengajukan.
+  const dev = E ? '' : `<div class="bz-dev">Akun Anda hanya bisa melihat. Untuk membuat & mengajukan iklan, minta Manajer Marketing mencentang <b>Tulis draf</b> pada jenis akun Anda.</div>`;
   if (sub !== 'buat') { el.innerHTML = `<div class="bz">${dev}${tabs}${vIkList(sub)}</div>`; return ikEvents(el); }
   let posts = (D.ig?.posts || []).slice().sort((x, y) => y.d.localeCompare(x.d)).slice(0, 8);
   // Postingan terpilih (mis. dari rekomendasi) selalu tampil di grid walau bukan 8 terbaru.
