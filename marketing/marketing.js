@@ -2302,7 +2302,7 @@ function bkDraf() {
   return { materi: b.src === 'ig' ? (post ? { jenis: 'postingan IG', tipe: post.t, tanggal: post.d, caption: (post.cap || '').slice(0, 600), jangkauan: post.reach, er: r3(inter(post) / Math.max(1, post.reach)) } : null)
       : (BKF ? { jenis: BKF.vid ? 'video baru' : 'gambar baru', durasi_detik: BKF.dur || null, rasio: BKF.w && BKF.h ? `${BKF.w}x${BKF.h}` : null } : null),
     teks: b.teks.trim(), judul: b.judul, tombol: b.cta, tujuan: BK_TUJUAN.find(t => t[0] === b.tujuan)?.[1],
-    sasaran: { outlet: bkTarget().map(id => loc[id]?.short || id), area: b.pilihOutlet ? [] : b.areas.map(a => AREA_NM[a]), radius_km: b.radius, usia: [b.u1, b.u2] },
+    sasaran: { outlet: bkTarget().map(id => loc[id] ? `${loc[id].short} (${AREA_NM[loc[id].area] || 'area ?'})` : id), area: b.pilihOutlet ? [] : b.areas.map(a => AREA_NM[a]), radius_km: b.radius, usia: [b.u1, b.u2] },
     budget_harian: b.harian, hari: b.hari, mulai: b.mulai };
 }
 function bkKonteks() {

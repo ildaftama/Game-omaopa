@@ -253,6 +253,7 @@ Tugas Anda: menilai satu draf iklan berdasarkan riwayat iklan & postingan Instag
 - "skor" pada data adalah skor winning 0–100 (gabungan CTR, Rp/klik, chat per Rp1 jt, Rp/interaksi, CPM) relatif terhadap iklan toko sendiri.
 - Iklan Awareness memang mahal per klik; jangan bandingkan mentah-mentah dengan iklan Traffic/Engagement.
 - Jika data tidak cukup untuk menyimpulkan sesuatu, katakan terus terang.
+- Nama area di belakang tiap outlet berasal dari data toko dan sudah benar. Jangan menebak lokasi outlet dari nama jalannya (mis. Pandanaran & Sudirman di sini adalah outlet Solo).
 - Patuhi batas budget di data (harian & bulanan). Jangan menyarankan melebihi batas.
 - Tulis dalam Bahasa Indonesia yang santai tapi rapi, singkat, tanpa jargon berlebihan. Rupiah ditulis seperti Rp60.000.
 - teks_alternatif: satu caption iklan siap pakai (maks ±400 karakter) gaya akun toko ini; kosongkan bila teks draf sudah bagus.`;
