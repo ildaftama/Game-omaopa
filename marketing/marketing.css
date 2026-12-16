@@ -881,7 +881,8 @@ section>.an-h~.an-h{margin-top:18px}
 .kh-brief li b{color:#fff}
 .kh-brief li::before{content:counter(kb);position:absolute;left:0;top:1px;width:18px;height:18px;border-radius:6px;display:grid;place-items:center;font-size:10.5px;font-weight:700;background:rgba(255,255,255,.12);color:#fff}
 .kh-brief li.good::before{background:rgba(110,214,150,.25);color:#a8f0c2}.kh-brief li.bad::before{background:rgba(255,140,120,.25);color:#ffc2b6}
-.kh-brief small{margin-top:auto;padding-top:10px;font-size:10.5px;color:rgba(255,255,255,.42)}
+.kh-brief .kh-foot{margin-top:auto;padding-top:10px;font-size:10.5px;color:rgba(255,255,255,.42)}
+.kh-brief li small{display:block;font-size:11px;color:rgba(255,255,255,.5);margin-top:2px;line-height:1.4}
 .kw-chart{margin:14px 0 4px}
 .kw-chead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .kw-chead p{margin:2px 0 0;color:var(--sub);font-size:12px}
@@ -931,3 +932,78 @@ section>.an-h~.an-h{margin-top:18px}
   .kw-ctl{width:100%}
 }
 @media (max-width:760px){.kw-table .kt-bar{display:none}.kw-table th{white-space:normal;vertical-align:bottom}.kw-table td.name small{white-space:normal}.kw-table td,.kw-table th{padding-left:6px;padding-right:6px}.kt-n b{min-width:0}.kw-table td.name{max-width:none;white-space:normal}.kw-wn{flex-wrap:wrap;row-gap:2px}.kw-wn .kw-t{white-space:normal}}
+/* ===== Pemilih area & outlet (owner 16 Des) ===== */
+.tb-pick{max-width:240px}
+.tb-pick>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-pick.set{border-color:#b9a8e6;background:#f7f4fd}
+.tb-pick:disabled{opacity:.7;cursor:default}
+.tb-plist{width:300px;padding:8px}
+.tb-ph{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;color:var(--faint);padding:10px 10px 4px}
+.tb-ph span{letter-spacing:0;font-weight:600;background:var(--bg);border-radius:10px;padding:0 7px;font-size:10.5px}
+.tb-oi{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;font:inherit;font-size:13px;color:var(--ink);padding:8px 10px;border-radius:8px;cursor:pointer}
+.tb-oi:hover{background:#f2f5f9}
+.tb-oi.on{background:#eef0fb;color:#3d2f86;font-weight:650}
+.tb-oi.dim .tb-on{color:var(--sub)}
+.tb-on{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-oi small{color:var(--faint);font-size:11px;font-weight:500}
+.tb-ck{font-style:normal;font-weight:700;color:#6a4fc0;visibility:hidden;width:12px;text-align:center}
+.tb-oi.on .tb-ck{visibility:visible}
+.tb-st{flex:none;font-size:10px;font-weight:700;border-radius:10px;padding:1px 7px}
+.tb-st.tmp{background:#fdf1e2;color:#a3600f}.tb-st.off{background:#eef1f5;color:#6b7686}
+.tb-search{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:0 10px;margin:2px 2px 4px;background:#fafbfd}
+.tb-search:focus-within{border-color:#9d8ad9;box-shadow:0 0 0 3px #efeafb;background:#fff}
+.tb-search svg{width:15px;height:15px;color:var(--faint);flex:none}
+.tb-search input{border:0;background:none;outline:none;font:inherit;font-size:13px;height:36px;width:100%;color:var(--ink)}
+.tb-oscroll{max-height:min(380px,60vh);overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
+.tb-onone{margin:8px 10px 10px;font-size:12.5px;color:var(--faint)}
+@media (max-width:700px){
+  .tb-ctl>.tb-pop-wrap.tb-half{grid-column:auto}
+  .tb-pick{max-width:none}
+  .tb-plist{position:fixed;left:10px;right:10px;bottom:10px;top:auto;width:auto;max-height:72vh;display:flex;flex-direction:column;border-radius:18px;padding:10px;box-shadow:0 0 0 100vmax rgba(15,23,42,.38),0 20px 50px rgba(15,23,42,.35);z-index:60}
+  .tb-plist::before{content:'';display:block;width:38px;height:4px;border-radius:3px;background:#d5dbe5;margin:0 auto 8px;flex:none}
+  .tb-plist .tb-oscroll{max-height:none;flex:1;min-height:0}
+  .tb-oi{padding:11px 12px;font-size:14px}
+}
+/* ===== Panel utama semua tab (owner 16 Des: futuristik & mudah dipahami) ===== */
+.hx{padding:20px 22px}
+.hx-grid{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(280px,1fr);gap:18px;align-items:stretch}
+.hx-main{min-width:0}
+.hx .mk-kpis{margin:0!important;gap:10px}
+.hx .mk-kpi{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.1);color:#fff;backdrop-filter:blur(2px);transition:background .15s,border-color .15s}
+.hx .mk-kpi[data-go]:hover,.hx .ix-kpi:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22)}
+.hx .ix-kpi.open{border-color:rgba(185,168,255,.6);box-shadow:0 0 0 1px rgba(185,168,255,.4) inset}
+.hx .k-label{color:rgba(255,255,255,.7)!important}
+.hx .k-val{color:#fff}
+.hx .k-sub{color:rgba(255,255,255,.55)!important}
+.hx .k-foot{color:rgba(255,255,255,.5)!important}
+.hx .mk-src{background:rgba(255,255,255,.1);color:rgba(255,255,255,.75);border-color:transparent}
+.hx .mk-delta.up{background:rgba(110,214,150,.16);color:#8fe3ae}
+.hx .mk-delta.down{background:rgba(255,140,120,.16);color:#ffab9c}
+.hx .mk-delta.flat{background:rgba(255,255,255,.1);color:rgba(255,255,255,.72)}
+.hx svg.spark path{stroke:#9ec0ff!important}
+.hx svg.spark path[stroke-dasharray]{stroke:rgba(255,255,255,.35)!important}
+.hx .mk-nodata{color:rgba(255,255,255,.45)}
+.hx .ix-list li{border-top-color:rgba(255,255,255,.1)}
+.hx .ix-list span{color:rgba(255,255,255,.7)}.hx .ix-list b{color:#fff}
+.hx .ix-note{color:rgba(255,255,255,.5)}
+.hx .spark-empty{opacity:.3}
+.hx .kh-brief li[data-att]{cursor:pointer;border-radius:8px;margin:-4px -6px;padding:4px 6px 4px 32px}
+.hx .kh-brief li[data-att]::before{left:6px;top:5px}
+.hx .kh-brief li[data-att]:hover{background:rgba(255,255,255,.07)}
+.hx-none{margin:0;font-size:12.8px;color:rgba(255,255,255,.75)}
+@media (max-width:1180px){.hx-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.hx{padding:16px 12px 14px}.hx .mk-kpis{gap:8px}}
+/* Perlu perhatian: kepala halaman bergaya panel */
+.pp-head{background:radial-gradient(120% 140% at 100% 0%,#6b2f4f 0%,rgba(107,47,79,0) 55%),linear-gradient(135deg,#172b4d 0%,#2a2f5e 100%);color:#fff;border-radius:14px;padding:18px 22px;box-shadow:0 10px 30px -14px rgba(23,43,77,.55)}
+.pp-head p{color:rgba(255,255,255,.65)!important}
+.pp-head .pp-chips span{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);color:rgba(255,255,255,.75)}
+.pp-head .pp-chips b{color:#fff}
+/* Poles umum */
+body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,235,251,0) 70%) no-repeat,var(--bg)}
+.mk-card{box-shadow:0 1px 2px rgba(23,43,77,.04),0 14px 34px -26px rgba(23,43,77,.35)}
+.kw-hero .mk-card{box-shadow:none}
+.mk-tabs button.on{text-shadow:0 0 .01px currentColor}
+.hx .mk-kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.hx .mk-kpis:has(>.mk-kpi:nth-child(4):last-child),.hx .mk-kpis:has(>.mk-kpi:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+@media (max-width:700px){.hx .mk-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media (max-width:700px){#mk-toolbar:has(.tb-plist){z-index:5000}}

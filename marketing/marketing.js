@@ -635,10 +635,43 @@ function toolbarHtml() {
     ${S.popOpen === 'p' ? `<div class="tb-pop" role="dialog" aria-label="Pilih periode"><div class="tb-pre">${PRESETS.map(([k, l]) => `<button type="button" data-pre="${k}" class="${on === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="tb-cus"><span class="tb-lab">Pilih sendiri</span><div class="mk-seg tb-modes">${[['d', 'Hari'], ['m', 'Bulan'], ['y', 'Tahun'], ['r', 'Rentang']].map(([k, l]) => `<button type="button" data-pm="${k}" class="${S.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="tb-inputs">${custom}</div></div></div>` : ''}</div>
     ${cmpPill(months, years)}
-    ${areaOk ? `<label class="tb-pill tb-sel"><span class="sr">Area</span><select data-f="area" aria-label="Area"${ME?.area ? ' disabled title="Akun ini dibatasi satu area"' : ''}><option value="">Semua area</option>${Object.entries(AREAS).map(([k, l]) => `<option value="${k}"${S.area === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
-    ${scoped ? `<label class="tb-pill tb-sel"><span class="sr">Outlet</span><select data-f="outlet" aria-label="Outlet"><option value="">Semua outlet</option>${outlets.map(l => `<option value="${l.id}"${S.outlet === l.id ? ' selected' : ''}>${esc(l.short)}${l.status === 'OPEN' ? '' : l.status === 'CLOSED_TEMPORARILY' ? ' (tutup sementara)' : ' (tutup)'}</option>`).join('')}</select></label>` : ''}
+    ${areaOk ? areaPick() : ''}
+    ${scoped ? outletPick() : ''}
     ${(S.outlet || (S.area && !ME?.area)) && areaOk ? '<button type="button" class="tb-reset" data-clear>Hapus filter</button>' : ''}</div>`;
 }
+// Pemilih area & outlet (owner 16 Des): menu sendiri — cari, dikelompokkan per area, status sebagai label kecil.
+const PIN_IC = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.5s4.5-4.2 4.5-7.8A4.5 4.5 0 0 0 3.5 6.7c0 3.6 4.5 7.8 4.5 7.8Z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="6.6" r="1.6" fill="currentColor"/></svg>';
+const STORE_IC = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.5 3.6 2.5h8.8l1.1 4M2.5 6.5h11M2.5 6.5v7h11v-7M6.5 13.5v-3.5h3v3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+const AREA_NM = { 1: 'Jogja & sekitarnya', 2: 'Solo Raya', 3: 'Semarang & sekitarnya' };
+const stTag = l => l.status === 'OPEN' ? '' : `<span class="tb-st ${l.status === 'CLOSED_TEMPORARILY' ? 'tmp' : 'off'}">${l.status === 'CLOSED_TEMPORARILY' ? 'Tutup sementara' : 'Tutup'}</span>`;
+function areaPick() {
+  const lock = !!ME?.area, n = a => D.locations.filter(l => !a || l.area === a).length;
+  return `<div class="tb-pop-wrap tb-half"><button type="button" class="tb-pill tb-pick${S.popOpen === 'a' ? ' open' : ''}" ${lock ? 'disabled title="Akun ini dibatasi satu area"' : 'data-pop="a"'} aria-expanded="${S.popOpen === 'a'}">${PIN_IC}<span>${esc(S.area ? AREA_NM[S.area] : 'Semua area')}</span><i class="tb-car"></i></button>
+    ${S.popOpen === 'a' ? `<div class="tb-pop tb-plist" role="dialog" aria-label="Pilih area"><div class="tb-ph">Area</div>${[['', 'Semua area'], ...Object.entries(AREA_NM)].map(([k, l]) => `<button type="button" class="tb-oi${S.area === k ? ' on' : ''}" data-pick-a="${k}"><span class="tb-on">${esc(l)}</span><small>${n(k)} outlet</small><i class="tb-ck">✓</i></button>`).join('')}</div>` : ''}</div>`;
+}
+function outletPick() {
+  const cur = S.outlet && D.locById[S.outlet], list = D.locations.filter(l => !S.area || l.area === S.area);
+  const grp = a => list.filter(l => l.area === a).sort((x, y) => (x.status === 'OPEN' ? 0 : 1) - (y.status === 'OPEN' ? 0 : 1) || x.short.localeCompare(y.short));
+  const item = l => `<button type="button" class="tb-oi${S.outlet === l.id ? ' on' : ''}${l.status === 'OPEN' ? '' : ' dim'}" data-pick-o="${l.id}" data-q="${esc((l.short + ' ' + (l.city || '')).toLowerCase())}"><span class="tb-on">${esc(l.short)}</span>${stTag(l)}<i class="tb-ck">✓</i></button>`;
+  return `<div class="tb-pop-wrap tb-half"><button type="button" class="tb-pill tb-pick${S.popOpen === 'o' ? ' open' : ''}${cur ? ' set' : ''}" data-pop="o" aria-expanded="${S.popOpen === 'o'}">${STORE_IC}<span>${esc(cur ? cur.short : 'Semua outlet')}</span><i class="tb-car"></i></button>
+    ${S.popOpen === 'o' ? `<div class="tb-pop tb-plist tb-olist" role="dialog" aria-label="Pilih outlet"><div class="tb-search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.5 10.5 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><input type="search" data-osearch placeholder="Cari outlet…" autocomplete="off" aria-label="Cari outlet"></div>
+      <div class="tb-oscroll"><button type="button" class="tb-oi${!S.outlet ? ' on' : ''}" data-pick-o=""><span class="tb-on">Semua outlet</span><small>${list.length} outlet</small><i class="tb-ck">✓</i></button>
+      ${['1', '2', '3'].filter(a => grp(a).length).map(a => `<div class="tb-og"><div class="tb-ph">${esc(AREA_NM[a])}<span>${grp(a).length}</span></div>${grp(a).map(item).join('')}</div>`).join('')}
+      <p class="tb-onone" hidden>Outlet tidak ditemukan</p></div></div>` : ''}</div>`;
+}
+document.addEventListener('click', e => {
+  if (!D) return;
+  const po = e.target.closest('[data-pick-o]'); if (po) { S.outlet = po.dataset.pickO; S.popOpen = false; resetPages(); return render(); }
+  const pa = e.target.closest('[data-pick-a]'); if (pa) { const v = pa.dataset.pickA; S.area = v; if (S.outlet && v && D.locById[S.outlet]?.area !== v) S.outlet = ''; S.popOpen = false; resetPages(); return render(); }
+});
+document.addEventListener('input', e => {
+  const s = e.target.closest('[data-osearch]'); if (!s) return;
+  const q = s.value.trim().toLowerCase(), box = s.closest('.tb-olist'); let any = 0;
+  box.querySelectorAll('[data-q]').forEach(b => { const m = !q || b.dataset.q.includes(q); b.hidden = !m; if (m) any++; });
+  box.querySelectorAll('.tb-og').forEach(g => { g.hidden = ![...g.querySelectorAll('[data-q]')].some(b => !b.hidden); });
+  box.querySelector('[data-pick-o=""]').hidden = !!q; box.querySelector('.tb-onone').hidden = !!any;
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-osearch]')) { e.preventDefault(); e.target.closest('.tb-olist').querySelector('[data-q]:not([hidden])')?.click(); } });
 function cmpPill(months, years) {
   const c = S.cmp || 'ly', kind = c.startsWith('m:') ? 'm' : c.startsWith('y:') ? 'y' : c === 'r' ? 'r' : '';
   const cm = c.startsWith('m:') ? c.slice(2) : prevMonth(S.mode === 'm' ? S.month : D.until.slice(0, 7)), cy = c.startsWith('y:') ? c.slice(2) : String(+D.until.slice(0, 4) - 1);
@@ -673,8 +706,39 @@ document.addEventListener('change', e => {
   if (k !== 'gran' && k !== 'area' && k !== 'outlet' && S.mode !== 'r') S.popOpen = false;
   resetPages(); render();
 });
+// Panel utama (owner 16 Des): kartu angka teratas tiap tab dibungkus panel navy + "Inti temuan" khusus tab itu.
+// Kartu dipindah apa adanya (klik, rincian Interaksi, grafik kecil tetap berfungsi).
+const HERO = { ringkasan: ['Ringkasan semua kanal', null], maps: ['Google Maps · performa outlet', ['maps']], ulasan: ['Ulasan Google', ['ulasan']], ig: ['Instagram', ['ig']], iklan: ['Iklan Meta', ['iklan']] };
+function srcOfText(t) {
+  const p = t.replace(/<[^>]+>/g, ''), kd = ATT_KINDS.find(([re]) => re.test(p));
+  if (kd) { try { const m = kd[1](); if (m) return m.go || m.src; } catch { } }
+  return /pencarian/i.test(p) ? 'cari' : /instagram|postingan|reels|jangkauan|followers|konten/i.test(p) ? 'ig' : /iklan|belanja|meta|kampanye/i.test(p) ? 'iklan' : /ulasan|rating|bintang|dibalas/i.test(p) ? 'ulasan' : 'maps';
+}
+function briefFor(srcs) {
+  const seen = new Set(); let all = []; try { all = [...insights(), ...analisa().L]; } catch { all = []; }
+  all = all.filter(x => { const k = attKey(x[2]); if (seen.has(k)) return false; seen.add(k); return true; }).map(x => ({ x, src: srcOfText(x[2]) })).filter(a => canTab(a.src));
+  if (srcs) all = all.filter(a => srcs.includes(a.src));
+  const rank = c => c === 'bad' ? 0 : c === 'warn' ? 1 : c === 'good' ? 2 : 3;
+  all.sort((a, b) => rank(a.x[0]) - rank(b.x[0]));
+  // Seimbang: maks. 2 yang perlu perhatian + 2 kabar baik/catatan, sisanya diisi yang ada.
+  const bad = all.filter(a => rank(a.x[0]) < 2), good = all.filter(a => rank(a.x[0]) >= 2), pick = [...bad.slice(0, 2), ...good.slice(0, 2)];
+  for (const a of [...bad.slice(2), ...good.slice(2)]) { if (pick.length >= 4) break; pick.push(a); }
+  return pick.sort((a, b) => rank(a.x[0]) - rank(b.x[0])).map(a => a.x);
+}
+function heroize(v) {
+  const H = HERO[S.tab]; if (!H) return; const g = v.querySelector('.mk-kpis'); if (!g || g.closest('.hx')) return;
+  const prev = g.previousElementSibling; if (prev?.matches('h3.mk-sec')) prev.remove();
+  const nx = g.nextElementSibling; if (nx?.matches('.ms-att')) nx.remove();
+  const items = briefFor(H[1]), bad = items.some(i => i[0] === 'bad' || i[0] === 'warn');
+  const eye = S.tab === 'ig' && D.ig ? `Instagram · @${D.ig.username}` : S.tab === 'iklan' ? 'Iklan Meta · semua akun' : `${H[0]} · ${scopeLabel()}`;
+  const box = document.createElement('section'); box.className = 'kw-hero hx';
+  box.innerHTML = `<div class="kh-top"><span class="kh-eye">${esc(eye)}</span><span class="kh-when">${esc(periodLabel())} · ${esc(S.cmp === 'none' ? 'tanpa pembanding' : vsLabel())}</span></div>
+    <div class="hx-grid"><div class="hx-main"></div><div class="kh-brief"><span class="kh-lab">Inti temuan</span>${items.length ? `<ol>${items.map(([c, , t, s]) => `<li class="${c === 'warn' ? 'bad' : c}"${c === 'bad' || c === 'warn' ? ` data-att="${esc(attKey(t))}" role="link" tabindex="0"` : ''}>${t}${s ? `<small>${s}</small>` : ''}</li>`).join('')}</ol>` : '<p class="hx-none">Tidak ada catatan khusus untuk periode ini — semua ukuran dalam batas wajar.</p>'}
+    <small class="kh-foot">Dihitung otomatis dari data terbaru${bad ? ' · klik butir merah untuk grafiknya' : ''}</small></div></div>`;
+  g.replaceWith(box); box.querySelector('.hx-main').append(g);
+}
 function resetPages() { S.pg = {}; S.open = null; }
-function drawToolbar() { const t = $('#mk-toolbar'); t.hidden = S.tab === 'akun'; if (!t.hidden) t.innerHTML = toolbarHtml(); }
+function drawToolbar() { const t = $('#mk-toolbar'); t.hidden = S.tab === 'akun'; if (!t.hidden) { t.innerHTML = toolbarHtml(); if (S.popOpen === 'o' && matchMedia('(pointer:fine)').matches) t.querySelector('[data-osearch]')?.focus(); } }
 
 // ---------- keterangan kapan data ditarik & sampai tanggal berapa (owner 15 Des) ----------
 const pulledTxt = () => new Date(D.updatedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\./g, '.') + ' WIB';
@@ -709,6 +773,7 @@ function render() {
   const v = view(), y = scrollY, fade = lastViewTab !== S.tab; lastViewTab = S.tab;
   if (!fade) v.style.minHeight = v.offsetHeight + 'px';
   v.innerHTML = ''; v.onclick = null; v.className = fade ? 'mk-fade' : ''; fn(v);
+  try { heroize(v); } catch (err) { console.warn('hero', err); }
   v.style.minHeight = '';
   if (!fade && Math.abs(scrollY - y) > 1) scrollTo(0, y);
 }
@@ -1599,7 +1664,7 @@ function vCari(el) {
         <div class="kh-spark">${sp}<div class="kh-sx"><span>${mLabel(m12[0] + '-01')}</span><span><i class="kh-l1"></i>12 bulan <i class="kh-l2"></i>tahun lalu</span><span>${mLabel(m12.at(-1) + '-01')}</span></div></div></div>
       <div class="kh-stats">${stat('t', 'Semua pencarian')}${v2 ? stat('og', 'Mengandung "ogura"') + stat('ml', 'Mengandung "malmil"') : stat('g', 'Pencarian umum')}
         <div class="kh-mix"><div class="kh-mixh"><span>Komposisi</span><span>${pctTxt(bShare)} merek · ${pctTxt(1 - bShare)} umum</span></div><div class="kh-bar"><i style="width:${(bShare * 100).toFixed(1)}%"></i></div></div></div>
-      <div class="kh-brief"><span class="kh-lab">Inti temuan</span><ol>${brief.map(([c, txt]) => `<li class="${c}">${txt}</li>`).join('')}</ol><small>Dihitung otomatis dari data terbaru · berubah setiap ada data baru</small></div>
+      <div class="kh-brief"><span class="kh-lab">Inti temuan</span><ol>${brief.map(([c, txt]) => `<li class="${c}">${txt}</li>`).join('')}</ol><small class="kh-foot">Dihitung otomatis dari data terbaru · berubah setiap ada data baru</small></div>
     </div></section>`;
   // ---------- 2. Tren 12 bulan (format Ringkasan) ----------
   const tiles = `<section class="tr-sec kw-tiles"><div class="tr-head"><div><h2>Tren 12 bulan</h2><p>angka besar = ${esc(when)}, dibanding bulan yang sama tahun lalu</p></div>
