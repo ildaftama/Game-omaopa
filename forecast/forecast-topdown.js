@@ -930,7 +930,7 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
    return row;});
   let prodSehat=null;try{prodSehat=(window.ForecastWasteLost?.health?.()?.items||[]).map(x=>({produk:x.label,status:x.status,wastePersenOmzet:x.wasteOfOmzet!=null?r1(x.wasteOfOmzet):null,lostPersen:x.lostPct!=null?r1(x.lostPct):null}));}catch{}
   const t=totals(c),fo=factoryOrders();
-  return {tanggal:date,hari:dateLabel(date),prediksiOmzetReguler:c.pred?.pure!=null?Math.round(c.pred.pure):null,targetRencana:Math.round(draft.target||0),rencanaOmzetReguler:Math.round(t.val),rencanaPcs:t.pcs+t.extra,estimasiOmzetDariRencana:(()=>{const v=estTotal(c);return v==null?null:Math.round(v);})(),
+  return {tanggal:date,hari:dateLabel(date),prediksiOmzetReguler:(()=>{const p0=window.ForecastDashboard?.predict?.(date);return p0?.pure!=null?Math.round(p0.pure):c.pred?.pure!=null?Math.round(c.pred.pure):null;})(),targetRencana:Math.round(draft.target||0),rencanaOmzetReguler:Math.round(t.val),rencanaPcs:t.pcs+t.extra,estimasiOmzetDariRencana:(()=>{const v=estTotal(c);return v==null?null:Math.round(v);})(),
    bufferSaranPersen:c.net.pct,batas:{wastePersen:c.W,lostPersen:c.L},waste7Jaringan:c.wl?.net?.wastePct!=null?r1(c.wl.net.wastePct):null,
    saranHalaman:[txt(eventAdvice(c)),txt(dayWarn()),txt(netWhy(c)),txt(rainSummary(c))].filter(Boolean).join(' | ').slice(0,1500),
    produk28Hari:prodSehat,pesananPabrikPcs:fo?fo.qty.reduce((a,b)=>a+b,0):null,outlet};
