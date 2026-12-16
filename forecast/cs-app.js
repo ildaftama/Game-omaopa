@@ -233,6 +233,8 @@ function chatSetup(r){
  const serverClock=()=>{if(clockOff!=null)return Promise.resolve(clockOff);if(clockP)return clockP;
   clockP=(async()=>{try{const t0=Date.now();await setDoc(presRef(),{at:serverTimestamp(),online:true},{merge:true});const t1=Date.now(),d=await getDoc(presRef()),at=d.data()?.at?.toMillis?.();
    clockOff=at?Math.round(at-(t0+t1)/2):0;if(Math.abs(clockOff)<30e3)clockOff=0;}catch{clockOff=0;}return clockOff;})();return clockP;};
+ window.ForecastPresenceAct=act=>beat({act:{pg:'cs',tab:String(act.tab||'').slice(0,24),idle:!!act.idle,hid:!!act.hid,t:Math.floor(+act.t||0)}});
+ window.ForecastCsView=()=>S.view;
  window.ForecastMarkSeen=async(field,t)=>{if(!['chatRead','noticeRead'].includes(field)||!(t>0)||t<=(seenSent[field]||0)||!auth.currentUser)return;seenSent[field]=t;const k=LOGK[field];
   if(!seenLog[k]){try{const d=await getDoc(presRef());seenLog[k]=(d.data()?.[k]||[]).filter(x=>x&&x.m>0).slice(-30);}catch{seenLog[k]=[];}}
   if((seenLog[k].at(-1)?.m||0)>=Math.floor(t))return beat({[field]:Timestamp.fromMillis(Math.floor(t))});

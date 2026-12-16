@@ -1,0 +1,26 @@
+/* Siapa yang online — khusus Master (owner 2026-12-16) */
+.fo-online{position:relative;display:inline-flex;align-items:center;margin-right:8px}
+.fo-online.fo-fixed{position:fixed;top:12px;right:16px;z-index:4800;margin:0}
+.fo-pill{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 12px;border:1px solid #d6e0ea;border-radius:999px;background:#fff;color:#33424f;font:inherit;font-size:13px;cursor:pointer;box-shadow:0 1px 2px rgba(20,40,60,.05)}
+.fo-pill:hover{background:#f3f7fb}
+.fo-pill b{color:#172b42}
+.fo-dot{width:8px;height:8px;border-radius:50%;background:#2f9e5b;box-shadow:0 0 0 3px rgba(47,158,91,.18)}
+.fo-avs{display:inline-flex;margin-left:2px}
+.fo-av{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-style:normal;font-size:11px;font-weight:700;color:#fff;background:#2f9e5b;border:2px solid #fff;flex:none}
+.fo-avs .fo-av{margin-left:-7px}.fo-avs .fo-av:first-child{margin-left:0}
+.fo-av.idle{background:#d39b2a}.fo-av.away{background:#9aa6b2}
+.fo-panel{position:absolute;top:calc(100% + 8px);right:0;width:min(380px,92vw);max-height:70vh;overflow:auto;background:#fff;border:1px solid #e0e7ed;border-radius:14px;box-shadow:0 14px 40px rgba(15,28,42,.18);z-index:5000;text-align:left}
+.fo-head{padding:12px 14px;border-bottom:1px solid #edf1f5;display:grid;gap:2px}
+.fo-head b{font-size:14px;color:#172b42}.fo-head small{font-size:12px;color:#6d7d8d}
+.fo-panel ul{list-style:none;margin:0;padding:6px}
+.fo-panel li{display:grid;grid-template-columns:32px 1fr;gap:4px 10px;align-items:start;padding:9px 8px;border-radius:10px}
+.fo-panel li:hover{background:#f6f9fc}
+.fo-panel li .fo-av{width:30px;height:30px;font-size:13px;border:0}
+.fo-panel li div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.fo-panel li b{font-size:13.5px;color:#172b42}.fo-panel li small{font-size:11.5px;color:#6d7d8d}
+.fo-where{font-size:12.5px;color:#33424f}
+.fo-st{grid-column:2;font-style:normal;font-size:11.5px;font-weight:600;justify-self:start;border-radius:999px;padding:2px 8px}
+.fo-st.on{background:#e4f4ea;color:#1d6b3c}.fo-st.idle{background:#fbf0d9;color:#8a5f0c}.fo-st.away{background:#eef1f4;color:#5b6b7a}
+.fo-empty{padding:14px;margin:0;font-size:13px;color:#6d7d8d}
+.fo-foot{margin:0;padding:8px 14px 12px;font-size:11.5px;color:#8592a0;border-top:1px solid #edf1f5}
+@media (max-width:640px){.fo-avs{display:none}.fo-pill{padding:0 10px}}

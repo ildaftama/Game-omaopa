@@ -387,7 +387,8 @@ match /csSheet/{month} {
 match /forecastPresence/{uid} {
   allow read: if forecastCommunity();
   allow create, update: if request.auth != null && request.auth.uid == uid && forecastCommunity()
-    && request.resource.data.keys().hasOnly(['name','role','char','at','online','chatRead','noticeRead','chatReads','noticeReads'])
+    && request.resource.data.keys().hasOnly(['name','role','char','at','online','chatRead','noticeRead','chatReads','noticeReads','act'])
+    && request.resource.data.get('act', {}) is map && request.resource.data.get('act', {}).size() <= 6
     && request.resource.data.get('chatReads', []) is list && request.resource.data.get('chatReads', []).size() <= 40
     && request.resource.data.get('noticeReads', []) is list && request.resource.data.get('noticeReads', []).size() <= 40
     && request.resource.data.get('chatRead', request.time) is timestamp
