@@ -8,6 +8,9 @@ import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, query, 
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-functions.js';
 
 const KEY = 'reference_00000000000000a0_0';
+// Arsip permanen performa harian Google (owner 16 Des): hari yang sudah keluar dari jendela ±540 hari Google.
+const ARC_KEY = 'reference_00000000000000a1_0';
+let ARC = null;
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('dev');
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,12 +36,12 @@ app.addEventListener('animationend', () => app.classList.remove('mk-fade'));
 function gateMsg(html) { gate.hidden = false; app.hidden = true; gate.innerHTML = `<div class="mk-card mk-gate-card mk-fade"><span class="mk-eyebrow">OMA OPA CAKERY</span><h1>Marketing</h1>${html}</div>`; }
 // Status memuat: kartu yang sama, hanya teksnya berganti (tanpa animasi ulang = tidak berkedip; owner 15 Des).
 function gateLoad(t) { const c = gate.querySelector('[data-load]'); if (c && !gate.hidden) { c.querySelector('.mk-sub').textContent = t; return; } gateMsg(`<p class="mk-sub">${esc(t)}</p><div class="mk-bar"><i></i></div>`); gate.firstElementChild.dataset.load = ''; }
-async function decode(d) {
+async function decode(d, kind = 'marketing') {
   const bytes = Uint8Array.from(atob(d.payload), c => c.charCodeAt(0));
   const raw = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', raw)), b => b.toString(16).padStart(2, '0')).join('');
   if (hash !== d.sha256) throw Error('checksum');
-  const x = JSON.parse(new TextDecoder().decode(raw)); if (x.kind !== 'marketing') throw Error('kind'); return x;
+  const x = JSON.parse(new TextDecoder().decode(raw)); if (x.kind !== kind) throw Error('kind'); return x;
 }
 // ---- Chat tim marketing & siapa yang online (owner 15 Des) ----
 // Modul chat Forecast (../forecast/forecast-chat.js) dipakai ulang dengan ruang sendiri: marketingChat + marketingPresence.
@@ -131,7 +134,7 @@ if (DEV) {
     if (fn === 'mkBalasan') { if (d.aksi === 'daftar') return { list: Object.values(mem.rb) }; const rid = d.name.split('/').pop(); if (d.aksi === 'draf') mem.rb[rid] = { rid, teks: d.teks, status: 'draf', olehNama: 'Uji' }; if (d.aksi === 'hapus') delete mem.rb[rid]; return { ok: true }; }
     if (fn === 'mkKirimBalasan') { const rid = d.name.split('/').pop(); mem.rb[rid] = { rid, teks: d.teks, status: 'terkirim', dikirimOlehNama: 'Master' }; return { ok: true }; } };
   if (canManage()) { addAkunTab(); loadAkun().catch(() => {}); }
-  fetch('./.dev-data.json').then(r => r.json()).then(async x => { await loadReplies(); ready(x); $('#mk-user').hidden = false; chatInit({ uid: ME.uid, email: 'uji' }, ME.master ? 'Master' : 'Uji'); }).catch(e => gateMsg(`<p class="mk-sub">Data uji lokal tidak ada: ${esc(e.message)}</p>`));
+  fetch('./.dev-data.json').then(r => r.json()).then(async x => { try { ARC = await fetch('./.dev-arsip.json').then(r => r.ok ? r.json() : null); } catch {} await loadReplies(); ready(withArchive(x)); $('#mk-user').hidden = false; chatInit({ uid: ME.uid, email: 'uji' }, ME.master ? 'Master' : 'Uji'); }).catch(e => gateMsg(`<p class="mk-sub">Data uji lokal tidak ada: ${esc(e.message)}</p>`));
 } else {
   const fbApp = getApps().some(a => a.name === '[DEFAULT]') ? getApp() : initializeApp({ apiKey: 'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg', authDomain: 'oma-opa-game.firebaseapp.com', projectId: 'oma-opa-game', appId: '1:737187594894:web:07e8fdd4dbb2e5fa903fdf' });
   const auth = getAuth(fbApp), db = getFirestore(fbApp), DOMAIN = 'forecast.omaopa.fun', fns = getFunctions(fbApp, 'asia-southeast2');
@@ -195,9 +198,10 @@ if (DEV) {
       try { const a = await CALL('mkAkses', { aksi: 'saya' }); Object.assign(ME, { master: a.master, jenis: a.jenis, area: a.area || '' }); } catch {}
       if (canManage()) { addAkunTab(); loadAkun().catch(() => {}); }
       gateLoad('Mengunduh data marketing…');
-      const s = await getDoc(doc(db, 'forecastPlans', KEY));
+      const [s, sa] = await Promise.all([getDoc(doc(db, 'forecastPlans', KEY)), getDoc(doc(db, 'forecastPlans', ARC_KEY)).catch(() => null)]);
+      try { if (sa?.exists()) ARC = await decode(sa.data(), 'marketing-archive'); } catch {}
       if (!s.exists()) return gateMsg('<p class="mk-sub">Data marketing belum tersedia. Pembaruan otomatis pertama belum berjalan.</p>');
-      const x = await decode(s.data()); x._sha = s.data().sha256; await loadReplies(); ready(x);
+      const x = withArchive(await decode(s.data())); x._sha = s.data().sha256; await loadReplies(); ready(x);
       try { chatInit(user, chatName(user, role, raw)); } catch (e) { console.warn('chat', e); }
     } catch (e) { gateMsg(e?.code === 'permission-denied' ? '<p class="mk-sub">Akun ini belum bisa membaca data marketing. Hubungi Master.</p>' : `<p class="mk-sub">Data belum bisa dibuka (${esc(e.code || e.message)}). Coba muat ulang.</p>`); }
   });
@@ -210,7 +214,7 @@ if (DEV) {
     // data harian (±06.00 WIB): baca ulang hanya bila data di layar sudah >20 jam, paling sering 30 menit sekali
     if (Date.now() - new Date(D.updatedAt) > 20 * 36e5 && Date.now() - dataAt > 30 * 60e3 && idle > 60e3 && !busyNow()) {
       dataAt = Date.now();
-      try { const s = await getDoc(doc(db, 'forecastPlans', KEY)); if (s.exists() && s.data().sha256 !== D.raw._sha) { const x = await decode(s.data()); x._sha = s.data().sha256; const y = scrollY; S.tf[S.tab] = pickF(); D = prep(x); render(); scrollTo(0, y); } } catch {}
+      try { const s = await getDoc(doc(db, 'forecastPlans', KEY)); if (s.exists() && s.data().sha256 !== D.raw._sha) { const x = withArchive(await decode(s.data())); x._sha = s.data().sha256; const y = scrollY; S.tf[S.tab] = pickF(); D = prep(x); render(); scrollTo(0, y); } } catch {}
     }
   }, 20e3);
 }
@@ -386,6 +390,17 @@ const isBrand = k => /oma\s*(&|dan|n|and)?\s*opa/i.test(k);
 const IX = [['dir', 'Klik rute'], ['call', 'Telepon'], ['web', 'Klik situs'], ['chat', 'Chat'], ['menu', 'Klik menu'], ['food', 'Pesan makanan'], ['book', 'Booking']], IX_KEYS = IX.map(x => x[0]);
 const AREAS = { 1: 'Area 1 · Jogja & sekitarnya', 2: 'Area 2 · Solo Raya', 3: 'Area 3 · Semarang & sekitarnya' };
 function areaOf(l) { const c = `${l.city || ''} ${l.title || ''}`; if (/semarang|salatiga|ambarawa/i.test(c)) return '3'; if (/surakarta|solo|sukoharjo|karanganyar|sragen|boyolali|nusukan/i.test(c)) return '2'; return '1'; }
+// Sambungkan arsip di depan deret harian Google (hanya hari sebelum jendela data utama).
+function withArchive(x) {
+  const g = x?.gbp, a = ARC;
+  if (!g?.perLoc || !g.start || !a?.perLoc || !a.start || a.start >= g.start) return x;
+  const k = daysBetween(a.start, g.start);
+  for (const [id, s] of Object.entries(g.perLoc)) {
+    const A = a.perLoc[id] || {};
+    for (const m of Object.keys(s)) { const old = Array.isArray(A[m]) ? A[m].slice(0, k) : []; while (old.length < k) old.push(0); s[m] = old.concat(s[m]); }
+  }
+  g.start = a.start; return x;
+}
 function prep(x) {
   const g = x.gbp || {}, m = x.meta || {};
   const locations = (g.locations || []).map(l => ({ ...l, area: areaOf(l) }));

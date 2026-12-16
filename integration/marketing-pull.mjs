@@ -15,6 +15,10 @@ import { TX_KEY } from './esb-transactions.mjs';
 import { LOST_DAILY_KEY } from './lost-daily.mjs';
 
 export const MARKETING_KEY = 'reference_00000000000000a0_0';
+// Arsip permanen performa harian Google (owner 16 Des): Google hanya memberi ±540 hari ke belakang, jadi hari
+// paling lama hilang tiap pagi. Arsip menyimpan semua hari yang pernah ditarik (angka terbaru Google menimpa),
+// sehingga perbandingan tahun ke tahun tetap utuh. Dibaca halaman /marketing untuk hari sebelum jendela Google.
+export const ARCHIVE_KEY = 'reference_00000000000000a1_0';
 const GRAPH = 'https://graph.facebook.com/v23.0';
 // Wilayah outlet: Jawa Tengah (Area 2 Solo Raya, Area 3 Semarang, sebagian Area 1) dan DI Yogyakarta (Area 1).
 export const REG_IDX = { 'Central Java': 0, 'Special Region of Yogyakarta': 1 };
@@ -23,6 +27,7 @@ const IG_USER = process.env.MARKETING_IG || 'omaopacakery_jateng';
 const SINCE = '2025-01-01';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const iso = d => d.toISOString().slice(0, 10);
+const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5);
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
 const wibToday = () => iso(new Date(Date.now() + 7 * 3600e3));
 const log = (...a) => console.log(...a);
@@ -366,6 +371,16 @@ export async function main(argv = process.argv.slice(2)) {
     if (lo) log(`Lost sales: ${Object.keys(lo.byLoc).length} outlet, ${lo.from} s.d. ${lo.to}`);
     if (v) log(`Kunjungan (transaksi kasir): ${Object.keys(v.byLoc).length} outlet s.d. ${v.last}` + (v.unmapped.length ? `; tanpa profil Maps: ${v.unmapped.join(', ')}` : ''));
   }
+  // Arsip performa harian Google: gabungkan jendela hari ini ke arsip lama lalu simpan.
+  if (gbp?.perLoc && gbp.start) {
+    const arcFile = outFile ? outFile.replace(/\.json$/, '') + '-arsip.json' : null;
+    try {
+      const old = arcFile ? (fs.existsSync(arcFile) ? JSON.parse(fs.readFileSync(arcFile, 'utf8')) : null) : auth ? await readSmallDoc(ARCHIVE_KEY, auth.idToken) : null;
+      const arc = mergeArchive(old, gbp);
+      if (arcFile) fs.writeFileSync(arcFile, JSON.stringify(arc)); else if (auth) await writeSmallDoc(ARCHIVE_KEY, arc, auth.idToken, auth.uid);
+      log(`Arsip Google harian: ${arc.start} s.d. ${arc.last} (${Object.keys(arc.perLoc).length} lokasi, ${(zlib.gzipSync(Buffer.from(JSON.stringify(arc))).length / 1024).toFixed(0)} KB terkemas)`);
+    } catch (e) { log('Arsip Google harian gagal: ' + e.message); }
+  }
   const doc = { kind: 'marketing', schema: 1, updatedAt: new Date().toISOString(), until, meta: metaPart, gbp };
   fitMedia(doc, until);
   const size = Buffer.byteLength(JSON.stringify(doc));
@@ -373,6 +388,25 @@ export async function main(argv = process.argv.slice(2)) {
   if (outFile) { fs.writeFileSync(outFile, JSON.stringify(doc)); log('Tersimpan ke ' + outFile); return; }
   await writeSmallDoc(MARKETING_KEY, doc, auth.idToken, auth.uid);
   log('Tersimpan ke Firestore.');
+}
+
+// Gabung arsip lama + jendela Google terbaru. Per lokasi per metrik, satu deret harian dari start s.d. last;
+// angka Google terbaru menang untuk hari di jendelanya, hari yang sudah keluar jendela dipertahankan dari arsip.
+export function mergeArchive(arc, gbp) {
+  const a0 = arc?.start && arc?.perLoc ? arc : null;
+  const start = a0 && a0.start < gbp.start ? a0.start : gbp.start;
+  const last = a0 && a0.last > gbp.last ? a0.last : gbp.last, n = daysBetween(start, last) + 1, perLoc = {};
+  for (const id of new Set([...Object.keys(a0?.perLoc || {}), ...Object.keys(gbp.perLoc || {})])) {
+    const A = a0?.perLoc?.[id] || {}, G = gbp.perLoc?.[id] || {}, out = {};
+    for (const k of new Set([...Object.keys(A), ...Object.keys(G)])) {
+      const arr = new Array(n).fill(0);
+      const put = (src, s0) => { if (!Array.isArray(src)) return; const off = daysBetween(start, s0); src.forEach((v, i) => { if (off + i >= 0 && off + i < n) arr[off + i] = v; }); };
+      put(A[k], a0?.start); put(G[k], gbp.start);
+      out[k] = arr;
+    }
+    perLoc[id] = out;
+  }
+  return { kind: 'marketing-archive', schema: 1, updatedAt: new Date().toISOString(), start, last, perLoc };
 }
 
 // Gambar postingan IG & thumbnail iklan (owner 15 Des) memakai alamat CDN Meta yang panjang & kedaluwarsa (diperbarui tiap pagi).
