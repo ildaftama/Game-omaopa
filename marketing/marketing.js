@@ -715,8 +715,13 @@ function srcOfText(t) {
   return /pencarian/i.test(p) ? 'cari' : /instagram|postingan|reels|jangkauan|followers|konten/i.test(p) ? 'ig' : /iklan|belanja|meta|kampanye/i.test(p) ? 'iklan' : /ulasan|rating|bintang|dibalas/i.test(p) ? 'ulasan' : 'maps';
 }
 function briefFor(srcs) {
-  const seen = new Set(); let all = []; try { all = [...insights(), ...analisa().L]; } catch { all = []; }
-  all = all.filter(x => { const k = attKey(x[2]); if (seen.has(k)) return false; seen.add(k); return true; }).map(x => ({ x, src: srcOfText(x[2]) })).filter(a => canTab(a.src));
+  // Hasil disimpan per filter (periode, pembanding, area, outlet, versi data) — pindah tab tidak menghitung ulang.
+  const key = [periodLabel(), vsLabel(), S.cmp, S.area, S.outlet, S.mode, S.quick, S.day, S.month, S.year, S.from, S.to].join('|');
+  if (briefFor.k !== key || briefFor.d !== D) { briefFor.d = D;
+    const seen = new Set(); let raw = []; try { raw = [...insights(), ...analisa().L]; } catch { raw = []; }
+    briefFor.k = key; briefFor.v = raw.filter(x => { const k = attKey(x[2]); if (seen.has(k)) return false; seen.add(k); return true; }).map(x => ({ x, src: srcOfText(x[2]) }));
+  }
+  let all = briefFor.v.filter(a => canTab(a.src));
   if (srcs) all = all.filter(a => srcs.includes(a.src));
   const rank = c => c === 'bad' ? 0 : c === 'warn' ? 1 : c === 'good' ? 2 : 3;
   all.sort((a, b) => rank(a.x[0]) - rank(b.x[0]));
@@ -755,10 +760,11 @@ function heroize(v) {
   box.innerHTML = `<div class="kh-top"><span class="kh-eye">${esc(eye)}</span><span class="kh-when">${esc(periodLabel())} · ${esc(S.cmp === 'none' ? 'tanpa pembanding' : vsLabel())}</span></div>
     <div class="hx-grid"><div class="hx-main"></div><div class="kh-brief">${(() => { const q = c => g.querySelectorAll(`.mk-delta${c}:not([title*="dibalas"])`).length; return momentumRing(q('.up'), q('.down'), q('')); })()}<span class="kh-lab">Inti temuan</span>${items.length ? `<ol>${items.map(([c, , t, s]) => `<li class="${c === 'warn' ? 'bad' : c}"${c === 'bad' || c === 'warn' ? ` data-att="${esc(attKey(t))}" role="link" tabindex="0"` : ''}>${t}${s ? `<small>${s}</small>` : ''}</li>`).join('')}</ol>` : '<p class="hx-none">Tidak ada catatan khusus untuk periode ini — semua ukuran dalam batas wajar.</p>'}
     <small class="kh-foot">Dihitung otomatis dari data terbaru${bad ? ' · klik butir merah untuk grafiknya' : ''}</small></div></div>`;
+  const nk = g.querySelectorAll(':scope>.mk-kpi').length; g.classList.add(nk === 2 || nk === 4 ? 'c2' : 'c3');
   g.replaceWith(box); box.querySelector('.hx-main').append(g);
 }
 function resetPages() { S.pg = {}; S.open = null; }
-function drawToolbar() { const t = $('#mk-toolbar'); t.hidden = S.tab === 'akun'; if (!t.hidden) { t.innerHTML = toolbarHtml(); if (S.popOpen === 'o' && matchMedia('(pointer:fine)').matches) t.querySelector('[data-osearch]')?.focus(); } }
+function drawToolbar() { const t = $('#mk-toolbar'); t.hidden = S.tab === 'akun'; if (!t.hidden) { t.innerHTML = toolbarHtml(); t.classList.toggle('pop-on', S.popOpen === 'o' || S.popOpen === 'a'); if (S.popOpen === 'o' && matchMedia('(pointer:fine)').matches) t.querySelector('[data-osearch]')?.focus(); } }
 
 // ---------- keterangan kapan data ditarik & sampai tanggal berapa (owner 15 Des) ----------
 const pulledTxt = () => new Date(D.updatedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\./g, '.') + ' WIB';
