@@ -452,9 +452,19 @@ exports.mkIklan = onCall(async (req) => {
   const drafCol = db().collection('marketingIklanDraf');
   const fileDraf = (draf) => { const fp = String(draf?.file?.path || ''); return fp.startsWith(VID_DIR + p.uid + '/') ? fp : ''; };
   const drafMilik = async (id) => { const r = drafCol.doc(potong(id, 60) || '-'), s = await r.get(); if (!s.exists || s.get('pemilik') !== p.uid) throw new HttpsError('not-found', 'Draf tidak ditemukan.'); return [r, s]; };
+  // Draf tim (owner 16 Des): draf semua pembuat iklan (Master, Manajer Marketing, tim marketing ber-hak draf) saling terlihat —
+  // hanya bisa DILIHAT & disalin; mengubah/menghapus tetap khusus pemiliknya (drafMilik). Tim Outlet/Pemantau tidak sampai sini (isPembuat).
   if (aksi === 'drafDaftar') {
-    const q = await drafCol.where('pemilik', '==', p.uid).limit(60).get();
-    return { list: q.docs.map((x) => ({ id: x.id, ringkas: x.get('ringkas') || {}, diubah: iso(x.get('diubah')) })).sort((a, b) => String(b.diubah).localeCompare(String(a.diubah))) };
+    const [q, t] = await Promise.all([drafCol.where('pemilik', '==', p.uid).limit(60).get(), drafCol.orderBy('diubah', 'desc').limit(100).get()]);
+    const urut = (a) => a.sort((x, y) => String(y.diubah).localeCompare(String(x.diubah)));
+    return { list: urut(q.docs.map((x) => ({ id: x.id, ringkas: x.get('ringkas') || {}, diubah: iso(x.get('diubah')) }))),
+      tim: urut(t.docs.filter((x) => x.get('pemilik') !== p.uid).map((x) => ({ id: x.id, nama: x.get('nama') || 'Anggota tim', ringkas: x.get('ringkas') || {}, diubah: iso(x.get('diubah')) }))) };
+  }
+  if (aksi === 'drafLihat') {   // lihat draf anggota tim (baca saja)
+    const s = await drafCol.doc(potong(d.id, 60) || '-').get(); if (!s.exists) throw new HttpsError('not-found', 'Draf tidak ditemukan — mungkin sudah diajukan atau dihapus pembuatnya.');
+    const draf = s.get('draf') || null, fp = String(draf?.file?.path || '');
+    if (fp.startsWith(VID_DIR)) { const ada = (await ember().file(fp).exists())[0]; if (ada) draf.file.url = await urlVideo(fp); else delete draf.file; }
+    return { draf, nama: s.get('nama') || '', milik: s.get('pemilik') === p.uid };
   }
   if (aksi === 'drafSimpan') {
     const draf = d.draf && typeof d.draf === 'object' ? d.draf : null;

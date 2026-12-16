@@ -1644,3 +1644,6 @@ body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,2
 .mk-kpi[data-go]:hover .k-label::after,.mk-kpi[data-kto]:hover .k-label::after,.mk-kpi[data-rank]:hover .k-label::after{transform:translateX(2px);color:var(--sub)}
 .hx.lt .mk-kpi[data-kto]:hover,.hx.lt .mk-kpi[data-rank]:hover{background:#fff!important;border-color:color-mix(in srgb,var(--acc) 30%,#dde3ec)!important}
 .mk-review.pp-flash{border-radius:12px}
+/* Draf tim (16 Des) */
+.df-vis{margin-top:10px}
+.df-med{display:block;width:100%;max-height:320px;object-fit:contain;border-radius:12px;background:#f3f5f9;margin-bottom:10px}
