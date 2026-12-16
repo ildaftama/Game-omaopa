@@ -743,6 +743,7 @@ Aturan:
 - Iklan berumur < 24 jam sejak mulai tayang, atau pemutaran < 40 / tayangan < 500: tandai keputusan "tunggu data", keyakinan "rendah", dan JANGAN menyarankan menghentikan atau mengubah iklan itu (fase belajar Meta). Sebut di peringatan bahwa evaluasi terlalu dini bisa menyesatkan.
 - Perubahan budget maksimal ±20% per langkah, tunggu 2–3 hari sebelum naik lagi. Kampanye dengan budget di tingkat kampanye (cbo=true): budget dibagi otomatis — sarankan jeda iklan yang buruk supaya budget pindah, bukan ubah budget iklan.
 - "rumus" pada data = penilaian otomatis web (skor retensi 0–100 dan putusan). Boleh setuju atau tidak; jelaskan bila tidak setuju.
+- sasaran.titik_lokasi = titik outlet + radius (dari Meta). Bila semua daftar lokasi kosong, tulis "sasaran lokasi tidak terbaca" — jangan simpulkan iklan tanpa sasaran.
 - Bandingkan antar iklan dalam kampanye yang sama bila ada lebih dari satu (materi sama di outlet berbeda → beda performa biasanya karena lokasi/sasaran, bukan materi).
 - Sebut angka konkret (mis. "hook 18% vs patokan 30%", "Rp3.300/chat vs biasanya Rp31.000"). Bila data tidak cukup, katakan terus terang.
 - Nama merek ditulis "Oma Opa" / "Oma Opa Cakery" (dengan spasi). Jangan mengarang produk, harga, atau promo.
@@ -789,11 +790,13 @@ async function bjTarik(tok, acc, ids) {   // data real-time satu akun iklan: inf
   const LEN = {}; await Promise.all(vids.map((id) => graph(tok, id, { fields: 'length' }).then((x) => { LEN[id] = bjN(x.length); }).catch(() => null)));
   const out = {};
   for (const v of info.data || []) {
-    const s = v.adset || {}, c = v.campaign || {}, cr = v.creative || {}, tg = s.targeting || {}, loc = tg.geo_locations?.custom_locations || [];
+    const s = v.adset || {}, c = v.campaign || {}, cr = v.creative || {}, tg = s.targeting || {}, geo = tg.geo_locations || {}, loc = [...(geo.custom_locations || []), ...(geo.places || [])];
     out[v.id] = { id: v.id, nama: v.name || '', status: v.effective_status || '', kampanye: c.name || '', tujuan: c.objective || '', optimasi: s.optimization_goal || '', fase_belajar: s.learning_stage_info?.status || '',
       mulai: s.start_time || v.created_time || '', selesai: s.end_time || '', budget_harian: Math.round(bjN(s.daily_budget) || bjN(c.daily_budget)), budget_total: Math.round(bjN(s.lifetime_budget) || bjN(c.lifetime_budget)),
       cbo: !s.daily_budget && !s.lifetime_budget && !!(c.daily_budget || c.lifetime_budget),
-      sasaran: { usia: [tg.age_min || null, tg.age_max || null], titik: loc.length, radius_km: loc.length ? Math.max(...loc.map((l) => bjN(l.radius))) : null, platform: tg.publisher_platforms || 'otomatis' },
+      sasaran: { usia: [tg.age_min || null, tg.age_max || null], titik_lokasi: loc.slice(0, 40).map((l) => `${potong(l.name || l.address_string || 'titik', 50)} (${bjN(l.radius)} ${l.distance_unit === 'mile' ? 'mil' : 'km'})`),
+        kota: (geo.cities || []).slice(0, 20).map((x) => `${x.name}${x.radius ? ` (+${x.radius} ${x.distance_unit === 'mile' ? 'mil' : 'km'})` : ''}`), wilayah: (geo.regions || []).map((x) => x.name), negara: geo.countries || [],
+        jenis_lokasi: geo.location_types || [], advantage_audience: !!tg.targeting_automation?.advantage_audience, platform: tg.publisher_platforms || 'otomatis (Advantage+ penempatan)' },
       materi: { jenis: cr.video_id || cr.object_story_spec?.video_data ? 'video' : 'gambar', durasi_dtk: Math.round((LEN[cr.video_id] || LEN[cr.object_story_spec?.video_data?.video_id] || 0) * 10) / 10,
         caption: potong(cr.body || cr.object_story_spec?.video_data?.message || '', 600), cta: cr.call_to_action_type || '' },
       _thumb: cr.image_url || cr.thumbnail_url || '', total: null, harian: [], penempatan: [] };
