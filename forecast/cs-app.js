@@ -227,7 +227,17 @@ function chatSetup(r){
  const fixGo=setInterval(()=>{const N=window.ForecastNotice;if(!N)return;clearInterval(fixGo);N.goTo=link=>{const [f,sub]=String(link||'').split(':');if(!f)return false;
   if(f==='cs'){let v=sub||'kasir';if(!canEdit()&&['kasir','produk'].includes(v))v='list';S.view=v;paintTabs();paintView();window.scrollTo({top:0});return true;}
   if(r.role==='cs'){alert('Tautan ini mengarah ke tab di web Forecast.');return false;}try{sessionStorage.setItem('fn-go',link);}catch{}location.href='./index.html';return true;};},500);
- window.ForecastMarkSeen=(field,t)=>{if(!['chatRead','noticeRead'].includes(field)||!(t>0))return;return beat({[field]:Timestamp.fromMillis(Math.floor(t))});};
+ // Tanda baca + JAM baca (owner 2026-12-16: "Cantik sudah baca tapi tidak ada jamnya"): sama dengan web Forecast,
+ // simpan 30 catatan terakhir {m: waktu pesan terakhir yang dilihat, s: jam baca menurut server} di chatReads/noticeReads.
+ const seenSent={},seenLog={},LOGK={chatRead:'chatReads',noticeRead:'noticeReads'};let clockOff=null,clockP=null;
+ const serverClock=()=>{if(clockOff!=null)return Promise.resolve(clockOff);if(clockP)return clockP;
+  clockP=(async()=>{try{const t0=Date.now();await setDoc(presRef(),{at:serverTimestamp(),online:true},{merge:true});const t1=Date.now(),d=await getDoc(presRef()),at=d.data()?.at?.toMillis?.();
+   clockOff=at?Math.round(at-(t0+t1)/2):0;if(Math.abs(clockOff)<30e3)clockOff=0;}catch{clockOff=0;}return clockOff;})();return clockP;};
+ window.ForecastMarkSeen=async(field,t)=>{if(!['chatRead','noticeRead'].includes(field)||!(t>0)||t<=(seenSent[field]||0)||!auth.currentUser)return;seenSent[field]=t;const k=LOGK[field];
+  if(!seenLog[k]){try{const d=await getDoc(presRef());seenLog[k]=(d.data()?.[k]||[]).filter(x=>x&&x.m>0).slice(-30);}catch{seenLog[k]=[];}}
+  if((seenLog[k].at(-1)?.m||0)>=Math.floor(t))return beat({[field]:Timestamp.fromMillis(Math.floor(t))});
+  const off=await serverClock();seenLog[k]=[...seenLog[k],{m:Math.floor(t),s:Date.now()+off}].slice(-30);
+  return beat({[field]:Timestamp.fromMillis(Math.floor(t)),[k]:seenLog[k]});};
  clearInterval(beatT);beat();beatT=setInterval(()=>{if(!document.hidden)beat();},120e3);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat();});
  window.addEventListener('pagehide',()=>{try{setDoc(presRef(),{online:false,at:serverTimestamp()},{merge:true});}catch{}});
