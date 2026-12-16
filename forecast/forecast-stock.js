@@ -118,7 +118,10 @@ window.ForecastStock=(()=>{
      if(st<=0&&start==null){start=(prev+s.h)/2;first=prev===OPEN?s.h:null;}
      else if(st>0&&start!=null){const inn=ev.find(e=>e.d>0&&e.h>prev-1e-9&&e.h<=s.h);gaps.push([start,Math.max(start,inn?inn.h:(prev+s.h)/2)]);start=null;first=null;}
      prev=s.h;}
-    if(it.left<=0&&sell>0){hAt=start??(last?.h||now);if(start!=null&&first)it.before=first;}
+    // Owner 2026-12-16 (Ambarawa): pesanan dadakan > kiriman -> stok jual <= 0 sejak buka. Dulu jam habis kosong
+    // (tampil 00.00) & lost terhitung dobel. Sekarang dianggap habis sejak buka.
+    if(sell<=0&&it.left<=0){hAt=OPEN;it.noStock=true;gaps.length=0;}
+    else if(it.left<=0){hAt=start??(last?.h||now);if(start!=null&&first)it.before=first;}
     else if(start!=null){const inn=ev.find(e=>e.d>0&&e.h>prev-1e-9);gaps.push([start,Math.max(start,inn?inn.h:now)]);}
     const gapSh=gaps.reduce((s,[g0,g1])=>s+cum(p,g1)-cum(p,g0),0);it.gaps=gaps;
     // Borongan (owner 2026-12-02): pembelian besar non-pesanan bukan traffic alami. Per selang tarikan (15 mnt),
@@ -176,7 +179,7 @@ window.ForecastStock=(()=>{
   return cellText0(it);
  }
  function cellText0(it){
-  if(it.st==='habis')return `<strong>0</strong><small>habis ${it.before?'< '+hm(it.before):hm(it.at)}</small>`;
+  if(it.st==='habis')return `<strong>0</strong><small>${it.noStock?'kosong sejak buka':`habis ${it.before?'< '+hm(it.before):hm(it.at)}`}</small>`;
   if(it.st==='kurang')return `<strong>${nf(it.left)}</strong><small>habis ±${hm(it.at)}</small>`;
   if(it.st==='over')return `<strong>${nf(it.left)}</strong><small>sisa ±${nf(it.extra)}</small>`;
   if(it.st==='baru')return `<strong>${nf(Math.max(0,it.left))}</strong><small>produk baru</small>`;
@@ -184,7 +187,7 @@ window.ForecastStock=(()=>{
   return `<strong>${nf(it.left)}</strong><small>cukup</small>`;
  }
  function detail(o){
-  const rows=o.items.filter(it=>inGroup(it.lab)).map(it=>{const why=it.st==='habis'?`${it.before?`Sudah habis saat tarikan pertama ${hm(it.before)}; jam pastinya belum terekam, diperkirakan ±${hm(it.at)}.`:`Habis sekitar ${hm(it.at)}.`} Lost sejauh ini ±${nf(it.lostNow)} pcs${it.price?` (${rp(it.lostNow*it.price)})`:''}, sampai tutup ±${nf(it.lostDay)} pcs.${it.over?` Terjual ${nf(it.over)} pcs melebihi stok tercatat: cek transfer masuk yang belum dicatat.`:''}`:it.st==='kurang'?`Diperkirakan habis sekitar ${hm(it.at)}, kurang ±${nf(it.short)} pcs sampai tutup.`:it.st==='over'?`Diperkirakan sisa ±${nf(it.extra)} pcs saat tutup.`:it.st==='baru'?'Produk baru di outlet ini, menunggu data untuk estimasi penjualan. Sementara hanya ditampilkan stoknya.':it.st==='na'?(it.bag?'Kemasan: hanya stok (stok jual hari ini dikurangi terjual di ESB), tanpa estimasi habis atau lost.':it.noSales?'Penjualan produk ini belum terbaca dari ESB.':'Belum ada di Daily Report hari ini.'):'Stok cukup sampai tutup.';
+  const rows=o.items.filter(it=>inGroup(it.lab)).map(it=>{const why=it.st==='habis'?`${it.noStock?`Tidak ada stok untuk dijual sejak buka: kiriman ${nf(it.kirim)} pcs${it.dad?`, ${nf(it.dad)} pcs disisihkan untuk pesanan dadakan`:''}.`:it.before?`Sudah habis saat tarikan pertama ${hm(it.before)}; jam pastinya belum terekam, diperkirakan ±${hm(it.at)}.`:`Habis sekitar ${hm(it.at)}.`} Lost sejauh ini ±${nf(it.lostNow)} pcs${it.price?` (${rp(it.lostNow*it.price)})`:''}, sampai tutup ±${nf(it.lostDay)} pcs.${it.over?` Terjual ${nf(it.over)} pcs melebihi stok tercatat: cek transfer masuk yang belum dicatat.`:''}`:it.st==='kurang'?`Diperkirakan habis sekitar ${hm(it.at)}, kurang ±${nf(it.short)} pcs sampai tutup.`:it.st==='over'?`Diperkirakan sisa ±${nf(it.extra)} pcs saat tutup.`:it.st==='baru'?'Produk baru di outlet ini, menunggu data untuk estimasi penjualan. Sementara hanya ditampilkan stoknya.':it.st==='na'?(it.bag?'Kemasan: hanya stok (stok jual hari ini dikurangi terjual di ESB), tanpa estimasi habis atau lost.':it.noSales?'Penjualan produk ini belum terbaca dari ESB.':'Belum ada di Daily Report hari ini.'):'Stok cukup sampai tutup.';
    const tfTxt=it.ev?.length?` Transfer hari ini: ${it.ev.map(e=>`${e.d>0?'+':'−'}${nf(Math.abs(e.d))}${e.src==='daily'?' (Daily Report)':` jam ${hm(e.h)}`}`).join(', ')}.`:'';
    const gapTxt=it.gaps?.length?` Sempat kosong ${it.gaps.map(([a,b])=>`±${hm(a)}–${hm(b)}`).join(', ')} sebelum transfer masuk.`:'';
    const ageTxt=it.age4||it.age5?` <b class="st-agew">Umur stok: ${it.age5?`${nf(it.age5)} pcs hari ke-5 (hari terakhir, besok jadi waste)`:''}${it.age5&&it.age4?' dan ':''}${it.age4?`${nf(it.age4)} pcs umur 4 hari`:''}, jual duluan.</b>`:'';
