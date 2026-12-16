@@ -2411,15 +2411,15 @@ function ikItem(x, mode) {
     <span class="ik-hb"><b class="ik-t">${esc(r.judul || 'Iklan tanpa teks')}</b><span class="ik-chips"><span class="mk-chip ${st[1]}">${st[0]}</span>${aiMini(x.aiPengaju, 'staf')}${aiMini(x.aiPenyetuju, 'manajer')}</span>
     <small>${mode === 'approval' ? `Dari ${esc(x.diajukanNama || '')} · ` : ''}${tglJam(x.diajukanPada)}${r.harian ? ` · ${rpFull(r.harian * r.hari)}` : ''}${x.diputuskanNama && x.status !== 'menunggu' ? ` · ${st[0].toLowerCase()} oleh ${esc(x.diputuskanNama)}` : ''}</small></span><i class="ik-car">${open ? '▴' : '▾'}</i></button>`;
   if (!open) return `<li class="ik-it">${head}</li>`;
-  const body = `<div class="ik-body">${r.teks ? `<p class="ik-teks">${esc(r.teks)}</p>` : ''}${ikRows(r)}
+  const body = `<div class="ik-body"><div class="ik-l">${r.teks ? `<p class="ik-teks">${esc(r.teks)}</p>` : ''}${ikRows(r)}
     ${x.catatan ? `<p class="ik-note"><b>Catatan ${esc(x.diputuskanNama || 'penyetuju')}:</b> ${esc(x.catatan)}</p>` : ''}
-    ${x.status === 'disetujui' ? '<p class="ik-next">Akan dibuat di Meta (dalam keadaan dijeda) begitu izin Meta aktif.</p>' : ''}
+    ${x.status === 'disetujui' ? '<p class="ik-next">Akan dibuat di Meta (dalam keadaan dijeda) begitu izin Meta aktif.</p>' : ''}</div><div class="ik-r">
     ${x.aiPengaju ? `<details class="ik-aid"${mode === 'approval' && !x.aiPenyetuju ? ' open' : ''}><summary>Analisa AI saat diajukan · skor ${x.aiPengaju.skor}</summary>${aiRes(x.aiPengaju)}</details>` : mode === 'approval' ? '<p class="ik-muted">Pengaju tidak meminta analisa AI.</p>' : ''}
     ${x.aiPenyetuju && (mode === 'approval' || !wait) ? `<details class="ik-aid"${mode === 'approval' ? ' open' : ''}><summary>Analisa AI untuk approval · skor ${x.aiPenyetuju.skor}</summary>${aiRes(x.aiPenyetuju, { sisa: mode === 'approval' })}</details>` : ''}
     ${mode === 'approval' && wait ? `<div class="bz-ai ik-aibar"><span><b>Tanya AI</b> · penilaian kedua untuk keputusan Anda${x.aiPengaju ? ', membaca juga analisa saat diajukan' : ''}. Jatah ${aiJatah()}×/hari.</span><button type="button" class="bz-aibtn" data-ikai="${x.id}"${A.busy || aiJatah() <= 0 ? ' disabled' : ''}>${A.busy ? '<i class="bz-spin"></i>Menganalisa…' : x.aiPenyetuju ? 'Tanya AI lagi' : 'Tanya AI'}</button></div>${A.busy ? '<p class="bz-ai-wait">Claude sedang menilai… biasanya 20–60 detik.</p>' : ''}${A.err ? `<p class="bz-warn">${esc(A.err)}</p>` : ''}` : ''}
     ${wait && mode === 'approval' ? (IK.tolak === x.id ? `<div class="ap-act"><input class="ap-note" data-apnote placeholder="Alasan ditolak (dikirim ke pengaju)" maxlength="300"><button type="button" class="mk-btn ap-no" data-ap="tolak" data-id="${x.id}"${busy ? ' disabled' : ''}>Tolak</button><button type="button" class="mk-quiet" data-ap="x" data-id="${x.id}">Batal</button></div>`
       : `<div class="ap-act"><button type="button" class="mk-btn ap-ok" data-ap="setujui" data-id="${x.id}"${busy ? ' disabled' : ''}>${busy ? 'Menyimpan…' : 'Setujui'}</button><button type="button" class="mk-quiet" data-ap="tolak?" data-id="${x.id}">Tolak</button></div>`) : ''}
-    ${mode === 'pengajuan' && (wait || x.status === 'ditolak' || x.status === 'dibatalkan') ? `<div class="ap-act">${wait ? `<button type="button" class="mk-quiet" data-ap="batal" data-id="${x.id}">Tarik pengajuan</button>` : `<button type="button" class="mk-btn" data-ikulang="${x.id}"${busy ? ' disabled' : ''}>Perbaiki & ajukan ulang</button>`}</div>` : ''}</div>`;
+    ${mode === 'pengajuan' && (wait || x.status === 'ditolak' || x.status === 'dibatalkan') ? `<div class="ap-act">${wait ? `<button type="button" class="mk-quiet" data-ap="batal" data-id="${x.id}">Tarik pengajuan</button>` : `<button type="button" class="mk-btn" data-ikulang="${x.id}"${busy ? ' disabled' : ''}>Perbaiki & ajukan ulang</button>`}</div>` : ''}</div></div>`;
   return `<li class="ik-it on">${head}${body}</li>`;
 }
 function vIkList(mode) {
@@ -2493,6 +2493,7 @@ function vBuat(el) {
   const budgets = [50000, 100000, 200000, 300000].filter(v => v <= ATUR.iklanHarianMaks), days = [3, 7, 14, 30];
   const areaN = a => bkLocs().filter(l => String(l.area) === String(a)).length;
   const aiFresh = !!(S.bzAI?.res && S.bzAI.key === bkKey());
+  const phone = `<div class="bk-phone"><div class="bk-ph-top"><img src="../forecast/logo-omaopa.webp" alt=""><div><b>omaopacakery_jateng</b><small>Bersponsor</small></div></div><div class="bk-media">${bkMedia()}</div><div class="bk-cta"><span>${esc(b.judul || 'Oma Opa Cakery')}</span><em>${esc(b.cta)}</em></div><p class="bk-cap">${bkCapTxt()}</p></div>`;
   let body = '';
   if (b.step === 1) body = `
     <h2 class="bz-q">Iklan pakai materi apa?</h2>
@@ -2519,21 +2520,25 @@ function vBuat(el) {
       <label class="bk-f"><span>Judul</span><input data-bk="judul" maxlength="40" value="${esc(b.judul)}" placeholder="Oma Opa Cakery"></label>
       <label class="bk-f"><span>Tombol</span><select data-bk="cta">${BK_CTA.map(x => `<option${x === b.cta ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div></details>`;
   else body = `
-    <div class="bz-review"><div class="bk-phone"><div class="bk-ph-top"><img src="../forecast/logo-omaopa.webp" alt=""><div><b>omaopacakery_jateng</b><small>Bersponsor</small></div></div><div class="bk-media" id="bk-media">${bkMedia()}</div><div class="bk-cta"><span>${esc(b.judul || 'Oma Opa Cakery')}</span><em>${esc(b.cta)}</em></div><p class="bk-cap">${bkCapTxt()}</p></div>
+    <div class="bz-review">${phone}
     <div><div class="bz-total big"><span>Perkiraan total</span><b>${rpFull(c.total)}</b><small>${rp(b.harian)}/hari × ${c.hari} hari · ditagih ke akun iklan Meta</small></div>
       <ul class="bk-chk">${c.L.map(([ok, t, st]) => `<li class="${ok ? 'ok' : 'no'}"><i>${ok ? '✓' : '!'}</i><span>${esc(t)}${ok ? '' : ` <button type="button" class="mk-link" data-bkstep="${st}">ubah</button>`}</span></li>`).join('')}</ul></div></div>
     ${E ? bkAIBox() : ''}
     <div class="bz-appr"><b>Diajukan ke Manajer Marketing atau Master</b><small>Cukup <b>salah satu</b> yang menyetujui. ${aiFresh ? 'Hasil analisa AI di atas ikut terkirim sebagai bahan pertimbangan.' : 'Boleh diajukan tanpa analisa AI.'} Kabarnya masuk ke sub-tab Pengajuan.</small></div>
     ${E ? `<div class="bk-act"><button type="button" class="mk-btn bk-send" data-bkajukan${c.ok && !IK.busy ? '' : ' disabled'}>${IK.busy === 'ajukan' ? 'Mengajukan…' : 'Ajukan ke manajer'}</button><button type="button" class="mk-quiet" data-bksave>Simpan draf</button>${bkMsg ? `<span class="at-ok">${esc(bkMsg)}</span>` : ''}</div>
       <p class="bk-note">${c.ok ? 'Setelah disetujui, iklan dibuat di Meta (kampanye → set iklan → iklan) dalam keadaan dijeda begitu izin Meta aktif.' : 'Lengkapi dulu bagian bertanda ! di atas.'}${b.src === 'file' ? ' File video/gambar baru belum ikut tersimpan di pengajuan (menunggu fitur unggah).' : ''}</p>` : ''}`;
+  const side = `<aside class="bz-side">${bkSaranCard()}<div class="mk-card bz-prev${b.step === 3 ? ' s3' : ''}"><h3>Pratinjau iklan</h3>${phone}<div class="bz-sidetot"><span>Perkiraan total</span><b>${rpFull(c.total)}</b><small>${rp(b.harian)}/hari × ${c.hari} hari</small></div></div></aside>`;
   el.innerHTML = `<div class="bz">${dev}${tabs}
-    ${bkSaranCard()}<ol class="bz-steps">${STEPS.map((t, i) => `<li><button type="button" data-bkstep="${i + 1}" class="${b.step === i + 1 ? 'on' : b.step > i + 1 ? 'done' : ''}"><i>${b.step > i + 1 ? '✓' : i + 1}</i>${t}</button></li>`).join('')}</ol>
+    <div class="bz-lay"><div class="bz-main"><ol class="bz-steps">${STEPS.map((t, i) => `<li><button type="button" data-bkstep="${i + 1}" class="${b.step === i + 1 ? 'on' : b.step > i + 1 ? 'done' : ''}"><i>${b.step > i + 1 ? '✓' : i + 1}</i>${t}</button></li>`).join('')}</ol>
     <form class="mk-card bz-card" onsubmit="return false"><fieldset${E ? '' : ' disabled'}>${body}</fieldset>
-    <div class="bz-nav">${b.step > 1 ? '<button type="button" class="mk-quiet" data-bkgo="-1">← Kembali</button>' : '<span></span>'}${b.step < 3 ? '<button type="button" class="mk-btn bz-next" data-bkgo="1">Lanjut →</button>' : ''}</div></form></div>`;
+    <div class="bz-nav">${b.step > 1 ? '<button type="button" class="mk-quiet" data-bkgo="-1">← Kembali</button>' : '<span></span>'}${b.step < 3 ? '<button type="button" class="mk-btn bz-next" data-bkgo="1">Lanjut →</button>' : ''}</div></form></div>${side}</div></div>`;
   const re = () => vBuat(el);
   el.oninput = e => { const k = e.target.dataset?.bk; if (!k || !E) return; const v = e.target.value; b[k] = ['radius', 'u1', 'u2', 'harian'].includes(k) ? Math.max(0, Math.round(+v || 0)) : v;
     if (k === 'tujuan') return re();
-    if (k === 'harian') { el.querySelectorAll('[data-bkharian]').forEach(x => x.classList.toggle('on', +x.dataset.bkharian === b.harian)); const t = el.querySelector('.bz-total'); if (t) { const cc = bkChecks(); t.querySelector('b').textContent = rpFull(cc.total); t.querySelector('small').textContent = `${rp(b.harian)} × ${cc.hari} hari · maks. ${rpFull(ATUR.iklanHarianMaks)}/hari`; } } };
+    if (k === 'teks') el.querySelectorAll('.bk-cap').forEach(x => { x.innerHTML = bkCapTxt(); });
+    if (k === 'judul') el.querySelectorAll('.bk-cta span').forEach(x => { x.textContent = b.judul || 'Oma Opa Cakery'; });
+    if (k === 'harian') { const st = el.querySelector('.bz-sidetot'); if (st) { const cc = bkChecks(); st.querySelector('b').textContent = rpFull(cc.total); st.querySelector('small').textContent = `${rp(b.harian)}/hari × ${cc.hari} hari`; }
+      el.querySelectorAll('[data-bkharian]').forEach(x => x.classList.toggle('on', +x.dataset.bkharian === b.harian)); const t = el.querySelector('.bz-total'); if (t) { const cc = bkChecks(); t.querySelector('b').textContent = rpFull(cc.total); t.querySelector('small').textContent = `${rp(b.harian)} × ${cc.hari} hari · maks. ${rpFull(ATUR.iklanHarianMaks)}/hari`; } } };
   el.onchange = async e => {
     if (!E) return;
     const o = e.target.closest('[data-bkout]'); if (o) { const id = o.dataset.bkout; b.outlets = o.checked ? [...new Set([...b.outlets, id])] : b.outlets.filter(x => x !== id); return re(); }
