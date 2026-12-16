@@ -543,7 +543,20 @@ details.st-dad:not([open])>small{display:none}
 .st-gaps.st-age{border-left-color:#c2462e}
 .st-agec{color:#b3361f;font-weight:700}
 .st-agew{color:#b3361f}
-.st-age ul{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+/* Umur Sweet Layer (owner 2026-12-16: dirapikan) */
+.st-age-head{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.st-age-sum{display:flex;flex-wrap:wrap;gap:6px}
+.st-age-sum span{padding:3px 10px;border-radius:999px;background:#f3f5f8;color:#4b5b6a;font-size:12.5px}
+.st-age-sum span b{color:#172b42;font-size:13.5px;margin-right:2px}
+.st-age-sum span.hot{background:#fdeceb;color:#a3322b}.st-age-sum span.hot b{color:#a3322b}
+.st-age-det>summary{cursor:pointer;margin-top:8px;font-size:13px;font-weight:600;color:#1f5f8b;list-style:none}
+.st-age-det>summary::-webkit-details-marker{display:none}
+.st-age-det>summary::after{content:' ▾'}.st-age-det[open]>summary::after{content:' ▴'}
+.st-age-tb{width:100%;max-width:640px;border-collapse:collapse;font-size:13px}
+.st-age-tb th{text-align:left;font-size:11.5px;font-weight:600;color:#6d7d8d;padding:4px 8px;border-bottom:1px solid #e0e7ed}
+.st-age-tb td{padding:5px 8px;border-bottom:1px solid #f0f3f6;color:#33424f}
+.st-age-tb .n{text-align:right;width:110px;font-variant-numeric:tabular-nums}
+.st-age-tb .z{color:#b6c0ca}
 
 /* Owner 2026-12-15: lebar kolom produk sama di semua tabel area, supaya stok mudah dibaca ke bawah (vertikal). */
 .st-grid{table-layout:fixed;min-width:calc(190px + var(--stc,14) * 78px)}

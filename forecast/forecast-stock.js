@@ -391,7 +391,10 @@ window.ForecastStock=(()=>{
   if(!list.length)return '';
   list.sort((a,b)=>(b.it.age5||0)-(a.it.age5||0)||name(a.o.id).localeCompare(name(b.o.id)));
   const n=list.reduce((s,x)=>s+(x.it.age4||0)+(x.it.age5||0),0);
-  return `<section class="st-gaps st-age"><h3>⏳ Sweet Layer umur 4 hari ke atas<small>${nf(n)} pcs di ${nf(new Set(list.map(x=>x.o.id)).size)} outlet</small></h3><p>Dari baris umur di Daily Report, dikurangi yang sudah terjual hari ini (dianggap yang paling tua laku duluan). Hari ke-5 = hari terakhir sebelum jadi waste: jual atau tawarkan duluan.</p><ul>${list.map(({o,it})=>`<li><b>${esc(name(o.id))}</b><span>${esc(LABELS[it.lab])}: ${it.age5?`<b class="st-agec">${nf(it.age5)} pcs hari terakhir</b>`:''}${it.age5&&it.age4?' + ':''}${it.age4?`<b>${nf(it.age4)} pcs umur 4 hari</b>`:''}</span></li>`).join('')}</ul></section>`;
+  // Owner 2026-12-16: tampilan dirapikan -- ringkasan dulu, rincian tabel rata kolom saat diklik.
+  const a5=list.reduce((s,x)=>s+(x.it.age5||0),0),a4=n-a5,nOut=new Set(list.map(x=>x.o.id)).size,short=l=>String(LABELS[l]||'').replace('Sweet Layer ','');
+  const rows=list.map(({o,it})=>`<tr><td>${esc(name(o.id))}</td><td>${esc(short(it.lab))}</td><td class="n">${it.age5?`<b class="st-agec">${nf(it.age5)}</b>`:'<span class="z">–</span>'}</td><td class="n">${it.age4?`<b>${nf(it.age4)}</b>`:'<span class="z">–</span>'}</td></tr>`).join('');
+  return `<section class="st-gaps st-age"><div class="st-age-head"><h3>⏳ Umur stok Sweet Layer</h3><div class="st-age-sum">${a5?`<span class="hot"><b>${nf(a5)}</b> pcs hari terakhir</span>`:''}${a4?`<span><b>${nf(a4)}</b> pcs umur 4 hari</span>`:''}<span><b>${nf(nOut)}</b> outlet</span></div></div><details class="st-age-det"><summary>Lihat rincian per outlet</summary><p>Dari baris umur di Daily Report, dikurangi yang sudah terjual hari ini (yang paling tua dianggap laku duluan). <b>Hari terakhir</b> = umur 5 hari, besok jadi waste: jual atau tawarkan duluan.</p><table class="st-age-tb"><thead><tr><th>Outlet</th><th>Produk</th><th class="n">Hari terakhir</th><th class="n">Umur 4 hari</th></tr></thead><tbody>${rows}</tbody></table></details></section>`;
  }
  function view(){
   if(state.view==='hist')return histShell();
