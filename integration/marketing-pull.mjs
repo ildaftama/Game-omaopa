@@ -19,6 +19,7 @@ export const MARKETING_KEY = 'reference_00000000000000a0_0';
 // paling lama hilang tiap pagi. Arsip menyimpan semua hari yang pernah ditarik (angka terbaru Google menimpa),
 // sehingga perbandingan tahun ke tahun tetap utuh. Dibaca halaman /marketing untuk hari sebelum jendela Google.
 export const ARCHIVE_KEY = 'reference_00000000000000a1_0';
+const ARCHIVE_FLOOR = '2025-06-23';   // hari pertama arsip (dibuat 16 Des 2026)
 const GRAPH = 'https://graph.facebook.com/v23.0';
 // Wilayah outlet: Jawa Tengah (Area 2 Solo Raya, Area 3 Semarang, sebagian Area 1) dan DI Yogyakarta (Area 1).
 export const REG_IDX = { 'Central Java': 0, 'Special Region of Yogyakarta': 1 };
@@ -377,6 +378,9 @@ export async function main(argv = process.argv.slice(2)) {
     try {
       const old = arcFile ? (fs.existsSync(arcFile) ? JSON.parse(fs.readFileSync(arcFile, 'utf8')) : null) : auth ? await readSmallDoc(ARCHIVE_KEY, auth.idToken) : null;
       const arc = mergeArchive(old, gbp);
+      // Pengaman: arsip pertama dimulai 23 Jun 2025. Bila arsip lama gagal terbaca, hasil gabungan akan mulai lebih
+      // lambat dari itu -> jangan menimpa (arsip lama tetap utuh, dicoba lagi besok).
+      if (arc.start > ARCHIVE_FLOOR) throw Error(`arsip lama tidak terbaca (hasil mulai ${arc.start}), tidak ditimpa`);
       if (arcFile) fs.writeFileSync(arcFile, JSON.stringify(arc)); else if (auth) await writeSmallDoc(ARCHIVE_KEY, arc, auth.idToken, auth.uid);
       log(`Arsip Google harian: ${arc.start} s.d. ${arc.last} (${Object.keys(arc.perLoc).length} lokasi, ${(zlib.gzipSync(Buffer.from(JSON.stringify(arc))).length / 1024).toFixed(0)} KB terkemas)`);
     } catch (e) { log('Arsip Google harian gagal: ' + e.message); }
