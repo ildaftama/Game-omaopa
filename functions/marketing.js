@@ -381,6 +381,18 @@ exports.buatAnalisaIklan = () => { const KEY = defineSecret('ANTHROPIC_API_KEY')
 // marketingIklan/{id} = { draf, ringkas, status: menunggu|disetujui|ditolak|dibatalkan, diajukanOleh/Nama/Pada, diputuskanOleh/Nama/Pada, catatan }
 const iso = (v) => (v && v.toDate ? v.toDate().toISOString() : v || null);
 const potong = (v, n) => String(v == null ? '' : v).slice(0, n);
+// Video unggahan (owner 16 Des 2026): peramban mengunggah file langsung ke Firebase Storage lewat sesi unggah yang dibuat
+// server (aturan Storage tidak perlu diubah). Saat disetujui, Meta mengambil video dari tautan bertoken lalu memprosesnya;
+// file di Storage dihapus setelah iklan terpasang atau pengajuan ditolak/ditarik.
+const VID_DIR = 'marketingIklanVideo/', VID_MAKS = 500 * 1048576, ASAL_OK = /^(https:\/\/(www\.)?omaopa\.fun|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
+const ember = () => admin.storage().bucket();
+async function urlVideo(path) {
+  const f = ember().file(path), [m] = await f.getMetadata();
+  let tk = String(m.metadata?.firebaseStorageDownloadTokens || '').split(',')[0];
+  if (!tk) { tk = require('crypto').randomUUID(); await f.setMetadata({ metadata: { firebaseStorageDownloadTokens: tk } }); }
+  return `https://firebasestorage.googleapis.com/v0/b/${ember().name}/o/${encodeURIComponent(path)}?alt=media&token=${tk}`;
+}
+const hapusVideo = (path) => (path && String(path).startsWith(VID_DIR) ? ember().file(path).delete().catch(() => null) : null);
 exports.mkIklan = onCall(async (req) => {
   const p = await pengguna(req), d = req.data || {}, aksi = String(d.aksi || 'hitung'), M = isPenyetuju(p);
   if (!isPembuat(p)) throw new HttpsError('permission-denied', 'Akun ini hanya bisa melihat.');
@@ -427,9 +439,23 @@ exports.mkIklan = onCall(async (req) => {
     const s = await col.where('diajukanOleh', '==', p.uid).where('kabarBaru', '==', true).get();
     await Promise.all(s.docs.map((x) => x.ref.update({ kabarBaru: false }))); return { ok: true };
   }
+  if (aksi === 'unggahVideo') {   // sesi unggah langsung ke Storage (hanya dari halaman Marketing)
+    const ukuran = Math.round(Number(d.ukuran) || 0), tipe = String(d.tipe) === 'video/quicktime' ? 'video/quicktime' : 'video/mp4';
+    if (!ukuran || ukuran > VID_MAKS) throw new HttpsError('invalid-argument', 'Ukuran video maksimal 500 MB.');
+    const asal = String(req.rawRequest?.headers?.origin || '');
+    if (!ASAL_OK.test(asal)) throw new HttpsError('permission-denied', 'Video hanya bisa diunggah dari halaman Marketing.');
+    const path = `${VID_DIR}${p.uid}/${Date.now()}.${tipe === 'video/quicktime' ? 'mov' : 'mp4'}`;
+    const [url] = await ember().file(path).createResumableUpload({ origin: asal, metadata: { contentType: tipe } });
+    return { url, path };
+  }
   if (aksi === 'ajukan') {
     const draf = d.draf && typeof d.draf === 'object' ? d.draf : null, raw = JSON.stringify(draf || '');
     if (!draf || raw.length > 40000) throw new HttpsError('invalid-argument', 'Draf iklan tidak valid.');
+    if (draf.pasang?.video) {   // video harus sudah terunggah oleh akun ini
+      const vp = String(draf.pasang.videoPath || ''), f = ember().file(vp);
+      if (!vp.startsWith(VID_DIR + p.uid + '/') || !(await f.exists())[0]) throw new HttpsError('failed-precondition', 'Video belum terunggah. Klik Ajukan sekali lagi.');
+      const [m] = await f.getMetadata(); if (Number(m.size) > VID_MAKS) { await hapusVideo(vp); throw new HttpsError('invalid-argument', 'Ukuran video maksimal 500 MB.'); }
+    }
     const r = d.ringkas || {}, ringkas = { judul: potong(r.judul, 120), teks: potong(r.teks, 1200), tujuan: potong(r.tujuan, 40), materi: potong(r.materi, 40), img: potong(r.img, 1500), target: potong(r.target, 300),
       harian: Math.max(0, Math.round(Number(r.harian) || 0)), hari: Math.max(0, Math.round(Number(r.hari) || 0)), mulai: potong(r.mulai, 10), cta: potong(r.cta, 30), usia: potong(r.usia, 20) };
     const ai = d.ai && typeof d.ai === 'object' && JSON.stringify(d.ai).length < 20000 ? d.ai : null;
@@ -443,14 +469,16 @@ exports.mkIklan = onCall(async (req) => {
   if (aksi === 'setujui' || aksi === 'tolak' || aksi === 'batal') {
     if (aksi !== 'batal') butuhM();
     const ref = col.doc(potong(d.id, 60) || '-');
-    return db().runTransaction(async (t) => {
+    const r = await db().runTransaction(async (t) => {
       const s = await t.get(ref); if (!s.exists) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
       if (s.get('status') !== 'menunggu') throw new HttpsError('failed-precondition', 'Pengajuan ini sudah diputuskan oleh ' + (s.get('diputuskanNama') || 'akun lain') + '.');
       if (aksi === 'batal' && s.get('diajukanOleh') !== p.uid && !p.master) throw new HttpsError('permission-denied', 'Hanya pengaju atau Master yang bisa menarik pengajuan.');
       const status = { setujui: 'disetujui', tolak: 'ditolak', batal: 'dibatalkan' }[aksi];
       t.update(ref, { status, catatan: potong(d.catatan, 300), kabarBaru: aksi !== 'batal' && s.get('diajukanOleh') !== p.uid, diputuskanOleh: p.uid, diputuskanNama: p.nama || (p.master ? 'Master' : 'Manajer'), diputuskanPada: TS() });
-      return { ok: true, status };
+      return { ok: true, status, vp: s.get('draf')?.pasang?.videoPath || '' };
     });
+    if (r.status !== 'disetujui') await hapusVideo(r.vp);
+    return { ok: true, status: r.status };
   }
   if (aksi === 'biaya') {   // riwayat analisa AI 12 bulan terakhir (hanya yang benar-benar dibayar)
     butuhM();
@@ -466,7 +494,7 @@ exports.mkIklan = onCall(async (req) => {
 
 // ---------------------------------------------------------------- pasang iklan ke Meta (owner 16 Des 2026)
 // Setelah Manajer/Master menyetujui, iklan langsung dibuat di Meta: kampanye → ad set (titik outlet + radius,
-// usia, gender, penempatan, budget, jadwal) → iklan (boost postingan IG, atau gambar unggahan).
+// usia, gender, penempatan, budget, jadwal) → iklan (boost postingan IG, gambar unggahan, atau video unggahan).
 // Konfigurasi meniru iklan lama yang berhasil di akun OmaOpaCakery JATENG (boost ON_POST, klik-ke-WhatsApp, klik link).
 // Status awal mengikuti Pengaturan › iklanLangsung (0 = dijeda dulu, 1 = langsung aktif); Meta tetap meninjau.
 // Rahasia META_ADS_TOKEN = token System User dengan izin ads_management (diisi pemilik sendiri).
@@ -479,12 +507,12 @@ const TUJUAN_META = {
   pesan: { objective: 'OUTCOME_ENGAGEMENT', opt: 'CONVERSATIONS', dest: 'WHATSAPP', promo: () => ({ page_id: META_PAGE, whatsapp_phone_number: META_WA }) },
 };
 const RADIUS_MAKS = 15;
-async function graph(tok, path, params = {}, method = 'GET') {
+async function graph(tok, path, params = {}, method = 'GET', ms = 0) {
   if (!tok || tok.length < 40) { const e = new Error('Token pemasangan iklan belum diisi.'); e.meta = { code: 'token' }; throw e; }
   const u = new URL(`https://graph.facebook.com/${META_V}/${path}`), body = new URLSearchParams(), tgt = method === 'GET' ? u.searchParams : body;
   for (const [k, v] of Object.entries(params)) if (v != null) tgt.set(k, typeof v === 'string' ? v : JSON.stringify(v));
   tgt.set('access_token', tok);
-  const r = await fetch(u, method === 'GET' ? { signal: AbortSignal.timeout(30000) } : { method, body, signal: AbortSignal.timeout(90000) });
+  const r = await fetch(u, method === 'GET' ? { signal: AbortSignal.timeout(ms || 30000) } : { method, body, signal: AbortSignal.timeout(ms || 90000) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) { const x = j.error || {}, e = new Error(x.error_user_msg || x.message || 'Meta menolak (HTTP ' + r.status + ')'); e.meta = { code: x.code || r.status, sub: x.error_subcode || null, judul: x.error_user_title || '' }; throw e; }
   return j;
@@ -509,12 +537,14 @@ function bersihPasang(s, atur) {
   if (harian > atur.iklanHarianMaks) throw new HttpsError('failed-precondition', `Budget harian melebihi batas Pengaturan (Rp${atur.iklanHarianMaks.toLocaleString('id-ID')}).`);
   const src = s.src === 'file' ? 'file' : 'ig';
   if (src === 'ig' && !/^\d{6,30}$/.test(String(s.media || ''))) throw new HttpsError('invalid-argument', 'Postingan IG tidak dikenali.');
-  return { src, media: String(s.media || ''), video: !!s.video, tujuan: t, cta: CTA_META[s.cta] ? s.cta : 'Selengkapnya', teks: potong(s.teks, 2000), judul: potong(s.judul, 40),
+  const video = src === 'file' && !!s.video, videoPath = video && String(s.videoPath || '').startsWith(VID_DIR) ? String(s.videoPath) : '';
+  if (video && !videoPath) throw new HttpsError('failed-precondition', 'Video tidak ikut tersimpan di pengajuan ini (dibuat sebelum fitur unggah video). Buka Pengajuan → Perbaiki, pilih videonya lagi, lalu ajukan ulang.');
+  return { src, media: String(s.media || ''), video, videoPath, tujuan: t, cta: CTA_META[s.cta] ? s.cta : 'Selengkapnya', teks: potong(s.teks, 2000), judul: potong(s.judul, 40),
     lokasi: lok, radius: Math.max(1, Math.min(RADIUS_MAKS, Math.round(Number(s.radius) || 5))), u1: Math.max(18, Math.min(65, Math.round(Number(s.u1) || 18))),
     u2: Math.max(18, Math.min(65, Math.round(Number(s.u2) || 65))), gender: ['perempuan', 'laki'].includes(s.gender) ? s.gender : 'semua', platform: s.platform === 'igfb' ? 'igfb' : 'ig',
     harian, hari, mulai: /^\d{4}-\d{2}-\d{2}$/.test(String(s.mulai || '')) ? s.mulai : hariWIB(), judulIklan: potong(s.nama, 60) };
 }
-async function pasangKeMeta(tok, id, s, aktif, gambar) {
+async function pasangKeMeta(tok, id, s, aktif, gambar, video) {
   const T = TUJUAN_META[s.tujuan], status = aktif ? 'ACTIVE' : 'PAUSED', nama = `${s.judulIklan || 'Iklan'} · ${s.mulai} · web`.slice(0, 120);
   const link = s.lokasi.length === 1 && s.lokasi[0].maps ? s.lokasi[0].maps : META_MAPS;
   const mulai = s.mulai <= hariWIB() ? new Date(Date.now() + 5 * 60e3) : tglMeta(s.mulai);
@@ -530,8 +560,12 @@ async function pasangKeMeta(tok, id, s, aktif, gambar) {
     const cta = s.tujuan === 'pesan' ? { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP' } } : s.tujuan === 'kunjungan' ? { type: CTA_META[s.cta], value: { link } } : null;
     let kreatif;
     if (s.src === 'ig') kreatif = { name: nama, object_id: META_PAGE, instagram_user_id: META_IG, source_instagram_media_id: s.media, call_to_action: cta };
-    else {
-      if (s.video || !gambar) throw Object.assign(new Error('Video unggahan belum bisa dipasang otomatis. Unggah videonya ke Instagram dulu, lalu ajukan sebagai "Boost postingan IG".'), { meta: { code: 'video' } });
+    else if (s.video) {
+      if (!video?.id) throw new Error('Video belum siap di Meta.');
+      kreatif = { name: nama, object_story_spec: { page_id: META_PAGE, instagram_user_id: META_IG, video_data: { video_id: video.id, image_url: video.thumb || undefined, message: s.teks,
+        title: s.judul || undefined, call_to_action: cta || { type: 'LEARN_MORE', value: { link } } } } };
+    } else {
+      if (!gambar) throw new Error('Gambar materi tidak ditemukan di pengajuan ini.');
       const im = await graph(tok, META_AKUN + '/adimages', { bytes: gambar }, 'POST'), hash = Object.values(im.images || {})[0]?.hash;
       if (!hash) throw new Error('Gambar gagal diunggah ke Meta.');
       kreatif = { name: nama, object_story_spec: { page_id: META_PAGE, instagram_user_id: META_IG, link_data: { image_hash: hash, message: s.teks, name: s.judul || undefined,
@@ -571,10 +605,11 @@ async function pasang(req, KEY) {
       if (s.get('status') !== 'disetujui') throw new HttpsError('failed-precondition', 'Iklan harus disetujui dulu.');
       const m = s.get('meta') || {};
       if (m.status === 'terpasang') throw new HttpsError('already-exists', 'Iklan ini sudah terpasang di Meta.');
-      if (m.status === 'memasang' && Date.now() - Date.parse(m.mulai || 0) < 4 * 60e3) throw new HttpsError('aborted', 'Sedang dipasang — tunggu sebentar.');
-      t.update(ref, { meta: { status: 'memasang', mulai: new Date().toISOString(), oleh: p.uid, nama: p.nama || '' } });
+      if (m.status === 'memasang' && Date.now() - Date.parse(m.mulai || 0) < 9 * 60e3) throw new HttpsError('aborted', 'Sedang dipasang — tunggu sebentar.');
+      t.update(ref, { meta: { status: 'memasang', mulai: new Date().toISOString(), oleh: p.uid, nama: p.nama || '', video: m.video || null } });
       return s;
     });
+    const t0 = Date.now(); let vidId = (snap.get('meta') || {}).video || '';
     try {
       const s = bersihPasang((snap.get('draf') || {}).pasang, atur);
       // Batas bulanan: semua iklan yang dipasang dari web bulan ini (budget harian × hari).
@@ -583,14 +618,36 @@ async function pasang(req, KEY) {
       if (terpakai + total > atur.iklanBulananMaks) throw new HttpsError('failed-precondition', `Melebihi batas iklan baru bulan ini: sudah Rp${terpakai.toLocaleString('id-ID')} + iklan ini Rp${total.toLocaleString('id-ID')} > batas Rp${atur.iklanBulananMaks.toLocaleString('id-ID')} (Pengaturan).`);
       let gambar = null;
       if (s.src === 'file' && !s.video) { const g = await db().doc('marketingIklanGambar/' + ref.id).get(); gambar = (g.get('list') || [])[0]?.data || null; }
-      const aktif = Number(atur.iklanLangsung) === 1, ids = await pasangKeMeta(tok, ref.id, s, aktif, gambar);
-      const meta = { status: 'terpasang', mode: aktif ? 'ACTIVE' : 'PAUSED', ...ids, akun: META_AKUN, total, pada: new Date().toISOString(), oleh: p.uid, nama: p.nama || '' };
+      let video = null;
+      if (s.video) {   // video unggahan: Meta mengambil file dari Storage lalu memprosesnya (biasanya 1–5 menit)
+        if (!vidId) {
+          vidId = (await graph(tok, META_AKUN + '/advideos', { file_url: await urlVideo(s.videoPath), name: `${s.judulIklan || 'Video iklan'} · web`.slice(0, 120) }, 'POST', 240000)).id;
+          await ref.update({ 'meta.video': vidId });
+        }
+        let st = '';
+        while (Date.now() - t0 < 450e3) {
+          const v = await graph(tok, vidId, { fields: 'status' }); st = v.status?.video_status || '';
+          if (st === 'ready' || st === 'error') break;
+          await new Promise((r) => setTimeout(r, 8000));
+        }
+        if (st === 'error') { vidId = ''; throw new Error('Meta gagal memproses video ini. Coba ekspor ulang sebagai MP4 (H.264), lalu ajukan ulang.'); }
+        if (st !== 'ready') {
+          const pesan = 'Meta masih memproses video. Klik "Lanjutkan pemasangan" beberapa menit lagi.';
+          await ref.update({ meta: { status: 'memproses', video: vidId, pesan, pada: new Date().toISOString(), oleh: p.uid, nama: p.nama || '' } });
+          return { ok: false, proses: true, pesan };
+        }
+        const th = await graph(tok, vidId + '/thumbnails').catch(() => ({ data: [] })), tb = (th.data || []).find((x) => x.is_preferred) || (th.data || [])[0];
+        video = { id: vidId, thumb: tb?.uri || '' };
+      }
+      const aktif = Number(atur.iklanLangsung) === 1, ids = await pasangKeMeta(tok, ref.id, s, aktif, gambar, video);
+      const meta = { status: 'terpasang', mode: aktif ? 'ACTIVE' : 'PAUSED', ...ids, video: vidId || null, akun: META_AKUN, total, pada: new Date().toISOString(), oleh: p.uid, nama: p.nama || '' };
       await ref.update({ meta, pasangPada: TS() });
+      if (s.videoPath) await hapusVideo(s.videoPath);   // Meta sudah menyimpan salinannya
       return { ok: true, meta };
     } catch (e) {
       const pesan = e instanceof HttpsError ? e.message : pesanMeta(e);
       console.warn('pasang iklan', ref.id, e.message, JSON.stringify(e.meta || {}));
-      await ref.update({ meta: { status: 'gagal', pesan, asli: potong(e.message, 500), pada: new Date().toISOString(), oleh: p.uid, nama: p.nama || '' } });
+      await ref.update({ meta: { status: 'gagal', pesan, asli: potong(e.message, 500), pada: new Date().toISOString(), oleh: p.uid, nama: p.nama || '', video: vidId || null } });
       return { ok: false, pesan };
     }
   }
@@ -608,4 +665,4 @@ async function pasang(req, KEY) {
   throw new HttpsError('invalid-argument', 'Aksi tidak dikenal.');
 }
 exports.buatPasangIklan = () => { const KEY = defineSecret('META_ADS_TOKEN');
-  return onCall({ secrets: [KEY], timeoutSeconds: 180 }, (req) => pasang(req, KEY)); };
+  return onCall({ secrets: [KEY], timeoutSeconds: 540 }, (req) => pasang(req, KEY)); };
