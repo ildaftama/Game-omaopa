@@ -13,7 +13,10 @@ window.ForecastUrgent=(()=>{
  const RK=()=>'forecast-urgent-read-'+me();
  try{read=new Set(JSON.parse(localStorage.getItem(RK())||'[]'));}catch{}
  const saveRead=()=>{try{localStorage.setItem(RK(),JSON.stringify([...read].slice(-100)));}catch{}};
- const pending=()=>items.filter(n=>n.by!==me()&&!read.has(n.id)).sort((a,b)=>ms(b.at)-ms(a.at));
+ // Sasaran (owner 2026-12-16): pemberitahuan yang tautannya ke Web CS (cs, cs:cek, ...) khusus tim CS -- pop-up hanya muncul
+ // di halaman CS (cs.html); yang lain hanya di web Forecast. Tidak perlu kolom baru, jadi rules Firestore tetap.
+ const forCs=n=>/^cs(:|$)/.test(String(n.link||'')),onCs=()=>!!document.getElementById('cs-root');
+ const pending=()=>items.filter(n=>n.by!==me()&&!read.has(n.id)&&forCs(n)===onCs()).sort((a,b)=>ms(b.at)-ms(a.at));
 
  // ---------- Suara alarm (owner 2026-12-15: "suara notifnya kenceng") ----------
  // Bunyi keras 3 kali saat pop-up muncul. Browser hanya mengizinkan suara setelah ada klik/ketik di halaman; bila belum,
@@ -45,7 +48,7 @@ window.ForecastUrgent=(()=>{
   m.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();snooze[n.id]=Date.now()+REPEAT_MIN*60e3;close();}});
  }
  // Cek status baca dari server untuk pemberitahuan yang belum tercatat di perangkat ini (pindah HP/laptop).
- async function sync(){for(const n of items)if(!read.has(n.id)&&n.by!==me()){if(await A().myRead(n.id)){read.add(n.id);saveRead();}}popup();}
+ async function sync(){for(const n of items)if(!read.has(n.id)&&n.by!==me()&&forCs(n)===onCs()){if(await A().myRead(n.id)){read.add(n.id);saveRead();}}popup();}
 
  function start(){
   if(stop||!A()||!window.ForecastAuth?.role||!me())return;
@@ -60,7 +63,7 @@ window.ForecastUrgent=(()=>{
  // ---------- Pengaturan (khusus Master) ----------
  function watchReads(){for(const n of items)if(!readStops[n.id])readStops[n.id]=A().listenReads(n.id,l=>{if(l){reads[n.id]=l;paintSettings();}});}
  function receipt(n){
-  const r=reads[n.id]||[],ids=new Set(r.map(x=>x.uid)),all=pres.filter(p=>p.uid!==n.by&&Date.now()-ms(p.at)<30*864e5),wait=all.filter(p=>!ids.has(p.uid));
+  const r=reads[n.id]||[],ids=new Set(r.map(x=>x.uid)),all=pres.filter(p=>p.uid!==n.by&&Date.now()-ms(p.at)<30*864e5&&(forCs(n)?p.role==='cs':p.role!=='cs')),wait=all.filter(p=>!ids.has(p.uid));
   return `<div class="ur-rc"><b>Dibaca ${r.length}${all.length?` dari ${all.length}`:''} akun</b>${r.length?`<p><span>Sudah:</span> ${r.sort((a,b)=>ms(a.at)-ms(b.at)).map(x=>`${esc(x.name)} <small>${esc(fmt(x.at))}</small>`).join(', ')}</p>`:''}${wait.length?`<p class="ur-wait"><span>Belum:</span> ${wait.map(p=>esc(p.name||'Akun')).join(', ')}</p>`:''}</div>`;
  }
  function settingsHtml(){
@@ -70,7 +73,7 @@ window.ForecastUrgent=(()=>{
   return `<article class="workspace-card ur-form"><h3 class="fs-h3">Pasang pemberitahuan urgent</h3><p class="fs-use">Muncul sebagai pop-up di semua akun Forecast saat web dibuka, di-refresh, dan lagi tiap ${REPEAT_MIN} menit, sampai akun itu menekan <b>Tandai sudah dibaca</b>.</p>
   <label>Judul<input id="ur-title" maxlength="80" placeholder="mis. Chiffon sering habis: tambah kiriman"></label>
   <label>Pesan<textarea id="ur-text" maxlength="1500" rows="5" placeholder="Tulis isi pemberitahuan. Alamat web (https://…) otomatis bisa diklik."></textarea></label>
-  <div class="ur-row"><label>Tautan ke tab<select id="ur-link">${links.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></label><label>Aktif selama<select id="ur-days">${[[1,'1 hari'],[3,'3 hari'],[7,'7 hari'],[14,'14 hari'],[30,'30 hari']].map(([d,t])=>`<option value="${d}"${d===7?' selected':''}>${t}</option>`).join('')}</select></label></div>
+  <div class="ur-row"><label>Tautan ke tab<select id="ur-link">${links.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></label><label>Aktif selama<select id="ur-days">${[[1,'1 hari'],[3,'3 hari'],[7,'7 hari'],[14,'14 hari'],[30,'30 hari']].map(([d,t])=>`<option value="${d}"${d===7?' selected':''}>${t}</option>`).join('')}</select></label></div><p class="ur-hint" style="margin:4px 0 0;font-size:12px;color:#6b7a88">Tautan ke <b>Web CS</b> = pop-up hanya muncul untuk tim CS di halaman CS. Tautan lain = semua akun web Forecast.</p>
   <label class="fs-check"><input type="checkbox" id="ur-bell" checked><span>Kirim juga ke lonceng 🔔 & chat tim</span></label>
   <div class="ur-actions"><span class="ur-msg" role="status">${esc(msg)}</span><button type="button" class="button fp-primary" data-ur-post>Pasang pemberitahuan</button></div></article>
   <h3 class="fs-gh">Pemberitahuan aktif</h3>${list||'<article class="workspace-card"><p class="fs-use">Belum ada pemberitahuan urgent yang aktif.</p></article>'}`;

@@ -211,6 +211,17 @@ function chatSetup(r){
   remove(id){return deleteDoc(doc(db,'forecastNotice',id));},
   async cleanup(){},
  };
+ // Pop-up urgent (owner 2026-12-16): di halaman CS hanya pemberitahuan bertautan Web CS (cs, cs:...) yang muncul -- lihat forecast-urgent.js.
+ const urgCol=collection(db,'forecastUrgent');
+ window.ForecastUrgentAPI={
+  uid:()=>auth.currentUser?.uid||null,isMaster:()=>r.role==='master',
+  listen(cb){return onSnapshot(query(urgCol,where('expireAt','>',Timestamp.now())),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}))),()=>cb(null));},
+  post(){return Promise.reject(Error('Pasang pemberitahuan urgent dari web Forecast.'));},
+  remove(id){return deleteDoc(doc(db,'forecastUrgent',id));},
+  listenReads(id,cb){return onSnapshot(collection(db,'forecastUrgent',id,'reads'),s=>cb(s.docs.map(d=>({uid:d.id,...d.data({serverTimestamps:'estimate'})}))),()=>cb(null));},
+  myRead(id){const u=auth.currentUser;if(!u)return Promise.resolve(false);return getDoc(doc(db,'forecastUrgent',id,'reads',u.uid)).then(x=>x.exists(),()=>false);},
+  markRead(id){const u=auth.currentUser;if(!u)return Promise.reject(Error('belum masuk'));return setDoc(doc(db,'forecastUrgent',id,'reads',u.uid),{name:myName(),role:String(r.role||'').slice(0,20),at:serverTimestamp()});},
+ };
  // Tautan pengumuman ke tab Forecast: dari halaman CS dibuka di web Forecast (akun Admin CS tidak punya tab itu).
  // Tautan ke web CS (cs, cs:list, cs:cek, cs:produk) langsung pindah tab di halaman ini.
  const fixGo=setInterval(()=>{const N=window.ForecastNotice;if(!N)return;clearInterval(fixGo);N.goTo=link=>{const [f,sub]=String(link||'').split(':');if(!f)return false;
