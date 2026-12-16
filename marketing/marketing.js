@@ -847,7 +847,25 @@ function render() {
   }
   v.style.minHeight = '';
   if (!fade && Math.abs(scrollY - y) > 1) scrollTo(0, y);
+  syncDrawer();
 }
+// Rincian konten/iklan winning (owner 16 Des: "di bawahnya susah dibaca") tampil di panel samping kanan;
+// di HP sebagai lembar dari bawah. Isi diambil dari .gl-detail di tab (yang disembunyikan), tutup = ✕, Esc, atau klik kartu lagi.
+function syncDrawer() {
+  let dr = $('#mk-drawer'); const src = view().querySelector('.gl-detail');
+  if (!src) { if (dr && !dr.hidden) { dr.hidden = true; dr.querySelector('.dr-body').dataset.k = ''; } document.body.classList.remove('dr-on'); return; }
+  if (!dr) {
+    dr = document.createElement('div'); dr.id = 'mk-drawer'; dr.hidden = true;
+    dr.innerHTML = '<div class="dr-bg" data-drclose></div><aside class="dr-panel" role="dialog" aria-label="Rincian"><div class="dr-head"><b class="dr-title"></b><button type="button" class="dr-x" data-drclose aria-label="Tutup rincian">✕</button></div><div class="dr-body"></div></aside>';
+    document.body.append(dr);
+    dr.addEventListener('click', e => { if (e.target.closest('[data-drclose]')) { S.anOpen = null; render(); } });
+  }
+  const body = dr.querySelector('.dr-body'), k = (S.anOpen || '') + '|' + S.tab;
+  if (body.dataset.k !== k) { body.innerHTML = src.innerHTML; body.dataset.k = k; body.scrollTop = 0; }
+  dr.querySelector('.dr-title').textContent = String(S.anOpen || '').startsWith('a:') ? 'Rincian iklan' : 'Rincian konten';
+  dr.hidden = false; document.body.classList.add('dr-on');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#mk-drawer')?.hidden && S.anOpen) { S.anOpen = null; render(); } });
 document.addEventListener('click', e => {
   if (!D) return;
   const t = e.target.closest('[data-tab]'); if (t) { let to = t.dataset.tab; if (to === 'maps' && t.closest('.mk-tabs')) { if (MAPS_GRP.includes(S.tab)) to = S.tab; else if (!canTab('maps')) to = 'ulasan'; } if (to !== S.tab) switchTab(to); S.popOpen = false; return render(); }
@@ -1430,7 +1448,7 @@ function adsCard(months) {
   let list = adsIn(months); if (S.adCamp) list = list.filter(a => a.camp === S.adCamp);
   list.sort((a, b) => b.t[0] - a.t[0]);
   const pg = pager('ads', list.length, 6);
-  const thumb = (a, cls = 'ad-th') => a.thumb ? `<img class="${cls}" src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'${cls} ad-noimg',textContent:'Tanpa gambar'}))">` : `<span class="${cls} ad-noimg">Tanpa gambar</span>`;
+  const thumb = (a, cls = 'ad-th') => adImg(a) ? `<img class="${cls}" src="${esc(adImg(a))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'${cls} ad-noimg',textContent:'Tanpa gambar'}))">` : `<span class="${cls} ad-noimg">Tanpa gambar</span>`;
   const st = a => { const x = AD_STATUS[a.status] || [a.status ? a.status.toLowerCase() : '', '']; return x[0] ? `<span class="mk-chip ${x[1]}">${esc(x[0])}</span>` : ''; };
   const detail = a => { const [sp, imp, reach, link, eng, msg] = a.t, o = OBJ[a.obj] || [String(a.obj || '').replace('OUTCOME_', ''), ''];
     return `<div class="ad-detail">${thumb(a, 'ad-big')}<div><div class="ad-meta">${st(a)} <span class="mk-chip ${o[1]}">${esc(o[0])}</span>${a.type === 'video' ? ' <span class="mk-chip">Video</span>' : ''}</div>
@@ -2019,7 +2037,7 @@ function postDetail(x, why = 'Kenapa winning') {
 function adDetail(x, good) {
   const a = x.a, [sp, imp, reach, link, eng, msg] = x.t, o = OBJ[a.obj] || [String(a.obj || '').replace('OUTCOME_', ''), ''];
   const m = [['Belanja', rp(sp)], ['Tayangan', fmt(imp)], ['Jangkauan', fmt(reach)], ['Klik link', fmt(link)], ['CTR', pc1(x.ctr)], ['Rp / klik', link ? rp(x.cpc) : '—'], ['CPM', imp ? rp(x.cpm) : '—'], ['Interaksi', fmt(eng)], ['Chat dimulai', fmt(msg)], ['Rp / chat', msg ? rp(sp / msg) : '—']];
-  return `<div class="an-detail an-adetail">${a.thumb ? `<img class="ad-big" src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<div>
+  return `<div class="an-detail an-adetail">${adImg(a) ? `<img class="ad-big" src="${esc(adImg(a))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<div>
     <div class="an-dmeta"><span class="mk-chip ${o[1]}">${esc(o[0])}</span>${a.type === 'video' ? ' <span class="mk-chip">Video</span>' : ''} ${esc(a.name)} · ${esc(a.camp)}</div>
     ${a.title ? `<h3>${esc(a.title)}</h3>` : ''}<p class="an-full">${a.body ? esc(a.body) : '<span class="muted">Teks iklan tidak tersedia (memakai postingan yang sudah ada).</span>'}</p>
     ${CTA[a.cta] ? `<p class="ad-cta">Tombol: <b>${esc(CTA[a.cta])}</b></p>` : ''}
@@ -2103,6 +2121,8 @@ function analisa() {
   return { L, wi, wa, posts: two(postsHtml, postTraits), ads: two(adsHtml, adTraits), fallback };
 }
 // Galeri konten & iklan (owner 15 Des): tampilkan visualnya, klik = rincian + link.
+// Owner 16 Des: iklan tanpa thumbnail (dipangkas saat data dipadatkan) memakai gambar postingan IG yang sama bila ada.
+function adImg(a) { if (a.thumb) return a.thumb; if (!a.ig || !D.ig) return ''; if (adImg.d !== D) { adImg.d = D; adImg.m = new Map(D.ig.posts.filter(p => p.img).map(p => [p.url.replace(/\/$/, ''), p.img])); } return adImg.m.get(a.ig.replace(/\/$/, '').replace('/reel/', '/p/')) || adImg.m.get(a.ig.replace(/\/$/, '')) || ''; }
 function glThumb(src, t, cap) { return `<span class="gl-img${src ? '' : ' noimg'}" data-t="${esc(t || '')}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg');this.remove()">` : ''}<span class="gl-ph">${esc((cap || '').replace(/\s+/g, ' ').slice(0, 80) || 'Tanpa gambar')}</span></span>`; }
 function postCard(x, k, wb) {
   const open = S.anOpen === 'p:' + x.id, met = wb[3](x).replace('<div class="an-num">', '<span class="gl-met">').replace('</div>', '</span>');
@@ -2110,7 +2130,7 @@ function postCard(x, k, wb) {
 }
 function adCard(x, good) {
   const a = x.a, open = S.anOpen === 'a:' + a.id;
-  return `<button type="button" class="gl-card${open ? ' on' : ''}" data-anopen="a:${esc(a.id)}" aria-expanded="${open}">${glThumb(a.thumb, a.type === 'video' ? 'Video' : '', a.title || a.body || a.name)}<span class="gl-tag ${good ? 'good' : 'bad'}">${good ? 'Winning' : 'Boros'}</span><span class="gl-body"><span class="gl-met"><b>${Math.round(x.score * 100)}</b><small>skor</small></span><span class="gl-cap"><b>${esc(a.title || a.name)}</b> ${esc((a.body || '').slice(0, 120))}</span><span class="gl-meter${good ? '' : ' bad'}"><i style="width:${Math.round(x.score * 100)}%"></i></span><small>${rp(x.t[0])} · ${x.t[3] ? rp(x.cpc) + '/klik' : 'tanpa klik'} · CTR ${pc1(x.ctr)}</small></span></button>`;
+  return `<button type="button" class="gl-card${open ? ' on' : ''}" data-anopen="a:${esc(a.id)}" aria-expanded="${open}">${glThumb(adImg(a), a.type === 'video' ? 'Video' : '', a.title || a.body || a.name)}<span class="gl-tag ${good ? 'good' : 'bad'}">${good ? 'Winning' : 'Boros'}</span><span class="gl-body"><span class="gl-met"><b>${Math.round(x.score * 100)}</b><small>skor</small></span><span class="gl-cap"><b>${esc(a.title || a.name)}</b> ${esc((a.body || '').slice(0, 120))}</span><span class="gl-meter${good ? '' : ' bad'}"><i style="width:${Math.round(x.score * 100)}%"></i></span><small>${rp(x.t[0])} · ${x.t[3] ? rp(x.cpc) + '/klik' : 'tanpa klik'} · CTR ${pc1(x.ctr)}</small></span></button>`;
 }
 const two = (a, b) => b ? `<div class="an-two"><div>${a}</div><div class="an-side">${b}</div></div>` : a;
 function postWinCard() {

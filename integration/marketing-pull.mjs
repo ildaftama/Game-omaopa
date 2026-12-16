@@ -419,10 +419,12 @@ function fitMedia(doc, until) {
   const size = () => zlib.gzipSync(Buffer.from(JSON.stringify(doc))).toString('base64').length;
   const posts = doc.meta?.ig?.posts || [], ads = doc.meta?.ads?.ads || [];
   // Urutan pangkas: thumbnail iklan lama dulu, baru gambar postingan.
-  for (const [pd, ad] of [[150, 9999], [150, 365], [150, 240], [150, 150], [120, 120], [90, 90], [60, 60], [30, 30], [0, 0]]) {
+  // Owner 16 Des: iklan winning/boros (belanja ≥ Rp100rb dalam 12 bulan) selalu dipertahankan gambarnya — dipangkas paling akhir.
+  const m12 = addDays(until, -365).slice(0, 7), penting = new Set(ads.filter((a) => Object.entries(a.mo || {}).reduce((t, [m, v]) => t + (m >= m12 ? Number(v?.[0]) || 0 : 0), 0) >= 100000).map((a) => a.id));
+  for (const [pd, ad, all] of [[150, 9999], [150, 365], [150, 240], [150, 150], [120, 120], [90, 90], [60, 60], [30, 30], [0, 0], [0, 0, 1]]) {
     const cut = addDays(until, -pd), cm = addDays(until, -ad).slice(0, 7);
     for (const p of posts) if (p.d < cut) delete p.img;
-    for (const a of ads) { const last = Object.keys(a.mo || {}).sort().at(-1) || ''; if (last < cm) delete a.thumb; }
+    for (const a of ads) { const last = Object.keys(a.mo || {}).sort().at(-1) || ''; if (last < cm && (all || !penting.has(a.id))) delete a.thumb; }
     const n = size(); if (n <= 660000) { log(`Gambar: ${posts.filter(p => p.img).length} postingan (${pd} hari) & ${ads.filter(a => a.thumb).length} iklan, ${(n / 1024).toFixed(0)} KB terkemas`); return; }
   }
 }
