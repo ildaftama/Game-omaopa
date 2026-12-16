@@ -439,6 +439,28 @@ exports.mkIklan = onCall(async (req) => {
     const s = await col.where('diajukanOleh', '==', p.uid).where('kabarBaru', '==', true).get();
     await Promise.all(s.docs.map((x) => x.ref.update({ kabarBaru: false }))); return { ok: true };
   }
+  // Draf tersimpan (owner 16 Des 2026): banyak draf per akun di marketingIklanDraf, bisa dibuka lagi dari HP/laptop mana pun.
+  // File video/gambar baru tidak ikut tersimpan (dipilih ulang saat melanjutkan).
+  const drafCol = db().collection('marketingIklanDraf');
+  const drafMilik = async (id) => { const r = drafCol.doc(potong(id, 60) || '-'), s = await r.get(); if (!s.exists || s.get('pemilik') !== p.uid) throw new HttpsError('not-found', 'Draf tidak ditemukan.'); return [r, s]; };
+  if (aksi === 'drafDaftar') {
+    const q = await drafCol.where('pemilik', '==', p.uid).limit(60).get();
+    return { list: q.docs.map((x) => ({ id: x.id, ringkas: x.get('ringkas') || {}, diubah: iso(x.get('diubah')) })).sort((a, b) => String(b.diubah).localeCompare(String(a.diubah))) };
+  }
+  if (aksi === 'drafSimpan') {
+    const draf = d.draf && typeof d.draf === 'object' ? d.draf : null;
+    if (!draf || JSON.stringify(draf).length > 40000) throw new HttpsError('invalid-argument', 'Draf tidak valid.');
+    const r = d.ringkas || {}, ringkas = { judul: potong(r.judul, 120), materi: potong(r.materi, 40), tujuan: potong(r.tujuan, 40), img: potong(r.img, 1500), target: potong(r.target, 200),
+      harian: Math.max(0, Math.round(Number(r.harian) || 0)), hari: Math.max(0, Math.round(Number(r.hari) || 0)) };
+    const isi = { draf, ringkas, diubah: TS() };
+    if (d.id) { const [ref] = await drafMilik(d.id); await ref.update(isi); return { ok: true, id: ref.id }; }
+    const n = (await drafCol.where('pemilik', '==', p.uid).count().get()).data().count;
+    if (n >= 50) throw new HttpsError('resource-exhausted', 'Maksimal 50 draf per akun. Hapus draf lama dulu.');
+    const ref = await drafCol.add({ ...isi, pemilik: p.uid, nama: p.nama || '', dibuat: TS() });
+    return { ok: true, id: ref.id };
+  }
+  if (aksi === 'drafBuka') { const [, s] = await drafMilik(d.id); return { draf: s.get('draf') || null }; }
+  if (aksi === 'drafHapus') { const [ref] = await drafMilik(d.id); await ref.delete(); return { ok: true }; }
   if (aksi === 'unggahVideo') {   // sesi unggah langsung ke Storage (hanya dari halaman Marketing)
     const ukuran = Math.round(Number(d.ukuran) || 0), tipe = String(d.tipe) === 'video/quicktime' ? 'video/quicktime' : 'video/mp4';
     if (!ukuran || ukuran > VID_MAKS) throw new HttpsError('invalid-argument', 'Ukuran video maksimal 500 MB.');
@@ -460,6 +482,7 @@ exports.mkIklan = onCall(async (req) => {
       harian: Math.max(0, Math.round(Number(r.harian) || 0)), hari: Math.max(0, Math.round(Number(r.hari) || 0)), mulai: potong(r.mulai, 10), cta: potong(r.cta, 30), usia: potong(r.usia, 20) };
     const ai = d.ai && typeof d.ai === 'object' && JSON.stringify(d.ai).length < 20000 ? d.ai : null;
     const drafAI = d.drafAI && typeof d.drafAI === 'object' && JSON.stringify(d.drafAI).length < 10000 ? d.drafAI : null;
+    if (d.drafId) await drafCol.doc(potong(d.drafId, 60)).get().then((x) => (x.exists && x.get('pemilik') === p.uid ? x.ref.delete() : null)).catch(() => null);   // draf yang diajukan tidak perlu disimpan lagi
     const ref = await col.add({ draf, drafAI, ringkas, aiPengaju: ai, status: 'menunggu', kabarBaru: false, diajukanOleh: p.uid, diajukanNama: p.nama || (p.master ? 'Master' : 'Marketing'), diajukanPada: TS() });
     // Simpan gambar materi (maks ±700 KB) supaya AI di Approval melihat gambar yang sama walau tautan IG sudah kedaluwarsa.
     const gb = await ambilGambarList(d.gambar || { url: ringkas.img }, 950000, 950000);
@@ -480,12 +503,17 @@ exports.mkIklan = onCall(async (req) => {
     if (r.status !== 'disetujui') await hapusVideo(r.vp);
     return { ok: true, status: r.status };
   }
+  if (aksi === 'biayaRinci') {   // isi lengkap jawaban AI untuk satu baris riwayat (dibuka saat diketuk, supaya daftar tetap ringan)
+    butuhM();
+    const s = await db().doc('marketingAI/' + (potong(d.id, 100) || '-')).get(); if (!s.exists) throw new HttpsError('not-found', 'Analisa tidak ditemukan.');
+    return { hasil: { ...(s.get('hasil') || {}), meta: s.get('meta') || null }, ringkas: s.get('ringkas') || null };
+  }
   if (aksi === 'biaya') {   // riwayat analisa AI 12 bulan terakhir (hanya yang benar-benar dibayar)
     butuhM();
     const dari = new Date(Date.now() - 365 * 864e5);
     const [s, k] = await Promise.all([db().collection('marketingAI').where('dibuat', '>=', dari).orderBy('dibuat', 'desc').limit(500).get(), db().doc('marketingAkses/_aiPakai').get()]);
     const per = k.get('tgl') === tglWIB() ? k.get('per') || {} : {};
-    return { list: s.docs.map((x) => { const v = x.data(), h = v.hasil || {}; return { pada: iso(v.dibuat), oleh: v.meta?.oleh || '', peran: v.meta?.peran || 'pengaju', rp: v.meta?.rp || 0, masuk: v.meta?.masuk || 0, keluar: v.meta?.keluar || 0,
+    return { list: s.docs.map((x) => { const v = x.data(), h = v.hasil || {}; return { id: x.id, pada: iso(v.dibuat), oleh: v.meta?.oleh || '', peran: v.meta?.peran || 'pengaju', rp: v.meta?.rp || 0, masuk: v.meta?.masuk || 0, keluar: v.meta?.keluar || 0,
       model: v.meta?.model || '', skor: h.skor ?? null, keputusan: h.keputusan || '', ringkasan: potong(h.ringkasan, 240), ringkas: v.ringkas || null }; }),
       hariIni: Object.values(per).reduce((a, b) => a + (Number(b) || 0), 0) };
   }
