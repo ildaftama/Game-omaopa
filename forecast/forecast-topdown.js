@@ -926,12 +926,14 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   const area=new Map();for(const g of c.groups)for(const id of g.ids)area.set(id,g.name);
   // Tren lost & waste per outlet x produk (owner 2026-12-16): 7 hari terakhir vs 7 hari sebelumnya, dari lost harian
   // (stok berjalan) & kolom waste Daily Report besok pagi. Jaringan per produk juga, supaya AI melihat tren terbaru.
-  const LD=window.ForecastLostDaily,SD=window.STOCK_DAILY,okD=d=>{const s=LD?.src?.[d];return s==='tx'||s==='live';};
-  const lDays=Object.keys(LD?.days||{}).filter(d=>d<date&&okD(d)).sort(),L7=lDays.slice(-7),P7=lDays.slice(-14,-7),lab=k=>SD?.labels?.[+k];
-  const nextDay=d=>model.shift(d,1),acc={},net={};
+  const LD=window.ForecastLostDaily,SD=window.STOCK_DAILY,acc={},net={},okD=d=>{const s=LD?.src?.[d];return s==='tx'||s==='live';};
+  let L7=[],P7=[];try{
+  const lDays=Object.keys(LD?.days||{}).filter(d=>d<date&&okD(d)).sort();L7=lDays.slice(-7);P7=lDays.slice(-14,-7);const lab=k=>SD?.labels?.[+k];
+  const nextDay=d=>model.shift(d,1);
   const add=(o,l,f,v)=>{const e=(o[l]||(o[l]={t7:0,l7:0,tp:0,lp:0,w7:0,k7:0}));e[f]+=v;};
   for(const [set,tf,lf] of [[L7,'t7','l7'],[P7,'tp','lp']])for(const d of set)for(const [id,cells] of Object.entries(LD.days[d]||{}))for(const [k,c] of Object.entries(cells||{})){const l=lab(k);if(!l)continue;const o=acc[id]||(acc[id]={});add(o,l,tf,c?.[0]||0);add(o,l,lf,c?.[1]||0);add(net,l,tf,c?.[0]||0);add(net,l,lf,c?.[1]||0);}
   for(const d of L7){const nd=SD?.days?.[nextDay(d)]||{};for(const [id,cells] of Object.entries(nd))for(const [k,v] of Object.entries(cells||{})){const l=lab(k);if(!l||!Array.isArray(v))continue;const o=acc[id]||(acc[id]={});add(o,l,'w7',v[6]||0);add(o,l,'k7',v[1]||0);add(net,l,'w7',v[6]||0);add(net,l,'k7',v[1]||0);}}
+  }catch(e){console.warn('Tanya AI: tren lost gagal dihitung',e);}
   const pc=(a,b)=>a+b>0?r1(a/(a+b)*100):null,tren=e=>({terjual7:Math.round(e.t7),lost7:Math.round(e.l7),lostPersen7:pc(e.l7,e.t7),lostPersen7Sebelumnya:pc(e.lp,e.tp),waste7pcs:Math.round(e.w7),kirim7:Math.round(e.k7)});
   const outlet=c.ids.map(id=>{const o=c.outlets.get(id),cells=draft.cells[id]||[],auto=draft.auto?.[id]||[],ord=draft.orders[id]||[],est=estOmzet(c,id),tot=outletTotals(c,id),role=roleOf(id);
    const row={nama:name(id),area:area.get(id)||'',...(role?{peran:role==='center'?'Center':'Stand Alone'}:{}),waste7:o.wl?.wastePct!=null?r1(o.wl.wastePct):null,habisMenit7:o.wl?.lostPerDay!=null?Math.round(o.wl.lostPerDay):null,mingguLalu:o.lw,rencanaRp:Math.round(tot.val),estOmzetRp:est==null?null:Math.round(est),produk:{}};
