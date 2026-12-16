@@ -54,5 +54,5 @@
   const rows=list.map(({p,st})=>`<li class="${st[0]}"><i class="fo-av ${st[0]}">${esc(String(p.name||'?').trim().charAt(0).toUpperCase())}</i><div><b>${esc(p.name||'Akun')}</b><small>${esc(ROLE[p.role]||p.role||'')}</small><span class="fo-where">${esc(where(p))}</span></div><em class="fo-st ${st[0]}">${esc(st[1])}</em></li>`).join('');
   el.innerHTML=pill+(open?`<div class="fo-panel" role="dialog" aria-label="Akun online"><div class="fo-head"><b>Sedang online</b><small>${n.on} aktif · ${n.idle} idle · ${n.away} tab tidak dibuka</small></div>${list.length?`<ul>${rows}</ul>`:'<p class="fo-empty">Tidak ada akun lain yang online.</p>'}<p class="fo-foot">Idle = tidak ada klik/ketik ≥5 menit. Diperbarui otomatis.</p></div>`:'');
  }
- const boot=setInterval(()=>{if(window.ForecastAuth?.uid){queue();paint();}if(window.ForecastPresenceAct&&window.ForecastAuth?.uid)clearInterval(boot);},2000);
+ const boot=setInterval(()=>{if(window.ForecastAuth?.uid){if(!pres.length&&window.__fcPresence)pres=window.__fcPresence;queue();paint();}if(window.ForecastPresenceAct&&window.ForecastAuth?.uid)clearInterval(boot);},2000);
 })();

@@ -125,7 +125,7 @@ window.ForecastChat=(()=>{
    badge();if(open)paint(true);
    if(!cleaned&&A().isMaster?.()){cleaned=true;A().cleanup?.().catch(()=>{});}
   });
-  stopP=A().listenPresence(list=>{if(list){pres=list;window.dispatchEvent(new CustomEvent('fc-presence',{detail:list.map(p=>({...p,online:isOnline(p)}))}));if(open)paint(true);}});
+  stopP=A().listenPresence(list=>{if(list){pres=list;window.__fcPresence=list.map(p=>({...p,online:isOnline(p)}));window.dispatchEvent(new CustomEvent('fc-presence',{detail:window.__fcPresence}));if(open)paint(true);}});
   const onNotes=all=>{const list=(all||[]).filter(n=>n.chat),prev=new Set(notes.map(n=>n.id)),fresh=list.filter(n=>!prev.has(n.id)&&n.by!==me());notes=list;
    if(notesFirst){notesFirst=false;const lr=lastRead();unread+=notes.filter(n=>n.by!==me()&&ms(n.at)>lr).length;}
    else if(fresh.length){ting();if(open&&!document.hidden)markRead();else unread+=fresh.length;}
