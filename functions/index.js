@@ -4467,6 +4467,7 @@ exports.mkBalasan = _mk.mkBalasan;
 exports.mkKirimBalasan = _mk.buatKirimBalasan();   // rahasia GBP_* dipasang owner 15 Des 2026
 exports.mkAnalisaIklan = _mk.buatAnalisaIklan();   // analisa iklan Claude (owner 16 Des 2026), rahasia ANTHROPIC_API_KEY
 exports.mkVideo = _mk.mkVideo;   // perantara video reel IG untuk bingkai analisa AI (owner 16 Des 2026)
+exports.mkPasang = _mk.buatPasangIklan();   // pasang iklan yang disetujui ke Meta (owner 16 Des 2026), rahasia META_ADS_TOKEN
 exports.mkIklan = _mk.mkIklan;   // persetujuan iklan + riwayat biaya AI (owner 16 Des 2026)
 // Tanya AI di Buat forecast (owner 16 Des 2026) — kode di forecast-ai.js, rahasia ANTHROPIC_API_KEY
 exports.fcTanyaAI = require('./forecast-ai').buatTanyaAI();

@@ -64,8 +64,8 @@ async function pengguna(req) {
   return { uid, nama, master, role, jenis: j, area: master ? '' : String(a.area || ''), daftarJenis: jenis };
 }
 // Pengaturan tim (owner 16 Des 2026): ambang "Perlu perhatian", ulasan, dan batas iklan — diubah Master di tab Pengaturan.
-const ATUR_BAWAAN = { balasTarget: 50, telpTurun: 20, dilihatAmbang: 5, merekAmbang: 3, luarWilayah: 15, umurUlasan: 120, penutup: 'Salam hangat,\nOma Opa Cakery', iklanHarianMaks: 200000, iklanBulananMaks: 5000000, iklanRadius: 5, iklanDurasi: 7, aiStafMaks: 5, aiManajerMaks: 10 };
-const ATUR_BATAS = { balasTarget: [10, 100], telpTurun: [5, 90], dilihatAmbang: [1, 50], merekAmbang: [1, 50], luarWilayah: [5, 90], umurUlasan: [30, 540], iklanHarianMaks: [10000, 10000000], iklanBulananMaks: [50000, 200000000], iklanRadius: [1, 50], iklanDurasi: [1, 90], aiStafMaks: [0, 30], aiManajerMaks: [0, 50] };
+const ATUR_BAWAAN = { balasTarget: 50, telpTurun: 20, dilihatAmbang: 5, merekAmbang: 3, luarWilayah: 15, umurUlasan: 120, penutup: 'Salam hangat,\nOma Opa Cakery', iklanHarianMaks: 200000, iklanBulananMaks: 5000000, iklanRadius: 5, iklanDurasi: 7, aiStafMaks: 5, aiManajerMaks: 10, iklanLangsung: 0 };
+const ATUR_BATAS = { balasTarget: [10, 100], telpTurun: [5, 90], dilihatAmbang: [1, 50], merekAmbang: [1, 50], luarWilayah: [5, 90], umurUlasan: [30, 540], iklanHarianMaks: [10000, 10000000], iklanBulananMaks: [50000, 200000000], iklanRadius: [1, 15], iklanDurasi: [1, 90], aiStafMaks: [0, 30], aiManajerMaks: [0, 50], iklanLangsung: [0, 1] };
 const bersihAtur = (x = {}) => {
   const o = {};
   for (const [k, [a, b]] of Object.entries(ATUR_BATAS)) { const n = Math.round(Number(x[k])); o[k] = x[k] != null && x[k] !== '' && Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : ATUR_BAWAAN[k]; }
@@ -385,7 +385,7 @@ exports.mkIklan = onCall(async (req) => {
   const p = await pengguna(req), d = req.data || {}, aksi = String(d.aksi || 'hitung'), M = isPenyetuju(p);
   if (!isPembuat(p)) throw new HttpsError('permission-denied', 'Akun ini hanya bisa melihat.');
   const col = db().collection('marketingIklan'), butuhM = () => { if (!M) throw new HttpsError('permission-denied', 'Khusus Master & Manajer Marketing.'); };
-  const keluar = (x) => { const { draf, ...v } = x.data(); return { id: x.id, ...v, diajukanPada: iso(v.diajukanPada), diputuskanPada: iso(v.diputuskanPada) }; };
+  const keluar = (x) => { const { draf, ...v } = x.data(); return { id: x.id, ...v, diajukanPada: iso(v.diajukanPada), diputuskanPada: iso(v.diputuskanPada), pasangPada: iso(v.pasangPada) }; };
   // Lonceng notifikasi (owner 16 Des): marketingNotif/{uid}.baca = kapan lonceng terakhir dibuka.
   const notifRef = db().doc('marketingNotif/' + p.uid);
   const bacaSejak = async () => { const s = await notifRef.get(), t = s.get('baca'); return t && t.toDate ? t.toDate() : new Date(Date.now() - 7 * 864e5); };
@@ -463,3 +463,149 @@ exports.mkIklan = onCall(async (req) => {
   }
   throw new HttpsError('invalid-argument', 'Aksi tidak dikenal.');
 });
+
+// ---------------------------------------------------------------- pasang iklan ke Meta (owner 16 Des 2026)
+// Setelah Manajer/Master menyetujui, iklan langsung dibuat di Meta: kampanye → ad set (titik outlet + radius,
+// usia, gender, penempatan, budget, jadwal) → iklan (boost postingan IG, atau gambar unggahan).
+// Konfigurasi meniru iklan lama yang berhasil di akun OmaOpaCakery JATENG (boost ON_POST, klik-ke-WhatsApp, klik link).
+// Status awal mengikuti Pengaturan › iklanLangsung (0 = dijeda dulu, 1 = langsung aktif); Meta tetap meninjau.
+// Rahasia META_ADS_TOKEN = token System User dengan izin ads_management (diisi pemilik sendiri).
+const META_V = 'v23.0', META_AKUN = 'act_865821572510746', META_PAGE = '906965012500548', META_IG = '17841460918414382', META_WA = '6285315004300';
+const META_MAPS = 'https://www.google.com/maps/search/Oma+Opa+Cakery';
+const CTA_META = { 'Pesan sekarang': 'ORDER_NOW', 'Selengkapnya': 'LEARN_MORE', 'Petunjuk arah': 'LEARN_MORE', 'Hubungi kami': 'CONTACT_US', 'Kirim pesan': 'LEARN_MORE' };
+const TUJUAN_META = {
+  jangkauan: { objective: 'OUTCOME_AWARENESS', opt: 'REACH', promo: () => ({ page_id: META_PAGE }) },
+  kunjungan: { objective: 'OUTCOME_TRAFFIC', opt: 'LINK_CLICKS', dest: 'WEBSITE' },
+  pesan: { objective: 'OUTCOME_ENGAGEMENT', opt: 'CONVERSATIONS', dest: 'WHATSAPP', promo: () => ({ page_id: META_PAGE, whatsapp_phone_number: META_WA }) },
+};
+const RADIUS_MAKS = 15;
+async function graph(tok, path, params = {}, method = 'GET') {
+  if (!tok || tok.length < 40) { const e = new Error('Token pemasangan iklan belum diisi.'); e.meta = { code: 'token' }; throw e; }
+  const u = new URL(`https://graph.facebook.com/${META_V}/${path}`), body = new URLSearchParams(), tgt = method === 'GET' ? u.searchParams : body;
+  for (const [k, v] of Object.entries(params)) if (v != null) tgt.set(k, typeof v === 'string' ? v : JSON.stringify(v));
+  tgt.set('access_token', tok);
+  const r = await fetch(u, method === 'GET' ? { signal: AbortSignal.timeout(30000) } : { method, body, signal: AbortSignal.timeout(90000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) { const x = j.error || {}, e = new Error(x.error_user_msg || x.message || 'Meta menolak (HTTP ' + r.status + ')'); e.meta = { code: x.code || r.status, sub: x.error_subcode || null, judul: x.error_user_title || '' }; throw e; }
+  return j;
+}
+// Pesan Meta → bahasa sehari-hari (pesan asli tetap disimpan untuk diperiksa).
+const pesanMeta = (e) => {
+  const c = e?.meta?.code;
+  if (c === 'token' || c === 190) return 'Token pemasangan iklan belum diisi atau sudah tidak berlaku. Master perlu mengisi token Meta baru (izin ads_management).';
+  if (c === 10 || c === 200 || c === 294) return 'Token Meta belum punya izin membuat iklan di akun ini (perlu ads_management + akses akun iklan & Page untuk System User).';
+  return String(e?.message || 'Meta menolak permintaan.').slice(0, 400);
+};
+const tglMeta = (tgl, plusHari = 0) => { const d = new Date(tgl + 'T00:00:00+07:00'); d.setUTCDate(d.getUTCDate() + plusHari); return d; };
+// Spesifikasi pemasangan dari formulir (draf.pasang) → dibersihkan & dibatasi di server, tidak dipercaya mentah.
+function bersihPasang(s, atur) {
+  if (!s || typeof s !== 'object') throw new HttpsError('failed-precondition', 'Pengajuan ini dibuat sebelum pemasangan otomatis ada. Buka Pengajuan → Perbaiki, lalu ajukan ulang.');
+  const t = TUJUAN_META[s.tujuan] ? s.tujuan : null; if (!t) throw new HttpsError('invalid-argument', 'Tujuan iklan tidak dikenal.');
+  const lok = (Array.isArray(s.lokasi) ? s.lokasi : []).slice(0, 80).map((l) => ({ n: potong(l.n, 60), lat: Number(l.lat), lng: Number(l.lng), maps: potong(l.maps, 300) }))
+    .filter((l) => l.lat > -9.5 && l.lat < -5 && l.lng > 105 && l.lng < 116);
+  if (!lok.length) throw new HttpsError('invalid-argument', 'Lokasi outlet sasaran tidak ditemukan.');
+  const harian = Math.round(Number(s.harian) || 0), hari = Math.max(1, Math.min(90, Math.round(Number(s.hari) || 0)));
+  if (harian < 10000) throw new HttpsError('invalid-argument', 'Budget harian terlalu kecil.');
+  if (harian > atur.iklanHarianMaks) throw new HttpsError('failed-precondition', `Budget harian melebihi batas Pengaturan (Rp${atur.iklanHarianMaks.toLocaleString('id-ID')}).`);
+  const src = s.src === 'file' ? 'file' : 'ig';
+  if (src === 'ig' && !/^\d{6,30}$/.test(String(s.media || ''))) throw new HttpsError('invalid-argument', 'Postingan IG tidak dikenali.');
+  return { src, media: String(s.media || ''), video: !!s.video, tujuan: t, cta: CTA_META[s.cta] ? s.cta : 'Selengkapnya', teks: potong(s.teks, 2000), judul: potong(s.judul, 40),
+    lokasi: lok, radius: Math.max(1, Math.min(RADIUS_MAKS, Math.round(Number(s.radius) || 5))), u1: Math.max(18, Math.min(65, Math.round(Number(s.u1) || 18))),
+    u2: Math.max(18, Math.min(65, Math.round(Number(s.u2) || 65))), gender: ['perempuan', 'laki'].includes(s.gender) ? s.gender : 'semua', platform: s.platform === 'igfb' ? 'igfb' : 'ig',
+    harian, hari, mulai: /^\d{4}-\d{2}-\d{2}$/.test(String(s.mulai || '')) ? s.mulai : hariWIB(), judulIklan: potong(s.nama, 60) };
+}
+async function pasangKeMeta(tok, id, s, aktif, gambar) {
+  const T = TUJUAN_META[s.tujuan], status = aktif ? 'ACTIVE' : 'PAUSED', nama = `${s.judulIklan || 'Iklan'} · ${s.mulai} · web`.slice(0, 120);
+  const link = s.lokasi.length === 1 && s.lokasi[0].maps ? s.lokasi[0].maps : META_MAPS;
+  const mulai = s.mulai <= hariWIB() ? new Date(Date.now() + 5 * 60e3) : tglMeta(s.mulai);
+  const selesai = new Date(Math.max(tglMeta(s.mulai, s.hari).getTime(), mulai.getTime() + 25 * 3600e3));   // Meta: minimal ±24 jam tayang
+  const ids = {};
+  try {
+    ids.kampanye = (await graph(tok, META_AKUN + '/campaigns', { name: nama, objective: T.objective, status, special_ad_categories: [], is_adset_budget_sharing_enabled: false }, 'POST')).id;
+    const targeting = { geo_locations: { custom_locations: s.lokasi.map((l) => ({ latitude: l.lat, longitude: l.lng, radius: s.radius, distance_unit: 'kilometer' })), location_types: ['home', 'recent'] },
+      age_min: s.u1, age_max: s.u2, publisher_platforms: s.platform === 'igfb' ? ['instagram', 'facebook'] : ['instagram'], targeting_automation: { advantage_audience: 0 } };
+    if (s.gender !== 'semua') targeting.genders = [s.gender === 'laki' ? 1 : 2];
+    ids.adset = (await graph(tok, META_AKUN + '/adsets', { name: nama, campaign_id: ids.kampanye, daily_budget: String(s.harian), billing_event: 'IMPRESSIONS', optimization_goal: T.opt,
+      bid_strategy: 'LOWEST_COST_WITHOUT_CAP', destination_type: T.dest, promoted_object: T.promo ? T.promo() : null, start_time: mulai.toISOString(), end_time: selesai.toISOString(), targeting, status }, 'POST')).id;
+    const cta = s.tujuan === 'pesan' ? { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP' } } : s.tujuan === 'kunjungan' ? { type: CTA_META[s.cta], value: { link } } : null;
+    let kreatif;
+    if (s.src === 'ig') kreatif = { name: nama, object_id: META_PAGE, instagram_user_id: META_IG, source_instagram_media_id: s.media, call_to_action: cta };
+    else {
+      if (s.video || !gambar) throw Object.assign(new Error('Video unggahan belum bisa dipasang otomatis. Unggah videonya ke Instagram dulu, lalu ajukan sebagai "Boost postingan IG".'), { meta: { code: 'video' } });
+      const im = await graph(tok, META_AKUN + '/adimages', { bytes: gambar }, 'POST'), hash = Object.values(im.images || {})[0]?.hash;
+      if (!hash) throw new Error('Gambar gagal diunggah ke Meta.');
+      kreatif = { name: nama, object_story_spec: { page_id: META_PAGE, instagram_user_id: META_IG, link_data: { image_hash: hash, message: s.teks, name: s.judul || undefined,
+        link: s.tujuan === 'pesan' ? 'https://api.whatsapp.com/send' : link, call_to_action: cta || { type: 'LEARN_MORE', value: { link } } } } };
+    }
+    ids.kreatif = (await graph(tok, META_AKUN + '/adcreatives', kreatif, 'POST')).id;
+    ids.iklan = (await graph(tok, META_AKUN + '/ads', { name: nama, adset_id: ids.adset, creative: { creative_id: ids.kreatif }, status }, 'POST')).id;
+    return ids;
+  } catch (e) {
+    // Bersihkan potongan yang sudah terbuat supaya Ads Manager tidak penuh kampanye kosong (kampanye dihapus = isinya ikut terhapus).
+    if (ids.kampanye) await graph(tok, ids.kampanye, {}, 'DELETE').catch(() => null);
+    e.ids = ids; throw e;
+  }
+}
+async function pasang(req, KEY) {
+  const p = await pengguna(req), d = req.data || {}, aksi = String(d.aksi || '');
+  if (!isPenyetuju(p)) throw new HttpsError('permission-denied', 'Khusus Master & Manajer Marketing.');
+  const tok = String(KEY.value() || '').trim();
+  if (aksi === 'cek') {   // status sambungan: izin token, akun iklan, Page, IG
+    const L = [], ok = (k, v, ket) => L.push({ k, ok: !!v, ket });
+    try {
+      const pm = await graph(tok, 'me/permissions'), g = new Set((pm.data || []).filter((x) => x.status === 'granted').map((x) => x.permission));
+      ok('Token terisi', true, ''); ok('Izin membuat iklan (ads_management)', g.has('ads_management'), g.has('ads_management') ? '' : 'Tambahkan izin ads_management saat membuat token System User.');
+      const a = await graph(tok, META_AKUN, { fields: 'name,account_status,currency' }).catch((e) => ({ err: e.message }));
+      ok('Akun iklan ' + (a.name || META_AKUN), a.account_status === 1, a.err ? 'Tidak bisa dibuka: berikan akses akun iklan ke System User.' : a.account_status !== 1 ? 'Akun iklan tidak aktif (status ' + a.account_status + ').' : a.currency);
+      const pg = await graph(tok, 'me/accounts', { fields: 'id,name,tasks', limit: 100 }).catch(() => ({ data: [] })), pj = (pg.data || []).find((x) => x.id === META_PAGE);
+      const bisa = pj && (pj.tasks || []).some((t) => ['ADVERTISE', 'MANAGE', 'CREATE_CONTENT'].includes(t));
+      ok('Page ' + (pj?.name || META_PAGE), bisa, pj ? (bisa ? '' : 'System User hanya punya akses ' + (pj.tasks || []).join(', ') + ' — perlu akses Iklan (Advertise).') : 'Page belum dihubungkan ke System User.');
+    } catch (e) { ok('Token terisi', false, pesanMeta(e)); }
+    return { list: L, siap: L.length > 2 && L.every((x) => x.ok) };
+  }
+  const ref = db().collection('marketingIklan').doc(potong(d.id, 60) || '-');
+  if (aksi === 'pasang') {
+    const atur = await bacaAtur();
+    const snap = await db().runTransaction(async (t) => {   // kunci: satu pengajuan hanya dipasang sekali
+      const s = await t.get(ref); if (!s.exists) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
+      if (s.get('status') !== 'disetujui') throw new HttpsError('failed-precondition', 'Iklan harus disetujui dulu.');
+      const m = s.get('meta') || {};
+      if (m.status === 'terpasang') throw new HttpsError('already-exists', 'Iklan ini sudah terpasang di Meta.');
+      if (m.status === 'memasang' && Date.now() - Date.parse(m.mulai || 0) < 4 * 60e3) throw new HttpsError('aborted', 'Sedang dipasang — tunggu sebentar.');
+      t.update(ref, { meta: { status: 'memasang', mulai: new Date().toISOString(), oleh: p.uid, nama: p.nama || '' } });
+      return s;
+    });
+    try {
+      const s = bersihPasang((snap.get('draf') || {}).pasang, atur);
+      // Batas bulanan: semua iklan yang dipasang dari web bulan ini (budget harian × hari).
+      const bln = hariWIB().slice(0, 7), awal = tglMeta(bln + '-01'), q = await db().collection('marketingIklan').where('pasangPada', '>=', awal).get();
+      const terpakai = q.docs.filter((x) => x.id !== ref.id && x.get('meta')?.status === 'terpasang').reduce((a, x) => a + (Number(x.get('meta')?.total) || 0), 0), total = s.harian * s.hari;
+      if (terpakai + total > atur.iklanBulananMaks) throw new HttpsError('failed-precondition', `Melebihi batas iklan baru bulan ini: sudah Rp${terpakai.toLocaleString('id-ID')} + iklan ini Rp${total.toLocaleString('id-ID')} > batas Rp${atur.iklanBulananMaks.toLocaleString('id-ID')} (Pengaturan).`);
+      let gambar = null;
+      if (s.src === 'file' && !s.video) { const g = await db().doc('marketingIklanGambar/' + ref.id).get(); gambar = (g.get('list') || [])[0]?.data || null; }
+      const aktif = Number(atur.iklanLangsung) === 1, ids = await pasangKeMeta(tok, ref.id, s, aktif, gambar);
+      const meta = { status: 'terpasang', mode: aktif ? 'ACTIVE' : 'PAUSED', ...ids, akun: META_AKUN, total, pada: new Date().toISOString(), oleh: p.uid, nama: p.nama || '' };
+      await ref.update({ meta, pasangPada: TS() });
+      return { ok: true, meta };
+    } catch (e) {
+      const pesan = e instanceof HttpsError ? e.message : pesanMeta(e);
+      console.warn('pasang iklan', ref.id, e.message, JSON.stringify(e.meta || {}));
+      await ref.update({ meta: { status: 'gagal', pesan, asli: potong(e.message, 500), pada: new Date().toISOString(), oleh: p.uid, nama: p.nama || '' } });
+      return { ok: false, pesan };
+    }
+  }
+  if (aksi === 'jeda' || aksi === 'aktifkan') {
+    const s = await ref.get(), m = s.get('meta') || {};
+    if (m.status !== 'terpasang' || !m.kampanye) throw new HttpsError('failed-precondition', 'Iklan ini belum terpasang di Meta.');
+    try {
+      if (aksi === 'jeda') await graph(tok, m.kampanye, { status: 'PAUSED' }, 'POST');
+      else for (const x of [m.iklan, m.adset, m.kampanye]) await graph(tok, x, { status: 'ACTIVE' }, 'POST');
+    } catch (e) { throw new HttpsError('failed-precondition', pesanMeta(e)); }
+    const mode = aksi === 'jeda' ? 'PAUSED' : 'ACTIVE';
+    await ref.update({ 'meta.mode': mode, 'meta.ubah': { pada: new Date().toISOString(), oleh: p.nama || '', mode } });
+    return { ok: true, mode };
+  }
+  throw new HttpsError('invalid-argument', 'Aksi tidak dikenal.');
+}
+exports.buatPasangIklan = () => { const KEY = defineSecret('META_ADS_TOKEN');
+  return onCall({ secrets: [KEY], timeoutSeconds: 180 }, (req) => pasang(req, KEY)); };

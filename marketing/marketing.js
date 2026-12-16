@@ -34,7 +34,7 @@ const OBJ = { OUTCOME_AWARENESS: ['Awareness', 'warn'], OUTCOME_TRAFFIC: ['Traff
 let ME = null, CALL = null, VID = async () => { throw new Error('video tidak tersedia'); };   // pengguna (jenis akun & area) dan pemanggil Cloud Function
 let D = null, S = { tf: {}, popOpen: false, adCamp: '', adOpen: null, mode: 'm', quick: 28, day: '', month: '', year: '', from: '', to: '', area: '', outlet: '', gran: 'auto', tab: 'ringkasan', mapsMetric: 'imp', sort: ['imp', -1], open: null, revView: 'reply', postSort: 'reach', pg: {}, more: {} };
 // Pengaturan (owner 16 Des 2026): aturan tim dari server (mkAkses 'saya', diubah Master) + tampilan pribadi di perangkat ini.
-const ATUR_DEF = { balasTarget: 50, telpTurun: 20, dilihatAmbang: 5, merekAmbang: 3, luarWilayah: 15, umurUlasan: 120, penutup: 'Salam hangat,\nOma Opa Cakery', iklanHarianMaks: 200000, iklanBulananMaks: 5000000, iklanRadius: 5, iklanDurasi: 7, aiStafMaks: 5, aiManajerMaks: 10 };
+const ATUR_DEF = { balasTarget: 50, telpTurun: 20, dilihatAmbang: 5, merekAmbang: 3, luarWilayah: 15, umurUlasan: 120, penutup: 'Salam hangat,\nOma Opa Cakery', iklanHarianMaks: 200000, iklanBulananMaks: 5000000, iklanRadius: 5, iklanDurasi: 7, aiStafMaks: 5, aiManajerMaks: 10, iklanLangsung: 0 };
 let ATUR = { ...ATUR_DEF };
 const PREF_DEF = { tabAwal: 'ringkasan', cmpAwal: 'ly' };
 const pref = () => { try { return { ...PREF_DEF, ...JSON.parse(localStorage.getItem('mk-pref') || '{}') }; } catch { return { ...PREF_DEF }; } };
@@ -167,6 +167,11 @@ if (DEV) {
       if (d.aksi === 'ajukan') { mem.ik.unshift({ id: 'n' + now, status: 'menunggu', diajukanOleh: me, diajukanNama: ME.master ? 'Master' : 'Uji', diajukanPada: new Date().toISOString(), ringkas: d.ringkas, aiPengaju: d.ai, drafAI: d.drafAI, draf: d.draf }); return { ok: true }; }
       if (d.aksi === 'biaya') { const L = []; for (let i = 0; i < 26; i++) L.push({ pada: new Date(now - i * 5.5 * 864e5).toISOString(), oleh: i % 3 ? 'Anisa' : 'Rina', peran: i % 3 ? 'penyetuju' : 'pengaju', rp: 1400 + (i * 137) % 900, masuk: 9000, keluar: 2500, skor: 40 + (i * 7) % 50, ringkasan: 'Uji', ringkas: { tujuan: 'Datang ke outlet', harian: 60000, hari: 7 } }); return { list: L, hariIni: 3 }; }
       const x = mem.ik.find(y => y.id === d.id); if (x) Object.assign(x, { status: { setujui: 'disetujui', tolak: 'ditolak', batal: 'dibatalkan' }[d.aksi], diputuskanNama: ME.master ? 'Master' : 'Uji', diputuskanPada: new Date().toISOString(), catatan: d.catatan || '', kabarBaru: x.diajukanOleh !== me }); return { ok: true }; }
+    if (fn === 'mkPasang') { await new Promise(r => setTimeout(r, 900)); if (d.aksi === 'cek') return { siap: false, list: [{ k: 'Token terisi', ok: true, ket: '' }, { k: 'Izin membuat iklan (ads_management)', ok: false, ket: 'Uji lokal: tambahkan izin ads_management.' }, { k: 'Akun iklan OmaOpaCakery JATENG', ok: true, ket: 'IDR' }, { k: 'Page Oma Opa Cakery Jateng', ok: false, ket: 'Uji lokal: perlu akses Iklan.' }] };
+      const x = (mem.ik || []).find(y => y.id === d.id); if (!x) return { ok: false, pesan: 'tidak ada' };
+      if (d.aksi === 'pasang') { if (!x.draf?.pasang) { x.meta = { status: 'gagal', pesan: 'Pengajuan ini dibuat sebelum pemasangan otomatis ada. Buka Pengajuan → Perbaiki, lalu ajukan ulang.', pada: new Date().toISOString() }; return { ok: false, pesan: x.meta.pesan }; }
+        x.meta = { status: 'terpasang', mode: ATUR.iklanLangsung ? 'ACTIVE' : 'PAUSED', kampanye: '1201', adset: '1202', iklan: '1203', akun: 'act_865821572510746', pada: new Date().toISOString(), nama: 'Master', uji: x.draf.pasang }; return { ok: true, meta: x.meta }; }
+      x.meta = { ...x.meta, mode: d.aksi === 'jeda' ? 'PAUSED' : 'ACTIVE', ubah: { pada: new Date().toISOString(), oleh: 'Master', mode: d.aksi === 'jeda' ? 'PAUSED' : 'ACTIVE' } }; return { ok: true }; }
     if (fn === 'mkKirimBalasan') { const rid = d.name.split('/').pop(); mem.rb[rid] = { rid, teks: d.teks, status: 'terkirim', dikirimOlehNama: 'Master' }; return { ok: true }; } };
   if (canManage()) { addAkunTab(); loadAkun().catch(() => {}); }
   LIVE_GET = () => fetch('./.dev-live.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null);
@@ -2338,21 +2343,32 @@ const ATUR_F = [
   ['Buat Iklan', 'Pengaman uang saat fitur buat iklan aktif.', [
     ['iklanHarianMaks', 'Budget harian maksimal per iklan', 'Rp', 'Formulir menolak budget di atas angka ini.'],
     ['iklanBulananMaks', 'Total iklan baru maksimal per bulan', 'Rp', 'Dijumlah dari semua iklan baru dalam satu bulan.'],
-    ['iklanRadius', 'Radius sasaran bawaan dari outlet', 'km', 'Bisa diubah di tiap iklan.'],
+    ['iklanLangsung', 'Iklan yang disetujui', [[0, 'Dibuat dijeda dulu'], [1, 'Langsung aktif']], 'Dijeda = dibuat di Meta tapi belum tayang, diaktifkan dari Approval. Meta tetap meninjau iklan sebelum tayang.'],
+    ['iklanRadius', 'Radius sasaran bawaan dari outlet', 'km', 'Bisa diubah di tiap iklan · maks. 15 km.'],
     ['iklanDurasi', 'Lama tayang bawaan', 'hari', 'Bisa diubah di tiap iklan.'],
     ['aiStafMaks', 'Tanya AI per akun staf, per hari', 'kali', 'Dipakai di langkah Cek & kirim. 0 = dimatikan. ±Rp2.000 per analisa.'],
     ['aiManajerMaks', 'Tanya AI per akun Manajer/Master, per hari', 'kali', 'Dipakai di Cek & kirim dan di Approval. 0 = dimatikan.']]],
 ];
 let aturMsg = '', aturBusy = false, prefMsg = '';
+// Sambungan pemasangan iklan ke Meta (owner 16 Des): Master mengecek apakah token sudah boleh membuat iklan.
+const SAMB = { busy: false, res: null, err: '' };
+function vSambung() {
+  const r = SAMB.res;
+  return `<section class="at-sec at-samb"><h3>Sambungan ke Meta<small>Untuk memasang iklan yang disetujui langsung ke akun iklan OmaOpaCakery JATENG</small></h3>
+    ${r ? `<ul class="at-ck">${r.list.map(x => `<li class="${x.ok ? 'ok' : 'no'}"><b>${x.ok ? '✓' : '✕'} ${esc(x.k)}</b>${x.ket ? `<small>${esc(x.ket)}</small>` : ''}</li>`).join('')}</ul>
+      <p class="at-ckr ${r.siap ? 'ok' : 'no'}">${r.siap ? 'Siap: iklan yang disetujui akan dipasang otomatis.' : 'Belum siap: iklan yang disetujui akan menunggu sampai sambungan lengkap (tombol "Pasang di Meta" di Approval).'}</p>` : SAMB.err ? `<p class="bz-warn">${esc(SAMB.err)}</p>` : '<p class="at-ckr">Klik Cek untuk melihat apakah token Meta sudah bisa membuat iklan.</p>'}
+    <div class="at-bar"><button type="button" class="mk-quiet" data-samb${SAMB.busy ? ' disabled' : ''}>${SAMB.busy ? 'Mengecek…' : r ? 'Cek ulang' : 'Cek sambungan'}</button></div></section>`;
+}
 const rpFull = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
 function vAtur(el) {
   const M = !!ME?.master, P = pref();
   const tabOpt = ALL_TABS.filter(([t]) => t !== 'ulasan' && canTab(t)).concat([['cari', 'Pencarian']]).filter(([t]) => canTab(t));
   const field = ([k, lab, unit, help]) => {
     const v = ATUR[k], dv = ATUR_DEF[k], beda = String(v) !== String(dv);
-    const inp = unit === 'text' ? `<textarea data-atur="${k}" rows="2" maxlength="120">${esc(v)}</textarea>`
+    const inp = Array.isArray(unit) ? `<select data-atur="${k}">${unit.map(([x, t]) => `<option value="${x}"${Number(v) === x ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+      : unit === 'text' ? `<textarea data-atur="${k}" rows="2" maxlength="120">${esc(v)}</textarea>`
       : `<span class="at-in${unit === 'Rp' ? ' rp' : ''}">${unit === 'Rp' ? '<i>Rp</i>' : ''}<input type="number" inputmode="numeric" data-atur="${k}" value="${v}" step="${unit === 'Rp' ? 10000 : 1}" min="0">${unit !== 'Rp' ? `<i>${unit}</i>` : ''}</span>`;
-    const dtxt = unit === 'text' ? dv.replace(/\n/g, ' · ') : unit === 'Rp' ? rpFull(dv) : dv + ' ' + unit;
+    const dtxt = Array.isArray(unit) ? unit.find(([x]) => x === dv)?.[1] || '' : unit === 'text' ? dv.replace(/\n/g, ' · ') : unit === 'Rp' ? rpFull(dv) : dv + ' ' + unit;
     return `<label class="at-row"><span class="at-l"><b>${esc(lab)}</b><small>${esc(help)}${help ? ' · ' : ''}bawaan ${esc(dtxt)}${beda ? ' · <em>diubah</em>' : ''}</small></span>${inp}</label>`;
   };
   el.innerHTML = `<div class="at-wrap">
@@ -2362,7 +2378,7 @@ function vAtur(el) {
     </article>
     <article class="mk-card"><div class="mk-card-head"><div><h2>Aturan tim</h2><p>${M ? 'Berlaku untuk semua akun Marketing setelah disimpan' : 'Hanya Master yang bisa mengubah · Anda bisa melihat'}</p></div>${aturMsg ? `<span class="at-ok${/gagal|belum/i.test(aturMsg) ? ' bad' : ''}">${esc(aturMsg)}</span>` : ''}</div>
       <fieldset class="at-fs"${M ? '' : ' disabled'}>${ATUR_F.map(([h, sub, fs]) => `<section class="at-sec"><h3>${esc(h)}<small>${esc(sub)}</small></h3>${fs.map(field).join('')}</section>`).join('')}
-      <section class="at-sec"><h3>Selalu berlaku<small>Tidak bisa diubah dari web</small></h3><div class="at-row at-lock"><span class="at-l"><b>Iklan baru dibuat dalam keadaan dijeda</b><small>Dikirim ke Meta setelah disetujui Manajer Marketing atau Master, lalu ditinjau Meta.</small></span><span class="at-pill">🔒 Terkunci</span></div></section></fieldset>
+      ${M ? vSambung() : ''}
       ${M ? `<div class="at-bar"><button type="button" class="mk-quiet" data-atur-reset>Kembalikan bawaan</button><button type="button" class="mk-btn" data-atur-save${aturBusy ? ' disabled' : ''}>${aturBusy ? 'Menyimpan…' : 'Simpan aturan tim'}</button></div>` : ''}
     </article></div>`;
   el.onchange = e => {
@@ -2371,6 +2387,9 @@ function vAtur(el) {
     vAtur(el);
   };
   el.onclick = async e => {
+    if (e.target.closest('[data-samb]') && !SAMB.busy) { SAMB.busy = true; SAMB.err = ''; vAtur(el);
+      try { SAMB.res = await CALL('mkPasang', { aksi: 'cek' }); } catch (e2) { SAMB.err = errMsg(e2, 'Cek sambungan gagal.'); }
+      SAMB.busy = false; if (S.tab === 'atur') vAtur(el); return; }
     if (e.target.closest('[data-atur-reset]')) { el.querySelectorAll('[data-atur]').forEach(i => { i.value = ATUR_DEF[i.dataset.atur]; }); aturMsg = 'Bawaan dimuat — klik Simpan untuk memakai'; return; }
     if (!e.target.closest('[data-atur-save]') || !M || aturBusy) return;
     const atur = {}; el.querySelectorAll('[data-atur]').forEach(i => { atur[i.dataset.atur] = i.tagName === 'TEXTAREA' ? i.value : Number(i.value); });
@@ -2396,7 +2415,7 @@ const todayWIB = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10
 function bkInit() {
   if (BK) return BK;
   const mulai = addDays(todayWIB(), 1);
-  BK = { step: 1, src: 'ig', post: '', teks: '', judul: '', cta: 'Kirim pesan', tujuan: 'pesan', areas: [], outlets: [], pilihOutlet: false, detail: false, radius: ATUR.iklanRadius, u1: 18, u2: 45, harian: Math.min(100000, ATUR.iklanHarianMaks), hari: ATUR.iklanDurasi, mulai };
+  BK = { step: 1, src: 'ig', post: '', teks: '', judul: '', cta: 'Kirim pesan', tujuan: 'pesan', areas: [], outlets: [], pilihOutlet: false, detail: false, radius: Math.min(15, ATUR.iklanRadius), u1: 18, u2: 45, gender: 'semua', platform: 'ig', harian: Math.min(100000, ATUR.iklanHarianMaks), hari: ATUR.iklanDurasi, mulai };
   try { const x = JSON.parse(localStorage.getItem('mk-iklan-draf') || 'null'); if (x && canBuat()) Object.assign(BK, x, { src: 'ig', step: 1, detail: false }); } catch {}
   try { const a = JSON.parse(localStorage.getItem('mk-iklan-ai') || 'null'); if (a?.res && !S.bzAI) S.bzAI = a; } catch {}
   return BK;
@@ -2475,7 +2494,7 @@ function bkDraf() {
   return { materi: b.src === 'ig' ? (post ? { jenis: 'postingan IG', tipe: post.t, tanggal: post.d, caption: (post.cap || '').slice(0, 600), jangkauan: post.reach, er: r3(inter(post) / Math.max(1, post.reach)) } : null)
       : (BKF ? { jenis: BKF.vid ? 'video baru' : 'gambar baru', durasi_detik: BKF.dur || null, rasio: BKF.w && BKF.h ? `${BKF.w}x${BKF.h}` : null } : null),
     teks: b.teks.trim(), judul: b.judul, tombol: b.cta, tujuan: BK_TUJUAN.find(t => t[0] === b.tujuan)?.[1],
-    sasaran: { outlet: bkTarget().map(id => loc[id] ? `${loc[id].short} (${AREA_NM[loc[id].area] || 'area ?'})` : id), area: b.pilihOutlet ? [] : b.areas.map(a => AREA_NM[a]), radius_km: b.radius, usia: [b.u1, b.u2] },
+    sasaran: { outlet: bkTarget().map(id => loc[id] ? `${loc[id].short} (${AREA_NM[loc[id].area] || 'area ?'})` : id), area: b.pilihOutlet ? [] : b.areas.map(a => AREA_NM[a]), radius_km: b.radius, usia: [b.u1, b.u2], gender: b.gender || 'semua', penempatan: b.platform === 'igfb' ? 'Instagram + Facebook' : 'Instagram saja' },
     budget_harian: b.harian, hari: b.hari, mulai: b.mulai };
 }
 function bkKonteks(draf = bkDraf(), extra = {}) {
@@ -2637,6 +2656,27 @@ function ikRows(r) {
     <dt>Budget</dt><dd>${r.harian ? `${rpFull(r.harian)}/hari × ${r.hari} hari = <b>${rpFull(r.harian * r.hari)}</b>` : '—'}</dd><dt>Jadwal</dt><dd>${r.mulai ? `mulai ${dLabelY(r.mulai)}` : '—'}</dd>
     <dt>Materi</dt><dd>${esc(r.materi || '—')}${r.cta ? ` · tombol "${esc(r.cta)}"` : ''}</dd></dl>`;
 }
+// Status pemasangan di Meta (owner 16 Des): terpasang (dijeda/aktif) · gagal · belum.
+function ikMeta(x, mode) {
+  const m = x.meta || {}, P = isPenyetuju(), busy = IK.busy === 'm' + x.id;
+  const am = m.iklan ? `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${(m.akun || '').replace('act_', '')}&selected_campaign_ids=${m.kampanye}` : '';
+  if (m.status === 'terpasang') {
+    const on = m.mode === 'ACTIVE';
+    return `<div class="ik-meta ${on ? 'on' : 'pause'}"><b>${on ? '● Terpasang & aktif di Meta' : '❚❚ Terpasang di Meta · dijeda'}</b>
+      <small>${on ? 'Tayang setelah lolos tinjauan Meta (biasanya &lt; 24 jam). Pantau di Iklan Meta › Iklan aktif.' : 'Sudah dibuat di akun iklan, belum tayang.'} Dipasang ${tglJam(m.pada)}${m.nama ? ' oleh ' + esc(m.nama) : ''}${m.ubah ? ` · terakhir ${m.ubah.mode === 'ACTIVE' ? 'diaktifkan' : 'dijeda'} ${esc(m.ubah.oleh || '')} ${tglJam(m.ubah.pada)}` : ''}</small>
+      <span class="ik-ma">${P ? `<button type="button" class="${on ? 'mk-quiet' : 'mk-btn ap-ok'}" data-ikmeta="${on ? 'jeda' : 'aktifkan'}" data-id="${x.id}"${busy ? ' disabled' : ''}>${busy ? 'Menyimpan…' : on ? 'Jeda iklan' : 'Aktifkan iklan'}</button>` : ''}${am ? `<a href="${am}" target="_blank" rel="noopener">Buka di Ads Manager ↗</a>` : ''}</span></div>`;
+  }
+  if (m.status === 'memasang' || busy) return '<div class="ik-meta wait"><b><i class="bz-spin"></i>Sedang dipasang di Meta…</b><small>Membuat kampanye, ad set, dan iklan — biasanya 10–30 detik.</small></div>';
+  const gagal = m.status === 'gagal';
+  return `<div class="ik-meta ${gagal ? 'bad' : ''}"><b>${gagal ? 'Belum terpasang di Meta' : 'Belum dipasang di Meta'}</b>${gagal ? `<small>${esc(m.pesan || '')}</small>` : '<small>Iklan disetujui tapi belum dibuat di akun iklan.</small>'}
+    ${P ? `<span class="ik-ma"><button type="button" class="mk-btn" data-ikmeta="pasang" data-id="${x.id}">${gagal ? 'Coba pasang lagi' : 'Pasang di Meta'}</button></span>` : ''}</div>`;
+}
+async function ikPasang(el, id, aksi = 'pasang') {
+  IK.busy = 'm' + id; IK.msg = ''; vBuat(el);
+  try { const r = await CALL('mkPasang', { aksi, id }); if (r && r.ok === false) IK.msg = r.pesan || 'Pemasangan gagal.'; }
+  catch (e2) { IK.msg = errMsg(e2, 'Gagal menghubungi Meta.'); }
+  IK.busy = ''; return ikDaftar(el);
+}
 function ikItem(x, mode) {
   const r = x.ringkas || {}, st = ST_NM[x.status] || [x.status, ''], wait = x.status === 'menunggu', busy = IK.busy === x.id, A = IK.ai[x.id] || {};
   const open = IK.open ? IK.open === x.id : mode === 'approval' && wait;
@@ -2646,7 +2686,7 @@ function ikItem(x, mode) {
   if (!open) return `<li class="ik-it">${head}</li>`;
   const body = `<div class="ik-body"><div class="ik-l">${r.teks ? `<p class="ik-teks">${esc(r.teks)}</p>` : ''}${ikRows(r)}
     ${x.catatan ? `<p class="ik-note"><b>Catatan ${esc(x.diputuskanNama || 'penyetuju')}:</b> ${esc(x.catatan)}</p>` : ''}
-    ${x.status === 'disetujui' ? '<p class="ik-next">Akan dibuat di Meta (dalam keadaan dijeda) begitu izin Meta aktif.</p>' : ''}</div><div class="ik-r">
+    ${x.status === 'disetujui' ? ikMeta(x, mode) : ''}</div><div class="ik-r">
     ${x.aiPengaju ? `<details class="ik-aid"${mode === 'approval' && !x.aiPenyetuju ? ' open' : ''}><summary>Analisa AI saat diajukan · skor ${x.aiPengaju.skor}</summary>${aiRes(x.aiPengaju)}</details>` : mode === 'approval' ? '<p class="ik-muted">Pengaju tidak meminta analisa AI.</p>' : ''}
     ${x.aiPenyetuju && (mode === 'approval' || !wait) ? `<details class="ik-aid"${mode === 'approval' ? ' open' : ''}><summary>Analisa AI untuk approval · skor ${x.aiPenyetuju.skor}</summary>${aiRes(x.aiPenyetuju, { sisa: mode === 'approval' })}</details>` : ''}
     ${mode === 'approval' && wait ? `<div class="bz-ai ik-aibar"><span><b>Tanya AI</b> · penilaian kedua untuk keputusan Anda${x.aiPengaju ? ', membaca juga analisa saat diajukan' : ''}. Jatah ${aiJatah()}×/hari.</span><button type="button" class="bz-aibtn" data-ikai="${x.id}"${A.busy || aiJatah() <= 0 ? ' disabled' : ''}>${A.busy ? '<i class="bz-spin"></i>Menganalisa…' : x.aiPenyetuju ? 'Tanya AI lagi' : 'Tanya AI'}</button></div>${A.busy ? '<p class="bz-ai-wait">Claude sedang menilai… biasanya 20–60 detik.</p>' : ''}${A.err ? `<p class="bz-warn">${esc(A.err)}</p>` : ''}` : ''}
@@ -2658,7 +2698,9 @@ function ikItem(x, mode) {
 function vIkList(mode) {
   const L = mode === 'approval' ? IK.approval : IK.milik;
   if (!L) return '<article class="mk-card"><p class="mk-empty">Memuat…</p></article>';
-  const wait = L.filter(x => x.status === 'menunggu'), done = L.filter(x => x.status !== 'menunggu'), show = mode === 'approval' ? wait : L;
+  // Approval: selain yang menunggu, tampilkan juga iklan disetujui yang belum terpasang di Meta / baru saja diputuskan.
+  const perlu = x => x.status === 'disetujui' && (x.meta?.status !== 'terpasang' || x.id === IK.open);
+  const wait = L.filter(x => x.status === 'menunggu'), done = L.filter(x => x.status !== 'menunggu' && (mode !== 'approval' || !perlu(x))), show = mode === 'approval' ? [...wait, ...L.filter(perlu)] : L;
   const head = mode === 'approval' ? `<h3>${wait.length ? `<span><b>${wait.length}</b> iklan menunggu persetujuan</span>` : 'Tidak ada iklan yang menunggu persetujuan'}<small>Cukup disetujui salah satu: Anda atau ${ME?.master ? 'Manajer Marketing' : 'Master'}. Pengaju langsung mendapat kabar.</small></h3>`
     : `<h3>Pengajuan saya<small>Status iklan yang Anda ajukan. Kabar masuk saat Manajer Marketing atau Master memutuskan.</small></h3>`;
   return `<section class="mk-card ik-card${mode === 'approval' && wait.length ? ' has' : ''}">${head}${IK.msg ? `<p class="bz-warn">${esc(IK.msg)}</p>` : ''}${bkMsg && mode === 'pengajuan' ? `<p class="ik-ok">${esc(bkMsg)}</p>` : ''}
@@ -2668,8 +2710,8 @@ function vIkList(mode) {
 function bkRingkas() {
   const b = BK, post = (D.ig?.posts || []).find(p => p.url === b.post), c = bkChecks(), areas = b.pilihOutlet ? '' : b.areas.map(a => AREA_NM[a]).join(', ');
   const teks = b.teks.trim() || post?.cap || '';
-  return { judul: teks.replace(/\s+/g, ' ').slice(0, 110), teks: teks.slice(0, 1200), tujuan: BK_TUJUAN.find(t => t[0] === b.tujuan)?.[1] || '', materi: b.src === 'ig' ? `Postingan IG ${post ? dLabelY(post.d) : ''}`.trim() : BKF?.vid ? 'Video baru' : 'Gambar baru',
-    img: b.src === 'ig' ? post?.img || '' : '', target: `${c.n} outlet${areas ? ` (${areas})` : ''} · radius ${b.radius} km`, harian: b.harian, hari: c.hari, mulai: b.mulai, cta: b.cta, usia: `${b.u1}–${b.u2} th` };
+  return { judul: teks.replace(/\s+/g, ' ').slice(0, 110), teks: teks.slice(0, 1200), tujuan: BK_TUJUAN.find(t => t[0] === b.tujuan)?.[1] || '', materi: b.src === 'ig' ? `Boost postingan IG ${post ? dLabelY(post.d) : ''}`.trim() : BKF?.vid ? 'Video baru' : 'Gambar baru',
+    img: b.src === 'ig' ? post?.img || '' : '', target: `${c.n} outlet${areas ? ` (${areas})` : ''} · radius ${b.radius} km`, harian: b.harian, hari: c.hari, mulai: b.mulai, cta: b.cta, usia: `${b.u1}–${b.u2} th${b.gender === 'perempuan' ? ' · perempuan' : b.gender === 'laki' ? ' · laki-laki' : ''}`, tempat: b.platform === 'igfb' ? 'Instagram + Facebook' : 'Instagram' };
 }
 // Tab Biaya AI (owner 16 Des): estimasi biaya analisa Claude per bulan + riwayatnya. Khusus Master & Manajer Marketing.
 let BIAYA = null, biayaLoad = false;
@@ -2705,12 +2747,24 @@ const bkLocs = () => [...D.locations.filter(l => l.status === 'OPEN' && !BK_TUTU
 // Outlet sasaran: outlet yang dipilih satu per satu, atau semua outlet di area yang dipilih.
 const bkTarget = () => BK.pilihOutlet ? BK.outlets : bkLocs().filter(l => BK.areas.includes(String(l.area))).map(l => l.id);
 const bkSelesai = () => addDays(BK.mulai, Math.max(1, BK.hari) - 1);
+// Koordinat outlet (16 Des 2026): dari Google Business Profile; 5 outlet tanpa titik di Google memakai peta KMZ forecast.
+// Data tarikan harian (loc.ll) diutamakan bila ada.
+const KOORD = {"1735029607448020862":[-7.755993,110.409559],"9953843503224100110":[-7.680715,110.84227],"548653525171788049":[-7.526906,110.60067],"7971587856913415734":[-7.760138,110.432989],"13940403407272766306":[-6.999115,110.341969],"11589964899086684807":[-7.567377,110.782005],"14149035325985712339":[-7.774939,110.322938],"11797634385184591937":[-7.057002,110.394742],"12031676179045854043":[-7.701475,110.606868],"1042852747985942259":[-7.022947,110.462737],"8665614105951599186":[-7.814857,110.325009],"1342971921848069623":[-7.595119,110.945362],"7428586721997927996":[-7.315566,110.171069],"10231313920090078889":[-7.482796,110.220646],"2773547111920101213":[-7.255244,110.410812],"3378363356457963483":[-7.57989,110.283778],"7717973989190895395":[-6.980565,110.410611],"2622783068286983388":[-7.554417,110.76991],"15757046761477066382":[-7.570827,110.801655],"12892482198161089451":[-7.545416,110.820439],"14885257313191404267":[-7.010948,110.391636],"3670373308054299860":[-7.427936,111.017958],"12024079435795674008":[-6.99643,110.424923],"8337615913703528015":[-6.988536,110.448189],"9010056058807551529":[-7.059506,110.438624],"3729596397224783194":[-7.318999,110.497412],"3637426373347941748":[-7.554491,110.858115],"6395418876631282718":[-7.700164,110.415353],"15933387138514101155":[-7.709541,110.594668],"outlet-nusa-indah":[-7.755993,110.409559]};
+const llOf = l => l.ll || KOORD[l.id] || (l.lat != null ? [l.lat, l.lon] : null);
+// Spesifikasi mesin untuk dipasang ke Meta setelah disetujui (dibersihkan & dibatasi lagi di server).
+function bkPasang() {
+  const b = BK, post = (D.ig?.posts || []).find(p => p.url === b.post), loc = Object.fromEntries(bkLocs().map(l => [l.id, l]));
+  const lokasi = bkTarget().map(id => loc[id]).filter(Boolean).map(l => { const ll = llOf(l); return ll ? { n: l.short, lat: ll[0], lng: ll[1], maps: l.maps || '' } : null; }).filter(Boolean);
+  return { src: b.src, media: b.src === 'ig' ? post?.id || '' : '', video: b.src === 'file' && !!BKF?.vid, tujuan: b.tujuan, cta: b.cta, teks: b.teks.trim(), judul: b.judul, lokasi,
+    radius: Math.min(15, b.radius), u1: b.u1, u2: b.u2, gender: b.gender || 'semua', platform: b.platform || 'ig', harian: b.harian, hari: Math.max(1, b.hari), mulai: b.mulai, nama: bkRingkas().judul.slice(0, 50) };
+}
 function bkChecks() {
   const b = BK, hari = Math.max(0, b.hari), total = b.harian * hari, n = bkTarget().length, L = [];
   const hasMedia = b.src === 'ig' ? !!b.post : !!(BKF && !BKF.bad.length);
   L.push([hasMedia, hasMedia ? 'Materi siap' : 'Materi belum dipilih', 1]);
   L.push([!!(b.teks.trim() || (b.src === 'ig' && b.post)), b.teks.trim() ? 'Teks iklan terisi' : b.src === 'ig' && b.post ? 'Teks memakai caption postingan' : 'Teks iklan masih kosong', 1]);
-  L.push([n > 0, n ? `${n} outlet · radius ${b.radius} km` : 'Belum memilih area / outlet', 2]);
+  L.push([n > 0 && b.radius >= 1 && b.radius <= 15, !n ? 'Belum memilih area / outlet' : b.radius > 15 ? 'Radius maks. 15 km (lebih jauh bukan lagi pembeli sekitar outlet)' : `${n} outlet · radius ${b.radius} km`, 2]);
+  if (n && b.harian && b.harian / n < 5000) L.push([true, `±${rpFull(b.harian / n)}/hari per outlet — tipis, iklan bisa lambat keluar dari fase belajar`, 2, 'warn']);
   L.push([b.harian > 0 && b.harian <= ATUR.iklanHarianMaks, b.harian > ATUR.iklanHarianMaks ? `Budget harian di atas batas ${rpFull(ATUR.iklanHarianMaks)}` : `${rpFull(b.harian)}/hari · ${hari} hari`, 2]);
   L.push([b.mulai >= todayWIB(), b.mulai >= todayWIB() ? `Tayang ${dLabelY(b.mulai)} – ${dLabelY(bkSelesai())}` : 'Tanggal mulai sudah lewat', 2]);
   L.push([total <= ATUR.iklanBulananMaks, total > ATUR.iklanBulananMaks ? `Total di atas batas bulanan ${rpFull(ATUR.iklanBulananMaks)}` : 'Di dalam batas bulanan', 2]);
@@ -2736,7 +2790,7 @@ function vBuat(el) {
   let body = '';
   if (b.step === 1) body = `
     <h2 class="bz-q">Iklan pakai materi apa?</h2>
-    <div class="bz-pick2"><button type="button" data-bksrc="ig" class="bz-opt${b.src === 'ig' ? ' on' : ''}"><b>Postingan IG yang sudah ada</b><small>Suka & komentarnya ikut tampil</small></button><button type="button" data-bksrc="file" class="bz-opt${b.src === 'file' ? ' on' : ''}"><b>Video / gambar baru</b><small>Unggah dari HP atau laptop</small></button></div>
+    <div class="bz-pick2"><button type="button" data-bksrc="ig" class="bz-opt${b.src === 'ig' ? ' on' : ''}"><b>Boost postingan IG</b><small>Postingan yang sudah ada · suka & komentarnya ikut tampil</small></button><button type="button" data-bksrc="file" class="bz-opt${b.src === 'file' ? ' on' : ''}"><b>Video / gambar baru</b><small>Unggah dari HP atau laptop</small></button></div>
     ${b.src === 'ig' ? (posts.length ? `<div class="bk-posts bz-posts">${posts.map(p => `<button type="button" class="bk-post${b.post === p.url ? ' on' : ''}" data-bkpost="${esc(p.url)}" title="${esc(p.cap.slice(0, 120))}">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${compact(p.reach)} jangkauan</span></button>`).join('')}</div>` : '<p class="mk-empty">Belum ada postingan Instagram.</p>')
       : `<label class="bk-drop"><input type="file" accept="video/mp4,video/quicktime,image/jpeg,image/png" data-bkfile><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><b>${F ? 'Ganti file' : 'Pilih video atau gambar'}</b><small>MP4/MOV maks. 500 MB · JPG/PNG · sebaiknya tegak 9:16 atau 4:5</small></label>
         ${F ? `<div class="bk-file"><b>${esc(F.name)}</b><span>${(F.size / 1048576).toFixed(1).replace('.', ',')} MB${F.dur ? ` · ${Math.round(F.dur)} detik` : ''}${F.fit ? ` · ${F.fit}` : ''}</span>${[...F.bad.map(t => `<p class="bad">✕ ${esc(t)}</p>`), ...F.warn.map(t => `<p class="warn">! ${esc(t)}</p>`)].join('')}${!F.bad.length && !F.warn.length ? '<p class="ok">✓ Siap dipakai</p>' : ''}</div>` : ''}`}
@@ -2754,14 +2808,16 @@ function vBuat(el) {
     <div class="bz-total"><span>Perkiraan total</span><b>${rpFull(c.total)}</b><small>${rp(b.harian)} × ${c.hari} hari · maks. ${rpFull(ATUR.iklanHarianMaks)}/hari</small></div>
     <details class="bz-more"${b.detail ? ' open' : ''}><summary data-bkdetail>Atur detail (opsional)</summary><div class="bk-3">
       <label class="bk-f"><span>Mulai</span><input type="date" data-bk="mulai" value="${b.mulai}"></label>
-      <label class="bk-f"><span>Radius dari outlet</span><span class="at-in"><input type="number" data-bk="radius" min="1" max="50" value="${b.radius}"><i>km</i></span></label>
+      <label class="bk-f"><span>Radius dari outlet</span><span class="at-in"><input type="number" data-bk="radius" min="1" max="15" value="${b.radius}"><i>km</i></span></label>
+      <label class="bk-f"><span>Gender</span><select data-bk="gender">${[['semua', 'Semua'], ['perempuan', 'Perempuan'], ['laki', 'Laki-laki']].map(([v, t]) => `<option value="${v}"${(b.gender || 'semua') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="bk-f"><span>Penempatan</span><select data-bk="platform"><option value="ig"${b.platform !== 'igfb' ? ' selected' : ''}>Instagram saja</option><option value="igfb"${b.platform === 'igfb' ? ' selected' : ''}>Instagram + Facebook</option></select></label>
       <label class="bk-f"><span>Usia</span><span class="bz-age"><span class="at-in"><input type="number" data-bk="u1" min="13" max="65" value="${b.u1}"></span>–<span class="at-in"><input type="number" data-bk="u2" min="13" max="65" value="${b.u2}"><i>th</i></span></span></label>
       <label class="bk-f"><span>Judul</span><input data-bk="judul" maxlength="40" value="${esc(b.judul)}" placeholder="Oma Opa Cakery"></label>
       <label class="bk-f"><span>Tombol</span><select data-bk="cta">${BK_CTA.map(x => `<option${x === b.cta ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div></details>`;
   else body = `
     <div class="bz-review">${phone}
     <div><div class="bz-total big"><span>Perkiraan total</span><b>${rpFull(c.total)}</b><small>${rp(b.harian)}/hari × ${c.hari} hari · ditagih ke akun iklan Meta</small></div>
-      <ul class="bk-chk">${c.L.map(([ok, t, st]) => `<li class="${ok ? 'ok' : 'no'}"><i>${ok ? '✓' : '!'}</i><span>${esc(t)}${ok ? '' : ` <button type="button" class="mk-link" data-bkstep="${st}">ubah</button>`}</span></li>`).join('')}</ul></div></div>
+      <ul class="bk-chk">${c.L.map(([ok, t, st, w]) => `<li class="${w ? 'warn' : ok ? 'ok' : 'no'}"><i>${w ? 'i' : ok ? '✓' : '!'}</i><span>${esc(t)}${ok ? '' : ` <button type="button" class="mk-link" data-bkstep="${st}">ubah</button>`}</span></li>`).join('')}</ul></div></div>
     ${E ? bkAIBox() : ''}
     <div class="bz-appr"><b>Diajukan ke Manajer Marketing atau Master</b><small>Cukup <b>salah satu</b> yang menyetujui. ${aiFresh ? 'Hasil analisa AI di atas ikut terkirim sebagai bahan pertimbangan.' : 'Boleh diajukan tanpa analisa AI.'} Kabarnya masuk ke sub-tab Pengajuan.</small></div>
     ${E ? `<div class="bk-act"><button type="button" class="mk-btn bk-send" data-bkajukan${c.ok && !IK.busy ? '' : ' disabled'}>${IK.busy === 'ajukan' ? 'Mengajukan…' : 'Ajukan ke manajer'}</button><button type="button" class="mk-quiet" data-bksave>Simpan draf</button>${bkMsg ? `<span class="at-ok">${esc(bkMsg)}</span>` : ''}</div>
@@ -2793,7 +2849,7 @@ function vBuat(el) {
     if (!E) return;
     if (e.target.closest('[data-bkai]') && !S.bzAI?.busy) return void bkMintaAI(el, !!S.bzAI?.res);
     if (e.target.closest('[data-bkajukan]') && !IK.busy) { const { step, detail, ...rest } = b; IK.busy = 'ajukan'; re();
-      bkGambar().then(gambar => CALL('mkIklan', { aksi: 'ajukan', draf: rest, drafAI: bkDraf(), ringkas: bkRingkas(), gambar, ai: aiFresh ? S.bzAI.res : null }))
+      bkGambar().then(gambar => CALL('mkIklan', { aksi: 'ajukan', draf: { ...rest, pasang: bkPasang() }, drafAI: bkDraf(), ringkas: bkRingkas(), gambar, ai: aiFresh ? S.bzAI.res : null }))
         .then(() => { bkMsg = '✓ Diajukan — menunggu persetujuan Manajer Marketing atau Master.'; BK = null; S.bzAI = null; try { localStorage.removeItem('mk-iklan-draf'); localStorage.removeItem('mk-iklan-ai'); } catch {} S.bzSub = 'pengajuan'; IK.milik = null; })
         .catch(e2 => { bkMsg = errMsg(e2, 'Pengajuan gagal.'); }).finally(() => { IK.busy = ''; re(); scrollTo({ top: 0 }); });
       return; }
@@ -2829,8 +2885,13 @@ function ikEvents(el) {
       const catatan = a === 'tolak' ? el.querySelector('[data-apnote]')?.value || '' : '';
       if (a === 'batal' && !confirm('Tarik pengajuan iklan ini?')) return;
       IK.busy = id; IK.msg = ''; re();
-      try { await CALL('mkIklan', { aksi: a, id, catatan }); } catch (e2) { IK.msg = errMsg(e2, 'Gagal menyimpan.'); }
-      IK.busy = ''; IK.tolak = ''; return ikDaftar(el); }
+      let ok = false; try { await CALL('mkIklan', { aksi: a, id, catatan }); ok = true; } catch (e2) { IK.msg = errMsg(e2, 'Gagal menyimpan.'); }
+      IK.busy = ''; IK.tolak = '';
+      if (ok && a === 'setujui') { IK.open = id; return ikPasang(el, id); }   // disetujui → langsung dipasang ke Meta
+      return ikDaftar(el); }
+    const mb = e.target.closest('[data-ikmeta]'); if (mb && isPenyetuju() && !IK.busy) { const a = mb.dataset.ikmeta;
+      if (a === 'aktifkan' && !confirm('Aktifkan iklan ini? Budget mulai terpakai setelah iklan lolos tinjauan Meta.')) return;
+      return ikPasang(el, mb.dataset.id, a); }
     const ul = e.target.closest('[data-ikulang]'); if (ul) { const id = ul.dataset.ikulang; IK.busy = id; re();
       try { const r = await CALL('mkIklan', { aksi: 'draf', id }); if (r.draf) { BK = null; bkInit(); Object.assign(BK, r.draf, { step: 1, detail: false }); S.bzAI = null; S.bzSub = 'buat'; bkMsg = ''; } }
       catch (e2) { IK.msg = errMsg(e2, 'Draf gagal dimuat.'); }

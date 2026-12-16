@@ -200,13 +200,13 @@ async function pullGbp(env, until, prevG = null) {
   const locs = [], seen = new Set();
   for (const a of accounts) {
     // Kelengkapan profil (owner 2026-12-15: diagnosa klik rute): jam buka, deskripsi, situs, telepon, kategori.
-    const base = `https://mybusinessbusinessinformation.googleapis.com/v1/${a.name}/locations?pageSize=100&readMask=name,title,storefrontAddress,metadata,openInfo`;
+    const base = `https://mybusinessbusinessinformation.googleapis.com/v1/${a.name}/locations?pageSize=100&readMask=name,title,storefrontAddress,metadata,openInfo,latlng`;
     let list = await pages(base + ',regularHours,specialHours,profile,websiteUri,phoneNumbers,categories', 'locations');
     if (!list.length) list = await pages(base, 'locations');
     for (const l of list) {
       if (seen.has(l.name)) continue; seen.add(l.name);
       const prof = l.categories ? { hours: !!l.regularHours?.periods?.length, special: (l.specialHours?.specialHourPeriods || []).filter(p => { const e = p.endDate || p.startDate; return e && `${e.year}-${String(e.month).padStart(2, '0')}-${String(e.day).padStart(2, '0')}` >= addDays(until, -60); }).length, desc: (l.profile?.description || '').length, web: !!l.websiteUri, phone: !!l.phoneNumbers?.primaryPhone, cat: l.categories?.primaryCategory?.displayName || '', cats: (l.categories?.additionalCategories || []).length } : null;
-      locs.push({ id: l.name.split('/')[1], acc: a.name, title: l.title, short: shortName(l.title), city: l.storefrontAddress?.locality || '', status: l.openInfo?.status || '', maps: l.metadata?.mapsUri || '', ...(prof ? { prof } : {}) });
+      locs.push({ id: l.name.split('/')[1], acc: a.name, title: l.title, short: shortName(l.title), city: l.storefrontAddress?.locality || '', status: l.openInfo?.status || '', maps: l.metadata?.mapsUri || '', ...(l.latlng?.latitude ? { ll: [l.latlng.latitude, l.latlng.longitude] } : {}), ...(prof ? { prof } : {}) });
     }
   }
   // Performa harian 540 hari terakhir (batas Google ±18 bulan). Data Google tertinggal ±3 hari.
