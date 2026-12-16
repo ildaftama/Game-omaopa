@@ -727,3 +727,142 @@ async function pasang(req, KEY) {
 }
 exports.buatPasangIklan = () => { const KEY = defineSecret('META_ADS_TOKEN');
   return onCall({ secrets: [KEY], timeoutSeconds: 540 }, (req) => pasang(req, KEY)); };
+
+// ---------------------------------------------------------------- analisa AI iklan BERJALAN (owner 16 Des 2026)
+// Tab Iklan Meta › Analisa AI: pengguna memilih 1, beberapa, atau semua iklan berjalan → server menarik data Meta
+// SAAT ITU JUGA (token META_ADS_TOKEN, baca saja) → Claude Opus menganalisa (retensi video dulu, lalu biaya & klik).
+// Data terakhir dari halaman (tarikan per jam) dipakai sebagai cadangan bila Meta gagal dibuka. Kuota sama dengan analisa draf
+// (1 kali analisa = 1 jatah, berapa pun jumlah iklannya). Hasil disimpan di marketingAI (muncul di tab Biaya AI).
+const BJ_MAKS = 30;
+const BJ_SISTEM = `Anda analis performa iklan Meta (Facebook & Instagram) untuk Oma Opa Cakery — merek kue asal Yogyakarta sejak 2015 (Ogura, Malmil, Chiffon, Sweet Layer, roti), 28 outlet di Jogja, Solo Raya, dan Semarang.
+Tugas: menilai iklan yang SEDANG BERJALAN memakai data real-time dari Meta, lalu memberi keputusan & saran yang bisa langsung dikerjakan tim marketing.
+Urutan analisa (wajib):
+1. RETENSI VIDEO dulu (untuk iklan video): hook = tonton ≥3 dtk / tayangan (lemah <12%, bagus ≥30%); kurva retensi per detik (detik ke berapa separuh penonton pergi, ada penurunan tajam di detik tertentu?); rata-rata tonton vs durasi video; % yang menonton 25/50/75/95/100%; ThruPlay. Hubungkan pola kurva dengan kemungkinan isi video (mis. turun tajam di detik 1–2 = pembuka tidak menarik; bertahan lalu jatuh di detik 8 = ada bagian lambat/intro panjang). Bila gambar sampul dilampirkan, pakai untuk menilai pembuka. Jangan mengarang isi video yang tidak terlihat.
+2. Baru setelah itu BIAYA & HASIL: biaya per hasil (chat/klik/jangkauan sesuai tujuan) dibanding patokan toko, CTR link, CPM, frekuensi, tren harian (membaik/memburuk), dan penempatan mana yang efisien/boros.
+Aturan:
+- Iklan berumur < 24 jam sejak mulai tayang, atau pemutaran < 40 / tayangan < 500: tandai keputusan "tunggu data", keyakinan "rendah", dan JANGAN menyarankan menghentikan atau mengubah iklan itu (fase belajar Meta). Sebut di peringatan bahwa evaluasi terlalu dini bisa menyesatkan.
+- Perubahan budget maksimal ±20% per langkah, tunggu 2–3 hari sebelum naik lagi. Kampanye dengan budget di tingkat kampanye (cbo=true): budget dibagi otomatis — sarankan jeda iklan yang buruk supaya budget pindah, bukan ubah budget iklan.
+- "rumus" pada data = penilaian otomatis web (skor retensi 0–100 dan putusan). Boleh setuju atau tidak; jelaskan bila tidak setuju.
+- Bandingkan antar iklan dalam kampanye yang sama bila ada lebih dari satu (materi sama di outlet berbeda → beda performa biasanya karena lokasi/sasaran, bukan materi).
+- Sebut angka konkret (mis. "hook 18% vs patokan 30%", "Rp3.300/chat vs biasanya Rp31.000"). Bila data tidak cukup, katakan terus terang.
+- Nama merek ditulis "Oma Opa" / "Oma Opa Cakery" (dengan spasi). Jangan mengarang produk, harga, atau promo.
+- Bahasa Indonesia santai tapi rapi, singkat, tanpa jargon berlebihan. Rupiah ditulis seperti Rp60.000.
+- prioritas: maksimal 5 tindakan paling penting untuk semua iklan yang dianalisa, urut dari yang paling mendesak.`;
+const BJ_SKEMA = {
+  type: 'object', additionalProperties: false, required: ['ringkasan', 'prioritas', 'peringatan', 'iklan'],
+  properties: {
+    ringkasan: { type: 'string', description: '2-3 kalimat kesimpulan keseluruhan' },
+    prioritas: { type: 'array', items: { type: 'string' } },
+    peringatan: { type: 'array', items: { type: 'string' } },
+    iklan: { type: 'array', items: { type: 'object', additionalProperties: false,
+      required: ['id', 'nama', 'keputusan', 'yakin', 'skor_retensi', 'diagnosa_retensi', 'temuan', 'saran'],
+      properties: { id: { type: 'string' }, nama: { type: 'string' },
+        keputusan: { type: 'string', enum: ['scale up', 'pertahankan', 'revisi materi', 'hentikan', 'tunggu data'] },
+        yakin: { type: 'string', enum: ['tinggi', 'sedang', 'rendah'] },
+        skor_retensi: { type: 'integer', description: '0-100, -1 bila bukan video / belum ada data' },
+        diagnosa_retensi: { type: 'string' }, temuan: { type: 'array', items: { type: 'string' } }, saran: { type: 'array', items: { type: 'string' } } } } },
+  },
+};
+const BJ_MSG = 'onsite_conversion.messaging_conversation_started_7d';
+const bjN = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const bjAct = (L, t) => bjN((L || []).find((a) => a.action_type === t)?.value);
+const bjV = (L) => bjAct(L, 'video_view');
+const BJ_VID = 'video_play_actions,video_avg_time_watched_actions,video_thruplay_watched_actions,video_p25_watched_actions,video_p50_watched_actions,video_p75_watched_actions,video_p95_watched_actions,video_p100_watched_actions,video_play_curve_actions';
+function bjBaris(r) {
+  const curve = (r.video_play_curve_actions || []).find((a) => a.action_type === 'video_view')?.value;
+  return { belanja: Math.round(bjN(r.spend)), tayang: bjN(r.impressions), jangkau: bjN(r.reach), frek: Math.round(bjN(r.frequency) * 100) / 100, klik_link: bjN(r.inline_link_clicks),
+    chat: bjAct(r.actions, BJ_MSG), interaksi: bjAct(r.actions, 'post_engagement'),
+    video: r.video_play_actions ? { putar: bjV(r.video_play_actions), tonton3: bjAct(r.actions, 'video_view'), rata_dtk: bjV(r.video_avg_time_watched_actions), thruplay: bjV(r.video_thruplay_watched_actions),
+      p25: bjV(r.video_p25_watched_actions), p50: bjV(r.video_p50_watched_actions), p75: bjV(r.video_p75_watched_actions), p95: bjV(r.video_p95_watched_actions), p100: bjV(r.video_p100_watched_actions),
+      kurva_pct_per_detik: Array.isArray(curve) ? curve.map(bjN) : [] } : null };
+}
+async function bjTarik(tok, acc, ids) {   // data real-time satu akun iklan: info iklan, total, harian 7 hari, penempatan
+  const filt = JSON.stringify([{ field: 'ad.id', operator: 'IN', value: ids }]), hariIni = hariWIB(), dari = new Date(Date.now() + 7 * 3600e3 - 6 * 864e5).toISOString().slice(0, 10);
+  const [info, tot, har, tmp] = await Promise.all([
+    graph(tok, acc + '/ads', { filtering: JSON.stringify([{ field: 'id', operator: 'IN', value: ids }]), limit: 100,
+      fields: 'id,name,effective_status,created_time,adset{start_time,end_time,daily_budget,lifetime_budget,optimization_goal,learning_stage_info,targeting},campaign{name,objective,daily_budget,lifetime_budget},creative{body,title,video_id,object_story_spec,thumbnail_url,image_url,call_to_action_type}' }),
+    graph(tok, acc + '/insights', { level: 'ad', date_preset: 'maximum', filtering: filt, limit: 500, fields: 'ad_id,spend,impressions,reach,frequency,inline_link_clicks,actions,cpm,' + BJ_VID }),
+    graph(tok, acc + '/insights', { level: 'ad', time_increment: 1, time_range: { since: dari, until: hariIni }, filtering: filt, limit: 500, fields: 'ad_id,date_start,spend,impressions,inline_link_clicks,actions,video_avg_time_watched_actions,video_play_actions' }),
+    graph(tok, acc + '/insights', { level: 'ad', date_preset: 'maximum', breakdowns: 'publisher_platform,platform_position', filtering: filt, limit: 1000, fields: 'ad_id,spend,impressions,inline_link_clicks,actions' }).catch(() => ({ data: [] })),
+  ]);
+  const vids = [...new Set((info.data || []).map((v) => v.creative?.video_id || v.creative?.object_story_spec?.video_data?.video_id).filter(Boolean))].slice(0, 30);
+  const LEN = {}; await Promise.all(vids.map((id) => graph(tok, id, { fields: 'length' }).then((x) => { LEN[id] = bjN(x.length); }).catch(() => null)));
+  const out = {};
+  for (const v of info.data || []) {
+    const s = v.adset || {}, c = v.campaign || {}, cr = v.creative || {}, tg = s.targeting || {}, loc = tg.geo_locations?.custom_locations || [];
+    out[v.id] = { id: v.id, nama: v.name || '', status: v.effective_status || '', kampanye: c.name || '', tujuan: c.objective || '', optimasi: s.optimization_goal || '', fase_belajar: s.learning_stage_info?.status || '',
+      mulai: s.start_time || v.created_time || '', selesai: s.end_time || '', budget_harian: Math.round(bjN(s.daily_budget) || bjN(c.daily_budget)), budget_total: Math.round(bjN(s.lifetime_budget) || bjN(c.lifetime_budget)),
+      cbo: !s.daily_budget && !s.lifetime_budget && !!(c.daily_budget || c.lifetime_budget),
+      sasaran: { usia: [tg.age_min || null, tg.age_max || null], titik: loc.length, radius_km: loc.length ? Math.max(...loc.map((l) => bjN(l.radius))) : null, platform: tg.publisher_platforms || 'otomatis' },
+      materi: { jenis: cr.video_id || cr.object_story_spec?.video_data ? 'video' : 'gambar', durasi_dtk: Math.round((LEN[cr.video_id] || LEN[cr.object_story_spec?.video_data?.video_id] || 0) * 10) / 10,
+        caption: potong(cr.body || cr.object_story_spec?.video_data?.message || '', 600), cta: cr.call_to_action_type || '' },
+      _thumb: cr.image_url || cr.thumbnail_url || '', total: null, harian: [], penempatan: [] };
+  }
+  for (const r of tot.data || []) if (out[r.ad_id]) { out[r.ad_id].total = bjBaris(r); out[r.ad_id].total.cpm = Math.round(bjN(r.cpm)); }
+  for (const r of har.data || []) if (out[r.ad_id]) out[r.ad_id].harian.push({ tgl: r.date_start, belanja: Math.round(bjN(r.spend)), tayang: bjN(r.impressions), klik_link: bjN(r.inline_link_clicks), chat: bjAct(r.actions, BJ_MSG), rata_tonton_dtk: bjV(r.video_avg_time_watched_actions) });
+  for (const r of tmp.data || []) if (out[r.ad_id]) out[r.ad_id].penempatan.push({ tempat: `${r.publisher_platform}/${r.platform_position}`, belanja: Math.round(bjN(r.spend)), tayang: bjN(r.impressions), klik_link: bjN(r.inline_link_clicks), chat: bjAct(r.actions, BJ_MSG) });
+  for (const x of Object.values(out)) { x.harian.sort((p, q) => p.tgl.localeCompare(q.tgl)); x.penempatan = x.penempatan.sort((p, q) => q.belanja - p.belanja).slice(0, 8); }
+  return out;
+}
+async function analisaBerjalan(req, KEY, TOKEN) {
+  const p = await pengguna(req), d = req.data || {}, M = isPenyetuju(p);
+  if (!isPembuat(p)) throw new HttpsError('permission-denied', 'Akun ini tidak bisa meminta analisa AI.');
+  if (d.aksi === 'riwayat') {   // 10 analisa iklan berjalan terakhir (ringkas)
+    const s = await db().collection('marketingAI').orderBy('dibuat', 'desc').limit(80).get();
+    return { list: s.docs.filter((x) => x.get('meta')?.peran === 'berjalan').slice(0, 10).map((x) => ({ id: x.id, pada: iso(x.get('dibuat')), oleh: x.get('meta')?.oleh || '', n: x.get('ringkas')?.iklan || 0, rp: x.get('meta')?.rp || 0, ringkasan: potong(x.get('hasil')?.ringkasan, 200) })) };
+  }
+  if (d.aksi === 'buka') { const s = await db().doc('marketingAI/' + (potong(d.id, 100) || '-')).get(); if (!s.exists || s.get('meta')?.peran !== 'berjalan') throw new HttpsError('not-found', 'Analisa tidak ditemukan.'); return { ...s.get('hasil'), meta: s.get('meta'), data: s.get('data') || null }; }
+  const L = (Array.isArray(d.iklan) ? d.iklan : []).filter((x) => x && /^\d{5,25}$/.test(String(x.id)) && /^act_\d{5,25}$/.test(String(x.acc))).slice(0, BJ_MAKS);
+  if (!L.length) throw new HttpsError('invalid-argument', 'Pilih minimal satu iklan.');
+  const cadangan = JSON.stringify(d.cadangan || {}); if (cadangan.length > 150000) throw new HttpsError('invalid-argument', 'Data terlalu besar.');
+  const cad = d.cadangan && typeof d.cadangan === 'object' ? d.cadangan : {}, rumus = d.rumus && typeof d.rumus === 'object' ? d.rumus : {}, patokan = d.patokan && typeof d.patokan === 'object' ? d.patokan : {};
+  // 1) data Meta real-time (per akun iklan), cadangan = data halaman per jam
+  const tok = String(TOKEN.value() || '').trim(), perAcc = {}, data = {}, gagal = [];
+  for (const x of L) (perAcc[x.acc] ||= []).push(String(x.id));
+  for (const [acc, ids] of Object.entries(perAcc)) {
+    try { Object.assign(data, await bjTarik(tok, acc, ids)); } catch (e) { console.warn('bjTarik', acc, e && e.message); gagal.push(acc); }
+  }
+  const now = Date.now(), iklan = L.map((x) => {
+    const id = String(x.id), r = data[id];
+    const base = r || { id, nama: potong(cad[id]?.nama || x.nama, 120), sumber: 'data halaman (Meta real-time gagal dibuka)', ...(cad[id] && typeof cad[id] === 'object' ? cad[id] : {}) };
+    const mulai = Date.parse(String(base.mulai || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) || null, umur = mulai ? Math.max(0, Math.round((now - mulai) / 36e5 * 10) / 10) : null;
+    const v = base.total?.video, dini = (umur != null && umur < 24) || (v ? v.putar < 40 : bjN(base.total?.tayang) < 500);
+    const out = { ...base, umur_jam: umur, terlalu_dini: dini, rumus: rumus[id] && typeof rumus[id] === 'object' ? { putusan: potong(rumus[id].putusan, 40), skor_retensi: Number.isFinite(rumus[id].skor) ? rumus[id].skor : null, alasan: (Array.isArray(rumus[id].alasan) ? rumus[id].alasan : []).slice(0, 3).map((x) => potong(x, 300)), patokan_biaya: Number(rumus[id].patokan_biaya) || null, satuan_hasil: potong(rumus[id].satuan_hasil, 20) } : null }; delete out._thumb; return out;
+  });
+  const realtime = Object.keys(data).length;
+  // 2) gambar sampul (maks 8 iklan, hanya CDN Meta) supaya AI bisa menilai pembuka
+  const thumbs = L.length <= 8 ? await ambilGambarList(L.map((x) => data[x.id]?._thumb).filter(Boolean).map((url) => ({ url })), 4000000, 600000) : [];
+  // 3) kuota (sama dengan analisa draf)
+  const atur = await bacaAtur(), maks = M ? atur.aiManajerMaks : atur.aiStafMaks, tgl = tglWIB(), kuota = db().doc('marketingAkses/_aiPakai');
+  const n = await db().runTransaction(async (t) => { const s = await t.get(kuota), per = s.exists && s.get('tgl') === tgl ? { ...(s.get('per') || {}) } : {}, c = Number(per[p.uid]) || 0;
+    if (maks <= 0 || c >= maks) return -1; per[p.uid] = c + 1; t.set(kuota, { tgl, per }, { merge: false }); return c + 1; });
+  if (n < 0) throw new HttpsError('resource-exhausted', maks <= 0 ? 'Analisa AI sedang dimatikan di Pengaturan.' : `Jatah ${maks} analisa AI Anda hari ini sudah habis. Coba lagi besok.`);
+  const balik = () => db().runTransaction(async (t) => { const s = await t.get(kuota); if (s.get('tgl') !== tgl) return; const per = { ...(s.get('per') || {}) }; per[p.uid] = Math.max(0, (Number(per[p.uid]) || 1) - 1); t.update(kuota, { per }); }).catch(() => {});
+  const Anthropic = require('@anthropic-ai/sdk').default, client = new Anthropic({ apiKey: KEY.value() });
+  const isi = JSON.stringify({ waktu_sekarang_wib: new Date(now + 7 * 3600e3).toISOString().slice(0, 16).replace('T', ' '), patokan_toko: patokan, iklan });
+  let msg;
+  try {
+    msg = await client.beta.messages.stream({
+      model: AI_MODEL, max_tokens: 24000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: BJ_SKEMA } }, system: BJ_SISTEM,
+      messages: [{ role: 'user', content: [...thumbs.map((x) => ({ type: 'image', source: { type: 'base64', media_type: x.type, data: x.data } })),
+        { type: 'text', text: (thumbs.length ? `Gambar di atas = sampul/pembuka iklan, urut sesuai iklan yang punya gambar (${thumbs.length} gambar).\n\n` : '') +
+          (d.catatan ? `Catatan dari tim: ${potong(d.catatan, 500)}\n\n` : '') + `Data iklan berjalan (JSON, ${realtime}/${L.length} iklan ditarik real-time dari Meta):\n${isi}\n\nAnalisa setiap iklan (field iklan berisi SEMUA iklan di data, dengan id yang sama), retensi video dulu baru biaya & hasil.` }] }],
+    }).finalMessage();
+  } catch (e) {
+    await balik(); const st = e && e.status; console.error('analisaBerjalan', st, e && e.message);
+    throw new HttpsError('unavailable', st === 401 ? 'Kunci API Claude tidak valid.' : st === 429 || st === 529 ? 'Claude sedang sibuk, coba lagi sebentar.' : st === 400 && /credit/i.test(String(e.message)) ? 'Saldo Claude API habis — isi ulang di console.anthropic.com.' : 'Analisa AI gagal, coba lagi.');
+  }
+  if (msg.stop_reason === 'refusal') { await balik(); throw new HttpsError('failed-precondition', 'Claude menolak menganalisa iklan ini.'); }
+  let hasil; try { hasil = merekDalam(JSON.parse(msg.content.filter((b) => b.type === 'text').map((b) => b.text).join(''))); } catch (e) { await balik(); throw new HttpsError('internal', 'Jawaban Claude terpotong, coba lagi.'); }
+  const u = msg.usage || {}, usd = ((u.input_tokens || 0) * AI_HARGA.in + (u.output_tokens || 0) * AI_HARGA.out) / 1e6;
+  const meta = { model: msg.model || AI_MODEL, peran: 'berjalan', masuk: u.input_tokens || 0, keluar: u.output_tokens || 0, rp: Math.round(usd * AI_HARGA.kurs), gambar: thumbs.length,
+    realtime, iklanN: L.length, gagalMeta: gagal.length, oleh: p.nama || (p.master ? 'Master' : 'Marketing'), sisa: Math.max(0, maks - n), pada: new Date().toISOString() };
+  const ref = db().collection('marketingAI').doc();
+  const ringkasData = iklan.map((x) => ({ id: x.id, nama: potong(x.nama, 80), umur: x.umur_jam, dini: x.terlalu_dini, belanja: x.total?.belanja || 0, tayang: x.total?.tayang || 0, chat: x.total?.chat || 0 }));
+  await Promise.all([ref.set({ hasil, meta, ringkas: { jenis: 'berjalan', iklan: L.length, tujuan: 'Analisa iklan berjalan' }, data: ringkasData, uid: p.uid, dibuat: TS() }),
+    db().doc('marketingAkses/_aiBiaya').set({ rp: admin.firestore.FieldValue.increment(meta.rp), total: admin.firestore.FieldValue.increment(1) }, { merge: true })]);
+  return { ...hasil, meta, data: ringkasData, id: ref.id };
+}
+exports.buatAnalisaBerjalan = () => { const KEY = defineSecret('ANTHROPIC_API_KEY'), TOKEN = defineSecret('META_ADS_TOKEN');
+  return onCall({ secrets: [KEY, TOKEN], timeoutSeconds: 540, memory: '512MiB' }, (req) => analisaBerjalan(req, KEY, TOKEN)); };
