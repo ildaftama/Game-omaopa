@@ -552,10 +552,10 @@ details.st-dad:not([open])>small{display:none}
 .st-age-det>summary{cursor:pointer;margin-top:8px;font-size:13px;font-weight:600;color:#1f5f8b;list-style:none}
 .st-age-det>summary::-webkit-details-marker{display:none}
 .st-age-det>summary::after{content:' ▾'}.st-age-det[open]>summary::after{content:' ▴'}
-.st-age-tb{width:100%;max-width:640px;border-collapse:collapse;font-size:13px}
+.st-age-tb{width:100%;max-width:560px;border-collapse:collapse;font-size:13px}
 .st-age-tb th{text-align:left;font-size:11.5px;font-weight:600;color:#6d7d8d;padding:4px 8px;border-bottom:1px solid #e0e7ed}
 .st-age-tb td{padding:5px 8px;border-bottom:1px solid #f0f3f6;color:#33424f}
-.st-age-tb .n{text-align:right;width:110px;font-variant-numeric:tabular-nums}
+.st-age-tb .n{text-align:center;width:110px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .st-age-tb .z{color:#b6c0ca}
 
 /* Owner 2026-12-15: lebar kolom produk sama di semua tabel area, supaya stok mudah dibaca ke bawah (vertikal). */
@@ -565,3 +565,4 @@ details.st-dad:not([open])>small{display:none}
 .st-grid td{white-space:normal;overflow-wrap:anywhere}
 .st-grid tbody th{white-space:normal}
 @media (max-width:720px){.st-grid{min-width:calc(140px + var(--stc,14) * 70px)}.st-grid thead th:first-child{width:140px}}
+.st-age-tb small{font-size:11px;color:#8494a3}
