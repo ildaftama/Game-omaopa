@@ -825,7 +825,10 @@ const ixNote = () => { const g = D.src.g, slow = IX.find(([k]) => g.ends?.[k] ==
 // ---------- tampilan ----------
 // Sub-tab Google Maps: Performa (maps) & Ulasan (ulasan). Nilai S.tab tetap dua supaya hak akses & filter per bagian tidak berubah.
 const MAPS_GRP = ['maps', 'ulasan'];
-const unrepN = () => D.rv.filter(r => needsReply(r) && r.d >= addDays(D.until, 1 - ATUR.umurUlasan)).length;
+// Antrean balasan (owner 16 Des): semua ulasan belum dibalas dalam umurUlasan hari terakhir — tidak terikat
+// periode yang dipilih — sehingga angka merah di tab = isi daftar "Perlu dibalas".
+const rvAntre = () => { const a = addDays(D.until, 1 - ATUR.umurUlasan); return D.rv.filter(r => needsReply(r) && r.d >= a && inArea(r.loc)); };
+const unrepN = () => rvAntre().length;
 function drawSubtabs() {
   const box = $('#mk-subtabs'), on = MAPS_GRP.includes(S.tab), opts = [['maps', 'Performa outlet'], ['ulasan', 'Ulasan']].filter(([t]) => canTab(t));
   box.hidden = !on || opts.length < 2; if (box.hidden) return;
@@ -928,7 +931,7 @@ function kpiBlock() {
 
 function insights() {
   const L = [], w = wnd('g'), wr = wnd('rv');
-  if (wr) { const r = rvStats(rvIn(wr.a, wr.b)); if (r.n) { const p = r.rep / r.n; L.push([p < ATUR.balasTarget / 100 ? 'bad' : 'good', p < ATUR.balasTarget / 100 ? '!' : '✓', (r.rep === 0 ? `Belum ada ulasan Google yang dibalas (${fmt(r.n)} ulasan masuk periode ini).` : r.rep === r.n ? `Semua ${fmt(r.n)} ulasan Google periode ini sudah dibalas.` : `Baru ${fmt(r.rep)} dari ${fmt(r.n)} ulasan Google yang dibalas (${Math.round(p * 100)}%).`), p < .5 ? `${fmt(r.un)} ulasan perlu dibalas (berteks atau bintang 1–3). Balasan ulasan ikut menentukan peringkat di Maps.` : 'Pertahankan: balas ulasan baru maksimal 2 hari.']); } }
+  if (wr) { const r = rvStats(rvIn(wr.a, wr.b)); if (r.n) { const p = r.rep / r.n; L.push([p < ATUR.balasTarget / 100 ? 'bad' : 'good', p < ATUR.balasTarget / 100 ? '!' : '✓', (r.rep === 0 ? `Belum ada ulasan Google yang dibalas (${fmt(r.n)} ulasan masuk periode ini).` : r.rep === r.n ? `Semua ${fmt(r.n)} ulasan Google periode ini sudah dibalas.` : `Baru ${fmt(r.rep)} dari ${fmt(r.n)} ulasan Google yang dibalas (${Math.round(p * 100)}%).`), p < .5 ? `${fmt(r.un)} ulasan periode ini perlu dibalas (berteks atau bintang 1–3)${(() => { const t = unrepN(); return t > r.un ? `; total antrean ${fmt(ATUR.umurUlasan)} hari terakhir ${fmt(t)}` : ''; })()}. Balasan ulasan ikut menentukan peringkat di Maps.` : 'Pertahankan: balas ulasan baru maksimal 2 hari.']); } }
   if (w?.hasLy) {
     const rows = D.perfLocs.filter(l => l.status === 'OPEN' && inArea(l.id)).map(l => { const fn = gVal('dir', l.id), c = curSum(fn, w), p = lySum(fn, w); return { l, c, p, d: pct(c, p) }; }).filter(r => r.p >= Math.max(10, w.days) && r.d != null).sort((a, b) => a.d - b.d);
     if (rows.length > 1 && w.days >= 7) { const lo = rows[0], hi = rows.at(-1); if (lo.d < 0) L.push(['bad', '▼', `Klik rute paling turun: ${esc(lo.l.short)} (${lo.d.toFixed(0)}% ${vsLabel()}).`, `${fmt(lo.c)} klik rute, pembanding ${fmt(lo.p)}.`]); if (hi.d > 0) L.push(['good', '▲', `Klik rute paling naik: ${esc(hi.l.short)} (+${hi.d.toFixed(0)}%).`, `${fmt(hi.c)} klik rute, pembanding ${fmt(hi.p)}.`]); }
@@ -1230,7 +1233,7 @@ function reviewCards(list) {
     const rb = RB[r.rid], canAct = r.rid && !r.rep && rb?.status !== 'terkirim' && (canDraft() || canSend(r)), open = S.rOpen === r.rid && canAct;
     const state = r.rep ? ' · <span class="mk-chip good">dibalas</span>' : rb ? replyChip(r) : needsReply(r) ? ' · <span class="mk-chip warn">belum dibalas</span>' : '';
     const btn = canAct && !open ? `<button type="button" class="rp-open" data-rbtn="${esc(r.rid)}">${rb?.status === 'draf' ? (canSend(r) ? 'Tinjau draf' : 'Ubah draf') : 'Balas'}</button>` : '';
-    return `<div class="mk-review${open ? ' rp-on' : ''}"><div class="r-top"><span><span class="mk-stars${r.s <= 3 ? ' low' : ''}">${'★'.repeat(r.s)}<span style="opacity:.25">${'★'.repeat(5 - r.s)}</span></span> · <b>${esc(D.locById[r.loc]?.short || '')}</b>${r.who ? ` · ${esc(r.who)}` : ''}</span><span>${dLabelY(r.d)}${state}</span></div><p class="${r.txt ? '' : 'empty'}">${r.txt ? esc(r.txt) : 'Tanpa teks (hanya bintang)'}</p>${rb?.status === 'terkirim' ? `<div class="rp-sent"><b>Balasan Oma Opa Cakery</b>${esc(rb.teks)}${rb.dikirimOlehNama ? `<small>dikirim oleh ${esc(rb.dikirimOlehNama)}</small>` : ''}</div>` : ''}${btn}${open ? replyBox(r) : ''}</div>`;
+    return `<div class="mk-review${open ? ' rp-on' : ''}"><div class="r-top"><span><span class="mk-stars${r.s <= 3 ? ' low' : ''}">${'★'.repeat(r.s)}<span style="opacity:.25">${'★'.repeat(5 - r.s)}</span></span> · <b>${esc(D.locById[r.loc]?.short || '')}</b>${r.who ? ` · ${esc(r.who)}` : ''}</span><span class="r-when">${dLabelY(r.d)}${(() => { const u = Math.round((new Date(D.until) - new Date(r.d)) / 864e5); return !r.rep && !rb && needsReply(r) && u > 0 ? ` · <span class="${u > 30 ? 'r-old' : ''}">${u} hari lalu</span>` : ''; })()}${state}</span></div><p class="${r.txt ? '' : 'empty'}">${r.txt ? esc(r.txt) : 'Tanpa teks (hanya bintang)'}</p>${rb?.status === 'terkirim' ? `<div class="rp-sent"><b>Balasan Oma Opa Cakery</b>${esc(rb.teks)}${rb.dikirimOlehNama ? `<small>dikirim oleh ${esc(rb.dikirimOlehNama)}</small>` : ''}</div>` : ''}${btn}${open ? replyBox(r) : ''}</div>`;
   }).join('');
 }
 document.addEventListener('click', e => {
@@ -1245,15 +1248,31 @@ function vUlasan(el) {
   const w = wnd('rv'), cw = cwnd('rv');
   if (!w) { el.innerHTML = '<article class="mk-card"><p class="mk-empty">Belum ada data ulasan untuk periode ini.</p></article>'; return; }
   const inP = rvIn(w.a, w.b), st = rvStats(inP), ly = w.hasLy ? rvStats(rvIn(w.pa, w.pb)) : null;
-  let list = inP;
-  if (S.revView === 'reply') list = list.filter(needsReply).sort((a, b) => a.s - b.s || b.d.localeCompare(a.d));
-  else if (S.revView === 'low') list = list.filter(r => r.s <= 3);
+  const antre = rvAntre(), umur = r => Math.round((new Date(D.until) - new Date(r.d)) / 864e5);
+  const drafAll = D.rv.filter(r => RB[r.rid]?.status === 'draf' && !isRep(r) && inArea(r.loc)), nDraf = drafAll.length;
+  if (S.revView === 'draf' && !nDraf) S.revView = 'reply';
+  const lintas = S.revView === 'reply' || S.revView === 'draf';   // dua tampilan ini lintas periode
+  let list = S.revView === 'reply' ? antre : S.revView === 'draf' ? drafAll : inP;
+  if (S.revView === 'low') list = list.filter(r => r.s <= 3);
   else if (S.revView === 'text') list = list.filter(r => r.txt);
-  else if (S.revView === 'draf') list = list.filter(r => RB[r.rid]?.status === 'draf' && !isRep(r));
   if (S.revTopic) list = list.filter(r => topicsOf(r).includes(S.revTopic));
-  const pg = pager('rev', list.length, 8);
-  const nDraf = inP.filter(r => RB[r.rid]?.status === 'draf' && !isRep(r)).length;
-  const views = [['reply', 'Perlu dibalas'], ...(nDraf || S.revView === 'draf' ? [['draf', `Draf menunggu (${nDraf})`]] : []), ['all', 'Semua'], ['low', 'Bintang 1–3'], ['text', 'Berteks']];
+  // Saringan outlet di dalam daftar (tanpa mengubah filter halaman) + hitungan per outlet untuk chip.
+  const perLoc = {}; for (const r of list) perLoc[r.loc] = (perLoc[r.loc] || 0) + 1;
+  if (S.revLoc && !perLoc[S.revLoc]) S.revLoc = '';
+  if (S.revLoc) list = list.filter(r => r.loc === S.revLoc);
+  const urut = S.revSort || (S.revView === 'reply' ? 'prio' : 'baru');
+  list = [...list].sort(urut === 'lama' ? (a, b) => a.d.localeCompare(b.d) : urut === 'prio' ? (a, b) => (a.s <= 3 ? 0 : 1) - (b.s <= 3 ? 0 : 1) || a.s - b.s || b.d.localeCompare(a.d) : (a, b) => b.d.localeCompare(a.d));
+  const pg = pager('rev', list.length, 12);
+  const views = [['reply', `Perlu dibalas <b>${fmt(antre.length)}</b>`], ...(nDraf ? [['draf', `Draf menunggu <b>${fmt(nDraf)}</b>`]] : []), ['all', 'Semua'], ['low', 'Bintang 1–3'], ['text', 'Berteks']];
+  const b7 = antre.filter(r => umur(r) <= 7).length, b30 = antre.filter(r => umur(r) > 7 && umur(r) <= 30).length, bLama = antre.length - b7 - b30, nLow = antre.filter(r => r.s <= 3).length;
+  const locs = Object.entries(perLoc).sort((a, b) => b[1] - a[1]);
+  const ringkas = S.revView === 'reply' && antre.length ? `<div class="rq-sum">
+      <div class="rq-big"><b>${fmt(antre.length)}</b><span>ulasan belum dibalas<br>${fmt(ATUR.umurUlasan)} hari terakhir</span></div>
+      <div class="rq-bar" role="img" aria-label="Umur ulasan: ${b7} sampai 7 hari, ${b30} 8–30 hari, ${bLama} lebih dari 30 hari">${[[b7, 'a'], [b30, 'b'], [bLama, 'c']].filter(x => x[0]).map(([n, k]) => `<i class="rq-${k}" style="flex:${n}"></i>`).join('')}</div>
+      <div class="rq-leg"><span><i class="rq-a"></i>≤ 7 hari <b>${fmt(b7)}</b></span><span><i class="rq-b"></i>8–30 hari <b>${fmt(b30)}</b></span><span><i class="rq-c"></i>&gt; 30 hari <b>${fmt(bLama)}</b></span>${nLow ? `<span class="rq-low">bintang 1–3 <b>${fmt(nLow)}</b> · ditaruh paling atas</span>` : ''}</div>
+    </div>` : '';
+  const chips = locs.length > 1 ? `<div class="rq-locs" role="group" aria-label="Saring per outlet"><button type="button" data-rloc="" class="${S.revLoc ? '' : 'on'}">Semua outlet <b>${fmt(Object.values(perLoc).reduce((a, b) => a + b, 0))}</b></button>${locs.map(([l, n]) => `<button type="button" data-rloc="${esc(l)}" class="${S.revLoc === l ? 'on' : ''}">${esc(D.locById[l]?.short || l)} <b>${fmt(n)}</b></button>`).join('')}</div>` : '';
+  const sortSel = `<label class="rq-sort">Urutkan<select data-rsort>${[['prio', 'Prioritas'], ['baru', 'Terbaru'], ['lama', 'Terlama']].map(([k, l]) => `<option value="${k}"${urut === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
   // Grafik: per bulan memakai ringkasan bulanan (riwayat penuh), per hari/minggu memakai daftar ulasan.
   const g = gran(cw.days); let pts;
   if (g === 'm') { const ms = [...new Set(dates(cw.a, cw.b).map(d => d.slice(0, 7)))]; pts = ms.map(m => { let n = 0, rep = 0, s = 0; for (const [loc, v] of Object.entries(D.g.reviews?.byMonth?.[m] || {})) if (inArea(loc)) { n += v[0]; rep += v[1]; s += v[2]; } return { label: mLabel(m + '-01'), v: n, a: rep, tip: `<b>${mLabel(m + '-01')}</b><div class="t-row"><span>Ulasan</span><b>${fmt(n)}</b></div><div class="t-row"><span>Dibalas</span><b>${fmt(rep)}${n ? ` (${Math.round(rep / n * 100)}%)` : ''}</b></div>${n ? `<div class="t-row"><span>Rata-rata</span><b>${(s / n).toFixed(2).replace('.', ',')} ★</b></div>` : ''}` }; }); }
@@ -1265,12 +1284,17 @@ function vUlasan(el) {
   </div>${attStrip(['ulasan'], 'ulasan')}
   ${sec('Isi ulasan', 'topik keluhan & pujian')}${topicCard(w, inP)}
   <article class="mk-card" style="margin-bottom:14px"><div class="mk-card-head"><div><h2>Ulasan masuk</h2><p>Arahkan kursor untuk rata-rata bintang</p></div>${granCtl()}</div><div class="mk-legend"><span><i class="box" style="background:var(--s1)"></i>Dibalas</span><span><i class="box" style="background:var(--s2)"></i>Belum dibalas</span></div><div class="mk-chart" id="c-rev"></div></article>
-  ${sec('Daftar ulasan', 'balas dari sini')}<article class="mk-card" data-card="rev"><div class="mk-card-head"><div><h2>Daftar ulasan</h2><p>${esc(periodLabel())} · ${ME?.master ? 'klik Balas: saran balasan otomatis, Anda tinggal periksa lalu kirim' : sendLevel() === 'semua' ? 'klik Balas: saran balasan otomatis, periksa lalu kirim' : sendLevel() === 'positif' ? 'klik Balas: bintang 4–5 bisa langsung kamu kirim, bintang 1–3 disimpan sebagai draf untuk Master' : canDraft() ? 'klik Balas untuk menulis draf; Master yang menyetujui & mengirim' : 'balasan dikirim oleh Master'}</p>${S.rFlash ? `<p class="rp-flash" role="status">${esc(S.rFlash)}</p>` : ''}</div><a class="mk-pill-link" href="https://business.google.com/reviews" target="_blank" rel="noopener">Buka Google Bisnis ↗</a></div>
-  <div class="mk-filters" style="margin-bottom:12px"><div class="mk-seg" id="mk-rview">${views.map(([k, l]) => `<button type="button" data-rv="${k}" class="${S.revView === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="mk-count">${S.revTopic ? `Topik: <b>${esc(tName(S.revTopic))}</b> · <button type="button" class="mk-link" data-topic="">hapus</button> · ` : ''}${esc(scopeLabel())}</span></div>
-  <div class="mk-reviews">${list.length ? reviewCards(list.slice(pg.from, pg.to)) : `<p class="mk-empty">${S.revView === 'reply' ? 'Semua ulasan di periode ini sudah beres. 🎉' : 'Tidak ada ulasan.'}</p>`}</div>${pg.html}</article>`;
+  ${sec('Daftar ulasan', 'balas dari sini')}<article class="mk-card" data-card="rev"><div class="mk-card-head"><div><h2>Daftar ulasan</h2><p>${lintas ? `${fmt(ATUR.umurUlasan)} hari terakhir` : esc(periodLabel())} · ${ME?.master ? 'klik Balas: saran balasan otomatis, Anda tinggal periksa lalu kirim' : sendLevel() === 'semua' ? 'klik Balas: saran balasan otomatis, periksa lalu kirim' : sendLevel() === 'positif' ? 'klik Balas: bintang 4–5 bisa langsung kamu kirim, bintang 1–3 disimpan sebagai draf untuk Master' : canDraft() ? 'klik Balas untuk menulis draf; Master yang menyetujui & mengirim' : 'balasan dikirim oleh Master'}</p>${S.rFlash ? `<p class="rp-flash" role="status">${esc(S.rFlash)}</p>` : ''}</div><a class="mk-pill-link" href="https://business.google.com/reviews" target="_blank" rel="noopener">Buka Google Bisnis ↗</a></div>
+  <div class="rq-bar-top"><div class="mk-seg rq-views" id="mk-rview">${views.map(([k, l]) => `<button type="button" data-rv="${k}" class="${S.revView === k ? 'on' : ''}">${l}</button>`).join('')}</div>${sortSel}</div>
+  <p class="rq-scope">${lintas ? `Semua tanggal dalam ${fmt(ATUR.umurUlasan)} hari terakhir — tidak ikut periode di atas` : `Periode ${esc(periodLabel())}`} · ${esc(scopeLabel())}${S.revTopic ? ` · topik <b>${esc(tName(S.revTopic))}</b> <button type="button" class="mk-link" data-topic="">hapus</button>` : ''}</p>
+  ${ringkas}${chips}
+  <div class="mk-reviews rq-list">${list.length ? reviewCards(list.slice(pg.from, pg.to)) : `<p class="mk-empty">${S.revView === 'reply' ? 'Semua ulasan sudah dibalas. 🎉' : 'Tidak ada ulasan.'}</p>`}</div>${pg.html}</article>`;
   S.rFlash = '';
   barChart($('#c-rev'), { name: 'Ulasan', stack: ['var(--s1)', 'var(--s2)'], pts });
-  $('#mk-rview').onclick = e => { const b = e.target.closest('[data-rv]'); if (b) { S.revView = b.dataset.rv; S.pg.rev = 0; render(); } };
+  $('#mk-rview').onclick = e => { const b = e.target.closest('[data-rv]'); if (b) { S.revView = b.dataset.rv; S.revSort = ''; S.revLoc = ''; S.pg.rev = 0; render(); } };
+  const card = el.querySelector('[data-card=rev]');
+  card.onclick = e => { const b = e.target.closest('[data-rloc]'); if (b) { S.revLoc = b.dataset.rloc; S.pg.rev = 0; const y = scrollY; render(); scrollTo(0, y); } };
+  card.querySelector('[data-rsort]').onchange = e => { S.revSort = e.target.value; S.pg.rev = 0; const y = scrollY; render(); scrollTo(0, y); };
 }
 
 // ---- Instagram ----
@@ -2347,12 +2371,16 @@ async function bkBingkai(src, cors) {
   const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; if (cors) v.crossOrigin = 'anonymous'; v.src = src;
   const tunggu = (ev, t = 20000) => new Promise((ok, no) => { v.addEventListener(ev, ok, { once: true }); v.addEventListener('error', no, { once: true }); setTimeout(() => no(new Error('waktu habis')), t); });
   await tunggu('loadeddata');
-  const dur = v.duration && isFinite(v.duration) ? v.duration : 0, k = Math.min(1, 768 / Math.max(v.videoWidth, v.videoHeight));
-  // 0,5 dtk & 2 dtk (pembuka/hook) lalu merata sampai akhir
-  const ts = dur <= 3 ? [Math.min(.5, dur / 2)] : [...new Set([.5, 2, ...[1, 2, 3, 4].map(i => 2 + (dur - 2.2) * i / 4)].map(t => Math.min(dur - .2, t)).map(t => Math.round(t * 10) / 10))].slice(0, 6);
+  // Jumlah bingkai ikut durasi (owner 16 Des): ≤15 dtk 6 · ≤30 dtk 8 · ≤60 dtk 10 · >60 dtk 12.
+  // Pembuka/hook dirapatkan (0,5 · 1,5 · 3 dtk), sisanya merata sampai akhir. Bingkai >8 sedikit dikecilkan
+  // supaya semuanya tetap muat disimpan untuk manajer (dokumen Firestore maks. 1 MB).
+  const dur = v.duration && isFinite(v.duration) ? v.duration : 0, n = dur <= 15 ? 6 : dur <= 30 ? 8 : dur <= 60 ? 10 : 12;
+  const k = Math.min(1, (n > 8 ? 640 : 768) / Math.max(v.videoWidth, v.videoHeight)), q = n > 8 ? .72 : .78, akhir = Math.max(0, dur - .2);
+  const hook = [.5, 1.5, 3].filter(t => t < akhir), m = n - hook.length;
+  const ts = dur <= 1 ? [dur / 2] : [...new Set([...hook, ...Array.from({ length: m }, (_, i) => 3 + (akhir - 3) * (i + 1) / m)].map(t => Math.min(t, akhir)).filter(t => t > 0).map(t => Math.round(t * 10) / 10))].slice(0, 12);
   const out = [];
   for (const t of ts) { v.currentTime = t; await tunggu('seeked'); const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
-    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); out.push({ data: c.toDataURL('image/jpeg', .78), t }); }
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); out.push({ data: c.toDataURL('image/jpeg', q), t }); }
   v.removeAttribute('src'); v.load();
   return out;
 }

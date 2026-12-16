@@ -291,9 +291,9 @@ async function ambilGambar(g, maks = 1400000) {
     const data = Buffer.from(await r.arrayBuffer()).toString('base64'); return data.length <= maks ? { type: t, data } : null;
   } catch (e) { console.warn('ambilGambar', e && e.message); return null; }
 }
-// Daftar gambar (maks. 6: foto, atau bingkai video berurutan dengan detiknya). total = batas base64 gabungan.
+// Daftar gambar (maks. 12: foto, atau bingkai video berurutan dengan detiknya). total = batas base64 gabungan.
 async function ambilGambarList(g, total = 4500000, satu = 1400000) {
-  const L = (Array.isArray(g) ? g : g ? [g] : []).slice(0, 6), out = [];
+  const L = (Array.isArray(g) ? g : g ? [g] : []).slice(0, 12), out = [];
   let sisa = total;
   for (const x of L) { const r = await ambilGambar(x, satu); if (!r || r.data.length > sisa) continue; sisa -= r.data.length;
     out.push({ ...r, t: Number.isFinite(Number(x.t)) ? Math.round(Number(x.t) * 10) / 10 : null }); }
