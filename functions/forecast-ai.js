@@ -36,12 +36,12 @@ ATURAN REKOMENDASI:
 5. Angka saran harus konkret: "rencana X → Y (+Z)". Bulatkan ke pcs utuh.
 6. Jangan mengarang data. Bila data tidak cukup, lewati poin itu.
 
-FORMAT JAWABAN CEK DRAF (ringkas, to the point, maks ±180 kata):
+FORMAT JAWABAN CEK DRAF (ringkas dan to the point; tidak ada batas kata, tapi jangan bertele-tele):
 **Masalah utama** — maks 3 poin, urut dampak rupiah terbesar (Pareto). Tiap poin 1 kalimat: apa masalahnya + tindakan + angka total. Contoh: "• **Lost Malmil di Center Semarang**: UNDIP & UNNES waste <1% tapi lost Malmil 20% → tambah ±25 pcs total."
 **Rincian** — maks 6 poin, satu baris masing-masing: "• **Outlet · Produk**: X → Y. alasan ≤8 kata (angka kunci)."
 **Sudah pas** — 1 kalimat saja.
 Tanpa tabel, tanpa heading markdown (#), tanpa pembuka/penutup basa-basi. Tebalkan dengan **teks**. Bahasa Indonesia santai tapi rapi. Rupiah ditulis seperti Rp1.250.000.
-Untuk pertanyaan lanjutan: jawab langsung, maks ±100 kata, tanpa mengulang ringkasan.`;
+Untuk pertanyaan lanjutan: jawab langsung dan to the point tanpa mengulang ringkasan; panjang jawaban menyesuaikan pertanyaan (boleh rinci bila memang diminta).`;
 
 async function pengguna(req) {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Silakan masuk dulu.');
