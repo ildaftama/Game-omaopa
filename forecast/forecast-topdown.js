@@ -924,18 +924,30 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   const DA=window.ForecastDemandAdd,dm={};for(const x of DA?.forDate?.(date)?.list||[]){(dm[x.id]||(dm[x.id]={}))[x.p]=x.add*(DA.CONV[x.p]||0);}
   const produk=core.map((x,p)=>x?.label||SHORT[p].join(' '));
   const area=new Map();for(const g of c.groups)for(const id of g.ids)area.set(id,g.name);
+  // Tren lost & waste per outlet x produk (owner 2026-12-16): 7 hari terakhir vs 7 hari sebelumnya, dari lost harian
+  // (stok berjalan) & kolom waste Daily Report besok pagi. Jaringan per produk juga, supaya AI melihat tren terbaru.
+  const LD=window.ForecastLostDaily,SD=window.STOCK_DAILY,okD=d=>{const s=LD?.src?.[d];return s==='tx'||s==='live';};
+  const lDays=Object.keys(LD?.days||{}).filter(d=>d<date&&okD(d)).sort(),L7=lDays.slice(-7),P7=lDays.slice(-14,-7),lab=k=>SD?.labels?.[+k];
+  const nextDay=d=>model.shift(d,1),acc={},net={};
+  const add=(o,l,f,v)=>{const e=(o[l]||(o[l]={t7:0,l7:0,tp:0,lp:0,w7:0,k7:0}));e[f]+=v;};
+  for(const [set,tf,lf] of [[L7,'t7','l7'],[P7,'tp','lp']])for(const d of set)for(const [id,cells] of Object.entries(LD.days[d]||{}))for(const [k,c] of Object.entries(cells||{})){const l=lab(k);if(!l)continue;const o=acc[id]||(acc[id]={});add(o,l,tf,c?.[0]||0);add(o,l,lf,c?.[1]||0);add(net,l,tf,c?.[0]||0);add(net,l,lf,c?.[1]||0);}
+  for(const d of L7){const nd=SD?.days?.[nextDay(d)]||{};for(const [id,cells] of Object.entries(nd))for(const [k,v] of Object.entries(cells||{})){const l=lab(k);if(!l||!Array.isArray(v))continue;const o=acc[id]||(acc[id]={});add(o,l,'w7',v[6]||0);add(o,l,'k7',v[1]||0);add(net,l,'w7',v[6]||0);add(net,l,'k7',v[1]||0);}}
+  const pc=(a,b)=>a+b>0?r1(a/(a+b)*100):null,tren=e=>({terjual7:Math.round(e.t7),lost7:Math.round(e.l7),lostPersen7:pc(e.l7,e.t7),lostPersen7Sebelumnya:pc(e.lp,e.tp),waste7pcs:Math.round(e.w7),kirim7:Math.round(e.k7)});
   const outlet=c.ids.map(id=>{const o=c.outlets.get(id),cells=draft.cells[id]||[],auto=draft.auto?.[id]||[],ord=draft.orders[id]||[],est=estOmzet(c,id),tot=outletTotals(c,id),role=roleOf(id);
    const row={nama:name(id),area:area.get(id)||'',...(role?{peran:role==='center'?'Center':'Stand Alone'}:{}),waste7:o.wl?.wastePct!=null?r1(o.wl.wastePct):null,habisMenit7:o.wl?.lostPerDay!=null?Math.round(o.wl.lostPerDay):null,mingguLalu:o.lw,rencanaRp:Math.round(tot.val),estOmzetRp:est==null?null:Math.round(est),produk:{}};
    o.base.forEach((b,p)=>{const ren=qtyOf(cells[p]),sar=qtyOf(auto[p]),per=k==null?null:r1(b*k+(dm[id]?.[p]||0)),ps=qtyOf(ord[p]);if(!ren&&!sar&&!(per>=.5)&&!ps)return;row.produk[produk[p]]={rencana:ren,saran:sar,permintaan:per,...(ps?{pesanan:ps}:{})};});
    const ex=draft.extra[id]||{};for(const nm of draft.names){const r=qtyOf(ex[nm]?.r),q=qtyOf(ex[nm]?.o);if(r||q)row.produk[nm]={rencana:r,...(q?{pesanan:q}:{})};}
    if(draft.notes[id])row.catatan=String(draft.notes[id]).slice(0,200);
+   const tr=acc[id];if(tr){row.tren7Hari={};for(const [l,e] of Object.entries(tr))if(e.t7||e.l7||e.w7)row.tren7Hari[l]=tren(e);const T=Object.values(tr).reduce((x,e)=>({l7:x.l7+e.l7,t7:x.t7+e.t7,lp:x.lp+e.lp,tp:x.tp+e.tp}),{l7:0,t7:0,lp:0,tp:0});row.lostPersen7=pc(T.l7,T.t7);row.lostPersen7Sebelumnya=pc(T.lp,T.tp);}
    return row;});
   let prodSehat=null;try{prodSehat=(window.ForecastWasteLost?.health?.()?.items||[]).map(x=>({produk:x.label,status:x.status,wastePersenOmzet:x.wasteOfOmzet!=null?r1(x.wasteOfOmzet):null,lostPersen:x.lostPct!=null?r1(x.lostPct):null}));}catch{}
   const t=totals(c),fo=factoryOrders();
   return {tanggal:date,hari:dateLabel(date),prediksiOmzetReguler:(()=>{const p0=window.ForecastDashboard?.predict?.(date);return p0?.pure!=null?Math.round(p0.pure):c.pred?.pure!=null?Math.round(c.pred.pure):null;})(),targetRencana:Math.round(draft.target||0),rencanaOmzetReguler:Math.round(t.val),rencanaPcs:t.pcs+t.extra,estimasiOmzetDariRencana:(()=>{const v=estTotal(c);return v==null?null:Math.round(v);})(),
    bufferSaranPersen:c.net.pct,batas:{wastePersen:c.W,lostPersen:c.L},waste7Jaringan:c.wl?.net?.wastePct!=null?r1(c.wl.net.wastePct):null,
    saranHalaman:[txt(eventAdvice(c)),txt(dayWarn()),txt(netWhy(c)),txt(rainSummary(c))].filter(Boolean).join(' | ').slice(0,1500),
-   produk28Hari:prodSehat,pesananPabrikPcs:fo?fo.qty.reduce((a,b)=>a+b,0):null,outlet};
+   produk28Hari:prodSehat,
+   trenLostJaringan:{periode:L7.length?`${L7[0]} s.d. ${L7.at(-1)} vs ${P7[0]||'-'} s.d. ${P7.at(-1)||'-'}`:null,produk:Object.fromEntries(Object.entries(net).map(([l,e])=>[l,tren(e)]))},
+   klaster:CLUSTERS.map(c=>({nama:c.name,center:c.centers.map(name),anggota:c.ids.map(name)})),standAlone:STAND_ALONE.map(name),pesananPabrikPcs:fo?fo.qty.reduce((a,b)=>a+b,0):null,outlet};
  }
  // Dipakai tab detail outlet: angka hasil bagi untuk outlet+tanggal ini (kalau belum ada rencana
  // tim), supaya detail outlet langsung berisi angka yang sama dengan halaman utama.
