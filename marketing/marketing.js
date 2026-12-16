@@ -785,6 +785,8 @@ function drawSubtabs() {
   box.innerHTML = `<div class="mk-seg" role="tablist" aria-label="Bagian Google Maps">${opts.map(([t, n]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${S.tab === t}" class="${S.tab === t ? 'on' : ''}">${n}${t === 'ulasan' && un ? ` <b>${un}</b>` : ''}</button>`).join('')}</div>`;
 }
 const view = () => $('#mk-view');
+const VCACHE = new Map();
+function viewKey() { try { return JSON.stringify(S, (k, x) => k === '_tr' || k === 'popOpen' || k === 'ringOpen' || k === 'tf' ? undefined : x) + '|' + innerWidth + '|' + (ME?.uid || ''); } catch { return ''; } }
 function render() {
   hideTip();
   drawToolbar();
@@ -794,14 +796,24 @@ function render() {
   const ageH = (Date.now() - new Date(D.updatedAt)) / 36e5, fr = $('#mk-fresh');
   fr.textContent = `Diperbarui ${pulledTxt()}`; fr.classList.toggle('stale', ageH > 36);
   const un = unrepN(), badge = $('#mk-unrep-badge'); badge.hidden = !un; badge.textContent = un;
-  const an = attCount(), ab = $('#mk-att-badge'); if (ab) { ab.hidden = !an; ab.textContent = an; }
+  // Badge dihitung setelah halaman tampil (dulu ±200 ms menahan tampilan pertama).
+  const ab = $('#mk-att-badge'); if (ab) requestAnimationFrame(() => setTimeout(() => { const an = attCount(); ab.hidden = !an; ab.textContent = an; }, 0));
   const fn = { ringkasan: vRingkasan, perhatian: vPerhatian, maps: vMaps, cari: vCari, ulasan: vUlasan, ig: vIg, iklan: vIklan, akun: vAkun }[S.tab] || vRingkasan;
   // Animasi muncul hanya saat pindah tab; klik/filter/data baru di tab yang sama langsung diganti tanpa kedip,
   // tinggi & posisi gulir dijaga supaya halaman tidak melompat (owner 15 Des).
   const v = view(), y = scrollY, fade = lastViewTab !== S.tab; lastViewTab = S.tab;
   if (!fade) v.style.minHeight = v.offsetHeight + 'px';
-  v.innerHTML = ''; v.onclick = null; v.className = fade ? 'mk-fade' : ''; fn(v);
-  try { heroize(v); } catch (err) { console.warn('hero', err); }
+  // Isi tab disimpan per keadaan filter + data: kembali ke tab yang sama langsung tampil tanpa dihitung ulang (owner 16 Des: lambat).
+  const hit = VCACHE.get(S.tab), ck = viewKey();
+  if (hit && ck && hit.k === ck && hit.d === D) {
+    v.className = ''; if (fade) { void v.offsetWidth; v.className = 'mk-fade'; }
+    v.replaceChildren(...hit.nodes); v.onclick = hit.onclick; S._tr = hit.tr;
+    v.querySelectorAll('.hx-mo').forEach(m => { m.classList.toggle('open', !!S.ringOpen); const u = m.querySelector('u'); if (u) u.textContent = S.ringOpen ? 'tutup rincian' : 'lihat rincian'; });
+  } else {
+    v.innerHTML = ''; v.onclick = null; v.className = fade ? 'mk-fade' : ''; fn(v);
+    try { heroize(v); } catch (err) { console.warn('hero', err); }
+    const k2 = viewKey(); if (k2 && S.tab !== 'akun') VCACHE.set(S.tab, { k: k2, d: D, nodes: [...v.childNodes], onclick: v.onclick, tr: S._tr }); else VCACHE.delete(S.tab);
+  }
   v.style.minHeight = '';
   if (!fade && Math.abs(scrollY - y) > 1) scrollTo(0, y);
 }
