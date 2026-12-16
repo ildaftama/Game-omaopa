@@ -691,6 +691,7 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
      </div>
      ${pred?`<div class="ft-chips"><span class="ft-chips-l">Buffer</span>${BUFFERS.map(b=>`<button type="button" class="ft-chip ${Math.abs((diff??-99)-b)<.05?'on':''} ${b===c.net.pct?'sug':''}" data-ft-buffer="${b}">${b?(b>0?'+':'−')+Math.abs(b)+'%':'0%'}${b===c.net.pct?' · saran':''}</button>`).join('')}</div>`:''}
      ${(()=>{const a=[eventAdvice(c),boostHtml(),dmNote(),mmHtml(),dayWarn(),pred?netWhy(c):'',rainSummary(c)].filter(Boolean).join('');return a?`<div class="ft-advice"><span class="ft-advice-h">Saran untuk tanggal ini</span>${a}</div>`:'';})()}
+     ${window.ForecastAI?.slot?.()||''}
      <div class="ft-ctrl-act"><label class="ft-toggle"><input type="checkbox" id="ft-per-outlet" ${draft.perOutlet?'checked':''}> Sesuaikan porsi outlet dari waste & habis stok <small>(${adjN} outlet digeser)</small></label><button type="button" class="button fp-primary" data-ft-allocate>Bagi otomatis ke outlet & produk</button></div>
     </div>
     <div class="ft-kpis">
@@ -913,11 +914,32 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   const sev=Math.abs(tDev)>=8||eAbs>=Math.max(60,tot*.06)?'bad':Math.abs(tDev)>=3||eAbs>=Math.max(20,tot*.02)||mm>=10?'warn':'info';
   api.saveCheck(date,{sev,target:tg,sug,pred:Math.round(c.pred?.pure||0),bufSug:c.net.pct,mm,last:Date.now(),outlets});
  }
+ // Tanya AI (owner 2026-12-16): ringkasan draf yang sedang diisi untuk dikirim ke Claude. Hanya angka yang
+ // dilihat forecaster di halaman ini (rencana, saran, permintaan, pesanan, waste/lost 7 hari) -- ringkas supaya murah.
+ function aiContext(){
+  if(!data().sales||!data().orders||!draft)return null;
+  const c=prepare(),k=demandK(c),core=window.ForecastProducts?.core?.()||[],r1=v=>Math.round(v*10)/10,txt=h=>String(h||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+  const DA=window.ForecastDemandAdd,dm={};for(const x of DA?.forDate?.(date)?.list||[]){(dm[x.id]||(dm[x.id]={}))[x.p]=x.add*(DA.CONV[x.p]||0);}
+  const produk=core.map((x,p)=>x?.label||SHORT[p].join(' '));
+  const area=new Map();for(const g of c.groups)for(const id of g.ids)area.set(id,g.name);
+  const outlet=c.ids.map(id=>{const o=c.outlets.get(id),cells=draft.cells[id]||[],auto=draft.auto?.[id]||[],ord=draft.orders[id]||[],est=estOmzet(c,id),tot=outletTotals(c,id),role=roleOf(id);
+   const row={nama:name(id),area:area.get(id)||'',...(role?{peran:role==='center'?'Center':'Stand Alone'}:{}),waste7:o.wl?.wastePct!=null?r1(o.wl.wastePct):null,habisMenit7:o.wl?.lostPerDay!=null?Math.round(o.wl.lostPerDay):null,mingguLalu:o.lw,rencanaRp:Math.round(tot.val),estOmzetRp:est==null?null:Math.round(est),produk:{}};
+   o.base.forEach((b,p)=>{const ren=qtyOf(cells[p]),sar=qtyOf(auto[p]),per=k==null?null:r1(b*k+(dm[id]?.[p]||0)),ps=qtyOf(ord[p]);if(!ren&&!sar&&!(per>=.5)&&!ps)return;row.produk[produk[p]]={rencana:ren,saran:sar,permintaan:per,...(ps?{pesanan:ps}:{})};});
+   const ex=draft.extra[id]||{};for(const nm of draft.names){const r=qtyOf(ex[nm]?.r),q=qtyOf(ex[nm]?.o);if(r||q)row.produk[nm]={rencana:r,...(q?{pesanan:q}:{})};}
+   if(draft.notes[id])row.catatan=String(draft.notes[id]).slice(0,200);
+   return row;});
+  let prodSehat=null;try{prodSehat=(window.ForecastWasteLost?.health?.()?.items||[]).map(x=>({produk:x.label,status:x.status,wastePersenOmzet:x.wasteOfOmzet!=null?r1(x.wasteOfOmzet):null,lostPersen:x.lostPct!=null?r1(x.lostPct):null}));}catch{}
+  const t=totals(c),fo=factoryOrders();
+  return {tanggal:date,hari:dateLabel(date),prediksiOmzetReguler:c.pred?.pure!=null?Math.round(c.pred.pure):null,targetRencana:Math.round(draft.target||0),rencanaOmzetReguler:Math.round(t.val),rencanaPcs:t.pcs+t.extra,estimasiOmzetDariRencana:(()=>{const v=estTotal(c);return v==null?null:Math.round(v);})(),
+   bufferSaranPersen:c.net.pct,batas:{wastePersen:c.W,lostPersen:c.L},waste7Jaringan:c.wl?.net?.wastePct!=null?r1(c.wl.net.wastePct):null,
+   saranHalaman:[txt(eventAdvice(c)),txt(dayWarn()),txt(netWhy(c)),txt(rainSummary(c))].filter(Boolean).join(' | ').slice(0,1500),
+   produk28Hari:prodSehat,pesananPabrikPcs:fo?fo.qty.reduce((a,b)=>a+b,0):null,outlet};
+ }
  // Dipakai tab detail outlet: angka hasil bagi untuk outlet+tanggal ini (kalau belum ada rencana
  // tim), supaya detail outlet langsung berisi angka yang sama dengan halaman utama.
  function cellsFor(d,id){
   try{if(!data().sales||!data().orders)return null;if(date!==d){date=d;draft=null;}const c=prepare();if(!c.outlets.has(id))return null;
    return {regular:[...draft.cells[id]],orders:[...draft.orders[id]],note:draft.notes[id]||'',customItems:draft.names.map(nm=>({name:nm,regular:draft.extra[id][nm].r,orders:draft.extra[id][nm].o}))};}catch{return null;}
  }
- return {breakdown,areas:()=>({CLUSTERS,STAND_ALONE,roleOf}),render,input,change,click,keydown,cellsFor,factoryOrders,busy:()=>saving,setMessage:t=>{message=t;}};
+ return {breakdown,aiContext,date:()=>date,areas:()=>({CLUSTERS,STAND_ALONE,roleOf}),render,input,change,click,keydown,cellsFor,factoryOrders,busy:()=>saving,setMessage:t=>{message=t;}};
 })();

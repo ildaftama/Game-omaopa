@@ -1,0 +1,124 @@
+// Tanya AI di Buat forecast (owner 16 Des 2026).
+// Forecaster yang ragu dengan rencananya bisa meminta Claude mengecek draf hari itu, lalu bertanya lanjutan
+// maks TANYA_MAKS kali per cek draf. Batas cek draf per akun per hari = CEK_MAKS. Claude hanya menganalisa &
+// memberi saran: tidak bisa mengubah atau menyimpan rencana.
+// Kunci API: rahasia ANTHROPIC_API_KEY di Secret Manager (sama dengan analisa iklan marketing; tidak pernah ada di repo).
+// Data sesi disimpan di forecastAI/{id} (hanya server; rules tidak membuka koleksi ini ke klien).
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { defineSecret } = require('firebase-functions/params');
+const admin = require('firebase-admin');
+
+const MODEL = 'claude-opus-5-5';
+const HARGA = { in: 4, tulisCache: 8, bacaCache: 0.2, out: 20, kurs: 16500 };   // USD per 1 jt token (Opus 5.5, cache 1 jam) & kurs perkiraan
+const CEK_MAKS = 5, TANYA_MAKS = 3;
+const PERAN = ['master', 'factory', 'spv', 'forecaster'];
+const db = () => admin.firestore();
+const tglWIB = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+
+const SISTEM = `Anda asisten perencanaan produksi untuk Oma Opa Cakery: toko kue (Ogura, Malmil, Mini Ogura, Chiffon, roti, Sweet Layer) dengan ±28 outlet di Semarang, Solo Raya, Klaten, Jogja, dan Magelang.
+Setiap malam forecaster menyusun rencana kirim besok per outlet × produk di halaman "Buat forecast". Kue diproduksi pabrik sesuai rencana ini lalu dikirim ke outlet. Kue yang tidak laku hari itu menjadi waste; kue yang habis sebelum tutup menimbulkan lost sales.
+
+Tugas Anda: membantu forecaster yang ragu dengan rencananya. Anda menerima data draf (JSON) lalu memberi penilaian dan saran yang bisa langsung dikerjakan. Keputusan akhir tetap di tangan forecaster.
+
+Cara membaca data:
+- "rencana" = isian forecaster saat ini; "saran" = hasil bagi otomatis sistem; "permintaan" = perkiraan permintaan sistem (terjual + perkiraan lost yang bisa terjual); "pesanan" = pesanan tercatat (dikirim terpisah, tidak dihitung sebagai stok jual).
+- "waste7"/"lost7" per outlet = persen waste (nilai HPP ÷ omzet) & lost (÷ permintaan) 7 hari terakhir. Batas waste ada di "batas".
+- "mingguLalu" = pcs reguler terjual di hari yang sama minggu lalu.
+- Center = outlet cadangan stok untuk outlet sekitarnya (boleh sedikit lebih); Stand Alone = jauh, tidak bisa transfer (lebihnya jadi waste, kurangnya jadi lost).
+- Chiffon diproduksi pagi hari kiriman dan sejak 16 Des 2026 sengaja dinaikkan untuk menutup lost sales (waste Chiffon sangat rendah). Jangan sarankan memotong Chiffon kecuali waste outlet itu jelas tinggi.
+- Prediksi sistem sejak 16 Des 2026 dikalibrasi ke permintaan (terjual + 0,5 × lost), bukan penjualan yang terpotong stok habis.
+
+Aturan menjawab:
+- Dasarkan setiap saran pada angka di data dan sebutkan angkanya (mis. "rencana 30 vs permintaan ±18, waste7 6,2%").
+- Fokus pada selisih yang berarti: lebih dari ±30% dan minimal 4 pcs, atau outlet dengan waste/lost di atas batas. Jangan mendaftar semua sel.
+- Bila data tidak cukup untuk menyimpulkan sesuatu, katakan terus terang. Jangan mengarang data yang tidak ada.
+- Bahasa Indonesia yang santai tapi rapi dan singkat. Tanpa tabel dan tanpa heading markdown (#). Tebalkan dengan **teks**. Daftar memakai "• ". Rupiah ditulis seperti Rp1.250.000.
+
+Format jawaban cek draf:
+**Ringkasan** — 2–3 kalimat: total rencana vs prediksi, penilaian umum.
+**Perlu dicek** — maks 8 poin, urut dari yang paling berdampak. Tiap poin: "• **Outlet · Produk**: rencana X → saran Y. Alasan singkat."
+**Sudah pas** — 1–2 kalimat hal yang sudah baik.
+**Catatan** — opsional, maks 2 poin (event, cuaca, pesanan besar).
+Untuk pertanyaan lanjutan: jawab langsung dan singkat (maks ±150 kata) tanpa mengulang ringkasan.`;
+
+async function pengguna(req) {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Silakan masuk dulu.');
+  const uid = req.auth.uid, [fu, st] = await Promise.all([db().doc('forecastUsers/' + uid).get(), db().doc('staff/' + uid).get()]);
+  const f = fu.exists ? fu.data() : null, s = st.exists ? st.data() : null;
+  const ok = (f && f.status === 'active' && PERAN.includes(f.role)) || (s && (s.master || s.super || s.admin));
+  if (!ok) throw new HttpsError('permission-denied', 'Tanya AI hanya untuk tim perencana Forecast.');
+  return { uid, nama: String((f && (f.name || f.id)) || (s && s.master ? 'Master' : 'Forecast')).slice(0, 60) };
+}
+
+const biaya = (u) => { const usd = ((u.input_tokens || 0) * HARGA.in + (u.cache_creation_input_tokens || 0) * HARGA.tulisCache + (u.cache_read_input_tokens || 0) * HARGA.bacaCache + (u.output_tokens || 0) * HARGA.out) / 1e6; return Math.round(usd * HARGA.kurs); };
+
+async function panggil(kunci, messages) {
+  const Anthropic = require('@anthropic-ai/sdk').default, client = new Anthropic({ apiKey: kunci.value() });
+  try {
+    return await client.beta.messages.stream({
+      model: MODEL, max_tokens: 16000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      output_config: { effort: 'high' }, system: SISTEM, messages,
+    }).finalMessage();
+  } catch (e) {
+    const st = e && e.status;
+    console.error('forecastAI', st, e && e.message);
+    throw new HttpsError('unavailable', st === 401 ? 'Kunci API Claude tidak valid.' : st === 429 || st === 529 ? 'Claude sedang sibuk, coba lagi sebentar.' : st === 400 && /credit/i.test(String(e.message)) ? 'Saldo Claude API habis, kabari Master.' : 'AI gagal menjawab, coba lagi.');
+  }
+}
+
+async function tanyaAI(req, kunci) {
+  const p = await pengguna(req), d = req.data || {}, aksi = String(d.aksi || 'status'), tgl = tglWIB();
+  const kuota = db().doc('forecastAI/_pakai');
+  const pakaiSaya = async () => { const s = await kuota.get(); return s.exists && s.get('tgl') === tgl ? Number((s.get('per') || {})[p.uid]) || 0 : 0; };
+  if (aksi === 'status') return { cekMaks: CEK_MAKS, tanyaMaks: TANYA_MAKS, cekPakai: await pakaiSaya() };
+
+  if (aksi === 'cek') {
+    const isi = JSON.stringify(d.konteks || null);
+    if (!d.konteks || typeof d.konteks !== 'object') throw new HttpsError('invalid-argument', 'Data draf kosong.');
+    if (isi.length > 150000) throw new HttpsError('invalid-argument', 'Data draf terlalu besar.');
+    // Jatah dipesan dulu dalam transaksi supaya klik beruntun tidak menembus batas; dikembalikan bila gagal.
+    const n = await db().runTransaction(async (t) => { const s = await t.get(kuota), per = s.exists && s.get('tgl') === tgl ? { ...(s.get('per') || {}) } : {}, c = Number(per[p.uid]) || 0;
+      if (c >= CEK_MAKS) return -1; per[p.uid] = c + 1; t.set(kuota, { tgl, per }); return c + 1; });
+    if (n < 0) throw new HttpsError('resource-exhausted', `Jatah ${CEK_MAKS} cek draf Anda hari ini sudah habis. Coba lagi besok.`);
+    const balik = () => db().runTransaction(async (t) => { const s = await t.get(kuota); if (s.get('tgl') !== tgl) return; const per = { ...(s.get('per') || {}) }; per[p.uid] = Math.max(0, (Number(per[p.uid]) || 1) - 1); t.update(kuota, { per }); }).catch(() => {});
+    const messages = [{ role: 'user', content: [
+      { type: 'text', text: 'Data draf rencana (JSON):\n' + isi, cache_control: { type: 'ephemeral', ttl: '1h' } },
+      { type: 'text', text: 'Cek draf rencana ini untuk tanggal kiriman ' + String(d.konteks.tanggal || '') + ' sesuai format cek draf.' },
+    ] }];
+    let msg; try { msg = await panggil(kunci, messages); } catch (e) { await balik(); throw e; }
+    if (msg.stop_reason === 'refusal') { await balik(); throw new HttpsError('failed-precondition', 'AI menolak menganalisa draf ini.'); }
+    const teks = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim(), rp = biaya(msg.usage || {});
+    messages.push({ role: 'assistant', content: msg.content });
+    const ref = db().collection('forecastAI').doc();
+    await Promise.all([
+      ref.set({ uid: p.uid, nama: p.nama, tanggal: String(d.konteks.tanggal || ''), dibuat: admin.firestore.FieldValue.serverTimestamp(), tanya: 0, rp, pesan: JSON.stringify(messages), tanyaLog: [{ q: '', a: teks, rp }] }),
+      db().doc('forecastAI/_biaya').set({ rp: admin.firestore.FieldValue.increment(rp), cek: admin.firestore.FieldValue.increment(1) }, { merge: true }),
+    ]);
+    return { sesi: ref.id, jawaban: teks, rp, cekPakai: n, cekMaks: CEK_MAKS, tanyaSisa: TANYA_MAKS };
+  }
+
+  if (aksi === 'tanya') {
+    const q = String(d.pertanyaan || '').trim().slice(0, 800);
+    if (!q) throw new HttpsError('invalid-argument', 'Pertanyaan kosong.');
+    const ref = db().doc('forecastAI/' + String(d.sesi || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40));
+    // Kuota pertanyaan per sesi dipesan dalam transaksi.
+    const ses = await db().runTransaction(async (t) => { const s = await t.get(ref);
+      if (!s.exists || s.get('uid') !== p.uid) throw new HttpsError('not-found', 'Sesi cek draf tidak ditemukan. Mulai cek draf baru.');
+      const n = Number(s.get('tanya')) || 0; if (n >= TANYA_MAKS) throw new HttpsError('resource-exhausted', `Batas ${TANYA_MAKS} pertanyaan untuk cek draf ini sudah habis. Mulai cek draf baru bila perlu.`);
+      t.update(ref, { tanya: n + 1 }); return { n: n + 1, pesan: JSON.parse(s.get('pesan')) }; });
+    const messages = [...ses.pesan, { role: 'user', content: q }];
+    let msg; try { msg = await panggil(kunci, messages); } catch (e) { await ref.update({ tanya: ses.n - 1 }).catch(() => {}); throw e; }
+    if (msg.stop_reason === 'refusal') { await ref.update({ tanya: ses.n - 1 }).catch(() => {}); throw new HttpsError('failed-precondition', 'AI menolak menjawab pertanyaan ini.'); }
+    const teks = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim(), rp = biaya(msg.usage || {});
+    messages.push({ role: 'assistant', content: msg.content });
+    await Promise.all([
+      ref.update({ pesan: JSON.stringify(messages), rp: admin.firestore.FieldValue.increment(rp), tanyaLog: admin.firestore.FieldValue.arrayUnion({ q, a: teks, rp, n: ses.n }) }),
+      db().doc('forecastAI/_biaya').set({ rp: admin.firestore.FieldValue.increment(rp), tanya: admin.firestore.FieldValue.increment(1) }, { merge: true }),
+    ]);
+    return { jawaban: teks, rp, tanyaSisa: TANYA_MAKS - ses.n };
+  }
+  throw new HttpsError('invalid-argument', 'Aksi tidak dikenal.');
+}
+
+exports.buatTanyaAI = () => { const KEY = defineSecret('ANTHROPIC_API_KEY');
+  return onCall({ secrets: [KEY], timeoutSeconds: 300, memory: '512MiB' }, (req) => tanyaAI(req, KEY)); };
