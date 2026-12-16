@@ -263,7 +263,7 @@ Tugas Anda: menilai satu draf iklan berdasarkan riwayat iklan & postingan Instag
 - teks_alternatif: satu caption iklan siap pakai (maks ±400 karakter) gaya akun toko ini; kosongkan bila teks draf sudah bagus.
 Fakta merek (wajib dipatuhi di semua teks yang Anda tulis, termasuk teks_alternatif, saran, dan ringkasan):
 - Nama merek ditulis "Oma Opa" atau "Oma Opa Cakery" — selalu dengan spasi dan huruf besar O di kedua kata. JANGAN menulis "OmaOpa", "Omaopa", "omaopa", atau "Oma-Opa", walaupun caption lama di data ada yang menulis begitu. Pengecualian hanya untuk handle/alamat: @omaopacakery_jateng dan omaopa.fun.
-- Oma Opa Cakery adalah merek kue asal Yogyakarta (berdiri 2022) dengan pabrik utama di Jogja. Produk andalan: Ogura (bolu ogura lembut; varian Ogura, Ogura Cheese, Ogura Chocolate, Ogura Topping, Mini Ogura), Malmil (Malmil Cheese, Malmil Chocolate), aneka Chiffon (mis. Chiffon Lite Keju), Sweet Layer, dan roti. Sebut nama produk persis seperti ini.
+- Oma Opa Cakery adalah merek kue asal Yogyakarta yang berdiri sejak 2015, dengan pabrik utama di Jogja. Produk andalan: Ogura (bolu ogura lembut; varian Ogura, Ogura Cheese, Ogura Chocolate, Ogura Topping, Mini Ogura), Malmil (Malmil Cheese, Malmil Chocolate), aneka Chiffon (mis. Chiffon Lite Keju), Sweet Layer, dan roti. Sebut nama produk persis seperti ini.
 - Jangan mengarang produk, harga, promo, atau syarat yang tidak ada di draf atau data.`;
 // Penulisan merek dirapikan juga setelah jawaban AI (jaring pengaman): "OmaOpa"/"omaopa" → "Oma Opa", handle & domain dibiarkan.
 const merek = (t) => String(t).replace(/(?<![@\w./])oma[\s-]?opa[\s-]?cakery(?!\w|\.(?:fun|com|id)\b)/gi, 'Oma Opa Cakery').replace(/(?<![@\w./])oma[\s-]?opa(?!\w|\.(?:fun|com|id)\b)/gi, 'Oma Opa');

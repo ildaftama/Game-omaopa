@@ -1638,3 +1638,9 @@ body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,2
 /* Rincian jawaban AI di riwayat Biaya AI (16 Des) */
 .by-list li.by-click{cursor:pointer;flex-wrap:wrap}.by-list li.by-click:hover{background:var(--bg)}.by-list li.on{background:var(--bg)}
 .by-car{font-style:normal;color:var(--faint);font-size:12px;flex:none}.by-det{flex-basis:100%;cursor:default;padding:4px 2px 6px}.by-dj{margin:0 0 8px;font-size:12.5px;color:var(--sub)}
+/* Kartu angka yang bisa diklik (16 Des): kursor tangan + panah kecil di label */
+.mk-kpi[data-kto],.mk-kpi[data-rank]{cursor:pointer}.mk-kpi[data-kto]:hover,.mk-kpi[data-rank]:hover{border-color:#c4cfdd}
+.mk-kpi[data-go] .k-label::after,.mk-kpi[data-kto] .k-label::after,.mk-kpi[data-rank] .k-label::after{content:'›';margin-left:5px;color:var(--faint);font-weight:600;display:inline-block;transition:transform .15s}
+.mk-kpi[data-go]:hover .k-label::after,.mk-kpi[data-kto]:hover .k-label::after,.mk-kpi[data-rank]:hover .k-label::after{transform:translateX(2px);color:var(--sub)}
+.hx.lt .mk-kpi[data-kto]:hover,.hx.lt .mk-kpi[data-rank]:hover{background:#fff!important;border-color:color-mix(in srgb,var(--acc) 30%,#dde3ec)!important}
+.mk-review.pp-flash{border-radius:12px}
