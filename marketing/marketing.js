@@ -758,7 +758,7 @@ function heroize(v) {
   const nx = g.nextElementSibling; if (nx?.matches('.ms-att')) nx.remove();
   const items = briefFor(H[1]), bad = items.some(i => i[0] === 'bad' || i[0] === 'warn');
   const eye = S.tab === 'ig' && D.ig ? `Instagram · @${D.ig.username}` : S.tab === 'iklan' ? 'Iklan Meta · semua akun' : `${H[0]} · ${scopeLabel()}`;
-  const box = document.createElement('section'); box.className = 'kw-hero hx' + (S.tab === 'maps' || S.tab === 'ulasan' ? ' lt' : ''); box.dataset.t = S.tab;
+  const box = document.createElement('section'); box.className = 'kw-hero hx lt'; box.dataset.t = S.tab;
   box.innerHTML = `<div class="kh-top"><span class="kh-eye">${esc(eye)}</span><span class="kh-when">${esc(periodLabel())} · ${esc(S.cmp === 'none' ? 'tanpa pembanding' : vsLabel())}</span></div>
     <div class="hx-grid"><div class="hx-main"></div><div class="kh-brief">${momentumRing(kpiItems(g))}<span class="kh-lab">Inti temuan</span>${items.length ? `<ol>${items.map(([c, , t, s]) => `<li class="${c === 'warn' ? 'bad' : c}"${c === 'bad' || c === 'warn' ? ` data-att="${esc(attKey(t))}" role="link" tabindex="0"` : ''}>${t}${s ? `<small>${s}</small>` : ''}</li>`).join('')}</ol>` : '<p class="hx-none">Tidak ada catatan khusus untuk periode ini — semua ukuran dalam batas wajar.</p>'}
     <small class="kh-foot">Dihitung otomatis dari data terbaru${bad ? ' · klik butir merah untuk grafiknya' : ''}</small></div></div>`;
@@ -1688,7 +1688,7 @@ function vCari(el) {
   const bShare = cur?.t ? cur.b / cur.t : 0;
   const brief = kwBrief(kp);
   const mItems = ly ? keys.map(k => { const p = pct(cur[k], ly[k]); return { n: k === 't' ? 'Semua pencarian' : k === 'b' ? 'Pencarian "Oma Opa"' : 'Pencarian ' + (KW_N[k] || k), v: fmt(cur[k]), c: p == null ? 'none' : p >= .5 ? 'up' : p <= -.5 ? 'down' : 'flat', d: p == null ? '' : dPill(cur[k], ly[k]) }; }) : [];
-  const hero = `<section class="kw-hero" data-t="cari">
+  const hero = `<section class="kw-hero lt" data-t="cari">
     <div class="kh-top"><span class="kh-eye">Pencarian Google · ${esc(scopeLabel())}</span><span class="kh-when">${esc(when)}${ly ? ' · dibanding ' + esc(lyWhen) : ''}</span></div>
     ${noMs ? `<div class="kh-note">Angka kata kunci ${esc(periodLabel())} belum dikirim Google (keluar setelah bulan selesai) — yang tampil ${esc(monthName(lastM))}.</div>` : ''}
     <div class="kh-grid">
