@@ -2463,7 +2463,12 @@ function vBiaya(el) {
       <p class="mk-note">Estimasi = token masuk × $4 + token keluar × $20 per 1 juta token (Claude Opus 5.5), kurs Rp16.500. Tagihan resmi ada di console Anthropic. Analisa yang dibuka ulang dari simpanan tidak dihitung karena tidak dibayar lagi.</p></section></div>`;
   el.onclick = e => { const b = e.target.closest('[data-bym]'); if (b) { S.byM = b.dataset.bym; return vBiaya(el); } if (e.target.closest('[data-byre]')) { BIAYA = null; vBiaya(el); } };
 }
-const bkLocs = () => D.perfLocs.filter(l => l.status === 'OPEN');
+// Outlet tujuan iklan = 28 outlet jualan yang buka (owner 16 Des), bukan sekadar listing Google Maps:
+// Pleburan & Borobudur tutup sementara (listing Pleburan baru masih "Buka" di Google), dan Nusa Indah
+// belum punya listing di akun Google Business kita — titiknya diambil dari data outlet forecast.
+const BK_TUTUP = /pleburan|borobudur/i;
+const BK_TAMBAH = [{ id: 'outlet-nusa-indah', short: 'Nusa Indah', title: 'Oma Opa Cakery Nusa Indah', city: 'Yogyakarta', area: '1', lat: -7.755993, lon: 110.409559, tanpaMaps: true }];
+const bkLocs = () => [...D.locations.filter(l => l.status === 'OPEN' && !BK_TUTUP.test(`${l.short} ${l.title}`)), ...BK_TAMBAH.filter(t => !D.locations.some(l => l.status === 'OPEN' && (l.short || '').toLowerCase() === t.short.toLowerCase()))];
 // Outlet sasaran: outlet yang dipilih satu per satu, atau semua outlet di area yang dipilih.
 const bkTarget = () => BK.pilihOutlet ? BK.outlets : bkLocs().filter(l => BK.areas.includes(String(l.area))).map(l => l.id);
 const bkSelesai = () => addDays(BK.mulai, Math.max(1, BK.hari) - 1);
