@@ -4465,3 +4465,5 @@ const _mk = require('./marketing');
 exports.mkAkses = _mk.mkAkses;
 exports.mkBalasan = _mk.mkBalasan;
 exports.mkKirimBalasan = _mk.buatKirimBalasan();   // rahasia GBP_* dipasang owner 15 Des 2026
+exports.mkAnalisaIklan = _mk.buatAnalisaIklan();   // analisa iklan Claude (owner 16 Des 2026), rahasia ANTHROPIC_API_KEY
+exports.mkIklan = _mk.mkIklan;   // persetujuan iklan + riwayat biaya AI (owner 16 Des 2026)

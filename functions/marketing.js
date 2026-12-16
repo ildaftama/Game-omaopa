@@ -64,8 +64,8 @@ async function pengguna(req) {
   return { uid, nama, master, role, jenis: j, area: master ? '' : String(a.area || ''), daftarJenis: jenis };
 }
 // Pengaturan tim (owner 16 Des 2026): ambang "Perlu perhatian", ulasan, dan batas iklan — diubah Master di tab Pengaturan.
-const ATUR_BAWAAN = { balasTarget: 50, telpTurun: 20, dilihatAmbang: 5, merekAmbang: 3, luarWilayah: 15, umurUlasan: 120, penutup: 'Salam hangat,\nOma Opa Cakery', iklanHarianMaks: 200000, iklanBulananMaks: 5000000, iklanRadius: 5, iklanDurasi: 7 };
-const ATUR_BATAS = { balasTarget: [10, 100], telpTurun: [5, 90], dilihatAmbang: [1, 50], merekAmbang: [1, 50], luarWilayah: [5, 90], umurUlasan: [30, 540], iklanHarianMaks: [10000, 10000000], iklanBulananMaks: [50000, 200000000], iklanRadius: [1, 50], iklanDurasi: [1, 90] };
+const ATUR_BAWAAN = { balasTarget: 50, telpTurun: 20, dilihatAmbang: 5, merekAmbang: 3, luarWilayah: 15, umurUlasan: 120, penutup: 'Salam hangat,\nOma Opa Cakery', iklanHarianMaks: 200000, iklanBulananMaks: 5000000, iklanRadius: 5, iklanDurasi: 7, aiHarianMaks: 10 };
+const ATUR_BATAS = { balasTarget: [10, 100], telpTurun: [5, 90], dilihatAmbang: [1, 50], merekAmbang: [1, 50], luarWilayah: [5, 90], umurUlasan: [30, 540], iklanHarianMaks: [10000, 10000000], iklanBulananMaks: [50000, 200000000], iklanRadius: [1, 50], iklanDurasi: [1, 90], aiHarianMaks: [0, 50] };
 const bersihAtur = (x = {}) => {
   const o = {};
   for (const [k, [a, b]] of Object.entries(ATUR_BATAS)) { const n = Math.round(Number(x[k])); o[k] = x[k] != null && x[k] !== '' && Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : ATUR_BAWAAN[k]; }
@@ -238,3 +238,122 @@ async function kirimBalasan(req) {
     oleh: cur.exists ? cur.get('oleh') || p.uid : p.uid, olehNama: cur.exists ? cur.get('olehNama') || p.nama : p.nama }, { merge: true });
   return { ok: true };
 }
+
+
+// ---------------------------------------------------------------- analisa iklan dengan Claude (owner 16 Des 2026)
+// Hanya Master & Manajer Marketing. Dipanggil hanya saat diminta (tombol "Minta analisa AI"); hasil disimpan di
+// marketingAI/{sha256 isi} supaya draf yang sama tidak dibayar dua kali. Batas per hari = Pengaturan › aiHarianMaks.
+// Claude hanya menganalisa & memberi saran — tidak bisa membuat, mengubah, atau mengirim iklan.
+// Kunci API: rahasia ANTHROPIC_API_KEY di Secret Manager (dipasang owner, tidak pernah ada di repo).
+const AI_MODEL = 'claude-opus-5-5';
+const AI_HARGA = { in: 4, out: 20, kurs: 16500 };   // USD per 1 jt token (Opus 5.5) & kurs perkiraan
+const AI_SISTEM = `Anda analis iklan Meta (Facebook & Instagram) untuk Oma Opa Cakery, toko kue (bolu, ogura, chiffon, roti) dengan ±30 outlet di Jogja, Solo Raya, dan Semarang, Jawa Tengah.
+Tugas Anda: menilai satu draf iklan berdasarkan riwayat iklan & postingan Instagram milik toko sendiri, lalu memberi saran yang bisa langsung dipakai.
+- Dasarkan penilaian pada angka di data. Sebut angka pembanding bila relevan (mis. "Rp232/klik vs median Rp410").
+- "skor" pada data adalah skor winning 0–100 (gabungan CTR, Rp/klik, chat per Rp1 jt, Rp/interaksi, CPM) relatif terhadap iklan toko sendiri.
+- Iklan Awareness memang mahal per klik; jangan bandingkan mentah-mentah dengan iklan Traffic/Engagement.
+- Jika data tidak cukup untuk menyimpulkan sesuatu, katakan terus terang.
+- Patuhi batas budget di data (harian & bulanan). Jangan menyarankan melebihi batas.
+- Tulis dalam Bahasa Indonesia yang santai tapi rapi, singkat, tanpa jargon berlebihan. Rupiah ditulis seperti Rp60.000.
+- teks_alternatif: satu caption iklan siap pakai (maks ±400 karakter) gaya akun toko ini; kosongkan bila teks draf sudah bagus.`;
+const AI_SKEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['skor', 'ringkasan', 'kekuatan', 'risiko', 'saran', 'teks_alternatif', 'budget'],
+  properties: {
+    skor: { type: 'integer', description: 'Perkiraan peluang draf ini menjadi iklan winning, 0-100' },
+    ringkasan: { type: 'string', description: '1-2 kalimat kesimpulan' },
+    kekuatan: { type: 'array', items: { type: 'string' } },
+    risiko: { type: 'array', items: { type: 'string' } },
+    saran: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['judul', 'alasan', 'bagian'],
+      properties: { judul: { type: 'string' }, alasan: { type: 'string' }, bagian: { type: 'string', enum: ['materi', 'teks', 'tujuan', 'sasaran', 'budget', 'jadwal', 'lainnya'] } } } },
+    teks_alternatif: { type: 'string' },
+    budget: { type: 'object', additionalProperties: false, required: ['harian', 'hari', 'alasan'],
+      properties: { harian: { type: 'integer', description: 'Rupiah per hari' }, hari: { type: 'integer' }, alasan: { type: 'string' } } },
+  },
+};
+const tglWIB = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+async function analisaIklan(req, kunci) {
+  const p = await pengguna(req);
+  if (!p.master && p.jenis?.id !== MANAJER.id) throw new HttpsError('permission-denied', 'Analisa AI khusus Master & Manajer Marketing.');
+  const d = req.data || {}, isi = JSON.stringify(d.konteks || null);
+  if (!d.konteks || typeof d.konteks !== 'object') throw new HttpsError('invalid-argument', 'Data draf kosong.');
+  if (isi.length > 90000) throw new HttpsError('invalid-argument', 'Data terlalu besar.');
+  const crypto = require('crypto'), id = crypto.createHash('sha256').update(AI_MODEL + '|' + isi).digest('hex').slice(0, 40);
+  const ref = db().doc('marketingAI/' + id), lama = await ref.get();
+  if (lama.exists && !d.ulang) return { ...lama.data().hasil, meta: { ...lama.data().meta, dariSimpanan: true } };
+  const atur = await bacaAtur(), maks = atur.aiHarianMaks, tgl = tglWIB(), kuota = db().doc('marketingAkses/_aiPakai');
+  // Kuota harian dipesan dulu (transaksi) supaya klik beruntun tidak menembus batas.
+  const n = await db().runTransaction(async (t) => { const s = await t.get(kuota), c = s.exists && s.get('tgl') === tgl ? Number(s.get('n')) || 0 : 0;
+    if (maks <= 0 || c >= maks) return -1; t.set(kuota, { tgl, n: c + 1 }, { merge: true }); return c + 1; });
+  if (n < 0) throw new HttpsError('resource-exhausted', maks <= 0 ? 'Analisa AI sedang dimatikan di Pengaturan.' : `Batas ${maks} analisa AI hari ini sudah tercapai. Coba lagi besok.`);
+  const Anthropic = require('@anthropic-ai/sdk').default, client = new Anthropic({ apiKey: kunci.value() });
+  let msg;
+  try {
+    msg = await client.beta.messages.stream({
+      model: AI_MODEL, max_tokens: 16000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: AI_SKEMA } },
+      system: AI_SISTEM,
+      messages: [{ role: 'user', content: 'Data toko & draf iklan (JSON):\n' + isi + '\n\nNilai draf ini dan beri saran.' }],
+    }).finalMessage();
+  } catch (e) {
+    await kuota.set({ n: admin.firestore.FieldValue.increment(-1) }, { merge: true });   // gagal = kuota dikembalikan
+    const st = e && e.status;
+    console.error('analisaIklan', st, e && e.message);
+    throw new HttpsError('unavailable', st === 401 ? 'Kunci API Claude tidak valid.' : st === 429 || st === 529 ? 'Claude sedang sibuk, coba lagi sebentar.' : st === 400 && /credit/i.test(String(e.message)) ? 'Saldo Claude API habis — isi ulang di console.anthropic.com.' : 'Analisa AI gagal, coba lagi.');
+  }
+  if (msg.stop_reason === 'refusal') throw new HttpsError('failed-precondition', 'Claude menolak menganalisa draf ini.');
+  const teks = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  let hasil; try { hasil = JSON.parse(teks); } catch (e) { throw new HttpsError('internal', 'Jawaban Claude terpotong, coba lagi.'); }
+  const u = msg.usage || {}, usd = ((u.input_tokens || 0) * AI_HARGA.in + (u.output_tokens || 0) * AI_HARGA.out) / 1e6;
+  const meta = { model: msg.model || AI_MODEL, masuk: u.input_tokens || 0, keluar: u.output_tokens || 0, rp: Math.round(usd * AI_HARGA.kurs), oleh: p.nama || (p.master ? 'Master' : 'Manajer'), sisa: Math.max(0, maks - n), pada: new Date().toISOString() };
+  const dr = d.konteks.draf || {}, ringkas = { tujuan: String(dr.tujuan || ''), materi: String(dr.materi?.jenis || ''), outlet: (dr.sasaran?.outlet || []).length, harian: Number(dr.budget_harian) || 0, hari: Number(dr.hari) || 0 };
+  await Promise.all([ref.set({ hasil, meta, ringkas, uid: p.uid, dibuat: TS() }),
+    db().doc('marketingAkses/_aiPakai').set({ rp: admin.firestore.FieldValue.increment(meta.rp), total: admin.firestore.FieldValue.increment(1) }, { merge: true })]);
+  return { ...hasil, meta };
+}
+exports.buatAnalisaIklan = () => { const KEY = defineSecret('ANTHROPIC_API_KEY');
+  return onCall({ secrets: [KEY], timeoutSeconds: 300 }, (req) => analisaIklan(req, KEY)); };
+
+
+// ---------------------------------------------------------------- persetujuan iklan & biaya AI (owner 16 Des 2026)
+// Iklan diajukan dari tab Buat Iklan → menunggu persetujuan SALAH SATU: Manajer Marketing atau Master.
+// marketingIklan/{id} = { draf, ringkas, status: menunggu|disetujui|ditolak|dibatalkan, diajukanOleh/Nama/Pada, diputuskanOleh/Nama/Pada, catatan }
+const iso = (v) => (v && v.toDate ? v.toDate().toISOString() : v || null);
+const potong = (v, n) => String(v == null ? '' : v).slice(0, n);
+exports.mkIklan = onCall(async (req) => {
+  const p = await pengguna(req), d = req.data || {}, aksi = String(d.aksi || 'hitung');
+  if (!p.master && p.jenis?.id !== MANAJER.id) throw new HttpsError('permission-denied', 'Khusus Master & Manajer Marketing.');
+  const col = db().collection('marketingIklan');
+  if (aksi === 'hitung') return { n: (await col.where('status', '==', 'menunggu').count().get()).data().count };
+  if (aksi === 'daftar') {
+    const s = await col.orderBy('diajukanPada', 'desc').limit(30).get();
+    return { list: s.docs.map((x) => { const v = x.data(); return { id: x.id, ...v, diajukanPada: iso(v.diajukanPada), diputuskanPada: iso(v.diputuskanPada) }; }) };
+  }
+  if (aksi === 'ajukan') {
+    const draf = d.draf && typeof d.draf === 'object' ? d.draf : null, raw = JSON.stringify(draf || '');
+    if (!draf || raw.length > 40000) throw new HttpsError('invalid-argument', 'Draf iklan tidak valid.');
+    const r = d.ringkas || {}, ringkas = { judul: potong(r.judul, 120), tujuan: potong(r.tujuan, 40), materi: potong(r.materi, 40), img: potong(r.img, 1500), target: potong(r.target, 200),
+      harian: Math.max(0, Math.round(Number(r.harian) || 0)), hari: Math.max(0, Math.round(Number(r.hari) || 0)), mulai: potong(r.mulai, 10), aiSkor: Number.isFinite(+r.aiSkor) ? Math.round(+r.aiSkor) : null };
+    const ref = await col.add({ draf, ringkas, status: 'menunggu', diajukanOleh: p.uid, diajukanNama: p.nama || (p.master ? 'Master' : 'Manajer'), diajukanPada: TS() });
+    return { ok: true, id: ref.id };
+  }
+  if (aksi === 'setujui' || aksi === 'tolak' || aksi === 'batal') {
+    const ref = col.doc(potong(d.id, 60) || '-');
+    return db().runTransaction(async (t) => {
+      const s = await t.get(ref); if (!s.exists) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
+      if (s.get('status') !== 'menunggu') throw new HttpsError('failed-precondition', 'Pengajuan ini sudah diputuskan oleh ' + (s.get('diputuskanNama') || 'akun lain') + '.');
+      if (aksi === 'batal' && s.get('diajukanOleh') !== p.uid && !p.master) throw new HttpsError('permission-denied', 'Hanya pengaju atau Master yang bisa membatalkan.');
+      const status = { setujui: 'disetujui', tolak: 'ditolak', batal: 'dibatalkan' }[aksi];
+      t.update(ref, { status, catatan: potong(d.catatan, 300), diputuskanOleh: p.uid, diputuskanNama: p.nama || (p.master ? 'Master' : 'Manajer'), diputuskanPada: TS() });
+      return { ok: true, status };
+    });
+  }
+  if (aksi === 'biaya') {   // riwayat analisa AI 12 bulan terakhir (hanya yang benar-benar dibayar; hasil dari simpanan tidak tercatat)
+    const dari = new Date(Date.now() - 365 * 864e5);
+    const [s, k] = await Promise.all([db().collection('marketingAI').where('dibuat', '>=', dari).orderBy('dibuat', 'desc').limit(500).get(), db().doc('marketingAkses/_aiPakai').get()]);
+    return { list: s.docs.map((x) => { const v = x.data(), h = v.hasil || {}; return { pada: iso(v.dibuat), oleh: v.meta?.oleh || '', rp: v.meta?.rp || 0, masuk: v.meta?.masuk || 0, keluar: v.meta?.keluar || 0,
+      model: v.meta?.model || '', skor: h.skor ?? null, ringkasan: potong(h.ringkasan, 240), ringkas: v.ringkas || null }; }),
+      kuota: { tgl: k.get('tgl') || '', n: k.get('n') || 0 } };
+  }
+  throw new HttpsError('invalid-argument', 'Aksi tidak dikenal.');
+});
