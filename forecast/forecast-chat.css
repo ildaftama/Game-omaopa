@@ -42,3 +42,10 @@
 .fc-editbox button{border:0;border-radius:7px;padding:5px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;background:#e7edf1;color:#22313f}
 .fc-editbox button[data-fc-save]{background:#2f6f86;color:#fff}
 .fc-editbox button:disabled{opacity:.5;cursor:default}
+
+/* 16 Des: baris tertutup = jumlah + nama yang online (dipotong ... bila panjang) + tombol Rincian di kanan. */
+.fc-people:not(.open){flex-wrap:nowrap}
+.fc-onames{order:-1;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#174f37;font-size:12px;font-weight:600;cursor:pointer}
+.fc-onames::before{content:'';display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:#22b36b;vertical-align:1px}
+.fc-people:not(.open) .fc-ptoggle{order:0}
+.fc-onames.none{color:#7a8896;font-weight:500}.fc-onames.none::before{background:#b8c3cc}

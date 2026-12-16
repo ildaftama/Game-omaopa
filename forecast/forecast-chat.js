@@ -49,7 +49,10 @@ window.ForecastChat=(()=>{
  function people(){
   const list=pres.slice().sort((a,b)=>isOnline(b)-isOnline(a)||ms(b.at)-ms(a.at)).filter(p=>isOnline(p)||Date.now()-ms(p.at)<30*864e5);
   const on=list.filter(isOnline).length;
-  return `<div class="fc-people${peopleOpen?' open':''}"><span class="fc-count">${on} online</span>${list.length>2?`<button type="button" class="fc-ptoggle" data-fc-people aria-expanded="${peopleOpen}">${peopleOpen?'Tutup ▴':`Semua (${list.length}) ▾`}</button>`:''}${list.map(p=>`<span class="fc-person ${isOnline(p)?'on':''}" title="${esc(isOnline(p)?'Sedang membuka web':'Terakhir '+ago(p.at))}"><i></i>${esc(p.name)}${p.uid===me()?' (Anda)':''}<small>${esc(roleName(p.role))}${A()?.isMaster?.()&&isOnline(p)&&p.tab?' · buka '+esc(A().tabName?.(p.tab)||p.tab):''}${A()?.isMaster?.()&&!isOnline(p)?' · '+esc(ago(p.at)):''}</small></span>`).join('')}</div>`;
+  // Owner 2026-12-16: saat tertutup tetap terlihat SIAPA yang online (nama-nama), bukan hanya jumlahnya.
+  const onNames=list.filter(isOnline).map(p=>esc(p.name)+(p.uid===me()?' (Anda)':'')).join(', ');
+  if(!peopleOpen)return `<div class="fc-people"><span class="fc-count">${on} online</span><span class="fc-onames${onNames?'':' none'}" data-fc-people title="${onNames.replace(/"/g,'&quot;')}">${onNames||'Tidak ada yang online'}</span>${list.length?`<button type="button" class="fc-ptoggle" data-fc-people aria-expanded="false">Rincian (${list.length}) ▾</button>`:''}</div>`;
+  return `<div class="fc-people open"><span class="fc-count">${on} online</span><button type="button" class="fc-ptoggle" data-fc-people aria-expanded="true">Tutup ▴</button>${list.map(p=>`<span class="fc-person ${isOnline(p)?'on':''}" title="${esc(isOnline(p)?'Sedang membuka web':'Terakhir '+ago(p.at))}"><i></i>${esc(p.name)}${p.uid===me()?' (Anda)':''}<small>${esc(roleName(p.role))}${A()?.isMaster?.()&&isOnline(p)&&p.tab?' · buka '+esc(A().tabName?.(p.tab)||p.tab):''}${A()?.isMaster?.()&&!isOnline(p)?' · '+esc(ago(p.at)):''}</small></span>`).join('')}</div>`;
  }
  function sysMsg(n,master){
   const lab=N()?.linkLabel?.(n.link),t=ms(n.at),rc=master||n.by===me()?receipt('n:'+n.id,n.by,n.at,p=>(n.chat&&ms(p.chatRead)>=t)||(n.notif&&ms(p.noticeRead)>=t),['chatReads','noticeReads']):'';
