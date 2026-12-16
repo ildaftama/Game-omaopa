@@ -1693,7 +1693,7 @@ body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,2
 .ia-camp h3{margin:0;font-size:15px;color:var(--ink)}.ia-camp .ia-ch p{margin:2px 0 6px;font-size:12px;color:var(--faint)}
 .ia-cc{display:flex;flex-wrap:wrap;gap:4px}
 .ia-cs{display:flex;gap:18px;align-items:flex-start}.ia-cs div{display:flex;flex-direction:column}.ia-cs span{font-size:11px;color:var(--faint)}.ia-cs b{font-size:15px;color:var(--ink)}
-.ia-tbh,.ia-rh{display:grid;grid-template-columns:40px minmax(0,1.6fr) 150px 92px 70px 92px 64px 74px 16px;gap:10px;align-items:center}
+.ia-tbh,.ia-rh{display:grid;grid-template-columns:40px minmax(0,1.5fr) 140px 84px 60px 84px 58px 178px 16px;gap:10px;align-items:center}
 .ia-tbh{padding:7px 16px;font-size:11px;color:var(--faint);background:#fafbfd;border-bottom:1px solid var(--line)}
 .ia-row{border-bottom:1px solid var(--grid)}.ia-row:last-child{border-bottom:0}.ia-row.on{background:#fafbfd}
 .ia-rh{width:100%;border:0;background:none;padding:8px 16px;font:inherit;text-align:left;cursor:pointer;color:var(--ink)}.ia-rh:hover{background:#f6f8fb}
@@ -1730,3 +1730,21 @@ body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,2
 }
 .ak-isu .ia-sor li{padding:0;background:none;border-radius:0}.ak-isu .ia-sor li::before{display:none}
 .nt-it.ak-nt .nt-c{color:var(--sub)}.ia-fun,.ia-tp{max-width:640px}
+
+/* v141: tab jenis, pratinjau 5 iklan, retensi mini */
+.ia-jenis{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.ia-jenis button{flex:1 1 220px;max-width:340px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 14px;font:inherit;cursor:pointer;color:var(--ink);display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.ia-jenis button b{font-size:14px}.ia-jenis .n{font-size:12px;font-weight:700;color:var(--sub);background:var(--bg);border-radius:999px;padding:1px 8px}
+.ia-jenis i{font-style:normal;font-size:10.5px;font-weight:700;color:#fff;background:#c8553f;border-radius:999px;padding:1px 6px}
+.ia-jenis small{flex-basis:100%;font-size:11.5px;color:var(--faint)}
+.ia-jenis button.on{border-color:#2f6db0;box-shadow:inset 0 0 0 1px #2f6db0;background:#f3f8fd}.ia-jenis button.on .n{background:#2f6db0;color:#fff}
+.ia-lagi{display:block;width:100%;border:0;border-top:1px solid var(--grid);background:#fafbfd;padding:10px;font:inherit;font-size:12.5px;font-weight:600;color:#2f6db0;cursor:pointer}.ia-lagi:hover{background:#f0f5fb}
+.ia-rr{min-width:0}
+.ia-mini{display:flex;align-items:center;gap:8px}.ia-mini svg{width:64px;height:26px;flex:none;overflow:visible}
+.ia-mini svg line{stroke:#d6dde7;stroke-dasharray:2 2;stroke-width:1}.ia-mini svg polygon{fill:#2f6db0;opacity:.12}.ia-mini svg polyline{fill:none;stroke:#2f6db0;stroke-width:1.6;stroke-linejoin:round}
+.ia-mini small{font-size:11px;color:var(--faint);line-height:1.3;display:flex;flex-direction:column;white-space:nowrap}.ia-mini small b{color:var(--ink);font-size:12px}
+.ia-mini.none{font-size:11px;color:var(--faint)}
+@media (max-width:760px){
+  .ia-rr{grid-column:2/5;grid-row:4;margin-top:2px}.ia-rr::before{content:'Retensi video';display:block;font-size:10.5px;color:var(--faint);margin-bottom:1px}.ia-mini svg{width:84px}.ia-mini small{flex-direction:row;gap:6px}
+  .ia-jenis button{flex-basis:140px;padding:8px 11px}.ia-jenis small{display:none}
+}

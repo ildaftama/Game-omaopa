@@ -1564,7 +1564,7 @@ const akSeen = () => { try { return new Set(JSON.parse(localStorage.getItem(AK_S
 function akNotif() {
   if (!LIVE.doc || !canTab('aktif')) return [];
   return akSemua().filter(x => AK_JALAN.includes(x.a.status) && ['boros', 'lemah', 'bagus'].includes(x.n.v))
-    .map(x => ({ id: `ak:${x.a.id}:${x.n.v}`, ad: x.a.id, v: x.n.v, nama: x.a.name || x.a.title || 'Iklan', camp: x.a.camp, alasan: x.n.alasan[0] || '', saran: x.n.saran, pada: new Date(x.n.siap || Date.now()).toISOString() }))
+    .map(x => ({ id: `ak:${x.a.id}:${x.n.v}`, ad: x.a.id, boost: !!x.a.boost, v: x.n.v, nama: x.a.name || x.a.title || 'Iklan', camp: x.a.camp, alasan: x.n.alasan[0] || '', saran: x.n.saran, pada: new Date(x.n.siap || Date.now()).toISOString() }))
     .sort((p, q) => AK_V[p.v][2] - AK_V[q.v][2] || q.pada.localeCompare(p.pada));
 }
 const akBaru = () => { const s = akSeen(); return akNotif().filter(x => !s.has(x.id)).length; };
@@ -1579,13 +1579,13 @@ function akBadges() {
 function akBelItem(x) {
   const w = belWaktu(x.pada), [nm, cls] = AK_V[x.v], ik = x.v === 'bagus' ? ['↗', 'ok'] : x.v === 'boros' ? ['Rp', 'no'] : ['!', 'aju'], baru = !akSeen().has(x.id);
   return `<button type="button" class="nt-it ak-nt${baru ? ' baru' : ''}" data-aknotif="${esc(x.ad)}">
-    <span class="nt-ic ${ik[1]}">${ik[0]}</span><span class="nt-b"><span class="nt-k"><b>${esc(x.nama)}</b> · <span class="mk-chip ${cls}">${nm}</span></span>
+    <span class="nt-ic ${ik[1]}">${ik[0]}</span><span class="nt-b"><span class="nt-k"><b>${esc(x.nama)}</b>${x.boost ? ' · Boost' : ''} · <span class="mk-chip ${cls}">${nm}</span></span>
     <span class="nt-j">${esc(x.alasan)}</span>${x.saran ? `<span class="nt-c">${x.v === 'bagus' ? 'Rekomendasi' : 'Saran'}: ${esc(x.saran)}</span>` : ''}
     <span class="nt-w">${esc(x.camp)} · dianalisa ${esc(w.full)}</span></span>${baru ? '<i class="nt-dot" aria-label="baru"></i>' : ''}</button>`;
 }
 document.addEventListener('click', e => { const it = e.target.closest('[data-aknotif]'); if (!it) return; belTutup(); akBuka(it.dataset.aknotif); });
 function akBuka(id) {
-  S.akOpen = id; S.akF = ''; if (S.tab !== 'aktif') switchTab('aktif'); render();
+  S.akOpen = id; S.akF = ''; S.akJenis = (LIVE.doc?.ads || []).find(a => a.id === id)?.boost ? 'boost' : 'meta'; if (S.tab !== 'aktif') switchTab('aktif'); render();
   setTimeout(() => { const r = document.querySelector(`[data-akrow="${CSS.escape(id)}"]`); if (r) { scrollTo({ top: r.getBoundingClientRect().top + scrollY - 90 }); r.classList.add('pp-flash'); setTimeout(() => r.classList.remove('pp-flash'), 1800); } }, 60);
 }
 // ---------- Tampilan: ringkas per kampanye, klik baris → rincian ----------
@@ -1644,6 +1644,16 @@ function akDetail(a, k, n) {
       <p class="ia-note">${esc(a.camp)}${a.set ? ' · ' + esc(a.set) : ''} · ${k.mulai ? `mulai ${dLabelY(k.mulai)}` : ''}${k.selesai ? ` · selesai ${dLabelY(k.selesai)}` : ' · tanpa tanggal selesai'}${k.hariKe ? ` · hari ke-${k.lama ? Math.min(k.hariKe, k.lama) : k.hariKe}` : ''}</p>
     </div></div>`;
 }
+function akMini(a) {   // grafik retensi kecil di kanan tiap baris
+  const c = a.vid?.kurva || [];
+  if (c.length < 3 || !c[0]) return `<span class="ia-mini none">${a.type === 'video' ? 'belum ada penonton' : 'iklan gambar'}</span>`;
+  const X = c.map((_, i) => i < 15 ? i : [15, 20, 25, 30, 40, 50, 60][i - 15] ?? 60 + (i - 21) * 10), mx = Math.max(5, Math.min(a.durasi || X.at(-1), X.at(-1)));
+  const pts = X.map((x, i) => [x, c[i]]).filter(([x]) => x <= mx + .01), W = 92, H = 28, px = x => 1 + x / mx * (W - 2), py = y => 1 + (100 - y) / 100 * (H - 2);
+  const line = pts.map(([x, y]) => `${px(x).toFixed(1)},${py(y).toFixed(1)}`).join(' '), half = pts.find(([, y]) => y < 50)?.[0];
+  const tip = `Retensi: ${half != null ? `separuh penonton berhenti sebelum detik ${half}` : 'lebih dari separuh bertahan'}${a.vid.rata ? ` · rata-rata ditonton ${akDtk(a.vid.rata)}` : ''}${a.durasi ? ` dari ${akDtk(a.durasi)}` : ''}`;
+  return `<span class="ia-mini" title="${esc(tip)}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="1" x2="${W - 1}" y1="${py(50)}" y2="${py(50)}"/><polygon points="${px(pts[0][0])},${py(0)} ${line} ${px(pts.at(-1)[0])},${py(0)}"/><polyline points="${line}"/></svg>
+    <small>${a.vid.rata ? `<span><b>${akDtk(a.vid.rata)}</b>${a.durasi ? ` dari ${Math.round(a.durasi)}` : ''}</span>` : ''}${half != null ? `<span>½ pergi dtk ${half}</span>` : ''}</small></span>`;
+}
 function akRow(x) {
   const { a, k, n } = x, open = S.akOpen === a.id, [vn, vc] = AK_V[n.v], st = AK_ST[a.status] || [a.status, ''];
   return `<div class="ia-row${open ? ' on' : ''}" data-akrow="${esc(a.id)}"><button type="button" class="ia-rh" data-akopen="${esc(a.id)}" aria-expanded="${open}">
@@ -1654,32 +1664,40 @@ function akRow(x) {
     <span class="ia-rc" data-l="${esc(k.hn[0].toUpperCase() + k.hn.slice(1))}">${k.per > 1 ? compact(k.hasilTot) : fmt(k.hasilTot)}</span>
     <span class="ia-rc" data-l="Biaya/${esc(k.hn)}">${k.cpr != null ? rp(k.cpr) : '—'}</span>
     <span class="ia-rc hm" data-l="CTR">${k.ctr != null ? pctTxt(k.ctr, 2) : '—'}</span>
-    <span class="ia-rc hm" data-l="Tonton">${a.vid?.rata ? akDtk(a.vid.rata) : '—'}</span><i class="ia-car">${open ? '▴' : '▾'}</i></button>
+    <span class="ia-rr">${akMini(a)}</span><i class="ia-car">${open ? '▴' : '▾'}</i></button>
     ${open ? akDetail(a, k, n) : ''}</div>`;
 }
-function akCampGroups(list) {
+const AK_PRATINJAU = 5;   // per kampanye tampil 5 iklan dulu (yang perlu tindakan di atas), sisanya dibuka lewat tombol
+function akCampGroups(list, penuh) {
   const G = {}; for (const x of list) (G[x.a.camp || 'Tanpa kampanye'] ||= []).push(x);
   return Object.entries(G).sort((p, q) => sum(q[1].map(x => x.k.t[0])) - sum(p[1].map(x => x.k.t[0]))).map(([c, L]) => {
     L.sort((p, q) => AK_V[p.n.v][2] - AK_V[q.n.v][2] || q.k.t[0] - p.k.t[0]);
     const a0 = L[0].a, sp = sum(L.map(x => x.k.t[0])), now = sum(L.map(x => x.k.now[0])), hn = L[0].k.hn, same = L.every(x => x.k.hn === hn), h = same ? sum(L.map(x => x.k.hasilTot)) : null;
     const bud = a0.cbo && a0.harian ? `budget ${rp(a0.harian)}/hari (dibagi ${fmt(L.length)} iklan)` : a0.cbo && a0.total ? `budget total ${rp(a0.total)}` : '';
     const cnt = Object.entries(L.reduce((o, x) => (o[x.n.v] = (o[x.n.v] || 0) + 1, o), {})).sort((p, q) => AK_V[p[0]][2] - AK_V[q[0]][2]);
+    const semua = penuh || (S.akLagi || {})[c] || L.findIndex(x => x.a.id === S.akOpen) >= AK_PRATINJAU;
     return `<section class="mk-card ia-camp"><div class="ia-ch"><div><h3>${esc(c)}</h3><p>${esc(akObj(a0.obj))} · ${fmt(L.length)} iklan${bud ? ' · ' + bud : ''}</p>
       <div class="ia-cc">${cnt.map(([v, n]) => `<span class="mk-chip ${AK_V[v][1]}">${n} ${AK_V[v][0].toLowerCase()}</span>`).join('')}</div></div>
       <div class="ia-cs"><div><span>Hari ini</span><b>${rp(now)}</b></div><div><span>Total</span><b>${rp(sp)}</b></div>${same ? `<div><span>${esc(hn[0].toUpperCase() + hn.slice(1))}</span><b>${hn === 'jangkauan' ? compact(h) : fmt(h)}</b></div><div><span>Biaya/${esc(hn)}</span><b>${h ? rp(sp / h * (hn === 'jangkauan' ? 1000 : 1)) : '—'}</b></div>` : ''}</div></div>
-      <div class="ia-tbh"><span></span><span>Iklan</span><span>Analisa 24 jam</span><span>Belanja</span><span>${same ? esc(hn[0].toUpperCase() + hn.slice(1)) : 'Hasil'}</span><span>Biaya/hasil</span><span class="hm">CTR</span><span class="hm">Tonton rata²</span><span></span></div>
-      ${L.map(akRow).join('')}</section>`;
+      <div class="ia-tbh"><span></span><span>Iklan</span><span>Analisa 24 jam</span><span>Belanja</span><span>${same ? esc(hn[0].toUpperCase() + hn.slice(1)) : 'Hasil'}</span><span>Biaya/hasil</span><span class="hm">CTR</span><span>Retensi video</span><span></span></div>
+      ${(semua ? L : L.slice(0, AK_PRATINJAU)).map(akRow).join('')}
+      ${L.length > AK_PRATINJAU ? `<button type="button" class="ia-lagi" data-aklagi="${esc(c)}">${semua ? 'Ringkas ▴' : `Lihat ${fmt(L.length - AK_PRATINJAU)} iklan lainnya ▾`}</button>` : ''}</section>`;
   }).join('');
 }
 function vAktif(el) {
   if (!LIVE.at || (LIVE.busy && !LIVE.doc)) { el.innerHTML = '<article class="mk-card"><p class="mk-empty">Memuat iklan aktif…</p></article>'; liveLoad(); return; }
   liveLoad();
-  const L = LIVE.doc, all = L ? akSemua() : [], jalan = all.filter(x => AK_JALAN.includes(x.a.status)), henti = all.filter(x => !AK_JALAN.includes(x.a.status));
+  const L = LIVE.doc, semuaJ = L ? akSemua() : [], nJ = j => semuaJ.filter(x => !!x.a.boost === (j === 'boost') && AK_JALAN.includes(x.a.status)).length;
+  const JN = S.akJenis === 'boost' ? 'boost' : 'meta', all = semuaJ.filter(x => !!x.a.boost === (JN === 'boost'));
+  const jalan = all.filter(x => AK_JALAN.includes(x.a.status)), henti = all.filter(x => !AK_JALAN.includes(x.a.status));
+  const perluJ = j => semuaJ.filter(x => !!x.a.boost === (j === 'boost') && AK_JALAN.includes(x.a.status) && ['boros', 'lemah', 'masalah'].includes(x.n.v)).length;
+  const jenisTab = L ? `<div class="ia-jenis" role="tablist" aria-label="Jenis iklan">${[['meta', 'Iklan Meta', 'Dibuat di Ads Manager / web ini'], ['boost', 'Boost postingan', 'Postingan IG/FB yang dipromosikan']].map(([j, nm, ds]) => `<button type="button" role="tab" aria-selected="${JN === j}" class="${JN === j ? 'on' : ''}" data-akjenis="${j}"><b>${nm}</b> <span class="n">${fmt(nJ(j))}</span>${perluJ(j) ? ` <i title="perlu dicek">${perluJ(j)}</i>` : ''}<small>${ds}</small></button>`).join('')}</div>` : '';
   const up = L?.updatedAt ? new Date(L.updatedAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(':', '.') + ' WIB' : '—';
   const head = `<div class="ak-head"><div><h2>Iklan aktif</h2><p>Data Meta diperbarui ${esc(up)} · otomatis tiap ±1 jam (07.00–21.00 WIB) · angka hari ini masih berjalan · klik iklan untuk rinciannya</p></div><button type="button" class="mk-quiet" data-akmuat${LIVE.busy ? ' disabled' : ''}>${LIVE.busy ? 'Memuat…' : 'Muat ulang'}</button></div>`;
   let body;
   if (LIVE.msg) body = `<article class="mk-card"><p class="mk-empty">${esc(LIVE.msg)}</p></article>`;
   else if (!L) body = '<article class="mk-card"><p class="mk-empty">Data iklan aktif belum tersedia. Tarikan otomatis pertama berjalan dalam ±1 jam.</p></article>';
+  else if (!jalan.length && JN === 'boost') body = `<article class="mk-card ak-empty"><b>Tidak ada boost postingan yang sedang berjalan.</b><span>Postingan Instagram/Facebook yang dipromosikan (tombol "Promosikan"/"Boost") muncul di sini lengkap dengan analisanya. Boost dari aplikasi Instagram hanya terbaca bila dibayar memakai akun iklan Oma Opa Cakery yang sudah tersambung — bila memakai akun/kartu pribadi di aplikasi IG, datanya tidak bisa ditarik.</span></article>`;
   else if (!jalan.length) {
     const last = Object.keys(D.adsByDay || {}).filter(d => D.adsByDay[d].spend > 0).sort().at(-1);
     body = `<article class="mk-card ak-empty"><b>Tidak ada iklan yang sedang berjalan.</b><span>${last ? `Iklan terakhir tayang ${dLabelY(last)} (${fmt(daysBetween(last, D.until))} hari lalu).` : ''} Begitu iklan berjalan di Meta, iklannya muncul di sini lengkap dengan budget, hasil, dan analisanya.</span>${canBuat() ? '<button type="button" class="mk-quiet" data-tab="buat">Buat iklan</button>' : ''}</article>`;
@@ -1701,14 +1719,17 @@ function vAktif(el) {
     <div class="ia-fil"><span>Analisa 24 jam</span>${F ? '<button type="button" class="ia-fc" data-akf="">Semua</button>' : ''}${chips}</div>
     ${tunggu ? `<p class="ia-note ia-wait">Iklan dinilai boros, kurang perform, atau bagus setelah tayang 24 jam. Analisa berikutnya mulai ${esc(tglJam(new Date(tunggu).toISOString()))}.</p>` : ''}
     <div class="ak-isu">${sor('boros', 'Boros', 'Belanja tinggi tapi hasilnya sedikit — dinilai setelah 24 jam tayang')}${sor('lemah', 'Kurang perform', 'Klik atau tontonan lemah dibanding iklan kita biasanya')}${sor('masalah', 'Bermasalah di Meta', 'Ditolak atau ada kendala penayangan/pembayaran')}${sor('bagus', 'Layak scale up', 'Lebih hemat dari biasanya — rekomendasi naikkan budget')}</div>
-    <div class="ak-grid">${akCampGroups(show)}</div>`;
+    <div class="ak-grid">${akCampGroups(show, !!F)}</div>`;
   }
   const hentiHtml = henti.length ? `<details class="mk-card ak-henti"${S.akHenti ? ' open' : ''}><summary>Baru berhenti (belanja 3 hari terakhir) · ${fmt(henti.length)} iklan</summary>${akCampGroups(henti)}</details>` : '';
-  el.innerHTML = `<div class="ak">${head}${body}${hentiHtml}</div>`;
+  el.innerHTML = `<div class="ak">${head}${jenisTab}${body}${hentiHtml}</div>`;
   el.querySelector('[data-akmuat]')?.addEventListener('click', () => liveLoad(true));
   el.querySelector('.ak-henti')?.addEventListener('toggle', e => { S.akHenti = e.target.open; });
   el.onclick = e => {
     const f = e.target.closest('[data-akf]'); if (f) { S.akF = f.dataset.akf; return render(); }
+    const jn = e.target.closest('[data-akjenis]'); if (jn) { S.akJenis = jn.dataset.akjenis; S.akF = ''; S.akOpen = ''; return render(); }
+    const lg = e.target.closest('[data-aklagi]'); if (lg) { const c = lg.dataset.aklagi, buka = !(S.akLagi ||= {})[c]; S.akLagi[c] = buka; const sec = lg.closest('.ia-camp'); render();
+      if (!buka) { const s2 = [...document.querySelectorAll('.ia-camp h3')].find(h => h.textContent === c); if (s2) scrollTo({ top: s2.getBoundingClientRect().top + scrollY - 90 }); } return; }
     if (e.target.closest('.ia-det')) return;
     const o = e.target.closest('[data-akopen]'); if (!o) return; const id = o.dataset.akopen;
     if (o.hasAttribute('data-akgo')) return akBuka(id);

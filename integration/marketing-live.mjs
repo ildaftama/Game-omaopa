@@ -36,7 +36,7 @@ export async function pullLive(token, { extraDays = 3 } = {}) {
     for (let i = 0; i < ids.length; i += 40) {
       const part = ids.slice(i, i + 40), filt = JSON.stringify([{ field: 'ad.id', operator: 'IN', value: part }]);
       const info = await m.get(`${a.id}/ads`, { limit: 50, filtering: JSON.stringify([{ field: 'id', operator: 'IN', value: part }]),
-        fields: 'id,name,effective_status,created_time,updated_time,issues_info,ad_review_feedback,adset{name,daily_budget,lifetime_budget,start_time,end_time,optimization_goal,learning_stage_info},campaign{name,objective,daily_budget,lifetime_budget},creative.thumbnail_width(480).thumbnail_height(480){thumbnail_url,image_url,body,title,call_to_action_type,instagram_permalink_url,video_id,object_story_spec}' });
+        fields: 'id,name,effective_status,created_time,updated_time,issues_info,ad_review_feedback,adset{name,daily_budget,lifetime_budget,start_time,end_time,optimization_goal,learning_stage_info},campaign{name,objective,daily_budget,lifetime_budget,source_campaign_id},creative.thumbnail_width(480).thumbnail_height(480){thumbnail_url,image_url,body,title,call_to_action_type,instagram_permalink_url,video_id,object_story_spec,object_story_id,effective_object_story_id,source_instagram_media_id,effective_instagram_media_id,object_type}' });
       // panjang video (detik) — sekali per video
       const vids = [...new Set((info.data || []).map(v => v.creative?.video_id || v.creative?.object_story_spec?.video_data?.video_id).filter(Boolean))];
       const LEN = {}; for (const id of vids) LEN[id] = num((await m.get(id, { fields: 'length' }).catch(() => ({}))).length);
@@ -64,6 +64,9 @@ export async function pullLive(token, { extraDays = 3 } = {}) {
           tinjau: Object.values(v.ad_review_feedback?.global || {}).map(x => String(x).slice(0, 200)).slice(0, 3),
           thumb: cr.image_url || cr.thumbnail_url || '', body: String(cr.body || '').slice(0, 600), title: String(cr.title || '').slice(0, 120), cta: cr.call_to_action_type || '',
           ig: cr.instagram_permalink_url || '', type: cr.video_id || cr.object_story_spec?.video_data ? 'video' : 'gambar',
+          // Boost postingan = mempromosikan postingan IG/FB yang sudah ada (bukan materi iklan baru dari Ads Manager / web).
+          boost: !!(cr.source_instagram_media_id || (cr.object_story_id && !cr.object_story_spec) || /^(instagram post|instagram reel|instagram story|post|boosted|postingan)\b/i.test(c.name || '')),
+          dbg: process.env.LIVE_DBG ? { sim: cr.source_instagram_media_id || '', eim: cr.effective_instagram_media_id || '', osi: cr.object_story_id || '', eosi: cr.effective_object_story_id || '', oss: !!cr.object_story_spec, ot: cr.object_type || '' } : undefined,
           dibuat: v.created_time || '', mulaiTs: s.start_time || '',
           durasi: Math.round((LEN[cr.video_id] || LEN[cr.object_story_spec?.video_data?.video_id] || 0) * 10) / 10,
           vid: V[v.id] && (V[v.id].putar || V[v.id].tonton3) ? V[v.id] : null,
