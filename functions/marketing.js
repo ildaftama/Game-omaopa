@@ -250,7 +250,7 @@ const isPembuat = (p) => isPenyetuju(p) || !!p.jenis?.draf;
 // Kunci API: rahasia ANTHROPIC_API_KEY di Secret Manager (dipasang owner, tidak pernah ada di repo).
 const AI_MODEL = 'claude-opus-5-5';
 const AI_HARGA = { in: 4, out: 20, kurs: 16500 };   // USD per 1 jt token (Opus 5.5) & kurs perkiraan
-const AI_SISTEM = `Anda analis iklan Meta (Facebook & Instagram) untuk Oma Opa Cakery, toko kue (bolu, ogura, chiffon, roti) dengan ±30 outlet di Jogja, Solo Raya, dan Semarang, Jawa Tengah.
+const AI_SISTEM = `Anda analis iklan Meta (Facebook & Instagram) untuk Oma Opa Cakery, toko kue (bolu, ogura, chiffon, roti) dengan 28 outlet aktif di Jogja, Solo Raya, dan Semarang, Jawa Tengah (Pleburan & Borobudur sedang tutup sementara).
 Tugas Anda: menilai satu draf iklan berdasarkan riwayat iklan & postingan Instagram milik toko sendiri, lalu memberi saran yang bisa langsung dipakai.
 - Dasarkan penilaian pada angka di data. Sebut angka pembanding bila relevan (mis. "Rp232/klik vs median Rp410").
 - "skor" pada data adalah skor winning 0–100 (gabungan CTR, Rp/klik, chat per Rp1 jt, Rp/interaksi, CPM) relatif terhadap iklan toko sendiri.
