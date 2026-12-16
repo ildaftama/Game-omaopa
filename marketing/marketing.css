@@ -1283,3 +1283,47 @@ body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,2
 .dr-body .an-full{max-height:none!important;overflow:visible!important;display:block;-webkit-line-clamp:unset}
 .dr-panel{bottom:88px}
 @media (max-width:700px){.dr-panel{bottom:0}body.dr-on .fc-btn{display:none}}
+/* Buat Iklan versi sederhana (16 Des): 3 langkah, pilihan besar */
+.bz{max-width:820px;margin:0 auto}
+.bz-dev{font-size:12.5px;color:#6b5420;background:var(--warn-bg);border:1px solid #f0dca6;border-radius:999px;padding:6px 14px;margin-bottom:14px;text-align:center}.bz-dev b{color:#7a5300}
+.bz-steps{list-style:none;display:flex;gap:6px;margin:0 0 14px;padding:0}
+.bz-steps li{flex:1;min-width:0}
+.bz-steps button{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-bottom:3px solid var(--line);background:none;padding:8px 4px;font-size:13px;color:var(--faint);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bz-steps i{font-style:normal;width:22px;height:22px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--bg);font-size:11.5px;font-weight:700}
+.bz-steps .on{color:#0f4fa8;font-weight:650;border-color:#1877f2}.bz-steps .on i{background:#1877f2;color:#fff}
+.bz-steps .done{color:var(--ink);border-color:#9cc2f7}.bz-steps .done i{background:#e7f0fe;color:#1877f2}
+.bz-card{padding:22px 24px}
+.bz-card fieldset{border:0;margin:0;padding:0;min-width:0}
+.bz-q{font-size:15px;margin:18px 0 10px}.bz-q:first-child{margin-top:0}
+.bz-pick2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.bz-goals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.bz-areas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.bz-opt{position:relative;display:flex;flex-direction:column;gap:3px;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:13px 14px;cursor:pointer;font:inherit;color:var(--ink)}
+.bz-opt input{position:absolute;opacity:0;width:1px;height:1px}
+.bz-opt b{font-size:14px}.bz-opt small{font-size:12px;color:var(--sub);line-height:1.4}
+.bz-opt em{font-style:normal;font-size:11px;font-weight:600;margin-top:4px}.bz-opt em.good{color:var(--good)}.bz-opt em.warn{color:var(--warn)}
+.bz-opt:hover{border-color:#9cc2f7}
+.bz-opt.on{border-color:#1877f2;background:#f3f8ff;box-shadow:0 0 0 3px #e2eefe}.bz-opt.on b{color:#0f4fa8}
+.bz-sm{padding:10px 12px}
+.bz-posts{grid-template-columns:repeat(4,minmax(0,1fr))}
+.bz-gap{margin-top:16px}.bk-f em{font-style:normal;color:var(--faint)}
+.bz-link{margin-top:8px;font-size:12.5px;background:none;border:0;padding:0;color:#1877f2;cursor:pointer;font-weight:600}
+.bk-area{display:flex;flex-wrap:wrap;gap:6px}
+.bz-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bz-chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 15px;font-size:13px;font-weight:600;cursor:pointer;color:var(--ink)}
+.bz-chip.on{background:#1877f2;border-color:#1877f2;color:#fff}
+.bz-own input{width:96px}
+.bz-total{display:flex;flex-direction:column;margin-top:18px;padding:12px 14px;background:var(--bg);border-radius:10px}
+.bz-total span{font-size:11.5px;color:var(--sub)}.bz-total b{font-size:22px;letter-spacing:-.5px}.bz-total small{font-size:11.5px;color:var(--faint)}
+.bz-total.big{margin:0 0 14px;background:#f3f8ff}
+.bz-more{margin-top:16px;border-top:1px solid var(--grid);padding-top:12px}
+.bz-more summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--sub)}
+.bz-more .bk-3{margin-top:12px}
+.bz-age{display:flex;align-items:center;gap:6px}.bz-age .at-in input{width:52px;text-align:left}
+.bz-review{display:grid;grid-template-columns:300px minmax(0,1fr);gap:22px;align-items:start}
+.bz-review .bk-chk{font-size:13px;gap:8px}.bz-review .bk-chk button{font-size:12px;background:none;border:0;padding:0;color:#1877f2;cursor:pointer;font-weight:600}
+.bz-review .bk-act{margin-top:14px}
+.bz-nav{display:flex;justify-content:space-between;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.bz-next{background:#1877f2}
+.bz-card fieldset:disabled .bz-opt,.bz-card fieldset:disabled .bz-chip{cursor:default}
+@media (max-width:640px){.bz-card{padding:16px}.bz-goals,.bz-areas{grid-template-columns:1fr}.bz-pick2{grid-template-columns:1fr 1fr}.bz-posts{grid-template-columns:repeat(3,minmax(0,1fr))}.bz-review{grid-template-columns:1fr}.bz-steps button{flex-direction:column;gap:3px;font-size:11.5px}.bz-more .bk-3{grid-template-columns:1fr 1fr}}
