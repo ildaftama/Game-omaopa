@@ -19,7 +19,7 @@
  let mmT=0;window.addEventListener('mousemove',()=>{const n=Date.now();if(n-mmT>15e3){mmT=n;mark();}},{passive:true});
  function current(){
   const pg=onCs()?'cs':'forecast';
-  let tab=pg==='cs'?(window.ForecastCsView?.()||''):(window.ForecastFocus?.()||'');
+  let tab=pg==='cs'?(window.ForecastCsView?.()||''):(window.ForecastFocus?.()||document.querySelector('[data-focus].active')?.dataset.focus||'');
   if(pg==='forecast'&&document.querySelector('#fai-modal:not([hidden])'))tab+=':ai';
   return {pg,tab:String(tab).slice(0,24),idle:Date.now()-lastInput>=IDLE_MS,hid:document.hidden,t:lastInput};
  }
