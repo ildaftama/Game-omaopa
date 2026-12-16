@@ -39,7 +39,7 @@ const save=()=>{try{sessionStorage.setItem(KEY,JSON.stringify({uid:window.Foreca
 const curDate=()=>window.ForecastTopdown?.date?.()||'';
 const paint=()=>{const el=document.getElementById('fai-box');if(el)el.outerHTML=slot();};
 const errMsg=e=>String(e?.message||e||'Gagal').replace(/^FirebaseError:\s*/,'').replace(/^(functions\/[a-z-]+|internal)\s*:?\s*/i,'')||'Gagal, coba lagi.';
-function askStatus(){if(S.statusAsked)return;S.statusAsked=true;call({aksi:'status'}).then(r=>{S.status=r;paint();},()=>{S.statusAsked=false;});}
+function askStatus(){if(S.statusAsked)return;S.statusAsked=true;call({aksi:'status'}).then(r=>{S.status=r;paint();repaintSet();},()=>{S.statusAsked=false;});}
 
 function slot(){
  if(!can())return '';
@@ -80,4 +80,27 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('submit',e=>{const f=e.target.closest?.('#fai-box [data-fai-ask]');if(!f)return;e.preventDefault();const q=String(f.q.value||'').trim();if(q&&!S.busy)tanya(q);},true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.target.matches?.('#fai-box textarea')){e.preventDefault();e.target.form?.requestSubmit();}},true);
-window.ForecastAI={slot};
+// Pengaturan › Tanya AI (owner 2026-12-16): Master & Factory Manager mengatur batas pemakaian. Disimpan di server.
+const SET={msg:'',busy:false};
+function settingsHtml(){
+ if(!boss())return '<article class="workspace-card"><p class="fs-lock">🔒 Batas Tanya AI hanya bisa diatur Master & Factory Manager.</p></article>';
+ askStatus();const st=S.status;
+ if(!st)return '<article class="workspace-card" id="fai-set"><p class="fs-use">Memuat batas Tanya AI…</p></article>';
+ const who=st.oleh?`<small class="fai-set-who">Terakhir diubah ${esc(st.oleh)}${st.aturAt?' · '+esc(wib(st.aturAt)):''}</small>`:'<small class="fai-set-who">Masih memakai batas bawaan.</small>';
+ return `<article class="workspace-card" id="fai-set"><h3 class="fai-set-h">Batas pemakaian Tanya AI</h3><p class="fs-use">Berlaku untuk semua akun yang bisa memakai Tanya AI (Forecaster, SPV, Factory, Master). Biaya per cek draf ±Rp4.500, per pertanyaan lanjutan ±Rp1.000–1.500. Rincian biaya di tombol <b>Biaya & log AI</b> pada kartu Tanya AI.</p>
+ <div class="fai-set-grid"><label><span>Cek draf per akun per hari</span><input type="number" id="fai-set-cek" min="1" max="100" step="1" value="${st.cekMaks}" inputmode="numeric"><small>1–100 · perkiraan maks Rp${(st.cekMaks*4500).toLocaleString('id-ID')}/akun/hari</small></label>
+ <label><span>Pertanyaan lanjutan per cek draf</span><input type="number" id="fai-set-tanya" min="1" max="10" step="1" value="${st.tanyaMaks}" inputmode="numeric"><small>1–10</small></label></div>
+ <div class="fai-set-act"><button type="button" class="button fp-primary" data-fai-set-save ${SET.busy?'disabled':''}>${SET.busy?'Menyimpan…':'Simpan batas'}</button>${who}<span class="fai-set-msg" role="status">${esc(SET.msg)}</span></div></article>`;
+}
+const repaintSet=()=>{const el=document.getElementById('fai-set');if(el)el.outerHTML=settingsHtml();};
+async function saveSet(){
+ const c=Math.round(+document.getElementById('fai-set-cek')?.value),t=Math.round(+document.getElementById('fai-set-tanya')?.value);
+ if(!(c>=1&&c<=100)||!(t>=1&&t<=10)){SET.msg='Isi cek draf 1–100 dan pertanyaan 1–10.';repaintSet();return;}
+ SET.busy=true;SET.msg='';repaintSet();
+ try{const r=await call({aksi:'atur',cekMaks:c,tanyaMaks:t});S.status={...(S.status||{}),cekMaks:r.cekMaks,tanyaMaks:r.tanyaMaks,oleh:r.oleh,aturAt:r.at};SET.msg='Tersimpan. Berlaku langsung untuk semua akun.';paint();}
+ catch(e){SET.msg=errMsg(e);}
+ SET.busy=false;repaintSet();setTimeout(()=>{SET.msg='';},6000);
+}
+document.addEventListener('click',e=>{if(!e.target.closest?.('[data-fai-set-save]'))return;e.preventDefault();e.stopPropagation();if(!SET.busy)saveSet();},true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('#fai-set input')){e.preventDefault();e.stopPropagation();if(!SET.busy)saveSet();}},true);
+window.ForecastAI={slot,settingsHtml,boss};

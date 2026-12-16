@@ -10,7 +10,11 @@ const admin = require('firebase-admin');
 
 const MODEL = 'claude-opus-5-5';
 const HARGA = { in: 4, tulisCache: 8, bacaCache: 0.2, out: 20, kurs: 16500 };   // USD per 1 jt token (Opus 5.5, cache 1 jam) & kurs perkiraan
-const CEK_MAKS = 5, TANYA_MAKS = 3;
+// Batas bawaan; bisa diubah Master & Factory Manager dari Pengaturan › Tanya AI (forecastAI/_atur). Owner 16 Des: 30 cek/hari.
+const CEK_BAWAAN = 30, TANYA_BAWAAN = 3;
+async function batas() { try { const s = await db().doc('forecastAI/_atur').get(); const v = s.exists ? s.data() : {};
+  const n = (x, d, lo, hi) => { const k = Math.round(Number(x)); return Number.isFinite(k) && k >= lo && k <= hi ? k : d; };
+  return { cek: n(v.cekMaks, CEK_BAWAAN, 1, 100), tanya: n(v.tanyaMaks, TANYA_BAWAAN, 1, 10), oleh: v.oleh || '', at: v.at ? v.at.toMillis() : 0 }; } catch (e) { return { cek: CEK_BAWAAN, tanya: TANYA_BAWAAN }; } }
 const PERAN = ['master', 'factory', 'spv', 'forecaster'];
 const db = () => admin.firestore();
 const tglWIB = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
@@ -70,6 +74,15 @@ async function panggil(kunci, messages) {
 async function tanyaAI(req, kunci) {
   const p = await pengguna(req), d = req.data || {}, aksi = String(d.aksi || 'status'), tgl = tglWIB();
   const kuota = db().doc('forecastAI/_pakai');
+  const B = await batas(), CEK_MAKS = B.cek, TANYA_MAKS = B.tanya;
+  if (aksi === 'atur') {
+    if (!p.boss) throw new HttpsError('permission-denied', 'Batas Tanya AI hanya bisa diubah Master & Factory Manager.');
+    const cek = Math.round(Number(d.cekMaks)), tanya = Math.round(Number(d.tanyaMaks));
+    if (!(cek >= 1 && cek <= 100)) throw new HttpsError('invalid-argument', 'Batas cek draf harus 1–100 per hari.');
+    if (!(tanya >= 1 && tanya <= 10)) throw new HttpsError('invalid-argument', 'Batas pertanyaan harus 1–10 per cek draf.');
+    await db().doc('forecastAI/_atur').set({ cekMaks: cek, tanyaMaks: tanya, oleh: p.nama, at: admin.firestore.FieldValue.serverTimestamp() });
+    return { cekMaks: cek, tanyaMaks: tanya, oleh: p.nama, at: Date.now() };
+  }
   const pakaiSaya = async () => { const s = await kuota.get(); return s.exists && s.get('tgl') === tgl ? Number((s.get('per') || {})[p.uid]) || 0 : 0; };
   // Ringkasan biaya & log pemakaian — hanya Master & Factory Manager (owner 16 Des 2026).
   if (aksi === 'ringkasan') {
@@ -80,7 +93,7 @@ async function tanyaAI(req, kunci) {
       log: (v.tanyaLog || []).map((t) => ({ q: String(t.q || '').slice(0, 800), a: String(t.a || '').slice(0, 6000), rp: Number(t.rp) || 0 })) }; });
     return { sesi, total: b.exists ? { rp: Number(b.get('rp')) || 0, cek: Number(b.get('cek')) || 0, tanya: Number(b.get('tanya')) || 0 } : { rp: 0, cek: 0, tanya: 0 }, cekMaks: CEK_MAKS, tanyaMaks: TANYA_MAKS };
   }
-  if (aksi === 'status') return { cekMaks: CEK_MAKS, tanyaMaks: TANYA_MAKS, cekPakai: await pakaiSaya(), boss: p.boss };
+  if (aksi === 'status') return { cekMaks: CEK_MAKS, tanyaMaks: TANYA_MAKS, cekPakai: await pakaiSaya(), boss: p.boss, oleh: B.oleh || '', aturAt: B.at || 0 };
 
   if (aksi === 'cek') {
     const isi = JSON.stringify(d.konteks || null);
