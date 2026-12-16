@@ -1280,3 +1280,6 @@ body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,2
   @keyframes drup{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
   .dr-body .ad-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+.dr-body .an-full{max-height:none!important;overflow:visible!important;display:block;-webkit-line-clamp:unset}
+.dr-panel{bottom:88px}
+@media (max-width:700px){.dr-panel{bottom:0}body.dr-on .fc-btn{display:none}}
