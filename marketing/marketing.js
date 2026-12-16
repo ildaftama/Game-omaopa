@@ -2856,7 +2856,7 @@ function vBuat(el) {
   el.innerHTML = `<div class="bz">${dev}${tabs}
     <div class="bz-lay"><div class="bz-main"><ol class="bz-steps">${STEPS.map((t, i) => `<li><button type="button" data-bkstep="${i + 1}" class="${b.step === i + 1 ? 'on' : b.step > i + 1 ? 'done' : ''}"><i>${b.step > i + 1 ? '✓' : i + 1}</i>${t}</button></li>`).join('')}</ol>
     <form class="mk-card bz-card" onsubmit="return false"><fieldset${E ? '' : ' disabled'}>${body}</fieldset>
-    <div class="bz-nav">${b.step > 1 ? '<button type="button" class="mk-quiet" data-bkgo="-1">← Kembali</button>' : '<span></span>'}${b.step < 3 ? '<button type="button" class="mk-btn bz-next" data-bkgo="1">Lanjut →</button>' : ''}</div></form></div>${side}</div></div>`;
+    <div class="bz-nav">${b.step > 1 ? '<button type="button" class="mk-quiet" data-bkgo="-1">← Kembali</button>' : '<span></span>'}${b.step < 3 ? `<span class="bz-navr">${E ? `<button type="button" class="mk-quiet" data-bksave${b.src === 'file' ? ' title="Teks & sasaran tersimpan; file video/gambar perlu dipilih ulang saat dibuka lagi"' : ''}>${bkMsg === '✓ Draf tersimpan' ? '✓ Tersimpan' : 'Simpan draf'}</button>` : ''}<button type="button" class="mk-btn bz-next" data-bkgo="1">Lanjut →</button></span>` : ''}</div></form></div>${side}</div></div>`;
   const re = () => vBuat(el);
   el.oninput = e => { const k = e.target.dataset?.bk; if (!k || !E) return; const v = e.target.value; b[k] = ['radius', 'u1', 'u2', 'harian'].includes(k) ? Math.max(0, Math.round(+v || 0)) : v;
     if (k === 'tujuan') return re();
@@ -2891,7 +2891,8 @@ function vBuat(el) {
     const h = e.target.closest('[data-bkharian]'); if (h) { b.harian = +h.dataset.bkharian; return re(); }
     const d = e.target.closest('[data-bkhari]'); if (d) { b.hari = +d.dataset.bkhari; return re(); }
     const m = e.target.closest('[data-bkmode]'); if (m) { const dariArea = bkLocs().filter(l => b.areas.includes(String(l.area))).map(l => l.id); b.pilihOutlet = m.dataset.bkmode === 'outlet'; if (b.pilihOutlet && !b.outlets.length) b.outlets = dariArea; return re(); }
-    if (e.target.closest('[data-bksave]')) { try { const { src, step, detail, ...rest } = b; localStorage.setItem('mk-iklan-draf', JSON.stringify(rest)); bkMsg = '✓ Draf tersimpan'; } catch { bkMsg = 'Draf belum tersimpan'; } re(); }
+    if (e.target.closest('[data-bksave]')) { try { const { src, step, detail, ...rest } = b; localStorage.setItem('mk-iklan-draf', JSON.stringify(rest)); bkMsg = '✓ Draf tersimpan'; } catch { bkMsg = 'Draf belum tersimpan'; } re();
+      setTimeout(() => { if (bkMsg === '✓ Draf tersimpan' && BK === b && b.step < 3) { bkMsg = ''; re(); } }, 2500); }
   };
 }
 // Klik di sub-tab Pengajuan & Approval

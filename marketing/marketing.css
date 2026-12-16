@@ -1324,6 +1324,7 @@ body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,2
 .bz-review .bk-chk{font-size:13px;gap:8px}.bz-review .bk-chk button{font-size:12px;background:none;border:0;padding:0;color:#1877f2;cursor:pointer;font-weight:600}
 .bz-review .bk-act{margin-top:14px}
 .bz-nav{display:flex;justify-content:space-between;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.bz-navr{display:flex;gap:8px;align-items:center}
 .bz-next{background:#1877f2}
 .bz-card fieldset:disabled .bz-opt,.bz-card fieldset:disabled .bz-chip{cursor:default}
 @media (max-width:640px){.bz-card{padding:16px}.bz-goals,.bz-areas{grid-template-columns:1fr}.bz-pick2{grid-template-columns:1fr 1fr}.bz-posts{grid-template-columns:repeat(3,minmax(0,1fr))}.bz-review{grid-template-columns:1fr}.bz-steps button{flex-direction:column;gap:3px;font-size:11.5px}.bz-more .bk-3{grid-template-columns:1fr 1fr}}
