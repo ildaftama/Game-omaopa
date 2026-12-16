@@ -691,14 +691,16 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
      </div>
      ${pred?`<div class="ft-chips"><span class="ft-chips-l">Buffer</span>${BUFFERS.map(b=>`<button type="button" class="ft-chip ${Math.abs((diff??-99)-b)<.05?'on':''} ${b===c.net.pct?'sug':''}" data-ft-buffer="${b}">${b?(b>0?'+':'−')+Math.abs(b)+'%':'0%'}${b===c.net.pct?' · saran':''}</button>`).join('')}</div>`:''}
      ${(()=>{const a=[eventAdvice(c),boostHtml(),dmNote(),mmHtml(),dayWarn(),pred?netWhy(c):'',rainSummary(c)].filter(Boolean).join('');return a?`<div class="ft-advice"><span class="ft-advice-h">Saran untuk tanggal ini</span>${a}</div>`:'';})()}
-     ${window.ForecastAI?.slot?.()||''}
      <div class="ft-ctrl-act"><label class="ft-toggle"><input type="checkbox" id="ft-per-outlet" ${draft.perOutlet?'checked':''}> Sesuaikan porsi outlet dari waste & habis stok <small>(${adjN} outlet digeser)</small></label><button type="button" class="button fp-primary" data-ft-allocate>Bagi otomatis ke outlet & produk</button></div>
     </div>
+    <div class="ft-side">
     <div class="ft-kpis">
      <div title="Jumlah pcs reguler yang dikirim × harga, seolah semua laku. Perkiraan yang benar-benar terjual ada di Estimasi omzet dari rencana."><span>Nilai kiriman reguler · bila terjual semua</span><strong data-ft-total-val>${rp(t.val)}</strong><small>pcs × harga, bukan prediksi omzet · 12 produk inti, tanpa pesanan pabrik</small></div>
      <div><span>Stok reguler</span><strong data-ft-total-pcs>${nf(t.pcs+t.extra)} pcs</strong><small data-ft-lw-total>${esc(lwTotal(c))}</small><small data-ft-total-extra>${t.extra?`termasuk ${nf(t.extra)} pcs produk lain`:'produk lain belum diisi'}</small></div>
      <div><span>Pesanan outlet</span><strong data-ft-total-ord>${nf(t.orders)} pcs</strong><small data-ft-total-ordval>${rp(t.ordVal)} · ditambahkan terpisah</small></div>
      <div class="ft-kpi-fac" title="${fo?esc(fo.qty.map((q,p)=>q?`${model.names[p]} ${q}`:'').filter(Boolean).join(' · ')||'Tidak ada pesanan pabrik'):'Menunggu sinkron pesanan'}"><span>Pesanan pabrik</span><strong>${foN==null?'—':nf(foN)+' pcs'}</strong><small>${foN==null?'menunggu sinkron':`omzet ${rp(foV||0)} · tidak masuk total`}</small>${fo&&foN?`<small class="ft-fac-items">${fo.qty.map((q,p)=>q?`${esc(SHORT[p].join(' '))} <b>${q}</b>`:'').filter(Boolean).join(' · ')}</small>`:''}</div>
+    </div>
+    ${window.ForecastAI?.slot?.()||''}
     </div>
    </div>
    ${liveNote()}${locked()?'<p class="fp-lock-note">🔒 Rencana tanggal ini terkunci karena hari H sudah dimulai (00.00 WIB). Hanya Master, Factory Manager, dan SPV Logistik yang bisa mengubah, menyimpan, atau menghapusnya, dan setiap perubahan dicatat di log.</p>':date<=today()?'<p class="fs-ship-note">Hari H sudah dimulai. Akun Anda masih bisa mengubah, tetapi setiap perubahan dicatat di log dan rencana yang disimpan sekarang tidak dihitung di akurasi.</p>':''}
