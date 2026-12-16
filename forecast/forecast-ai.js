@@ -6,7 +6,23 @@ import {getApp} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-functions.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const rich=t=>window.ForecastNotice?.rich?window.ForecastNotice.rich(t):esc(t).replace(/\*\*([^*\n]{1,200})\*\*/g,'<b>$1</b>');
+const rich0=t=>window.ForecastNotice?.rich?window.ForecastNotice.rich(t):esc(t).replace(/\*\*([^*\n]{1,200})\*\*/g,'<b>$1</b>');
+// Warna hasil analisa (owner 2026-12-16): dihitung di browser dari teks jawaban, tanpa biaya AI tambahan.
+// "X → Y": Y hijau bila naik, merah bila turun + selisihnya; baris poin diberi penanda ▲ tambah / ▼ kurangi / ● tetap.
+const ARROW=/(\d+(?:[.,]\d+)?)(\s*(?:→|-&gt;|->)\s*)(?:±|~)?(\d+(?:[.,]\d+)?)(?!\s*%)/g;
+const num=v=>+String(v).replace(',','.');
+function rich(t){
+ return rich0(t).split('\n').map(line=>{
+  let up=0,down=0;
+  let h=line.replace(ARROW,(m,a,sep,b,off,str)=>{const has=/^\s*\(/.test(str.slice(off+m.length));const x=num(a),y=num(b);if(!(x>=0&&y>=0))return m;const d=Math.round(y-x);if(d>0)up++;else if(d<0)down++;
+   return `${a}${sep}<b class="fai-n ${d>0?'up':d<0?'down':'eq'}">${b}${d&&!has?` <small>(${d>0?'+':'−'}${Math.abs(d)})</small>`:''}</b>`;});
+  const pt=/^\s*(•|-|\d+\.)\s/.test(line);
+  if(pt&&!up&&!down){const low=line.toLowerCase();if(/\b(tambah|naikkan|tambahkan)\b/.test(low))up=1;else if(/\b(kurangi|potong|turunkan)\b/.test(low))down=1;}
+  if(!pt||(!up&&!down))return h;
+  const k=up&&down?'mix':up?'up':'down';
+  return `<span class="fai-ln ${k}"><i class="fai-tag">${k==='up'?'▲ tambah':k==='down'?'▼ kurangi':'▲▼ atur'}</i>${h.replace(/^\s*(•|-)\s*/,'')}</span>`;
+ }).join('\n');
+}
 const can=()=>!!window.ForecastRolePolicy?.planner?.(window.ForecastAuth?.role);
 let fn=null;const call=d=>{if(!fn)fn=httpsCallable(getFunctions(getApp(),'asia-southeast2'),'fcTanyaAI',{timeout:300000});return fn(d).then(r=>r.data);};
 const KEY='omaopa-fc-ai-v1';
@@ -16,7 +32,7 @@ const wib=ms=>new Date(ms).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'
 const monthKey=ms=>new Date(ms+7*3600e3).toISOString().slice(0,7);
 const monthName=k=>new Date(k+'-15T00:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
 // Ringkasan biaya & log (owner 2026-12-16): hanya Master & Factory Manager; server juga menolak peran lain.
-async function openCost(){
+async function openCost(){H.data=null;
  let m=document.getElementById('fai-modal');if(!m){m=document.createElement('div');m.id='fai-modal';m.className='fai-modal';document.body.appendChild(m);}
  const shell=b=>`<div class="fai-mcard" role="dialog" aria-modal="true" aria-label="Biaya & log Tanya AI"><div class="fai-mhead"><div><b>Biaya & pemakaian Tanya AI</b><small>hanya terlihat oleh Master & Factory Manager</small></div><button type="button" class="fai-x" data-fai-close aria-label="Tutup">×</button></div>${b}</div>`;
  m.innerHTML=shell('<div class="fai-busy"><span class="fai-spin"></span>Memuat…</div>');m.hidden=false;
@@ -31,6 +47,36 @@ async function openCost(){
  const log=r.sesi.map(x=>`<details class="fai-log"><summary><span>${esc(wib(x.at))}</span><b>${esc(x.nama)}</b><em>kiriman ${esc(x.tanggal)} · ${x.tanya} pertanyaan</em><strong>${rpf(x.rp)}</strong></summary><div class="fai-log-b">${x.log.map((t,i)=>`${t.q?`<div class="fai-q-me"><span>${esc(x.nama)}</span><p>${esc(t.q)}</p></div>`:''}<div class="fai-a"><span>AI${i===0?' · cek draf':''} · ${rpf(t.rp)}</span><div class="fai-txt">${rich(t.a)}</div></div>`).join('')}</div></details>`).join('');
  m.innerHTML=shell(`<div class="fai-mbody">${kpis}<p class="fai-note">Biaya dihitung dari token yang benar-benar dipakai (Claude Opus 5.5, kurs Rp16.500/USD). Batas: ${r.cekMaks} cek draf per akun per hari, ${r.tanyaMaks} pertanyaan per cek draf.</p><h4>Per akun · ${esc(monthName(now))}</h4>${tb}${r.sesi.length?`<details class="fai-logs"><summary>Lihat log pemakaian (${r.sesi.length} cek draf, 3 bulan terakhir)</summary>${log}</details>`:''}</div>`);
 }
+// Riwayat analisa (owner 2026-12-16): rekap hasil cek draf + tanya jawab 60 hari, untuk Forecaster, SPV, Factory & Master.
+const H={data:null,f:'all',open:new Set()};
+const tglPanjang=d=>{try{return new Date(d+'T12:00:00+07:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'});}catch{return d;}};
+const jam=ms=>new Date(ms).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+// Ringkasan kartu = bagian "Masalah utama" (format baru) atau "Ringkasan" (format awal) dari jawaban cek draf.
+function intiAnalisa(a){const t=String(a||'');const m=t.match(/\*\*(Masalah utama|Ringkasan)\*\*[\s\S]*?(?=\n\s*\*\*(Rincian|Perlu dicek|Sudah pas|Catatan)\*\*|$)/i);const x=(m?m[0]:t).replace(/^\*\*(Masalah utama|Ringkasan)\*\*\s*[—-]?\s*/i,'').trim();return x.length>700?x.slice(0,700)+'…':x;}
+function histBody(){
+ const r=H.data,all=r.sesi,mine=all.filter(x=>x.milikSaya),list=H.f==='mine'?mine:all;
+ const chips=`<div class="fai-hchips" role="tablist"><button type="button" class="${H.f==='all'?'on':''}" data-fai-hf="all">Semua tim <i>${all.length}</i></button><button type="button" class="${H.f==='mine'?'on':''}" data-fai-hf="mine">Analisa saya <i>${mine.length}</i></button></div>`;
+ if(!list.length)return chips+'<p class="fai-note">Belum ada analisa. Hasil "Cek draf saya" otomatis tersimpan di sini.</p>';
+ const by=new Map();for(const x of list){const k=x.tanggal||'—';if(!by.has(k))by.set(k,[]);by.get(k).push(x);}
+ const groups=[...by.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([d,xs])=>`<section class="fai-hgrp"><h4><span>Kiriman</span> ${esc(d==='—'?'Tanpa tanggal':tglPanjang(d))}<em>${xs.length} analisa</em></h4>${xs.map(x=>{
+   const first=x.log[0]?.a||'',qa=x.log.slice(1),op=H.open.has(x.id);
+   return `<article class="fai-hcard${x.milikSaya?' mine':''}"><header><b>${esc(x.nama)}</b>${x.milikSaya?'<span class="fai-you">Anda</span>':''}<time>${esc(jam(x.at))}</time><span class="fai-hmeta">${x.tanya?`${x.tanya} pertanyaan lanjutan`:'tanpa pertanyaan lanjutan'}${x.rp!=null?` · ${rpf(x.rp)}`:''}</span></header>
+   <div class="fai-hinti"><span>Masalah utama</span><div class="fai-txt">${rich(intiAnalisa(first))}</div></div>
+   <button type="button" class="fai-hmore" data-fai-hopen="${esc(x.id)}" aria-expanded="${op}">${op?'Tutup rincian ▴':`Lihat analisa lengkap${qa.length?` & ${qa.length} tanya jawab`:''} ▾`}</button>
+   ${op?`<div class="fai-hfull"><div class="fai-a"><span>AI · cek draf lengkap</span><div class="fai-txt">${rich(first)}</div></div>${qa.map(t=>`<div class="fai-q-me"><span>${esc(x.nama)}</span><p>${esc(t.q)}</p></div><div class="fai-a"><span>AI</span><div class="fai-txt">${rich(t.a)}</div></div>`).join('')}</div>`:''}</article>`;}).join('')}</section>`).join('');
+ return chips+groups;
+}
+function histPaint(){const m=document.getElementById('fai-modal');const b=m?.querySelector('.fai-mbody');if(b)b.innerHTML=histBody();}
+async function openHist(){
+ let m=document.getElementById('fai-modal');if(!m){m=document.createElement('div');m.id='fai-modal';m.className='fai-modal';document.body.appendChild(m);}
+ const shell=b=>`<div class="fai-mcard" role="dialog" aria-modal="true" aria-label="Riwayat analisa Tanya AI"><div class="fai-mhead"><div><b>Riwayat analisa Tanya AI</b><small>60 hari terakhir · terlihat oleh Forecaster, SPV, Factory Manager & Master</small></div><button type="button" class="fai-x" data-fai-close aria-label="Tutup">×</button></div><div class="fai-mbody">${b}</div></div>`;
+ m.innerHTML=shell('<div class="fai-busy"><span class="fai-spin"></span>Memuat riwayat…</div>');m.hidden=false;
+ try{H.data=await call({aksi:'riwayat'});H.open.clear();m.innerHTML=shell(histBody());}catch(e){m.innerHTML=shell(`<p class="fai-err">${esc(errMsg(e))}</p>`);}
+}
+document.addEventListener('click',e=>{const m=document.getElementById('fai-modal');if(!m||m.hidden||!H.data)return;
+ const f=e.target.closest?.('[data-fai-hf]');if(f){H.f=f.dataset.faiHf;histPaint();return;}
+ const o=e.target.closest?.('[data-fai-hopen]');if(o){const id=o.dataset.faiHopen;H.open.has(id)?H.open.delete(id):H.open.add(id);histPaint();}
+});
 document.addEventListener('click',e=>{const m=document.getElementById('fai-modal');if(!m||m.hidden)return;if(e.target===m||e.target.closest('[data-fai-close]')){m.hidden=true;}},true);
 document.addEventListener('keydown',e=>{const m=document.getElementById('fai-modal');if(e.key==='Escape'&&m&&!m.hidden)m.hidden=true;});
 const S={byDate:{},status:null,busy:false,err:'',open:true,statusAsked:false};
@@ -54,7 +100,7 @@ function slot(){
  const err=S.err?`<p class="fai-err" role="alert">${esc(S.err)}</p>`:'';
  const cekBtn=`<button type="button" class="button ${ses?'quiet':'fp-primary'}" data-fai-cek ${S.busy||left===0?'disabled':''}>${ses?'Cek ulang draf (setelah revisi)':'Cek draf saya'}</button>`;
  const ask=ses?(ses.tanyaSisa>0?`<form class="fai-ask" data-fai-ask><textarea name="q" rows="2" maxlength="800" placeholder="Tanya lanjutan, mis. “UNDIP Chiffon EK 30 kebanyakan nggak?”" ${S.busy?'disabled':''}></textarea><div><small>sisa ${ses.tanyaSisa} pertanyaan untuk cek draf ini</small><button type="submit" class="button fp-primary" ${S.busy?'disabled':''}>Tanya</button></div></form>`:`<p class="fai-note">Batas ${tm} pertanyaan untuk cek draf ini sudah habis. Klik “Cek ulang draf” setelah merevisi bila masih ragu.</p>`):'';
- return `<section class="fai open" id="fai-box">${head}<div class="fai-body">${ses?'':intro}${items||busy?`<div class="fai-chat">${items}${busy}</div>`:''}${err}${ask}<div class="fai-act">${cekBtn}${left===0?'<small>Jatah cek draf hari ini habis.</small>':''}${boss()?'<button type="button" class="fai-cost-btn" data-fai-cost>Biaya & log AI</button>':''}</div></div></section>`;
+ return `<section class="fai open" id="fai-box">${head}<div class="fai-body">${ses?'':intro}${items||busy?`<div class="fai-chat">${items}${busy}</div>`:''}${err}${ask}<div class="fai-act">${cekBtn}${left===0?'<small>Jatah cek draf hari ini habis.</small>':''}<span class="fai-act-r"><button type="button" class="fai-cost-btn" data-fai-hist>Riwayat analisa</button>${boss()?'<button type="button" class="fai-cost-btn" data-fai-cost>Biaya & log AI</button>':''}</span></div></div></section>`;
 }
 
 async function cek(){
@@ -73,6 +119,7 @@ async function tanya(q){
 }
 document.addEventListener('click',e=>{
  if(e.target.closest?.('#fai-box [data-fai-cost]')){e.preventDefault();e.stopPropagation();openCost();return;}
+ if(e.target.closest?.('#fai-box [data-fai-hist]')){e.preventDefault();e.stopPropagation();openHist();return;}
  const t=e.target.closest?.('#fai-box [data-fai-toggle],#fai-box [data-fai-cek]');if(!t)return;
  e.preventDefault();e.stopPropagation();
  if(t.matches('[data-fai-toggle]')){S.open=!S.open;paint();return;}

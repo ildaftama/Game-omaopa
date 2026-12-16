@@ -74,3 +74,34 @@
 @media (max-width:640px){.fai-set-grid{grid-template-columns:1fr}}
 #fai-set .button.fp-primary{background:#205f70;border-color:#205f70;color:#fff;padding:10px 22px;border-radius:8px;font-weight:600}
 #fai-set .button.fp-primary:hover{background:#1a4f5d}#fai-set .button.fp-primary:disabled{opacity:.6}
+/* Warna hasil analisa */
+.fai-ln{display:inline-block;width:100%;box-sizing:border-box;padding:5px 10px 5px 10px;margin:2px 0;border-radius:8px;border-left:3px solid transparent;white-space:normal}
+.fai-ln.up{background:#eef8f1;border-left-color:#2f9e5b}
+.fai-ln.down{background:#fdf1f0;border-left-color:#c8473d}
+.fai-ln.mix{background:#f4f6fa;border-left-color:#6b7a88}
+.fai-tag{display:inline-block;font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.02em;border-radius:999px;padding:1px 7px;margin-right:7px;vertical-align:1px}
+.fai-ln.up .fai-tag{background:#d3efdd;color:#1d6b3c}.fai-ln.down .fai-tag{background:#f8d9d6;color:#97302a}.fai-ln.mix .fai-tag{background:#e3e8ef;color:#33424f}
+.fai-n.up{color:#1d7a43}.fai-n.down{color:#b23a31}.fai-n.eq{color:#4b5b6a}
+.fai-n small{font-size:.82em;font-weight:700}
+/* Riwayat analisa */
+.fai-act-r{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}.fai-act-r .fai-cost-btn{margin-left:0}
+.fai-hchips{display:flex;gap:8px;flex-wrap:wrap}
+.fai-hchips button{border:1px solid #d6e0ea;background:#fff;color:#33424f;font:inherit;font-size:13px;font-weight:600;border-radius:999px;padding:6px 14px;cursor:pointer}
+.fai-hchips button.on{background:#1f3a5f;border-color:#1f3a5f;color:#fff}
+.fai-hchips i{font-style:normal;opacity:.7;margin-left:4px}
+.fai-hgrp{display:grid;gap:8px}
+.fai-hgrp h4{display:flex;align-items:baseline;gap:8px;margin:10px 0 0;font-size:14px;color:#172b42;text-transform:capitalize}
+.fai-hgrp h4 span{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#2e6f86;background:#e7f0f6;border-radius:6px;padding:2px 7px}
+.fai-hgrp h4 em{margin-left:auto;font-style:normal;font-size:12px;font-weight:500;color:#6d7d8d;text-transform:none}
+.fai-hcard{border:1px solid #e3eaf1;border-radius:12px;background:#fff;padding:12px 14px;display:grid;gap:8px}
+.fai-hcard.mine{border-color:#bcd3e3;box-shadow:inset 3px 0 0 #2e6f86}
+.fai-hcard header{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.fai-hcard header b{font-size:14px;color:#172b42}
+.fai-you{font-size:10.5px;font-weight:700;color:#2e6f86;background:#e7f0f6;border-radius:999px;padding:1px 7px}
+.fai-hcard time{font-size:12px;color:#6d7d8d}
+.fai-hmeta{margin-left:auto;font-size:12px;color:#6d7d8d}
+.fai-hinti>span{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6d7d8d;margin-bottom:4px}
+.fai-hinti .fai-txt{background:#f9fbfd}
+.fai-hmore{justify-self:start;border:0;background:none;color:#2e6f86;font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:2px 0}
+.fai-hfull{display:grid;gap:10px;border-top:1px dashed #e3eaf1;padding-top:10px}
+@media (max-width:640px){.fai-hmeta{margin-left:0;width:100%}}

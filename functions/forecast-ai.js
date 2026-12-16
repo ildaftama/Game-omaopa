@@ -91,6 +91,14 @@ async function tanyaAI(req, kunci) {
       log: (v.tanyaLog || []).map((t) => ({ q: String(t.q || '').slice(0, 800), a: String(t.a || '').slice(0, 6000), rp: Number(t.rp) || 0 })) }; });
     return { sesi, total: b.exists ? { rp: Number(b.get('rp')) || 0, cek: Number(b.get('cek')) || 0, tanya: Number(b.get('tanya')) || 0 } : { rp: 0, cek: 0, tanya: 0 }, cekMaks: CEK_MAKS, tanyaMaks: TANYA_MAKS };
   }
+  // Riwayat analisa (owner 16 Des 2026): semua akun perencana (Forecaster, SPV, Factory, Master) melihat rekap hasil
+  // cek draf + tanya jawab 60 hari terakhir. Biaya hanya untuk Master & Factory Manager.
+  if (aksi === 'riwayat') {
+    const dari = new Date(Date.now() - 60 * 864e5);
+    const q = await db().collection('forecastAI').where('dibuat', '>=', admin.firestore.Timestamp.fromDate(dari)).orderBy('dibuat', 'desc').limit(200).get();
+    return { saya: p.uid, boss: p.boss, sesi: q.docs.map((x) => { const v = x.data(); return { id: x.id, nama: v.nama || '', milikSaya: v.uid === p.uid, tanggal: v.tanggal || '', at: v.dibuat ? v.dibuat.toMillis() : 0, tanya: Number(v.tanya) || 0,
+      ...(p.boss ? { rp: Number(v.rp) || 0 } : {}), log: (v.tanyaLog || []).map((t) => ({ q: String(t.q || '').slice(0, 800), a: String(t.a || '').slice(0, 8000) })) }; }) };
+  }
   if (aksi === 'status') return { cekMaks: CEK_MAKS, tanyaMaks: TANYA_MAKS, cekPakai: await pakaiSaya(), boss: p.boss, oleh: B.oleh || '', aturAt: B.at || 0 };
 
   if (aksi === 'cek') {
