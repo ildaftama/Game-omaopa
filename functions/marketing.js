@@ -5,7 +5,7 @@
 // Mengirim balasan ke Google: Master, atau jenis akun yang diberi izin kirim oleh Master (owner 15 Des 2026):
 //   kirim 'tidak' | 'positif' (hanya ulasan bintang 4-5) | 'semua'; batas = maks kirim per akun per hari (0 = tanpa batas);
 //   areaSaja = hanya ulasan outlet di area akunnya. Bintang & area dicek langsung ke Google, bukan dari data halaman.
-const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const admin = require('firebase-admin');
 const db = () => admin.firestore();
@@ -259,6 +259,7 @@ Tugas Anda: menilai satu draf iklan berdasarkan riwayat iklan & postingan Instag
 - Nama area di belakang tiap outlet berasal dari data toko dan sudah benar. Jangan menebak lokasi outlet dari nama jalannya (mis. Pandanaran & Sudirman di sini adalah outlet Solo).
 - Patuhi batas budget di data (harian & bulanan). Jangan menyarankan melebihi batas.
 - Tulis dalam Bahasa Indonesia yang santai tapi rapi, singkat, tanpa jargon berlebihan. Rupiah ditulis seperti Rp60.000.
+- Bila gambar materi dilampirkan (foto, atau beberapa bingkai video berurutan), nilai juga visualnya — untuk video termasuk pembuka 1–2 detik pertama dan alurnya: produk terlihat jelas & menggugah, teks di gambar terbaca di layar HP, tidak terlalu ramai, cocok dengan caption & tujuan iklan. Masukkan temuan visual ke kekuatan/risiko/saran (bagian "materi"). Jangan mengarang detail yang tidak terlihat.
 - teks_alternatif: satu caption iklan siap pakai (maks ±400 karakter) gaya akun toko ini; kosongkan bila teks draf sudah bagus.`;
 const AI_SKEMA = {
   type: 'object', additionalProperties: false,
@@ -276,6 +277,44 @@ const AI_SKEMA = {
       properties: { harian: { type: 'integer', description: 'Rupiah per hari' }, hari: { type: 'integer' }, alasan: { type: 'string' } } },
   },
 };
+// Gambar materi untuk dilihat Claude (owner 16 Des): URL postingan IG (hanya CDN Instagram/Facebook) atau
+// data URL JPEG/PNG/WebP (file baru / bingkai video, diambil di peramban). Gagal = analisa tanpa gambar.
+const GB_HOST = /(^|\.)(cdninstagram\.com|fbcdn\.net)$/i, GB_TIPE = /^image\/(jpeg|png|webp|gif)$/;
+async function ambilGambar(g, maks = 1400000) {
+  try {
+    if (!g || typeof g !== 'object') return null;
+    if (typeof g.data === 'string') { const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(g.data); return m && m[2].length <= maks ? { type: m[1], data: m[2] } : null; }
+    if (typeof g.url !== 'string' || !g.url) return null;
+    const u = new URL(g.url); if (u.protocol !== 'https:' || !GB_HOST.test(u.hostname)) return null;
+    const r = await fetch(u, { signal: AbortSignal.timeout(10000), redirect: 'error' }), t = (r.headers.get('content-type') || '').split(';')[0].trim();
+    if (!r.ok || !GB_TIPE.test(t)) return null;
+    const data = Buffer.from(await r.arrayBuffer()).toString('base64'); return data.length <= maks ? { type: t, data } : null;
+  } catch (e) { console.warn('ambilGambar', e && e.message); return null; }
+}
+// Daftar gambar (maks. 6: foto, atau bingkai video berurutan dengan detiknya). total = batas base64 gabungan.
+async function ambilGambarList(g, total = 4500000, satu = 1400000) {
+  const L = (Array.isArray(g) ? g : g ? [g] : []).slice(0, 6), out = [];
+  let sisa = total;
+  for (const x of L) { const r = await ambilGambar(x, satu); if (!r || r.data.length > sisa) continue; sisa -= r.data.length;
+    out.push({ ...r, t: Number.isFinite(Number(x.t)) ? Math.round(Number(x.t) * 10) / 10 : null }); }
+  return out;
+}
+// Perantara video reel IG (owner 16 Des): CDN video Instagram menolak diambil langsung oleh peramban, jadi
+// server yang mengambil lalu meneruskannya; peramban memotong bingkainya untuk dilihat AI. Hanya untuk akun
+// pembuat iklan, hanya alamat CDN Instagram/Facebook, maks. 30 MB (batas respons Cloud Functions 32 MB).
+exports.mkVideo = onRequest({ cors: true, timeoutSeconds: 60, memory: '512MiB' }, async (req, res) => {
+  try {
+    const m = /^Bearer (.+)$/.exec(req.get('authorization') || ''); if (!m) { res.status(401).send('Masuk dulu ya.'); return; }
+    const tok = await admin.auth().verifyIdToken(m[1]), p = await pengguna({ auth: { uid: tok.uid, token: tok } });
+    if (!isPembuat(p)) { res.status(403).send('Akun ini tidak bisa memakai fitur ini.'); return; }
+    const u = new URL(String(req.query.u || '')); if (u.protocol !== 'https:' || !GB_HOST.test(u.hostname)) { res.status(400).send('Alamat video tidak diizinkan.'); return; }
+    const r = await fetch(u, { signal: AbortSignal.timeout(40000), redirect: 'error' }), t = (r.headers.get('content-type') || '').split(';')[0].trim();
+    if (!r.ok || !/^video\/(mp4|quicktime)$/.test(t)) { res.status(502).send('Video tidak bisa diambil (tautan mungkin sudah kedaluwarsa).'); return; }
+    if (Number(r.headers.get('content-length')) > 30e6) { res.status(413).send('Video terlalu besar.'); return; }
+    const buf = Buffer.from(await r.arrayBuffer()); if (buf.length > 30e6) { res.status(413).send('Video terlalu besar.'); return; }
+    res.set('Content-Type', t).set('Cache-Control', 'private, max-age=600').send(buf);
+  } catch (e) { console.warn('mkVideo', e && e.message); res.status(e && e.code && String(e.code).startsWith('auth/') ? 401 : 500).send('Video gagal diambil.'); }
+});
 const tglWIB = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 async function analisaIklan(req, kunci) {
   const p = await pengguna(req), d = req.data || {}, M = isPenyetuju(p);
@@ -286,7 +325,13 @@ async function analisaIklan(req, kunci) {
   if (!d.konteks || typeof d.konteks !== 'object') throw new HttpsError('invalid-argument', 'Data draf kosong.');
   if (isi.length > 90000) throw new HttpsError('invalid-argument', 'Data terlalu besar.');
   const peran = untuk ? 'penyetuju' : 'pengaju';
-  const crypto = require('crypto'), id = crypto.createHash('sha256').update(AI_MODEL + '|' + peran + '|' + isi).digest('hex').slice(0, 40);
+  // Gambar: penyetuju memakai gambar yang tersimpan bersama pengajuan (bukan kiriman klien).
+  let gb = [];
+  if (untuk) { const g = await db().doc('marketingIklanGambar/' + untuk).get(); gb = g.exists ? g.get('list') || [] : [];
+    if (!gb.length) { const s = await db().doc('marketingIklan/' + untuk).get(); gb = await ambilGambarList({ url: s.get('ringkas')?.img }); } }
+  else gb = await ambilGambarList(d.gambar);
+  const crypto = require('crypto'), gbHash = gb.length ? crypto.createHash('sha256').update(gb.map((x) => x.data).join('|')).digest('hex') : '-';
+  const id = crypto.createHash('sha256').update(AI_MODEL + '|' + peran + '|' + gbHash + '|' + isi).digest('hex').slice(0, 40);
   const ref = db().doc('marketingAI/' + id), lama = await ref.get(), ikRef = untuk ? db().doc('marketingIklan/' + untuk) : null;
   if (lama.exists && !d.ulang) { const out = { ...lama.data().hasil, meta: { ...lama.data().meta, dariSimpanan: true } }; if (ikRef) await ikRef.set({ aiPenyetuju: out }, { merge: true }); return out; }
   const atur = await bacaAtur(), maks = M ? atur.aiManajerMaks : atur.aiStafMaks, tgl = tglWIB(), kuota = db().doc('marketingAkses/_aiPakai');
@@ -305,7 +350,9 @@ async function analisaIklan(req, kunci) {
       model: AI_MODEL, max_tokens: 16000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: AI_SKEMA } },
       system: AI_SISTEM,
-      messages: [{ role: 'user', content: tugas + '\n\nData toko & draf iklan (JSON):\n' + isi + '\n\nNilai draf ini dan beri saran.' }],
+      messages: [{ role: 'user', content: [
+        ...gb.map((x) => ({ type: 'image', source: { type: 'base64', media_type: x.type, data: x.data } })),
+        { type: 'text', text: tugas + (gb.length > 1 ? `\n\nGambar di atas adalah ${gb.length} bingkai video iklan ini, berurutan pada detik ${gb.map((x) => x.t == null ? '?' : String(x.t).replace('.', ',')).join(', ')}. Bingkai awal = pembuka/hook (penentu orang berhenti scroll). Nilai alur visualnya; suara tidak ikut, jadi jangan menilai audio.` : gb.length ? '\n\nGambar di atas adalah materi iklan ini (untuk video/reel: gambar sampulnya). Nilai juga visualnya.' : '\n\nGambar materi tidak tersedia: nilai materi dari caption & angka saja, dan sebut bahwa visual belum dicek.') + '\n\nData toko & draf iklan (JSON):\n' + isi + '\n\nNilai draf ini dan beri saran.' }] }],
     }).finalMessage();
   } catch (e) {
     await balik();   // gagal = jatah dikembalikan
@@ -317,7 +364,7 @@ async function analisaIklan(req, kunci) {
   const teks = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   let hasil; try { hasil = JSON.parse(teks); } catch (e) { throw new HttpsError('internal', 'Jawaban Claude terpotong, coba lagi.'); }
   const u = msg.usage || {}, usd = ((u.input_tokens || 0) * AI_HARGA.in + (u.output_tokens || 0) * AI_HARGA.out) / 1e6;
-  const meta = { model: msg.model || AI_MODEL, peran, masuk: u.input_tokens || 0, keluar: u.output_tokens || 0, rp: Math.round(usd * AI_HARGA.kurs), oleh: p.nama || (p.master ? 'Master' : 'Marketing'), sisa: Math.max(0, maks - n), pada: new Date().toISOString() };
+  const meta = { model: msg.model || AI_MODEL, peran, masuk: u.input_tokens || 0, keluar: u.output_tokens || 0, rp: Math.round(usd * AI_HARGA.kurs), gambar: gb.length, oleh: p.nama || (p.master ? 'Master' : 'Marketing'), sisa: Math.max(0, maks - n), pada: new Date().toISOString() };
   const dr = d.konteks.draf || {}, ringkas = { tujuan: String(dr.tujuan || ''), materi: String(dr.materi?.jenis || ''), outlet: (dr.sasaran?.outlet || []).length, harian: Number(dr.budget_harian) || 0, hari: Number(dr.hari) || 0 };
   const out = { ...hasil, meta };
   await Promise.all([ref.set({ hasil, meta, ringkas, uid: p.uid, dibuat: TS() }),
@@ -365,7 +412,10 @@ exports.mkIklan = onCall(async (req) => {
     const ai = d.ai && typeof d.ai === 'object' && JSON.stringify(d.ai).length < 20000 ? d.ai : null;
     const drafAI = d.drafAI && typeof d.drafAI === 'object' && JSON.stringify(d.drafAI).length < 10000 ? d.drafAI : null;
     const ref = await col.add({ draf, drafAI, ringkas, aiPengaju: ai, status: 'menunggu', kabarBaru: false, diajukanOleh: p.uid, diajukanNama: p.nama || (p.master ? 'Master' : 'Marketing'), diajukanPada: TS() });
-    return { ok: true, id: ref.id };
+    // Simpan gambar materi (maks ±700 KB) supaya AI di Approval melihat gambar yang sama walau tautan IG sudah kedaluwarsa.
+    const gb = await ambilGambarList(d.gambar || { url: ringkas.img }, 950000, 950000);
+    if (gb.length) await db().doc('marketingIklanGambar/' + ref.id).set({ list: gb, dibuat: TS() });
+    return { ok: true, id: ref.id, gambar: gb.length };
   }
   if (aksi === 'setujui' || aksi === 'tolak' || aksi === 'batal') {
     if (aksi !== 'batal') butuhM();

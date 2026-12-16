@@ -143,6 +143,9 @@ async function pullMeta(token, prev, until) {
         break;
       }
     }
+    // Tautan video (owner 16 Des): bingkai reel dibaca AI di Buat iklan. Hanya 120 hari terakhir supaya dokumen tetap kecil;
+    // tautan CDN Instagram kedaluwarsa dalam beberapa hari, jadi selalu diperbarui tiap tarikan pagi.
+    if (p.media_type === 'VIDEO' && p.media_url && d >= addDays(until, -120)) row.vid = p.media_url;
     outPosts.push(row);
   }
   // Demografi akun (owner 2026-12-15). Instagram hanya memberi kondisi SAAT INI: followers, serta orang yang
