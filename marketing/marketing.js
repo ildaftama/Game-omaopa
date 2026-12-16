@@ -99,11 +99,19 @@ addEventListener('fc-presence', e => {
 });
 document.addEventListener('click', e => { if (e.target.closest('#mk-online')) document.querySelector('.fc-btn')?.click(); });
 
+// Owner 16 Des "masih patah-patah": hitungan berat (dampak iklan ke kasir, analisa konten/iklan, daftar perhatian)
+// dikerjakan lebih dulu saat halaman diam, satu per satu, supaya kunjungan pertama ke tab tidak tersendat.
+function prewarm() {
+  const jobs = [() => flights(), () => analisa(), () => attList()];
+  const idle = window.requestIdleCallback ? (f => requestIdleCallback(f, { timeout: 5000 })) : (f => setTimeout(f, 400));
+  const next = () => { const j = jobs.shift(); if (j) idle(() => { try { j(); } catch {} next(); }); };
+  next();
+}
 function ready(data) {
   const first = !D; D = prep(data); applyAccess();
   if (first) { Object.assign(S, filterDefaults()); restoreState(); }
   if (app.hidden) { app.classList.add('mk-fade'); lastViewTab = S.tab; }
-  gate.hidden = true; app.hidden = false; render();
+  gate.hidden = true; app.hidden = false; render(); prewarm();
   if (first && S._scroll) { const y = S._scroll; delete S._scroll; setTimeout(() => scrollTo(0, y), 60); }
 }
 // ---------- versi baru & data baru otomatis (owner 2026-12-15) ----------
