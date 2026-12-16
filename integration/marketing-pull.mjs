@@ -29,8 +29,8 @@ const SINCE = '2025-01-01';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const iso = d => d.toISOString().slice(0, 10);
 const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5);
-const addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
-const wibToday = () => iso(new Date(Date.now() + 7 * 3600e3));
+export const addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+export const wibToday = () => iso(new Date(Date.now() + 7 * 3600e3));
 const log = (...a) => console.log(...a);
 
 // ---------- HTTP ----------
@@ -50,14 +50,14 @@ async function getJson(url, { headers = {}, retries = 4, allowFail = false } = {
 }
 
 // ---------- Meta ----------
-function meta(token) {
+export function meta(token) {
   const get = (p, params = {}, opt) => getJson(`${GRAPH}/${p}?${new URLSearchParams({ ...params, access_token: token })}`, opt);
   const all = async (p, params) => { let page = await get(p, params), rows = [...(page.data || [])]; while (page.paging?.next) { page = await getJson(page.paging.next); rows.push(...(page.data || [])); } return rows; };
   return { get, all };
 }
-const num = v => (v === undefined || v === null || v === '' ? 0 : Number(v));
+export const num = v => (v === undefined || v === null || v === '' ? 0 : Number(v));
 export const AG_KEYS = ['13-17', '18-24', '25-34', '35-44', '45-54', '55-64', '65+'].flatMap(a => ['female', 'male', 'unknown'].map(g => a + '|' + g));
-const act = (r, t) => num((r.actions || []).find(a => a.action_type === t)?.value);
+export const act = (r, t) => num((r.actions || []).find(a => a.action_type === t)?.value);
 
 async function pullMeta(token, prev, until) {
   const m = meta(token), out = { ads: { accounts: [], monthly: [], daily: [], campaigns: [], ads: [], demo: [], region: [], dayReg: {} }, ig: null };

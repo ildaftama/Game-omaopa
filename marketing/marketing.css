@@ -1557,3 +1557,55 @@ body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,2
 .nt-dot{position:absolute;top:15px;right:12px;width:7px;height:7px;border-radius:50%;background:#2f6fb3}
 .nt-f{margin:0;padding:8px 14px;font-size:11px;color:var(--faint);border-top:1px solid var(--line);background:#fafbfc}
 @media (max-width:640px){.mk-notif{top:56px;left:8px;right:8px;width:auto}}
+
+/* Iklan aktif (16 Des) */
+.mk-seg button b.ok{background:#e1f3e8;color:#1f6a3e}
+.ak-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:2px 0 14px}
+.ak-head h2{margin:0;font-size:18px;color:var(--ink)}
+.ak-head p{margin:3px 0 0;font-size:12px;color:var(--faint)}
+.ak-empty{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:22px}
+.ak-empty b{font-size:14px;color:var(--ink)}.ak-empty span{font-size:12.5px;color:var(--sub);max-width:640px}
+.ak-isu{margin:0 0 14px}
+.ak-isu ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ak-isu li{font-size:12.5px;line-height:1.45;padding:7px 10px 7px 28px;border-radius:8px;position:relative;background:#fbf6ec;color:var(--ink)}
+.ak-isu li::before{content:'!';position:absolute;left:9px;top:7px;width:13px;height:13px;border-radius:50%;background:#e0a44a;color:#fff;font-size:9px;font-weight:800;display:grid;place-items:center}
+.ak-isu li.bad{background:#fcefec}.ak-isu li.bad::before{background:#c8553f}
+.ak-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr))}
+.ak-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:11px;border-top:3px solid #1f7a45}
+.ak-card.s1{border-top-color:#e0a44a}.ak-card.s0{border-top-color:#c8553f}
+.ak-top{display:flex;gap:11px;align-items:flex-start}
+.ak-th{flex:none;width:58px;height:58px;border-radius:9px;background:#eef2f7;overflow:hidden;position:relative;display:grid;place-items:center}
+.ak-th img{width:100%;height:100%;object-fit:cover}
+.ak-th i{position:absolute;inset:auto 4px 4px auto;font-style:normal;font-size:9px;color:#fff;background:rgba(16,35,63,.7);border-radius:4px;padding:1px 4px}
+.ak-hd{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ak-hd b{font-size:13.5px;color:var(--ink);line-height:1.3}
+.ak-hd small{font-size:11.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ak-ch{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ak-hk{font-size:11px;color:var(--sub)}
+.ak-bud{display:grid;gap:5px}
+.ak-bt{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--sub)}
+.ak-bt b{color:var(--ink)}
+.ak-bud i{display:block;height:6px;border-radius:3px;background:#eef2f7;overflow:hidden}
+.ak-bud i b{display:block;height:100%;background:var(--navy);border-radius:3px}
+.ak-ms{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px}
+.ak-m{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ak-m span{font-size:11px;color:var(--faint)}
+.ak-m b{font-size:15px;color:var(--ink);font-weight:700}
+.ak-m small{font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-bars{display:flex;align-items:flex-end;gap:2px;height:44px;border-bottom:1px solid var(--line)}
+.ak-bars span{flex:1;height:100%;display:flex;align-items:flex-end;cursor:default}
+.ak-bars span:hover i{background:#1d4f86}
+.ak-bars i{display:block;width:100%;background:#8fb3dc;border-radius:3px 3px 0 0}
+.ak-bars i.now{background:repeating-linear-gradient(135deg,#8fb3dc 0 3px,#c7d9ee 3px 6px)}
+.ak-bx{display:flex;justify-content:space-between;font-size:10.5px;color:var(--faint);margin-top:-6px}
+.ak-w{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.ak-w li{font-size:12px;line-height:1.4;padding:5px 9px;border-radius:7px;background:#f3f6fa;color:var(--sub)}
+.ak-w li.bad{background:#fcefec;color:#9c3a28}.ak-w li.mid{background:#fbf6ec;color:#8a5a14}.ak-w li.good{background:#e9f6ee;color:#1f6a3e}
+.ak-f{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;border-top:1px solid #eef1f5;padding-top:9px}
+.ak-f a{color:var(--navy);font-weight:600;text-decoration:none}
+.ak-f a:hover{text-decoration:underline}
+.ak-henti{margin-top:16px;padding:12px 14px}
+.ak-henti summary{cursor:pointer;font-size:13px;font-weight:650;color:var(--ink)}
+.ak-henti[open] summary{margin-bottom:12px}
+@media (max-width:640px){.ak-grid{grid-template-columns:minmax(0,1fr)}.ak-ms{grid-template-columns:repeat(2,1fr)}.ak-head{flex-direction:column}}
+.ak-card,.ak-hd{min-width:0}.ak-top{min-width:0}

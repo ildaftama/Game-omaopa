@@ -1,0 +1,29 @@
+name: Iklan aktif (tiap 2 jam)
+# Owner 2026-12-16: tab Iklan Meta › Iklan aktif. Tarikan ringan hanya untuk iklan yang sedang berjalan /
+# ditinjau / bermasalah (hanya baca dari Meta), ditulis ke dokumen privat kecil di Firestore.
+# Jalan tiap 2 jam 07.00–21.00 WIB (00–14 UTC), bisa juga dijalankan manual.
+on:
+  schedule:
+    - cron: '5 0-14/2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: marketing-live
+  cancel-in-progress: true
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tarik iklan aktif dan simpan
+        env:
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+          FIREBASE_SYNC_EMAIL: ${{ secrets.FIREBASE_SYNC_EMAIL }}
+          FIREBASE_SYNC_PASSWORD: ${{ secrets.FIREBASE_SYNC_PASSWORD }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+        run: node integration/marketing-live.mjs
