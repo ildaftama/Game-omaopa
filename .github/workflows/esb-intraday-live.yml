@@ -25,3 +25,17 @@ jobs:
           FIREBASE_SYNC_PASSWORD: ${{ secrets.FIREBASE_SYNC_PASSWORD }}
           FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
         run: node integration/pcs-intraday-live.mjs
+      # Owner 2026-12-16: sheet PESANAN ikut ditarik tiap 15 menit untuk tab "Cocokkan sheet" di halaman CS
+      # (alur jam-an GitHub cuma jalan 1-2x sehari). Ringan (+-30 dtk); gagal di sini tidak mengganggu stok di atas.
+      - uses: actions/setup-python@v5
+        if: always()
+        with:
+          python-version: '3.12'
+      - name: Tarik sheet PESANAN untuk halaman CS
+        if: always()
+        env:
+          FIREBASE_SYNC_EMAIL: ${{ secrets.FIREBASE_SYNC_EMAIL }}
+          FIREBASE_SYNC_PASSWORD: ${{ secrets.FIREBASE_SYNC_PASSWORD }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+        run: |
+          node integration/pcs-source.mjs && python integration/pcs_orders.py && node integration/cs-sheet-sync.mjs || echo "::warning::Sinkron sheet PESANAN ke halaman CS belum berhasil; dicoba lagi 15 menit lagi."
