@@ -43,7 +43,7 @@
   const [t,x]=String(a.tab||'').split(':');return `Forecast › ${TAB[t]||t||'—'}${x==='ai'?' · membuka Tanya AI':''}`;}
  function mount(){if(el)return;el=document.createElement('div');el.id='fo-online';el.className='fo-online';const hr=document.querySelector('.topbar .header-right');if(hr)hr.prepend(el);else{el.classList.add('fo-fixed');document.body.appendChild(el);}
   el.addEventListener('click',e=>{if(e.target.closest('[data-fo-toggle]')){open=!open;paint();}});
-  document.addEventListener('click',e=>{if(open&&el&&!el.contains(e.target)){open=false;paint();}});
+  document.addEventListener('click',e=>{if(open&&el&&!e.composedPath().includes(el)){open=false;paint();}});
   setInterval(()=>{if(open)paint();},30e3);}
  function paint(){
   if(!isMaster()){if(el){el.remove();el=null;}return;}mount();
