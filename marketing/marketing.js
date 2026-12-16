@@ -845,7 +845,7 @@ function drawSubtabs() {
   const box = $('#mk-subtabs'), g = grpOf(S.tab);
   const opts = (g === 'maps' ? [['maps', 'Performa outlet'], ['ulasan', 'Ulasan']] : g === 'iklan' ? [['iklan', 'Performa iklan'], ['aktif', 'Iklan aktif']] : []).filter(([t]) => canTab(t));
   box.hidden = opts.length < 2; if (box.hidden) return;
-  if (g === 'iklan' && !LIVE.doc && !LIVE.busy && !LIVE.msg) liveLoad();
+  if (g === 'iklan' && !LIVE.at) liveLoad();
   const un = g === 'maps' ? unrepN() : 0, na = g === 'iklan' ? liveAktif().length : 0;
   box.innerHTML = `<div class="mk-seg" role="tablist" aria-label="Bagian ${g === 'maps' ? 'Google Maps' : 'Iklan Meta'}">${opts.map(([t, n]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${S.tab === t}" class="${S.tab === t ? 'on' : ''}">${n}${t === 'ulasan' && un ? ` <b>${un}</b>` : t === 'aktif' && na ? ` <b class="ok">${na}</b>` : ''}</button>`).join('')}</div>`;
 }
@@ -1382,9 +1382,11 @@ const AK_ST = { ACTIVE: ['Berjalan', 'good'], PENDING_REVIEW: ['Ditinjau Meta', 
 const AK_JALAN = ['ACTIVE', 'PENDING_REVIEW', 'IN_PROCESS', 'PREAPPROVED', 'WITH_ISSUES', 'DISAPPROVED', 'PENDING_BILLING_INFO'];
 const liveAktif = () => (LIVE.doc?.ads || []).filter(a => AK_JALAN.includes(a.status));
 async function liveLoad(force) {
-  if (!LIVE_GET || LIVE.busy || (!force && LIVE.doc && Date.now() - LIVE.at < 5 * 60e3)) return;
-  LIVE.busy = true; LIVE.msg = '';
-  try { LIVE.doc = await LIVE_GET(); LIVE.at = Date.now(); } catch (e) { LIVE.msg = 'Data iklan aktif gagal dimuat. Coba muat ulang.'; console.warn('iklan aktif', e); }
+  // Satu kali per 5 menit kecuali dipaksa (tombol Muat ulang / jam 10 menit) — juga saat dokumennya belum ada,
+  // supaya tidak terjadi muat-ulang berulang (bug 16 Des: dokumen kosong memicu baca Firestore terus-menerus).
+  if (!LIVE_GET || LIVE.busy || (!force && LIVE.at && Date.now() - LIVE.at < 5 * 60e3)) return;
+  LIVE.busy = true; LIVE.msg = ''; LIVE.at = Date.now();
+  try { LIVE.doc = await LIVE_GET(); } catch (e) { LIVE.msg = 'Data iklan aktif gagal dimuat. Coba muat ulang.'; console.warn('iklan aktif', e); }
   LIVE.busy = false; if (S.tab === 'aktif' || ADS_GRP.includes(S.tab)) render();
 }
 setInterval(() => { if (S.tab === 'aktif' && !document.hidden) liveLoad(true); }, 10 * 60e3);
@@ -1453,7 +1455,7 @@ function akCard(a) {
   </article>`;
 }
 function vAktif(el) {
-  if (!LIVE.doc && !LIVE.msg) { el.innerHTML = '<article class="mk-card"><p class="mk-empty">Memuat iklan aktif…</p></article>'; liveLoad(); return; }
+  if (!LIVE.at || (LIVE.busy && !LIVE.doc)) { el.innerHTML = '<article class="mk-card"><p class="mk-empty">Memuat iklan aktif…</p></article>'; liveLoad(); return; }
   liveLoad();
   const L = LIVE.doc, jalan = liveAktif().map(a => ({ a, k: akHitung(a) })).sort((x, y) => x.k.skor - y.k.skor || y.k.t[0] - x.k.t[0]);
   const henti = (L?.ads || []).filter(a => !AK_JALAN.includes(a.status));
