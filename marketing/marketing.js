@@ -2194,7 +2194,7 @@ function vAtur(el) {
     </article>
     <article class="mk-card"><div class="mk-card-head"><div><h2>Aturan tim</h2><p>${M ? 'Berlaku untuk semua akun Marketing setelah disimpan' : 'Hanya Master yang bisa mengubah · Anda bisa melihat'}</p></div>${aturMsg ? `<span class="at-ok${/gagal|belum/i.test(aturMsg) ? ' bad' : ''}">${esc(aturMsg)}</span>` : ''}</div>
       <fieldset class="at-fs"${M ? '' : ' disabled'}>${ATUR_F.map(([h, sub, fs]) => `<section class="at-sec"><h3>${esc(h)}<small>${esc(sub)}</small></h3>${fs.map(field).join('')}</section>`).join('')}
-      <section class="at-sec"><h3>Selalu berlaku<small>Tidak bisa diubah dari web</small></h3><div class="at-row at-lock"><span class="at-l"><b>Iklan baru dibuat dalam keadaan dijeda</b><small>Baru tayang setelah disetujui Master, lalu ditinjau Meta.</small></span><span class="at-pill">🔒 Terkunci</span></div></section></fieldset>
+      <section class="at-sec"><h3>Selalu berlaku<small>Tidak bisa diubah dari web</small></h3><div class="at-row at-lock"><span class="at-l"><b>Iklan baru dibuat dalam keadaan dijeda</b><small>Dikirim ke Meta setelah disetujui Manajer Marketing dan Master, lalu ditinjau Meta.</small></span><span class="at-pill">🔒 Terkunci</span></div></section></fieldset>
       ${M ? `<div class="at-bar"><button type="button" class="mk-quiet" data-atur-reset>Kembalikan bawaan</button><button type="button" class="mk-btn" data-atur-save${aturBusy ? ' disabled' : ''}>${aturBusy ? 'Menyimpan…' : 'Simpan aturan tim'}</button></div>` : ''}
     </article></div>`;
   el.onchange = e => {
@@ -2256,6 +2256,41 @@ function bkMedia() {
   return `<div class="bk-ph"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/></svg>Pilih materi iklan</div>`;
 }
 function bkCapTxt() { const b = BK, post = b.src === 'ig' ? (D.ig?.posts || []).find(p => p.url === b.post) : null, t = b.teks || post?.cap || 'Teks iklan tampil di sini.'; return `<b>omaopacakery_jateng</b> ${esc(t.slice(0, 200))}${t.length > 200 ? '… <i>selengkapnya</i>' : ''}`; }
+// Rekomendasi dari data (owner 16 Des): dihitung dari riwayat iklan (skor winning) & postingan IG — tanpa biaya.
+// Hanya Master & Manajer Marketing yang melihat. Analisa AI (Claude) menyusul, dipanggil hanya saat diminta.
+const canSaran = () => !!ME && (ME.master || ME.jenis?.id === 'manajer');
+const BK_OBJ = { pesan: o => /ENGAGEMENT|MESSAGE/.test(o || ''), kunjungan: o => /TRAFFIC|LINK_CLICKS/.test(o || ''), jangkauan: o => isAware(o) };
+function bkSaran() {
+  if (D.cache.bksaran) return D.cache.bksaran;
+  const H = adRef().H.map(adScore), L = [], avg = g => g.length ? sum(g.map(x => x.score)) / g.length : 0;
+  const grp = g => { const sp = sum(g.map(x => x.t[0])), l = sum(g.map(x => x.t[3])), m = sum(g.map(x => x.t[5])); return { n: g.length, sc: avg(g), cpc: l ? sp / l : null, cpm: m ? sp / m : null }; };
+  // 1. Tujuan
+  const tj = BK_TUJUAN.map(([v, t]) => ({ v, t, ...grp(H.filter(x => BK_OBJ[v](x.a.obj))) })).filter(x => x.n >= 3).sort((a, b) => b.sc - a.sc);
+  if (tj.length >= 2) { const b = tj[0], w = tj.at(-1); L.push({ ic: '◎', t: `Tujuan "${b.t}"`, d: `Skor rata-rata ${Math.round(b.sc * 100)} dari ${b.n} iklan${b.cpc ? ` · Rp${fmt(Math.round(b.cpc))}/klik` : ''}${b.cpm ? ` · Rp${fmt(Math.round(b.cpm))}/chat` : ''}. Terendah: "${w.t}" skor ${Math.round(w.sc * 100)}${w.cpc ? `, Rp${fmt(Math.round(w.cpc))}/klik` : ''}.`, act: ['tujuan', b.v, 'Pakai tujuan ini'] }); }
+  // 2. Materi terbaik dari postingan organik 60 hari terakhir yang belum pernah diiklankan
+  if (D.ig) { const used = new Set((D.m.ads?.ads || []).map(a => (a.ig || '').replace(/\/$/, ''))), lim = addDays(D.until, -60);
+    const top = postScores().filter(x => x.p.d >= lim && x.p.img && !used.has(x.p.url.replace(/\/$/, ''))).sort((a, b) => b.score - a.score)[0];
+    if (top) L.push({ ic: '★', t: 'Kandidat materi: postingan organik terbaik', d: `Skor ${Math.round(top.score * 100)} · ${fmt(top.p.reach)} jangkauan · ER ${pc1(top.er)} · ${dLabelY(top.p.d)}. Belum pernah diiklankan: "${top.p.cap.replace(/\s+/g, ' ').slice(0, 70)}…"`, act: ['post', top.p.url, 'Pakai postingan ini'], img: top.p.img }); }
+  // 3. Video vs gambar
+  const NA = H.filter(x => !isAware(x.a.obj)), vid = NA.filter(x => x.a.type === 'video'), img = NA.filter(x => x.a.type !== 'video');
+  if (vid.length >= 3 && img.length >= 3) { const sv = avg(vid), si = avg(img), d = Math.round((si - sv) * 100); L.push({ ic: '▶', t: Math.abs(d) < 5 ? 'Video & gambar sama kuat' : `${d > 0 ? 'Gambar/poster' : 'Video'} lebih sering winning`, d: `Gambar skor ${Math.round(si * 100)} (${img.length} iklan) · video skor ${Math.round(sv * 100)} (${vid.length} iklan), di luar iklan Awareness.` }); }
+  // 4. Ciri teks
+  for (const [k, name] of AD_TRAITS) { const y = NA.filter(x => x.tr.includes(k)), n = NA.filter(x => !x.tr.includes(k)); if (y.length < 3 || n.length < 3) continue; const dy = avg(y) - avg(n);
+    if (Math.abs(dy) >= .08) L.push({ ic: dy > 0 ? '✓' : '✕', bad: dy < 0, k, t: `${dy > 0 ? 'Pakai' : 'Hindari'}: ${traitName(AD_TRAITS, k).toLowerCase()}`, d: `Skor rata-rata ${Math.round(avg(y) * 100)} dengan ciri ini vs ${Math.round(avg(n) * 100)} tanpa (${y.length} iklan).` }); }
+  // 5. Budget dari iklan winning (skor ≥ 70)
+  const win = H.filter(x => x.score >= .7).map(x => x.t[0]).sort((a, b) => a - b);
+  if (win.length >= 3) { const med = win[Math.floor(win.length / 2)], per = Math.max(20000, Math.min(ATUR.iklanHarianMaks, Math.round(med / 7 / 10000) * 10000)); L.push({ ic: 'Rp', t: `Budget ±${rp(per)}/hari selama 7 hari`, d: `Iklan winning (${win.length} iklan, skor ≥ 70) menghabiskan median ${rp(med)} per iklan — cukup untuk mendapat hasil tanpa boros.`, act: ['budget', per, 'Pakai budget ini'] }); }
+  return (D.cache.bksaran = L);
+}
+function bkSaranCard() {
+  if (!canSaran()) return '';
+  const L = bkSaran(), M = !!ME.master, b = BK, txt = (b.teks || '') + ' ' + ((D.ig?.posts || []).find(p => p.url === b.post)?.cap || '');
+  const warn = L.filter(r => r.bad && AD_TRAITS.find(t => t[0] === r.k)?.[2].test(txt));
+  return `<section class="mk-card bz-saran${S.bzSaran === false ? ' shut' : ''}"><button type="button" class="bz-sh" data-bksaran><span><b>Rekomendasi dari data</b><small>${L.length} saran dari ${fmt(adRef().H.length)} iklan & postingan IG · hanya terlihat oleh Master & Manajer Marketing</small></span><i>${S.bzSaran === false ? '▾' : '▴'}</i></button>
+    ${S.bzSaran === false ? '' : `${warn.length ? `<p class="bz-warn">! Teks iklan Anda mengandung ciri yang cenderung kalah: ${warn.map(r => esc(r.t.replace('Hindari: ', ''))).join(', ')}.</p>` : ''}
+    <ul class="bz-recs">${L.map(r => `<li class="${r.bad ? 'bad' : ''}">${r.img ? `<img src="${esc(r.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<i>${r.ic}</i>`}<div><b>${esc(r.t)}</b><span>${esc(r.d)}</span>${r.act && M ? `<button type="button" class="bz-apply" data-bkapply="${esc(r.act[0])}" data-v="${esc(String(r.act[1]))}">${esc(r.act[2])}</button>` : ''}</div></li>`).join('') || '<li><div><span>Belum cukup riwayat iklan untuk memberi saran.</span></div></li>'}</ul>
+    <div class="bz-ai"><span><b>Analisa AI</b> · Claude membaca riwayat iklan & draf ini lalu memberi saran tertulis. Belum aktif.</span><button type="button" class="mk-quiet" disabled>Minta analisa AI</button></div>`}</section>`;
+}
 const bkLocs = () => D.perfLocs.filter(l => l.status === 'OPEN');
 // Outlet sasaran: outlet yang dipilih satu per satu, atau semua outlet di area yang dipilih.
 const bkTarget = () => BK.pilihOutlet ? BK.outlets : bkLocs().filter(l => BK.areas.includes(String(l.area))).map(l => l.id);
@@ -2273,7 +2308,9 @@ function bkChecks() {
 }
 function vBuat(el) {
   const M = !!ME?.master, b = bkInit(), F = BKF, c = bkChecks();
-  const posts = (D.ig?.posts || []).slice().sort((x, y) => y.d.localeCompare(x.d)).slice(0, 8);
+  let posts = (D.ig?.posts || []).slice().sort((x, y) => y.d.localeCompare(x.d)).slice(0, 8);
+  // Postingan terpilih (mis. dari rekomendasi) selalu tampil di grid walau bukan 8 terbaru.
+  if (b.post && !posts.some(p => p.url === b.post)) { const sp = (D.ig?.posts || []).find(p => p.url === b.post); if (sp) posts = [sp, ...posts.slice(0, 7)]; }
   const STEPS = ['Materi', 'Sasaran & budget', 'Cek & kirim'];
   const budgets = [50000, 100000, 200000, 300000].filter(v => v <= ATUR.iklanHarianMaks), days = [3, 7, 14, 30];
   const areaN = a => bkLocs().filter(l => String(l.area) === String(a)).length;
@@ -2306,10 +2343,11 @@ function vBuat(el) {
     <div class="bz-review"><div class="bk-phone"><div class="bk-ph-top"><img src="../forecast/logo-omaopa.webp" alt=""><div><b>omaopacakery_jateng</b><small>Bersponsor</small></div></div><div class="bk-media" id="bk-media">${bkMedia()}</div><div class="bk-cta"><span>${esc(b.judul || 'Oma Opa Cakery')}</span><em>${esc(b.cta)}</em></div><p class="bk-cap">${bkCapTxt()}</p></div>
     <div><div class="bz-total big"><span>Perkiraan total</span><b>${rpFull(c.total)}</b><small>${rp(b.harian)}/hari × ${c.hari} hari · ditagih ke akun iklan Meta</small></div>
       <ul class="bk-chk">${c.L.map(([ok, t, st]) => `<li class="${ok ? 'ok' : 'no'}"><i>${ok ? '✓' : '!'}</i><span>${esc(t)}${ok ? '' : ` <button type="button" class="mk-link" data-bkstep="${st}">ubah</button>`}</span></li>`).join('')}</ul>
-      <p class="bk-note">Dibuat sebagai iklan Meta lengkap (kampanye → set iklan → iklan) dalam keadaan <b>dijeda</b>, lalu disetujui Master dan ditinjau Meta sebelum tayang.</p>
+      <div class="bz-appr"><b>Persetujuan sebelum dikirim ke Meta</b><div><span><i>○</i>Manajer Marketing</span><span><i>○</i>Master</span></div><small>Iklan baru dikirim setelah <b>keduanya</b> menyetujui, lalu ditinjau Meta sebelum tayang.</small></div>
+      <p class="bk-note">Dibuat sebagai iklan Meta lengkap (kampanye → set iklan → iklan) dalam keadaan <b>dijeda</b>.</p>
       ${M ? `<div class="bk-act"><button type="button" class="mk-btn bk-send" disabled title="Menunggu izin ads_management dari Meta">Kirim ke Meta</button><button type="button" class="mk-quiet" data-bksave>Simpan draf</button>${bkMsg ? `<span class="at-ok">${esc(bkMsg)}</span>` : ''}</div><p class="bk-note">Tombol kirim aktif setelah izin Meta ditambahkan.</p>` : ''}</div></div>`;
   el.innerHTML = `<div class="bz"><div class="bz-dev"><b>🛠 Tahap pengembangan</b> · ${M ? 'Master bisa mencoba mengisi; iklan belum terkirim ke Meta.' : 'Hanya bisa dilihat — hanya Master yang bisa mengisi.'}</div>
-    <ol class="bz-steps">${STEPS.map((t, i) => `<li><button type="button" data-bkstep="${i + 1}" class="${b.step === i + 1 ? 'on' : b.step > i + 1 ? 'done' : ''}"><i>${b.step > i + 1 ? '✓' : i + 1}</i>${t}</button></li>`).join('')}</ol>
+    ${bkSaranCard()}<ol class="bz-steps">${STEPS.map((t, i) => `<li><button type="button" data-bkstep="${i + 1}" class="${b.step === i + 1 ? 'on' : b.step > i + 1 ? 'done' : ''}"><i>${b.step > i + 1 ? '✓' : i + 1}</i>${t}</button></li>`).join('')}</ol>
     <form class="mk-card bz-card" onsubmit="return false"><fieldset${M ? '' : ' disabled'}>${body}</fieldset>
     <div class="bz-nav">${b.step > 1 ? '<button type="button" class="mk-quiet" data-bkgo="-1">← Kembali</button>' : '<span></span>'}${b.step < 3 ? '<button type="button" class="mk-btn bz-next" data-bkgo="1">Lanjut →</button>' : ''}</div></form></div>`;
   const re = () => vBuat(el);
@@ -2326,6 +2364,10 @@ function vBuat(el) {
     const st = e.target.closest('[data-bkstep]'); if (st) { b.step = +st.dataset.bkstep; re(); scrollTo({ top: 0 }); return; }
     const go = e.target.closest('[data-bkgo]'); if (go) { b.step = Math.min(3, Math.max(1, b.step + +go.dataset.bkgo)); re(); scrollTo({ top: 0 }); return; }
     if (e.target.closest('[data-bkdetail]')) { b.detail = !el.querySelector('.bz-more')?.open; return; }
+    if (e.target.closest('[data-bksaran]')) { S.bzSaran = S.bzSaran === false; return re(); }
+    const ap = e.target.closest('[data-bkapply]'); if (ap && ME?.master) { const k = ap.dataset.bkapply, v = ap.dataset.v;
+      if (k === 'tujuan') { b.tujuan = v; b.step = 2; } else if (k === 'post') { b.src = 'ig'; b.post = v; b.step = 1; } else if (k === 'budget') { b.harian = +v; b.hari = 7; b.step = 2; }
+      re(); el.querySelector('.bz-steps')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (!M) return;
     const s = e.target.closest('[data-bksrc]'); if (s) { b.src = s.dataset.bksrc; return re(); }
     const p = e.target.closest('[data-bkpost]'); if (p) { b.post = b.post === p.dataset.bkpost ? '' : p.dataset.bkpost; return re(); }
