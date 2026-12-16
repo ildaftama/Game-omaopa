@@ -1647,3 +1647,31 @@ body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,2
 /* Draf tim (16 Des) */
 .df-vis{margin-top:10px}
 .df-med{display:block;width:100%;max-height:320px;object-fit:contain;border-radius:12px;background:#f3f5f9;margin-bottom:10px}
+/* Animasi memuat halaman bertahap (16 Des) */
+.ld-bar{position:relative;height:6px;background:var(--grid);border-radius:99px;overflow:hidden;margin-top:16px}
+.ld-bar i{position:absolute;inset:0 auto 0 0;display:block;width:2%;border-radius:99px;background:linear-gradient(90deg,#1f4f9a,var(--s1));transition:width .25s ease-out;overflow:hidden}
+.ld-bar i::after,.aip-bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:ldshine 1.4s ease-in-out infinite}
+@keyframes ldshine{to{transform:translateX(100%)}}
+.ld-steps{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:7px}
+.ld-steps li,.aip-st li{display:flex;align-items:center;gap:9px;font-size:12.5px;color:#a3adbb;transition:color .2s}
+.ld-steps li i,.aip-st li i{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid #dfe4ec;box-sizing:border-box;position:relative}
+.ld-steps li.on,.aip-st li.on{color:var(--ink);font-weight:600}
+.ld-steps li.on i,.aip-st li.on i{border-color:#cfdff6;border-top-color:var(--s1);animation:bzspin .8s linear infinite}
+.ld-steps li.ok,.aip-st li.ok{color:var(--sub)}
+.ld-steps li.ok i,.aip-st li.ok i{border:0;background:#1e9e6a}
+.ld-steps li.ok i::after,.aip-st li.ok i::after{content:"";position:absolute;left:5.5px;top:3px;width:4px;height:7px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.ld-pct{display:block;margin-top:12px;font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+/* Progres analisa AI (16 Des) */
+.aip{margin:12px 14px 14px;padding:14px;border:1px solid #dbe8fb;border-radius:12px;background:linear-gradient(180deg,#f7faff,#fff)}
+.ik-r .aip{margin:10px 0 0}
+.aip-top{display:flex;align-items:center;gap:10px}
+.aip-top b{flex:1;min-width:0;font-size:13.5px;color:var(--ink)}
+.aip-t{flex:none;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.aip-orb{flex:none;position:relative;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#7fb0f2,var(--s1) 60%,#1f4f9a);box-shadow:0 0 0 0 rgba(42,111,207,.35);animation:aippulse 1.6s ease-out infinite}
+.aip-orb i{position:absolute;inset:7px;border-radius:50%;border:2px solid rgba(255,255,255,.85);border-right-color:transparent;animation:bzspin 1s linear infinite}
+@keyframes aippulse{70%{box-shadow:0 0 0 9px rgba(42,111,207,0)}100%{box-shadow:0 0 0 0 rgba(42,111,207,0)}}
+.aip-bar{position:relative;height:6px;margin:12px 0 12px;background:#e6edf7;border-radius:99px;overflow:hidden}
+.aip-bar i{position:absolute;inset:0 auto 0 0;display:block;border-radius:99px;background:linear-gradient(90deg,#1f4f9a,var(--s1),#4fa3e8);transition:width .3s ease-out;overflow:hidden}
+.aip-st{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.aip-n{display:block;margin-top:11px;font-size:11.5px;color:var(--sub);line-height:1.4}
+@media (prefers-reduced-motion:reduce){.ld-bar i::after,.aip-bar i::after,.aip-orb,.aip-orb i,.ld-steps li.on i,.aip-st li.on i{animation:none}}
