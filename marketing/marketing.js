@@ -725,15 +725,35 @@ function briefFor(srcs) {
   for (const a of [...bad.slice(2), ...good.slice(2)]) { if (pick.length >= 4) break; pick.push(a); }
   return pick.sort((a, b) => rank(a.x[0]) - rank(b.x[0])).map(a => a.x);
 }
+// Cincin momentum (owner 16 Des: visual yang memberi kesan canggih) — dihitung dari tanda ▲/▼ yang tampil di kartu panel,
+// jadi selalu sama dengan angka yang dilihat. Abu-abu = tanpa pembanding / sama.
+function momentumRing(up, down, all) {
+  const n = up + down; if (!n || S.cmp === 'none') return '';
+  const r = 26, C = 2 * Math.PI * r, fu = up / all, fd = down / all;
+  return `<div class="hx-ring" title="${up} ukuran membaik, ${down} memburuk, ${all - up - down} stabil / tanpa pembanding — dibanding ${esc(cmpName().toLowerCase())}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" class="rg-bg"/><circle cx="32" cy="32" r="${r}" class="rg-dn" stroke-dasharray="${(fd * C).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-fu * C).toFixed(1)}"/><circle cx="32" cy="32" r="${r}" class="rg-up" stroke-dasharray="${(fu * C).toFixed(1)} ${C.toFixed(1)}"/></svg><div class="rg-c"><b>${up}<small>/${all}</small></b></div><div class="rg-t"><b>Momentum</b><span>${up} dari ${all} ukuran membaik${down ? `, ${down} memburuk` : ''}</span><span class="rg-sub">${esc(vsLabel())}</span></div></div>`;
+}
+// Angka berjalan naik saat tab dibuka (dimatikan bila pengguna memilih kurangi animasi).
+function countUp(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  root.querySelectorAll('.kw-hero .k-val, .kh-big, .kh-stat > b, .ka-v').forEach(el => {
+    const tn = [...el.childNodes].find(n => n.nodeType === 3 && /\d/.test(n.textContent)); if (!tn) return;
+    const src = tn.textContent, m = src.match(/(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?/); if (!m) return;
+    const ip = m[1].replace(/\./g, ''), dec = m[2] || '', target = parseFloat(ip + (dec ? '.' + dec : '')); if (!target) return;
+    const f = v => { const [i, d] = (dec ? v.toFixed(dec.length) : String(Math.round(v))).split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d ? ',' + d : ''); };
+    const pre = src.slice(0, m.index), post = src.slice(m.index + m[0].length), t0 = performance.now(), dur = 950;
+    const step = now => { const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3); tn.textContent = pre + f(target * e) + post; if (p < 1) requestAnimationFrame(step); else tn.textContent = src; };
+    tn.textContent = pre + f(0) + post; requestAnimationFrame(step);
+  });
+}
 function heroize(v) {
   const H = HERO[S.tab]; if (!H) return; const g = v.querySelector('.mk-kpis'); if (!g || g.closest('.hx')) return;
   const prev = g.previousElementSibling; if (prev?.matches('h3.mk-sec')) prev.remove();
   const nx = g.nextElementSibling; if (nx?.matches('.ms-att')) nx.remove();
   const items = briefFor(H[1]), bad = items.some(i => i[0] === 'bad' || i[0] === 'warn');
   const eye = S.tab === 'ig' && D.ig ? `Instagram · @${D.ig.username}` : S.tab === 'iklan' ? 'Iklan Meta · semua akun' : `${H[0]} · ${scopeLabel()}`;
-  const box = document.createElement('section'); box.className = 'kw-hero hx';
+  const box = document.createElement('section'); box.className = 'kw-hero hx'; box.dataset.t = S.tab;
   box.innerHTML = `<div class="kh-top"><span class="kh-eye">${esc(eye)}</span><span class="kh-when">${esc(periodLabel())} · ${esc(S.cmp === 'none' ? 'tanpa pembanding' : vsLabel())}</span></div>
-    <div class="hx-grid"><div class="hx-main"></div><div class="kh-brief"><span class="kh-lab">Inti temuan</span>${items.length ? `<ol>${items.map(([c, , t, s]) => `<li class="${c === 'warn' ? 'bad' : c}"${c === 'bad' || c === 'warn' ? ` data-att="${esc(attKey(t))}" role="link" tabindex="0"` : ''}>${t}${s ? `<small>${s}</small>` : ''}</li>`).join('')}</ol>` : '<p class="hx-none">Tidak ada catatan khusus untuk periode ini — semua ukuran dalam batas wajar.</p>'}
+    <div class="hx-grid"><div class="hx-main"></div><div class="kh-brief">${(() => { const q = c => g.querySelectorAll(`.mk-delta${c}:not([title*="dibalas"])`).length; return momentumRing(q('.up'), q('.down'), q('')); })()}<span class="kh-lab">Inti temuan</span>${items.length ? `<ol>${items.map(([c, , t, s]) => `<li class="${c === 'warn' ? 'bad' : c}"${c === 'bad' || c === 'warn' ? ` data-att="${esc(attKey(t))}" role="link" tabindex="0"` : ''}>${t}${s ? `<small>${s}</small>` : ''}</li>`).join('')}</ol>` : '<p class="hx-none">Tidak ada catatan khusus untuk periode ini — semua ukuran dalam batas wajar.</p>'}
     <small class="kh-foot">Dihitung otomatis dari data terbaru${bad ? ' · klik butir merah untuk grafiknya' : ''}</small></div></div>`;
   g.replaceWith(box); box.querySelector('.hx-main').append(g);
 }
@@ -773,7 +793,7 @@ function render() {
   const v = view(), y = scrollY, fade = lastViewTab !== S.tab; lastViewTab = S.tab;
   if (!fade) v.style.minHeight = v.offsetHeight + 'px';
   v.innerHTML = ''; v.onclick = null; v.className = fade ? 'mk-fade' : ''; fn(v);
-  try { heroize(v); } catch (err) { console.warn('hero', err); }
+  try { heroize(v); if (fade) countUp(v); } catch (err) { console.warn('hero', err); }
   v.style.minHeight = '';
   if (!fade && Math.abs(scrollY - y) > 1) scrollTo(0, y);
 }
@@ -1655,7 +1675,8 @@ function vCari(el) {
   const stat = (k, n) => `<div class="kh-stat"><span>${n}</span><b>${cur ? fmt(cur[k]) : '—'}</b>${ly ? dPill(cur[k], ly[k]) : ''}<small>${ly ? 'tahun lalu ' + fmt(ly[k]) : ''}</small></div>`;
   const bShare = cur?.t ? cur.b / cur.t : 0;
   const brief = kwBrief(kp);
-  const hero = `<section class="kw-hero">
+  const hUp = keys.filter(k => cur && ly && pct(cur[k], ly[k]) >= .5).length, hDn = keys.filter(k => cur && ly && pct(cur[k], ly[k]) <= -.5).length;
+  const hero = `<section class="kw-hero" data-t="cari">
     <div class="kh-top"><span class="kh-eye">Pencarian Google · ${esc(scopeLabel())}</span><span class="kh-when">${esc(when)}${ly ? ' · dibanding ' + esc(lyWhen) : ''}</span></div>
     ${noMs ? `<div class="kh-note">Angka kata kunci ${esc(periodLabel())} belum dikirim Google (keluar setelah bulan selesai) — yang tampil ${esc(monthName(lastM))}.</div>` : ''}
     <div class="kh-grid">
@@ -1664,7 +1685,7 @@ function vCari(el) {
         <div class="kh-spark">${sp}<div class="kh-sx"><span>${mLabel(m12[0] + '-01')}</span><span><i class="kh-l1"></i>12 bulan <i class="kh-l2"></i>tahun lalu</span><span>${mLabel(m12.at(-1) + '-01')}</span></div></div></div>
       <div class="kh-stats">${stat('t', 'Semua pencarian')}${v2 ? stat('og', 'Mengandung "ogura"') + stat('ml', 'Mengandung "malmil"') : stat('g', 'Pencarian umum')}
         <div class="kh-mix"><div class="kh-mixh"><span>Komposisi</span><span>${pctTxt(bShare)} merek · ${pctTxt(1 - bShare)} umum</span></div><div class="kh-bar"><i style="width:${(bShare * 100).toFixed(1)}%"></i></div></div></div>
-      <div class="kh-brief"><span class="kh-lab">Inti temuan</span><ol>${brief.map(([c, txt]) => `<li class="${c}">${txt}</li>`).join('')}</ol><small class="kh-foot">Dihitung otomatis dari data terbaru · berubah setiap ada data baru</small></div>
+      <div class="kh-brief">${ly ? momentumRing(hUp, hDn, keys.length) : ''}<span class="kh-lab">Inti temuan</span><ol>${brief.map(([c, txt]) => `<li class="${c}">${txt}</li>`).join('')}</ol><small class="kh-foot">Dihitung otomatis dari data terbaru · berubah setiap ada data baru</small></div>
     </div></section>`;
   // ---------- 2. Tren 12 bulan (format Ringkasan) ----------
   const tiles = `<section class="tr-sec kw-tiles"><div class="tr-head"><div><h2>Tren 12 bulan</h2><p>angka besar = ${esc(when)}, dibanding bulan yang sama tahun lalu</p></div>
