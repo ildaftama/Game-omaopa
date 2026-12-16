@@ -846,7 +846,7 @@ async function analisaBerjalan(req, KEY, TOKEN) {
   let msg;
   try {
     msg = await client.beta.messages.stream({
-      model: AI_MODEL, max_tokens: 24000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      model: AI_MODEL, max_tokens: 64000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: BJ_SKEMA } }, system: BJ_SISTEM,
       messages: [{ role: 'user', content: [...thumbs.map((x) => ({ type: 'image', source: { type: 'base64', media_type: x.type, data: x.data } })),
         { type: 'text', text: (thumbs.length ? `Gambar di atas = sampul/pembuka iklan, urut sesuai iklan yang punya gambar (${thumbs.length} gambar).\n\n` : '') +
