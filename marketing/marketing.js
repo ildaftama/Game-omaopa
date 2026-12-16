@@ -234,7 +234,7 @@ if (DEV) {
 let AK = null, akMsg = '', akBusy = false;
 const ALL_TABS = [['ringkasan', 'Ringkasan'], ['perhatian', 'Perlu perhatian'], ['maps', 'Google Maps'], ['ulasan', 'Ulasan'], ['ig', 'Instagram'], ['iklan', 'Iklan Meta']];
 const ROLE_NAME = { master: 'Master', factory: 'Factory Manager', spv: 'SPV Logistik', forecaster: 'Forecaster', analyst: 'Data Analis', esbadmin: 'Admin ESB', guest: 'Tamu', cs: 'Admin CS', marketing: 'Marketing' };
-const canTab = t => !ME?.jenis || ME.master || ME.jenis.tabs.includes(t === 'perhatian' ? 'ringkasan' : t === 'cari' ? 'maps' : t);
+const canTab = t => !ME?.jenis || ME.master || ME.jenis.tabs.includes(t === 'perhatian' && !(ME.jenis.tabsV >= 2) ? 'ringkasan' : t === 'cari' ? 'maps' : t);
 const canDraft = () => !!ME && (ME.master || ME.jenis?.draf);
 // Kelola akun (owner 15 Des): Master, atau jenis akun berizin (mis. Manajer Marketing) untuk akun Marketing timnya.
 function canManage() { return !!ME && (ME.master || !!ME.jenis?.kelolaAkun); }
@@ -845,7 +845,7 @@ document.addEventListener('click', e => {
   if (!D) return;
   const t = e.target.closest('[data-tab]'); if (t) { let to = t.dataset.tab; if (to === 'maps' && t.closest('.mk-tabs')) { if (MAPS_GRP.includes(S.tab)) to = S.tab; else if (!canTab('maps')) to = 'ulasan'; } if (to !== S.tab) switchTab(to); S.popOpen = false; return render(); }
   const go = e.target.closest('[data-go]'); if (go) { const keep = pickF(); switchTab(go.dataset.go); Object.assign(S, keep); if (go.dataset.loc != null) S.outlet = go.dataset.loc; if (FOLD_OF[go.dataset.gocard]) (S.fold ||= {})[FOLD_OF[go.dataset.gocard]] = true; render(); const gc = go.dataset.gocard && document.querySelector(`#mk-view [data-card="${go.dataset.gocard}"]`); if (gc) { scrollTo({ top: gc.getBoundingClientRect().top + scrollY - 76 }); gc.classList.add('pp-flash'); setTimeout(() => gc.classList.remove('pp-flash'), 1800); } else scrollTo({ top: 0 }); return; }
-  const at = e.target.closest('[data-att]'); if (at) { if (S.tab !== 'perhatian') { const keep = pickF(); switchTab('perhatian'); Object.assign(S, keep); S.attSel = at.dataset.att; render(); scrollTo({ top: 0 }); return; } S.attSel = S.attSel === at.dataset.att && innerWidth <= 860 ? '' : at.dataset.att; render(); if (innerWidth <= 860) { const li = document.querySelector('.pp-list li.on'); if (li && li.getBoundingClientRect().top < 60) scrollTo({ top: li.getBoundingClientRect().top + scrollY - 70 }); } return; }
+  const at = e.target.closest('[data-att]'); if (at && canTab('perhatian')) { if (S.tab !== 'perhatian') { const keep = pickF(); switchTab('perhatian'); Object.assign(S, keep); S.attSel = at.dataset.att; render(); scrollTo({ top: 0 }); return; } S.attSel = S.attSel === at.dataset.att && innerWidth <= 860 ? '' : at.dataset.att; render(); if (innerWidth <= 860) { const li = document.querySelector('.pp-list li.on'); if (li && li.getBoundingClientRect().top < 60) scrollTo({ top: li.getBoundingClientRect().top + scrollY - 70 }); } return; }
   const pg = e.target.closest('[data-pg]'); if (pg) { const card = pg.closest('.mk-card'), top = card?.getBoundingClientRect().top; S.pg[pg.dataset.pg] = (S.pg[pg.dataset.pg] || 0) + +pg.dataset.d; render(); const c2 = document.querySelector(`[data-card="${card?.dataset.card}"]`); if (c2 && top != null && top < 0) c2.scrollIntoView({ block: 'start' }); return; }
   const mo = e.target.closest('[data-more]'); if (mo) { S.more[mo.dataset.more] = !S.more[mo.dataset.more]; return render(); }
 });
