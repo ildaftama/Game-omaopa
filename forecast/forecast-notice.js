@@ -10,7 +10,7 @@ window.ForecastNotice=(()=>{
  const LINKS=[
   ['','Tanpa tautan'],['dashboard','Dashboard'],['wastelost','Waste & Lost Sales'],
   ['stock','Stok & Transfer · Stok'],['stock:transfer','Stok & Transfer · Rekomendasi transfer'],['stock:prod','Stok & Transfer · Tambah produksi'],['stock:log','Stok & Transfer · Catatan transfer'],
-  ['forecast','Forecast'],['calendar','Kalender Event'],['guide','Update Metode Forecast'],['office','Kantor Agen AI'],
+  ['forecast','Forecast'],['forecast:ai','Forecast · Tanya AI'],['calendar','Kalender Event'],['guide','Update Metode Forecast'],['office','Kantor Agen AI'],
   ['perf','Performa Forecaster'],['settings','Pengaturan'],
   // Owner 2026-12-01: pesan sistem juga bisa menautkan halaman CS (cs.html).
   ['cs','Web CS · Input pesanan'],['cs:list','Web CS · Daftar pesanan'],['cs:cek','Web CS · Cocokkan sheet'],['cs:produk','Web CS · Atur produk'],
@@ -50,6 +50,8 @@ window.ForecastNotice=(()=>{
   if(f==='stock')window.ForecastStock?.setView?.(sub||'stok');
   b.click();
   setTimeout(()=>document.querySelector('.workspace-heading')?.scrollIntoView({behavior:'smooth',block:'start'}),30);
+  // Owner 2026-12-16: tautan langsung ke kartu Tanya AI di Buat forecast (tunggu kartunya muncul, gulir, sorot sebentar).
+  if(f==='forecast'&&sub==='ai'){let n=0;const t=setInterval(()=>{const el=document.getElementById('fai-box');if(!el&&n===3)document.querySelector('[data-fp-mode="topdown"]')?.click();if(el&&el.offsetParent!==null){clearInterval(t);el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('fai-flash');setTimeout(()=>el.classList.remove('fai-flash'),2600);}else if(++n>40)clearInterval(t);},150);}
   return true;
  }
  const goBtn=(link,cls)=>link&&linkLabel(link)?`<button type="button" class="${cls}" data-fn-go="${esc(link)}">Buka ${esc(shortLabel(link))} →</button>`:'';
