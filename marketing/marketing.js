@@ -141,7 +141,7 @@ async function checkCode() {
     if (want.size >= 3 && [...want].some(v => !have.has(v))) { newCode = true; $('#mk-update').hidden = false; } } catch {}
 }
 // Draf Buat iklan ikut disimpan diam-diam sebelum halaman dimuat ulang/ditutup (sama seperti tombol Simpan draf) — 16 Des.
-function bkSimpanDiam() { try { if (!BK || !canBuat() || !(BK.teks || BK.post || BK.areas?.length || BK.outlets?.length)) return; const { src, step, detail, ...rest } = BK; localStorage.setItem('mk-iklan-draf', JSON.stringify(rest)); } catch {} }
+function bkSimpanDiam() { try { if (!BK || !canBuat() || !(BK.teks || BK.post || BK.areas?.length || BK.outlets?.length)) return; const { src, step, detail, file, ...rest } = BK; localStorage.setItem('mk-iklan-draf', JSON.stringify(rest)); } catch {} }
 addEventListener('pagehide', bkSimpanDiam);
 function reloadNow() { saveState(); bkSimpanDiam(); location.reload(); }
 $('#mk-update').onclick = reloadNow;
@@ -170,10 +170,10 @@ if (DEV) {
       if (d.aksi === 'draf') return { draf: mem.ik.find(y => y.id === d.id)?.draf || null };
       mem.draf = mem.draf || [{ id: 'd1', ringkas: { judul: 'Promo hampers Natal untuk keluarga', materi: 'Boost postingan IG', tujuan: 'Chat / WA', harian: 50000, hari: 5 }, diubah: new Date(now - 864e5).toISOString(), draf: { teks: 'Promo hampers Natal untuk keluarga', tujuan: 'pesan', areas: ['jogja'], src: 'ig', harian: 50000, hari: 5 } }];
       if (d.aksi === 'drafDaftar') return { list: mem.draf.map(({ draf, ...x }) => x) };
-      if (d.aksi === 'drafSimpan') { let x = mem.draf.find(y => y.id === d.id); if (!x) { x = { id: 'd' + now }; mem.draf.unshift(x); } Object.assign(x, { draf: d.draf, ringkas: d.ringkas, diubah: new Date().toISOString() }); return { ok: true, id: x.id }; }
-      if (d.aksi === 'drafBuka') return { draf: mem.draf.find(y => y.id === d.id)?.draf || null };
+      if (d.aksi === 'drafSimpan') { let x = mem.draf.find(y => y.id === d.id); if (!x) { x = { id: 'd' + now }; mem.draf.unshift(x); } Object.assign(x, { draf: d.draf, ringkas: d.ringkas, diubah: new Date().toISOString() }); if (d.draf.file && BKF?.file) (mem.fileUrl = mem.fileUrl || {})[d.draf.file.path] = URL.createObjectURL(BKF.file); return { ok: true, id: x.id }; }
+      if (d.aksi === 'drafBuka') { const x = mem.draf.find(y => y.id === d.id)?.draf; return { draf: x ? JSON.parse(JSON.stringify({ ...x, file: x.file && mem.fileUrl?.[x.file.path] ? { ...x.file, url: mem.fileUrl[x.file.path] } : x.file })) : null }; }
       if (d.aksi === 'drafHapus') { mem.draf = mem.draf.filter(y => y.id !== d.id); return { ok: true }; }
-      if (d.aksi === 'unggahVideo') return { dev: true, path: 'marketingIklanVideo/dev/' + now + '.mp4' };
+      if (d.aksi === 'unggahVideo') return { dev: true, path: 'marketingIklanVideo/dev/' + Date.now() + (/image/.test(d.tipe) ? '.jpg' : '.mp4') };
       if (d.aksi === 'ajukan') { mem.ik.unshift({ id: 'n' + now, status: 'menunggu', diajukanOleh: me, diajukanNama: ME.master ? 'Master' : 'Uji', diajukanPada: new Date().toISOString(), ringkas: d.ringkas, aiPengaju: d.ai, drafAI: d.drafAI, draf: d.draf }); return { ok: true }; }
       if (d.aksi === 'biayaRinci') return { ringkas: { judul: 'Bolu ogura lembut, cek outlet terdekat!' }, hasil: { skor: 62, keputusan: 'perlu diperbaiki', ringkasan: 'Uji: teks cukup jelas, tapi budget terlalu tipis untuk 10 outlet.', kekuatan: ['Produk terlihat jelas di 2 detik pertama'], risiko: ['Rp5.000/outlet/hari terlalu kecil'], saran: [{ judul: 'Fokus ke 4 outlet terlaris', alasan: 'CTR outlet ini 1,8× rata-rata', bagian: 'sasaran' }], budget: { harian: 80000, hari: 5, alasan: 'Sesuai iklan winning bulan lalu' }, teks_alternatif: 'Bolu ogura lembut, baru keluar oven — mampir ke outlet terdekat!', meta: { oleh: 'Rina', pada: new Date(now).toISOString(), rp: 2100, gambar: 1 } } };
       if (d.aksi === 'biaya') { const L = []; for (let i = 0; i < 26; i++) L.push({ id: 'ai' + i, pada: new Date(now - i * 5.5 * 864e5).toISOString(), oleh: i % 3 ? 'Anisa' : 'Rina', peran: i % 3 ? 'penyetuju' : 'pengaju', rp: 1400 + (i * 137) % 900, masuk: 9000, keluar: 2500, skor: 40 + (i * 7) % 50, ringkasan: 'Uji', ringkas: { tujuan: 'Datang ke outlet', harian: 60000, hari: 7 } }); return { list: L, hariIni: 3 }; }
@@ -2560,8 +2560,11 @@ const KEP = { layak: ['Layak', 'good'], 'layak dengan catatan': ['Layak dengan c
 const errMsg = (e, d) => e?.message?.replace(/^.*?: /, '') || d;
 const tglJam = v => v ? new Date(v).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 // Hasil analisa AI (dipakai di Cek & kirim, Pengajuan, Approval). o.edit = tombol terapkan ke draf; o.step = tautan "ubah".
+// Nama merek selalu "Oma Opa" (owner 16 Des) — analisa lama yang menulis "OmaOpa" ikut dirapikan saat ditampilkan.
+const merek = t => String(t).replace(/(?<![@\w./])oma[\s-]?opa[\s-]?cakery(?!\w|\.(?:fun|com|id)\b)/gi, 'Oma Opa Cakery').replace(/(?<![@\w./])oma[\s-]?opa(?!\w|\.(?:fun|com|id)\b)/gi, 'Oma Opa');
+const merekDalam = v => typeof v === 'string' ? merek(v) : Array.isArray(v) ? v.map(merekDalam) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'meta' ? x : merekDalam(x)])) : v;
 function aiRes(r, o = {}) {
-  if (!r) return '';
+  if (!r) return ''; r = merekDalam(r);
   const tone = r.skor >= 70 ? 'good' : r.skor >= 45 ? 'mid' : 'bad', li = a => a.map(x => `<li>${esc(x)}</li>`).join(''), kp = KEP[r.keputusan];
   return `<div class="bz-air">${o.stale ? '<p class="bz-stale">Draf sudah berubah sejak analisa ini — tekan Tanya AI lagi untuk menilai versi terbaru.</p>' : ''}
     <div class="bz-air-top"><div class="bz-score ${tone}"><b>${r.skor}</b><small>peluang winning</small></div><div>${kp ? `<span class="mk-chip ${kp[1]}">${kp[0]}</span>` : ''}<p>${esc(r.ringkasan)}</p></div></div>
@@ -2778,20 +2781,21 @@ const bkSelesai = () => addDays(BK.mulai, Math.max(1, BK.hari) - 1);
 const KOORD = {"1735029607448020862":[-7.755993,110.409559],"9953843503224100110":[-7.680715,110.84227],"548653525171788049":[-7.526906,110.60067],"7971587856913415734":[-7.760138,110.432989],"13940403407272766306":[-6.999115,110.341969],"11589964899086684807":[-7.567377,110.782005],"14149035325985712339":[-7.774939,110.322938],"11797634385184591937":[-7.057002,110.394742],"12031676179045854043":[-7.701475,110.606868],"1042852747985942259":[-7.022947,110.462737],"8665614105951599186":[-7.814857,110.325009],"1342971921848069623":[-7.595119,110.945362],"7428586721997927996":[-7.315566,110.171069],"10231313920090078889":[-7.482796,110.220646],"2773547111920101213":[-7.255244,110.410812],"3378363356457963483":[-7.57989,110.283778],"7717973989190895395":[-6.980565,110.410611],"2622783068286983388":[-7.554417,110.76991],"15757046761477066382":[-7.570827,110.801655],"12892482198161089451":[-7.545416,110.820439],"14885257313191404267":[-7.010948,110.391636],"3670373308054299860":[-7.427936,111.017958],"12024079435795674008":[-6.99643,110.424923],"8337615913703528015":[-6.988536,110.448189],"9010056058807551529":[-7.059506,110.438624],"3729596397224783194":[-7.318999,110.497412],"3637426373347941748":[-7.554491,110.858115],"6395418876631282718":[-7.700164,110.415353],"15933387138514101155":[-7.709541,110.594668],"outlet-nusa-indah":[-7.755993,110.409559]};
 const llOf = l => l.ll || KOORD[l.id] || (l.lat != null ? [l.lat, l.lon] : null);
 // Video unggahan (16 Des): dikirim langsung dari peramban ke Storage lewat sesi unggah dari server; persennya tampil di tombol Ajukan.
-const bkUpTeks = () => IK.up != null && IK.up < 100 ? `Mengunggah video ${IK.up}%…` : 'Mengajukan…';
-async function bkUnggah(ps) {
+const bkUpTeks = () => IK.up != null && IK.up < 100 ? `Mengunggah ${BKF?.vid === false ? 'gambar' : 'video'} ${IK.up}%…` : 'Mengajukan…';
+async function bkUnggah(ps) { ps.videoPath = await bkUnggahFile(() => { for (const bt of document.querySelectorAll('[data-bkajukan]')) bt.textContent = bkUpTeks(); }); }
+// Unggah file materi (video/gambar) ke Storage sekali saja — dipakai Ajukan & Simpan draf. Mengembalikan path.
+async function bkUnggahFile(tampil) {
   const kunci = BKF ? BKF.name + '|' + BKF.size : '';
-  if (BKF?.path && BKF.pathOf === kunci) { ps.videoPath = BKF.path; return; }   // sudah terunggah (ajukan ulang setelah gagal)
-  const f = BKF?.file; if (!f) throw new Error('File video tidak ditemukan. Pilih ulang videonya.');
-  const tampil = () => { for (const bt of document.querySelectorAll('[data-bkajukan]')) bt.textContent = bkUpTeks(); };
+  if (BKF?.path && BKF.pathOf === kunci) return BKF.path;   // sudah terunggah (dari draf, atau ajukan ulang setelah gagal)
+  const f = BKF?.file; if (!f) throw new Error('File materi tidak ditemukan. Pilih ulang filenya.');
   IK.up = 0; tampil();
-  const s = await CALL('mkIklan', { aksi: 'unggahVideo', ukuran: f.size, tipe: f.type || 'video/mp4' });
+  const s = await CALL('mkIklan', { aksi: 'unggahVideo', ukuran: f.size, tipe: f.type || (BKF.vid ? 'video/mp4' : 'image/jpeg') });
   if (s.dev) for (let i = 1; i <= 10; i++) { IK.up = i * 10; tampil(); await new Promise(r => setTimeout(r, 150)); }
   else await new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('PUT', s.url);
     x.upload.onprogress = ev => { if (ev.lengthComputable) { IK.up = Math.min(99, Math.round(ev.loaded / ev.total * 100)); tampil(); } };
-    x.onload = () => (x.status >= 200 && x.status < 300 ? ok() : no(new Error(`Unggah video gagal (HTTP ${x.status}). Coba lagi.`)));
-    x.onerror = () => no(new Error('Unggah video terputus. Cek koneksi lalu klik Ajukan lagi.')); x.send(f); });
-  IK.up = 100; tampil(); BKF.path = s.path; BKF.pathOf = kunci; ps.videoPath = s.path;
+    x.onload = () => (x.status >= 200 && x.status < 300 ? ok() : no(new Error(`Unggah file gagal (HTTP ${x.status}). Coba lagi.`)));
+    x.onerror = () => no(new Error('Unggah file terputus. Cek koneksi lalu coba lagi.')); x.send(f); });
+  IK.up = 100; tampil(); BKF.path = s.path; BKF.pathOf = kunci; return s.path;
 }
 // Spesifikasi mesin untuk dipasang ke Meta setelah disetujui (dibersihkan & dibatasi lagi di server).
 function bkPasang() {
@@ -2831,7 +2835,7 @@ function vDrafList() {
       <span class="ik-hb"><b class="ik-t">${esc(r.judul || 'Draf tanpa teks')}</b><small>${esc([r.materi, r.tujuan, r.harian ? `${rpFull(r.harian)}/hari × ${r.hari || 1} hari` : ''].filter(Boolean).join(' · '))}</small>
       <small>Disimpan ${x.diubah ? tglJam(x.diubah) : '–'}${on ? ' · <b>sedang dibuka</b>' : ''}</small></span>
       <span class="df-act"><button type="button" class="mk-btn" data-dfbuka="${x.id}"${busy ? ' disabled' : ''}>${busy ? 'Membuka…' : 'Lanjutkan'}</button><button type="button" class="mk-quiet" data-dfhapus="${x.id}"${busy ? ' disabled' : ''}>Hapus</button></span></div></li>`; };
-  return `<section class="mk-card ik-card"><h3>Draf saya<small>Iklan yang disimpan tapi belum diajukan. Bisa dilanjutkan kapan saja dari HP atau laptop. File video/gambar baru perlu dipilih ulang saat melanjutkan.</small></h3>
+  return `<section class="mk-card ik-card"><h3>Draf saya<small>Iklan yang disimpan tapi belum diajukan. Bisa dilanjutkan kapan saja dari HP atau laptop — file video/gambar ikut tersimpan.</small></h3>
     ${IK.msg ? `<p class="bz-warn">${esc(IK.msg)}</p>` : ''}<div class="df-top"><button type="button" class="mk-quiet" data-dfbaru>+ Mulai iklan baru</button></div>
     ${DRAF.length ? `<ul class="ik-list">${DRAF.map(it).join('')}</ul>` : '<p class="mk-empty">Belum ada draf. Klik <b>Simpan draf</b> saat membuat iklan untuk menyimpannya di sini.</p>'}</section>`;
 }
@@ -2915,23 +2919,26 @@ function vBuat(el) {
     if (e.target.closest('[data-bksaran]')) { S.bzSaran = S.bzSaran !== true; return re(); }
     if (!E) return;
     if (e.target.closest('[data-bkai]') && !S.bzAI?.busy) return void bkMintaAI(el, !!S.bzAI?.res);
-    if (e.target.closest('[data-bkajukan]') && !IK.busy) { const { step, detail, ...rest } = b, ps = bkPasang(); IK.busy = 'ajukan'; IK.up = null; re();
+    if (e.target.closest('[data-bkajukan]') && !IK.busy) { const { step, detail, file: _f, drafId: _d, ...rest } = b, ps = bkPasang(); IK.busy = 'ajukan'; IK.up = null; re();
       (ps.video ? bkUnggah(ps) : Promise.resolve()).then(() => bkGambar()).then(gambar => CALL('mkIklan', { aksi: 'ajukan', draf: { ...rest, pasang: ps }, drafId: b.drafId || '', drafAI: bkDraf(), ringkas: bkRingkas(), gambar, ai: aiFresh ? S.bzAI.res : null }))
         .then(() => { bkMsg = '✓ Diajukan — menunggu persetujuan Manajer Marketing atau Master.'; BK = null; DRAF = null; S.bzAI = null; try { localStorage.removeItem('mk-iklan-draf'); localStorage.removeItem('mk-iklan-ai'); } catch {} S.bzSub = 'pengajuan'; IK.milik = null; })
         .catch(e2 => { bkMsg = errMsg(e2, 'Pengajuan gagal.'); }).finally(() => { IK.busy = ''; IK.up = null; re(); scrollTo({ top: 0 }); });
       return; }
     const ap = e.target.closest('[data-bkapply]'); if (ap) { const k = ap.dataset.bkapply, v = ap.dataset.v;
-      if (k === 'tujuan') { b.tujuan = v; b.step = 2; } else if (k === 'post') { b.src = 'ig'; b.post = v; b.step = 1; } else if (k === 'budget') { b.harian = Math.min(+v, ATUR.iklanHarianMaks); b.hari = +ap.dataset.h || 7; b.step = 2; } else if (k === 'teks') { b.teks = S.bzAI?.res?.teks_alternatif || b.teks; b.step = 1; }
+      if (k === 'tujuan') { b.tujuan = v; b.step = 2; } else if (k === 'post') { b.src = 'ig'; b.post = v; b.step = 1; } else if (k === 'budget') { b.harian = Math.min(+v, ATUR.iklanHarianMaks); b.hari = +ap.dataset.h || 7; b.step = 2; } else if (k === 'teks') { b.teks = S.bzAI?.res?.teks_alternatif ? merek(S.bzAI.res.teks_alternatif) : b.teks; b.step = 1; }
       re(); el.querySelector('.bz-steps')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     const s = e.target.closest('[data-bksrc]'); if (s) { b.src = s.dataset.bksrc; return re(); }
     const p = e.target.closest('[data-bkpost]'); if (p) { b.post = b.post === p.dataset.bkpost ? '' : p.dataset.bkpost; return re(); }
     const h = e.target.closest('[data-bkharian]'); if (h) { b.harian = +h.dataset.bkharian; return re(); }
     const d = e.target.closest('[data-bkhari]'); if (d) { b.hari = +d.dataset.bkhari; return re(); }
     const m = e.target.closest('[data-bkmode]'); if (m) { const dariArea = bkLocs().filter(l => b.areas.includes(String(l.area))).map(l => l.id); b.pilihOutlet = m.dataset.bkmode === 'outlet'; if (b.pilihOutlet && !b.outlets.length) b.outlets = dariArea; return re(); }
-    if (e.target.closest('[data-bksave]') && !IK.busy) { const { step, detail, drafId, ...rest } = b, { src, ...lokal } = rest;
+    if (e.target.closest('[data-bksave]') && !IK.busy) { const { step, detail, drafId, file: _f, ...rest } = b, { src, ...lokal } = rest;
       try { localStorage.setItem('mk-iklan-draf', JSON.stringify({ ...lokal, drafId })); } catch {}
       IK.busy = 'simpan'; bkMsg = ''; re();
-      CALL('mkIklan', { aksi: 'drafSimpan', id: drafId || '', draf: rest, ringkas: bkRingkas() }).then(r => { b.drafId = r.id; bkMsg = '✓ Draf tersimpan'; DRAF = null; drafMuat(el);
+      const ikutFile = b.src === 'file' && BKF?.file && !BKF.bad?.length;   // file materi ikut disimpan (owner 16 Des)
+      const tampil = () => { for (const bt of el.querySelectorAll('[data-bksave]')) bt.textContent = IK.up != null && IK.up < 100 ? `Mengunggah ${IK.up}%…` : 'Menyimpan…'; };
+      (ikutFile ? bkUnggahFile(tampil).then(path => { rest.file = { path, name: BKF.name, size: BKF.size, type: BKF.file.type || '' }; }) : Promise.resolve())
+      .then(() => CALL('mkIklan', { aksi: 'drafSimpan', id: drafId || '', draf: rest, ringkas: bkRingkas() })).finally(() => { IK.up = null; }).then(r => { b.drafId = r.id; bkMsg = '✓ Draf tersimpan'; DRAF = null; drafMuat(el);
           setTimeout(() => { if (bkMsg === '✓ Draf tersimpan' && BK === b && b.step < 3) { bkMsg = ''; re(); } }, 2500); })
         .catch(e2 => { bkMsg = errMsg(e2, 'Draf belum tersimpan.'); }).finally(() => { IK.busy = ''; re(); }); }
   };
@@ -2967,7 +2974,11 @@ function ikEvents(el) {
     const dbk = e.target.closest('[data-dfbuka]'); if (dbk) { const id = dbk.dataset.dfbuka;
       if (bkIsi() && BK.drafId !== id && !BK.drafId && !confirm('Buka draf ini? Isian Buat iklan yang belum disimpan akan diganti.')) return;
       IK.busy = 'd' + id; IK.msg = ''; re();
-      try { const r = await CALL('mkIklan', { aksi: 'drafBuka', id }); if (r.draf) { bkBaru(); bkInit(); Object.assign(BK, r.draf, { step: 1, detail: false, drafId: id }); S.bzSub = 'buat'; } }
+      try { const r = await CALL('mkIklan', { aksi: 'drafBuka', id }); if (r.draf) { const { file, ...isi } = r.draf; bkBaru(); bkInit(); Object.assign(BK, isi, { step: 1, detail: false, drafId: id });
+          if (file?.url && BK.src === 'file') { try { const bl = await (await fetch(file.url)).blob(); await bkFile(new File([bl], file.name || 'materi', { type: file.type || bl.type }));
+              BKF.path = file.path; BKF.pathOf = BKF.name + '|' + BKF.size; } catch { bkMsg = 'File materi draf gagal dimuat — pilih ulang filenya.'; } }
+          else if (file?.dev && BK.src === 'file') bkMsg = 'DEV: file draf tidak diunduh.';
+          S.bzSub = 'buat'; } }
       catch (e2) { IK.msg = errMsg(e2, 'Draf gagal dibuka.'); }
       IK.busy = ''; re(); scrollTo({ top: 0 }); return; }
     const dhp = e.target.closest('[data-dfhapus]'); if (dhp) { const id = dhp.dataset.dfhapus; if (!confirm('Hapus draf ini? Draf yang dihapus tidak bisa dikembalikan.')) return;

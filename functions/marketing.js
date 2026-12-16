@@ -260,7 +260,15 @@ Tugas Anda: menilai satu draf iklan berdasarkan riwayat iklan & postingan Instag
 - Patuhi batas budget di data (harian & bulanan). Jangan menyarankan melebihi batas.
 - Tulis dalam Bahasa Indonesia yang santai tapi rapi, singkat, tanpa jargon berlebihan. Rupiah ditulis seperti Rp60.000.
 - Bila gambar materi dilampirkan (foto, atau beberapa bingkai video berurutan), nilai juga visualnya — untuk video termasuk pembuka 1–2 detik pertama dan alurnya: produk terlihat jelas & menggugah, teks di gambar terbaca di layar HP, tidak terlalu ramai, cocok dengan caption & tujuan iklan. Masukkan temuan visual ke kekuatan/risiko/saran (bagian "materi"). Jangan mengarang detail yang tidak terlihat.
-- teks_alternatif: satu caption iklan siap pakai (maks ±400 karakter) gaya akun toko ini; kosongkan bila teks draf sudah bagus.`;
+- teks_alternatif: satu caption iklan siap pakai (maks ±400 karakter) gaya akun toko ini; kosongkan bila teks draf sudah bagus.
+Fakta merek (wajib dipatuhi di semua teks yang Anda tulis, termasuk teks_alternatif, saran, dan ringkasan):
+- Nama merek ditulis "Oma Opa" atau "Oma Opa Cakery" — selalu dengan spasi dan huruf besar O di kedua kata. JANGAN menulis "OmaOpa", "Omaopa", "omaopa", atau "Oma-Opa", walaupun caption lama di data ada yang menulis begitu. Pengecualian hanya untuk handle/alamat: @omaopacakery_jateng dan omaopa.fun.
+- Oma Opa Cakery adalah merek kue asal Yogyakarta (berdiri 2022) dengan pabrik utama di Jogja. Produk andalan: Ogura (bolu ogura lembut; varian Ogura, Ogura Cheese, Ogura Chocolate, Ogura Topping, Mini Ogura), Malmil (Malmil Cheese, Malmil Chocolate), aneka Chiffon (mis. Chiffon Lite Keju), Sweet Layer, dan roti. Sebut nama produk persis seperti ini.
+- Jangan mengarang produk, harga, promo, atau syarat yang tidak ada di draf atau data.`;
+// Penulisan merek dirapikan juga setelah jawaban AI (jaring pengaman): "OmaOpa"/"omaopa" → "Oma Opa", handle & domain dibiarkan.
+const merek = (t) => String(t).replace(/(?<![@\w./])oma[\s-]?opa[\s-]?cakery(?!\w|\.(?:fun|com|id)\b)/gi, 'Oma Opa Cakery').replace(/(?<![@\w./])oma[\s-]?opa(?!\w|\.(?:fun|com|id)\b)/gi, 'Oma Opa');
+const merekDalam = (v) => (typeof v === 'string' ? merek(v) : Array.isArray(v) ? v.map(merekDalam) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, merekDalam(x)])) : v);
+exports._merek = merek;
 const AI_SKEMA = {
   type: 'object', additionalProperties: false,
   required: ['skor', 'keputusan', 'ringkasan', 'kekuatan', 'risiko', 'saran', 'teks_alternatif', 'budget'],
@@ -362,7 +370,7 @@ async function analisaIklan(req, kunci) {
   }
   if (msg.stop_reason === 'refusal') { await balik(); throw new HttpsError('failed-precondition', 'Claude menolak menganalisa draf ini.'); }
   const teks = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-  let hasil; try { hasil = JSON.parse(teks); } catch (e) { throw new HttpsError('internal', 'Jawaban Claude terpotong, coba lagi.'); }
+  let hasil; try { hasil = merekDalam(JSON.parse(teks)); } catch (e) { throw new HttpsError('internal', 'Jawaban Claude terpotong, coba lagi.'); }
   const u = msg.usage || {}, usd = ((u.input_tokens || 0) * AI_HARGA.in + (u.output_tokens || 0) * AI_HARGA.out) / 1e6;
   const meta = { model: msg.model || AI_MODEL, peran, masuk: u.input_tokens || 0, keluar: u.output_tokens || 0, rp: Math.round(usd * AI_HARGA.kurs), gambar: gb.length, oleh: p.nama || (p.master ? 'Master' : 'Marketing'), sisa: Math.max(0, maks - n), pada: new Date().toISOString() };
   const dr = d.konteks.draf || {}, ringkas = { tujuan: String(dr.tujuan || ''), materi: String(dr.materi?.jenis || ''), outlet: (dr.sasaran?.outlet || []).length, harian: Number(dr.budget_harian) || 0, hari: Number(dr.hari) || 0 };
@@ -440,8 +448,9 @@ exports.mkIklan = onCall(async (req) => {
     await Promise.all(s.docs.map((x) => x.ref.update({ kabarBaru: false }))); return { ok: true };
   }
   // Draf tersimpan (owner 16 Des 2026): banyak draf per akun di marketingIklanDraf, bisa dibuka lagi dari HP/laptop mana pun.
-  // File video/gambar baru tidak ikut tersimpan (dipilih ulang saat melanjutkan).
+  // File video/gambar baru ikut tersimpan di Storage (draf.file.path, folder video akun itu) — ikut terhapus bila draf dihapus/diganti.
   const drafCol = db().collection('marketingIklanDraf');
+  const fileDraf = (draf) => { const fp = String(draf?.file?.path || ''); return fp.startsWith(VID_DIR + p.uid + '/') ? fp : ''; };
   const drafMilik = async (id) => { const r = drafCol.doc(potong(id, 60) || '-'), s = await r.get(); if (!s.exists || s.get('pemilik') !== p.uid) throw new HttpsError('not-found', 'Draf tidak ditemukan.'); return [r, s]; };
   if (aksi === 'drafDaftar') {
     const q = await drafCol.where('pemilik', '==', p.uid).limit(60).get();
@@ -452,21 +461,27 @@ exports.mkIklan = onCall(async (req) => {
     if (!draf || JSON.stringify(draf).length > 40000) throw new HttpsError('invalid-argument', 'Draf tidak valid.');
     const r = d.ringkas || {}, ringkas = { judul: potong(r.judul, 120), materi: potong(r.materi, 40), tujuan: potong(r.tujuan, 40), img: potong(r.img, 1500), target: potong(r.target, 200),
       harian: Math.max(0, Math.round(Number(r.harian) || 0)), hari: Math.max(0, Math.round(Number(r.hari) || 0)) };
+    if (draf.file) { const fp = fileDraf(draf); if (!fp) delete draf.file; else draf.file = { path: fp, name: potong(draf.file.name, 200), size: Math.round(Number(draf.file.size) || 0), type: potong(draf.file.type, 40) }; }
     const isi = { draf, ringkas, diubah: TS() };
-    if (d.id) { const [ref] = await drafMilik(d.id); await ref.update(isi); return { ok: true, id: ref.id }; }
+    if (d.id) { const [ref, lama] = await drafMilik(d.id); await ref.update(isi);
+      const fl = fileDraf(lama.get('draf')); if (fl && fl !== fileDraf(draf)) await hapusVideo(fl);   // file lama diganti
+      return { ok: true, id: ref.id }; }
     const n = (await drafCol.where('pemilik', '==', p.uid).count().get()).data().count;
     if (n >= 50) throw new HttpsError('resource-exhausted', 'Maksimal 50 draf per akun. Hapus draf lama dulu.');
     const ref = await drafCol.add({ ...isi, pemilik: p.uid, nama: p.nama || '', dibuat: TS() });
     return { ok: true, id: ref.id };
   }
-  if (aksi === 'drafBuka') { const [, s] = await drafMilik(d.id); return { draf: s.get('draf') || null }; }
-  if (aksi === 'drafHapus') { const [ref] = await drafMilik(d.id); await ref.delete(); return { ok: true }; }
+  if (aksi === 'drafBuka') { const [, s] = await drafMilik(d.id), draf = s.get('draf') || null, fp = fileDraf(draf);
+    if (fp) { const ada = (await ember().file(fp).exists())[0]; if (ada) draf.file.url = await urlVideo(fp); else delete draf.file; }
+    return { draf }; }
+  if (aksi === 'drafHapus') { const [ref, s] = await drafMilik(d.id); await ref.delete(); await hapusVideo(fileDraf(s.get('draf'))); return { ok: true }; }
   if (aksi === 'unggahVideo') {   // sesi unggah langsung ke Storage (hanya dari halaman Marketing)
-    const ukuran = Math.round(Number(d.ukuran) || 0), tipe = String(d.tipe) === 'video/quicktime' ? 'video/quicktime' : 'video/mp4';
-    if (!ukuran || ukuran > VID_MAKS) throw new HttpsError('invalid-argument', 'Ukuran video maksimal 500 MB.');
+    const EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };   // gambar: hanya untuk draf
+    const ukuran = Math.round(Number(d.ukuran) || 0), tipe = EXT[String(d.tipe)] ? String(d.tipe) : 'video/mp4', gbr = tipe.startsWith('image/');
+    if (!ukuran || ukuran > (gbr ? 30 * 1048576 : VID_MAKS)) throw new HttpsError('invalid-argument', gbr ? 'Ukuran gambar maksimal 30 MB.' : 'Ukuran video maksimal 500 MB.');
     const asal = String(req.rawRequest?.headers?.origin || '');
     if (!ASAL_OK.test(asal)) throw new HttpsError('permission-denied', 'Video hanya bisa diunggah dari halaman Marketing.');
-    const path = `${VID_DIR}${p.uid}/${Date.now()}.${tipe === 'video/quicktime' ? 'mov' : 'mp4'}`;
+    const path = `${VID_DIR}${p.uid}/${Date.now()}.${EXT[tipe]}`;
     const [url] = await ember().file(path).createResumableUpload({ origin: asal, metadata: { contentType: tipe } });
     return { url, path };
   }
@@ -482,7 +497,8 @@ exports.mkIklan = onCall(async (req) => {
       harian: Math.max(0, Math.round(Number(r.harian) || 0)), hari: Math.max(0, Math.round(Number(r.hari) || 0)), mulai: potong(r.mulai, 10), cta: potong(r.cta, 30), usia: potong(r.usia, 20) };
     const ai = d.ai && typeof d.ai === 'object' && JSON.stringify(d.ai).length < 20000 ? d.ai : null;
     const drafAI = d.drafAI && typeof d.drafAI === 'object' && JSON.stringify(d.drafAI).length < 10000 ? d.drafAI : null;
-    if (d.drafId) await drafCol.doc(potong(d.drafId, 60)).get().then((x) => (x.exists && x.get('pemilik') === p.uid ? x.ref.delete() : null)).catch(() => null);   // draf yang diajukan tidak perlu disimpan lagi
+    if (d.drafId) await drafCol.doc(potong(d.drafId, 60)).get().then(async (x) => { if (!x.exists || x.get('pemilik') !== p.uid) return;
+      await x.ref.delete(); const fp = fileDraf(x.get('draf')); if (fp && fp !== String(draf.pasang?.videoPath || '')) await hapusVideo(fp); }).catch(() => null);   // draf yang diajukan tidak perlu disimpan lagi
     const ref = await col.add({ draf, drafAI, ringkas, aiPengaju: ai, status: 'menunggu', kabarBaru: false, diajukanOleh: p.uid, diajukanNama: p.nama || (p.master ? 'Master' : 'Marketing'), diajukanPada: TS() });
     // Simpan gambar materi (maks ±700 KB) supaya AI di Approval melihat gambar yang sama walau tautan IG sudah kedaluwarsa.
     const gb = await ambilGambarList(d.gambar || { url: ringkas.img }, 950000, 950000);
