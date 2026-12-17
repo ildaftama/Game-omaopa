@@ -105,3 +105,27 @@
 .fai-hmore{justify-self:start;border:0;background:none;color:#2e6f86;font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:2px 0}
 .fai-hfull{display:grid;gap:10px;border-top:1px dashed #e3eaf1;padding-top:10px}
 @media (max-width:640px){.fai-hmeta{margin-left:0;width:100%}}
+/* Tampilan menunggu analisa AI (18 Des) */
+.fai-prog{border:1px solid #d7e5ef;background:linear-gradient(180deg,#f5f9fc,#fff);border-radius:12px;padding:12px 14px;display:grid;gap:10px}
+.fai-prog-h{display:flex;align-items:center;gap:9px}
+.fai-prog-h b{font-size:14px;color:#172b42}
+.fai-prog-t{margin-left:auto;font-size:12px;color:#6d7d8d;font-variant-numeric:tabular-nums}
+.fai-spark{display:inline-flex;gap:3px}
+.fai-spark i{width:6px;height:6px;border-radius:50%;background:#2e6f86;animation:fai-dot 1.2s ease-in-out infinite}
+.fai-spark i:nth-child(2){animation-delay:.2s}.fai-spark i:nth-child(3){animation-delay:.4s}
+@keyframes fai-dot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.fai-bar{height:6px;border-radius:999px;background:#e3edf4;overflow:hidden}
+.fai-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#2e6f86,#4aa3b8,#2e6f86);background-size:200% 100%;animation:fai-sh 1.6s linear infinite;transition:width 1s ease}
+@keyframes fai-sh{to{background-position:-200% 0}}
+.fai-steps-l{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.fai-steps-l li{position:relative;padding-left:22px;font-size:12.5px;color:#9aa7b4;transition:color .3s}
+.fai-steps-l li::before{content:'';position:absolute;left:3px;top:4px;width:9px;height:9px;border-radius:50%;border:2px solid #cfdbe5;box-sizing:border-box}
+.fai-steps-l li.on{color:#172b42;font-weight:600}
+.fai-steps-l li.on::before{border-color:#2e6f86;border-top-color:transparent;animation:fai-r .9s linear infinite}
+.fai-steps-l li.done{color:#4b7a5e}
+.fai-steps-l li.done::before{content:'✓';border:0;width:auto;height:auto;top:-1px;left:2px;color:#2f9e5b;font-weight:700;font-size:12px}
+.fai-skel{display:grid;gap:6px}
+.fai-skel i{display:block;height:9px;border-radius:6px;background:linear-gradient(90deg,#eef3f7 25%,#e2eaf1 50%,#eef3f7 75%);background-size:200% 100%;animation:fai-sh 1.4s linear infinite}
+.fai-skel i:nth-child(2){width:86%}.fai-skel i:nth-child(3){width:64%}
+.fai-prog-n{font-size:11.5px;color:#6d7d8d}
+@media (prefers-reduced-motion:reduce){.fai-spark i,.fai-bar i,.fai-skel i,.fai-steps-l li.on::before{animation:none}}

@@ -80,6 +80,20 @@ document.addEventListener('click',e=>{const m=document.getElementById('fai-modal
 document.addEventListener('click',e=>{const m=document.getElementById('fai-modal');if(!m||m.hidden)return;if(e.target===m||e.target.closest('[data-fai-close]')){m.hidden=true;}},true);
 document.addEventListener('keydown',e=>{const m=document.getElementById('fai-modal');if(e.key==='Escape'&&m&&!m.hidden)m.hidden=true;});
 const S={byDate:{},status:null,busy:false,err:'',open:true,statusAsked:false};
+// Tampilan menunggu (owner 2026-12-18): langkah berjalan + bilah kemajuan + waktu berlalu, supaya ±1 menit tidak terasa lama.
+// Bilah naik cepat lalu melambat (tidak pernah 100% sebelum jawaban datang); diperbarui tiap detik tanpa menggambar ulang kartu.
+const STEPS_CEK=[['Membaca draf rencana semua outlet',0],['Membandingkan tren lost sales 7 hari',8],['Mengecek waste vs batas (nilai HPP)',18],['Melihat klaster Center & outlet sekitar',30],['Menyusun prioritas masalah terbesar',42],['Menulis saran tambah / kurangi',55],['Merapikan jawaban',75]];
+const STEPS_TANYA=[['Membaca pertanyaan',0],['Mencocokkan dengan data draf',5],['Menyusun jawaban',14]];
+function progHtml(tanya){const st=tanya?STEPS_TANYA:STEPS_CEK,est=tanya?25:70;
+ return `<div class="fai-prog" role="status" aria-live="polite" data-est="${est}" data-tanya="${tanya?1:0}"><div class="fai-prog-h"><span class="fai-spark" aria-hidden="true"><i></i><i></i><i></i></span><b>${tanya?'AI sedang menjawab':'AI sedang mengecek draf'}</b><span class="fai-prog-t">0 dtk</span></div>
+ <div class="fai-bar"><i style="width:3%"></i></div><ol class="fai-steps-l">${st.map((x,i)=>`<li data-at="${x[1]}" class="${i?'':'on'}">${x[0]}</li>`).join('')}</ol>
+ <div class="fai-skel" aria-hidden="true"><i></i><i></i><i></i></div><small class="fai-prog-n">${tanya?'Biasanya 10–30 detik.':'Biasanya 40–90 detik. Boleh tetap mengisi draf, hasilnya muncul di sini.'}</small></div>`;}
+setInterval(()=>{const el=document.querySelector('#fai-box .fai-prog');if(!el||!S.busy)return;const t=(Date.now()-(S.busyAt||Date.now()))/1e3,est=+el.dataset.est||60;
+ const pct=Math.min(95,100*(1-Math.exp(-t/(est*.55))));el.querySelector('.fai-bar i').style.width=Math.max(3,pct).toFixed(1)+'%';
+ el.querySelector('.fai-prog-t').textContent=t<60?`${Math.floor(t)} dtk`:`${Math.floor(t/60)} mnt ${Math.floor(t%60)} dtk`;
+ const li=[...el.querySelectorAll('.fai-steps-l li')];let cur=0;li.forEach((x,i)=>{if(t>=+x.dataset.at)cur=i;});li.forEach((x,i)=>{x.className=i<cur?'done':i===cur?'on':'';});
+ if(t>est*1.4){const n=el.querySelector('.fai-prog-n');if(n&&!n.dataset.late){n.dataset.late=1;n.textContent='Draf besar butuh waktu sedikit lebih lama — hampir selesai, mohon tunggu.';}}
+},1000);
 try{const v=JSON.parse(sessionStorage.getItem(KEY)||'null');if(v&&v.uid===window.ForecastAuth?.uid)S.byDate=v.byDate||{};}catch{}
 const save=()=>{try{sessionStorage.setItem(KEY,JSON.stringify({uid:window.ForecastAuth?.uid,byDate:S.byDate}));}catch{}};
 const curDate=()=>window.ForecastTopdown?.date?.()||'';
@@ -95,8 +109,8 @@ function slot(){
  if(!S.open)return `<section class="fai" id="fai-box">${head}</section>`;
  const steps=`<ol class="fai-steps"><li><b>Cek draf</b><span>AI membaca rencana, saran sistem, permintaan, pesanan, waste & habis stok 7 hari</span></li><li><b>Baca ringkasan</b><span>apa yang perlu dicek + saran angkanya, urut dari yang paling berdampak</span></li><li><b>Tanya lanjutan</b><span>maks ${tm}× per cek draf, mis. “UNDIP Chiffon kebanyakan?”</span></li></ol>`;
  const intro=steps+`<p class="fai-intro">Tanggal kiriman <b>${esc(d)}</b> · jatah <b>${st?.cekMaks??5} cek draf per hari</b> · proses ±1 menit. Keputusan tetap di tangan forecaster; AI tidak mengubah atau menyimpan rencana.</p>`;
- const items=(ses?.items||[]).map((x,i)=>`${x.q?`<div class="fai-q-me"><span>Anda</span><p>${esc(x.q)}</p></div>`:''}<div class="fai-a"><span>AI${i===0?' · cek draf':''}</span><div class="fai-txt">${rich(x.a)}</div></div>`).join('');
- const busy=S.busy?`<div class="fai-busy" role="status"><span class="fai-spin" aria-hidden="true"></span>${ses?'AI sedang menjawab…':'AI sedang mengecek draf… (±1 menit)'}</div>`:'';
+ const items=(ses?.items||[]).map((x,i)=>`${x.q?`<div class="fai-q-me"><span>Anda</span><p>${esc(x.q)}</p></div>`:''}${x.a==='…'?'':`<div class="fai-a"><span>AI${i===0?' · cek draf':''}</span><div class="fai-txt">${rich(x.a)}</div></div>`}`).join('');
+ const busy=S.busy?progHtml(!!ses&&S.busyKind==='tanya'):'';
  const err=S.err?`<p class="fai-err" role="alert">${esc(S.err)}</p>`:'';
  const cekBtn=`<button type="button" class="button ${ses?'quiet':'fp-primary'}" data-fai-cek ${S.busy||left===0?'disabled':''}>${ses?'Cek ulang draf (setelah revisi)':'Cek draf saya'}</button>`;
  const ask=ses?(ses.tanyaSisa>0?`<form class="fai-ask" data-fai-ask><textarea name="q" rows="2" maxlength="800" placeholder="Tanya lanjutan, mis. “UNDIP Chiffon EK 30 kebanyakan nggak?”" ${S.busy?'disabled':''}></textarea><div><small>sisa ${ses.tanyaSisa} pertanyaan untuk cek draf ini</small><button type="submit" class="button fp-primary" ${S.busy?'disabled':''}>Tanya</button></div></form>`:`<p class="fai-note">Batas ${tm} pertanyaan untuk cek draf ini sudah habis. Klik “Cek ulang draf” setelah merevisi bila masih ragu.</p>`):'';
@@ -105,14 +119,14 @@ function slot(){
 
 async function cek(){
  const ctx=window.ForecastTopdown?.aiContext?.();if(!ctx){S.err='Draf belum siap. Tunggu data selesai dimuat.';paint();return;}
- S.busy=true;S.err='';paint();
+ S.busy=true;S.busyKind='cek';S.busyAt=Date.now();S.err='';paint();
  try{const r=await call({aksi:'cek',konteks:ctx});S.byDate[ctx.tanggal]={sesi:r.sesi,tanyaSisa:r.tanyaSisa,items:[{q:'',a:r.jawaban}]};S.status={...(S.status||{}),cekMaks:r.cekMaks,cekPakai:r.cekPakai,tanyaMaks:r.tanyaSisa};save();}
  catch(e){S.err=errMsg(e);}
  S.busy=false;paint();document.getElementById('fai-box')?.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 async function tanya(q){
  const d=curDate(),ses=S.byDate[d];if(!ses||!q)return;
- S.busy=true;S.err='';ses.items.push({q,a:'…'});paint();
+ S.busy=true;S.busyKind='tanya';S.busyAt=Date.now();S.err='';ses.items.push({q,a:'…'});paint();
  try{const r=await call({aksi:'tanya',sesi:ses.sesi,pertanyaan:q});ses.items[ses.items.length-1].a=r.jawaban;ses.tanyaSisa=r.tanyaSisa;save();}
  catch(e){ses.items.pop();S.err=errMsg(e);if(/batas|habis/i.test(S.err))ses.tanyaSisa=0;}
  S.busy=false;paint();
@@ -150,4 +164,4 @@ async function saveSet(){
 }
 document.addEventListener('click',e=>{if(!e.target.closest?.('[data-fai-set-save]'))return;e.preventDefault();e.stopPropagation();if(!SET.busy)saveSet();},true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('#fai-set input')){e.preventDefault();e.stopPropagation();if(!SET.busy)saveSet();}},true);
-window.ForecastAI={slot,settingsHtml,boss};
+window.ForecastAI={slot,settingsHtml,boss,_demoBusy:(on=true)=>{S.busy=on;S.busyKind="cek";S.busyAt=Date.now();paint();}};
