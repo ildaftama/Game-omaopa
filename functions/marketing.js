@@ -740,7 +740,8 @@ Urutan analisa (wajib):
 1. RETENSI VIDEO dulu (untuk iklan video): hook = tonton ≥3 dtk / tayangan (lemah <12%, bagus ≥30%); kurva retensi per detik (detik ke berapa separuh penonton pergi, ada penurunan tajam di detik tertentu?); rata-rata tonton vs durasi video; % yang menonton 25/50/75/95/100%; ThruPlay. Hubungkan pola kurva dengan kemungkinan isi video (mis. turun tajam di detik 1–2 = pembuka tidak menarik; bertahan lalu jatuh di detik 8 = ada bagian lambat/intro panjang). Bila gambar sampul dilampirkan, pakai untuk menilai pembuka. Jangan mengarang isi video yang tidak terlihat.
 2. Baru setelah itu BIAYA & HASIL: biaya per hasil (chat/klik/jangkauan sesuai tujuan) dibanding patokan toko, CTR link, CPM, frekuensi, tren harian (membaik/memburuk), dan penempatan mana yang efisien/boros.
 Aturan:
-- Iklan berumur < 12 jam sejak mulai tayang, atau pemutaran < 40 / tayangan < 500: tandai keputusan "tunggu data", keyakinan "rendah", dan JANGAN menyarankan menghentikan atau mengubah iklan itu (fase belajar Meta). Sebut di peringatan bahwa evaluasi terlalu dini bisa menyesatkan.
+- Iklan dengan terlalu_dini=true (berumur < 12 jam sejak mulai tayang, atau belum menunjukkan performa apa pun: tanpa tayangan, atau tanpa tontonan/klik/hasil sama sekali): tandai keputusan "tunggu data", keyakinan "rendah", dan JANGAN menyarankan menghentikan atau mengubah iklan itu (fase belajar Meta). Sebut di peringatan bahwa evaluasi terlalu dini bisa menyesatkan.
+- Iklan ≥ 12 jam yang sudah ada performa tapi datanya masih tipis (pemutaran < 40 / tayangan < 500): boleh dinilai dengan keyakinan "rendah" dan sebut datanya masih tipis; jangan sarankan hentikan kecuali belanja sudah besar tanpa hasil.
 - Perubahan budget maksimal ±20% per langkah, tunggu 2–3 hari sebelum naik lagi. Kampanye dengan budget di tingkat kampanye (cbo=true): budget dibagi otomatis — sarankan jeda iklan yang buruk supaya budget pindah, bukan ubah budget iklan.
 - "rumus" pada data = penilaian otomatis web (skor retensi 0–100 dan putusan). Boleh setuju atau tidak; jelaskan bila tidak setuju.
 - sasaran.titik_lokasi = titik outlet + radius (dari Meta). Bila semua daftar lokasi kosong, tulis "sasaran lokasi tidak terbaca" — jangan simpulkan iklan tanpa sasaran.
@@ -829,7 +830,7 @@ async function analisaBerjalan(req, KEY, TOKEN) {
     const id = String(x.id), r = data[id];
     const base = r || { id, nama: potong(cad[id]?.nama || x.nama, 120), sumber: 'data halaman (Meta real-time gagal dibuka)', ...(cad[id] && typeof cad[id] === 'object' ? cad[id] : {}) };
     const mulai = Date.parse(String(base.mulai || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) || null, umur = mulai ? Math.max(0, Math.round((now - mulai) / 36e5 * 10) / 10) : null;
-    const v = base.total?.video, dini = (umur != null && umur < 12) || (v ? v.putar < 40 : bjN(base.total?.tayang) < 500);
+    const v = base.total?.video, dini = (umur != null && umur < 12) || !bjN(base.total?.tayang) || (!bjN(base.total?.klik_link) && !bjN(base.total?.chat) && !(v && (v.tonton3 || v.putar)));
     const out = { ...base, umur_jam: umur, terlalu_dini: dini, rumus: rumus[id] && typeof rumus[id] === 'object' ? { putusan: potong(rumus[id].putusan, 40), skor_retensi: Number.isFinite(rumus[id].skor) ? rumus[id].skor : null, alasan: (Array.isArray(rumus[id].alasan) ? rumus[id].alasan : []).slice(0, 3).map((x) => potong(x, 300)), patokan_biaya: Number(rumus[id].patokan_biaya) || null, satuan_hasil: potong(rumus[id].satuan_hasil, 20) } : null }; delete out._thumb; return out;
   });
   const realtime = Object.keys(data).length;

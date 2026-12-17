@@ -1519,6 +1519,10 @@ const akSejak = a => Math.max(akTs(a.mulaiTs), akTs(a.dibuat)) || null;   // ikl
 const AK_V = { stop: ['Hentikan / revisi', 'bad', 0], kurang: ['Kurang perform', 'mid', 1], masalah: ['Bermasalah', 'bad', 2], tinjau: ['Ditinjau Meta', 'mid', 3], perform: ['Perform · scale up', 'good', 4],
   wajar: ['Wajar', '', 5], data: ['Belum cukup data', '', 6], tunggu: ['Belum dinilai', '', 7] };
 const AK_PERLU = ['stop', 'kurang', 'masalah'];
+// Penilaian per iklan cukup ikon kecil; klik ikon → alasan & saran muncul di bawah barisnya (owner 17 Des).
+const AK_SIM = { stop: '✕', kurang: '!', masalah: '⚠', tinjau: '◷', perform: '↑', wajar: '✓', data: '…', tunggu: '◷' }, AK_VP = new Set();
+const akViTog = e => { const b = e.target.closest?.('[data-akvi]'); if (!b || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return; e.stopPropagation(); e.preventDefault(); const r = b.closest('.ia-row'), id = r.dataset.akrow, on = r.classList.toggle('vp'); on ? AK_VP.add(id) : AK_VP.delete(id); };
+document.addEventListener('click', akViTog, true); document.addEventListener('keydown', akViTog, true);
 let AK_CTR = null;
 function akCtrPatokan() {   // CTR link median iklan kita (per bulan per iklan, belanja ≥ Rp50 rb)
   if (AK_CTR != null) return AK_CTR; const L = [];
@@ -1735,15 +1739,16 @@ function akMini(a) {   // grafik retensi kecil di kanan tiap baris
 }
 function akRow(x) {
   const { a, k, n } = x, open = S.akOpen === a.id, [vn, vc] = AK_V[n.v], st = AK_ST[a.status] || [a.status, ''];
-  return `<div class="ia-row${open ? ' on' : ''}" data-akrow="${esc(a.id)}"><button type="button" class="ia-rh" data-akopen="${esc(a.id)}" aria-expanded="${open}">
+  return `<div class="ia-row${open ? ' on' : ''}${AK_VP.has(a.id) ? ' vp' : ''}" data-akrow="${esc(a.id)}"><button type="button" class="ia-rh" data-akopen="${esc(a.id)}" aria-expanded="${open}">
     <span class="ia-rt">${a.thumb ? `<img src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>
     <span class="ia-rn"><b>${esc(akNama(a))}</b><small>${a.status === 'ACTIVE' ? '' : `${st[0]} · `}${n.v === 'tunggu' && n.siap && Date.now() < n.siap ? `analisa ${tglJam(new Date(n.siap).toISOString())}` : k.mulai ? `mulai ${dLabelY(k.mulai).replace(/ \d{4}$/, '')}` : ''}</small></span>
-    <span class="ia-rv"><span class="mk-chip ${vc}">${vn}</span></span>
+    <span class="ia-rv"><span class="ia-vi ${vc}" data-akvi role="button" tabindex="0" title="${esc(vn)} — klik untuk alasannya" aria-label="${esc(vn)}, lihat alasan">${AK_SIM[n.v] || '•'}</span></span>
     <span class="ia-rc" data-l="Belanja">${rp(k.t[0])}</span>
     <span class="ia-rc" data-l="${esc(k.hn[0].toUpperCase() + k.hn.slice(1))}">${k.per > 1 ? compact(k.hasilTot) : fmt(k.hasilTot)}</span>
     <span class="ia-rc" data-l="Biaya/${esc(k.hn)}">${k.cpr != null ? rp(k.cpr) : '—'}</span>
     <span class="ia-rc hm" data-l="CTR">${k.ctr != null ? pctTxt(k.ctr, 2) : '—'}</span>
     <span class="ia-rr">${akMini(a)}</span><i class="ia-car">${open ? '▴' : '▾'}</i></button>
+    <div class="ia-vp ${vc}"><b>${esc(vn)}</b>${n.v === 'tunggu' && n.siap && Date.now() < n.siap ? `<span>Dinilai mulai ${esc(tglJam(new Date(n.siap).toISOString()))} — iklan perlu tayang ${AK_JAM} jam dulu.</span>` : ''}${(n.alasan || []).slice(0, 3).map(t => `<span>${esc(t)}</span>`).join('')}${n.saran ? `<em>${esc(n.saran)}</em>` : ''}</div>
     ${open ? akDetail(a, k, n) : ''}</div>`;
 }
 const AK_PRATINJAU = 5;   // per kampanye tampil 5 iklan dulu (yang perlu tindakan di atas), sisanya dibuka lewat tombol
@@ -1758,7 +1763,7 @@ function akCampGroups(list, penuh) {
     return `<section class="mk-card ia-camp"><div class="ia-ch"><div><h3>${esc(c)}</h3><p>${esc(akObj(a0.obj))} · ${fmt(L.length)} iklan${bud ? ' · ' + bud : ''}</p>
       <div class="ia-cc">${cnt.map(([v, n]) => `<span class="mk-chip ${AK_V[v][1]}">${n} ${AK_V[v][0].toLowerCase()}</span>`).join('')}</div></div>
       <div class="ia-cs"><div><span>Hari ini</span><b>${rp(now)}</b></div><div><span>Total</span><b>${rp(sp)}</b></div>${same ? `<div><span>${esc(hn[0].toUpperCase() + hn.slice(1))}</span><b>${hn === 'jangkauan' ? compact(h) : fmt(h)}</b></div><div><span>Biaya/${esc(hn)}</span><b>${h ? rp(sp / h * (hn === 'jangkauan' ? 1000 : 1)) : '—'}</b></div>` : ''}</div></div>
-      <div class="ia-tbh"><span></span><span>Iklan</span><span>Analisa ${AK_JAM} jam</span><span>Belanja</span><span>${same ? esc(hn[0].toUpperCase() + hn.slice(1)) : 'Hasil'}</span><span>Biaya/hasil</span><span class="hm">CTR</span><span>Retensi video</span><span></span></div>
+      <div class="ia-tbh"><span></span><span>Iklan</span><span title="Analisa ${AK_JAM} jam — klik ikon untuk alasannya">Analisa</span><span>Belanja</span><span>${same ? esc(hn[0].toUpperCase() + hn.slice(1)) : 'Hasil'}</span><span>Biaya/hasil</span><span class="hm">CTR</span><span>Retensi video</span><span></span></div>
       ${(semua ? L : L.slice(0, AK_PRATINJAU)).map(akRow).join('')}
       ${L.length > AK_PRATINJAU ? `<button type="button" class="ia-lagi" data-aklagi="${esc(c)}">${semua ? 'Ringkas ▴' : `Lihat ${fmt(L.length - AK_PRATINJAU)} iklan lainnya ▾`}</button>` : ''}</section>`;
   }).join('');
@@ -1787,7 +1792,6 @@ function vAktif(el) {
     const cnt = v => jalan.filter(x => x.n.v === v).length, perlu = cnt('stop') + cnt('kurang') + cnt('masalah');
     const F = S.akF && cnt(S.akF) ? S.akF : '', show = F ? jalan.filter(x => x.n.v === F) : jalan;
     const chips = Object.keys(AK_V).filter(v => cnt(v)).map(v => `<button type="button" class="ia-fc ${AK_V[v][1]}${F === v ? ' on' : ''}" data-akf="${v}"><b>${cnt(v)}</b> ${AK_V[v][0]}</button>`).join('');
-    const sor = (v, judul, sub) => { const L2 = jalan.filter(x => x.n.v === v); return L2.length ? `<article class="mk-card ia-sor ${AK_V[v][1]}"><div class="mk-card-head"><div><h2>${judul}</h2><p>${sub}</p></div></div><ul>${L2.slice(0, 8).map(x => `<li><button type="button" data-akopen="${esc(x.a.id)}" data-akgo><b>${esc(akNama(x.a))}</b><span>${esc(x.n.alasan[0] || '')}</span>${x.n.saran ? `<em>${esc(x.n.saran)}</em>` : ''}</button></li>`).join('')}${L2.length > 8 ? `<li class="ia-more">+${L2.length - 8} iklan lain — saring "${AK_V[v][0]}" di atas</li>` : ''}</ul></article>` : ''; };
     const tunggu = jalan.filter(x => x.n.v === 'tunggu' && x.n.siap && Date.now() < x.n.siap).map(x => x.n.siap).sort((p, q) => p - q)[0];
     body = `<div class="mk-grid mk-kpis">
       ${kpi({ label: 'Iklan berjalan', src: 'ADS', val: fmt(jalan.length), d: perlu ? `<span class="mk-delta down">${fmt(perlu)} perlu dicek</span>` : '<span class="mk-delta up">tidak ada masalah</span>', foot: 'termasuk yang sedang ditinjau Meta', to: 'ak:isu' })}
@@ -1797,7 +1801,6 @@ function vAktif(el) {
     </div>
     <div class="ia-fil"><span>Analisa ${AK_JAM} jam</span>${F ? '<button type="button" class="ia-fc" data-akf="">Semua</button>' : ''}${chips}</div>
     ${tunggu ? `<p class="ia-note ia-wait">Iklan dinilai (retensi video dulu, lalu biaya & klik) setelah tayang ${AK_JAM} jam. Analisa berikutnya mulai ${esc(tglJam(new Date(tunggu).toISOString()))}.</p>` : ''}
-    <div class="ak-isu">${sor('stop', 'Hentikan / revisi', 'Video cepat ditinggal penonton atau belanja tanpa hasil')}${sor('kurang', 'Kurang perform', 'Retensi atau klik di bawah patokan — perlu perbaikan')}${sor('masalah', 'Bermasalah di Meta', 'Ditolak atau ada kendala penayangan/pembayaran')}${sor('perform', 'Perform · layak scale up', 'Video ditonton & biaya wajar — rekomendasi naikkan budget')}</div>
     <div class="ak-grid">${akCampGroups(show, !!F)}</div>`;
   }
   const hentiHtml = henti.length ? `<details class="mk-card ak-henti"${S.akHenti ? ' open' : ''}><summary>Baru berhenti (belanja 3 hari terakhir) · ${fmt(henti.length)} iklan</summary>${akCampGroups(henti)}</details>` : '';
@@ -1825,7 +1828,8 @@ const AKAI_KEP = { 'scale up': ['Scale up', 'good'], pertahankan: ['Pertahankan'
 document.addEventListener('click', e => { const bk = e.target.closest?.('[data-akaibuka]'); if (!bk) return; e.stopPropagation(); const it = bk.closest('.akai-it'), id = bk.dataset.akaibuka, on = !it.classList.contains('on'); it.classList.toggle('on', on); bk.setAttribute('aria-expanded', on); on ? AKAI.buka.add(id) : AKAI.buka.delete(id); }, true);
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-akailagi]'); if (!b) return; e.stopPropagation(); const w = b.closest('.akai-lw'), cut = w.classList.toggle('cut'); b.textContent = cut ? `Lihat ${b.dataset.n} iklan lainnya ▾` : 'Tampilkan lebih sedikit ▴'; }, true);
 const AKAI_SIM = { 'scale up': '↑', pertahankan: '✓', 'revisi materi': '✎', hentikan: '✕', 'tunggu data': '…' };
-const akaiDini = x => { const s = akSejak(x.a), umur = s ? (Date.now() - s) / 36e5 : null, v = x.a.vid; return { umur, dini: (umur != null && umur < AK_JAM) || (x.a.type === 'video' ? (v?.putar || 0) < AK_RT_MIN : (x.k.t[1] || 0) < 500) }; };
+// Terlalu dini (owner 17 Des): tayang < 12 jam ATAU belum menunjukkan performa apa pun (tanpa tayangan, atau tanpa tontonan/klik/hasil sama sekali).
+const akaiDini = x => { const s = akSejak(x.a), umur = s ? (Date.now() - s) / 36e5 : null, t = x.k.t || [], kosong = !t[1] || (!t[3] && !x.k.hasilTot && !(x.a.vid?.tonton3 || x.a.vid?.putar)); return { umur, kosong, dini: (umur != null && umur < AK_JAM) || kosong }; };
 const akaiUmur = h => h == null ? 'umur ?' : h < 1 ? 'tayang < 1 jam' : h < 48 ? `tayang ${Math.floor(h)} jam` : `tayang ${Math.floor(h / 24)} hari`;
 function akaiCalon() { return LIVE.doc ? akSemua().filter(x => AK_JALAN.includes(x.a.status)) : []; }
 function akaiTampil(L) {
@@ -1901,10 +1905,10 @@ function vAkAI(el) {
         <span class="ia-rt">${x.a.thumb ? `<img src="${esc(x.a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>
         <span class="akai-rn"><b>${esc(akNama(x.a))}</b><small>${esc(x.a.camp)}${x.a.boost ? ' · Boost' : ''}</small></span>
         <span class="mk-chip ${AK_V[x.n.v][1]}">${AK_V[x.n.v][0]}</span>
-        <span class="akai-um${d.dini ? ' dini' : ''}">${d.dini ? '⚠ ' : ''}${akaiUmur(d.umur)}${x.a.type === 'video' && (x.a.vid?.putar || 0) < AK_RT_MIN ? ` · ${fmt(x.a.vid?.putar || 0)} putar` : ''}</span>
+        <span class="akai-um${d.dini ? ' dini' : ''}">${d.dini ? '⚠ ' : ''}${akaiUmur(d.umur)}${d.kosong ? ' · belum ada performa' : ''}</span>
         <span class="akai-sp">${rp(x.k.t[0])}</span></label>`; }).join('') || '<p class="mk-empty">Tidak ada iklan yang cocok dengan saringan.</p>'}</div>`;
   const warn = dini.length ? `<div class="akai-warn" role="alert"><b>⚠ ${dini.length === sel.length ? 'Semua' : fmt(dini.length) + ' dari ' + fmt(sel.length)} iklan yang dipilih masih terlalu dini dievaluasi</b>
-      <span>${dini.length === 1 ? 'Iklan ini' : 'Iklan-iklan ini'} baru tayang kurang dari ${AK_JAM} jam atau datanya belum cukup (video perlu ±${AK_RT_MIN} pemutaran, gambar ±500 tayangan). Meta masih dalam fase belajar — hasil AI hanya gambaran awal. <b>Jangan buru-buru menghentikan atau mengubah iklan.</b>${Number.isFinite(siapPaling) ? ` Analisa ideal mulai ${esc(tglJam(new Date(siapPaling).toISOString()))}.` : ''}</span>
+      <span>${dini.length === 1 ? 'Iklan ini' : 'Iklan-iklan ini'} baru tayang kurang dari ${AK_JAM} jam atau belum menunjukkan performa apa pun (belum ada tayangan, tontonan, klik, maupun hasil). Meta masih dalam fase belajar — hasil AI hanya gambaran awal. <b>Jangan buru-buru menghentikan atau mengubah iklan.</b>${Number.isFinite(siapPaling) ? ` Analisa ideal mulai ${esc(tglJam(new Date(siapPaling).toISOString()))}.` : ''}</span>
       <label class="akai-ok"><input type="checkbox" data-akaiyakin${AKAI.yakin ? ' checked' : ''}> Saya mengerti, tetap analisa sekarang</label></div>` : '';
   const bisa = sel.length && (!dini.length || AKAI.yakin) && !AKAI.busy, listTop = el.querySelector('.akai-list')?.scrollTop || 0;
   const steps = ['Menyiapkan data', 'Menarik data Meta real-time', 'Claude menganalisa retensi & biaya', 'Menyusun saran'];
