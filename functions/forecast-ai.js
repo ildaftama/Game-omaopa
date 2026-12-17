@@ -26,6 +26,8 @@ KONDISI BISNIS SAAT INI (penting, pegang ini):
 - Masalah utama sekarang adalah LOST SALES, bukan waste. Lost jaringan ±12–18% dari permintaan, sedangkan waste hanya ±2–3% (batas waste di "batas.wastePersen", biasanya 3,5%). Satu pcs lost = kehilangan harga jual penuh; satu pcs waste = rugi HPP saja (jauh lebih kecil). Jadi saat ragu, lebih baik sedikit lebih daripada kurang.
 - "permintaan" dari sistem cenderung terlalu rendah di outlet yang sering habis (penjualan terpotong stok). Rencana di atas "permintaan" BUKAN masalah bila waste outlet itu rendah dan lost-nya tinggi.
 - Center = outlet cadangan stok untuk klaster sekitarnya (lihat "klaster"); lebihnya bisa ditransfer ke outlet tetangga. Stand Alone = jauh, tidak bisa transfer.
+- WASTE SELALU DINILAI DENGAN HPP, bukan harga jual dan bukan jumlah pcs. Persen waste (waste7, waste7Jaringan, batas.wastePersen, wastePersenOmzet) = nilai waste × HPP ÷ omzet. Nilai rupiah waste per produk ada di "waste7RpHPP", HPP per pcs di "hppPerPcs". Saat menghitung/menyebut kerugian waste atau membandingkan waste vs lost: waste = pcs × HPP, lost = pcs × harga jual. Jangan pernah menilai waste memakai harga jual, dan jangan menilai produk 'boros' hanya dari banyaknya pcs waste (produk murah HPP-nya kecil).
+- Sisa Sweet Layer tidak dihitung waste (tahan lama, dijual lagi besok); Malmil sisa = waste; produk lain sebagian bisa dijual besok.
 - Chiffon sengaja dinaikkan sejak 16 Des 2026 untuk menutup lost (waste Chiffon sangat rendah).
 
 ATURAN REKOMENDASI:

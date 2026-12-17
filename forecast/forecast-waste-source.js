@@ -31,11 +31,12 @@ window.ForecastWasteSource=(()=>{
  function manualPcs(){const cols=window.ForecastDailyRecap?.COLS||[],out={};
   for(const [d,doc] of Object.entries(manual))for(const [id,v] of Object.entries(doc?.o||{})){for(const c of cols){const keys=c[3]===1?[c[0]]:[1,2,3].map(i=>c[0]+i);let s=0,has=false;for(const k of keys)if(typeof v?.[k]==='number'){s+=v[k];has=true;}if(has)((out[d]||={})[id]||={})[c[2]]=s;}}
   return out;}
+ let lastHpp=null;
  function build(){
   const S=window.STOCK_DAILY,E=window.ForecastEsbWaste,LD=window.ForecastLostDaily,R=window.DAILY_RECAP_SUMMARY;
   if(!S&&!E)return;
   if(!sheet||sheet.src!==(R||window.WASTE_LOST_ITEMS)){const src=R||window.WASTE_LOST_ITEMS;sheet={src,items:{...(R?.wasteItems||window.WASTE_LOST_ITEMS||{})},waste:{...(R?.waste||{})},lost:{...(R?.lostSalesMinutes||{})}};}
-  const hpp=hppTable(sheet.items),man=manualPcs(),items={...sheet.items},waste={...sheet.waste},lost={...sheet.lost},t=today();
+  const hpp=hppTable(sheet.items);lastHpp=hpp;const man=manualPcs(),items={...sheet.items},waste={...sheet.waste},lost={...sheet.lost},t=today();
   let days=0;
   for(let d=FROM;d<t;d=shift(d,1)){
    const nd=shift(d,1),dr=S?.days?.[nd],es=E?.days?.[nd],mn=man[d];
@@ -66,5 +67,5 @@ window.ForecastWasteSource=(()=>{
   manualStop=api.listenRange(shift(today(),-MANUAL_DAYS),docs=>{manual=docs||{};kick();});}
  for(const ev of ['forecast-data-refreshed','forecast-sources-loaded','forecast-esb-waste','forecast-lost-daily','pcs-data-loaded'])window.addEventListener(ev,()=>{if(ev==='forecast-data-refreshed')sheet=null;watchManual();kick();});
  setTimeout(()=>{watchManual();kick();},0);
- return {LOST_K,manual:()=>manualStop?manual:null,rebuild:()=>{sheet=null;build();},stop(){manualStop?.();manualStop=null;}};
+ return {hpp:l=>{try{return lastHpp?.(l)||0;}catch{return 0;}},LOST_K,manual:()=>manualStop?manual:null,rebuild:()=>{sheet=null;build();},stop(){manualStop?.();manualStop=null;}};
 })();
