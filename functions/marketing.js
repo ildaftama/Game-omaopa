@@ -815,7 +815,8 @@ async function analisaBerjalan(req, KEY, TOKEN) {
     const s = await db().collection('marketingAI').orderBy('dibuat', 'desc').limit(80).get();
     return { list: s.docs.filter((x) => x.get('meta')?.peran === 'berjalan').slice(0, 10).map((x) => ({ id: x.id, pada: iso(x.get('dibuat')), oleh: x.get('meta')?.oleh || '', n: x.get('ringkas')?.iklan || 0, rp: x.get('meta')?.rp || 0, ringkasan: potong(x.get('hasil')?.ringkasan, 200) })) };
   }
-  if (d.aksi === 'buka') { const s = await db().doc('marketingAI/' + (potong(d.id, 100) || '-')).get(); if (!s.exists || s.get('meta')?.peran !== 'berjalan') throw new HttpsError('not-found', 'Analisa tidak ditemukan.'); return { ...s.get('hasil'), meta: s.get('meta'), data: s.get('data') || null }; }
+  if (d.aksi === 'buka') { const s = await db().doc('marketingAI/' + (potong(d.id, 100) || '-')).get(); if (!s.exists || s.get('meta')?.peran !== 'berjalan') throw new HttpsError('not-found', 'Analisa tidak ditemukan.'); return { ...s.get('hasil'), meta: s.get('meta'), data: s.get('data') || null, obrolan: s.get('obrolan') || [], id: s.id }; }
+  if (d.aksi === 'tanya') return tanyaLanjut(p, d, KEY);
   const L = (Array.isArray(d.iklan) ? d.iklan : []).filter((x) => x && /^\d{5,25}$/.test(String(x.id)) && /^act_\d{5,25}$/.test(String(x.acc))).slice(0, BJ_MAKS);
   if (!L.length) throw new HttpsError('invalid-argument', 'Pilih minimal satu iklan.');
   const cadangan = JSON.stringify(d.cadangan || {}); if (cadangan.length > 150000) throw new HttpsError('invalid-argument', 'Data terlalu besar.');
@@ -864,9 +865,56 @@ async function analisaBerjalan(req, KEY, TOKEN) {
     realtime, iklanN: L.length, gagalMeta: gagal.length, oleh: p.nama || (p.master ? 'Master' : 'Marketing'), sisa: Math.max(0, maks - n), pada: new Date().toISOString() };
   const ref = db().collection('marketingAI').doc();
   const ringkasData = iklan.map((x) => ({ id: x.id, nama: potong(x.nama, 80), umur: x.umur_jam, dini: x.terlalu_dini, belanja: x.total?.belanja || 0, tayang: x.total?.tayang || 0, chat: x.total?.chat || 0 }));
+  const isiGz = require('zlib').gzipSync(Buffer.from(isi, 'utf8')).toString('base64');
   await Promise.all([ref.set({ hasil, meta, ringkas: { jenis: 'berjalan', iklan: L.length, tujuan: 'Analisa iklan berjalan' }, data: ringkasData, uid: p.uid, dibuat: TS() }),
+    isiGz.length < 900000 ? ref.collection('konteks').doc('isi').set({ isiGz, catatan: potong(d.catatan, 500) || '', dibuat: TS() }) : null,
     db().doc('marketingAkses/_aiBiaya').set({ rp: admin.firestore.FieldValue.increment(meta.rp), total: admin.firestore.FieldValue.increment(1) }, { merge: true })]);
-  return { ...hasil, meta, data: ringkasData, id: ref.id };
+  return { ...hasil, meta, data: ringkasData, obrolan: [], id: ref.id };
+}
+// Tanya lanjut: obrolan di atas satu hasil analisa. Konteks = data iklan yang dianalisa (marketingAI/{id}/konteks/isi) + hasil analisa.
+// Tidak memakai jatah harian analisa; dibatasi TANYA_MAKS pertanyaan per analisa. Biaya ditambahkan ke meta.rp analisa itu.
+const TANYA_MAKS = 15;
+const TANYA_SISTEM = BJ_SISTEM + `
+
+MODE TANYA LANJUT: analisa sudah Anda kerjakan sebelumnya (hasilnya ada di pesan pertama bersama data iklannya). Sekarang tim marketing bertanya lebih lanjut.
+- Jawab langsung pertanyaannya dengan teks biasa (BUKAN JSON), memakai angka dari data. Bila data tidak memuat jawabannya, katakan terus terang dan sarankan cara mengeceknya.
+- Boleh membuat naskah/ide materi, teks iklan, atau langkah pengaturan di Meta Ads Manager bila diminta. Jangan mengarang produk, harga, atau promo yang tidak disebut tim.
+- Data bersifat potret saat analisa dibuat (lihat waktu_sekarang_wib di data); ingatkan bila pertanyaan butuh data yang lebih baru.
+- Format: paragraf pendek, daftar pakai "- " atau "1. ", tebal pakai **teks**. Tanpa judul markdown (#) dan tanpa tabel. Umumnya ≤ 200 kata kecuali diminta rinci.`;
+async function tanyaLanjut(p, d, KEY) {
+  const id = potong(d.id, 100) || '-', q = String(d.tanya || '').trim().slice(0, 1500);
+  if (q.length < 2) throw new HttpsError('invalid-argument', 'Tulis pertanyaannya dulu.');
+  const ref = db().doc('marketingAI/' + id), [s, k] = await Promise.all([ref.get(), ref.collection('konteks').doc('isi').get()]);
+  if (!s.exists || s.get('meta')?.peran !== 'berjalan') throw new HttpsError('not-found', 'Analisa tidak ditemukan.');
+  const lama = s.get('obrolan') || [], nTanya = lama.filter((x) => x.peran === 'user').length;
+  if (nTanya >= TANYA_MAKS) throw new HttpsError('resource-exhausted', `Obrolan untuk analisa ini sudah ${TANYA_MAKS} pertanyaan. Jalankan analisa baru untuk data terkini.`);
+  let isi = null; try { if (k.exists) isi = require('zlib').gunzipSync(Buffer.from(k.get('isiGz'), 'base64')).toString('utf8'); } catch (e) { isi = null; }
+  const ctx = (isi ? `Data iklan yang Anda analisa (JSON):\n${isi}` : `Data rinci analisa ini tidak tersimpan (analisa lama). Ringkasan per iklan:\n${JSON.stringify(s.get('data') || [])}`) +
+    (k.exists && k.get('catatan') ? `\n\nCatatan tim saat minta analisa: ${k.get('catatan')}` : '') +
+    `\n\nHasil analisa Anda (JSON):\n${JSON.stringify(s.get('hasil') || {})}`;
+  const messages = [];
+  lama.forEach((x, i) => { const c = { type: 'text', text: (x.peran === 'user' ? `${x.oleh || 'Tim'}: ` : '') + x.teks };
+    if (i === 0) messages.push({ role: 'user', content: [{ type: 'text', text: ctx, cache_control: { type: 'ephemeral' } }, c] });
+    else messages.push({ role: x.peran === 'user' ? 'user' : 'assistant', content: [c] }); });
+  const nama = p.nama || (p.master ? 'Master' : 'Marketing'), qc = { type: 'text', text: `${nama}: ${q}` };
+  if (!messages.length) messages.push({ role: 'user', content: [{ type: 'text', text: ctx, cache_control: { type: 'ephemeral' } }, qc] });
+  else messages.push({ role: 'user', content: [qc] });
+  const Anthropic = require('@anthropic-ai/sdk').default, client = new Anthropic({ apiKey: KEY.value() });
+  let msg;
+  try {
+    msg = await client.beta.messages.stream({ model: AI_MODEL, max_tokens: 16000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      output_config: { effort: 'medium' }, system: TANYA_SISTEM, messages }).finalMessage();
+  } catch (e) {
+    const st = e && e.status; console.error('tanyaLanjut', st, e && e.message);
+    throw new HttpsError('unavailable', st === 401 ? 'Kunci API Claude tidak valid.' : st === 429 || st === 529 ? 'Claude sedang sibuk, coba lagi sebentar.' : st === 400 && /credit/i.test(String(e.message)) ? 'Saldo Claude API habis — isi ulang di console.anthropic.com.' : 'AI gagal menjawab, coba lagi.');
+  }
+  if (msg.stop_reason === 'refusal') throw new HttpsError('failed-precondition', 'Claude menolak menjawab pertanyaan ini.');
+  const teks = merek(msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim()) || '(AI tidak memberi jawaban — coba ulangi dengan kalimat lain.)';
+  const u = msg.usage || {}, usd = ((u.input_tokens || 0) * AI_HARGA.in + (u.cache_creation_input_tokens || 0) * AI_HARGA.in * 1.25 + (u.cache_read_input_tokens || 0) * AI_HARGA.in * 0.1 + (u.output_tokens || 0) * AI_HARGA.out) / 1e6, rp = Math.round(usd * AI_HARGA.kurs);
+  const pada = new Date().toISOString(), baru = [{ peran: 'user', teks: q, oleh: nama, uid: p.uid, pada }, { peran: 'ai', teks: potong(teks, 20000), rp, pada, ...(msg.stop_reason === 'max_tokens' ? { terpotong: true } : {}) }];
+  await Promise.all([ref.update({ obrolan: admin.firestore.FieldValue.arrayUnion(...baru), 'meta.rp': admin.firestore.FieldValue.increment(rp), 'meta.tanyaN': admin.firestore.FieldValue.increment(1) }),
+    db().doc('marketingAkses/_aiBiaya').set({ rp: admin.firestore.FieldValue.increment(rp) }, { merge: true })]);
+  return { obrolan: [...lama, ...baru], rp, sisa: TANYA_MAKS - nTanya - 1 };
 }
 exports.buatAnalisaBerjalan = () => { const KEY = defineSecret('ANTHROPIC_API_KEY'), TOKEN = defineSecret('META_ADS_TOKEN');
   return onCall({ secrets: [KEY, TOKEN], timeoutSeconds: 540, memory: '512MiB' }, (req) => analisaBerjalan(req, KEY, TOKEN)); };
