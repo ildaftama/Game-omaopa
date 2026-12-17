@@ -4,6 +4,12 @@ name: Metrik marketing (harian)
 on:
   schedule:
     - cron: '0 23 * * *'
+  # Jadwal bawaan GitHub sering telat 4-11 jam (17 Des baru jalan 10.01 WIB, 18 Des belum jalan jam 06.47).
+  # Pemicu utama (owner 18 Des): ikut selesainya sinkron pesanan yang dipicu Apps Script tiap pagi ±07.57 WIB,
+  # yang selalu tepat waktu. Jadwal di atas tetap sebagai cadangan.
+  workflow_run:
+    workflows: ['Sinkronisasi pesanan & penjualan (tiap jam)']
+    types: [completed]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,6 +18,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pull:
+    # Sinkron pesanan juga jalan tiap jam lewat jadwal; hanya putaran pagi dari Apps Script (workflow_dispatch) yang dipakai.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
