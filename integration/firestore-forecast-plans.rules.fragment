@@ -515,9 +515,10 @@ match /forecastDraftLive/{date} {
 
 // Owner 2026-12-15 (halaman /marketing) — ditempel sebagai blok tambahan di awal rules live, tanpa
 // mengubah aturan di atas (izin dari blok match yang sama digabung OR oleh Firestore).
-// Dok metrik marketing juga dibaca akun Admin CS & Marketing.
+// Dok metrik marketing juga dibaca akun Admin CS & Marketing. 17 Des: + arsip Google (a1) & iklan berjalan (a2)
+// supaya Staf Marketing bisa membuka Iklan aktif & Analisa AI (sebelumnya permission-denied).
 match /forecastPlans/{key} {
-  allow read: if key == 'reference_00000000000000a0_0' && forecastUserIn(['cs','marketing']);
+  allow read: if key in ['reference_00000000000000a0_0', 'reference_00000000000000a1_0', 'reference_00000000000000a2_0'] && forecastUserIn(['cs','marketing']);
 }
 // Peran 'marketing' (hanya halaman /marketing) boleh diberikan Master.
 function forecastMarketingUserValid(d) {
