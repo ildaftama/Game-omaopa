@@ -1820,8 +1820,11 @@ function vAktif(el) {
 // Membuka tab Iklan aktif = notifikasi iklan dianggap terbaca.
 function akAI_seen() { if (akBaru()) { akTandaiLihat(); akBadges(); } }
 // ---------- Tab Analisa AI iklan berjalan (owner 16 Des): pilih 1 / beberapa / semua iklan → Claude Opus, data Meta real-time ----------
-const AKAI = { mode: 'semua', pilih: new Set(), f: { jenis: '', camp: '', v: '', q: '' }, catatan: '', yakin: false, busy: false, step: 0, hasil: null, err: '', riwayat: null, rOpen: '' };
+const AKAI = { mode: 'semua', pilih: new Set(), f: { jenis: '', camp: '', v: '', q: '' }, catatan: '', yakin: false, busy: false, step: 0, hasil: null, err: '', riwayat: null, rOpen: '', buka: new Set() };
 const AKAI_KEP = { 'scale up': ['Scale up', 'good'], pertahankan: ['Pertahankan', 'good'], 'revisi materi': ['Revisi materi', 'mid'], hentikan: ['Hentikan', 'bad'], 'tunggu data': ['Tunggu data', ''] };
+document.addEventListener('click', e => { const bk = e.target.closest?.('[data-akaibuka]'); if (!bk) return; e.stopPropagation(); const it = bk.closest('.akai-it'), id = bk.dataset.akaibuka, on = !it.classList.contains('on'); it.classList.toggle('on', on); bk.setAttribute('aria-expanded', on); on ? AKAI.buka.add(id) : AKAI.buka.delete(id); }, true);
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-akailagi]'); if (!b) return; e.stopPropagation(); const w = b.closest('.akai-lw'), cut = w.classList.toggle('cut'); b.textContent = cut ? `Lihat ${b.dataset.n} iklan lainnya ▾` : 'Tampilkan lebih sedikit ▴'; }, true);
+const AKAI_SIM = { 'scale up': '↑', pertahankan: '✓', 'revisi materi': '✎', hentikan: '✕', 'tunggu data': '…' };
 const akaiDini = x => { const s = akSejak(x.a), umur = s ? (Date.now() - s) / 36e5 : null, v = x.a.vid; return { umur, dini: (umur != null && umur < AK_JAM) || (x.a.type === 'video' ? (v?.putar || 0) < AK_RT_MIN : (x.k.t[1] || 0) < 500) }; };
 const akaiUmur = h => h == null ? 'umur ?' : h < 1 ? 'tayang < 1 jam' : h < 48 ? `tayang ${Math.floor(h)} jam` : `tayang ${Math.floor(h / 24)} hari`;
 function akaiCalon() { return LIVE.doc ? akSemua().filter(x => AK_JALAN.includes(x.a.status)) : []; }
@@ -1849,7 +1852,7 @@ async function akaiJalan(sel) {
   if (AKAI.busy || !sel.length) return;
   AKAI.busy = true; AKAI.err = ''; AKAI.hasil = null; AKAI.step = 1; render();
   const tm = [setTimeout(() => { AKAI.step = 2; if (S.tab === 'akai') render(); }, 6000), setTimeout(() => { AKAI.step = 3; if (S.tab === 'akai') render(); }, 40000)];
-  try { const r = await CALL('mkAnalisaBerjalan', { ...akaiKirimData(sel), catatan: AKAI.catatan.slice(0, 500) }); AKAI.hasil = r; AKAI.riwayat = null; BIAYA = null; }
+  try { const r = await CALL('mkAnalisaBerjalan', { ...akaiKirimData(sel), catatan: AKAI.catatan.slice(0, 500) }); AKAI.hasil = r; AKAI.buka = new Set(); AKAI.riwayat = null; BIAYA = null; }
   catch (e) { AKAI.err = errMsg(e, 'Analisa AI gagal, coba lagi.'); }
   finally { tm.forEach(clearTimeout); AKAI.busy = false; AKAI.step = 0; if (S.tab === 'akai') { render(); document.querySelector('.akai-res, .akai-err')?.scrollIntoView({ block: 'start' }); scrollBy(0, -90); } }
 }
@@ -1865,14 +1868,18 @@ function akaiHasilHtml(r) {
       ${r.prioritas?.length ? `<div class="akai-pr"><h4>Yang perlu dikerjakan dulu</h4><ol>${r.prioritas.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>` : ''}
       ${r.peringatan?.length ? `<ul class="akai-wr">${r.peringatan.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       ${m.gagalMeta ? '<p class="ia-note">Sebagian data tidak bisa ditarik real-time dari Meta — untuk iklan itu AI memakai data tarikan terakhir (per jam).</p>' : ''}</article>
-    <div class="akai-grid">${urut.map(x => { const [nm, c] = AKAI_KEP[x.keputusan] || [x.keputusan, ''], d = nama[x.id] || {}, sk = x.skor_retensi;
-      return `<article class="mk-card akai-ik ${c}"><div class="akai-ih"><div><b>${esc(x.nama || d.nama || '')}</b><small>${d.umur != null ? akaiUmur(d.umur) : ''}${d.dini ? ' · <span class="akai-dini">terlalu dini</span>' : ''}${d.belanja ? ` · ${rpFull(d.belanja)}` : ''}</small></div>
-        <span class="mk-chip ${c}">${esc(nm)}</span></div>
-        <div class="akai-meta">${sk >= 0 ? `<span class="ia-sk ${sk >= 60 ? 'good' : sk >= 35 ? 'mid' : 'bad'}">${sk}</span><span>skor retensi</span>` : '<span>bukan video / belum ada data tonton</span>'}<span class="akai-yk">keyakinan ${esc(x.yakin)}</span></div>
-        ${x.diagnosa_retensi ? `<p class="akai-dg"><b>Retensi:</b> ${esc(x.diagnosa_retensi)}</p>` : ''}
-        ${x.temuan?.length ? `<ul class="akai-tm">${x.temuan.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-        ${x.saran?.length ? `<div class="akai-sr"><b>Saran</b><ul>${x.saran.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
-        ${LIVE.doc?.ads?.some(a => a.id === x.id) ? `<button type="button" class="mk-quiet akai-go" data-akaigo="${esc(x.id)}">Lihat data iklan ›</button>` : ''}</article>`; }).join('')}</div></section>`;
+    <article class="mk-card akai-ls"><div class="akai-lh"><h3>Rincian per iklan</h3><small>Ketuk iklan untuk melihat analisa & saran AI</small></div><div class="akai-lw${urut.length > 8 ? ' cut' : ''}">${urut.map((x, i) => { const [nm, c] = AKAI_KEP[x.keputusan] || [x.keputusan, ''], d = nama[x.id] || {}, sk = x.skor_retensi, on = AKAI.buka.has(x.id);
+      return `<div class="akai-it${on ? ' on' : ''}${i >= 8 ? ' lebih' : ''}"><button type="button" class="akai-ib" data-akaibuka="${esc(x.id)}" aria-expanded="${on}">
+        <span class="akai-sy ${c}" title="${esc(nm)}" aria-hidden="true">${AKAI_SIM[x.keputusan] || '•'}</span>
+        <span class="akai-in"><b>${esc(x.nama || d.nama || '')}</b><small>${d.umur != null ? akaiUmur(d.umur) : ''}${d.dini ? ' · <span class="akai-dini">terlalu dini</span>' : ''}${d.belanja ? ` · ${rpFull(d.belanja)}` : ''}</small></span>
+        ${sk >= 0 ? `<span class="ia-sk ${sk >= 60 ? 'good' : sk >= 35 ? 'mid' : 'bad'}" title="Skor retensi video">${sk}</span>` : '<span class="akai-nsk" title="Bukan video / belum ada data tonton">–</span>'}
+        <span class="akai-kp ${c}">${esc(nm)}</span><span class="ia-caret" aria-hidden="true">▾</span></button>
+        <div class="akai-rc">
+          <div class="akai-meta">${sk >= 0 ? `<span>Skor retensi <b>${sk}</b>/100</span>` : '<span>Bukan video / belum ada data tonton</span>'}<span class="akai-yk">keyakinan ${esc(x.yakin)}</span></div>
+          ${x.diagnosa_retensi ? `<p class="akai-dg"><b>Retensi:</b> ${esc(x.diagnosa_retensi)}</p>` : ''}
+          ${x.temuan?.length ? `<ul class="akai-tm">${x.temuan.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+          ${x.saran?.length ? `<div class="akai-sr"><b>Saran</b><ul>${x.saran.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+          ${LIVE.doc?.ads?.some(a => a.id === x.id) ? `<button type="button" class="mk-quiet akai-go" data-akaigo="${esc(x.id)}">Lihat data iklan ›</button>` : ''}</div></div>`; }).join('')}${urut.length > 8 ? `<button type="button" class="akai-lagi" data-akailagi data-n="${urut.length - 8}">Lihat ${urut.length - 8} iklan lainnya ▾</button>` : ''}</div></article></section>`;
 }
 function vAkAI(el) {
   if (!LIVE.at || (LIVE.busy && !LIVE.doc)) { el.innerHTML = '<article class="mk-card"><p class="mk-empty">Memuat iklan berjalan…</p></article>'; liveLoad(); return; }
@@ -1920,7 +1927,7 @@ function vAkAI(el) {
     if (e.target.closest('[data-akainone]')) { AKAI.pilih.clear(); return render(); }
     if (e.target.closest('[data-akaijalan]')) return akaiJalan(sel);
     const go = e.target.closest('[data-akaigo]'); if (go) return akBuka(go.dataset.akaigo);
-    const rw = e.target.closest('[data-akairw]'); if (rw) { const id = rw.dataset.akairw; AKAI.err = ''; CALL('mkAnalisaBerjalan', { aksi: 'buka', id }).then(r => { AKAI.hasil = r; render(); document.querySelector('.akai-res')?.scrollIntoView({ block: 'start' }); scrollBy(0, -90); }).catch(e2 => { AKAI.err = errMsg(e2, 'Analisa gagal dibuka.'); render(); }); }
+    const rw = e.target.closest('[data-akairw]'); if (rw) { const id = rw.dataset.akairw; AKAI.err = ''; CALL('mkAnalisaBerjalan', { aksi: 'buka', id }).then(r => { AKAI.hasil = r; AKAI.buka = new Set(); render(); document.querySelector('.akai-res')?.scrollIntoView({ block: 'start' }); scrollBy(0, -90); }).catch(e2 => { AKAI.err = errMsg(e2, 'Analisa gagal dibuka.'); render(); }); }
   };
   el.onchange = e => {
     const p = e.target.closest('[data-akaip]'); if (p) { const id = p.dataset.akaip; if (AKAI.mode === 'satu') AKAI.pilih = new Set([id]); else if (p.checked) { if (AKAI.pilih.size < 30) AKAI.pilih.add(id); } else AKAI.pilih.delete(id); return render(); }
