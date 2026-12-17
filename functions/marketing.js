@@ -870,3 +870,16 @@ async function analisaBerjalan(req, KEY, TOKEN) {
 }
 exports.buatAnalisaBerjalan = () => { const KEY = defineSecret('ANTHROPIC_API_KEY'), TOKEN = defineSecret('META_ADS_TOKEN');
   return onCall({ secrets: [KEY, TOKEN], timeoutSeconds: 540, memory: '512MiB' }, (req) => analisaBerjalan(req, KEY, TOKEN)); };
+
+// ---------- Tarikan "Iklan aktif" terjadwal (owner 17 Des 2026: data berhenti sejak 12.20 karena jadwal GitHub sering terlewat) ----------
+// Tiap jam 07.05–21.05 WIB lewat Cloud Scheduler. Isi = sama persis dengan integration/marketing-live.mjs (inti bersama marketing-live-core.mjs).
+exports.buatLiveTarik = () => { const { onSchedule } = require('firebase-functions/v2/scheduler'); const TOKEN = defineSecret('META_ADS_TOKEN');
+  return onSchedule({ schedule: '5 7-21 * * *', timeZone: 'Asia/Jakarta', secrets: [TOKEN], timeoutSeconds: 300, memory: '512MiB', retryCount: 1 }, async () => {
+    const zlib = require('zlib'), { createHash } = require('crypto');
+    const { pullLive, LIVE_KEY } = await import('./marketing-live-core.mjs');
+    const doc = await pullLive(TOKEN.value().trim());
+    const raw = Buffer.from(JSON.stringify(doc), 'utf8'), payload = zlib.gzipSync(raw).toString('base64');
+    if (payload.length > 900000) throw new Error('Dokumen iklan aktif terlalu besar: ' + payload.length);
+    await db().doc('forecastPlans/' + LIVE_KEY).set({ schemaVersion: 2, kind: 'reference-chunk', payload, sha256: createHash('sha256').update(raw).digest('hex'), updatedBy: 'mkLiveTarik', updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+    console.log('mkLiveTarik', doc.ads.length, 'iklan', Math.round(payload.length / 1024) + ' KB');
+  }); };

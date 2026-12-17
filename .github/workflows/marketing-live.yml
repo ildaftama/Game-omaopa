@@ -2,9 +2,9 @@ name: Iklan aktif (tiap 1 jam)
 # Owner 2026-12-16: tab Iklan Meta › Iklan aktif. Tarikan ringan hanya untuk iklan yang sedang berjalan /
 # ditinjau / bermasalah (hanya baca dari Meta), ditulis ke dokumen privat kecil di Firestore.
 # Jalan tiap 1 jam 07.00–21.00 WIB (00–14 UTC; owner 16 Des minta per jam), bisa juga dijalankan manual.
+# 17 Des: jadwal GitHub sering terlewat (hanya 2 dari ±15 jalan) → jadwal dipindah ke fungsi Firebase mkLiveTarik.
+# Workflow ini tetap ada untuk dijalankan manual.
 on:
-  schedule:
-    - cron: '5 0-14 * * *'
   workflow_dispatch:
 permissions:
   contents: read

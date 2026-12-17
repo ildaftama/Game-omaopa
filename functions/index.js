@@ -4469,6 +4469,7 @@ exports.mkAnalisaIklan = _mk.buatAnalisaIklan();   // analisa iklan Claude (owne
 exports.mkVideo = _mk.mkVideo;   // perantara video reel IG untuk bingkai analisa AI (owner 16 Des 2026)
 exports.mkPasang = _mk.buatPasangIklan();   // pasang iklan yang disetujui ke Meta (owner 16 Des 2026), rahasia META_ADS_TOKEN
 exports.mkAnalisaBerjalan = _mk.buatAnalisaBerjalan();   // analisa AI iklan berjalan, data Meta real-time (owner 16 Des 2026), rahasia ANTHROPIC_API_KEY + META_ADS_TOKEN
+exports.mkLiveTarik = _mk.buatLiveTarik();   // tarik data Iklan aktif tiap jam 07.05–21.05 WIB (owner 17 Des 2026; menggantikan jadwal GitHub yang sering terlewat)
 exports.mkIklan = _mk.mkIklan;   // persetujuan iklan + riwayat biaya AI (owner 16 Des 2026)
 // Tanya AI di Buat forecast (owner 16 Des 2026) — kode di forecast-ai.js, rahasia ANTHROPIC_API_KEY
 exports.fcTanyaAI = require('./forecast-ai').buatTanyaAI();
