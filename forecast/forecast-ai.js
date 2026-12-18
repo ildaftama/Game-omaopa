@@ -9,7 +9,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const rich0=t=>window.ForecastNotice?.rich?window.ForecastNotice.rich(t):esc(t).replace(/\*\*([^*\n]{1,200})\*\*/g,'<b>$1</b>');
 // Warna hasil analisa (owner 2026-12-16): dihitung di browser dari teks jawaban, tanpa biaya AI tambahan.
 // "X → Y": Y hijau bila naik, merah bila turun + selisihnya; baris poin diberi penanda ▲ tambah / ▼ kurangi / ● tetap.
-const ARROW=/(\d+(?:[.,]\d+)?)(\s*(?:→|-&gt;|->)\s*)(?:±|~)?(\d+(?:[.,]\d+)?)(?![.,]?\d)(?!\s*%)/g;
+const ARROW=/(\d+(?:[.,]\d+)?)(\s*(?:→|-&gt;|->)\s*)(?:±|~)?(\d+(?:[.,]\d+)?)(?![.,]?\d)(?!\s*%)(?!\s*[–-]\s*\d)(?!\s*(?:Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des)[a-z]*\b)/g;
 const num=v=>+String(v).replace(',','.');
 function rich(t){
  return rich0(t).split('\n').map(line=>{
