@@ -727,13 +727,8 @@ async function pasang(req, KEY) {
     if (m.status !== 'terpasang' || !m.kampanye) throw new HttpsError('failed-precondition', m.status === 'diarsipkan' ? 'Kampanye iklan ini sudah diarsipkan/dihapus di Meta — pasang ulang dari web.' : 'Iklan ini belum terpasang di Meta.');
     // Kampanye yang diarsipkan/dihapus di Ads Manager tidak bisa diaktifkan lagi (aturan Meta, owner 18 Des) →
     // tandai 'diarsipkan' supaya web menawarkan Pasang ulang (kampanye baru), bukan tombol Aktifkan yang pasti gagal.
-    const kc = await graph(tok, m.kampanye, { fields: 'effective_status,stop_time,updated_time' }).catch((e) => ({ err: e }));
-    const hilang = kc.err ? /does not exist|cannot be loaded|Unsupported get request/i.test(String(kc.err.message || '')) : ['ARCHIVED', 'DELETED'].includes(kc.effective_status);
-    if (hilang) {
-      const pesan = kc.err ? 'Kampanye iklan ini sudah dihapus di Meta, jadi tidak bisa diaktifkan lagi.' : 'Kampanye iklan ini sudah diarsipkan di Meta (Ads Manager), jadi tidak bisa diaktifkan lagi.';
-      await ref.update({ meta: { ...m, status: 'diarsipkan', arsip: { pada: new Date().toISOString(), meta: kc.effective_status || 'DELETED', berhenti: kc.stop_time || kc.updated_time || '' }, pesan } });
-      return { ok: false, arsip: true, pesan: pesan + ' Klik "Pasang ulang di Meta" untuk membuat kampanye baru dengan materi & sasaran yang sama.' };
-    }
+    const pesan = await tandaiArsip(tok, ref, m);
+    if (pesan) return { ok: false, arsip: true, pesan: pesan + ' Klik "Pasang ulang di Meta" untuk membuat kampanye baru dengan materi & sasaran yang sama.' };
     try {
       if (aksi === 'jeda') await graph(tok, m.kampanye, { status: 'PAUSED' }, 'POST');
       else for (const x of [m.iklan, m.adset, m.kampanye]) await graph(tok, x, { status: 'ACTIVE' }, 'POST');
@@ -749,6 +744,17 @@ async function pasang(req, KEY) {
 // menyalinnya jadi kampanye KOSONG (iklan terarsip tidak ikut). Maka "Pulihkan" = membangun ulang dari data arsip:
 // kampanye baru (budget di tingkat kampanye) + set iklan dengan sasaran/optimasi yang sama + iklan dengan materi (creative) yang sama.
 const ARSIP_HARI = 180;
+// Kampanye pengajuan web sudah diarsipkan/dihapus di Meta? → tandai meta.status 'diarsipkan' (dipakai Jeda/Aktifkan & tarikan per jam).
+// Mengembalikan pesan bila diarsipkan, null bila kampanye masih ada. Error lain (jaringan/token) → null (tidak mengubah apa pun).
+async function tandaiArsip(tok, ref, m) {
+  if (!m?.kampanye) return null;
+  const kc = await graph(tok, m.kampanye, { fields: 'effective_status,stop_time,updated_time' }).catch((e) => ({ err: e }));
+  const hilang = kc.err ? /does not exist|cannot be loaded|Unsupported get request/i.test(String(kc.err.message || '')) : ['ARCHIVED', 'DELETED'].includes(kc.effective_status);
+  if (!hilang) return null;
+  const pesan = kc.err ? 'Kampanye iklan ini sudah dihapus di Meta, jadi tidak bisa diaktifkan lagi.' : 'Kampanye iklan ini sudah diarsipkan di Meta (Ads Manager), jadi tidak bisa diaktifkan lagi.';
+  await ref.update({ meta: { ...m, status: 'diarsipkan', arsip: { pada: new Date().toISOString(), meta: kc.effective_status || 'DELETED', berhenti: kc.stop_time || kc.updated_time || '' }, pesan } });
+  return pesan;
+}
 async function daftarArsip(tok) {
   const fields = 'id,name,updated_time,created_time,effective_status,creative{id,thumbnail_url,image_url,source_instagram_media_id},'
     + 'adset{id,name,daily_budget,lifetime_budget,start_time,end_time,optimization_goal},campaign{id,name,objective,daily_budget,lifetime_budget,effective_status,updated_time,stop_time}';
@@ -1042,6 +1048,17 @@ async function tarikLive(token) {
   const { pullLive, LIVE_KEY } = await import('./marketing-live-core.mjs');
   const web = await pengajuanWeb().catch((e) => { console.warn('pengajuan web', e.message); return []; });
   const doc = await pullLive(token, { web });
+  // Meta diam-diam tidak mengembalikan iklan terarsip di daftar iklan → pengajuan web "terpasang" yang iklannya tak muncul dicek langsung
+  // (owner 18 Des: "Lupa beli oleh-oleh" terarsip tapi web terus menulis "Terpasang · menunggu data Meta").
+  const ada = new Set(doc.ads.map((a) => String(a.id)));
+  for (const w of web.filter((x) => x.mst === 'terpasang' && x.iklan && !ada.has(x.iklan))) {
+    try {
+      const ref = db().collection('marketingIklan').doc(w.id), s = await ref.get(), m = s.get('meta') || {};
+      if (m.status !== 'terpasang' || String(m.iklan || '') !== w.iklan) continue;   // berubah di tengah jalan (mis. baru dipulihkan)
+      const pesan = await tandaiArsip(token, ref, m);
+      if (pesan) Object.assign(w, { mst: 'diarsipkan', iklan: '', pesan });
+    } catch (e) { console.warn('cek arsip', w.id, e.message); }
+  }
   doc.web = web;
   const raw = Buffer.from(JSON.stringify(doc), 'utf8'), payload = zlib.gzipSync(raw).toString('base64');
   if (payload.length > 900000) throw new Error('Dokumen iklan aktif terlalu besar: ' + payload.length);
