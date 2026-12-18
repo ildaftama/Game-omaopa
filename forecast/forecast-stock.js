@@ -93,6 +93,10 @@ window.ForecastStock=(()=>{
  function dadByLab(id,d){const o=dadakan(d).find(x=>x.id===id),m={};for(const it of o?.items||[])m[it.lab]=(m[it.lab]||0)+it.q;return m;}
  // Sisa kemarin bila baris Daily Report hari ini belum ada: stok akhir kemarin (hanya bila tercatat lengkap).
  function prevEnd(id,lab,d){const y=new Date(Date.parse(d+'T00:00:00Z')-864e5).toISOString().slice(0,10),x=window.STOCK_DAILY?.days?.[y]?.[id]?.[lab];return x&&x[5]===1?x[4]||0:0;}
+ // Keterangan saat kursor di sel stok (owner 2026-12-18): stok awal & asalnya, bukan hanya nama produk.
+ function tipStok(it){const n=v=>Math.round(v||0).toLocaleString('id-ID'),tf=Math.round(it.tf||0),kir=Math.max(0,Math.round((it.sell||0)-(it.old||0)-tf));
+  const L=[`${LABELS[it.lab]} · ${it.bag?'Kemasan':ST[it.st]?.[0]||''}`,`Stok awal hari ini: ${n(it.sell)} pcs`,`  sisa kemarin ${n(it.old)}${it.oldPending?' (belum dikurangi waste pagi)':''} + kiriman ${n(kir)}${tf?` ${tf>0?'+':'−'} transfer ${n(Math.abs(tf))}`:''}`,`Terjual ${n(it.sold)} · sisa ${n(Math.max(0,it.left))}`];
+  if(it.ord)L.push(`Pesanan ${n(it.ord)} pcs (tidak termasuk stok jual)`);return L.join('\n');}
  function compute(){
   const L=window.ForecastStockLive,d=today();
   if(!L||L.date!==d)return {ok:false,reason:L?'Belum ada tarikan hari ini.':'Data stok berjalan belum tersedia.'};
@@ -439,7 +443,7 @@ window.ForecastStock=(()=>{
    const sections=pick.map(a=>{
     const rows=a.rows.filter(o=>o.items.some(it=>inGroup(it.lab)&&okStatus(it.st))).sort((x,y)=>(a.centers.includes(y.id)-a.centers.includes(x.id))||name(x.id).localeCompare(name(y.id))).map(o=>{
      const map=new Map(o.items.map(it=>[it.lab,it])),open=state.outlet===o.id;
-     const cells=cols.map(lab=>{const it=map.get(lab);if(!it)return '<td class="st-c empty">·</td>';return `<td class="st-c ${ST[it.st][1]}${okStatus(it.st)?'':' dim'}" title="${esc(LABELS[lab])}: ${it.bag?'Kemasan':ST[it.st][0]}">${cellText(it)}</td>`;}).join('');
+     const cells=cols.map(lab=>{const it=map.get(lab);if(!it)return '<td class="st-c empty">·</td>';return `<td class="st-c ${ST[it.st][1]}${okStatus(it.st)?'':' dim'}" title="${esc(tipStok(it))}">${cellText(it)}</td>`;}).join('');
      return `<tr class="${open?'open':''}"><th scope="row"><button type="button" data-st-outlet="${esc(o.id)}" aria-expanded="${open}"><span class="st-caret">${open?'▾':'▸'}</span>${esc(name(o.id))}${a.centers.includes(o.id)?' <i>Center</i>':''}${o.day?'':' <em>tanpa Daily Report</em>'}</button></th>${cells}</tr>${open?`<tr class="st-open"><td colspan="${cols.length+1}">${detail(o)}</td></tr>`:''}`;}).join('');
     if(!rows)return '';
     return `<section class="st-area"><h3>${esc(a.title)}<small>${a.rows.length} outlet${a.centers.length?` · Center ${esc(a.centers.map(name).join(', '))}`:''}</small></h3><div class="st-scroll"><table class="st-grid" style="--stc:${cols.length}"><thead><tr><th>Outlet</th>${cols.map(l=>`<th title="${esc(LABELS[l])}">${esc(SHORT[l])}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;}).join('');
