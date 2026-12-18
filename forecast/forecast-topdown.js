@@ -957,5 +957,5 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   try{if(!data().sales||!data().orders)return null;if(date!==d){date=d;draft=null;}const c=prepare();if(!c.outlets.has(id))return null;
    return {regular:[...draft.cells[id]],orders:[...draft.orders[id]],note:draft.notes[id]||'',customItems:draft.names.map(nm=>({name:nm,regular:draft.extra[id][nm].r,orders:draft.extra[id][nm].o}))};}catch{return null;}
  }
- return {breakdown,aiContext,date:()=>date,areas:()=>({CLUSTERS,STAND_ALONE,roleOf}),render,input,change,click,keydown,cellsFor,factoryOrders,busy:()=>saving,setMessage:t=>{message=t;}};
+ return {breakdown,aiContext,aiContextFor(d){if(!data().sales||!data().orders)return null;if(date&&date!==d)return null;if(!date)date=d;try{prepare();}catch(e){console.warn('aiContextFor',e);return null;}return aiContext();},date:()=>date,areas:()=>({CLUSTERS,STAND_ALONE,roleOf}),render,input,change,click,keydown,cellsFor,factoryOrders,busy:()=>saving,setMessage:t=>{message=t;}};
 })();

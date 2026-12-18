@@ -164,4 +164,52 @@ async function saveSet(){
 }
 document.addEventListener('click',e=>{if(!e.target.closest?.('[data-fai-set-save]'))return;e.preventDefault();e.stopPropagation();if(!SET.busy)saveSet();},true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('#fai-set input')){e.preventDefault();e.stopPropagation();if(!SET.busy)saveSet();}},true);
-window.ForecastAI={slot,settingsHtml,boss,_demoBusy:(on=true)=>{S.busy=on;S.busyKind="cek";S.busyAt=Date.now();paint();}};
+
+// ---------- Analisa malam AI (owner 2026-12-18, uji coba s.d. 24 Des) ----------
+// Berjalan di belakang layar: browser akun perencana yang terbuka pada 18.00–22.00 WIB mengklaim tugas (server menjaga
+// hanya sekali per tanggal kiriman), menyusun data lengkap, lalu server menjalankan Claude. Tanpa tampilan loading.
+// Hasil tampil di Dashboard di atas kartu "Perhatian produk".
+const MALAM_AKHIR='2026-12-24';
+const M={st:null,at:0,run:false,open:false};
+const wibNow=()=>new Date(Date.now()+7*3600e3),wibDate=(o=0)=>new Date(Date.now()+7*3600e3+o*864e5).toISOString().slice(0,10);
+const tglPendek=d=>{try{return new Date(d+'T12:00:00+07:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Jakarta'});}catch{return d;}};
+function malamCtx(tgl){
+ const base=window.ForecastTopdown?.aiContextFor?.(tgl);if(!base||!base.outlet?.length)return null;
+ const hariIni={};try{const S=window.ForecastStock,c=S?.compute?.();if(c?.ok)for(const o of c.outlets){const r={};for(const it of o.items){if(!(it.sell>0))continue;r[S.LABELS[it.lab]]=[Math.round(it.sold||0),Math.round(it.sell),it.st];}if(Object.keys(r).length)hariIni[o.id]=r;}}catch(e){console.warn('malam hariIni',e);}
+ const ev=d=>{try{return (window.ForecastCalendar?.forDate?.(d)||[]).map(x=>`${x.e.title} (${x.e.city||x.e.region||''})`).slice(0,6);}catch{return [];}};
+ const kedepan=[1,2,3].map(o=>{const d=wibDate(o);let p=null;try{p=window.ForecastDashboard?.predict?.(d)?.pure;}catch{}return {tanggal:d,prediksiOmzetSistem:p!=null?Math.round(p):null,event:ev(d)};});
+ return {...base,hariIni:{catatan:'per outlet id: produk -> [terjual s.d. sekarang, stok jual hari ini (tanpa pesanan), status]',jam:wibNow().toISOString().slice(11,16),data:hariIni},kedepan};
+}
+async function malamStatus(force){if(!can()||(!force&&Date.now()-M.at<5*60e3))return;M.at=Date.now();try{M.st=await call({aksi:'malamStatus'});}catch{}paintMalam();}
+async function malamTick(){
+ if(!can()||M.run||document.hidden)return;
+ if(wibDate()>MALAM_AKHIR)return;
+ const h=wibNow().getUTCHours();if(h<18||h>=22)return;
+ await malamStatus(M.st?.state==='proses');const st=M.st;if(!st||!st.aktif||st.state==='selesai'||st.state==='proses')return;
+ M.run=true;
+ try{const k=await call({aksi:'malamKlaim'});if(!k.jalan){M.st={...st,...k};return;}
+  const ctx=malamCtx(k.tanggal);if(!ctx)return;   // klaim kedaluwarsa sendiri ±8 menit; akun lain/menit berikutnya mencoba lagi
+  M.st={...st,state:'proses'};paintMalam();
+  const r=await call({aksi:'malam',konteks:ctx});M.st={...st,...r};}
+ catch(e){console.warn('Analisa malam',e);M.at=0;}
+ finally{M.run=false;paintMalam();}
+}
+setTimeout(()=>malamStatus(true),4000);setInterval(malamTick,60e3);setTimeout(malamTick,9000);
+function bagian(t,judul){const m=String(t||'').match(new RegExp('\\*\\*'+judul+'\\*\\*\\s*[—-]?\\s*([\\s\\S]*?)(?=\\n\\s*\\*\\*[A-Z0-9][^*\\n]{2,40}\\*\\*\\s*[—-]|$)','i'));return m?m[1].trim():'';}
+function dashCard(){
+ if(!can())return '';const st=M.st,ph='<div id="fai-malam" hidden></div>';if(!st)return ph;
+ const tgl=st.tanggal,foot=`<p class="fai-m-foot">Uji coba · analisa otomatis tiap ±18.00 WIB · <b>aktif sampai ${tglPendek(MALAM_AKHIR)} malam</b>. Keputusan akhir tetap di forecaster.</p>`;
+ if(!st.aktif&&st.state!=='selesai')return ph;
+ if(st.state!=='selesai'){
+  const msg=st.state==='proses'?'AI sedang menganalisa data hari ini di belakang layar. Hasil muncul di sini otomatis.':'Analisa AI untuk kiriman besok akan muncul di sini mulai ±18.00 WIB.';
+  return `<section class="workspace-card fai-m wait" id="fai-malam"><header><span class="fai-ico" aria-hidden="true">✦</span><div><h3>Analisa AI malam · kiriman ${esc(tglPendek(tgl))}</h3><span>${msg}</span></div></header>${foot}</section>`;}
+ const t=st.teks||'',ring=bagian(t,'Ringkasan besok'),sar=bagian(t,'Saran per outlet');
+ const top=sar.split('\n').filter(x=>/^\s*(•|-)/.test(x)).slice(0,4).join('\n');
+ return `<section class="workspace-card fai-m" id="fai-malam"><header><span class="fai-ico" aria-hidden="true">✦</span><div><h3>Analisa AI malam · kiriman ${esc(tglPendek(tgl))}</h3><span>dibuat ${esc(jam(st.at||Date.now()))}${st.rp!=null?` · ${rpf(st.rp)}`:''}</span></div><span class="fai-m-badge">Wajib dipertimbangkan</span></header>
+ <div class="fai-m-emph"><b>⚠ Pertimbangkan analisa AI ini sebelum menyimpan rencana kirim besok.</b> Cek terutama outlet × produk di bawah; bila tidak setuju, tulis alasannya di catatan.</div>
+ ${ring?`<div class="fai-txt fai-m-ring">${rich(ring)}</div>`:''}${top?`<div class="fai-txt fai-m-top">${rich(top)}</div>`:''}
+ <button type="button" class="fai-hmore" data-fai-mopen aria-expanded="${M.open}">${M.open?'Tutup analisa lengkap ▴':'Lihat analisa lengkap ▾'}</button>${M.open?`<div class="fai-txt fai-m-full">${rich(t)}</div>`:''}${foot}</section>`;
+}
+function paintMalam(){const el=document.getElementById('fai-malam');if(el)el.outerHTML=dashCard()||'<div id="fai-malam" hidden></div>';}
+document.addEventListener('click',e=>{if(!e.target.closest?.('#fai-malam [data-fai-mopen]'))return;e.preventDefault();M.open=!M.open;paintMalam();});
+window.ForecastAI={slot,settingsHtml,boss,dashCard,_malam:()=>M,_malamCtx:malamCtx,_demoBusy:(on=true)=>{S.busy=on;S.busyKind="cek";S.busyAt=Date.now();paint();}};

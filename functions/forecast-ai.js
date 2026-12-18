@@ -57,11 +57,11 @@ async function pengguna(req) {
 
 const biaya = (u) => { const usd = ((u.input_tokens || 0) * HARGA.in + (u.cache_creation_input_tokens || 0) * HARGA.tulisCache + (u.cache_read_input_tokens || 0) * HARGA.bacaCache + (u.output_tokens || 0) * HARGA.out) / 1e6; return Math.round(usd * HARGA.kurs); };
 
-async function panggil(kunci, messages) {
+async function panggil(kunci, messages, maks) {
   const Anthropic = require('@anthropic-ai/sdk').default, client = new Anthropic({ apiKey: kunci.value() });
   try {
     return await client.beta.messages.stream({
-      model: MODEL, max_tokens: 16000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      model: MODEL, max_tokens: maks || 16000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       output_config: { effort: 'high' }, system: SISTEM, messages,
     }).finalMessage();
   } catch (e) {
@@ -103,6 +103,9 @@ async function tanyaAI(req, kunci) {
   }
   if (aksi === 'status') return { cekMaks: CEK_MAKS, tanyaMaks: TANYA_MAKS, cekPakai: await pakaiSaya(), boss: p.boss, oleh: B.oleh || '', aturAt: B.at || 0 };
 
+  // Analisa malam otomatis (owner 18 Des 2026, uji coba s.d. 24 Des malam): tiap ±18.00 WIB browser akun perencana
+  // pertama yang terbuka mengirim data lengkap; server menjalankan analisa sekali per tanggal kiriman (dijaga transaksi).
+  if (aksi === 'malamStatus' || aksi === 'malamKlaim' || aksi === 'malam') return malam(p, d, aksi, kunci);
   if (aksi === 'cek') {
     const isi = JSON.stringify(d.konteks || null);
     if (!d.konteks || typeof d.konteks !== 'object') throw new HttpsError('invalid-argument', 'Data draf kosong.');
@@ -149,6 +152,54 @@ async function tanyaAI(req, kunci) {
     return { jawaban: teks, rp, tanyaSisa: TANYA_MAKS - ses.n };
   }
   throw new HttpsError('invalid-argument', 'Aksi tidak dikenal.');
+}
+
+
+// ---------- Analisa malam (uji coba 18–24 Des 2026) ----------
+const MALAM_AKHIR = '2026-12-24', MALAM_JAM = 18;   // tanggal WIB terakhir analisa dijalankan; mulai pukul 18.00 WIB
+const besokWIB = () => new Date(Date.now() + 31 * 3600e3).toISOString().slice(0, 10);
+const jamWIB = () => new Date(Date.now() + 7 * 3600e3).getUTCHours();
+const MALAM_TUGAS = `ANALISA MALAM OTOMATIS (bukan cek draf). Jam 18.00, sebelum prediksi sistem dikunci 20.00. Tugas: analisa menyeluruh lalu beri pandangan prediksi untuk tanggal kiriman besok, plus gambaran kasar 2 hari setelahnya.
+Data: "saran" per outlet × produk = prediksi/saran sistem untuk besok (dasar utama); "rencana" = draf forecaster (bisa belum selesai, jangan dinilai sebagai kesalahan); "hariIni" = stok berjalan hari ini (terjual, stok jual, status habis); "kedepan" = prediksi omzet sistem H+2/H+3 + event kalender; sisanya sama dengan cek draf.
+Fokus: di mana prediksi sistem kemungkinan TERLALU RENDAH (habis cepat hari ini/7 hari, lost tinggi, waste rendah) atau TERLALU TINGGI (waste di atas batas, laju lambat), dampak rupiah terbesar dulu (Pareto). Pakai pola hari ini (mis. produk habis sebelum siang) sebagai sinyal kuat, tapi waspadai pesanan yang mungkin terhitung sebagai penjualan biasa.
+FORMAT (ringkas, tanpa tabel, tanpa heading #):
+**Ringkasan besok** — 2–3 kalimat: prediksi omzet sistem vs pandangan Anda (naik/turun berapa %, alasan utama).
+**Saran per outlet** — maks 10 poin, urut dampak rupiah: "• **Outlet · Produk**: X → Y. alasan ≤10 kata (angka kunci)." X = saran sistem, Y = saran Anda.
+**Waspadai** — maks 3 poin (cuaca, event, pesanan, outlet rawan).
+**2 hari berikutnya** — 1 baris per tanggal: perkiraan arah omzet vs prediksi sistem + alasan singkat.
+Terakhir, WAJIB satu blok kode \`\`\`json berisi {"omzetBesokSistem":angka,"omzetBesokAI":angka,"saran":[{"outlet":"nama","produk":"nama","dari":angka,"ke":angka}]} sesuai saran di atas (untuk penilaian otomatis besok; tidak ditampilkan).`;
+async function malam(p, d, aksi, kunci) {
+  const tgl = besokWIB(), uji = !!d.uji && p.boss, ref = db().doc('forecastAI/malam_' + tgl + (uji ? '_uji' : '')), hariIni = tglWIB();   // uji: Master menguji alur tanpa mengganggu analisa jam 18.00
+  const aktif = hariIni <= MALAM_AKHIR;
+  const ringkas = (v) => v ? { tanggal: tgl, state: v.state || '', teks: v.teks || '', at: v.selesai ? v.selesai.toMillis() : 0, oleh: v.oleh || '', err: v.err || '', ...(p.boss ? { rp: Number(v.rp) || 0 } : {}) } : { tanggal: tgl, state: '' };
+  if (aksi === 'malamStatus') { const s = await ref.get(); return { ...ringkas(s.exists ? s.data() : null), aktif, akhir: MALAM_AKHIR, jamMulai: MALAM_JAM, boss: p.boss }; }
+  if (!aktif) throw new HttpsError('failed-precondition', 'Uji coba analisa malam sudah selesai (s.d. ' + MALAM_AKHIR + ').');
+  if (aksi === 'malamKlaim') {
+    const paksa = (!!d.paksa && p.boss) || uji;
+    if (!paksa && jamWIB() < MALAM_JAM) return { jalan: false, alasan: 'belum jam' };
+    return db().runTransaction(async (t) => { const s = await t.get(ref), v = s.exists ? s.data() : null;
+      const mulai = v && v.mulai ? v.mulai.toMillis() : 0, sibuk = v && v.state === 'proses' && Date.now() - mulai < 8 * 60e3;
+      if (sibuk || (v && v.state === 'selesai' && !paksa) || (v && (Number(v.coba) || 0) >= 3 && !paksa)) return { jalan: false, ...ringkas(v) };
+      t.set(ref, { state: 'proses', uid: 'malam', oleh: p.nama, olehUid: p.uid, mulai: admin.firestore.FieldValue.serverTimestamp(), tanggal: tgl, coba: paksa ? 1 : admin.firestore.FieldValue.increment(1) }, { merge: true });
+      return { jalan: true, tanggal: tgl }; });
+  }
+  // aksi 'malam': jalankan analisa (hanya pemegang klaim).
+  const s0 = await ref.get(), v0 = s0.exists ? s0.data() : null;
+  if (!v0 || v0.state !== 'proses' || v0.olehUid !== p.uid) throw new HttpsError('failed-precondition', 'Analisa malam sedang dijalankan akun lain.');
+  if (!d.konteks || typeof d.konteks !== 'object') throw new HttpsError('invalid-argument', 'Data kosong.');
+  const isi = JSON.stringify(d.konteks);
+  if (isi.length > 260000) { await ref.set({ state: 'gagal', err: 'Data terlalu besar' }, { merge: true }); throw new HttpsError('invalid-argument', 'Data terlalu besar.'); }
+  const messages = [{ role: 'user', content: [{ type: 'text', text: 'Data lengkap (JSON):\n' + isi }, { type: 'text', text: MALAM_TUGAS + '\nTanggal kiriman besok: ' + tgl + '.' }] }];
+  let msg; try { msg = await panggil(kunci, messages, 24000); } catch (e) { await ref.set({ state: 'gagal', err: String(e.message || e).slice(0, 200) }, { merge: true }); throw e; }
+  if (msg.stop_reason === 'refusal') { await ref.set({ state: 'gagal', err: 'AI menolak' }, { merge: true }); throw new HttpsError('failed-precondition', 'AI menolak analisa ini.'); }
+  const full = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim(), rp = biaya(msg.usage || {});
+  const m = full.match(/```json\s*([\s\S]*?)```/i); let json = null; try { json = m ? JSON.parse(m[1]) : null; } catch (e) { json = null; }
+  const teks = full.replace(/```json[\s\S]*?```/i, '').trim();
+  await Promise.all([
+    ref.set({ state: 'selesai', teks, json: json ? JSON.stringify(json).slice(0, 20000) : '', rp, nama: uji ? 'Analisa malam AI (uji coba)' : 'Analisa malam AI (otomatis)', tanya: 0, dibuat: admin.firestore.FieldValue.serverTimestamp(), selesai: admin.firestore.FieldValue.serverTimestamp(), tanyaLog: [{ q: '', a: teks, rp }], konteks: isi.slice(0, 900000) }, { merge: true }),
+    db().doc('forecastAI/_biaya').set({ rp: admin.firestore.FieldValue.increment(rp), cek: admin.firestore.FieldValue.increment(1) }, { merge: true }),
+  ]);
+  return { tanggal: tgl, state: 'selesai', teks, rp: p.boss ? rp : undefined, at: Date.now() };
 }
 
 exports.buatTanyaAI = () => { const KEY = defineSecret('ANTHROPIC_API_KEY');
