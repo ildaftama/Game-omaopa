@@ -8,7 +8,10 @@ window.ForecastWasteLost=(()=>{
  const nf=v=>Math.round(v||0).toLocaleString('id-ID'),pc=(v,d=2)=>v==null||!Number.isFinite(v)?'—':v.toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
  const rp=v=>{const n=Math.abs(v||0);if(n>=1e9)return 'Rp'+(v/1e9).toLocaleString('id-ID',{maximumFractionDigits:2})+' M';if(n>=1e6)return 'Rp'+(v/1e6).toLocaleString('id-ID',{maximumFractionDigits:1})+' jt';if(n>=1e3)return 'Rp'+nf(v/1e3)+' rb';return 'Rp'+nf(v);};
  const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
- const FAMILIES=[['Ogura',['Ogura Cheese','Ogura Choco']],['Malmil',['Malmil Cheese','Malmil Choco','Malmil Cheese Less Sugar','Malmil Choco Less Sugar']],['Mini',['Mini Ogura']],['Chiffon',['Chiffon Keju','Chiffon Ekstra Keju','Chiffon Butter','Chiffon Kurma','Chiffon Lite Ekstra Keju','Chiffon Lite Keju']],['Roti',['Roti Sosis','Roti Abon','Roti Coklat','Roti Coklat Keju','Roti Coklat Pisang','Roti Vanilla']]];
+ const FAMILIES=[['Ogura',['Ogura Cheese','Ogura Choco']],['Malmil',['Malmil Cheese','Malmil Choco','Malmil Cheese Less Sugar','Malmil Choco Less Sugar']],['Mini',['Mini Ogura']],['Chiffon',['Chiffon Keju','Chiffon Ekstra Keju','Chiffon Butter','Chiffon Kurma','Chiffon Lite Ekstra Keju','Chiffon Lite Keju']],['Roti',['Roti Sosis','Roti Abon','Roti Coklat','Roti Coklat Keju','Roti Coklat Pisang','Roti Vanilla']],['Sweet Layer',['Sweet Layer 150 ml','Sweet Layer 300 ml','Sweet Layer Tiramisu']]];
+ // Owner 2026-12-18: Sweet Layer ikut analisa produk. Omzet produknya tidak ada di data omzet per produk, jadi dihitung
+ // dari terjual (lost harian / ringkasan bulanan) x harga. Waste Sweet Layer = yang benar-benar dibuang (kedaluwarsa), bukan sisa harian.
+ const NO_GP=new Set(['Sweet Layer 150 ml','Sweet Layer 300 ml','Sweet Layer Tiramisu']);
  const ORDER=FAMILIES.flatMap(f=>f[1]);
  // Estimasi lost baru untuk 4 produk utama: varian kecil terlalu jarang terjual untuk diukur dari data harian.
  const PRICE_NAME={'Ogura Cheese':'Ogura Cheese','Ogura Choco':'Ogura Chocolate','Malmil Cheese':'Malmil Cheese','Malmil Choco':'Malmil Chocolate'};
@@ -107,11 +110,11 @@ window.ForecastWasteLost=(()=>{
    const day=stock?.days?.[d]?.[id];if(!day)continue;
    for(const [k,v] of Object.entries(day)){const l=stock.labels[+k];if(!l)continue;const f=flow(v);P(l).kirim+=v[1];if(v[5]===1&&f.sell>0)P(l).days++;if(f.empty)for(const x of [P(l),I(o,l),o.sum])x.habis++;}
    const ld=lostSrc(d)?window.ForecastLostDaily.days?.[d]?.[id]:null;
-   if(ld)for(const [k,c] of Object.entries(ld)){const l=stock.labels[+k];if(!l)continue;const lost=c[1]||0,price=priceFor(prices,id,l);const lt=c[4]||0;for(const x of [P(l),I(o,l),o.sum]){x.est=1;x.sold+=c[0]||0;x.low+=lost;x.high+=lost;x.lowRp+=lost*price;x.highRp+=lost*price;x.tf+=lt;x.tfRp+=lt*price;}}
+   if(ld)for(const [k,c] of Object.entries(ld)){const l=stock.labels[+k];if(!l)continue;const lost=c[1]||0,price=priceFor(prices,id,l);const lt=c[4]||0;if(NO_GP.has(l)&&!noW.has(d))P(l).omzet+=(c[0]||0)*price;for(const x of [P(l),I(o,l),o.sum]){x.est=1;x.sold+=c[0]||0;x.low+=lost;x.high+=lost;x.lowRp+=lost*price;x.highRp+=lost*price;x.tf+=lt;x.tfRp+=lt*price;}}
   }
   // Ringkasan bulanan: [terjual, lost murni, hari habis, hari berstok, kiriman].
   const lm=LM();if(lm?.months)for(const m of new Set(ds.map(d=>d.slice(0,7))))if(lm.months[m])for(const [id,o] of out){const cells=lm.months[m][id];if(!cells)continue;
-   for(const [k,c] of Object.entries(cells)){const l=lm.labels?.[+k];if(!l)continue;const lost=c[1]||0,price=lm.prices?.[m]?.[k]||priceFor(prices,id,l),wp=onlySet.has(m)?c[6]||0:0,wn=wp*hppFor(l);P(l).kirim+=c[4]||0;P(l).days+=c[3]||0;for(const x of [P(l),I(o,l),o.sum]){x.habis+=c[2]||0;x.pcs+=wp;x.nom+=wn;x.est=1;x.sold+=c[0]||0;x.low+=lost;x.high+=lost;x.lowRp+=lost*price;x.highRp+=lost*price;x.tf+=c[5]||0;x.tfRp+=(c[5]||0)*price;}}}
+   for(const [k,c] of Object.entries(cells)){const l=lm.labels?.[+k];if(!l)continue;const lost=c[1]||0,price=lm.prices?.[m]?.[k]||priceFor(prices,id,l),wp=onlySet.has(m)?c[6]||0:0,wn=wp*hppFor(l);P(l).kirim+=c[4]||0;P(l).days+=c[3]||0;if(NO_GP.has(l))P(l).omzet+=(c[0]||0)*price;for(const x of [P(l),I(o,l),o.sum]){x.habis+=c[2]||0;x.pcs+=wp;x.nom+=wn;x.est=1;x.sold+=c[0]||0;x.low+=lost;x.high+=lost;x.lowRp+=lost*price;x.highRp+=lost*price;x.tf+=c[5]||0;x.tfRp+=(c[5]||0)*price;}}}
   const rows=[...out.values()],total=rows.reduce((a,r)=>addTo(a,r.sum),blank()),omzet=rows.reduce((s,r)=>s+r.omzet,0);
   return {ds,rows,prod,total,omzet,noWaste,drWaste};
  }
