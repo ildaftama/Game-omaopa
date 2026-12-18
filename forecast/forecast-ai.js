@@ -48,7 +48,7 @@ async function openCost(){H.data=null;
  m.innerHTML=shell(`<div class="fai-mbody">${kpis}<p class="fai-note">Biaya dihitung dari token yang benar-benar dipakai (Claude Opus 5.5, kurs Rp16.500/USD). Batas: ${r.cekMaks} cek draf per akun per hari, ${r.tanyaMaks} pertanyaan per cek draf.</p><h4>Per akun · ${esc(monthName(now))}</h4>${tb}${r.sesi.length?`<details class="fai-logs"><summary>Lihat log pemakaian (${r.sesi.length} cek draf, 3 bulan terakhir)</summary>${log}</details>`:''}</div>`);
 }
 // Riwayat analisa (owner 2026-12-16): rekap hasil cek draf + tanya jawab 60 hari, untuk Forecaster, SPV, Factory & Master.
-const H={data:null,f:'all',open:new Set()};
+const H={data:null,f:'all',open:new Set(),mode:'cek',malam:null};
 const tglPanjang=d=>{try{return new Date(d+'T12:00:00+07:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'});}catch{return d;}};
 const jam=ms=>new Date(ms).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 // Ringkasan kartu = bagian "Masalah utama" (format baru) atau "Ringkasan" (format awal) dari jawaban cek draf.
@@ -66,14 +66,50 @@ function histBody(){
    ${op?`<div class="fai-hfull"><div class="fai-a"><span>AI · cek draf lengkap</span><div class="fai-txt">${rich(first)}</div></div>${qa.map(t=>`<div class="fai-q-me"><span>${esc(x.nama)}</span><p>${esc(t.q)}</p></div><div class="fai-a"><span>AI</span><div class="fai-txt">${rich(t.a)}</div></div>`).join('')}</div>`:''}</article>`;}).join('')}</section>`).join('');
  return chips+groups;
 }
-function histPaint(){const m=document.getElementById('fai-modal');const b=m?.querySelector('.fai-mbody');if(b)b.innerHTML=histBody();}
-async function openHist(){
+function histPaint(){const m=document.getElementById('fai-modal');const b=m?.querySelector('.fai-mbody');if(b)b.innerHTML=modalBody();}
+// Owner 2026-12-18: rekap analisa malam otomatis dipisah dari analisa forecast manual (cek draf).
+const modeSw=()=>`<div class="fai-hmode" role="tablist"><button type="button" class="${H.mode==='cek'?'on':''}" data-fai-hmode="cek">Analisa forecast <small>manual · cek draf</small></button><button type="button" class="${H.mode==='malam'?'on':''}" data-fai-hmode="malam">Rekap analisa malam <small>otomatis ±18.00</small></button></div>`;
+const busyH='<div class="fai-busy"><span class="fai-spin"></span>Memuat riwayat…</div>';
+function modalBody(){return modeSw()+(H.mode==='malam'?(H.malam?rekapBody():busyH):(H.data?histBody():busyH));}
+async function loadHist(){const m=document.getElementById('fai-modal');const b=m?.querySelector('.fai-mbody');
+ try{if(H.mode==='malam'){H.malam=await call({aksi:'malamRiwayat'});}else{H.data=await call({aksi:'riwayat'});}}
+ catch(e){if(b)b.innerHTML=modeSw()+`<p class="fai-err">${esc(errMsg(e))}</p>`;return;}
+ if(b)b.innerHTML=modalBody();}
+async function openHist(mode='cek'){
  let m=document.getElementById('fai-modal');if(!m){m=document.createElement('div');m.id='fai-modal';m.className='fai-modal';document.body.appendChild(m);}
- const shell=b=>`<div class="fai-mcard" role="dialog" aria-modal="true" aria-label="Riwayat analisa Tanya AI"><div class="fai-mhead"><div><b>Riwayat analisa Tanya AI</b><small>60 hari terakhir · terlihat oleh Forecaster, SPV, Factory Manager & Master</small></div><button type="button" class="fai-x" data-fai-close aria-label="Tutup">×</button></div><div class="fai-mbody">${b}</div></div>`;
- m.innerHTML=shell('<div class="fai-busy"><span class="fai-spin"></span>Memuat riwayat…</div>');m.hidden=false;
- try{H.data=await call({aksi:'riwayat'});H.open.clear();m.innerHTML=shell(histBody());}catch(e){m.innerHTML=shell(`<p class="fai-err">${esc(errMsg(e))}</p>`);}
+ H.mode=mode;H.data=null;H.malam=null;H.open.clear();
+ m.innerHTML=`<div class="fai-mcard" role="dialog" aria-modal="true" aria-label="Riwayat analisa AI"><div class="fai-mhead"><div><b>Riwayat analisa AI</b><small>Terlihat oleh Forecaster, SPV, Factory Manager & Master</small></div><button type="button" class="fai-x" data-fai-close aria-label="Tutup">×</button></div><div class="fai-mbody">${modalBody()}</div></div>`;m.hidden=false;
+ await loadHist();
 }
-document.addEventListener('click',e=>{const m=document.getElementById('fai-modal');if(!m||m.hidden||!H.data)return;
+// Rekap analisa malam: ringkasan + penilaian (omzet real & penempatan vs permintaan riil = terjual + lost) setelah data hari itu lengkap.
+const nmK=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\bchocolate\b/g,'choco').replace(/\bclassic /g,'').trim();
+function outletIdOf(n){const o=window.OUTLET_DATA?.outlets;const a=Array.isArray(o)?o:Object.values(o||{});return a.find(x=>nmK(x.name)===nmK(n))?.id||null;}
+function labOf(n){const L=window.STOCK_DAILY?.labels||[];const i=L.findIndex(l=>nmK(l)===nmK(n));return i>=0?i:null;}
+function nilaiMalam(tgl,j){
+ const out={};const rows=(window.PcsPanels?.data?.()?.sales?.days||[]).filter(r=>r.date===tgl);
+ if(rows.length&&rows.every(r=>r.complete)&&j&&j.omzetBesokSistem>0&&j.omzetBesokAI>0){const real=rows.reduce((t,r)=>t+(+r.netSales||0),0);if(real>0)out.omzet={real,sys:(j.omzetBesokSistem/real-1)*100,ai:(j.omzetBesokAI/real-1)*100};}
+ const LD=window.ForecastLostDaily?.days?.[tgl];
+ if(LD&&j?.saran?.length){let ai=0,sy=0,eq=0;for(const x of j.saran){const id=outletIdOf(x.outlet),k=labOf(x.produk);const c=id&&k!=null?LD[id]?.[k]:null;if(!c||Math.round(x.ke)===Math.round(x.dari))continue;const dem=(+c[0]||0)+(+c[1]||0),da=Math.abs(x.ke-dem),ds=Math.abs(x.dari-dem);if(da<ds)ai++;else if(ds<da)sy++;else eq++;}if(ai+sy+eq)out.pl={ai,sy,eq};}
+ return out;}
+function rekapBody(){
+ const L=H.malam?.rekap||[];
+ const intro='<p class="fai-note">Analisa otomatis tiap ±18.00 WIB. Hasilnya tampil di Dashboard sampai pukul 12.00 hari kiriman, lalu direkap di sini. Penilaian muncul setelah data penjualan hari itu lengkap (permintaan riil = terjual + lost).</p>';
+ if(!L.length)return intro+'<p class="fai-note">Belum ada rekap. Analisa kiriman hari ini masuk ke sini mulai pukul 12.00.</p>';
+ const pc=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1).replace('.',',')+'%';
+ return intro+`<div class="fai-hgrp">${L.map(x=>{
+  const t=bersih(x.teks),ring=bagian(t,'Ringkasan besok'),mus=bagian(t,'Tren & musim');let j=null;try{j=x.json?JSON.parse(x.json):null;}catch{}
+  const ev=nilaiMalam(x.tanggal,j),op=H.open.has('m'+x.tanggal),n=(j?.saran||[]).filter(s=>Math.round(s.ke)!==Math.round(s.dari)).length;
+  const om=ev.omzet?`<span class="fai-rk-c ${Math.abs(ev.omzet.ai)<Math.abs(ev.omzet.sys)?'win':'lose'}">Omzet real <b>${rpf(ev.omzet.real)}</b> · sistem ${pc(ev.omzet.sys)} · AI ${pc(ev.omzet.ai)} → <b>${Math.abs(ev.omzet.ai)<Math.abs(ev.omzet.sys)?'AI lebih dekat':Math.abs(ev.omzet.ai)>Math.abs(ev.omzet.sys)?'sistem lebih dekat':'sama dekat'}</b></span>`:`<span class="fai-rk-c wait">Omzet: sistem ${j?.omzetBesokSistem?rpf(j.omzetBesokSistem):'–'} · AI ${j?.omzetBesokAI?rpf(j.omzetBesokAI):'–'} · real menunggu data</span>`;
+  const pl=ev.pl?`<span class="fai-rk-c ${ev.pl.ai>ev.pl.sy?'win':'lose'}">Penempatan: AI lebih dekat ke permintaan riil di <b>${ev.pl.ai}</b> dari ${ev.pl.ai+ev.pl.sy+ev.pl.eq} saran · sistem ${ev.pl.sy}${ev.pl.eq?` · sama ${ev.pl.eq}`:''}</span>`:`<span class="fai-rk-c wait">${n} saran penempatan · penilaian menunggu data</span>`;
+  return `<article class="fai-hcard fai-rk"><header><b>Kiriman ${esc(tglPanjang(x.tanggal))}</b><time>dibuat ${esc(jam(x.at))}</time>${x.rp!=null?`<span class="fai-hmeta">${rpf(x.rp)}</span>`:''}</header>
+  <div class="fai-rk-ev">${om}${pl}</div>
+  ${ring?`<div class="fai-hinti"><span>Ringkasan</span><div class="fai-txt">${rich(ring)}</div></div>`:''}${mus?`<div class="fai-txt fai-m-mus"><b>Tren & musim</b> · ${rich(mus)}</div>`:''}
+  <button type="button" class="fai-hmore" data-fai-hopen="m${esc(x.tanggal)}" aria-expanded="${op}">${op?'Tutup rincian ▴':'Lihat analisa lengkap & penempatan ▾'}</button>
+  ${op?`<div class="fai-hfull">${penempatan(x,true)}<div class="fai-txt fai-m-full">${rich(t)}</div></div>`:''}</article>`;}).join('')}</div>`;
+}
+document.addEventListener('click',e=>{if(e.target.closest?.('[data-fai-rekap]')){e.preventDefault();e.stopPropagation();openHist('malam');}},true);
+document.addEventListener('click',e=>{const m=document.getElementById('fai-modal');if(!m||m.hidden)return;
+ const sw=e.target.closest?.('[data-fai-hmode]');if(sw){const md=sw.dataset.faiHmode;if(md!==H.mode){H.mode=md;H.open.clear();histPaint();if(md==='malam'?!H.malam:!H.data)loadHist();}return;}
  const f=e.target.closest?.('[data-fai-hf]');if(f){H.f=f.dataset.faiHf;histPaint();return;}
  const o=e.target.closest?.('[data-fai-hopen]');if(o){const id=o.dataset.faiHopen;H.open.has(id)?H.open.delete(id):H.open.add(id);histPaint();}
 });
@@ -114,7 +150,7 @@ function slot(){
  const err=S.err?`<p class="fai-err" role="alert">${esc(S.err)}</p>`:'';
  const cekBtn=`<button type="button" class="button ${ses?'quiet':'fp-primary'}" data-fai-cek ${S.busy||left===0?'disabled':''}>${ses?'Cek ulang draf (setelah revisi)':'Cek draf saya'}</button>`;
  const ask=ses?(ses.tanyaSisa>0?`<form class="fai-ask" data-fai-ask><textarea name="q" rows="2" maxlength="800" placeholder="Tanya lanjutan, mis. “UNDIP Chiffon EK 30 kebanyakan nggak?”" ${S.busy?'disabled':''}></textarea><div><small>sisa ${ses.tanyaSisa} pertanyaan untuk cek draf ini</small><button type="submit" class="button fp-primary" ${S.busy?'disabled':''}>Tanya</button></div></form>`:`<p class="fai-note">Batas ${tm} pertanyaan untuk cek draf ini sudah habis. Klik “Cek ulang draf” setelah merevisi bila masih ragu.</p>`):'';
- return `<section class="fai open" id="fai-box">${head}<div class="fai-body">${ses?'':intro}${items||busy?`<div class="fai-chat">${items}${busy}</div>`:''}${err}${ask}<div class="fai-act">${cekBtn}${left===0?'<small>Jatah cek draf hari ini habis.</small>':''}<span class="fai-act-r"><button type="button" class="fai-cost-btn" data-fai-hist>Riwayat analisa</button>${boss()?'<button type="button" class="fai-cost-btn" data-fai-cost>Biaya & log AI</button>':''}</span></div></div></section>`;
+ return `<section class="fai open" id="fai-box">${head}<div class="fai-body">${ses?'':intro}${items||busy?`<div class="fai-chat">${items}${busy}</div>`:''}${err}${ask}<div class="fai-act">${cekBtn}${left===0?'<small>Jatah cek draf hari ini habis.</small>':''}<span class="fai-act-r"><button type="button" class="fai-cost-btn" data-fai-hist>Riwayat analisa</button><button type="button" class="fai-cost-btn" data-fai-rekap>Rekap analisa malam</button>${boss()?'<button type="button" class="fai-cost-btn" data-fai-cost>Biaya & log AI</button>':''}</span></div></div></section>`;
 }
 
 async function cek(){
@@ -218,6 +254,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementB
 window.addEventListener('forecast-notice-new',e=>{if((e.detail||[]).some(n=>n.by==='system'&&/Analisa AI malam/i.test(n.title)))malamStatus(true);});
 async function malamTick(){
  if(!can()||M.run||document.hidden)return;
+ if(M.st?.tanggal===wibDate()&&wibNow().getUTCHours()>=12){await malamStatus(true);}
  if(wibDate()>MALAM_AKHIR)return;
  const h=wibNow().getUTCHours();if(h<18||h>=22)return;
  await malamStatus(false);const st=M.st;if(!st||!st.aktif||st.state==='selesai'||st.state==='proses'||st.state==='ditahan')return;
@@ -235,28 +272,28 @@ setTimeout(()=>malamStatus(true),4000);setInterval(malamTick,60e3);setTimeout(ma
 const bersih=t=>{t=String(t||'');const i=t.search(/`{2,3}\s*json/i);return (i>=0?t.slice(0,i):t).replace(/\b(di|pada|lihat|dalam)\s+(blok\s+)?JSON\b/gi,'$1 tabel penempatan').replace(/\bJSON\b/g,'tabel penempatan').trim();};
 function bagian(t,judul){const m=String(t||'').match(new RegExp('(?:^|\\n)\\s*\\*\\*'+judul+'\\*\\*\\s*[—:-]?\\s*([\\s\\S]*?)(?=\\n\\s*\\*\\*[^*\\n]{2,40}\\*\\*|$)','i'));return m?m[1].trim():'';}
 // Penempatan stok per outlet (owner 2026-12-18): dari blok JSON AI = semua outlet × produk yang berbeda dari saran sistem.
-function penempatan(st){
+function penempatan(st,rk){
  let j=null;try{j=st.json?JSON.parse(st.json):null;}catch{}const L=(j?.saran||[]).filter(x=>x&&x.outlet&&x.produk&&Number.isFinite(+x.dari)&&Number.isFinite(+x.ke)&&Math.round(x.ke)!==Math.round(x.dari));if(!L.length)return '';
  const by=new Map();for(const x of L){if(!by.has(x.outlet))by.set(x.outlet,[]);by.get(x.outlet).push(x);}
  const up=L.reduce((t,x)=>t+Math.max(0,x.ke-x.dari),0),dn=L.reduce((t,x)=>t+Math.max(0,x.dari-x.ke),0);
  const outs=[...by].map(([o,xs])=>({o,xs:xs.sort((a,b)=>Math.abs(b.ke-b.dari)-Math.abs(a.ke-a.dari)),d:xs.reduce((t,x)=>t+(x.ke-x.dari),0),a:xs.reduce((t,x)=>t+Math.abs(x.ke-x.dari),0)})).sort((a,b)=>b.a-a.a);
  const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v));
- return `<details class="fai-m-pl"${M.pl?' open':''} data-fai-mpl><summary><b>Penempatan stok per outlet</b><span>${outs.length} outlet berubah · <em class="up">+${Math.round(up)}</em> / <em class="down">−${Math.round(dn)}</em> pcs dari saran sistem</span><i>${M.pl?'Tutup ▴':'Lihat ▾'}</i></summary>
+ return `<details class="fai-m-pl"${!rk&&M.pl?' open':''} ${rk?'data-fai-rpl':'data-fai-mpl'}><summary><b>Penempatan stok per outlet</b><span>${outs.length} outlet berubah · <em class="up">+${Math.round(up)}</em> / <em class="down">−${Math.round(dn)}</em> pcs dari saran sistem</span><i>${!rk&&M.pl?'Tutup ▴':'Lihat ▾'}</i></summary>
  <p class="fai-m-pln">Outlet × produk yang tidak tercantum = ikut saran sistem. Angka kiri = saran sistem, kanan = saran AI.</p><div class="fai-m-plg">${outs.map(g=>`<div class="fai-m-plo"><header><b>${esc(g.o)}</b><span class="${g.d>0?'up':g.d<0?'down':''}">${sg(g.d)} pcs</span></header><ul>${g.xs.map(x=>{const d=Math.round(x.ke-x.dari);return `<li><span>${esc(x.produk)}</span><strong>${Math.round(x.dari)} → <b class="${d>0?'up':'down'}">${Math.round(x.ke)}</b> <small>(${sg(d)})</small></strong>${x.alasan?`<em>${esc(String(x.alasan).slice(0,80))}</em>`:''}</li>`;}).join('')}</ul></div>`).join('')}</div></details>`;
 }
-document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-fai-mpl]')){M.pl=e.target.open;const i=e.target.querySelector('summary i');if(i)i.textContent=M.pl?'Tutup ▴':'Lihat ▾';}},true);
+document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-fai-mpl],[data-fai-rpl]')){const o=e.target.open;if(e.target.matches('[data-fai-mpl]'))M.pl=o;const i=e.target.querySelector('summary i');if(i)i.textContent=o?'Tutup ▴':'Lihat ▾';}},true);
 function dashCard(){
  if(!can())return '';const st=M.st,ph='<div id="fai-malam" hidden></div>';if(!st)return ph;
- const tgl=st.tanggal,foot=`<p class="fai-m-foot">Uji coba · analisa otomatis tiap ±18.00 WIB · <b>aktif sampai ${tglPendek(MALAM_AKHIR)} malam</b>. Keputusan akhir tetap di forecaster.</p>`;
+ const tgl=st.tanggal,foot=`<p class="fai-m-foot">Uji coba · analisa otomatis tiap ±18.00 WIB · <b>aktif sampai ${tglPendek(MALAM_AKHIR)} malam</b>. Keputusan akhir tetap di forecaster. <button type="button" class="fai-m-link" data-fai-rekap>Rekap analisa malam</button></p>`;
  if(!st.aktif&&st.state!=='selesai')return ph;
  if(st.state==='ditahan')return ph;   // ditahan Master: kartu & pop-up disembunyikan
  if(st.state!=='selesai'){
   const msg=st.state==='proses'?'AI sedang menganalisa data hari ini di belakang layar. Hasil muncul di sini otomatis.':'Analisa AI untuk kiriman besok akan muncul di sini mulai ±18.00 WIB.';
   return `<section class="workspace-card fai-m wait" id="fai-malam"><header><span class="fai-ico" aria-hidden="true">✦</span><div><h3>Analisa AI malam · kiriman ${esc(tglPendek(tgl))}</h3><span>${msg}</span></div></header>${foot}</section>`;}
- const t=bersih(st.teks),ring=bagian(t,'Ringkasan besok'),mus=bagian(t,'Tren & musim'),sar=bagian(t,'Saran per outlet');
+ const kini=tgl===wibDate(),t=bersih(st.teks),ring=bagian(t,'Ringkasan besok'),mus=bagian(t,'Tren & musim'),sar=bagian(t,'Saran per outlet');
  const top=sar.split('\n').filter(x=>/^\s*(•|-)/.test(x)).slice(0,4).join('\n');
- return `<section class="workspace-card fai-m" id="fai-malam"><header><span class="fai-ico" aria-hidden="true">✦</span><div><h3>Analisa AI malam · kiriman ${esc(tglPendek(tgl))}</h3><span>dibuat ${esc(jam(st.at||Date.now()))}${st.rp!=null?` · ${rpf(st.rp)}`:''}</span></div><span class="fai-m-badge">Wajib dipertimbangkan</span></header>
- <div class="fai-m-emph"><b>⚠ Pertimbangkan analisa AI ini sebelum menyimpan rencana kirim besok.</b> Cek terutama outlet × produk di bawah; bila tidak setuju, tulis alasannya di catatan.</div>
+ return `<section class="workspace-card fai-m" id="fai-malam"><header><span class="fai-ico" aria-hidden="true">✦</span><div><h3>Analisa AI malam · kiriman ${esc(tglPendek(tgl))}${kini?' (hari ini)':''}</h3><span>dibuat ${esc(jam(st.at||Date.now()))}${st.rp!=null?` · ${rpf(st.rp)}`:''}</span></div><span class="fai-m-badge">Wajib dipertimbangkan</span></header>
+ ${kini?'<div class="fai-m-emph today"><b>Kiriman hari ini sudah berjalan.</b> Analisa ini tetap tampil sampai pukul 12.00, lalu masuk ke <button type="button" class="fai-m-link" data-fai-rekap>Rekap analisa malam</button>.</div>':'<div class="fai-m-emph"><b>⚠ Pertimbangkan analisa AI ini sebelum menyimpan rencana kirim besok.</b> Cek terutama outlet × produk di bawah; bila tidak setuju, tulis alasannya di catatan.</div>'}
  ${ring?`<div class="fai-txt fai-m-ring">${rich(ring)}</div>`:''}${mus?`<div class="fai-txt fai-m-mus"><b>Tren & musim</b> · ${rich(mus)}</div>`:''}${top?`<div class="fai-txt fai-m-top">${rich(top)}</div>`:''}${penempatan(st)}
  <button type="button" class="fai-hmore" data-fai-mopen aria-expanded="${M.open}">${M.open?'Tutup analisa lengkap ▴':'Lihat analisa lengkap ▾'}</button>${M.open?`<div class="fai-txt fai-m-full">${rich(t)}</div>`:''}${foot}</section>`;
 }

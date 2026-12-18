@@ -190,3 +190,16 @@
 .fai-mpop-a [data-fai-mpop-go]:hover{background:#a51f1f}
 .fai-mpop-a [data-fai-mpop-x]{padding:9px 14px;border-radius:10px}
 .fai-m-mus{margin-top:8px;padding:9px 12px;border-radius:10px;background:#f3f7fb;border:1px solid #dde7f1;font-size:13px;color:#35506e}
+
+/* Riwayat: analisa forecast manual vs rekap analisa malam (owner 2026-12-18) */
+.fai-hmode{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#eef3f8;border-radius:12px;padding:4px}
+.fai-hmode button{border:0;background:transparent;border-radius:9px;padding:8px 10px;font:inherit;font-size:13.5px;font-weight:700;color:#3b4b5a;cursor:pointer;display:grid;gap:1px;text-align:center}
+.fai-hmode button small{font-size:11.5px;font-weight:500;opacity:.75}
+.fai-hmode button.on{background:#fff;color:#1f3a5f;box-shadow:0 1px 3px rgba(31,58,95,.14)}
+.fai-rk-ev{display:flex;flex-wrap:wrap;gap:6px}
+.fai-rk-c{font-size:12.5px;line-height:1.4;border-radius:8px;padding:5px 10px;border:1px solid #e3eaf1;background:#f7f9fb;color:#3b4b5a}
+.fai-rk-c.win{background:#ecf7f0;border-color:#cfe8d8;color:#24573a}
+.fai-rk-c.lose{background:#fdf3ec;border-color:#f1dccb;color:#7a4a25}
+.fai-rk-c.wait{color:#6b7a88}
+.fai-m-emph.today{background:#eef5fa;border-color:#cfe0ec;color:#24465f}
+.fai-m-link{border:0;background:none;padding:0;font:inherit;color:#1f5f86;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer}

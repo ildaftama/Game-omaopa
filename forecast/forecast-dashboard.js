@@ -1584,7 +1584,7 @@ window.ForecastDashboard=(()=>{
   if(show.weather)ensureWeather(outletId);
   const monthName=m=>months[Number(m.slice(5,7))-1]+' '+m.slice(0,4);
   return `<div class="focus-intro"><h2>Dashboard</h2><span>${outletId==='__all__'?'Seluruh outlet':''} · ${monthName(trend.ym)} & ${monthName(trend.ymNext)}</span></div>
-   ${(()=>{const accHtml=show.accuracy?__tm('accuracyCard',()=>accuracyCard(trend,outletId)):'';return `${outletId&&outletId!=='__all__'?'':(window.ForecastAI?.dashCard?.()||'')}${__tm('notice',()=>window.ForecastWasteLost?.noticeHtml?.())||''}${__tm('briefCard',()=>briefCard(trend,outletId))}
+   ${(()=>{const accHtml=show.accuracy?__tm('accuracyCard',()=>accuracyCard(trend,outletId)):'';return `${window.ForecastAI?.dashCard?.()||''}${__tm('notice',()=>window.ForecastWasteLost?.noticeHtml?.())||''}${__tm('briefCard',()=>briefCard(trend,outletId))}
    ${__tm('intradayCard',()=>intradayCard(trend,outletId))}
    ${accHtml}`;})()}
    ${outletId==='__all__'?fold('pred','Prediksi besok per area & outlet','omzet reguler + pesanan per outlet, rincian kue per outlet',()=>__tm('predOutlets',()=>predOutletsHtml())):''}

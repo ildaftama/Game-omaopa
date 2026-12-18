@@ -35,6 +35,7 @@ ATURAN REKOMENDASI:
 2. KURANGI hanya bila waste7 di atas batas DAN lost produk itu rendah. Jangan menyarankan potong hanya karena rencana > permintaan.
 3. Stand Alone: tambah boleh bila lost tinggi & waste rendah, tapi lebih hati-hati (tidak bisa transfer).
 4. Gunakan "tren7Hari" (per produk: lost7, lostPersen7 vs lostPersen7Sebelumnya, waste7pcs, kirim7) dan "trenLostJaringan" untuk melihat apakah lost memburuk atau membaik.
+5. WASTE & LOST SELALU PER VARIAN: tiap varian (mis. Malmil Cheese vs Malmil Choco, Ogura Cheese vs Ogura Choco) punya angka sendiri. Bila satu poin menyebut beberapa varian, tulis lost & waste (pcs) masing-masing, mis. "Malmil Cheese lost 32%, waste 0; Malmil Choco lost 20%, waste 7 pcs". JANGAN menggabungkan varian lalu menyebut "waste 0/hampir 0" bila salah satu varian ada waste.
 5. Angka saran harus konkret: "rencana X → Y (+Z)". Bulatkan ke pcs utuh.
 6. Jangan mengarang data. Bila data tidak cukup, lewati poin itu.
 
@@ -105,7 +106,7 @@ async function tanyaAI(req, kunci) {
 
   // Analisa malam otomatis (owner 18 Des 2026, uji coba s.d. 24 Des malam): tiap ±18.00 WIB browser akun perencana
   // pertama yang terbuka mengirim data lengkap; server menjalankan analisa sekali per tanggal kiriman (dijaga transaksi).
-  if (aksi === 'malamStatus' || aksi === 'malamKlaim' || aksi === 'malamTahan' || aksi === 'malam') return malam(p, d, aksi, kunci);
+  if (aksi === 'malamStatus' || aksi === 'malamKlaim' || aksi === 'malamTahan' || aksi === 'malamRiwayat' || aksi === 'malam') return malam(p, d, aksi, kunci);
   if (aksi === 'cek') {
     const isi = JSON.stringify(d.konteks || null);
     if (!d.konteks || typeof d.konteks !== 'object') throw new HttpsError('invalid-argument', 'Data draf kosong.');
@@ -174,8 +175,13 @@ Terakhir, WAJIB satu blok kode \`\`\`json berisi {"omzetBesokSistem":angka,"omze
 async function malam(p, d, aksi, kunci) {
   const tgl = besokWIB(), uji = !!d.uji && p.boss, ref = db().doc('forecastAI/malam_' + tgl + (uji ? '_uji' : '')), hariIni = tglWIB();   // uji: Master menguji alur tanpa mengganggu analisa jam 18.00
   const aktif = hariIni <= MALAM_AKHIR;
-  const ringkas = (v) => v ? { tanggal: tgl, state: v.state || '', teks: v.teks || '', at: v.selesai ? v.selesai.toMillis() : 0, oleh: v.oleh || '', err: v.err || '', json: v.json || '', ...(p.boss ? { rp: Number(v.rp) || 0 } : {}) } : { tanggal: tgl, state: '' };
-  if (aksi === 'malamStatus') { const s = await ref.get(); return { ...ringkas(s.exists ? s.data() : null), aktif, akhir: MALAM_AKHIR, jamMulai: MALAM_JAM, boss: p.boss }; }
+  const ringkas = (v, tg = tgl) => v ? { tanggal: tg, state: v.state || '', teks: v.teks || '', at: v.selesai ? v.selesai.toMillis() : 0, oleh: v.oleh || '', err: v.err || '', json: v.json || '', ...(p.boss ? { rp: Number(v.rp) || 0 } : {}) } : { tanggal: tg, state: '' };
+  // Owner 2026-12-18: hasil analisa tetap tampil sampai pukul 12.00 hari kiriman, baru berganti ke kiriman besok (lalu masuk rekap).
+  if (aksi === 'malamStatus') { const tg = !uji && jamWIB() < 12 ? hariIni : tgl, s = await (tg === tgl ? ref : db().doc('forecastAI/malam_' + tg)).get();
+    return { ...ringkas(s.exists ? s.data() : null, tg), aktif, akhir: MALAM_AKHIR, jamMulai: MALAM_JAM, boss: p.boss }; }
+  // Rekap analisa malam: yang sudah lewat masa tampil (hari kiriman ≥ 12.00), terpisah dari riwayat cek draf manual.
+  if (aksi === 'malamRiwayat') { const fp = admin.firestore.FieldPath.documentId(), q = await db().collection('forecastAI').where(fp, '>=', 'malam_').where(fp, '<', 'malam`').get();
+    return { rekap: q.docs.filter((x) => !/_uji$/.test(x.id)).map((x) => ({ ...ringkas(x.data(), x.id.slice(6)) })).filter((x) => x.state === 'selesai' && (x.tanggal < hariIni || (x.tanggal === hariIni && jamWIB() >= 12))).sort((a, b) => b.tanggal.localeCompare(a.tanggal)).slice(0, 60) }; }
   if (!aktif) throw new HttpsError('failed-precondition', 'Uji coba analisa malam sudah selesai (s.d. ' + MALAM_AKHIR + ').');
   // Owner 2026-12-18: Master bisa menahan analisa (hasil disembunyikan, tidak berjalan otomatis) lalu membukanya lagi.
   if (aksi === 'malamTahan') { if (!p.boss) throw new HttpsError('permission-denied', 'Hanya Master.');
