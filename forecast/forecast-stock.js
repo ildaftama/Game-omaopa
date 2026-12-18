@@ -95,7 +95,8 @@ window.ForecastStock=(()=>{
  function prevEnd(id,lab,d){const y=new Date(Date.parse(d+'T00:00:00Z')-864e5).toISOString().slice(0,10),x=window.STOCK_DAILY?.days?.[y]?.[id]?.[lab];return x&&x[5]===1?x[4]||0:0;}
  // Keterangan saat kursor di sel stok (owner 2026-12-18): stok awal & asalnya, bukan hanya nama produk.
  function tipStok(it){const n=v=>Math.round(v||0).toLocaleString('id-ID'),tf=Math.round(it.tf||0),kir=Math.max(0,Math.round((it.sell||0)-(it.old||0)-tf));
-  const L=[`${LABELS[it.lab]} · ${it.bag?'Kemasan':ST[it.st]?.[0]||''}`,`Stok awal hari ini: ${n(it.sell)} pcs`,`  sisa kemarin ${n(it.old)}${it.oldPending?' (belum dikurangi waste pagi)':''} + kiriman ${n(kir)}${tf?` ${tf>0?'+':'−'} transfer ${n(Math.abs(tf))}`:''}`,`Terjual ${n(it.sold)} · sisa ${n(Math.max(0,it.left))}`];
+  const aw=Math.round(it.old||0)+kir,L=[`${LABELS[it.lab]} · ${it.bag?'Kemasan':ST[it.st]?.[0]||''}`,`Stok awal: ${n(aw)} pcs (sisa kemarin ${n(it.old)}${it.oldPending?', belum dikurangi waste pagi':''} + kiriman ${n(kir)})`];
+  if(tf)L.push(`Transfer ${tf>0?'masuk +':'keluar −'}${n(Math.abs(tf))} → stok jual ${n(it.sell)} pcs`);L.push(`Terjual ${n(it.sold)} · sisa ${n(Math.max(0,it.left))}`);
   if(it.ord)L.push(`Pesanan ${n(it.ord)} pcs (tidak termasuk stok jual)`);return L.join('\n');}
  function compute(){
   const L=window.ForecastStockLive,d=today();
