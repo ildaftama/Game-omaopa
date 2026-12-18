@@ -520,6 +520,10 @@ exports.mkIklan = onCall(async (req) => {
     // Simpan gambar materi (maks ±700 KB) supaya AI di Approval melihat gambar yang sama walau tautan IG sudah kedaluwarsa.
     const gb = await ambilGambarList(d.gambar || { url: ringkas.img }, 950000, 950000);
     if (gb.length) await db().doc('marketingIklanGambar/' + ref.id).set({ list: gb, dibuat: TS() });
+    // Perbaikan iklan yang sudah disetujui tapi gagal/belum terpasang: pengajuan lama ditutup (diganti), yang baru menunggu persetujuan lagi.
+    if (d.ganti) { const old = col.doc(potong(d.ganti, 60)); await db().runTransaction(async (t) => { const o = await t.get(old); if (!o.exists || o.get('status') !== 'disetujui' || o.get('meta')?.status === 'terpasang') return;
+      if (o.get('diajukanOleh') !== p.uid && !M) return;
+      t.update(old, { status: 'diganti', digantiOleh: ref.id, catatan: potong('Diperbaiki & diajukan ulang oleh ' + (p.nama || 'tim'), 300) }); }).catch((e) => console.warn('ganti pengajuan', e.message)); }
     return { ok: true, id: ref.id, gambar: gb.length };
   }
   if (aksi === 'setujui' || aksi === 'tolak' || aksi === 'batal') {
@@ -618,7 +622,8 @@ async function pasangKeMeta(tok, id, s, aktif, gambar, video) {
     if (s.gender !== 'semua') targeting.genders = [s.gender === 'laki' ? 1 : 2];
     ids.adset = (await graph(tok, META_AKUN + '/adsets', { name: nama, campaign_id: ids.kampanye, daily_budget: String(s.harian), billing_event: 'IMPRESSIONS', optimization_goal: T.opt,
       bid_strategy: 'LOWEST_COST_WITHOUT_CAP', destination_type: T.dest, promoted_object: T.promo ? T.promo() : null, start_time: mulai.toISOString(), end_time: selesai.toISOString(), targeting, status }, 'POST')).id;
-    const cta = s.tujuan === 'pesan' ? { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP' } } : s.tujuan === 'kunjungan' ? { type: CTA_META[s.cta], value: { link } } : null;
+    // Klik-ke-WhatsApp: Meta mewajibkan link api.whatsapp.com di tombol (bug 18 Des: tanpa link → "Kolom link wajib"), sama seperti iklan Ads Manager yang berhasil.
+    const cta = s.tujuan === 'pesan' ? { type: s.cta === 'Pesan sekarang' ? 'ORDER_NOW' : 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP', link: 'https://api.whatsapp.com/send' } } : s.tujuan === 'kunjungan' ? { type: CTA_META[s.cta], value: { link } } : null;
     let kreatif;
     if (s.src === 'ig') kreatif = { name: nama, object_id: META_PAGE, instagram_user_id: META_IG, source_instagram_media_id: s.media, call_to_action: cta };
     else if (s.video) {
@@ -929,7 +934,7 @@ exports.buatAnalisaBerjalan = () => { const KEY = defineSecret('ANTHROPIC_API_KE
 async function pengajuanWeb() {
   const s = await db().collection('marketingIklan').where('status', '==', 'disetujui').get(), now = Date.now(), ms = (x) => (x?.toMillis ? x.toMillis() : Date.parse(x || 0) || 0);
   return s.docs.map((x) => { const v = x.data(), m = v.meta || {}, r = v.ringkas || {}, t = ms(v.diputuskanPada), tp = m.status === 'terpasang' ? Date.parse(m.pada || 0) || t : 0;
-    return { id: x.id, judul: potong(r.judul, 120) || 'Iklan', pengaju: potong(v.diajukanNama, 60) || '', penyetuju: potong(v.diputuskanNama, 60) || '', disetujui: t ? new Date(t).toISOString() : '',
+    return { id: x.id, judul: potong(r.judul, 120) || 'Iklan', pengaju: potong(v.diajukanNama, 60) || '', uid: v.diajukanOleh || '', penyetuju: potong(v.diputuskanNama, 60) || '', disetujui: t ? new Date(t).toISOString() : '',
       harian: Number(r.harian) || 0, hari: Number(r.hari) || 0, mst: m.status || 'belum', mode: m.mode || '', iklan: m.status === 'terpasang' ? String(m.iklan || '') : '', akun: m.akun || '',
       pesan: ['gagal', 'memproses'].includes(m.status) ? potong(m.pesan, 240) || '' : '', pada: m.pada || '', _t: tp || t }; })
     .filter((w) => w._t && now - w._t < (w.iklan ? 30 : 14) * 864e5).map(({ _t, ...w }) => w);
