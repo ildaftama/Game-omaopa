@@ -311,6 +311,11 @@ function paintCart(){
   <footer><div class="cs-total"><span>${nf(itemCount(o))} item${cores?` · ${nf(cores)} kue masuk Forecast`:''}</span><strong>${rp(tot)}</strong></div>
   <button type="button" class="button fp-primary cs-next" data-checkout ${o.items.length?'':'disabled'}>${S.editId?'Lanjut ubah data pesanan →':'Lanjut isi data pelanggan →'}</button><p class="cs-msg ok" role="status">${esc(S.msg)}</p></footer>`;
 }
+// Ringkasan Sweet Layer di daftar pesanan (owner 2026-12-18): tidak masuk Forecast, tapi jumlahnya perlu terlihat.
+const SL_ORDER=['Sweet Layer 150 ml','Sweet Layer 300 ml','Sweet Layer Tiramisu'];
+function slOf(it){if(it.p>=0)return null;const t=low(`${it.n||''} ${it.label||''}`);if(/tiramisu/.test(t))return SL_ORDER[2];
+ if(!/sweet\s*layer|(^|\s)choco(late)?(\s|$)/.test(t))return null;return /150|kecil/.test(t)?SL_ORDER[0]:/300/.test(t)?SL_ORDER[1]:null;}
+function slTotals(list){const m={};for(const o of list)for(const it of o.items||[]){const l=slOf(it);if(l)m[l]=(m[l]||0)+(it.q||0);}return SL_ORDER.filter(l=>m[l]).map(l=>[l,m[l]]);}
 function orderLine(it){return `<li><b>${nf(it.q)}×</b> ${esc(it.label||it.n)}${it.topLabel?` <small>+ ${esc(it.topLabel)}</small>`:''}${it.note?` <small class="nt">“${esc(it.note)}”</small>`:''}</li>`;}
 // Owner 2026-12-04: daftar pesanan bisa difilter mendatang / per hari / per bulan / rentang tanggal; daftar
 // pesanannya disembunyikan dulu -- yang tampil ringkasan + rekap per tanggal, daftar dibuka lewat tombol.
@@ -330,7 +335,7 @@ function listView(){
  const t=today(),M=S.listMode||'up',[from,to]=listRange(),q=S.listQ.trim().toLowerCase();needOld(from,to);
  const missN=S.orders.filter(o=>o.status!=='batal'&&o.date>=addD(t,-1)&&missing(o).length).length;
  const shown=allOrd().filter(o=>(S.listMissing?missing(o).length&&o.status!=='batal'&&o.date>=addD(t,-1):o.date>=from&&o.date<=to)&&(!S.listOutlet||o.outlet===S.listOutlet)&&(!q||String(o.customer||'').toLowerCase().includes(q)||String(o.phone||'').includes(q))).sort((a,b)=>(a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')));
- const act=shown.filter(o=>o.status!=='batal'),core=Array(12).fill(0);for(const o of act)for(const it of o.items||[])if(it.p>=0)core[it.p]+=it.q;
+ const act=shown.filter(o=>o.status!=='batal'),core=Array(12).fill(0);for(const o of act)for(const it of o.items||[])if(it.p>=0)core[it.p]+=it.q;const sl=slTotals(act);
  const byDate=new Map();for(const o of act){const g=byDate.get(o.date)||{n:0,rp:0,pcs:0,lunas:0,out:new Set()};g.n++;g.rp+=o.total||0;g.pcs+=(o.items||[]).filter(it=>it.p>=0).reduce((s,it)=>s+it.q,0);if(o.pay==='lunas')g.lunas++;g.out.add(o.outlet);byDate.set(o.date,g);}
  const open=S.listOpen||S.listMissing||!!q;
  const months=[];{let [y,m]=t.slice(0,7).split('-').map(Number);m+=2;if(m>12){m-=12;y++;}for(let k=0;k<14;k++){const v=`${y}-${String(m).padStart(2,'0')}`;if(v<'2026-10')break;months.push(v);m--;if(!m){m=12;y--;}}}
@@ -351,7 +356,7 @@ function listView(){
   <div class="cs-filt"><button type="button" data-lmiss class="cs-missbtn ${S.listMissing?'on':''}">Belum lengkap <b>${nf(missN)}</b></button>${outSel}<input data-lq type="search" placeholder="Cari nama / HP" value="${esc(S.listQ)}"></div>
   ${S.listErr?`<p class="cs-warn">${esc(S.listErr)}</p>`:''}${S.old?.busy?'<p class="cs-note">Memuat pesanan lama…</p>':S.old?.err?'<p class="cs-warn">Pesanan lama belum bisa dibaca.</p>':''}
   <h3 class="cs-lttl">${esc(label)}${S.listOutlet?` · ${esc(S.listOutlet===FACTORY?'Pabrik':outletName(S.listOutlet))}`:''}</h3>
-  <div class="cs-kpis"><div><span>Pesanan</span><b>${nf(act.length)}</b>${shown.length>act.length?`<small>${nf(shown.length-act.length)} batal</small>`:''}</div><div><span>Total nilai</span><b>${rp(act.reduce((s,o)=>s+(o.total||0),0))}</b></div><div class="wide"><span>Kue masuk Forecast</span><p>${core.map((v,p)=>v?`<em>${esc(CORE[p])} <b>${nf(v)}</b></em>`:'').join('')||'—'}</p></div></div>
+  <div class="cs-kpis"><div><span>Pesanan</span><b>${nf(act.length)}</b>${shown.length>act.length?`<small>${nf(shown.length-act.length)} batal</small>`:''}</div><div><span>Total nilai</span><b>${rp(act.reduce((s,o)=>s+(o.total||0),0))}</b></div><div class="wide"><span>Kue masuk Forecast</span><p>${core.map((v,p)=>v?`<em>${esc(CORE[p])} <b>${nf(v)}</b></em>`:'').join('')||'—'}</p></div>${sl.length?`<div class="wide"><span>Sweet Layer</span><p>${sl.map(([l,v])=>`<em>${esc(l)} <b>${nf(v)}</b></em>`).join('')}</p></div>`:''}</div>
   ${recap}
   ${shown.length?`<button type="button" class="cs-toggle" data-ltoggle aria-expanded="${open}">${open?'Sembunyikan daftar pesanan ▴':`Tampilkan daftar pesanan (${nf(shown.length)}) ▾`}</button>`:'<p class="cs-empty">Belum ada pesanan untuk pilihan ini.</p>'}
   ${open&&shown.length?`<div class="cs-orders">${list}</div>`:''}</section>`;
