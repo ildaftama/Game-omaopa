@@ -1521,10 +1521,10 @@ const akTs = x => x ? Date.parse(String(x).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')
 const akSejak = a => Math.max(akTs(a.mulaiTs), akTs(a.dibuat)) || null;   // iklan mulai boleh tayang
 // Putusan (owner 16 Des): retensi video dinilai DULU, baru biaya & klik. Filter: Perform · Kurang perform · Hentikan / revisi.
 const AK_V = { stop: ['Hentikan / revisi', 'bad', 0], kurang: ['Kurang perform', 'mid', 1], masalah: ['Bermasalah', 'bad', 2], tinjau: ['Ditinjau Meta', 'mid', 3], perform: ['Perform · scale up', 'good', 4],
-  wajar: ['Wajar', '', 5], data: ['Belum cukup data', '', 6], tunggu: ['Belum dinilai', '', 7] };
+  catatan: ['Perform · ada catatan', 'good', 5], wajar: ['Wajar', '', 6], data: ['Belum cukup data', '', 7], tunggu: ['Belum dinilai', '', 8] };
 const AK_PERLU = ['stop', 'kurang', 'masalah'];
 // Penilaian per iklan cukup ikon kecil; klik ikon → alasan & saran muncul di bawah barisnya (owner 17 Des).
-const AK_SIM = { stop: '✕', kurang: '!', masalah: '⚠', tinjau: '◷', perform: '↑', wajar: '✓', data: '…', tunggu: '◷' }, AK_VP = new Set();
+const AK_SIM = { stop: '✕', kurang: '!', masalah: '⚠', tinjau: '◷', perform: '↑', catatan: '✓', wajar: '✓', data: '…', tunggu: '◷' }, AK_VP = new Set();
 const akViTog = e => { const b = e.target.closest?.('[data-akvi]'); if (!b || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return; e.stopPropagation(); e.preventDefault(); const r = b.closest('.ia-row'), id = r.dataset.akrow, on = r.classList.toggle('vp'); on ? AK_VP.add(id) : AK_VP.delete(id); };
 document.addEventListener('click', akViTog, true); document.addEventListener('keydown', akViTog, true);
 let AK_CTR = null;
@@ -1561,11 +1561,21 @@ function akSaranRetensi(R, a) {
   const w = R.lemah?.key, dur = R.dur, v = a.vid;
   if (w === 'hook') return 'Revisi 1–2 detik pertama: langsung tampilkan produk/promo, teks besar di tengah layar, tanpa intro logo.';
   if (w === 'tahan') return 'Pembuka sudah membuat orang berhenti, tapi detik 3–10 kehilangan penonton — masuk ke inti (produk, harga, promo) lebih cepat.';
-  if (w === 'rata' && dur > 25) return `Video ${Math.round(dur)} dtk terlalu panjang untuk rata-rata tonton ${akDtk(v.rata || 0)} — potong jadi 10–15 dtk dan taruh pesan utama di 3 detik awal.`;
-  if (w === 'rata') return 'Penonton cepat pergi — percepat tempo dan taruh pesan utama di 3 detik awal.';
-  if (w === 'p25' || w === 'thru') return 'Bagian tengah video kehilangan penonton — potong bagian yang lambat, tambah teks/subtitle supaya tetap jelas tanpa suara.';
+  if (w === 'rata') return `Rata-rata hanya ditonton ${akDtk(v.rata || 0)}${dur ? ` dari ${akDtk(dur)}` : ''} — pesan utama (produk, promo, lokasi) perlu muncul di 3 detik awal dan tempo dipercepat.`;
+  if (w === 'p25' || w === 'thru') return 'Bagian tengah video kurang menahan penonton — tambah teks/subtitle dan pergantian gambar lebih cepat supaya tetap jelas tanpa suara.';
   return 'Perbaiki pembuka dan percepat alur video.';
 }
+// Catatan retensi untuk iklan yang sudah perform (owner 18 Des): sebut ukuran yang masih lemah, bukan "potong video".
+function akCatatanRetensi(R, a) {
+  const b = Object.fromEntries(R.bag.map(x => [x.key, x])), L = [];
+  if (b.hook.val != null && b.hook.val < .25) L.push(['hook masih lemah', `Hook masih lemah: baru ${b.hook.teks} penonton bertahan ≥3 detik (bagus ≥25–30%) — perkuat 1–2 detik pertama.`]);
+  if (b.tahan.val != null && b.tahan.val < 15) L.push(['penonton banyak pergi sebelum detik 10', `Penonton banyak pergi sebelum detik 10 (tinggal ${b.tahan.teks}, bagus ≥15–25%) — detik 3–10 perlu lebih menarik.`]);
+  if (!L.length && b.p25.s != null && b.p25.s < .5) L.push(['bagian tengah video', `Sedikit yang menonton sampai seperempat video (${b.p25.teks}) — bagian tengah kurang menahan penonton.`]);
+  if (!L.length && b.rata.s != null && b.rata.s < .5) L.push(['pesan utama di 3 detik awal', `Rata-rata ditonton ${akDtk(a.vid?.rata || 0)} — pesan utama (produk, promo, lokasi) perlu muncul di 3 detik awal.`]);
+  return L;
+}
+// Syarat scale up (owner 18 Des: jangan terlalu mudah): biaya hemat + retensi ≥50 + hasil cukup + tayang ≥24 jam + frekuensi < 2,5.
+const AK_SCALE_RT = 50, AK_SCALE_JAM = 24, AK_SCALE_HASIL = { 'klik link': 50, interaksi: 50, chat: 5, jangkauan: 3000 };
 function akNilai(a, k, peerMed) {
   const st = a.status, sejak = akSejak(a), siap = sejak ? sejak + AK_MS : null, out = { v: 'wajar', alasan: [], saran: '', siap, sejak, R: null };
   if (['DISAPPROVED', 'WITH_ISSUES', 'PENDING_BILLING_INFO'].includes(st)) { out.v = 'masalah'; out.alasan.push(k.W.find(w => w[0] === 'bad')?.[1] || AK_ST[st]?.[0] || st); return out; }
@@ -1602,18 +1612,25 @@ function akNilai(a, k, peerMed) {
     const rtTx = `Retensi ${R.skor}/100 — hook ${R.bag[0].teks}, bertahan sampai detik 10: ${R.bag[1].teks}, rata-rata ${akDtk(a.vid.rata || 0)}${R.dur ? ` dari ${akDtk(R.dur)}` : ''}${R.half != null ? `, separuh penonton pergi sebelum detik ${R.half}` : ''}.`;
     out.alasan.push(rtTx); if (biayaTx) out.alasan.push(biayaTx);
     if (klikLemah) out.alasan.push(`CTR ${pctTxt(k.ctr, 2)}, kurang dari separuh biasanya (${pctTxt(ctrRef, 2)}).`);
-    if (R.skor >= 60) {
-      if (biaya === 'boros') { out.v = 'kurang'; out.saran = 'Videonya ditonton, tapi tidak menghasilkan — periksa ajakan (CTA), caption, dan sasaran/radius outlet.'; }
-      else if (biaya === 'hemat' || cukup || !h) { out.v = 'perform'; out.saran = biaya === 'hemat' || cukup ? scaleUp() : 'Retensi bagus — pertahankan dan tunggu hasil (chat/klik) terkumpul sebelum menaikkan budget.'; }
-      else { out.v = 'perform'; out.saran = 'Retensi bagus — pertahankan; naikkan budget bila biaya per hasil sudah di bawah biasanya.'; }
-    } else if (R.skor >= 35) {
-      if (biaya === 'hemat') { out.v = 'perform'; out.saran = scaleUp() + ' Sambil itu, ' + akSaranRetensi(R, a).toLowerCase(); }
-      else if (biaya === 'boros') { out.v = 'stop'; out.saran = 'Revisi materi: ' + akSaranRetensi(R, a); }
-      else { out.v = 'kurang'; out.saran = akSaranRetensi(R, a); }
-    } else {
-      if (biaya === 'hemat') { out.v = 'kurang'; out.saran = 'Biaya masih murah, tapi videonya cepat ditinggal — ' + akSaranRetensi(R, a).toLowerCase(); }
-      else { out.v = 'stop'; out.saran = (biaya === 'boros' ? 'Hentikan iklan ini, lalu pasang versi revisi. ' : 'Revisi videonya: ') + akSaranRetensi(R, a); }
-    }
+    const umurJam = sejak ? (Date.now() - sejak) / 36e5 : 0, hasilMin = AK_SCALE_HASIL[k.hn] || 10, traffic = k.hn === 'klik link';
+    const belum = [];   // alasan belum boleh scale up
+    if (biaya !== 'hemat') belum.push('biaya per hasil belum di bawah biasanya');
+    if (R.skor < AK_SCALE_RT) belum.push(`retensi ${R.skor}/100 (perlu ≥${AK_SCALE_RT})`);
+    if ((h || 0) < hasilMin) belum.push(`baru ${fmt(h || 0)} ${k.hn} (perlu ±${fmt(hasilMin)})`);
+    if (umurJam < AK_SCALE_JAM) belum.push(`baru tayang ${Math.floor(umurJam)} jam (tunggu ${AK_SCALE_JAM} jam)`);
+    if (k.freq >= 2.5) belum.push(`frekuensi ${k.freq.toFixed(1).replace('.', ',')}×`);
+    const catatan = () => { const c = akCatatanRetensi(R, a); out.v = 'catatan'; out.alasan.push(...c.map(x => x[1]));
+      out.saran = `Pertahankan budget sekarang — belum scale up (${belum.join(', ')}).${c.length ? ' Perbaiki dulu: ' + c.map(x => x[0]).join(', ') + '.' : ''}`; };
+    if (biaya === 'boros') {
+      if (R.skor >= 60) { out.v = 'kurang'; out.saran = 'Videonya ditonton, tapi tidak menghasilkan — periksa ajakan (CTA), caption, dan sasaran/radius outlet.'; }
+      else { out.v = 'stop'; out.saran = (R.skor >= 35 ? 'Revisi materi: ' : 'Hentikan iklan ini, lalu pasang versi revisi. ') + akSaranRetensi(R, a); }
+    } else if (!belum.length) { out.v = 'perform'; out.saran = scaleUp(); }
+    else if (biaya === 'hemat' && (R.skor >= 35 || traffic)) catatan();
+    else if (biaya === 'hemat') { out.v = 'kurang'; out.saran = 'Biaya masih murah, tapi videonya cepat ditinggal — ' + akSaranRetensi(R, a).toLowerCase(); }
+    else if (R.skor >= 60 && !h) { out.v = 'data'; out.saran = 'Retensi bagus — pertahankan dan tunggu hasil (chat/klik) terkumpul sebelum menilai biaya.'; }
+    else if (R.skor >= 60) catatan();
+    else if (R.skor >= 35) { out.v = 'kurang'; out.saran = akSaranRetensi(R, a); }
+    else { out.v = 'stop'; out.saran = 'Revisi videonya: ' + akSaranRetensi(R, a); }
     if (freqTinggi) out.alasan.push(`Frekuensi ${k.freq.toFixed(1).replace('.', ',')}× — orang yang sama melihat terlalu sering.`);
     return out;
   }
