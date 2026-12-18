@@ -29,7 +29,7 @@ window.ForecastWasteLost=(()=>{
  const monthDays=m=>{const [y,mo]=m.split('-').map(Number),n=new Date(Date.UTC(y,mo,0)).getUTCDate();return Array.from({length:n},(_,i)=>`${m}-${String(i+1).padStart(2,'0')}`);};
  let hppCache=null;
  // Nominal waste di web = HPP (rekap waste tim); bulan lama memakai HPP rata-rata per produk dari rekap itu.
- function hppFor(l){const items=recapItems(),key=window.DAILY_RECAP_SUMMARY?.updatedAt||Object.keys(items).length;if(hppCache?.key!==key){const t={};for(const day of Object.values(items))for(const o of Object.values(day))for(const [k,[p,n]] of Object.entries(o)){const x=t[k]||(t[k]=[0,0]);x[0]+=p||0;x[1]+=n||0;}hppCache={key,map:Object.fromEntries(Object.entries(t).filter(([,x])=>x[0]>0).map(([k,x])=>[k,x[1]/x[0]]))};}return hppCache.map[l]||0;}
+ function hppFor(l){const items=recapItems(),key=window.DAILY_RECAP_SUMMARY?.updatedAt||Object.keys(items).length;if(hppCache?.key!==key){const t={};for(const day of Object.values(items))for(const o of Object.values(day))for(const [k,[p,n]] of Object.entries(o)){const x=t[k]||(t[k]=[0,0]);x[0]+=p||0;x[1]+=n||0;}hppCache={key,map:Object.fromEntries(Object.entries(t).filter(([,x])=>x[0]>0).map(([k,x])=>[k,x[1]/x[0]]))};}return hppCache.map[l]||window.ForecastWasteSource?.hpp?.(l)||0;}
  // Owner 2026-11-27: saring per area (Center + anggota, Stand Alone) untuk melihat area mana yang kurang perform.
  function areaOpts(){const api=window.ForecastTopdown?.areas?.(),out=[];for(const a of api?.CLUSTERS||[])out.push({key:a.name,label:`${a.name} · Center ${a.centers.map(x=>name(x)).join(', ')} + ${Math.max(0,a.ids.filter(x=>!a.centers.includes(x)).length)} anggota`,ids:a.ids});if(api?.STAND_ALONE?.length)out.push({key:'Stand Alone',label:`Stand Alone · ${api.STAND_ALONE.length} outlet tanpa Center`,ids:api.STAND_ALONE});return out;}
  const areaIds=k=>areaOpts().find(a=>a.key===k)?.ids||null;let selected='__all__',cache=null,healthCache=null;for(const ev of ['forecast-data-refreshed','forecast-sources-loaded'])window.addEventListener?.(ev,()=>{cache=null;healthCache=null;});
@@ -108,9 +108,9 @@ window.ForecastWasteLost=(()=>{
    for(const [l,[pcs,nom]] of Object.entries((drItems[d]||items[d])?.[id]||{}))for(const x of [P(l),I(o,l),o.sum]){x.pcs+=pcs;x.nom+=nom;}
    if(LM()?.months?.[d.slice(0,7)])continue;
    const day=stock?.days?.[d]?.[id];if(!day)continue;
-   for(const [k,v] of Object.entries(day)){const l=stock.labels[+k];if(!l)continue;const f=flow(v);P(l).kirim+=v[1];if(v[5]===1&&f.sell>0)P(l).days++;if(f.empty)for(const x of [P(l),I(o,l),o.sum])x.habis++;}
+   for(const [k,v] of Object.entries(day)){const l=stock.labels[+k];if(!l)continue;const f=flow(v);P(l).kirim+=v[1];if(NO_GP.has(l)&&!noW.has(d)&&v[5]===1)P(l).omzet+=f.sold*priceFor(prices,id,l);if(v[5]===1&&f.sell>0)P(l).days++;if(f.empty)for(const x of [P(l),I(o,l),o.sum])x.habis++;}
    const ld=lostSrc(d)?window.ForecastLostDaily.days?.[d]?.[id]:null;
-   if(ld)for(const [k,c] of Object.entries(ld)){const l=stock.labels[+k];if(!l)continue;const lost=c[1]||0,price=priceFor(prices,id,l);const lt=c[4]||0;if(NO_GP.has(l)&&!noW.has(d))P(l).omzet+=(c[0]||0)*price;for(const x of [P(l),I(o,l),o.sum]){x.est=1;x.sold+=c[0]||0;x.low+=lost;x.high+=lost;x.lowRp+=lost*price;x.highRp+=lost*price;x.tf+=lt;x.tfRp+=lt*price;}}
+   if(ld)for(const [k,c] of Object.entries(ld)){const l=stock.labels[+k];if(!l)continue;const lost=c[1]||0,price=priceFor(prices,id,l);const lt=c[4]||0;for(const x of [P(l),I(o,l),o.sum]){x.est=1;x.sold+=c[0]||0;x.low+=lost;x.high+=lost;x.lowRp+=lost*price;x.highRp+=lost*price;x.tf+=lt;x.tfRp+=lt*price;}}
   }
   // Ringkasan bulanan: [terjual, lost murni, hari habis, hari berstok, kiriman].
   const lm=LM();if(lm?.months)for(const m of new Set(ds.map(d=>d.slice(0,7))))if(lm.months[m])for(const [id,o] of out){const cells=lm.months[m][id];if(!cells)continue;
