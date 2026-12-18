@@ -306,7 +306,7 @@ if (DEV) {
     // data harian (±06.00 WIB): baca ulang hanya bila data di layar sudah >20 jam, paling sering 30 menit sekali
     if (Date.now() - new Date(D.updatedAt) > 20 * 36e5 && Date.now() - dataAt > 30 * 60e3 && idle > 60e3 && !busyNow()) {
       dataAt = Date.now();
-      try { const s = await getDoc(doc(db, 'forecastPlans', KEY)); if (s.exists() && s.data().sha256 !== D.raw._sha) { const x = withArchive(await decode(s.data())); x._sha = s.data().sha256; const y = scrollY; S.tf[S.tab] = pickF(); D = prep(x); render(); scrollTo(0, y); } } catch {}
+      try { const s = await getDoc(doc(db, 'forecastPlans', KEY)); if (s.exists() && s.data().sha256 !== D.raw._sha) { const x = withArchive(await decode(s.data())); x._sha = s.data().sha256; const y = scrollY; S.tf[S.tab] = pickF(); D = prep(x); HI_AT = ''; hiSync(); render(); scrollTo(0, y); } } catch {}
     }
   }, 20e3);
 }
@@ -930,6 +930,7 @@ function render() {
   } else {
     v.innerHTML = ''; v.onclick = null; v.className = fade ? 'mk-fade' : ''; fn(v);
     try { heroize(v); } catch (err) { console.warn('hero', err); }
+    const hs = hiStrip(S.tab); if (hs) v.insertAdjacentHTML('afterbegin', hs);
     const k2 = viewKey(); if (k2 && !FORM_TABS.includes(S.tab)) VCACHE.set(S.tab, { k: k2, d: D, nodes: [...v.childNodes], onclick: v.onclick, tr: S._tr }); else VCACHE.delete(S.tab);
   }
   v.style.minHeight = '';
@@ -1464,7 +1465,52 @@ async function liveLoad(force) {
   if (!LIVE_GET || LIVE.busy || (!force && LIVE.at && Date.now() - LIVE.at < 5 * 60e3)) return;
   LIVE.busy = true; LIVE.msg = ''; LIVE.at = Date.now();
   try { LIVE.doc = await LIVE_GET(); } catch (e) { LIVE.msg = 'Data iklan aktif gagal dimuat. Coba muat ulang.'; console.warn('iklan aktif', e); }
-  LIVE.busy = false; if (S.tab === 'aktif' || ADS_GRP.includes(S.tab)) render(); else { drawSubtabs(); akBadges(); }
+  const hi = hiSync();
+  LIVE.busy = false; if (S.tab === 'aktif' || ADS_GRP.includes(S.tab) || (hi && HI_TABS.includes(S.tab))) render(); else { drawSubtabs(); akBadges(); }
+}
+// ---------- Hari ini (berjalan) — owner 18 Des: Meta Ads & Instagram diperbarui tiap jam 07–21 WIB ----------
+// Ditarik fungsi mkLiveTarik bersama Iklan aktif (dokumen a2, field hariIni). Tidak masuk perbandingan periode;
+// angka final hari ini masuk lewat tarikan pagi besok. Angka postingan IG 7 hari terakhir ikut diperbarui di tab Instagram.
+const HI_TABS = ['ringkasan', 'ig', 'iklan'];
+let HI_AT = '';
+const hiData = () => { const h = LIVE.doc?.hariIni; return h && h.d === todayWIB() ? h : null; };
+function hiSync() {
+  const h = hiData(); if (!h || !D) return false;
+  let ubah = HI_AT !== h.at; HI_AT = h.at;
+  const ig = h.ig;
+  if (ig && D.ig && D.ig._hi !== h.at) {
+    D.ig._hi = h.at; ubah = true;
+    if (ig.followers) D.ig.followers = ig.followers;
+    const byId = new Map((D.ig.posts ||= []).map(p => [p.id, p]));
+    for (const p of [...(ig.posts || [])].reverse()) {
+      const o = byId.get(p.id);
+      if (o) { for (const k of ['like', 'com', 'reach', 'views', 'saved', 'shares', 'inter']) if (p[k] != null) o[k] = p[k]; if (p.img && !o.img) o.img = p.img; }
+      else D.ig.posts.unshift({ reach: 0, views: 0, saved: 0, shares: 0, inter: 0, ...p });
+    }
+  }
+  if (ubah) { D.cache = {}; VCACHE.clear(); }
+  return ubah;
+}
+function hiStrip(tab) {
+  const h = hiData(); if (!h || !HI_TABS.includes(tab)) return '';
+  const jam = new Date(h.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).replace(':', '.');
+  const it = (l, v, sub) => `<div class="hi-m"><span>${l}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const A = h.ads, ig = h.ig, L = [];
+  if (tab !== 'ig' && A) {
+    L.push(it('Belanja iklan', rp(A[0]), A[0] ? 'semua akun iklan' : 'belum ada belanja'));
+    L.push(it('Tayangan iklan', fmt(A[1]), A[2] ? `${fmt(A[2])} orang` : ''));
+    L.push(it('Klik link', fmt(A[3]), A[3] ? `${rp(A[0] / A[3])} per klik` : ''));
+    if (A[4]) L.push(it('Chat dari iklan', fmt(A[4])));
+  }
+  if (tab !== 'iklan' && ig) {
+    const pagi = D.ig?.followersHist?.[D.until], sel = pagi ? ig.followers - pagi : null;
+    L.push(it('Followers IG', fmt(ig.followers), sel != null ? `${sel >= 0 ? '+' : '−'}${fmt(Math.abs(sel))} sejak pagi` : ''));
+    if (ig.reach != null) L.push(it('Jangkauan IG', fmt(ig.reach), '±24 jam terakhir'));
+    const baru = (ig.posts || []).filter(p => p.d === h.d);
+    L.push(it('Postingan IG hari ini', fmt(baru.length), baru.length ? `${fmt(baru.reduce((t, p) => t + (p.reach || 0), 0))} jangkauan` : ''));
+  }
+  if (!L.length) return '';
+  return `<section class="hi-strip" aria-label="Hari ini, berjalan"><div class="hi-h"><b><i></i>Hari ini (berjalan)</b><span>per ${jam} WIB · diperbarui tiap jam 07–21 · belum masuk perbandingan, angka final masuk besok pagi</span></div><div class="hi-g">${L.join('')}</div></section>`;
 }
 // Notifikasi iklan butuh data iklan aktif walau tab lain yang dibuka: dimuat ringan (maks 1× per 5 menit, 1 dokumen).
 setInterval(() => { if (D && !document.hidden && canTab('aktif')) liveLoad(); }, 15 * 60e3);

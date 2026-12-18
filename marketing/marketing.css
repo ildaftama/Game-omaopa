@@ -1855,3 +1855,15 @@ body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,2
   .akai-chat{margin-bottom:76px}.akai-msgs{max-height:62vh;padding:12px}.akai-m{max-width:92%}.akai-ch,.akai-tf{padding-left:12px;padding-right:12px}.akai-chips{padding:10px 12px 0}.akai-tnote{padding:0 12px 12px}.akai-tf textarea{font-size:16px}
   .akai-ib{grid-template-columns:22px minmax(0,1fr) auto 12px;gap:8px;padding:10px 12px}.akai-kp{display:none}.akai-rc{padding:2px 12px 12px 42px}.akai-lh{padding:10px 12px 8px}
 }
+/* Hari ini (berjalan) — owner 18 Des: Meta Ads & Instagram tiap jam */
+.hi-strip{background:linear-gradient(180deg,#fff,#f7fafd);border:1px solid var(--line);border-radius:14px;padding:12px 16px 14px;margin:0 0 16px;box-shadow:0 1px 2px rgba(23,43,77,.04)}
+.hi-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:10px}
+.hi-h b{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--navy);letter-spacing:.1px}
+.hi-h b i{width:8px;height:8px;border-radius:50%;background:#1f9d5c;box-shadow:0 0 0 0 rgba(31,157,92,.45);animation:hiPuls 2.4s infinite}
+.hi-h span{font-size:12px;color:var(--faint)}
+.hi-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.hi-m{background:#fff;border:1px solid #edf1f6;border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;min-width:0}
+.hi-m span{font-size:12px;color:var(--sub)}.hi-m b{font-size:19px;letter-spacing:-.4px;color:var(--ink);line-height:1.25}.hi-m small{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes hiPuls{0%{box-shadow:0 0 0 0 rgba(31,157,92,.45)}70%{box-shadow:0 0 0 7px rgba(31,157,92,0)}100%{box-shadow:0 0 0 0 rgba(31,157,92,0)}}
+@media (prefers-reduced-motion:reduce){.hi-h b i{animation:none}}
+@media (max-width:640px){.hi-strip{padding:10px 12px 12px;border-radius:12px}.hi-g{grid-template-columns:repeat(2,minmax(0,1fr))}.hi-m{padding:7px 10px}.hi-m b{font-size:17px}.hi-h span{font-size:11.5px}}

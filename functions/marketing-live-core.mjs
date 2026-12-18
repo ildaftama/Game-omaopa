@@ -98,6 +98,43 @@ export async function pullLive(token, { extraDays = 3 } = {}) {
     }
   }
   log(`Iklan dipantau: ${out.ads.length} (${out.ads.filter(x => x.status === 'ACTIVE').length} aktif)`);
+  out.hariIni = await pullHariIni(m, accts, today).catch(e => { log('Hari ini dilewati: ' + e.message); return null; });
   return out;
+}
+
+// "Hari ini (berjalan)" untuk halaman /marketing (owner 18 Des: perbarui tiap jam). Ringan: total iklan hari ini per akun,
+// followers & jangkauan Instagram hari ini, dan angka postingan 7 hari terakhir. Angka final tetap dari tarikan pagi.
+const IG_ID = process.env.MARKETING_IG_ID || '17841460918414382';
+async function pullHariIni(m, accts, today) {
+  const hi = { d: today, at: new Date().toISOString(), ads: [0, 0, 0, 0, 0, 0], ig: null };
+  for (const a of accts) {
+    const r = await m.get(`${a.id}/insights`, { level: 'account', time_range: JSON.stringify({ since: today, until: today }), fields: 'spend,impressions,reach,inline_link_clicks,actions' }, { allowFail: true });
+    if (r._error) { log('Hari ini (iklan) ' + a.id + ': ' + r._error); continue; }
+    for (const x of r.data || []) row6(x).forEach((v, i) => { hi.ads[i] += v; });
+  }
+  const u = await m.get(IG_ID, { fields: 'username,followers_count,media_count' }, { allowFail: true, retries: 1 });
+  if (u._error) { log('Hari ini (Instagram): ' + u._error); return hi; }
+  const ig = hi.ig = { username: u.username || '', followers: num(u.followers_count), media: num(u.media_count), reach: null, posts: [] };
+  // Instagram tidak memberi jangkauan "sejak 00.00 WIB": tanpa rentang tanggal, total_value = ±24 jam terakhir (diuji 18 Des).
+  const rr = await m.get(`${IG_ID}/insights`, { metric: 'reach,views,accounts_engaged', period: 'day', metric_type: 'total_value' }, { allowFail: true, retries: 1 });
+  if (rr._error) log('Hari ini (jangkauan IG): ' + rr._error);
+  else for (const x of rr.data || []) { const v = x.total_value?.value; if (v != null) ig[{ reach: 'reach', views: 'views', accounts_engaged: 'eng' }[x.name]] = num(v); }
+  const lim = addDays(today, -7), md = await m.get(`${IG_ID}/media`, { fields: 'id,timestamp,media_type,media_product_type,caption,like_count,comments_count,permalink,media_url,thumbnail_url', limit: 25 }, { allowFail: true, retries: 1 });
+  if (md._error) { log('Hari ini (postingan IG): ' + md._error); return hi; }
+  for (const p of md.data || []) {
+    const d = iso(new Date(Date.parse(p.timestamp) + 7 * 3600e3)); if (d < lim) continue;
+    const row = { id: p.id, d, t: p.media_product_type === 'REELS' ? 'reel' : p.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : p.media_type === 'VIDEO' ? 'video' : 'foto',
+      cap: (p.caption || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 600), url: p.permalink, img: (p.media_type === 'VIDEO' ? p.thumbnail_url : p.media_url) || p.thumbnail_url || '',
+      like: num(p.like_count), com: num(p.comments_count) };
+    for (const metric of ['reach,views,saved,shares,total_interactions', 'reach,saved,shares,total_interactions']) {
+      const r = await m.get(`${p.id}/insights`, { metric }, { allowFail: true, retries: 1 });
+      if (r._error) continue;
+      for (const x of r.data || []) { const v = num(x.values?.[0]?.value); if (x.name === 'total_interactions') row.inter = v; else row[x.name] = v; }
+      break;
+    }
+    ig.posts.push(row);
+  }
+  log(`Hari ini: belanja iklan Rp${hi.ads[0]}, IG ${ig.followers} followers, jangkauan ${ig.reach ?? '-'}, ${ig.posts.length} postingan 7 hari`);
+  return hi;
 }
 
