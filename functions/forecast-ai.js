@@ -199,6 +199,8 @@ async function malam(p, d, aksi, kunci) {
   await Promise.all([
     ref.set({ state: 'selesai', teks, json: json ? JSON.stringify(json).slice(0, 20000) : '', rp, nama: uji ? 'Analisa malam AI (uji coba)' : 'Analisa malam AI (otomatis)', tanya: 0, dibuat: admin.firestore.FieldValue.serverTimestamp(), selesai: admin.firestore.FieldValue.serverTimestamp(), tanyaLog: [{ q: '', a: teks, rp }], konteks: isi.slice(0, 900000) }, { merge: true }),
     db().doc('forecastAI/_biaya').set({ rp: admin.firestore.FieldValue.increment(rp), cek: admin.firestore.FieldValue.increment(1) }, { merge: true }),
+    // Notifikasi lonceng (owner 18 Des): atas nama System, menaut ke Dashboard. Tidak untuk analisa uji Master.
+    uji ? null : db().collection('forecastNotice').add({ title: 'Analisa AI malam sudah siap', text: 'Analisa AI untuk kiriman ' + tgl + ' sudah selesai, termasuk saran penempatan stok per outlet. **Wajib dipertimbangkan** sebelum menyimpan rencana kirim. Buka Dashboard.', link: 'dashboard', chat: false, notif: true, at: admin.firestore.FieldValue.serverTimestamp(), by: 'system', expireAt: admin.firestore.Timestamp.fromMillis(Date.now() + 3 * 864e5) }).catch((e) => console.warn('notif malam', e.message)),
   ]);
   return { tanggal: tgl, state: 'selesai', teks, json: json ? JSON.stringify(json).slice(0, 20000) : '', rp: p.boss ? rp : undefined, at: Date.now() };
 }

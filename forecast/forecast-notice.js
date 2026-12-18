@@ -136,6 +136,7 @@ window.ForecastNotice=(()=>{
    if(list==null){window.dispatchEvent(new CustomEvent('forecast-notice',{detail:{items:[],error:true}}));return;}
    const prev=new Set(items.map(n=>n.id)),fresh=list.filter(n=>!prev.has(n.id)&&n.by!==me());items=list;
    if(!first){const nf=fresh.filter(n=>n.notif);if(nf.length){if(!fresh.some(n=>n.chat))ting();if(!open)toast(nf.at(-1));}}
+   if(!first&&fresh.length)try{window.dispatchEvent(new CustomEvent('forecast-notice-new',{detail:fresh.map(n=>({title:n.title||'',link:n.link||'',by:n.by||''}))}));}catch{}   // dipakai pop-up analisa AI malam (real time)
    first=false;paint();
    window.dispatchEvent(new CustomEvent('forecast-notice',{detail:{items}}));
    if(!cleaned&&A().isMaster?.()){cleaned=true;A().cleanup?.().catch(()=>{});}

@@ -180,17 +180,30 @@ function malamCtx(tgl){
  const kedepan=[1,2,3].map(o=>{const d=wibDate(o);let p=null;try{p=window.ForecastDashboard?.predict?.(d)?.pure;}catch{}return {tanggal:d,prediksiOmzetSistem:p!=null?Math.round(p):null,event:ev(d)};});
  return {...base,hariIni:{catatan:'per outlet id: produk -> [terjual s.d. sekarang, stok jual hari ini (tanpa pesanan), status]',jam:wibNow().toISOString().slice(11,16),data:hariIni},kedepan};
 }
-async function malamStatus(force){if(!can()||(!force&&Date.now()-M.at<5*60e3))return;M.at=Date.now();try{M.st=await call({aksi:'malamStatus'});}catch{}paintMalam();}
+async function malamStatus(force){const h=wibNow().getUTCHours(),gap=h>=18&&h<22&&M.st?.state!=='selesai'?90e3:5*60e3;if(!can()||(!force&&Date.now()-M.at<gap))return;M.at=Date.now();try{M.st=await call({aksi:'malamStatus'});}catch{}paintMalam();malamPop();}
+// Pop-up sekali per akun per tanggal kiriman (owner 2026-12-18) begitu analisa selesai; tombol membuka Dashboard.
+function malamPop(){const st=M.st;if(!can()||st?.state!=='selesai'||st.tanggal!==wibDate(1)||document.getElementById('fai-mpop'))return;
+ const key='fai-malam-pop-'+(window.ForecastAuth?.uid||'')+'-'+st.tanggal;try{if(localStorage.getItem(key))return;localStorage.setItem(key,'1');}catch{return;}
+ const ring=bagian(st.teks,'Ringkasan besok').split('\n')[0];let n=0;try{n=new Set((JSON.parse(st.json||'{}').saran||[]).map(x=>x.outlet)).size;}catch{}
+ const w=document.createElement('div');w.id='fai-mpop';w.className='fai-mpop';
+ w.innerHTML=`<div class="fai-mpop-c" role="alertdialog" aria-modal="true" aria-labelledby="fai-mpop-h"><span class="fai-mpop-badge">Wajib dipertimbangkan</span><h3 id="fai-mpop-h">✦ Analisa AI malam sudah siap</h3><p class="fai-mpop-d">Kiriman <b>${esc(tglPendek(st.tanggal))}</b>${n?` · saran penempatan stok untuk <b>${n} outlet</b>`:''}</p>${ring?`<div class="fai-mpop-r">${rich(ring.length>420?ring.slice(0,420)+'…':ring)}</div>`:''}<p class="fai-mpop-w">⚠ Pertimbangkan analisa ini sebelum menyimpan rencana kirim besok.</p><div class="fai-mpop-a"><button type="button" class="button fp-primary" data-fai-mpop-go>Lihat di Dashboard</button><button type="button" class="button quiet" data-fai-mpop-x>Nanti</button></div></div>`;
+ document.body.appendChild(w);w.querySelector('[data-fai-mpop-go]')?.focus();}
+document.addEventListener('click',e=>{const w=document.getElementById('fai-mpop');if(!w)return;
+ if(e.target.closest('[data-fai-mpop-go]')){w.remove();document.querySelector('[data-focus="dashboard"]')?.click();setTimeout(()=>document.getElementById('fai-malam')?.scrollIntoView({block:'start',behavior:'smooth'}),400);return;}
+ if(e.target===w||e.target.closest('[data-fai-mpop-x]'))w.remove();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('fai-mpop')?.remove();});
+// Real time (owner 2026-12-18): notifikasi System "Analisa AI malam sudah siap" masuk -> ambil hasil & tampilkan pop-up saat itu juga.
+window.addEventListener('forecast-notice-new',e=>{if((e.detail||[]).some(n=>n.by==='system'&&/Analisa AI malam/i.test(n.title)))malamStatus(true);});
 async function malamTick(){
  if(!can()||M.run||document.hidden)return;
  if(wibDate()>MALAM_AKHIR)return;
  const h=wibNow().getUTCHours();if(h<18||h>=22)return;
- await malamStatus(M.st?.state==='proses');const st=M.st;if(!st||!st.aktif||st.state==='selesai'||st.state==='proses')return;
+ await malamStatus(false);const st=M.st;if(!st||!st.aktif||st.state==='selesai'||st.state==='proses')return;
  M.run=true;
  try{const k=await call({aksi:'malamKlaim'});if(!k.jalan){M.st={...st,...k};return;}
   const ctx=malamCtx(k.tanggal);if(!ctx)return;   // klaim kedaluwarsa sendiri ±8 menit; akun lain/menit berikutnya mencoba lagi
   M.st={...st,state:'proses'};paintMalam();
-  const r=await call({aksi:'malam',konteks:ctx});M.st={...st,...r};}
+  const r=await call({aksi:'malam',konteks:ctx});M.st={...st,...r};malamPop();}
  catch(e){console.warn('Analisa malam',e);M.at=0;}
  finally{M.run=false;paintMalam();}
 }
