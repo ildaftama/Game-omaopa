@@ -1880,12 +1880,14 @@ function vAktif(el) {
   const L = LIVE.doc, semuaJ = L ? akSemua().map(x => (x.p = akPra(x.a, x.k), x)) : [];
   const nWeb = (L?.web || []).filter(w => !w.iklan || !(L.ads || []).some(a => a.id === w.iklan)).length;
   const nJ = j => semuaJ.filter(x => !!x.a.boost === (j === 'boost') && (AK_JALAN.includes(x.a.status) || x.p)).length + (j === 'meta' ? nWeb : 0);
-  const JN = S.akJenis === 'boost' ? 'boost' : 'meta', all = semuaJ.filter(x => !!x.a.boost === (JN === 'boost'));
+  // Kartu Boost postingan hanya muncul bila memang ada boost (dipromosikan dari aplikasi IG/FB) — owner 18 Des: iklan web berbahan postingan IG bukan boost.
+  const adaBoost = semuaJ.some(x => x.a.boost) || (!!D?.m && akHentiList().some(x => x.boost)) || (ARSIP.list || []).some(a => a.boost);
+  const JN = adaBoost && S.akJenis === 'boost' ? 'boost' : 'meta', all = semuaJ.filter(x => !!x.a.boost === (JN === 'boost'));
   const MODE = ['henti', 'arsip'].includes(S.akMode) ? S.akMode : 'jalan', nHenti = L && D?.m ? akHentiList().filter(x => x.boost === (JN === 'boost')).length : 0;
   const pra = MODE !== 'jalan' ? [] : akPraList(all), praHtml = akPraHtml(pra);
   const jalan = all.filter(x => !x.p && AK_JALAN.includes(x.a.status)), henti = all.filter(x => !x.p && !AK_JALAN.includes(x.a.status) && (!x.a.web || Object.entries(x.a.hari || {}).some(([d, r]) => d >= addDays(L.today, -3) && r[0] > 0)));
   const perluJ = j => semuaJ.filter(x => !!x.a.boost === (j === 'boost') && AK_JALAN.includes(x.a.status) && AK_PERLU.includes(x.n.v)).length;
-  const jenisTab = L ? `<div class="ia-jenis" role="tablist" aria-label="Jenis iklan">${[['meta', 'Iklan Meta', 'Dibuat di Ads Manager / web ini'], ['boost', 'Boost postingan', 'Postingan IG/FB yang dipromosikan']].map(([j, nm, ds]) => `<button type="button" role="tab" aria-selected="${JN === j}" class="${JN === j ? 'on' : ''}" data-akjenis="${j}"><b>${nm}</b> <span class="n">${fmt(MODE === 'henti' ? akHentiList().filter(x => x.boost === (j === 'boost')).length : nJ(j))}</span>${MODE !== 'henti' && perluJ(j) ? ` <i title="perlu dicek">${perluJ(j)}</i>` : ''}<small>${ds}</small></button>`).join('')}</div>` : '';
+  const jenisTab = L && adaBoost ? `<div class="ia-jenis" role="tablist" aria-label="Jenis iklan">${[['meta', 'Iklan Meta', 'Dibuat di Ads Manager / web ini'], ['boost', 'Boost postingan', 'Postingan IG/FB yang dipromosikan']].map(([j, nm, ds]) => `<button type="button" role="tab" aria-selected="${JN === j}" class="${JN === j ? 'on' : ''}" data-akjenis="${j}"><b>${nm}</b> <span class="n">${fmt(MODE === 'henti' ? akHentiList().filter(x => x.boost === (j === 'boost')).length : nJ(j))}</span>${MODE !== 'henti' && perluJ(j) ? ` <i title="perlu dicek">${perluJ(j)}</i>` : ''}<small>${ds}</small></button>`).join('')}</div>` : '';
   const up = L?.updatedAt ? new Date(L.updatedAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(':', '.') + ' WIB' : '—';
   const head = `<div class="ak-head"><div><h2>Iklan aktif</h2><p>Data Meta diperbarui ${esc(up)} · otomatis tiap ±1 jam (07.00–21.00 WIB) · angka hari ini masih berjalan · klik iklan untuk rinciannya</p></div><button type="button" class="mk-quiet" data-akmuat${LIVE.busy ? ' disabled' : ''}>${LIVE.busy ? 'Memuat…' : 'Muat ulang'}</button></div>`;
   let body;
