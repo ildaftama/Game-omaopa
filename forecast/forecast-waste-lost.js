@@ -131,11 +131,18 @@ window.ForecastWasteLost=(()=>{
  const lostStat=x=>x.high>0?`<strong>${rp(x.highRp)}</strong><small>${nf(x.high)} pcs · ${pc(lostPct(x),1)} permintaan</small>`:x.est?'<strong>0</strong><small>tidak pernah habis</small>':'<strong class="na">—</strong><small>belum diestimasi</small>';
  const stat=(label,body,cls='')=>`<div class="wl-stat ${cls}"><span>${label}</span>${body}</div>`;
 
- function status(p,lim){const wr=p.omzet>0?p.nom/p.omzet*100:null,hr=p.days?p.habis/p.days*100:0;if(wr==null)return ['Belum terbaca','none'];if(wr>lim&&hr<SOLD_OUT_OFTEN&&p.kirim>0&&p.pcs/p.kirim>=NOT_SELLING)return ['Tidak laku','bad'];if(wr<=lim)return hr>=SOLD_OUT_OFTEN?['Laris','win']:['Stabil','calm'];return hr>=SOLD_OUT_OFTEN?['Cek penempatan','place']:['Kurang laku','slow'];}
+ // Kategori produk (owner 2026-12-18): pakai rupiah LOST vs rupiah WASTE (HPP), bukan hanya seberapa sering habis.
+ // Laris WAJIB waste < 3% (HPP ÷ omzet) dan lost jauh lebih besar dari waste (≥2×) atau sering habis.
+ const WIN_MAX=3,lostRpOf=p=>((p.lowRp||0)+(p.highRp||0))/2;
+ function status(p,lim){const wr=p.omzet>0?p.nom/p.omzet*100:null,hr=p.days?p.habis/p.days*100:0,lr=lostRpOf(p),wn=p.nom||0;if(wr==null)return ['Belum terbaca','none'];
+  if(wr>lim&&hr<SOLD_OUT_OFTEN&&lr<wn&&p.kirim>0&&p.pcs/p.kirim>=NOT_SELLING)return ['Tidak laku','bad'];
+  if(wr<WIN_MAX&&((lr>0&&lr>=2*wn)||hr>=SOLD_OUT_OFTEN))return ['Laris','win'];
+  if(wr<=lim)return ['Stabil','calm'];
+  return lr>=wn||hr>=SOLD_OUT_OFTEN?['Cek penempatan','place']:['Kurang laku','slow'];}
  function productCard(l,c,lim){const p=c.prod[l],share=c.total.nom>0?p.nom/c.total.nom*100:0,wr=p.omzet>0?p.nom/p.omzet*100:null,[st,cls]=status(p,lim);return `<article class="wl-prod"><header><h4>${esc(l)}</h4><b class="wl-tag ${cls}">${st}</b></header><div class="wl-pair">${stat('Waste',`<strong>${rp(p.nom)}</strong><small>${nf(p.pcs)} pcs</small>`,'waste')}${stat('Lost murni',lostStat(p),'lost')}</div><div class="wl-shares"><div><span><b>${pc(share,1)}</b> dari total waste</span><i><em style="width:${Math.min(100,share).toFixed(1)}%"></em></i></div><div><span><b class="${tone(wr,lim)}">${pc(wr,1)}</b> dari omzet produk</span><small>Omzet ${rp(p.omzet)}</small></div></div></article>`;}
  function productView(c,L){
   const html=FAMILIES.map(([f,ls])=>{const cards=ls.filter(l=>c.prod[l]&&(c.prod[l].pcs||c.prod[l].habis)).map(l=>productCard(l,c,L.waste)).join('');return cards?`<div class="wl-family"><h3>${f}</h3><div class="wl-prods">${cards}</div></div>`:'';}).join('');
-  return `<section class="wl-section"><h2>Per produk</h2><p class="wl-legend"><span><b class="wl-tag bad">Tidak laku</b> minimal separuh kiriman jadi waste</span><span><b class="wl-tag win">Laris</b> waste rendah, sering habis</span><span><b class="wl-tag place">Cek penempatan</b> waste tinggi, tetapi sering habis juga</span><span><b class="wl-tag slow">Kurang laku</b> waste tinggi, jarang habis</span><span><b class="wl-tag calm">Stabil</b> waste rendah, jarang habis</span></p>${html||'<p class="wl-note">Belum ada data pada periode ini.</p>'}</section>`;
+  return `<section class="wl-section"><h2>Per produk</h2><p class="wl-legend"><span><b class="wl-tag bad">Tidak laku</b> minimal separuh kiriman jadi waste</span><span><b class="wl-tag win">Laris</b> waste &lt; 3% (HPP ÷ omzet) dan lost jauh lebih besar dari waste</span><span><b class="wl-tag place">Cek penempatan</b> waste di atas batas, tapi lost (Rp) sebesar/lebih besar dari waste</span><span><b class="wl-tag slow">Kurang laku</b> waste di atas batas, lost lebih kecil dari waste</span><span><b class="wl-tag calm">Stabil</b> waste di bawah batas, lost tidak menonjol</span></p>${html||'<p class="wl-note">Belum ada data pada periode ini.</p>'}</section>`;
  }
  function outletDetail(r){
   const rows=ORDER.filter(l=>r.items[l]&&(r.items[l].pcs||r.items[l].habis)).map(l=>{const p=r.items[l];return `<li><span>${esc(l)}</span><b>${nf(p.pcs)} pcs</b><em>${p.high>0?`lost ${nf(p.high)} pcs · ${pc(lostPct(p),0)}`:p.habis?`habis ${nf(p.habis)} hari`:''}</em></li>`;}).join('');
