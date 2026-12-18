@@ -1459,6 +1459,35 @@ const AK_ST = { ACTIVE: ['Berjalan', 'good'], PENDING_REVIEW: ['Ditinjau Meta', 
   DISAPPROVED: ['Ditolak Meta', 'bad'], PENDING_BILLING_INFO: ['Pembayaran bermasalah', 'bad'], PAUSED: ['Dijeda', ''], ADSET_PAUSED: ['Set iklan dijeda', ''], CAMPAIGN_PAUSED: ['Kampanye dijeda', ''], ARCHIVED: ['Diarsipkan', ''], DELETED: ['Dihapus', ''] };
 const AK_JALAN = ['ACTIVE', 'PENDING_REVIEW', 'IN_PROCESS', 'PREAPPROVED', 'WITH_ISSUES', 'DISAPPROVED', 'PENDING_BILLING_INFO'];
 const liveAktif = () => (LIVE.doc?.ads || []).filter(a => AK_JALAN.includes(a.status));
+// Disetujui tapi belum tayang (owner 18 Des): iklan dari web / Ads Manager yang belum menayangkan apa pun diberi tanda sesuai status Meta.
+const AK_PAUSE = ['PAUSED', 'ADSET_PAUSED', 'CAMPAIGN_PAUSED'];
+const AK_WEB_ST = { belum: ['Disetujui · belum dipasang ke Meta', 'mid'], memasang: ['Sedang dipasang ke Meta', 'mid'], memproses: ['Meta memproses video', 'mid'], gagal: ['Gagal dipasang ke Meta', 'bad'], terpasang: ['Terpasang · menunggu data Meta', 'mid'] };
+function akPra(a, k) {
+  const st = a.status, imp = k?.t?.[1] || 0;
+  if (imp) return null;
+  if (st === 'PENDING_REVIEW') return ['Sedang ditinjau Meta', 'mid', 'Meta sedang meninjau materi iklan — biasanya selesai kurang dari 24 jam.'];
+  if (st === 'IN_PROCESS') return ['Menyiapkan · diproses Meta', 'mid', 'Meta sedang menyiapkan iklan (memproses materi / perubahan). Setelah itu masuk tinjauan.'];
+  if (st === 'PREAPPROVED') return ['Lolos tinjauan awal', 'mid', 'Lolos tinjauan awal Meta, menunggu mulai tayang.'];
+  if (['DISAPPROVED', 'WITH_ISSUES', 'PENDING_BILLING_INFO'].includes(st)) return [AK_ST[st][0], 'bad', (st === 'DISAPPROVED' ? a.tinjau?.[0] : a.masalah?.[0]) || ''];
+  if (st === 'ACTIVE') { const m = Date.parse(a.mulaiTs || ''); return m > Date.now() ? ['Terjadwal mulai ' + tglJam(new Date(m).toISOString()), 'mid', 'Iklan sudah aktif dan akan mulai tayang sesuai jadwal.'] : ['Aktif · menunggu tayang', 'mid', 'Lolos tinjauan dan aktif, Meta belum menayangkannya (biasanya beberapa menit sampai ±1 jam).']; }
+  if (a.web && AK_PAUSE.includes(st)) return [st === 'PAUSED' ? 'Dijeda · belum diaktifkan' : AK_ST[st][0] + ' · belum tayang', '', 'Iklan sudah terpasang di Meta tapi masih dijeda, jadi belum tayang.'];
+  return null;
+}
+// Baris "belum tayang": iklan Meta (punya status) + pengajuan web yang belum punya iklan di Meta.
+function akPraList(all) {
+  const L = LIVE.doc, ada = new Set((L?.ads || []).map(a => a.id)), W = Object.fromEntries((L?.web || []).map(w => [w.id, w]));
+  const ads = all.filter(x => x.p).map(x => ({ id: x.a.id, nama: akNama(x.a), thumb: x.a.thumb, badge: x.p, w: W[x.a.web], a: x.a }));
+  const web = S.akJenis === 'boost' ? [] : (L?.web || []).filter(w => !w.iklan || !ada.has(w.iklan)).map(w => ({ id: 'w' + w.id, nama: w.judul, thumb: '', badge: [...(AK_WEB_ST[w.mst] || [w.mst, '']), w.pesan || (w.mst === 'belum' ? 'Sudah disetujui, tapi belum dipasang ke Meta. Pasang dari tab Approval.' : w.mst === 'terpasang' ? 'Iklannya terbaca pada tarikan berikutnya (tiap jam).' : '')], w }));
+  return [...web, ...ads];
+}
+function akPraHtml(list) {
+  if (!list.length) return '';
+  const row = r => { const w = r.w, a = r.a, [lb, cl, ket] = r.badge;
+    const info = [w ? `disetujui ${tglJam(w.disetujui)}${w.penyetuju ? ' oleh ' + w.penyetuju : ''}` : a?.dibuat ? `dibuat ${tglJam(a.dibuat)}` : '', a?.camp || '', w?.harian ? `${rp(w.harian)}/hari${w.hari ? ' × ' + fmt(w.hari) + ' hari' : ''}` : a?.harian ? `${rp(a.harian)}/hari` : a?.total ? `total ${rp(a.total)}` : '', w?.pengaju ? 'diajukan ' + w.pengaju : ''].filter(Boolean).join(' · ');
+    return `<div class="ia-pr"><span class="ia-rt">${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>
+      <div class="ia-prn"><b>${esc(r.nama)}</b><small>${esc(info)}</small>${ket ? `<em>${esc(ket)}</em>` : ''}</div><span class="mk-chip ${cl} ia-prb">${esc(lb)}</span></div>`; };
+  return `<section class="mk-card ia-pra"><div class="ia-prh"><h3>Disetujui · belum tayang</h3><p>${fmt(list.length)} iklan · status mengikuti Meta, diperbarui tiap jam dan langsung setelah iklan dipasang dari web</p></div>${list.map(row).join('')}</section>`;
+}
 async function liveLoad(force) {
   // Satu kali per 5 menit kecuali dipaksa (tombol Muat ulang / jam 10 menit) — juga saat dokumennya belum ada,
   // supaya tidak terjadi muat-ulang berulang (bug 16 Des: dokumen kosong memicu baca Firestore terus-menerus).
@@ -1838,9 +1867,12 @@ function akCampGroups(list, penuh) {
 function vAktif(el) {
   if (!LIVE.at || (LIVE.busy && !LIVE.doc)) { el.innerHTML = '<article class="mk-card"><p class="mk-empty">Memuat iklan aktif…</p></article>'; liveLoad(); return; }
   liveLoad();
-  const L = LIVE.doc, semuaJ = L ? akSemua() : [], nJ = j => semuaJ.filter(x => !!x.a.boost === (j === 'boost') && AK_JALAN.includes(x.a.status)).length;
+  const L = LIVE.doc, semuaJ = L ? akSemua().map(x => (x.p = akPra(x.a, x.k), x)) : [];
+  const nWeb = (L?.web || []).filter(w => !w.iklan || !(L.ads || []).some(a => a.id === w.iklan)).length;
+  const nJ = j => semuaJ.filter(x => !!x.a.boost === (j === 'boost') && (AK_JALAN.includes(x.a.status) || x.p)).length + (j === 'meta' ? nWeb : 0);
   const JN = S.akJenis === 'boost' ? 'boost' : 'meta', all = semuaJ.filter(x => !!x.a.boost === (JN === 'boost'));
-  const jalan = all.filter(x => AK_JALAN.includes(x.a.status)), henti = all.filter(x => !AK_JALAN.includes(x.a.status));
+  const pra = akPraList(all), praHtml = akPraHtml(pra);
+  const jalan = all.filter(x => !x.p && AK_JALAN.includes(x.a.status)), henti = all.filter(x => !x.p && !AK_JALAN.includes(x.a.status) && (!x.a.web || Object.entries(x.a.hari || {}).some(([d, r]) => d >= addDays(L.today, -3) && r[0] > 0)));
   const perluJ = j => semuaJ.filter(x => !!x.a.boost === (j === 'boost') && AK_JALAN.includes(x.a.status) && AK_PERLU.includes(x.n.v)).length;
   const jenisTab = L ? `<div class="ia-jenis" role="tablist" aria-label="Jenis iklan">${[['meta', 'Iklan Meta', 'Dibuat di Ads Manager / web ini'], ['boost', 'Boost postingan', 'Postingan IG/FB yang dipromosikan']].map(([j, nm, ds]) => `<button type="button" role="tab" aria-selected="${JN === j}" class="${JN === j ? 'on' : ''}" data-akjenis="${j}"><b>${nm}</b> <span class="n">${fmt(nJ(j))}</span>${perluJ(j) ? ` <i title="perlu dicek">${perluJ(j)}</i>` : ''}<small>${ds}</small></button>`).join('')}</div>` : '';
   const up = L?.updatedAt ? new Date(L.updatedAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(':', '.') + ' WIB' : '—';
@@ -1861,7 +1893,7 @@ function vAktif(el) {
     const chips = Object.keys(AK_V).filter(v => cnt(v)).map(v => `<button type="button" class="ia-fc ${AK_V[v][1]}${F === v ? ' on' : ''}" data-akf="${v}"><b>${cnt(v)}</b> ${AK_V[v][0]}</button>`).join('');
     const tunggu = jalan.filter(x => x.n.v === 'tunggu' && x.n.siap && Date.now() < x.n.siap).map(x => x.n.siap).sort((p, q) => p - q)[0];
     body = `<div class="mk-grid mk-kpis">
-      ${kpi({ label: 'Iklan berjalan', src: 'ADS', val: fmt(jalan.length), d: perlu ? `<span class="mk-delta down">${fmt(perlu)} perlu dicek</span>` : '<span class="mk-delta up">tidak ada masalah</span>', foot: 'termasuk yang sedang ditinjau Meta', to: 'ak:isu' })}
+      ${kpi({ label: 'Iklan berjalan', src: 'ADS', val: fmt(jalan.length), d: perlu ? `<span class="mk-delta down">${fmt(perlu)} perlu dicek</span>` : '<span class="mk-delta up">tidak ada masalah</span>', foot: pra.length ? `+${fmt(pra.length)} disetujui belum tayang` : 'sudah menayangkan iklan', to: 'ak:isu' })}
       ${kpi({ label: 'Belanja hari ini', src: 'ADS', val: rp(spNow), d: '', foot: 's.d. ' + esc(up.replace(/^.*?, /, '')), to: 'ak:list' })}
       ${kpi({ label: 'Belanja 7 hari', src: 'ADS', val: rp(sp7), d: '', foot: 'iklan berjalan', to: 'ak:list' })}
       ${hk ? kpi({ label: `${hk[0][0].toUpperCase() + hk[0].slice(1)} 7 hari`, src: 'ADS', val: hk[0] === 'jangkauan' ? compact(hk[1][0]) : fmt(hk[1][0]), d: '', foot: hk[1][0] ? `±${rp(hk[1][1] / hk[1][0] * (hk[0] === 'jangkauan' ? 1000 : 1))}/${hk[0] === 'jangkauan' ? '1.000 org' : hk[0]}` : 'belum ada hasil', to: 'ak:list' }) : ''}
@@ -1871,7 +1903,8 @@ function vAktif(el) {
     <div class="ak-grid">${akCampGroups(show, !!F)}</div>`;
   }
   const hentiHtml = henti.length ? `<details class="mk-card ak-henti"${S.akHenti ? ' open' : ''}><summary>Baru berhenti (belanja 3 hari terakhir) · ${fmt(henti.length)} iklan</summary>${akCampGroups(henti)}</details>` : '';
-  el.innerHTML = `<div class="ak">${head}${jenisTab}${body}${hentiHtml}</div>`;
+  if (pra.length && !jalan.length && !LIVE.msg) body = '';
+  el.innerHTML = `<div class="ak">${head}${jenisTab}${praHtml}${body}${hentiHtml}</div>`;
   el.querySelector('[data-akmuat]')?.addEventListener('click', () => liveLoad(true));
   el.querySelector('.ak-henti')?.addEventListener('toggle', e => { S.akHenti = e.target.open; });
   el.onclick = e => {

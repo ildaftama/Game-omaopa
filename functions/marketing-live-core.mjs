@@ -45,14 +45,17 @@ const vidRow = (r) => { const curve = (r.video_play_curve_actions || []).find(a 
 const POS = { feed: 'Feed', instagram_reels: 'Reels', facebook_reels: 'Reels', story: 'Story', instagram_stories: 'Story', facebook_stories: 'Story', status: 'Status', instagram_explore: 'Explore', instagram_explore_grid_home: 'Explore', marketplace: 'Marketplace', video_feeds: 'Video', search: 'Pencarian', profile_feed: 'Profil', instream_video: 'In-stream', facebook_reels_overlay: 'Reels', an_classic: 'Audience Network', rewarded_video: 'Audience Network', messenger_inbox: 'Messenger', instagram_profile_reels: 'Reels' };
 const PLAT = { instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', messenger: 'Messenger', audience_network: 'Audience Network', threads: 'Threads' };
 
-export async function pullLive(token, { extraDays = 3 } = {}) {
+// web (owner 18 Des): iklan dari pengajuan web yang sudah disetujui — [{ id: pengajuan, iklan: id iklan Meta, akun }].
+// Iklan ini selalu ikut ditarik (juga saat dijeda / belum tayang) supaya muncul di Iklan aktif dengan status Meta-nya.
+export async function pullLive(token, { extraDays = 3, web = [] } = {}) {
   const m = meta(token), today = wibToday(), out = { kind: 'marketing-live', schema: 1, updatedAt: new Date().toISOString(), today, ads: [] };
   const accts = await m.all('me/adaccounts', { fields: 'id,name,currency,timezone_name', limit: 100 });
   for (const a of accts) {
     // 1) iklan berstatus dipantau + iklan yang masih membelanjakan uang beberapa hari terakhir (mis. baru dijeda hari ini)
     const pantau = await m.all(`${a.id}/ads`, { fields: 'id', limit: 200, filtering: JSON.stringify([{ field: 'effective_status', operator: 'IN', value: STATUS_PANTAU }]) });
     const baru = await m.all(`${a.id}/insights`, { level: 'ad', time_range: JSON.stringify({ since: addDays(today, -extraDays), until: today }), fields: 'ad_id,spend', limit: 500 });
-    const ids = [...new Set([...pantau.map(x => x.id), ...baru.filter(r => num(r.spend) > 0).map(r => r.ad_id)])];
+    const WEB = Object.fromEntries(web.filter(w => w.iklan && (!w.akun || w.akun === a.id)).map(w => [String(w.iklan), w.id]));
+    const ids = [...new Set([...pantau.map(x => x.id), ...baru.filter(r => num(r.spend) > 0).map(r => r.ad_id), ...Object.keys(WEB)])];
     if (!ids.length) continue;
     for (let i = 0; i < ids.length; i += 40) {
       const part = ids.slice(i, i + 40), filt = JSON.stringify([{ field: 'ad.id', operator: 'IN', value: part }]);
@@ -77,7 +80,7 @@ export async function pullLive(token, { extraDays = 3 } = {}) {
         // Anggaran: Meta memakai satuan terkecil mata uang (IDR tanpa sen → rupiah). Anggaran kampanye (CBO) bila set kosong.
         const bud = x => (x ? Math.round(num(x)) : 0);
         out.ads.push({
-          id: v.id, acc: a.id, name: v.name || '', status: v.effective_status || '', created: (v.created_time || '').slice(0, 10),
+          id: v.id, acc: a.id, name: v.name || '', status: v.effective_status || '', created: (v.created_time || '').slice(0, 10), web: WEB[v.id] || undefined,
           camp: c.name || '', obj: c.objective || '', set: s.name || '', goal: s.optimization_goal || '',
           harian: bud(s.daily_budget) || bud(c.daily_budget), total: bud(s.lifetime_budget) || bud(c.lifetime_budget), cbo: !s.daily_budget && !s.lifetime_budget && !!(c.daily_budget || c.lifetime_budget),
           mulai: (s.start_time || '').slice(0, 16), selesai: (s.end_time || '').slice(0, 16), belajar: s.learning_stage_info?.status || '',

@@ -1867,3 +1867,15 @@ body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,2
 @keyframes hiPuls{0%{box-shadow:0 0 0 0 rgba(31,157,92,.45)}70%{box-shadow:0 0 0 7px rgba(31,157,92,0)}100%{box-shadow:0 0 0 0 rgba(31,157,92,0)}}
 @media (prefers-reduced-motion:reduce){.hi-h b i{animation:none}}
 @media (max-width:640px){.hi-strip{padding:10px 12px 12px;border-radius:12px}.hi-g{grid-template-columns:repeat(2,minmax(0,1fr))}.hi-m{padding:7px 10px}.hi-m b{font-size:17px}.hi-h span{font-size:11.5px}}
+/* Disetujui · belum tayang (owner 18 Des) */
+.ia-pra{padding:0;overflow:hidden;border-left:3px solid var(--warn);margin-bottom:14px}
+.ia-prh{padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+.ia-prh h3{margin:0;font-size:15px}.ia-prh p{margin:3px 0 0;font-size:12px;color:var(--sub)}
+.ia-pr{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:10px 18px;border-top:1px solid var(--line)}
+.ia-pr:first-of-type{border-top:0}
+.ia-prn{min-width:0;display:flex;flex-direction:column;gap:2px}
+.ia-prn b{font-size:13.5px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ia-prn small{font-size:11.5px;color:var(--sub)}
+.ia-prn em{font-style:normal;font-size:12px;color:var(--ink)}
+.ia-prb{white-space:nowrap}
+@media (max-width:640px){.ia-pr{grid-template-columns:40px 1fr;padding:10px 14px}.ia-prb{grid-column:2;justify-self:start}.ia-prh{padding:12px 14px 8px}}

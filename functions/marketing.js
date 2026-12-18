@@ -726,7 +726,10 @@ async function pasang(req, KEY) {
   throw new HttpsError('invalid-argument', 'Aksi tidak dikenal.');
 }
 exports.buatPasangIklan = () => { const KEY = defineSecret('META_ADS_TOKEN');
-  return onCall({ secrets: [KEY], timeoutSeconds: 540 }, (req) => pasang(req, KEY)); };
+  // Sesudah memasang (berhasil / gagal / video masih diproses), Iklan aktif langsung diperbarui — tidak menunggu tarikan jam berikutnya.
+  return onCall({ secrets: [KEY], timeoutSeconds: 540, memory: '512MiB' }, async (req) => { const r = await pasang(req, KEY);
+    if (req.data?.aksi === 'pasang') await tarikLive(KEY.value().trim()).catch((e) => console.warn('segarkan iklan aktif', e.message));
+    return r; }); };
 
 // ---------------------------------------------------------------- analisa AI iklan BERJALAN (owner 16 Des 2026)
 // Tab Iklan Meta › Analisa AI: pengguna memilih 1, beberapa, atau semua iklan berjalan → server menarik data Meta
@@ -921,13 +924,26 @@ exports.buatAnalisaBerjalan = () => { const KEY = defineSecret('ANTHROPIC_API_KE
 
 // ---------- Tarikan "Iklan aktif" terjadwal (owner 17 Des 2026: data berhenti sejak 12.20 karena jadwal GitHub sering terlewat) ----------
 // Tiap jam 07.05–21.05 WIB lewat Cloud Scheduler. Isi = sama persis dengan integration/marketing-live.mjs (inti bersama marketing-live-core.mjs).
+// Pengajuan web yang sudah disetujui (owner 18 Des): ikut tampil di Iklan aktif dengan status Meta-nya walau belum tayang.
+// Belum terpasang / gagal / memproses video: 14 hari sejak disetujui. Sudah terpasang: iklannya ditarik 30 hari sejak dipasang.
+async function pengajuanWeb() {
+  const s = await db().collection('marketingIklan').where('status', '==', 'disetujui').get(), now = Date.now(), ms = (x) => (x?.toMillis ? x.toMillis() : Date.parse(x || 0) || 0);
+  return s.docs.map((x) => { const v = x.data(), m = v.meta || {}, r = v.ringkas || {}, t = ms(v.diputuskanPada), tp = m.status === 'terpasang' ? Date.parse(m.pada || 0) || t : 0;
+    return { id: x.id, judul: potong(r.judul, 120) || 'Iklan', pengaju: potong(v.diajukanNama, 60) || '', penyetuju: potong(v.diputuskanNama, 60) || '', disetujui: t ? new Date(t).toISOString() : '',
+      harian: Number(r.harian) || 0, hari: Number(r.hari) || 0, mst: m.status || 'belum', mode: m.mode || '', iklan: m.status === 'terpasang' ? String(m.iklan || '') : '', akun: m.akun || '',
+      pesan: ['gagal', 'memproses'].includes(m.status) ? potong(m.pesan, 240) || '' : '', pada: m.pada || '', _t: tp || t }; })
+    .filter((w) => w._t && now - w._t < (w.iklan ? 30 : 14) * 864e5).map(({ _t, ...w }) => w);
+}
+async function tarikLive(token) {
+  const zlib = require('zlib'), { createHash } = require('crypto');
+  const { pullLive, LIVE_KEY } = await import('./marketing-live-core.mjs');
+  const web = await pengajuanWeb().catch((e) => { console.warn('pengajuan web', e.message); return []; });
+  const doc = await pullLive(token, { web });
+  doc.web = web;
+  const raw = Buffer.from(JSON.stringify(doc), 'utf8'), payload = zlib.gzipSync(raw).toString('base64');
+  if (payload.length > 900000) throw new Error('Dokumen iklan aktif terlalu besar: ' + payload.length);
+  await db().doc('forecastPlans/' + LIVE_KEY).set({ schemaVersion: 2, kind: 'reference-chunk', payload, sha256: createHash('sha256').update(raw).digest('hex'), updatedBy: 'mkLiveTarik', updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  console.log('mkLiveTarik', doc.ads.length, 'iklan', web.length, 'pengajuan web', Math.round(payload.length / 1024) + ' KB');
+}
 exports.buatLiveTarik = () => { const { onSchedule } = require('firebase-functions/v2/scheduler'); const TOKEN = defineSecret('META_ADS_TOKEN');
-  return onSchedule({ schedule: '5 7-21 * * *', timeZone: 'Asia/Jakarta', secrets: [TOKEN], timeoutSeconds: 300, memory: '512MiB', retryCount: 1 }, async () => {
-    const zlib = require('zlib'), { createHash } = require('crypto');
-    const { pullLive, LIVE_KEY } = await import('./marketing-live-core.mjs');
-    const doc = await pullLive(TOKEN.value().trim());
-    const raw = Buffer.from(JSON.stringify(doc), 'utf8'), payload = zlib.gzipSync(raw).toString('base64');
-    if (payload.length > 900000) throw new Error('Dokumen iklan aktif terlalu besar: ' + payload.length);
-    await db().doc('forecastPlans/' + LIVE_KEY).set({ schemaVersion: 2, kind: 'reference-chunk', payload, sha256: createHash('sha256').update(raw).digest('hex'), updatedBy: 'mkLiveTarik', updatedAt: admin.firestore.FieldValue.serverTimestamp() });
-    console.log('mkLiveTarik', doc.ads.length, 'iklan', Math.round(payload.length / 1024) + ' KB');
-  }); };
+  return onSchedule({ schedule: '5 7-21 * * *', timeZone: 'Asia/Jakarta', secrets: [TOKEN], timeoutSeconds: 300, memory: '512MiB', retryCount: 1 }, () => tarikLive(TOKEN.value().trim())); };
