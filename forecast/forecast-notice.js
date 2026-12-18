@@ -25,9 +25,10 @@ window.ForecastNotice=(()=>{
  let pres=[],rcptOpen=null;
  const lastRead=()=>{let l=0;try{l=+localStorage.getItem(readKey())||0;}catch{}return Math.max(l,ms(pres.find(p=>p.uid===me())?.noticeRead));};
  const setRead=t=>{try{localStorage.setItem(readKey(),String(t));}catch{}window.ForecastMarkSeen?.('noticeRead',t);};
- // Tanda dibaca untuk Master: akun aktif 30 hari terakhir; dibaca lewat lonceng atau lewat chat.
+ // Tanda dibaca untuk Master: akun aktif 30 hari terakhir; dibaca lewat lonceng atau lewat chat. Pengumuman bertautan Web CS
+ // (cs, cs:...) hanya menghitung akun CS (owner 2026-12-18).
  function receipt(n){
-  const t=ms(n.at),all=pres.filter(p=>p.uid!==n.by&&Date.now()-ms(p.at)<30*864e5);if(!all.length)return '';
+  const t=ms(n.at),cs=/^cs(:|$)/.test(String(n.link||'')),all=pres.filter(p=>p.uid!==n.by&&Date.now()-ms(p.at)<30*864e5&&(!cs||p.role==='cs'));if(!all.length)return '';
   const ok=p=>(n.notif&&ms(p.noticeRead)>=t)||(n.chat&&ms(p.chatRead)>=t),done=all.filter(ok),wait=all.filter(p=>!ok(p)),full=done.length===all.length;
   return `<button type="button" class="fc-rcpt ${full?'all':done.length?'some':''}" data-fn-rcpt="${esc(n.id)}" aria-expanded="${rcptOpen===n.id}"><i aria-hidden="true">${done.length?'✓✓':'✓'}</i>${full?'Dibaca semua':done.length?`Dibaca ${done.length} dari ${all.length}`:'Belum dibaca'}</button>${rcptOpen===n.id?`<div class="fc-rcpt-det">${done.length?`<span><b>Sudah:</b> ${done.map(p=>{const v=[...(p.noticeReads||[]),...(p.chatReads||[])].filter(e=>e&&e.m>=t).reduce((x,e)=>x==null||e.s<x?e.s:x,null);return esc(p.name)+(v?` <small class="fc-rtime">${new Date(v).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small>`:'');}).join(', ')}</span>`:''}${wait.length?`<span><b>Belum:</b> ${wait.map(p=>esc(p.name)).join(', ')}</span>`:''}</div>`:''}`;
  }

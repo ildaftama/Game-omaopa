@@ -25,8 +25,8 @@ window.ForecastChat=(()=>{
  const fmtRead=v=>{const d=new Date(v),f=x=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(x),hm=d.toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'});return f(d)===f(new Date())?hm:d.toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short'})+' '+hm;};
  const readAt=(p,at,keys)=>{const v=readTime(p,at,keys);return v?` <small class="fc-rtime">${fmtRead(v)}</small>`:'';};
  const audience=by=>pres.filter(p=>p.uid!==by&&(isOnline(p)||Date.now()-ms(p.at)<30*864e5));
- function receipt(id,by,at,isRead,keys=['chatReads']){
-  const all=audience(by);if(!all.length)return '';const done=all.filter(isRead),wait=all.filter(p=>!isRead(p)),full=done.length===all.length;
+ function receipt(id,by,at,isRead,keys=['chatReads'],csOnly=false){
+  const all=audience(by).filter(p=>!csOnly||p.role==='cs');if(!all.length)return '';const done=all.filter(isRead),wait=all.filter(p=>!isRead(p)),full=done.length===all.length;
   const label=full?'Dibaca semua':done.length?`Dibaca ${done.length} dari ${all.length}`:'Terkirim, belum dibaca';
   const det=rcptOpen===id?`<div class="fc-rcpt-det">${done.length?`<span><b>Sudah:</b> ${[...done].sort((a,b)=>(readTime(a,at,keys)||9e15)-(readTime(b,at,keys)||9e15)).map(p=>esc(p.name)+readAt(p,at,keys)).join(', ')}</span>`:''}${wait.length?`<span><b>Belum:</b> ${wait.map(p=>esc(p.name)).join(', ')}</span>`:''}</div>`:'';
   return `<button type="button" class="fc-rcpt ${full?'all':done.length?'some':''}" data-fc-rcpt="${esc(id)}" aria-expanded="${rcptOpen===id}" title="Klik untuk lihat siapa saja"><i aria-hidden="true">${done.length?'✓✓':'✓'}</i>${label}</button>${det}`;
@@ -55,7 +55,7 @@ window.ForecastChat=(()=>{
   return `<div class="fc-people open"><span class="fc-count">${on} online</span><button type="button" class="fc-ptoggle" data-fc-people aria-expanded="true">Tutup ▴</button>${list.map(p=>`<span class="fc-person ${isOnline(p)?'on':''}" title="${esc(isOnline(p)?'Sedang membuka web':'Terakhir '+ago(p.at))}"><i></i>${esc(p.name)}${p.uid===me()?' (Anda)':''}<small>${esc(roleName(p.role))}${A()?.isMaster?.()&&isOnline(p)&&p.tab?' · buka '+esc(A().tabName?.(p.tab)||p.tab):''}${A()?.isMaster?.()&&!isOnline(p)?' · '+esc(ago(p.at)):''}</small></span>`).join('')}</div>`;
  }
  function sysMsg(n,master){
-  const lab=N()?.linkLabel?.(n.link),t=ms(n.at),rc=master||n.by===me()?receipt('n:'+n.id,n.by,n.at,p=>(n.chat&&ms(p.chatRead)>=t)||(n.notif&&ms(p.noticeRead)>=t),['chatReads','noticeReads']):'';
+  const lab=N()?.linkLabel?.(n.link),t=ms(n.at),rc=master||n.by===me()?receipt('n:'+n.id,n.by,n.at,p=>(n.chat&&ms(p.chatRead)>=t)||(n.notif&&ms(p.noticeRead)>=t),['chatReads','noticeReads'],/^cs(:|$)/.test(String(n.link||''))):'';
   return `<div class="fc-sys"><div class="fc-sys-head"><b>System</b><span>Pengumuman</span><time>${hhmm(n.at)}</time>${master?`<button type="button" data-fc-ndel="${esc(n.id)}">Hapus</button>`:''}</div>${n.title?`<strong>${esc(n.title)}</strong>`:''}<p>${rich(n.text)}</p>${lab?`<button type="button" class="fc-go" data-fn-go="${esc(n.link)}">Buka ${esc(lab)} →</button>`:''}${rc}</div>`;
  }
  function list(){
