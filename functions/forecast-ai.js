@@ -193,11 +193,14 @@ async function malam(p, d, aksi, kunci) {
   const isi = JSON.stringify(d.konteks);
   if (isi.length > 260000) { await ref.set({ state: 'gagal', err: 'Data terlalu besar' }, { merge: true }); throw new HttpsError('invalid-argument', 'Data terlalu besar.'); }
   const messages = [{ role: 'user', content: [{ type: 'text', text: 'Data lengkap (JSON):\n' + isi }, { type: 'text', text: MALAM_TUGAS + '\nTanggal kiriman besok: ' + tgl + '.' }] }];
-  let msg; try { msg = await panggil(kunci, messages, 32000); } catch (e) { await ref.set({ state: 'gagal', err: String(e.message || e).slice(0, 200) }, { merge: true }); throw e; }
+  let msg; try { msg = await panggil(kunci, messages, 48000); } catch (e) { await ref.set({ state: 'gagal', err: String(e.message || e).slice(0, 200) }, { merge: true }); throw e; }
+  console.log('malam', tgl, 'stop', msg.stop_reason, 'out', msg.usage && msg.usage.output_tokens);
   if (msg.stop_reason === 'refusal') { await ref.set({ state: 'gagal', err: 'AI menolak' }, { merge: true }); throw new HttpsError('failed-precondition', 'AI menolak analisa ini.'); }
   const full = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim(), rp = biaya(msg.usage || {});
-  const m = full.match(/```json\s*([\s\S]*?)```/i); let json = null; try { json = m ? JSON.parse(m[1]) : null; } catch (e) { json = null; }
-  const teks = full.replace(/```json[\s\S]*?```/i, '').trim();
+  // Blok JSON dipisah dari teks walau pagar penutupnya hilang/terpotong (owner 2026-12-18: JSON sempat tampil di kartu).
+  const ix = full.search(/`{2,3}\s*json/i), teks = (ix >= 0 ? full.slice(0, ix) : full).trim();
+  let json = null; if (ix >= 0) { const raw = full.slice(ix).replace(/^`{2,3}\s*json/i, '').replace(/`{2,3}[\s\S]*$/, '').trim();
+    try { json = JSON.parse(raw); } catch (e) { const cut = raw.lastIndexOf('}'); for (const tail of [']}', '}]}', '']) { try { json = JSON.parse(raw.slice(0, cut + 1) + tail); break; } catch (e2) { json = null; } } } }
   await Promise.all([
     ref.set({ state: 'selesai', teks, json: json ? JSON.stringify(json).slice(0, 20000) : '', rp, nama: uji ? 'Analisa malam AI (uji coba)' : 'Analisa malam AI (otomatis)', tanya: 0, dibuat: admin.firestore.FieldValue.serverTimestamp(), selesai: admin.firestore.FieldValue.serverTimestamp(), tanyaLog: [{ q: '', a: teks, rp }], konteks: isi.slice(0, 900000) }, { merge: true }),
     db().doc('forecastAI/_biaya').set({ rp: admin.firestore.FieldValue.increment(rp), cek: admin.firestore.FieldValue.increment(1) }, { merge: true }),
@@ -208,4 +211,4 @@ async function malam(p, d, aksi, kunci) {
 }
 
 exports.buatTanyaAI = () => { const KEY = defineSecret('ANTHROPIC_API_KEY');
-  return onCall({ secrets: [KEY], timeoutSeconds: 300, memory: '512MiB' }, (req) => tanyaAI(req, KEY)); };
+  return onCall({ secrets: [KEY], timeoutSeconds: 540, memory: '512MiB' }, (req) => tanyaAI(req, KEY)); };

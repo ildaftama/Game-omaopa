@@ -24,7 +24,7 @@ function rich(t){
  }).join('\n');
 }
 const can=()=>!!window.ForecastRolePolicy?.planner?.(window.ForecastAuth?.role);
-let fn=null;const call=d=>{if(!fn)fn=httpsCallable(getFunctions(getApp(),'asia-southeast2'),'fcTanyaAI',{timeout:300000});return fn(d).then(r=>r.data);};
+let fn=null;const call=d=>{if(!fn)fn=httpsCallable(getFunctions(getApp(),'asia-southeast2'),'fcTanyaAI',{timeout:540000});return fn(d).then(r=>r.data);};
 const KEY='omaopa-fc-ai-v1';
 const boss=()=>{const r=window.ForecastAuth?.role;return !!(r&&(r.master||r.factory));};
 const rpf=v=>'Rp'+Math.round(v||0).toLocaleString('id-ID');
@@ -206,7 +206,7 @@ async function malamStatus(force){const h=wibNow().getUTCHours(),gap=h>=18&&h<22
 // Pop-up sekali per akun per tanggal kiriman (owner 2026-12-18) begitu analisa selesai; tombol membuka Dashboard.
 function malamPop(){const st=M.st;if(!can()||st?.state!=='selesai'||st.tanggal!==wibDate(1)||document.getElementById('fai-mpop'))return;
  const key='fai-malam-pop-'+(window.ForecastAuth?.uid||'')+'-'+st.tanggal;try{if(localStorage.getItem(key))return;localStorage.setItem(key,'1');}catch{return;}
- const ring=bagian(st.teks,'Ringkasan besok').split('\n')[0];let n=0;try{n=new Set((JSON.parse(st.json||'{}').saran||[]).map(x=>x.outlet)).size;}catch{}
+ const ring=bagian(bersih(st.teks),'Ringkasan besok').split('\n')[0];let n=0;try{n=new Set((JSON.parse(st.json||'{}').saran||[]).map(x=>x.outlet)).size;}catch{}
  const w=document.createElement('div');w.id='fai-mpop';w.className='fai-mpop';
  w.innerHTML=`<div class="fai-mpop-c" role="alertdialog" aria-modal="true" aria-labelledby="fai-mpop-h"><span class="fai-mpop-badge">Wajib dipertimbangkan</span><h3 id="fai-mpop-h">✦ Analisa AI malam sudah siap</h3><p class="fai-mpop-d">Kiriman <b>${esc(tglPendek(st.tanggal))}</b>${n?` · saran penempatan stok untuk <b>${n} outlet</b>`:''}</p>${ring?`<div class="fai-mpop-r">${rich(ring.length>420?ring.slice(0,420)+'…':ring)}</div>`:''}<p class="fai-mpop-w">⚠ Pertimbangkan analisa ini sebelum menyimpan rencana kirim besok.</p><div class="fai-mpop-a"><button type="button" class="button fp-primary" data-fai-mpop-go>Lihat di Dashboard</button><button type="button" class="button quiet" data-fai-mpop-x>Nanti</button></div></div>`;
  document.body.appendChild(w);w.querySelector('[data-fai-mpop-go]')?.focus();}
@@ -231,6 +231,8 @@ async function malamTick(){
 }
 setTimeout(()=>malamStatus(true),4000);setInterval(malamTick,60e3);setTimeout(malamTick,9000);
 // Potong per judul bagian: baris yang diawali **Judul** (poin diawali "•", jadi tidak ikut terpotong).
+// Teks analisa tanpa blok JSON (juga untuk hasil lama yang pagar JSON-nya tidak tertutup).
+const bersih=t=>{t=String(t||'');const i=t.search(/`{2,3}\s*json/i);return (i>=0?t.slice(0,i):t).trim();};
 function bagian(t,judul){const m=String(t||'').match(new RegExp('(?:^|\\n)\\s*\\*\\*'+judul+'\\*\\*\\s*[—:-]?\\s*([\\s\\S]*?)(?=\\n\\s*\\*\\*[^*\\n]{2,40}\\*\\*|$)','i'));return m?m[1].trim():'';}
 // Penempatan stok per outlet (owner 2026-12-18): dari blok JSON AI = semua outlet × produk yang berbeda dari saran sistem.
 function penempatan(st){
@@ -250,7 +252,7 @@ function dashCard(){
  if(st.state!=='selesai'){
   const msg=st.state==='proses'?'AI sedang menganalisa data hari ini di belakang layar. Hasil muncul di sini otomatis.':'Analisa AI untuk kiriman besok akan muncul di sini mulai ±18.00 WIB.';
   return `<section class="workspace-card fai-m wait" id="fai-malam"><header><span class="fai-ico" aria-hidden="true">✦</span><div><h3>Analisa AI malam · kiriman ${esc(tglPendek(tgl))}</h3><span>${msg}</span></div></header>${foot}</section>`;}
- const t=st.teks||'',ring=bagian(t,'Ringkasan besok'),mus=bagian(t,'Tren & musim'),sar=bagian(t,'Saran per outlet');
+ const t=bersih(st.teks),ring=bagian(t,'Ringkasan besok'),mus=bagian(t,'Tren & musim'),sar=bagian(t,'Saran per outlet');
  const top=sar.split('\n').filter(x=>/^\s*(•|-)/.test(x)).slice(0,4).join('\n');
  return `<section class="workspace-card fai-m" id="fai-malam"><header><span class="fai-ico" aria-hidden="true">✦</span><div><h3>Analisa AI malam · kiriman ${esc(tglPendek(tgl))}</h3><span>dibuat ${esc(jam(st.at||Date.now()))}${st.rp!=null?` · ${rpf(st.rp)}`:''}</span></div><span class="fai-m-badge">Wajib dipertimbangkan</span></header>
  <div class="fai-m-emph"><b>⚠ Pertimbangkan analisa AI ini sebelum menyimpan rencana kirim besok.</b> Cek terutama outlet × produk di bawah; bila tidak setuju, tulis alasannya di catatan.</div>
