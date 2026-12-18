@@ -167,11 +167,12 @@ FORMAT (ringkas, tanpa tabel, tanpa heading #):
 **Saran per outlet** — maks 10 poin, urut dampak rupiah: "• **Outlet · Produk**: X → Y. alasan ≤10 kata (angka kunci)." X = saran sistem, Y = saran Anda.
 **Waspadai** — maks 3 poin (cuaca, event, pesanan, outlet rawan).
 **2 hari berikutnya** — 1 baris per tanggal: perkiraan arah omzet vs prediksi sistem + alasan singkat.
-Terakhir, WAJIB satu blok kode \`\`\`json berisi {"omzetBesokSistem":angka,"omzetBesokAI":angka,"saran":[{"outlet":"nama","produk":"nama","dari":angka,"ke":angka}]} sesuai saran di atas (untuk penilaian otomatis besok; tidak ditampilkan).`;
+Terakhir, WAJIB satu blok kode \`\`\`json berisi {"omzetBesokSistem":angka,"omzetBesokAI":angka,"saran":[{"outlet":"nama persis seperti di data","produk":"nama persis seperti di data","dari":angka,"ke":angka,"alasan":"≤8 kata"}]}.
+"saran" di JSON = penempatan stok LENGKAP: SEMUA outlet × produk yang menurut Anda perlu berbeda dari saran sistem (tidak dibatasi 10; termasuk yang dikurangi), dari = saran sistem, ke = saran Anda. Outlet × produk yang tidak dicantumkan dianggap ikut saran sistem. JSON ditampilkan sebagai tabel penempatan per outlet dan dipakai untuk penilaian otomatis besok.`;
 async function malam(p, d, aksi, kunci) {
   const tgl = besokWIB(), uji = !!d.uji && p.boss, ref = db().doc('forecastAI/malam_' + tgl + (uji ? '_uji' : '')), hariIni = tglWIB();   // uji: Master menguji alur tanpa mengganggu analisa jam 18.00
   const aktif = hariIni <= MALAM_AKHIR;
-  const ringkas = (v) => v ? { tanggal: tgl, state: v.state || '', teks: v.teks || '', at: v.selesai ? v.selesai.toMillis() : 0, oleh: v.oleh || '', err: v.err || '', ...(p.boss ? { rp: Number(v.rp) || 0 } : {}) } : { tanggal: tgl, state: '' };
+  const ringkas = (v) => v ? { tanggal: tgl, state: v.state || '', teks: v.teks || '', at: v.selesai ? v.selesai.toMillis() : 0, oleh: v.oleh || '', err: v.err || '', json: v.json || '', ...(p.boss ? { rp: Number(v.rp) || 0 } : {}) } : { tanggal: tgl, state: '' };
   if (aksi === 'malamStatus') { const s = await ref.get(); return { ...ringkas(s.exists ? s.data() : null), aktif, akhir: MALAM_AKHIR, jamMulai: MALAM_JAM, boss: p.boss }; }
   if (!aktif) throw new HttpsError('failed-precondition', 'Uji coba analisa malam sudah selesai (s.d. ' + MALAM_AKHIR + ').');
   if (aksi === 'malamKlaim') {
@@ -190,7 +191,7 @@ async function malam(p, d, aksi, kunci) {
   const isi = JSON.stringify(d.konteks);
   if (isi.length > 260000) { await ref.set({ state: 'gagal', err: 'Data terlalu besar' }, { merge: true }); throw new HttpsError('invalid-argument', 'Data terlalu besar.'); }
   const messages = [{ role: 'user', content: [{ type: 'text', text: 'Data lengkap (JSON):\n' + isi }, { type: 'text', text: MALAM_TUGAS + '\nTanggal kiriman besok: ' + tgl + '.' }] }];
-  let msg; try { msg = await panggil(kunci, messages, 24000); } catch (e) { await ref.set({ state: 'gagal', err: String(e.message || e).slice(0, 200) }, { merge: true }); throw e; }
+  let msg; try { msg = await panggil(kunci, messages, 32000); } catch (e) { await ref.set({ state: 'gagal', err: String(e.message || e).slice(0, 200) }, { merge: true }); throw e; }
   if (msg.stop_reason === 'refusal') { await ref.set({ state: 'gagal', err: 'AI menolak' }, { merge: true }); throw new HttpsError('failed-precondition', 'AI menolak analisa ini.'); }
   const full = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim(), rp = biaya(msg.usage || {});
   const m = full.match(/```json\s*([\s\S]*?)```/i); let json = null; try { json = m ? JSON.parse(m[1]) : null; } catch (e) { json = null; }
@@ -199,7 +200,7 @@ async function malam(p, d, aksi, kunci) {
     ref.set({ state: 'selesai', teks, json: json ? JSON.stringify(json).slice(0, 20000) : '', rp, nama: uji ? 'Analisa malam AI (uji coba)' : 'Analisa malam AI (otomatis)', tanya: 0, dibuat: admin.firestore.FieldValue.serverTimestamp(), selesai: admin.firestore.FieldValue.serverTimestamp(), tanyaLog: [{ q: '', a: teks, rp }], konteks: isi.slice(0, 900000) }, { merge: true }),
     db().doc('forecastAI/_biaya').set({ rp: admin.firestore.FieldValue.increment(rp), cek: admin.firestore.FieldValue.increment(1) }, { merge: true }),
   ]);
-  return { tanggal: tgl, state: 'selesai', teks, rp: p.boss ? rp : undefined, at: Date.now() };
+  return { tanggal: tgl, state: 'selesai', teks, json: json ? JSON.stringify(json).slice(0, 20000) : '', rp: p.boss ? rp : undefined, at: Date.now() };
 }
 
 exports.buatTanyaAI = () => { const KEY = defineSecret('ANTHROPIC_API_KEY');

@@ -197,6 +197,17 @@ async function malamTick(){
 setTimeout(()=>malamStatus(true),4000);setInterval(malamTick,60e3);setTimeout(malamTick,9000);
 // Potong per judul bagian: baris yang diawali **Judul** (poin diawali "•", jadi tidak ikut terpotong).
 function bagian(t,judul){const m=String(t||'').match(new RegExp('(?:^|\\n)\\s*\\*\\*'+judul+'\\*\\*\\s*[—:-]?\\s*([\\s\\S]*?)(?=\\n\\s*\\*\\*[^*\\n]{2,40}\\*\\*|$)','i'));return m?m[1].trim():'';}
+// Penempatan stok per outlet (owner 2026-12-18): dari blok JSON AI = semua outlet × produk yang berbeda dari saran sistem.
+function penempatan(st){
+ let j=null;try{j=st.json?JSON.parse(st.json):null;}catch{}const L=(j?.saran||[]).filter(x=>x&&x.outlet&&x.produk&&Number.isFinite(+x.dari)&&Number.isFinite(+x.ke)&&Math.round(x.ke)!==Math.round(x.dari));if(!L.length)return '';
+ const by=new Map();for(const x of L){if(!by.has(x.outlet))by.set(x.outlet,[]);by.get(x.outlet).push(x);}
+ const up=L.reduce((t,x)=>t+Math.max(0,x.ke-x.dari),0),dn=L.reduce((t,x)=>t+Math.max(0,x.dari-x.ke),0);
+ const outs=[...by].map(([o,xs])=>({o,xs:xs.sort((a,b)=>Math.abs(b.ke-b.dari)-Math.abs(a.ke-a.dari)),d:xs.reduce((t,x)=>t+(x.ke-x.dari),0),a:xs.reduce((t,x)=>t+Math.abs(x.ke-x.dari),0)})).sort((a,b)=>b.a-a.a);
+ const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v));
+ return `<details class="fai-m-pl"${M.pl?' open':''} data-fai-mpl><summary><b>Penempatan stok per outlet</b><span>${outs.length} outlet berubah · <em class="up">+${Math.round(up)}</em> / <em class="down">−${Math.round(dn)}</em> pcs dari saran sistem</span><i>${M.pl?'Tutup ▴':'Lihat ▾'}</i></summary>
+ <p class="fai-m-pln">Outlet × produk yang tidak tercantum = ikut saran sistem. Angka kiri = saran sistem, kanan = saran AI.</p><div class="fai-m-plg">${outs.map(g=>`<div class="fai-m-plo"><header><b>${esc(g.o)}</b><span class="${g.d>0?'up':g.d<0?'down':''}">${sg(g.d)} pcs</span></header><ul>${g.xs.map(x=>{const d=Math.round(x.ke-x.dari);return `<li><span>${esc(x.produk)}</span><strong>${Math.round(x.dari)} → <b class="${d>0?'up':'down'}">${Math.round(x.ke)}</b> <small>(${sg(d)})</small></strong>${x.alasan?`<em>${esc(String(x.alasan).slice(0,80))}</em>`:''}</li>`;}).join('')}</ul></div>`).join('')}</div></details>`;
+}
+document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-fai-mpl]')){M.pl=e.target.open;const i=e.target.querySelector('summary i');if(i)i.textContent=M.pl?'Tutup ▴':'Lihat ▾';}},true);
 function dashCard(){
  if(!can())return '';const st=M.st,ph='<div id="fai-malam" hidden></div>';if(!st)return ph;
  const tgl=st.tanggal,foot=`<p class="fai-m-foot">Uji coba · analisa otomatis tiap ±18.00 WIB · <b>aktif sampai ${tglPendek(MALAM_AKHIR)} malam</b>. Keputusan akhir tetap di forecaster.</p>`;
@@ -208,7 +219,7 @@ function dashCard(){
  const top=sar.split('\n').filter(x=>/^\s*(•|-)/.test(x)).slice(0,4).join('\n');
  return `<section class="workspace-card fai-m" id="fai-malam"><header><span class="fai-ico" aria-hidden="true">✦</span><div><h3>Analisa AI malam · kiriman ${esc(tglPendek(tgl))}</h3><span>dibuat ${esc(jam(st.at||Date.now()))}${st.rp!=null?` · ${rpf(st.rp)}`:''}</span></div><span class="fai-m-badge">Wajib dipertimbangkan</span></header>
  <div class="fai-m-emph"><b>⚠ Pertimbangkan analisa AI ini sebelum menyimpan rencana kirim besok.</b> Cek terutama outlet × produk di bawah; bila tidak setuju, tulis alasannya di catatan.</div>
- ${ring?`<div class="fai-txt fai-m-ring">${rich(ring)}</div>`:''}${top?`<div class="fai-txt fai-m-top">${rich(top)}</div>`:''}
+ ${ring?`<div class="fai-txt fai-m-ring">${rich(ring)}</div>`:''}${top?`<div class="fai-txt fai-m-top">${rich(top)}</div>`:''}${penempatan(st)}
  <button type="button" class="fai-hmore" data-fai-mopen aria-expanded="${M.open}">${M.open?'Tutup analisa lengkap ▴':'Lihat analisa lengkap ▾'}</button>${M.open?`<div class="fai-txt fai-m-full">${rich(t)}</div>`:''}${foot}</section>`;
 }
 function paintMalam(){const el=document.getElementById('fai-malam');if(el)el.outerHTML=dashCard()||'<div id="fai-malam" hidden></div>';}
