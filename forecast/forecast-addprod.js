@@ -29,8 +29,9 @@ window.ForecastAddProd=(()=>{
  // kalau kue laku, dan menanggung HPP penuh kalau sisa jadi waste. Total = pabrik + outlet - ongkir.
  // Owner 2026-11-30 ("yakin? peluang sisa banyak"): ambang peluang untung berlaku untuk OUTLET juga, dan perkiraan
  // kue sisa maksimal 25% dari kue tambahan. Kalau rencana besar tidak lolos, dicoba versi dengan angkatan lebih sedikit.
+ // Owner 2026-12-18: hujan dianggap tinggi bila peluang DI ATAS 75% (sebelumnya ≥60%).
  // Owner 2026-11-30: outlet dengan peluang hujan tinggi hari ini (Open-Meteo, rata-rata harian) tidak ikut dihitung.
- const DEF={cycle:2.5,cap:18,ovenFree:11,minProb:85,factoryMargin:34,maxLeft:25,rainMax:60};
+ const DEF={cycle:2.5,cap:18,ovenFree:11,minProb:85,factoryMargin:34,maxLeft:25,rainMax:75};
  const LOAD=.25,N=400,LAST_USEFUL=19.5,MIN_SHARE=.12;
  // [label stok, keluarga angkatan, indeks HPP produk inti]
  const UNITS=[[0,'ogura',[0]],[1,'ogura',[1]],[2,'malmil',[2]],[3,'malmil',[3]],[6,'mini',[4,5,6]],[7,'chiffon',[7]],[8,'chiffon',[8]],[9,'chiffon',[9]],[11,'lite',[10]],[12,'lite',[11]]];
@@ -113,7 +114,7 @@ window.ForecastAddProd=(()=>{
   for(const route of Object.values(cf.routes)){
    let dem=0,stk=0;
    for(const id of route.ids){const o=byId.get(id);if(!o||(only&&!only.has(id)))continue;
-    const rp=rainOf(rm,id);if(rp!=null&&rp>=cf.rainMax){if(!base.rainOut.some(x=>x.id===id)){let need=0,lost=0;for(const it of o.items){if(!UNIT.has(it.lab)||!it.demand||it.st==='baru'||it.st==='na')continue;const k=Math.max(0,(it.rest||0)-Math.max(0,it.left||0));if(k<.5)continue;const pr=tc?.priceOf?.(it.lab,id);need+=k;lost+=k*(pr?pr.end:(it.price||0));}base.rainOut.push({id,p:rp,route:route.name,need,lost});}continue;}
+    const rp=rainOf(rm,id);if(rp!=null&&rp>cf.rainMax){if(!base.rainOut.some(x=>x.id===id)){let need=0,lost=0;for(const it of o.items){if(!UNIT.has(it.lab)||!it.demand||it.st==='baru'||it.st==='na')continue;const k=Math.max(0,(it.rest||0)-Math.max(0,it.left||0));if(k<.5)continue;const pr=tc?.priceOf?.(it.lab,id);need+=k;lost+=k*(pr?pr.end:(it.price||0));}base.rainOut.push({id,p:rp,route:route.name,need,lost});}continue;}
     for(const it of o.items){const u=UNIT.get(it.lab);if(!u||!it.demand||it.st==='baru'||it.st==='na')continue;
      dem+=it.demand;stk+=it.sell;
      // Stok Chiffon: 'stock' = kirim sekarang (perjalanan sendiri), 'stockp' = ikut mobil produksi (tanpa ongkir tambahan).
@@ -452,8 +453,8 @@ window.ForecastAddProd=(()=>{
  function rainBar(r,only){const cf=r.cf,ro=(r.rainOut||[]).filter(x=>!only||only.has(x.id));
   if(r.rainLoading)return '<span class="ap-rain muted">memuat ramalan hujan…</span>';
   if(r.rainFailed)return '<span class="ap-rain muted">ramalan hujan belum bisa dimuat, semua outlet dihitung</span>';
-  if(!ro.length)return `<span class="ap-rain ok">tidak ada outlet dengan peluang hujan ≥ ${nf(cf.rainMax)}%</span>`;
-  return `<span class="ap-rain">Tidak dihitung, peluang hujan ≥ ${nf(cf.rainMax)}%: ${ro.sort((a,b)=>b.p-a.p).map(x=>`<b>${esc(name(x.id))} ${nf(x.p)}%</b>`).join(', ')}</span>`;}
+  if(!ro.length)return `<span class="ap-rain ok">tidak ada outlet dengan peluang hujan di atas ${nf(cf.rainMax)}%</span>`;
+  return `<span class="ap-rain">Tidak dihitung, peluang hujan di atas ${nf(cf.rainMax)}%: ${ro.sort((a,b)=>b.p-a.p).map(x=>`<b>${esc(name(x.id))} ${nf(x.p)}%</b>`).join(', ')}</span>`;}
  // Tabel pembagian yang bisa diubah (outlet x kue) per rute + unduh gambar untuk tim packing.
  function editor(r,b,cf){
   const S=window.ForecastStock,ed=r.edit||{},routes=(ed.routes||b.e.used).filter(rn=>cf.routes[rn]&&(!r.only||cf.routes[rn].ids.some(id=>r.only.has(id)))),q=new Map();for(const a of b.alloc)q.set(a.x.id+'|'+a.x.lab,(q.get(a.x.id+'|'+a.x.lab)||0)+a.q);
