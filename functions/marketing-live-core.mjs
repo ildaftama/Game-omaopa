@@ -89,7 +89,8 @@ export async function pullLive(token, { extraDays = 3, web = [] } = {}) {
           thumb: cr.image_url || cr.thumbnail_url || '', body: String(cr.body || '').slice(0, 600), title: String(cr.title || '').slice(0, 120), cta: cr.call_to_action_type || '',
           ig: cr.instagram_permalink_url || '', type: cr.video_id || cr.object_story_spec?.video_data ? 'video' : 'gambar',
           // Boost postingan = mempromosikan postingan IG/FB yang sudah ada (bukan materi iklan baru dari Ads Manager / web).
-          boost: !!(cr.source_instagram_media_id || (cr.object_story_id && !cr.object_story_spec) || /^(instagram post|instagram reel|instagram story|post|boosted|postingan)\b/i.test(c.name || '')),
+          // Iklan dari web (termasuk hasil Pulihkan) tetap Iklan Meta walau materinya postingan IG (owner 18 Des).
+          boost: !WEB[v.id] && !/ · web( · pulih [\d/]+)?$/.test(c.name || '') && !!(cr.source_instagram_media_id || (cr.object_story_id && !cr.object_story_spec) || /^(instagram post|instagram reel|instagram story|post|boosted|postingan)\b/i.test(c.name || '')),
           dbg: process.env.LIVE_DBG ? { sim: cr.source_instagram_media_id || '', eim: cr.effective_instagram_media_id || '', osi: cr.object_story_id || '', eosi: cr.effective_object_story_id || '', oss: !!cr.object_story_spec, ot: cr.object_type || '' } : undefined,
           dibuat: v.created_time || '', mulaiTs: s.start_time || '',
           durasi: Math.round((LEN[cr.video_id] || LEN[cr.object_story_spec?.video_data?.video_id] || 0) * 10) / 10,

@@ -830,7 +830,7 @@ async function pulihkanArsip(p, d, tok) {
   const web = await db().collection('marketingIklan').where('meta.kampanye', '==', kamp).limit(1).get().catch(() => ({ docs: [] }));
   if (web.docs[0] && ids.length === 1) {
     const m = web.docs[0].get('meta') || {}, setBaru = Object.values(baru.set)[0];
-    await web.docs[0].ref.update({ meta: { ...m, status: 'terpasang', mode: status, kampanye: baru.kampanye, adset: setBaru, iklan: baru.iklan[ids[0]], total, pada, oleh: p.uid, nama: p.nama || '', pulih: { pada, dari: kamp }, pesan: null, arsip: null } });
+    await web.docs[0].ref.update({ meta: { ...m, status: 'terpasang', mode: status, kampanye: baru.kampanye, adset: setBaru, iklan: baru.iklan[ids[0]], total, harian, hari, pada, oleh: p.uid, nama: p.nama || '', pulih: { pada, dari: kamp }, pesan: null, arsip: null } });
   }
   return { ok: true, kampanye: baru.kampanye, iklan: Object.keys(baru.iklan).length, mode: status, total };
 }
@@ -1037,9 +1037,15 @@ exports.buatAnalisaBerjalan = () => { const KEY = defineSecret('ANTHROPIC_API_KE
 // Belum terpasang / gagal / memproses video: 14 hari sejak disetujui. Sudah terpasang: iklannya ditarik 30 hari sejak dipasang.
 async function pengajuanWeb() {
   const s = await db().collection('marketingIklan').where('status', '==', 'disetujui').get(), now = Date.now(), ms = (x) => (x?.toMillis ? x.toMillis() : Date.parse(x || 0) || 0);
+  // Hasil Pulihkan (owner 18 Des): budget & durasi yang tampil = yang benar-benar terpasang, bukan isian pengajuan lama.
+  const PUL = {};
+  for (const x of s.docs) { const m = x.get('meta') || {}; if (m.pulih && !m.hari && m.kampanye) {
+    const q = await db().collection('marketingPulih').where('kampanyeBaru', '==', String(m.kampanye)).limit(1).get().catch(() => null);
+    if (q?.docs[0]) PUL[x.id] = q.docs[0].data(); } }
   return s.docs.map((x) => { const v = x.data(), m = v.meta || {}, r = v.ringkas || {}, t = ms(v.diputuskanPada), tp = m.status === 'terpasang' ? Date.parse(m.pada || 0) || t : 0;
+    const pl = m.pulih ? { harian: Number(m.harian || PUL[x.id]?.harian) || 0, hari: Number(m.hari || PUL[x.id]?.hari) || 0 } : null;
     return { id: x.id, judul: potong(r.judul, 120) || 'Iklan', pengaju: potong(v.diajukanNama, 60) || '', uid: v.diajukanOleh || '', penyetuju: potong(v.diputuskanNama, 60) || '', disetujui: t ? new Date(t).toISOString() : '',
-      harian: Number(r.harian) || 0, hari: Number(r.hari) || 0, mst: m.status || 'belum', mode: m.mode || '', iklan: m.status === 'terpasang' ? String(m.iklan || '') : '', akun: m.akun || '',
+      harian: pl?.harian || Number(r.harian) || 0, hari: pl ? pl.hari : Number(r.hari) || 0, pulih: m.pulih?.pada || '', pulihOleh: m.pulih ? potong(m.nama, 60) || '' : '', mst: m.status || 'belum', mode: m.mode || '', iklan: m.status === 'terpasang' ? String(m.iklan || '') : '', akun: m.akun || '',
       pesan: ['gagal', 'memproses', 'diarsipkan'].includes(m.status) ? potong(m.pesan, 240) || '' : '', pada: m.pada || '', _t: tp || t }; })
     .filter((w) => w._t && now - w._t < (w.iklan ? 30 : 14) * 864e5).map(({ _t, ...w }) => w);
 }
