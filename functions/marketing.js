@@ -750,21 +750,21 @@ async function pasang(req, KEY) {
 // kampanye baru (budget di tingkat kampanye) + set iklan dengan sasaran/optimasi yang sama + iklan dengan materi (creative) yang sama.
 const ARSIP_HARI = 180;
 async function daftarArsip(tok) {
-  const fields = 'id,name,updated_time,created_time,effective_status,creative{id,thumbnail_url,image_url,source_instagram_media_id,effective_instagram_media_id,object_story_spec},'
-    + 'adset{id,name,daily_budget,lifetime_budget,start_time,end_time,optimization_goal},campaign{id,name,objective,daily_budget,lifetime_budget,effective_status,updated_time,stop_time},'
-    + 'insights.date_preset(maximum){spend,impressions,reach,inline_link_clicks,actions,date_start,date_stop}';
+  const fields = 'id,name,updated_time,created_time,effective_status,creative{id,thumbnail_url,image_url,source_instagram_media_id},'
+    + 'adset{id,name,daily_budget,lifetime_budget,start_time,end_time,optimization_goal},campaign{id,name,objective,daily_budget,lifetime_budget,effective_status,updated_time,stop_time}';
+  // Catatan: Meta tidak memberi insights untuk iklan terarsip (kosong) — belanja & hasil diisi web dari tarikan harian (a0).
+
   const batas = Date.now() - ARSIP_HARI * 864e5, out = [];
   let r = await graph(tok, META_AKUN + '/ads', { fields, filtering: [{ field: 'effective_status', operator: 'IN', value: ['ARCHIVED'] }], limit: 100 }, 'GET', 60000);
   for (let hal = 0; hal < 6; hal++) {
     for (const a of r.data || []) {
       const t = Date.parse(String(a.updated_time || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) || 0; if (t && t < batas) continue;
-      const c = a.campaign || {}, s = a.adset || {}, cr = a.creative || {}, ins = a.insights?.data?.[0] || {};
+      const c = a.campaign || {}, s = a.adset || {}, cr = a.creative || {}, web = / · web$/.test(c.name || '');
       out.push({ id: a.id, nama: potong(a.name, 120), arsip: a.updated_time || '', dibuat: a.created_time || '',
         kamp: c.id || '', kampNama: potong(c.name, 140), obj: c.objective || '', kampArsip: c.effective_status === 'ARCHIVED', kampWaktu: c.updated_time || '',
         kampHarian: Math.round(bjN(c.daily_budget)), kampTotal: Math.round(bjN(c.lifetime_budget)), set: s.id || '', setHarian: Math.round(bjN(s.daily_budget)), setTotal: Math.round(bjN(s.lifetime_budget)),
         mulai: s.start_time || '', selesai: s.end_time || '', thumb: cr.thumbnail_url || cr.image_url || '',
-        boost: !!(cr.source_instagram_media_id || (cr.effective_instagram_media_id && !cr.object_story_spec)) || /^(instagram post|instagram reel|instagram story|post|boosted|postingan)\b/i.test(c.name || ''),
-        belanja: Math.round(bjN(ins.spend)), tayang: bjN(ins.impressions), jangkau: bjN(ins.reach), klik: bjN(ins.inline_link_clicks), chat: bjAct(ins.actions, BJ_MSG), tayangAwal: ins.date_start || '', tayangAkhir: ins.date_stop || '' });
+        boost: !web && (!!cr.source_instagram_media_id || /^(instagram post|instagram reel|instagram story|post|boosted|postingan)\b/i.test(c.name || '')) });
     }
     const nx = r.paging?.next; if (!nx) break;
     const j = await (await fetch(nx, { signal: AbortSignal.timeout(60000) })).json().catch(() => ({})); if (j.error || !j.data) break; r = j;

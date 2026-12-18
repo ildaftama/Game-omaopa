@@ -213,7 +213,7 @@ if (DEV) {
       if (d.aksi === 'biaya') { const L = []; for (let i = 0; i < 26; i++) L.push({ id: 'ai' + i, pada: new Date(now - i * 5.5 * 864e5).toISOString(), oleh: i % 3 ? 'Anisa' : 'Rina', peran: i % 3 ? 'penyetuju' : 'pengaju', rp: 1400 + (i * 137) % 900, masuk: 9000, keluar: 2500, skor: 40 + (i * 7) % 50, ringkasan: 'Uji', ringkas: { tujuan: 'Datang ke outlet', harian: 60000, hari: 7 } }); return { list: L, hariIni: 3 }; }
       const x = mem.ik.find(y => y.id === d.id); if (x) Object.assign(x, { status: { setujui: 'disetujui', tolak: 'ditolak', batal: 'dibatalkan' }[d.aksi], diputuskanNama: ME.master ? 'Master' : 'Uji', diputuskanPada: new Date().toISOString(), catatan: d.catatan || '', kabarBaru: x.diajukanOleh !== me }); return { ok: true }; }
     if (fn === 'mkPasang' && d.aksi === 'arsip') { await new Promise(r => setTimeout(r, 600)); const L = [];
-      const mk = (i, k, kn, n, h, b, st = {}) => ({ id: 'ar' + i, nama: n, arsip: `2026-12-${h}T16:18:57+0700`, kamp: k, kampNama: kn, obj: 'OUTCOME_ENGAGEMENT', kampArsip: true, kampWaktu: `2026-12-${h}T16:18:57+0700`, kampHarian: 0, set: 's' + k, setHarian: 50000, setTotal: 0, thumb: '', boost: false, belanja: b, tayang: b / 20, jangkau: b / 30, klik: 0, chat: Math.round(b / 9000), tayangAwal: `2026-12-${String(+h - 3).padStart(2, '0')}`, tayangAkhir: `2026-12-${h}`, ...st });
+      const mk = (i, k, kn, n, h, b, st = {}) => ({ id: 'ar' + i, nama: n, arsip: `2026-12-${h}T16:18:57+0700`, kamp: k, kampNama: kn, obj: 'OUTCOME_ENGAGEMENT', kampArsip: true, kampWaktu: `2026-12-${h}T16:18:57+0700`, kampHarian: 0, set: 's' + k, setHarian: 50000, setTotal: 0, thumb: '', boost: false, belanja: b, tayang: b / 20, jangkau: b / 30, klik: 0, chat: Math.round(b / 9000), tayangAwal: `2026-12-${String(+h - 3).padStart(2, '0')}`, tayangAkhir: `2026-12-${h}`, ...st });   // uji lokal: angka ditimpa arIsi bila id ada di data harian
       L.push(mk(1, 'k1', 'Lupa beli oleh-oleh pas liburan di Solo, Semarang, · 2026-12-18 · web', 'Lupa beli oleh-oleh pas liburan di Solo, Semarang, · 2026-12-18 · web', '18', 6440, { web: 'w1' }));
       for (let i = 0; i < 4; i++) L.push(mk(10 + i, 'k2', '231126 - Awareness Paket oleh-oleh (Melda VO)', `Video Melda VO ${i + 1}`, '14', 85000 + i * 21000, { obj: 'OUTCOME_AWARENESS' }));
       L.push(mk(20, 'k3', 'Boost reel Bolu Ogura', 'Instagram post: Bolu ogura lembut', '09', 42000, { boost: true }));
@@ -1959,8 +1959,24 @@ async function arMuat() {
   ARSIP.busy = false; if (S.tab === 'aktif') render();
 }
 const arHasil = x => x.chat > 0 || /MESSAG/.test(x.obj) ? ['chat', x.chat] : /AWARENESS|REACH/.test(x.obj) ? ['jangkauan', x.jangkau] : ['klik link', x.klik];
+// Belanja & hasil iklan terarsip: dari tarikan harian (a0, per bulan) + Iklan aktif per jam — Meta tidak memberi insights untuk iklan terarsip.
+let AR_ISI = null;
+function arIsi() {
+  if (AR_ISI && AR_ISI.l === ARSIP.list && AR_ISI.d === D && AR_ISI.L === LIVE.doc) return;
+  const harian = Object.fromEntries((D?.m?.ads?.ads || []).map(a => [a.id, a])), live = Object.fromEntries((LIVE.doc?.ads || []).map(a => [a.id, a]));
+  for (const x of ARSIP.list || []) {
+    const h = harian[x.id], lv = live[x.id], t = [0, 0, 0, 0, 0, 0];
+    if (h) for (const v of Object.values(h.mo || {})) for (let i = 0; i < 6; i++) t[i] += v[i] || 0;   // mo = [belanja, tayang, jangkauan, klik link, interaksi, chat]
+    const lt = lv?.tot || [];   // tot = [belanja, tayang, jangkauan, klik link, chat, interaksi]
+    if (!h && lv) { t[0] = lt[0] || 0; t[1] = lt[1] || 0; t[2] = lt[2] || 0; t[3] = lt[3] || 0; t[5] = lt[4] || 0; }
+    const hr = Object.entries(lv?.hari || {}).filter(([, r]) => r[0] > 0).map(([d]) => d).sort();
+    Object.assign(x, { belanja: Math.max(t[0], lt[0] || 0), tayang: t[1], jangkau: t[2], klik: t[3], chat: Math.max(t[5], lt[4] || 0), ada: !!(h || lv),
+      tayangAwal: [h?.d1, hr[0]].filter(Boolean).sort()[0] || '', tayangAkhir: [h?.d2, hr.at(-1)].filter(Boolean).sort().at(-1) || '', thumb: x.thumb || lv?.thumb || h?.thumb || '' });
+  }
+  AR_ISI = { l: ARSIP.list, d: D, L: LIVE.doc };
+}
 function arGrup(JN) {
-  const G = {};
+  arIsi(); const G = {};
   for (const x of (ARSIP.list || []).filter(a => a.boost === (JN === 'boost'))) {
     const g = (G[x.kamp] ||= { kamp: x.kamp, nama: x.kampNama, obj: x.obj, kampArsip: x.kampArsip, waktu: '', ads: [], belanja: 0, harian: x.kampHarian, web: '' });
     g.ads.push(x); g.belanja += x.belanja; const w = x.kampArsip && x.kampWaktu > x.arsip ? x.kampWaktu : x.arsip; if (w > g.waktu) g.waktu = w; if (x.web) g.web = x.web;
@@ -2015,10 +2031,10 @@ function akArsipHtml(JN) {
   if (!G.length) return `${note}<article class="mk-card ak-empty"><b>Tidak ada ${JN === 'boost' ? 'boost postingan' : 'iklan'} yang diarsipkan.</b><span>Iklan yang diarsipkan di Ads Manager akan muncul di sini.</span></article>`;
   const row = x => { const [hn, h] = arHasil(x), cpr = h ? x.belanja / h * (hn === 'jangkauan' ? 1000 : 1) : null, pl = ARSIP.pulih[x.id];
     return `<div class="hn-row ar-row"><span class="ia-rt">${x.thumb ? `<img src="${esc(x.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>
-      <span class="hn-n"><b>${esc(x.nama)}</b><small>${x.tayangAwal ? `tayang ${tglPendek(x.tayangAwal)} – ${tglPendek(x.tayangAkhir)}` : 'belum pernah tayang'}${pl ? ` · <span class="ar-pul">dipulihkan ${esc(tglJam(pl.pada))}${pl.oleh ? ' oleh ' + esc(pl.oleh) : ''}</span>` : ''}</small></span>
+      <span class="hn-n"><b>${esc(x.nama)}</b><small>${x.tayangAwal ? `tayang ${tglPendek(x.tayangAwal)} – ${tglPendek(x.tayangAkhir)}` : x.ada ? 'belum pernah tayang' : 'data tayang tidak tersedia'}${pl ? ` · <span class="ar-pul">dipulihkan ${esc(tglJam(pl.pada))}${pl.oleh ? ' oleh ' + esc(pl.oleh) : ''}</span>` : ''}</small></span>
       <span class="hn-c" data-l="Diarsipkan"><b>${esc(arTgl(x.arsip))}</b></span>
-      <span class="hn-c" data-l="Belanja">${rp(x.belanja)}</span>
-      <span class="hn-c" data-l="${esc(hn[0].toUpperCase() + hn.slice(1))}">${hn === 'jangkauan' ? compact(h) : fmt(h)}<small class="hn-u">${esc(hn)}</small></span>
+      <span class="hn-c" data-l="Belanja">${x.ada ? rp(x.belanja) : '—'}</span>
+      <span class="hn-c" data-l="${esc(hn[0].toUpperCase() + hn.slice(1))}">${x.ada ? (hn === 'jangkauan' ? compact(h) : fmt(h)) : '—'}<small class="hn-u">${esc(hn)}</small></span>
       <span class="hn-c" data-l="Biaya/${esc(hn === 'jangkauan' ? '1.000 org' : hn)}">${cpr != null ? rp(cpr) : '—'}</span></div>`; };
   const sec = g => { const on = !!(S.arOpen || {})[g.kamp], sudah = g.ads.filter(a => ARSIP.pulih[a.id]).length;
     return `<section class="mk-card hn-bln ar-camp${on ? ' on' : ''}"><div class="ar-h"><button type="button" class="hn-h" data-aropen="${esc(g.kamp)}" aria-expanded="${on}"><span><b>${esc(g.nama)}</b><small>diarsipkan ${esc(arTgl(g.waktu))} · ${fmt(g.ads.length)} iklan · belanja ${rp(g.belanja)}${g.web ? ' · dari web' : ''}${sudah ? ` · ${fmt(sudah)} sudah dipulihkan` : ''}</small></span><i class="ia-car">${on ? '▴' : '▾'}</i></button>
