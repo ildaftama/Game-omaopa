@@ -82,14 +82,24 @@ async function pullMeta(token, prev, until) {
     }
     const ids = Object.keys(byAd);
     for (let i = 0; i < ids.length; i += 40) {
-      const res = await m.get(`${a.id}/ads`, { fields: 'id,effective_status,created_time,creative.thumbnail_width(480).thumbnail_height(480){thumbnail_url,image_url,body,title,call_to_action_type,instagram_permalink_url,effective_object_story_id,object_type,video_id}', limit: 50, filtering: JSON.stringify([{ field: 'id', operator: 'IN', value: ids.slice(i, i + 40) }]) }, { allowFail: true });
+      const res = await m.get(`${a.id}/ads`, { fields: 'id,effective_status,created_time,updated_time,adset{end_time},creative.thumbnail_width(480).thumbnail_height(480){thumbnail_url,image_url,body,title,call_to_action_type,instagram_permalink_url,effective_object_story_id,object_type,video_id}', limit: 50, filtering: JSON.stringify([{ field: 'id', operator: 'IN', value: ids.slice(i, i + 40) }]) }, { allowFail: true });
       if (res._error) { log('Materi iklan belum bisa diambil: ' + res._error); break; }
       for (const v of res.data || []) {
         const id = v.id, o = byAd[id], c = v.creative || {}; if (!o) continue;
         const story = c.effective_object_story_id || '';
-        Object.assign(o, { status: v.effective_status || '', created: (v.created_time || '').slice(0, 10), thumb: c.image_url || c.thumbnail_url || '', body: String(c.body || '').slice(0, 1000), title: String(c.title || '').slice(0, 120), cta: c.call_to_action_type || '', type: c.video_id ? 'video' : (c.object_type || '').toLowerCase(), ig: c.instagram_permalink_url || '', fb: story ? 'https://www.facebook.com/' + story.replace('_', '/posts/') : '' });
+        Object.assign(o, { status: v.effective_status || '', created: (v.created_time || '').slice(0, 10), upd: (v.updated_time || '').slice(0, 10), end: (v.adset?.end_time || '').slice(0, 10), thumb: c.image_url || c.thumbnail_url || '', body: String(c.body || '').slice(0, 1000), title: String(c.title || '').slice(0, 120), cta: c.call_to_action_type || '', type: c.video_id ? 'video' : (c.object_type || '').toLowerCase(), ig: c.instagram_permalink_url || '', fb: story ? 'https://www.facebook.com/' + story.replace('_', '/posts/') : '' });
       }
     }
+    // Tanggal tayang pertama (d1) & terakhir (d2) per iklan (owner 18 Des: filter Iklan dihentikan + kapan berhentinya).
+    try {
+      const bln = [...new Set(adRows.filter(r => num(r.spend) > 0).map(r => r.date_start.slice(0, 7)))].sort();
+      for (const mo of bln) {
+        const [y, mm] = mo.split('-').map(Number), akhir = new Date(Date.UTC(y, mm, 0)).toISOString().slice(0, 10);
+        const rows = await m.all(`${a.id}/insights`, { level: 'ad', time_increment: 1, time_range: JSON.stringify({ since: mo + '-01', until: akhir < until ? akhir : until }),
+          filtering: JSON.stringify([{ field: 'spend', operator: 'GREATER_THAN', value: 0 }]), fields: 'ad_id,spend', limit: 500 });
+        for (const r of rows) { const o = byAd[r.ad_id]; if (!o || !(num(r.spend) > 0)) continue; const d = r.date_start; if (!o.d1 || d < o.d1) o.d1 = d; if (!o.d2 || d > o.d2) o.d2 = d; }
+      }
+    } catch (e) { log('Tanggal tayang per iklan dilewati: ' + e.message); }
     // Demografi iklan (owner 2026-12-15: audiens per konten): umur x gender & provinsi, per iklan (seluruh masa
     // tayang) dan per bulan untuk akun. Angka: [tayangan, klik link, belanja]. Jangkauan tidak bisa dijumlah per segmen.
     const seg = async (level, bd, extra = {}) => { try { return await m.all(`${a.id}/insights`, { level, breakdowns: bd, time_range: tr, fields: (level === 'ad' ? 'ad_id,' : '') + 'spend,impressions,inline_link_clicks', limit: 500, ...extra }); } catch (e) { log('Demografi iklan (' + bd + ') dilewati: ' + e.message); return []; } };
