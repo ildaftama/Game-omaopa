@@ -177,12 +177,15 @@ async function malam(p, d, aksi, kunci) {
   const ringkas = (v) => v ? { tanggal: tgl, state: v.state || '', teks: v.teks || '', at: v.selesai ? v.selesai.toMillis() : 0, oleh: v.oleh || '', err: v.err || '', json: v.json || '', ...(p.boss ? { rp: Number(v.rp) || 0 } : {}) } : { tanggal: tgl, state: '' };
   if (aksi === 'malamStatus') { const s = await ref.get(); return { ...ringkas(s.exists ? s.data() : null), aktif, akhir: MALAM_AKHIR, jamMulai: MALAM_JAM, boss: p.boss }; }
   if (!aktif) throw new HttpsError('failed-precondition', 'Uji coba analisa malam sudah selesai (s.d. ' + MALAM_AKHIR + ').');
+  // Owner 2026-12-18: Master bisa menahan analisa (hasil disembunyikan, tidak berjalan otomatis) lalu membukanya lagi.
+  if (aksi === 'malamTahan') { if (!p.boss) throw new HttpsError('permission-denied', 'Hanya Master.');
+    await ref.set(d.buka ? { state: 'kosong', coba: 0 } : { state: 'ditahan', ditahanOleh: p.nama, ditahanAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true }); return { ok: true }; }
   if (aksi === 'malamKlaim') {
     const paksa = (!!d.paksa && p.boss) || uji;
     if (!paksa && jamWIB() < MALAM_JAM) return { jalan: false, alasan: 'belum jam' };
     return db().runTransaction(async (t) => { const s = await t.get(ref), v = s.exists ? s.data() : null;
       const mulai = v && v.mulai ? v.mulai.toMillis() : 0, sibuk = v && v.state === 'proses' && Date.now() - mulai < 8 * 60e3;
-      if (sibuk || (v && v.state === 'selesai' && !paksa) || (v && (Number(v.coba) || 0) >= 3 && !paksa)) return { jalan: false, ...ringkas(v) };
+      if (sibuk || (v && v.state === 'ditahan') || (v && v.state === 'selesai' && !paksa) || (v && (Number(v.coba) || 0) >= 3 && !paksa)) return { jalan: false, ...ringkas(v) };
       t.set(ref, { state: 'proses', uid: 'malam', oleh: p.nama, olehUid: p.uid, mulai: admin.firestore.FieldValue.serverTimestamp(), tanggal: tgl, coba: paksa ? 1 : admin.firestore.FieldValue.increment(1) }, { merge: true });
       return { jalan: true, tanggal: tgl }; });
   }

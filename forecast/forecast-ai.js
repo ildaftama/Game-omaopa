@@ -220,7 +220,7 @@ async function malamTick(){
  if(!can()||M.run||document.hidden)return;
  if(wibDate()>MALAM_AKHIR)return;
  const h=wibNow().getUTCHours();if(h<18||h>=22)return;
- await malamStatus(false);const st=M.st;if(!st||!st.aktif||st.state==='selesai'||st.state==='proses')return;
+ await malamStatus(false);const st=M.st;if(!st||!st.aktif||st.state==='selesai'||st.state==='proses'||st.state==='ditahan')return;
  M.run=true;
  try{const k=await call({aksi:'malamKlaim'});if(!k.jalan){M.st={...st,...k};return;}
   const ctx=malamCtx(k.tanggal);if(!ctx)return;   // klaim kedaluwarsa sendiri ±8 menit; akun lain/menit berikutnya mencoba lagi
@@ -249,6 +249,7 @@ function dashCard(){
  if(!can())return '';const st=M.st,ph='<div id="fai-malam" hidden></div>';if(!st)return ph;
  const tgl=st.tanggal,foot=`<p class="fai-m-foot">Uji coba · analisa otomatis tiap ±18.00 WIB · <b>aktif sampai ${tglPendek(MALAM_AKHIR)} malam</b>. Keputusan akhir tetap di forecaster.</p>`;
  if(!st.aktif&&st.state!=='selesai')return ph;
+ if(st.state==='ditahan')return ph;   // ditahan Master: kartu & pop-up disembunyikan
  if(st.state!=='selesai'){
   const msg=st.state==='proses'?'AI sedang menganalisa data hari ini di belakang layar. Hasil muncul di sini otomatis.':'Analisa AI untuk kiriman besok akan muncul di sini mulai ±18.00 WIB.';
   return `<section class="workspace-card fai-m wait" id="fai-malam"><header><span class="fai-ico" aria-hidden="true">✦</span><div><h3>Analisa AI malam · kiriman ${esc(tglPendek(tgl))}</h3><span>${msg}</span></div></header>${foot}</section>`;}
