@@ -719,7 +719,16 @@ async function pasang(req, KEY) {
   }
   if (aksi === 'jeda' || aksi === 'aktifkan') {
     const s = await ref.get(), m = s.get('meta') || {};
-    if (m.status !== 'terpasang' || !m.kampanye) throw new HttpsError('failed-precondition', 'Iklan ini belum terpasang di Meta.');
+    if (m.status !== 'terpasang' || !m.kampanye) throw new HttpsError('failed-precondition', m.status === 'diarsipkan' ? 'Kampanye iklan ini sudah diarsipkan/dihapus di Meta — pasang ulang dari web.' : 'Iklan ini belum terpasang di Meta.');
+    // Kampanye yang diarsipkan/dihapus di Ads Manager tidak bisa diaktifkan lagi (aturan Meta, owner 18 Des) →
+    // tandai 'diarsipkan' supaya web menawarkan Pasang ulang (kampanye baru), bukan tombol Aktifkan yang pasti gagal.
+    const kc = await graph(tok, m.kampanye, { fields: 'effective_status,stop_time,updated_time' }).catch((e) => ({ err: e }));
+    const hilang = kc.err ? /does not exist|cannot be loaded|Unsupported get request/i.test(String(kc.err.message || '')) : ['ARCHIVED', 'DELETED'].includes(kc.effective_status);
+    if (hilang) {
+      const pesan = kc.err ? 'Kampanye iklan ini sudah dihapus di Meta, jadi tidak bisa diaktifkan lagi.' : 'Kampanye iklan ini sudah diarsipkan di Meta (Ads Manager), jadi tidak bisa diaktifkan lagi.';
+      await ref.update({ meta: { ...m, status: 'diarsipkan', arsip: { pada: new Date().toISOString(), meta: kc.effective_status || 'DELETED', berhenti: kc.stop_time || kc.updated_time || '' }, pesan } });
+      return { ok: false, arsip: true, pesan: pesan + ' Klik "Pasang ulang di Meta" untuk membuat kampanye baru dengan materi & sasaran yang sama.' };
+    }
     try {
       if (aksi === 'jeda') await graph(tok, m.kampanye, { status: 'PAUSED' }, 'POST');
       else for (const x of [m.iklan, m.adset, m.kampanye]) await graph(tok, x, { status: 'ACTIVE' }, 'POST');
@@ -936,7 +945,7 @@ async function pengajuanWeb() {
   return s.docs.map((x) => { const v = x.data(), m = v.meta || {}, r = v.ringkas || {}, t = ms(v.diputuskanPada), tp = m.status === 'terpasang' ? Date.parse(m.pada || 0) || t : 0;
     return { id: x.id, judul: potong(r.judul, 120) || 'Iklan', pengaju: potong(v.diajukanNama, 60) || '', uid: v.diajukanOleh || '', penyetuju: potong(v.diputuskanNama, 60) || '', disetujui: t ? new Date(t).toISOString() : '',
       harian: Number(r.harian) || 0, hari: Number(r.hari) || 0, mst: m.status || 'belum', mode: m.mode || '', iklan: m.status === 'terpasang' ? String(m.iklan || '') : '', akun: m.akun || '',
-      pesan: ['gagal', 'memproses'].includes(m.status) ? potong(m.pesan, 240) || '' : '', pada: m.pada || '', _t: tp || t }; })
+      pesan: ['gagal', 'memproses', 'diarsipkan'].includes(m.status) ? potong(m.pesan, 240) || '' : '', pada: m.pada || '', _t: tp || t }; })
     .filter((w) => w._t && now - w._t < (w.iklan ? 30 : 14) * 864e5).map(({ _t, ...w }) => w);
 }
 async function tarikLive(token) {

@@ -1462,7 +1462,7 @@ const AK_JALAN = ['ACTIVE', 'PENDING_REVIEW', 'IN_PROCESS', 'PREAPPROVED', 'WITH
 const liveAktif = () => (LIVE.doc?.ads || []).filter(a => AK_JALAN.includes(a.status));
 // Disetujui tapi belum tayang (owner 18 Des): iklan dari web / Ads Manager yang belum menayangkan apa pun diberi tanda sesuai status Meta.
 const AK_PAUSE = ['PAUSED', 'ADSET_PAUSED', 'CAMPAIGN_PAUSED'];
-const AK_WEB_ST = { belum: ['Disetujui · belum dipasang ke Meta', 'mid'], memasang: ['Sedang dipasang ke Meta', 'mid'], memproses: ['Meta memproses video', 'mid'], gagal: ['Gagal dipasang ke Meta', 'bad'], terpasang: ['Terpasang · menunggu data Meta', 'mid'] };
+const AK_WEB_ST = { belum: ['Disetujui · belum dipasang ke Meta', 'mid'], memasang: ['Sedang dipasang ke Meta', 'mid'], memproses: ['Meta memproses video', 'mid'], gagal: ['Gagal dipasang ke Meta', 'bad'], diarsipkan: ['Diarsipkan di Meta · pasang ulang', 'bad'], terpasang: ['Terpasang · menunggu data Meta', 'mid'] };
 function akPra(a, k) {
   const st = a.status, imp = k?.t?.[1] || 0;
   if (imp) return null;
@@ -1486,7 +1486,7 @@ function akPraHtml(list) {
   const bisa = w => w && (isPenyetuju() || (canBuat() && w.uid && w.uid === ME?.uid));
   const row = r => { const w = r.w, a = r.a, [lb, cl, ket] = r.badge, fix = bisa(w) && (w.mst !== 'terpasang' || AK_PAUSE.includes(a?.status)) ? w.id : '';
     const info = [w ? `disetujui ${tglJam(w.disetujui)}${w.penyetuju ? ' oleh ' + w.penyetuju : ''}` : a?.dibuat ? `dibuat ${tglJam(a.dibuat)}` : '', a?.camp || '', w?.harian ? `${rp(w.harian)}/hari${w.hari ? ' × ' + fmt(w.hari) + ' hari' : ''}` : a?.harian ? `${rp(a.harian)}/hari` : a?.total ? `total ${rp(a.total)}` : '', w?.pengaju ? 'diajukan ' + w.pengaju : ''].filter(Boolean).join(' · ');
-    const aksi = !fix ? '' : w.mst === 'gagal' ? 'Perbaiki / pasang lagi →' : w.mst === 'belum' ? 'Pasang di Meta →' : w.mst === 'memproses' ? 'Lanjutkan pemasangan →' : AK_PAUSE.includes(a?.status) ? 'Aktifkan →' : 'Buka →';
+    const aksi = !fix ? '' : w.mst === 'gagal' ? 'Perbaiki / pasang lagi →' : w.mst === 'diarsipkan' ? 'Pasang ulang di Meta →' : w.mst === 'belum' ? 'Pasang di Meta →' : w.mst === 'memproses' ? 'Lanjutkan pemasangan →' : AK_PAUSE.includes(a?.status) ? 'Aktifkan →' : 'Buka →';
     return `<${fix ? `button type="button" data-tab="buat" data-akfix="${esc(fix)}" title="Buka pengajuan ini untuk ditindaklanjuti"` : 'div'} class="ia-pr${fix ? ' fix' : ''}"><span class="ia-rt">${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>
       <div class="ia-prn"><b>${esc(r.nama)}</b><small>${esc(info)}</small>${ket ? `<em>${esc(ket)}</em>` : ''}${aksi ? `<u>${aksi}</u>` : ''}</div><span class="mk-chip ${cl} ia-prb">${esc(lb)}</span></${fix ? 'button' : 'div'}>`; };
   return `<section class="mk-card ia-pra"><div class="ia-prh"><h3>Disetujui · belum tayang</h3><p>${fmt(list.length)} iklan · status mengikuti Meta, diperbarui tiap jam dan langsung setelah iklan dipasang dari web</p></div>${list.map(row).join('')}</section>`;
@@ -3376,6 +3376,10 @@ function ikMeta(x, mode) {
       <small>${on ? 'Tayang setelah lolos tinjauan Meta (biasanya &lt; 24 jam). Pantau di Iklan Meta › Iklan aktif.' : 'Sudah dibuat di akun iklan, belum tayang.'} Dipasang ${tglJam(m.pada)}${m.nama ? ' oleh ' + esc(m.nama) : ''}${m.ubah ? ` · terakhir ${m.ubah.mode === 'ACTIVE' ? 'diaktifkan' : 'dijeda'} ${esc(m.ubah.oleh || '')} ${tglJam(m.ubah.pada)}` : ''}</small>
       <span class="ik-ma">${P ? `<button type="button" class="${on ? 'mk-quiet' : 'mk-btn ap-ok'}" data-ikmeta="${on ? 'jeda' : 'aktifkan'}" data-id="${x.id}"${busy ? ' disabled' : ''}>${busy ? 'Menyimpan…' : on ? 'Jeda iklan' : 'Aktifkan iklan'}</button>` : ''}${am ? `<a href="${am}" target="_blank" rel="noopener">Buka di Ads Manager ↗</a>` : ''}</span></div>`;
   }
+  // Kampanye diarsipkan/dihapus di Ads Manager (owner 18 Des): Meta tidak mengizinkan diaktifkan lagi → tawarkan pasang ulang.
+  if (m.status === 'diarsipkan' && !busy) return `<div class="ik-meta bad"><b>Kampanye diarsipkan di Meta</b>
+      <small>${esc(m.pesan || 'Kampanye ini sudah diarsipkan di Meta, jadi tidak bisa diaktifkan lagi.')}${m.arsip?.berhenti ? ` Berhenti ${tglJam(m.arsip.berhenti)}.` : ''} Pasang ulang membuat kampanye baru dengan materi, sasaran & budget yang sama.</small>
+      <span class="ik-ma">${P ? `<button type="button" class="mk-btn" data-ikmeta="pasang" data-ulang="1" data-id="${x.id}">Pasang ulang di Meta</button>` : ''}${am ? `<a href="${am}" target="_blank" rel="noopener">Lihat di Ads Manager ↗</a>` : ''}</span></div>`;
   const vid = (x.ringkas || {}).materi === 'Video baru';
   if (m.status === 'memasang' || busy) return `<div class="ik-meta wait"><b><i class="bz-spin"></i>${vid ? 'Mengirim video ke Meta…' : 'Sedang dipasang di Meta…'}</b><small>${vid ? 'Meta mengambil & memproses videonya, lalu kampanye, ad set, dan iklan dibuat. Biasanya 1–7 menit; halaman boleh dibiarkan terbuka.' : 'Membuat kampanye, ad set, dan iklan. Biasanya 10–30 detik.'}</small></div>`;
   if (m.status === 'memproses') return `<div class="ik-meta wait"><b>Meta masih memproses video</b><small>Videonya sudah sampai di Meta. Pemasangan dicoba lagi otomatis selama halaman ini terbuka, atau klik tombol di bawah beberapa menit lagi.</small>
@@ -3695,6 +3699,7 @@ function ikEvents(el) {
       return ikDaftar(el); }
     const mb = e.target.closest('[data-ikmeta]'); if (mb && isPenyetuju() && !IK.busy) { const a = mb.dataset.ikmeta;
       if (a === 'aktifkan' && !confirm('Aktifkan iklan ini? Budget mulai terpakai setelah iklan lolos tinjauan Meta.')) return;
+      if (mb.dataset.ulang && !confirm('Pasang ulang iklan ini sebagai kampanye baru di Meta? Budget mulai terpakai setelah iklan lolos tinjauan Meta (kecuali pemasangan diatur dijeda di Pengaturan).')) return;
       return ikPasang(el, mb.dataset.id, a); }
     const dtm = e.target.closest('[data-dftim]'); if (dtm) { const id = dtm.dataset.dftim; S.dfOpen = S.dfOpen === id ? '' : id;
       if (S.dfOpen && (!DFV[id] || DFV[id].err)) { DFV[id] = 'muat'; CALL('mkIklan', { aksi: 'drafLihat', id }).then(r => { DFV[id] = r; }).catch(e2 => { DFV[id] = { err: errMsg(e2, 'Draf gagal dibuka.') }; }).finally(() => { if (S.tab === 'buat' && S.bzSub === 'draf') re(); }); }
