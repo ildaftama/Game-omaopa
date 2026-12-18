@@ -268,7 +268,7 @@ window.ForecastWasteLost=(()=>{
   return ORDER.find(l=>keys.includes(low(l)))||null;
  }
  function health(){
-  const L=limits(),key=[window.STOCK_DAILY?.updatedAt,today(),L.waste,window.ForecastWasteSource?.hpp?.('Sweet Layer 150 ml')?1:0].join('|');if(healthCache?.key===key)return healthCache.value;
+  const L=limits(),key=[window.STOCK_DAILY?.updatedAt,today(),L.waste,window.ForecastWasteSource?.hpp?.('Sweet Layer 150 ml')?1:0,Object.keys(window.ForecastLostDaily?.days||{}).length,Object.keys(window.ForecastLostMonthly?.months||{}).length].join('|');if(healthCache?.key===key)return healthCache.value;
   const c=collect({all:true,dates:a=>a.filter(d=>d<today()).sort().slice(-HEALTH_DAYS)});
   const items=ORDER.filter(l=>c.prod[l]&&(c.prod[l].pcs||c.prod[l].kirim)).map(l=>{const p=c.prod[l],[st,cls]=status(p,L.waste);return {label:l,status:st,cls,critical:cls==='bad',pcs:p.pcs,nom:p.nom,kirim:p.kirim,wasteOfShip:p.kirim?p.pcs/p.kirim*100:null,wasteOfOmzet:p.omzet>0?p.nom/p.omzet*100:null,habisRate:p.days?p.habis/p.days*100:null,lostLow:p.low,lostHigh:p.high,lostRp:(p.lowRp+p.highRp)/2,lostPct:lostPct(p)};});
   const mid=s=>({wasteRp:s.sum.nom,lostPcs:(s.sum.low+s.sum.high)/2,lostRp:(s.sum.lowRp+s.sum.highRp)/2,habis:s.sum.habis,wastePct:s.omzet>0?s.sum.nom/s.omzet*100:null});
