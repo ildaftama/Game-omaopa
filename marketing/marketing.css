@@ -1913,7 +1913,7 @@ button.ia-pr:hover{background:var(--bg)}button.ia-pr:focus-visible{outline:2px s
 @media (max-width:760px){.hn-u{display:none}}
 
 /* Iklan diarsipkan (owner 18 Des) */
-.ar-top{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;margin-top:10px}.ar-top .ia-note{margin:0}
+.ar-top{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;margin-top:10px}.ar-top .ia-note{margin:0}.ar-top>.mk-quiet{flex:none;white-space:nowrap}
 .ar-ok{margin:8px 0 0;padding:9px 12px;border-radius:9px;background:#eef8f2;color:#1f6a45;font-size:13px}
 .ar-h{display:flex;align-items:center;gap:8px;padding-right:14px}.ar-h .hn-h{flex:1;min-width:0}.ar-h .hn-h b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ar-pb{flex:none}
