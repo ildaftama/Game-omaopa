@@ -195,9 +195,11 @@ function musimCtx(tgl,ev){
  const hariSama=[];for(let k=1;k<=6;k++){const d=add(tgl,-7*k);if(pcs.has(d))hariSama.push(row(d));}
  const ly=add(tgl,-364),tahunLalu=[];for(let i=-7;i<=14;i++){const d=add(ly,i);if(pcs.has(d))tahunLalu.push({...row(d),event:ev(d)});}
  const mon=new Map();for(const [d,q] of pcs){const m=d.slice(0,7),e=mon.get(m)||{q:0,o:0};e.q+=q;e.o+=nOut.get(d);mon.set(m,e);}
- const ms=[...mon.keys()].sort(),vals=ms.map(m=>mon.get(m).q/mon.get(m).o),mean=vals.reduce((a,b)=>a+b,0)/vals.length;
- const bulanan=ms.map((m,i)=>{const ix=Math.round((vals[i]/mean-1)*100);return {bulan:m,pcsPerOutletPerHari:Math.round(vals[i]*10)/10,indeksVsRataRata:ix,musim:ix>=15?'peak':ix>=5?'high':ix<=-10?'low':'normal'};});
- return {catatan:'Penjualan pcs (semua produk, tanpa pesanan terpisah) dari ESB sejak Jan 2025. pcsPerOutlet dipakai agar sebanding walau jumlah outlet berubah. Indeks musim = rata-rata pcs/outlet/hari bulan itu vs rata-rata semua bulan (peak ≥+15%, high +5–15%, low ≤−10%). Bulan berjalan belum penuh.',
+ const ms=[...mon.keys()].sort(),val=m=>mon.get(m).q/mon.get(m).o,yr=new Map();for(const m of ms){const y=m.slice(0,4),e=yr.get(y)||[];e.push(val(m));yr.set(y,e);}
+ // Indeks musim dibanding rata-rata TAHUN itu sendiri, agar tren turun/naik antar tahun tidak terbaca sebagai musim.
+ const bulanan=ms.map(m=>{const v=val(m),a=yr.get(m.slice(0,4)),mean=a.reduce((x,y)=>x+y,0)/a.length,ix=Math.round((v/mean-1)*100),pm=(+m.slice(0,4)-1)+m.slice(4),vy=mon.has(pm)?Math.round((v/val(pm)-1)*100):null;
+  return {bulan:m,pcsPerOutletPerHari:Math.round(v*10)/10,indeksVsRataRataTahunItu:ix,musim:ix>=15?'peak':ix>=5?'high':ix<=-10?'low':'normal',...(vy!=null?{vsBulanSamaTahunLalu:vy}:{})};});
+ return {catatan:'Penjualan pcs (semua produk, tanpa pesanan terpisah) dari ESB sejak Jan 2025. pcsPerOutlet dipakai agar sebanding walau jumlah outlet berubah. Indeks musim = rata-rata pcs/outlet/hari bulan itu vs rata-rata bulan-bulan di TAHUN yang sama (peak ≥+15%, high +5–15%, low ≤−10%); vsBulanSamaTahunLalu = perubahan % dibanding bulan yang sama tahun lalu (tren tahunan). Bulan berjalan belum penuh.',
   tren8Minggu:tren,hariSamaDenganBesok:hariSama,tahunLaluSekitarBesok:tahunLalu,bulanan};
 }
 async function malamStatus(force){const h=wibNow().getUTCHours(),gap=h>=18&&h<22&&M.st?.state!=='selesai'?90e3:5*60e3;if(!can()||(!force&&Date.now()-M.at<gap))return;M.at=Date.now();try{M.st=await call({aksi:'malamStatus'});}catch{}paintMalam();malamPop();}
