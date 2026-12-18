@@ -177,8 +177,28 @@ function malamCtx(tgl){
  const base=window.ForecastTopdown?.aiContextFor?.(tgl);if(!base||!base.outlet?.length)return null;
  const hariIni={};try{const S=window.ForecastStock,c=S?.compute?.();if(c?.ok)for(const o of c.outlets){const r={};for(const it of o.items){if(!(it.sell>0))continue;r[S.LABELS[it.lab]]=[Math.round(it.sold||0),Math.round(it.sell),it.st];}if(Object.keys(r).length)hariIni[o.id]=r;}}catch(e){console.warn('malam hariIni',e);}
  const ev=d=>{try{return (window.ForecastCalendar?.forDate?.(d)||[]).map(x=>`${x.e.title} (${x.e.city||x.e.region||''})`).slice(0,6);}catch{return [];}};
- const kedepan=[1,2,3].map(o=>{const d=wibDate(o);let p=null;try{p=window.ForecastDashboard?.predict?.(d)?.pure;}catch{}return {tanggal:d,prediksiOmzetSistem:p!=null?Math.round(p):null,event:ev(d)};});
- return {...base,hariIni:{catatan:'per outlet id: produk -> [terjual s.d. sekarang, stok jual hari ini (tanpa pesanan), status]',jam:wibNow().toISOString().slice(11,16),data:hariIni},kedepan};
+ const kedepan=[1,2,3,4,5,6,7].map(o=>{const d=wibDate(o);let p=null;try{p=window.ForecastDashboard?.predict?.(d)?.pure;}catch{}return {tanggal:d,prediksiOmzetSistem:p!=null?Math.round(p):null,event:ev(d)};});
+ let musim=null;try{musim=musimCtx(tgl,ev);}catch(e){console.warn('malam musim',e);}
+ return {...base,hariIni:{catatan:'per outlet id: produk -> [terjual s.d. sekarang, stok jual hari ini (tanpa pesanan), status]',jam:wibNow().toISOString().slice(11,16),data:hariIni},kedepan,musim};
+}
+// Tren & musim (owner 2026-12-18): analisa malam tidak boleh hanya melihat hari ini. Dari penjualan pcs harian
+// (ESB, sejak Jan 2025): tren 8 minggu, hari yang sama, periode sama tahun lalu, indeks musim per bulan.
+function musimCtx(tgl,ev){
+ const S=window.PcsPanels?.data?.()?.sales;if(!S?.days?.length)return null;
+ const pcs=new Map(),nOut=new Map();for(const r of S.days){if(!r.complete)continue;let q=0;for(const v of r.qty||[])q+=v||0;pcs.set(r.date,(pcs.get(r.date)||0)+q);nOut.set(r.date,(nOut.get(r.date)||0)+1);}
+ const add=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
+ const HARI=['Min','Sen','Sel','Rab','Kam','Jum','Sab'],hari=d=>HARI[new Date(d+'T00:00:00Z').getUTCDay()];
+ const po=d=>pcs.has(d)&&nOut.get(d)?Math.round(pcs.get(d)/nOut.get(d)*10)/10:null;
+ const row=d=>({tanggal:d,hari:hari(d),pcs:pcs.get(d)??null,outlet:nOut.get(d)??null,pcsPerOutlet:po(d)});
+ const kemarin=add(tgl,-2);
+ const tren=[];for(let w=7;w>=0;w--){const end=add(kemarin,-7*w);let a=0,b=0,n=0;for(let i=0;i<7;i++){const d=add(end,-i);if(pcs.has(d)){a+=pcs.get(d);b+=nOut.get(d);n++;}}if(n)tren.push({mingguSampai:end,pcsPerHari:Math.round(a/n),pcsPerOutletPerHari:Math.round(a/b*10)/10});}
+ const hariSama=[];for(let k=1;k<=6;k++){const d=add(tgl,-7*k);if(pcs.has(d))hariSama.push(row(d));}
+ const ly=add(tgl,-364),tahunLalu=[];for(let i=-7;i<=14;i++){const d=add(ly,i);if(pcs.has(d))tahunLalu.push({...row(d),event:ev(d)});}
+ const mon=new Map();for(const [d,q] of pcs){const m=d.slice(0,7),e=mon.get(m)||{q:0,o:0};e.q+=q;e.o+=nOut.get(d);mon.set(m,e);}
+ const ms=[...mon.keys()].sort(),vals=ms.map(m=>mon.get(m).q/mon.get(m).o),mean=vals.reduce((a,b)=>a+b,0)/vals.length;
+ const bulanan=ms.map((m,i)=>{const ix=Math.round((vals[i]/mean-1)*100);return {bulan:m,pcsPerOutletPerHari:Math.round(vals[i]*10)/10,indeksVsRataRata:ix,musim:ix>=15?'peak':ix>=5?'high':ix<=-10?'low':'normal'};});
+ return {catatan:'Penjualan pcs (semua produk, tanpa pesanan terpisah) dari ESB sejak Jan 2025. pcsPerOutlet dipakai agar sebanding walau jumlah outlet berubah. Indeks musim = rata-rata pcs/outlet/hari bulan itu vs rata-rata semua bulan (peak ≥+15%, high +5–15%, low ≤−10%). Bulan berjalan belum penuh.',
+  tren8Minggu:tren,hariSamaDenganBesok:hariSama,tahunLaluSekitarBesok:tahunLalu,bulanan};
 }
 async function malamStatus(force){const h=wibNow().getUTCHours(),gap=h>=18&&h<22&&M.st?.state!=='selesai'?90e3:5*60e3;if(!can()||(!force&&Date.now()-M.at<gap))return;M.at=Date.now();try{M.st=await call({aksi:'malamStatus'});}catch{}paintMalam();malamPop();}
 // Pop-up sekali per akun per tanggal kiriman (owner 2026-12-18) begitu analisa selesai; tombol membuka Dashboard.
@@ -228,11 +248,11 @@ function dashCard(){
  if(st.state!=='selesai'){
   const msg=st.state==='proses'?'AI sedang menganalisa data hari ini di belakang layar. Hasil muncul di sini otomatis.':'Analisa AI untuk kiriman besok akan muncul di sini mulai ±18.00 WIB.';
   return `<section class="workspace-card fai-m wait" id="fai-malam"><header><span class="fai-ico" aria-hidden="true">✦</span><div><h3>Analisa AI malam · kiriman ${esc(tglPendek(tgl))}</h3><span>${msg}</span></div></header>${foot}</section>`;}
- const t=st.teks||'',ring=bagian(t,'Ringkasan besok'),sar=bagian(t,'Saran per outlet');
+ const t=st.teks||'',ring=bagian(t,'Ringkasan besok'),mus=bagian(t,'Tren & musim'),sar=bagian(t,'Saran per outlet');
  const top=sar.split('\n').filter(x=>/^\s*(•|-)/.test(x)).slice(0,4).join('\n');
  return `<section class="workspace-card fai-m" id="fai-malam"><header><span class="fai-ico" aria-hidden="true">✦</span><div><h3>Analisa AI malam · kiriman ${esc(tglPendek(tgl))}</h3><span>dibuat ${esc(jam(st.at||Date.now()))}${st.rp!=null?` · ${rpf(st.rp)}`:''}</span></div><span class="fai-m-badge">Wajib dipertimbangkan</span></header>
  <div class="fai-m-emph"><b>⚠ Pertimbangkan analisa AI ini sebelum menyimpan rencana kirim besok.</b> Cek terutama outlet × produk di bawah; bila tidak setuju, tulis alasannya di catatan.</div>
- ${ring?`<div class="fai-txt fai-m-ring">${rich(ring)}</div>`:''}${top?`<div class="fai-txt fai-m-top">${rich(top)}</div>`:''}${penempatan(st)}
+ ${ring?`<div class="fai-txt fai-m-ring">${rich(ring)}</div>`:''}${mus?`<div class="fai-txt fai-m-mus"><b>Tren & musim</b> · ${rich(mus)}</div>`:''}${top?`<div class="fai-txt fai-m-top">${rich(top)}</div>`:''}${penempatan(st)}
  <button type="button" class="fai-hmore" data-fai-mopen aria-expanded="${M.open}">${M.open?'Tutup analisa lengkap ▴':'Lihat analisa lengkap ▾'}</button>${M.open?`<div class="fai-txt fai-m-full">${rich(t)}</div>`:''}${foot}</section>`;
 }
 function paintMalam(){const el=document.getElementById('fai-malam');if(el)el.outerHTML=dashCard()||'<div id="fai-malam" hidden></div>';}
