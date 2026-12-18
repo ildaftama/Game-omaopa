@@ -212,6 +212,13 @@ if (DEV) {
       if (d.aksi === 'biayaRinci') return { ringkas: { judul: 'Bolu ogura lembut, cek outlet terdekat!' }, hasil: { skor: 62, keputusan: 'perlu diperbaiki', ringkasan: 'Uji: teks cukup jelas, tapi budget terlalu tipis untuk 10 outlet.', kekuatan: ['Produk terlihat jelas di 2 detik pertama'], risiko: ['Rp5.000/outlet/hari terlalu kecil'], saran: [{ judul: 'Fokus ke 4 outlet terlaris', alasan: 'CTR outlet ini 1,8× rata-rata', bagian: 'sasaran' }], budget: { harian: 80000, hari: 5, alasan: 'Sesuai iklan winning bulan lalu' }, teks_alternatif: 'Bolu ogura lembut, baru keluar oven — mampir ke outlet terdekat!', meta: { oleh: 'Rina', pada: new Date(now).toISOString(), rp: 2100, gambar: 1 } } };
       if (d.aksi === 'biaya') { const L = []; for (let i = 0; i < 26; i++) L.push({ id: 'ai' + i, pada: new Date(now - i * 5.5 * 864e5).toISOString(), oleh: i % 3 ? 'Anisa' : 'Rina', peran: i % 3 ? 'penyetuju' : 'pengaju', rp: 1400 + (i * 137) % 900, masuk: 9000, keluar: 2500, skor: 40 + (i * 7) % 50, ringkasan: 'Uji', ringkas: { tujuan: 'Datang ke outlet', harian: 60000, hari: 7 } }); return { list: L, hariIni: 3 }; }
       const x = mem.ik.find(y => y.id === d.id); if (x) Object.assign(x, { status: { setujui: 'disetujui', tolak: 'ditolak', batal: 'dibatalkan' }[d.aksi], diputuskanNama: ME.master ? 'Master' : 'Uji', diputuskanPada: new Date().toISOString(), catatan: d.catatan || '', kabarBaru: x.diajukanOleh !== me }); return { ok: true }; }
+    if (fn === 'mkPasang' && d.aksi === 'arsip') { await new Promise(r => setTimeout(r, 600)); const L = [];
+      const mk = (i, k, kn, n, h, b, st = {}) => ({ id: 'ar' + i, nama: n, arsip: `2026-12-${h}T16:18:57+0700`, kamp: k, kampNama: kn, obj: 'OUTCOME_ENGAGEMENT', kampArsip: true, kampWaktu: `2026-12-${h}T16:18:57+0700`, kampHarian: 0, set: 's' + k, setHarian: 50000, setTotal: 0, thumb: '', boost: false, belanja: b, tayang: b / 20, jangkau: b / 30, klik: 0, chat: Math.round(b / 9000), tayangAwal: `2026-12-${String(+h - 3).padStart(2, '0')}`, tayangAkhir: `2026-12-${h}`, ...st });
+      L.push(mk(1, 'k1', 'Lupa beli oleh-oleh pas liburan di Solo, Semarang, · 2026-12-18 · web', 'Lupa beli oleh-oleh pas liburan di Solo, Semarang, · 2026-12-18 · web', '18', 6440, { web: 'w1' }));
+      for (let i = 0; i < 4; i++) L.push(mk(10 + i, 'k2', '231126 - Awareness Paket oleh-oleh (Melda VO)', `Video Melda VO ${i + 1}`, '14', 85000 + i * 21000, { obj: 'OUTCOME_AWARENESS' }));
+      L.push(mk(20, 'k3', 'Boost reel Bolu Ogura', 'Instagram post: Bolu ogura lembut', '09', 42000, { boost: true }));
+      return { list: L, pulih: { ar11: { pada: '2026-12-15T09:00:00.000Z', oleh: 'Manajer Uji' } }, hari: 180, pada: new Date().toISOString() }; }
+    if (fn === 'mkPasang' && d.aksi === 'pulihkan') { await new Promise(r => setTimeout(r, 1200)); if (d.harian === 12345) throw Object.assign(new Error('x'), { message: 'Meta menolak pemulihan: uji gagal' }); return { ok: true, kampanye: 'kb', iklan: d.iklan.length, mode: d.aktif ? 'ACTIVE' : 'PAUSED', total: d.harian * d.hari }; }
     if (fn === 'mkPasang') { await new Promise(r => setTimeout(r, 900)); if (d.aksi === 'cek') return { siap: false, list: [{ k: 'Token terisi', ok: true, ket: '' }, { k: 'Izin membuat iklan (ads_management)', ok: false, ket: 'Uji lokal: tambahkan izin ads_management.' }, { k: 'Akun iklan OmaOpaCakery JATENG', ok: true, ket: 'IDR' }, { k: 'Page Oma Opa Cakery Jateng', ok: false, ket: 'Uji lokal: perlu akses Iklan.' }] };
       const x = (mem.ik || []).find(y => y.id === d.id); if (!x) return { ok: false, pesan: 'tidak ada' };
       if (d.aksi === 'pasang') { if (!x.draf?.pasang) { x.meta = { status: 'gagal', pesan: 'Pengajuan ini dibuat sebelum pemasangan otomatis ada. Buka Pengajuan → Perbaiki, lalu ajukan ulang.', pada: new Date().toISOString() }; return { ok: false, pesan: x.meta.pesan }; }
@@ -1874,8 +1881,8 @@ function vAktif(el) {
   const nWeb = (L?.web || []).filter(w => !w.iklan || !(L.ads || []).some(a => a.id === w.iklan)).length;
   const nJ = j => semuaJ.filter(x => !!x.a.boost === (j === 'boost') && (AK_JALAN.includes(x.a.status) || x.p)).length + (j === 'meta' ? nWeb : 0);
   const JN = S.akJenis === 'boost' ? 'boost' : 'meta', all = semuaJ.filter(x => !!x.a.boost === (JN === 'boost'));
-  const MODE = S.akMode === 'henti' ? 'henti' : 'jalan', nHenti = L && D?.m ? akHentiList().filter(x => x.boost === (JN === 'boost')).length : 0;
-  const pra = MODE === 'henti' ? [] : akPraList(all), praHtml = akPraHtml(pra);
+  const MODE = ['henti', 'arsip'].includes(S.akMode) ? S.akMode : 'jalan', nHenti = L && D?.m ? akHentiList().filter(x => x.boost === (JN === 'boost')).length : 0;
+  const pra = MODE !== 'jalan' ? [] : akPraList(all), praHtml = akPraHtml(pra);
   const jalan = all.filter(x => !x.p && AK_JALAN.includes(x.a.status)), henti = all.filter(x => !x.p && !AK_JALAN.includes(x.a.status) && (!x.a.web || Object.entries(x.a.hari || {}).some(([d, r]) => d >= addDays(L.today, -3) && r[0] > 0)));
   const perluJ = j => semuaJ.filter(x => !!x.a.boost === (j === 'boost') && AK_JALAN.includes(x.a.status) && AK_PERLU.includes(x.n.v)).length;
   const jenisTab = L ? `<div class="ia-jenis" role="tablist" aria-label="Jenis iklan">${[['meta', 'Iklan Meta', 'Dibuat di Ads Manager / web ini'], ['boost', 'Boost postingan', 'Postingan IG/FB yang dipromosikan']].map(([j, nm, ds]) => `<button type="button" role="tab" aria-selected="${JN === j}" class="${JN === j ? 'on' : ''}" data-akjenis="${j}"><b>${nm}</b> <span class="n">${fmt(MODE === 'henti' ? akHentiList().filter(x => x.boost === (j === 'boost')).length : nJ(j))}</span>${MODE !== 'henti' && perluJ(j) ? ` <i title="perlu dicek">${perluJ(j)}</i>` : ''}<small>${ds}</small></button>`).join('')}</div>` : '';
@@ -1907,12 +1914,18 @@ function vAktif(el) {
     <div class="ak-grid">${akCampGroups(show, !!F)}</div>`;
   }
   if (pra.length && !jalan.length && !LIVE.msg) body = '';
-  const modeTab = L ? `<div class="ia-mode" role="tablist" aria-label="Status iklan">${[['jalan', 'Berjalan', jalan.length + pra.length], ['henti', 'Dihentikan', nHenti]].map(([k, t, n]) => `<button type="button" role="tab" aria-selected="${MODE === k}" class="${MODE === k ? 'on' : ''}" data-akmode="${k}">${t} <span>${fmt(n)}</span></button>`).join('')}</div>` : '';
-  el.innerHTML = MODE === 'henti' && L ? `<div class="ak">${head}${jenisTab}${modeTab}${akHentiHtml(JN)}</div>` : `<div class="ak">${head}${jenisTab}${modeTab}${praHtml}${body}</div>`;
+  const modeTab = L ? `<div class="ia-mode" role="tablist" aria-label="Status iklan">${[['jalan', 'Berjalan', jalan.length + pra.length], ['henti', 'Dihentikan', nHenti], ['arsip', 'Diarsipkan', ARSIP.list ? arGrup(JN).reduce((a, g) => a + g.ads.length, 0) : null]].map(([k, t, n]) => `<button type="button" role="tab" aria-selected="${MODE === k}" class="${MODE === k ? 'on' : ''}" data-akmode="${k}">${t}${n != null ? ` <span>${fmt(n)}</span>` : ''}</button>`).join('')}</div>` : '';
+  if (MODE === 'arsip' && !ARSIP.list && !ARSIP.busy && !ARSIP.err) arMuat();
+  el.innerHTML = MODE === 'arsip' && L ? `<div class="ak">${head}${jenisTab}${modeTab}${akArsipHtml(JN)}</div>` : MODE === 'henti' && L ? `<div class="ak">${head}${jenisTab}${modeTab}${akHentiHtml(JN)}</div>` : `<div class="ak">${head}${jenisTab}${modeTab}${praHtml}${body}</div>`;
   el.querySelector('[data-akmuat]')?.addEventListener('click', () => liveLoad(true));
   el.onclick = e => {
     const fx = e.target.closest('[data-akfix]'); if (fx) { IK.open = IK.gulir = fx.dataset.akfix; S.bzSub = isPenyetuju() ? 'approval' : 'pengajuan'; IK.milik = null; IK.approval = null; IK.msg = ''; return; }   // lanjut ke penangan [data-tab] → tab Buat
     const md = e.target.closest('[data-akmode]'); if (md) { S.akMode = md.dataset.akmode; S.akOpen = ''; return render(); }
+    const ao = e.target.closest('[data-aropen]'); if (ao) { const k = ao.dataset.aropen; (S.arOpen ||= {})[k] = !S.arOpen[k]; return render(); }
+    if (e.target.closest('[data-armuat]')) { ARSIP.list = null; ARSIP.err = ''; return arMuat(); }
+    const af = e.target.closest('[data-arform]'); if (af) { const k = af.dataset.arform; ARSIP.msg = ''; S.arForm = S.arForm === k ? '' : k; if (S.arForm) { (S.arOpen ||= {})[k] = true; arFormAwal(k, JN); } return render(); }
+    if (e.target.closest('[data-arbatal]')) { S.arForm = ''; return render(); }
+    if (e.target.closest('[data-arpulih]')) return arPulihkan(JN);
     const hf = e.target.closest('[data-akhf]'); if (hf) { S.akHF = hf.dataset.akhf; S.akHB = null; return render(); }
     const hb = e.target.closest('[data-akhb]'); if (hb) { const m = hb.dataset.akhb; (S.akHB ||= {})[m] = !S.akHB[m]; return render(); }
     const hl = e.target.closest('[data-akhl]'); if (hl) { const m = hl.dataset.akhl; (S.akHL ||= {})[m] = !S.akHL[m]; return render(); }
@@ -1926,7 +1939,93 @@ function vAktif(el) {
     const y = o.getBoundingClientRect().top; S.akOpen = S.akOpen === id ? '' : id; render();
     const r = document.querySelector(`[data-akrow="${CSS.escape(id)}"] .ia-rh`); if (r) scrollBy(0, r.getBoundingClientRect().top - y);
   };
+  el.oninput = el.onchange = e => {
+    const t = e.target, F = ARSIP.f; if (!F || !t.closest('.ar-form')) return;
+    if (t.matches('[data-arpilih]')) { t.checked ? F.pilih.add(t.dataset.arpilih) : F.pilih.delete(t.dataset.arpilih); }
+    else if (t.matches('[data-arharian]')) F.harian = Math.round(Number(String(t.value).replace(/\D/g, '')) || 0);
+    else if (t.matches('[data-arhari]')) F.hari = Math.round(Number(t.value) || 0);
+    else if (t.matches('[name=ar-mode]')) F.aktif = t.value === 'aktif';
+    if (e.type === 'change' || t.matches('[data-arpilih]')) { const y = scrollY; render(); scrollTo(0, y); } else arRingkas();
+  };
   akAI_seen();
+}
+// ---------- Iklan diarsipkan (owner 18 Des): daftar dari Meta + Pulihkan (kampanye baru dari data arsip) ----------
+// Meta tidak bisa mengeluarkan kampanye dari arsip; Pulihkan membangun ulang kampanye, set iklan & iklan dengan sasaran + materi yang sama.
+const ARSIP = { list: null, pulih: {}, busy: false, err: '', msg: '', f: null, jalan: false };
+async function arMuat() {
+  if (ARSIP.busy) return; ARSIP.busy = true; ARSIP.err = ''; if (S.tab === 'aktif') render();
+  try { const r = await CALL('mkPasang', { aksi: 'arsip' }); ARSIP.list = r.list || []; ARSIP.pulih = r.pulih || {}; ARSIP.hari = r.hari || 180; ARSIP.at = r.pada; }
+  catch (e) { ARSIP.err = errMsg(e, 'Daftar arsip gagal dimuat dari Meta.'); }
+  ARSIP.busy = false; if (S.tab === 'aktif') render();
+}
+const arHasil = x => x.chat > 0 || /MESSAG/.test(x.obj) ? ['chat', x.chat] : /AWARENESS|REACH/.test(x.obj) ? ['jangkauan', x.jangkau] : ['klik link', x.klik];
+function arGrup(JN) {
+  const G = {};
+  for (const x of (ARSIP.list || []).filter(a => a.boost === (JN === 'boost'))) {
+    const g = (G[x.kamp] ||= { kamp: x.kamp, nama: x.kampNama, obj: x.obj, kampArsip: x.kampArsip, waktu: '', ads: [], belanja: 0, harian: x.kampHarian, web: '' });
+    g.ads.push(x); g.belanja += x.belanja; const w = x.kampArsip && x.kampWaktu > x.arsip ? x.kampWaktu : x.arsip; if (w > g.waktu) g.waktu = w; if (x.web) g.web = x.web;
+  }
+  return Object.values(G).sort((p, q) => q.waktu.localeCompare(p.waktu));
+}
+const arTgl = t => t ? tglJam(String(t).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) : '';
+function arFormAwal(k, JN) {
+  const g = arGrup(JN).find(x => x.kamp === k); if (!g) return;
+  const sets = {}; for (const a of g.ads) if (a.setHarian) sets[a.set] = a.setHarian;
+  const asal = g.harian || Object.values(sets).reduce((a, b) => a + b, 0) || 50000;
+  ARSIP.f = { kamp: k, pilih: new Set(g.ads.filter(a => !ARSIP.pulih[a.id]).map(a => a.id)), harian: Math.min(asal, ATUR.iklanHarianMaks), asal, hari: ATUR.iklanDurasi || 7, aktif: true };
+  if (!ARSIP.f.pilih.size) ARSIP.f.pilih = new Set(g.ads.map(a => a.id));
+}
+function arRingkas() {
+  const F = ARSIP.f, el = document.querySelector('.ar-sum'); if (!F || !el) return;
+  const ok = F.harian >= 10000 && F.harian <= ATUR.iklanHarianMaks && F.hari >= 1 && F.hari <= 60 && F.pilih.size;
+  el.innerHTML = arSumIsi(F); const b = document.querySelector('[data-arpulih]'); if (b) b.disabled = !ok || ARSIP.jalan;
+}
+const arSumIsi = F => `Total maks. <b>${rpFull(F.harian * F.hari)}</b> · ${fmt(F.pilih.size)} iklan · ${rp(F.harian)}/hari × ${fmt(F.hari)} hari${F.harian > ATUR.iklanHarianMaks ? ` <span class="ar-bad">melebihi batas harian ${rp(ATUR.iklanHarianMaks)}</span>` : F.harian < 10000 ? ' <span class="ar-bad">minimal Rp10.000/hari</span>' : ''}`;
+function arFormHtml(g) {
+  const F = ARSIP.f; if (!F || F.kamp !== g.kamp) return '';
+  const ok = F.harian >= 10000 && F.harian <= ATUR.iklanHarianMaks && F.hari >= 1 && F.hari <= 60 && F.pilih.size;
+  return `<div class="ar-form">
+    <p class="ar-fh"><b>Pulihkan sebagai kampanye baru</b><span>Meta tidak bisa mengeluarkan kampanye dari arsip. Web membuat <b>kampanye baru</b> dengan sasaran, optimasi & materi yang sama persis dari arsip ini. Arsip lamanya tetap tersimpan.</span></p>
+    <div class="ar-pl">${g.ads.length > 1 ? g.ads.map(a => `<label><input type="checkbox" data-arpilih="${esc(a.id)}"${F.pilih.has(a.id) ? ' checked' : ''}> ${esc(a.nama)}${ARSIP.pulih[a.id] ? ' <small>(sudah pernah dipulihkan)</small>' : ''}</label>`).join('') : `<span>Iklan: <b>${esc(g.ads[0].nama)}</b></span>`}</div>
+    <div class="ar-in">
+      <label><span>Budget harian kampanye</span><input inputmode="numeric" data-arharian value="${F.harian}" aria-label="Budget harian"><small>dibagi otomatis oleh Meta ke semua iklan · sebelumnya ${rp(F.asal)}/hari · batas ${rp(ATUR.iklanHarianMaks)}</small></label>
+      <label><span>Durasi</span><input type="number" min="1" max="60" data-arhari value="${F.hari}" aria-label="Durasi hari"><small>hari, mulai ±5 menit setelah dipulihkan</small></label>
+      <fieldset><legend>Setelah dipulihkan</legend><label><input type="radio" name="ar-mode" value="aktif"${F.aktif ? ' checked' : ''}> Langsung aktif</label><label><input type="radio" name="ar-mode" value="jeda"${F.aktif ? '' : ' checked'}> Dijeda dulu <small>(aktifkan dari Ads Manager)</small></label></fieldset>
+    </div>
+    <p class="ar-sum">${arSumIsi(F)}</p>
+    ${ARSIP.msg ? `<p class="bz-warn">${esc(ARSIP.msg)}</p>` : ''}
+    <div class="ar-act"><button type="button" class="mk-btn" data-arpulih${ok && !ARSIP.jalan ? '' : ' disabled'}>${ARSIP.jalan ? 'Memulihkan…' : 'Pulihkan sekarang'}</button><button type="button" class="mk-quiet" data-arbatal>Batal</button></div></div>`;
+}
+async function arPulihkan(JN) {
+  const F = ARSIP.f; if (!F || ARSIP.jalan) return;
+  if (!confirm(`Pulihkan ${F.pilih.size} iklan sebagai kampanye baru di Meta?\nBudget ${rpFull(F.harian)}/hari × ${F.hari} hari (maks. ${rpFull(F.harian * F.hari)}).${F.aktif ? '\nIklan langsung aktif setelah lolos tinjauan Meta.' : '\nIklan dibuat dalam keadaan dijeda.'}`)) return;
+  ARSIP.jalan = true; ARSIP.msg = ''; render();
+  try {
+    const r = await CALL('mkPasang', { aksi: 'pulihkan', kampanye: F.kamp, iklan: [...F.pilih], harian: F.harian, hari: F.hari, aktif: F.aktif });
+    ARSIP.ok = `${fmt(r.iklan)} iklan dipulihkan sebagai kampanye baru${r.mode === 'ACTIVE' ? ' dan langsung aktif (tayang setelah lolos tinjauan Meta)' : ' dalam keadaan dijeda'}. Lihat di Berjalan.`;
+    S.arForm = ''; ARSIP.f = null; ARSIP.list = null; liveLoad(true); arMuat();
+  } catch (e) { ARSIP.msg = errMsg(e, 'Pemulihan gagal.'); }
+  ARSIP.jalan = false; render();
+}
+function akArsipHtml(JN) {
+  if (ARSIP.err) return `<article class="mk-card ak-empty"><b>Daftar arsip belum bisa dimuat.</b><span>${esc(ARSIP.err)}</span><button type="button" class="mk-quiet" data-armuat>Coba lagi</button></article>`;
+  if (!ARSIP.list) return '<article class="mk-card"><p class="mk-empty">Mengambil iklan yang diarsipkan dari Meta…</p></article>';
+  const G = arGrup(JN), P = isPenyetuju();
+  const note = `<div class="ar-top"><p class="ia-note">Iklan yang diarsipkan di Meta ${ARSIP.hari ? `${fmt(ARSIP.hari)} hari terakhir` : ''}, per kampanye — terbaru di atas. ${P ? 'Klik <b>Pulihkan</b> untuk menayangkannya lagi sebagai kampanye baru.' : 'Memulihkan iklan bisa dilakukan Master atau Manajer Marketing.'}</p><button type="button" class="mk-quiet" data-armuat>Muat ulang</button></div>${ARSIP.ok ? `<p class="ar-ok">${esc(ARSIP.ok)}</p>` : ''}`;
+  if (!G.length) return `${note}<article class="mk-card ak-empty"><b>Tidak ada ${JN === 'boost' ? 'boost postingan' : 'iklan'} yang diarsipkan.</b><span>Iklan yang diarsipkan di Ads Manager akan muncul di sini.</span></article>`;
+  const row = x => { const [hn, h] = arHasil(x), cpr = h ? x.belanja / h * (hn === 'jangkauan' ? 1000 : 1) : null, pl = ARSIP.pulih[x.id];
+    return `<div class="hn-row ar-row"><span class="ia-rt">${x.thumb ? `<img src="${esc(x.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>
+      <span class="hn-n"><b>${esc(x.nama)}</b><small>${x.tayangAwal ? `tayang ${tglPendek(x.tayangAwal)} – ${tglPendek(x.tayangAkhir)}` : 'belum pernah tayang'}${pl ? ` · <span class="ar-pul">dipulihkan ${esc(tglJam(pl.pada))}${pl.oleh ? ' oleh ' + esc(pl.oleh) : ''}</span>` : ''}</small></span>
+      <span class="hn-c" data-l="Diarsipkan"><b>${esc(arTgl(x.arsip))}</b></span>
+      <span class="hn-c" data-l="Belanja">${rp(x.belanja)}</span>
+      <span class="hn-c" data-l="${esc(hn[0].toUpperCase() + hn.slice(1))}">${hn === 'jangkauan' ? compact(h) : fmt(h)}<small class="hn-u">${esc(hn)}</small></span>
+      <span class="hn-c" data-l="Biaya/${esc(hn === 'jangkauan' ? '1.000 org' : hn)}">${cpr != null ? rp(cpr) : '—'}</span></div>`; };
+  const sec = g => { const on = !!(S.arOpen || {})[g.kamp], sudah = g.ads.filter(a => ARSIP.pulih[a.id]).length;
+    return `<section class="mk-card hn-bln ar-camp${on ? ' on' : ''}"><div class="ar-h"><button type="button" class="hn-h" data-aropen="${esc(g.kamp)}" aria-expanded="${on}"><span><b>${esc(g.nama)}</b><small>diarsipkan ${esc(arTgl(g.waktu))} · ${fmt(g.ads.length)} iklan · belanja ${rp(g.belanja)}${g.web ? ' · dari web' : ''}${sudah ? ` · ${fmt(sudah)} sudah dipulihkan` : ''}</small></span><i class="ia-car">${on ? '▴' : '▾'}</i></button>
+      ${P ? `<button type="button" class="${S.arForm === g.kamp ? 'mk-quiet' : 'mk-btn'} ar-pb" data-arform="${esc(g.kamp)}">${S.arForm === g.kamp ? 'Tutup' : 'Pulihkan'}</button>` : ''}</div>
+      ${S.arForm === g.kamp ? arFormHtml(g) : ''}
+      ${on ? `<div class="hn-tbh ar-tbh"><span></span><span>Iklan</span><span>Diarsipkan</span><span>Belanja</span><span>Hasil</span><span>Biaya/hasil</span></div>${g.ads.map(row).join('')}` : ''}</section>`; };
+  return `${note}<div class="hn-wrap">${G.map(sec).join('')}</div>`;
 }
 // ---------- Iklan dihentikan (owner 18 Des): mana yang berhenti & kapan, dikelompokkan per bulan ----------
 // Sumber: tarikan pagi (D.m.ads.ads: tayang pertama d1 / terakhir d2, status, jadwal selesai) + Iklan aktif per jam (yang baru berhenti hari ini).
@@ -1954,6 +2053,7 @@ function akHentiList() {
     out.push({ id: a.id, nama: akNama(a), camp: a.camp || '', obj: a.obj || '', thumb: a.thumb || '', status: a.status, d1: (a.tot?.[7] || dl[0] || '').slice(0, 10), d2: dl.at(-1), end: (a.selesai || '').slice(0, 10), boost: !!a.boost,
       sp: t[0], rc: t[2], lk: t[3], eng: t[5], msg: t[4], go: false });
   }
+  for (let i = out.length - 1; i >= 0; i--) if (out[i].status === 'ARCHIVED') out.splice(i, 1);   // diarsipkan → tab Diarsipkan
   for (const x of out) {
     x.k = x.end && x.end <= today && x.d2 >= addDays(x.end, -2) ? 'selesai' : /PAUSED/.test(x.status) ? 'dijeda' : /DISAPPROVED|WITH_ISSUES|BILLING/.test(x.status) ? 'ditolak' : 'lain';
     x.st = x.k === 'selesai' ? 'Selesai sesuai jadwal' : AK_HN_ST[x.status] || (x.status === 'ACTIVE' ? 'Aktif, tidak tayang lagi' : x.status ? x.status.toLowerCase() : 'Berhenti');

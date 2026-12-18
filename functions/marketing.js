@@ -648,8 +648,13 @@ async function pasangKeMeta(tok, id, s, aktif, gambar, video) {
 }
 async function pasang(req, KEY) {
   const p = await pengguna(req), d = req.data || {}, aksi = String(d.aksi || '');
-  if (!isPenyetuju(p)) throw new HttpsError('permission-denied', 'Khusus Master & Manajer Marketing.');
   const tok = String(KEY.value() || '').trim();
+  if (aksi === 'arsip') {   // daftar iklan diarsipkan (owner 18 Des) — boleh dilihat semua yang bisa membuka tab Iklan Meta
+    if (!p.master && !(p.jenis?.tabs || []).includes('iklan')) throw new HttpsError('permission-denied', 'Akun ini tidak bisa membuka Iklan Meta.');
+    return daftarArsip(tok);
+  }
+  if (!isPenyetuju(p)) throw new HttpsError('permission-denied', 'Khusus Master & Manajer Marketing.');
+  if (aksi === 'pulihkan') return pulihkanArsip(p, d, tok);
   if (aksi === 'cek') {   // status sambungan: izin token, akun iklan, Page, IG
     const L = [], ok = (k, v, ket) => L.push({ k, ok: !!v, ket });
     try {
@@ -680,7 +685,7 @@ async function pasang(req, KEY) {
       const s = bersihPasang((snap.get('draf') || {}).pasang, atur);
       // Batas bulanan: semua iklan yang dipasang dari web bulan ini (budget harian × hari).
       const bln = hariWIB().slice(0, 7), awal = tglMeta(bln + '-01'), q = await db().collection('marketingIklan').where('pasangPada', '>=', awal).get();
-      const terpakai = q.docs.filter((x) => x.id !== ref.id && x.get('meta')?.status === 'terpasang').reduce((a, x) => a + (Number(x.get('meta')?.total) || 0), 0), total = s.harian * s.hari;
+      const terpakai = q.docs.filter((x) => x.id !== ref.id && x.get('meta')?.status === 'terpasang').reduce((a, x) => a + (Number(x.get('meta')?.total) || 0), 0) + await terpakaiPulih(awal), total = s.harian * s.hari;
       if (terpakai + total > atur.iklanBulananMaks) throw new HttpsError('failed-precondition', `Melebihi batas iklan baru bulan ini: sudah Rp${terpakai.toLocaleString('id-ID')} + iklan ini Rp${total.toLocaleString('id-ID')} > batas Rp${atur.iklanBulananMaks.toLocaleString('id-ID')} (Pengaturan).`);
       let gambar = null;
       if (s.src === 'file' && !s.video) { const g = await db().doc('marketingIklanGambar/' + ref.id).get(); gambar = (g.get('list') || [])[0]?.data || null; }
@@ -739,10 +744,94 @@ async function pasang(req, KEY) {
   }
   throw new HttpsError('invalid-argument', 'Aksi tidak dikenal.');
 }
+// ---------- Iklan diarsipkan (owner 18 Des 2026) ----------
+// Meta tidak bisa "mengeluarkan dari arsip": kampanye terarsip hanya bisa diganti nama/dihapus, dan fitur duplikat Meta
+// menyalinnya jadi kampanye KOSONG (iklan terarsip tidak ikut). Maka "Pulihkan" = membangun ulang dari data arsip:
+// kampanye baru (budget di tingkat kampanye) + set iklan dengan sasaran/optimasi yang sama + iklan dengan materi (creative) yang sama.
+const ARSIP_HARI = 180;
+async function daftarArsip(tok) {
+  const fields = 'id,name,updated_time,created_time,effective_status,creative{id,thumbnail_url,image_url,source_instagram_media_id,effective_instagram_media_id,object_story_spec},'
+    + 'adset{id,name,daily_budget,lifetime_budget,start_time,end_time,optimization_goal},campaign{id,name,objective,daily_budget,lifetime_budget,effective_status,updated_time,stop_time},'
+    + 'insights.date_preset(maximum){spend,impressions,reach,inline_link_clicks,actions,date_start,date_stop}';
+  const batas = Date.now() - ARSIP_HARI * 864e5, out = [];
+  let r = await graph(tok, META_AKUN + '/ads', { fields, filtering: [{ field: 'effective_status', operator: 'IN', value: ['ARCHIVED'] }], limit: 100 }, 'GET', 60000);
+  for (let hal = 0; hal < 6; hal++) {
+    for (const a of r.data || []) {
+      const t = Date.parse(String(a.updated_time || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) || 0; if (t && t < batas) continue;
+      const c = a.campaign || {}, s = a.adset || {}, cr = a.creative || {}, ins = a.insights?.data?.[0] || {};
+      out.push({ id: a.id, nama: potong(a.name, 120), arsip: a.updated_time || '', dibuat: a.created_time || '',
+        kamp: c.id || '', kampNama: potong(c.name, 140), obj: c.objective || '', kampArsip: c.effective_status === 'ARCHIVED', kampWaktu: c.updated_time || '',
+        kampHarian: Math.round(bjN(c.daily_budget)), kampTotal: Math.round(bjN(c.lifetime_budget)), set: s.id || '', setHarian: Math.round(bjN(s.daily_budget)), setTotal: Math.round(bjN(s.lifetime_budget)),
+        mulai: s.start_time || '', selesai: s.end_time || '', thumb: cr.thumbnail_url || cr.image_url || '',
+        boost: !!(cr.source_instagram_media_id || (cr.effective_instagram_media_id && !cr.object_story_spec)) || /^(instagram post|instagram reel|instagram story|post|boosted|postingan)\b/i.test(c.name || ''),
+        belanja: Math.round(bjN(ins.spend)), tayang: bjN(ins.impressions), jangkau: bjN(ins.reach), klik: bjN(ins.inline_link_clicks), chat: bjAct(ins.actions, BJ_MSG), tayangAwal: ins.date_start || '', tayangAkhir: ins.date_stop || '' });
+    }
+    const nx = r.paging?.next; if (!nx) break;
+    const j = await (await fetch(nx, { signal: AbortSignal.timeout(60000) })).json().catch(() => ({})); if (j.error || !j.data) break; r = j;
+  }
+  // Pengajuan web yang kampanyenya ikut terarsip → ditandai, supaya setelah dipulihkan pengajuannya ikut menunjuk ke kampanye baru.
+  const web = await db().collection('marketingIklan').where('status', '==', 'disetujui').get().catch(() => ({ docs: [] }));
+  const byKamp = Object.fromEntries(web.docs.filter((x) => x.get('meta')?.kampanye).map((x) => [String(x.get('meta').kampanye), x.id]));
+  for (const x of out) if (byKamp[x.kamp]) x.web = byKamp[x.kamp];
+  const pul = await db().collection('marketingPulih').orderBy('pada', 'desc').limit(60).get().catch(() => ({ docs: [] }));
+  const pulih = {}; for (const x of pul.docs) { const v = x.data(); for (const id of v.iklanAsal || []) if (!pulih[id]) pulih[id] = { pada: v.pada, oleh: v.nama || '', kampanye: v.kampanyeBaru || '' }; }
+  return { list: out, pulih, hari: ARSIP_HARI, pada: new Date().toISOString() };
+}
+async function terpakaiPulih(awal) {
+  const q = await db().collection('marketingPulih').where('pasangPada', '>=', awal).get().catch(() => ({ docs: [] }));
+  return q.docs.reduce((a, x) => a + (Number(x.get('total')) || 0), 0);
+}
+async function pulihkanArsip(p, d, tok) {
+  const atur = await bacaAtur(), kamp = String(d.kampanye || ''), ids = [...new Set((Array.isArray(d.iklan) ? d.iklan : []).map(String))].filter((x) => /^\d{6,25}$/.test(x)).slice(0, 50);
+  const harian = Math.round(Number(d.harian) || 0), hari = Math.round(Number(d.hari) || 0), aktif = d.aktif === true, status = aktif ? 'ACTIVE' : 'PAUSED';
+  if (!/^\d{6,25}$/.test(kamp) || !ids.length) throw new HttpsError('invalid-argument', 'Pilih minimal satu iklan yang akan dipulihkan.');
+  if (harian < 10000) throw new HttpsError('invalid-argument', 'Budget harian minimal Rp10.000.');
+  if (harian > atur.iklanHarianMaks) throw new HttpsError('failed-precondition', `Budget harian melebihi batas Pengaturan (Rp${atur.iklanHarianMaks.toLocaleString('id-ID')}).`);
+  if (hari < 1 || hari > 60) throw new HttpsError('invalid-argument', 'Durasi 1–60 hari.');
+  const bln = hariWIB().slice(0, 7), awal = tglMeta(bln + '-01'), q = await db().collection('marketingIklan').where('pasangPada', '>=', awal).get();
+  const terpakai = q.docs.filter((x) => x.get('meta')?.status === 'terpasang').reduce((a, x) => a + (Number(x.get('meta')?.total) || 0), 0) + await terpakaiPulih(awal), total = harian * hari;
+  if (terpakai + total > atur.iklanBulananMaks) throw new HttpsError('failed-precondition', `Melebihi batas iklan baru bulan ini: sudah Rp${terpakai.toLocaleString('id-ID')} + pemulihan ini Rp${total.toLocaleString('id-ID')} > batas Rp${atur.iklanBulananMaks.toLocaleString('id-ID')} (Pengaturan).`);
+  let c, ads;
+  try {
+    c = await graph(tok, kamp, { fields: 'name,objective,special_ad_categories' });
+    ads = await Promise.all(ids.map((id) => graph(tok, id, { fields: 'id,name,campaign_id,creative{id},adset{id,name,targeting,optimization_goal,billing_event,promoted_object,destination_type,attribution_spec}' })));
+  } catch (e) { throw new HttpsError('failed-precondition', 'Data arsip tidak bisa dibaca dari Meta: ' + pesanMeta(e)); }
+  if (ads.some((a) => String(a.campaign_id) !== kamp)) throw new HttpsError('invalid-argument', 'Iklan yang dipilih tidak berasal dari kampanye ini.');
+  const tgl = hariWIB().slice(5).split('-').reverse().join('/'), mulai = new Date(Date.now() + 5 * 60e3), selesai = new Date(mulai.getTime() + Math.max(hari * 864e5, 25 * 3600e3));
+  const baru = { kampanye: '', set: {}, iklan: {} };
+  try {
+    baru.kampanye = (await graph(tok, META_AKUN + '/campaigns', { name: `${c.name} · pulih ${tgl}`.slice(0, 200), objective: c.objective, status, special_ad_categories: c.special_ad_categories || [],
+      daily_budget: String(harian), bid_strategy: 'LOWEST_COST_WITHOUT_CAP' }, 'POST')).id;
+    for (const a of ads) {
+      const s = a.adset || {};
+      if (!baru.set[s.id]) {
+        const { targeting, optimization_goal, billing_event, promoted_object, destination_type, attribution_spec } = s;
+        baru.set[s.id] = (await graph(tok, META_AKUN + '/adsets', { name: `${s.name || a.name}`.slice(0, 200), campaign_id: baru.kampanye, targeting, optimization_goal, billing_event: billing_event || 'IMPRESSIONS',
+          promoted_object: promoted_object || null, destination_type: destination_type || null, attribution_spec: attribution_spec || null, start_time: mulai.toISOString(), end_time: selesai.toISOString(), status }, 'POST')).id;
+      }
+      if (!a.creative?.id) throw new Error(`Materi iklan "${a.name}" tidak ditemukan di arsip.`);
+      baru.iklan[a.id] = (await graph(tok, META_AKUN + '/ads', { name: String(a.name || 'Iklan').slice(0, 200), adset_id: baru.set[s.id], creative: { creative_id: a.creative.id }, status }, 'POST')).id;
+    }
+  } catch (e) {
+    if (baru.kampanye) await graph(tok, baru.kampanye, {}, 'DELETE').catch(() => null);   // jangan tinggalkan kampanye setengah jadi
+    console.warn('pulihkan arsip', kamp, e.message, JSON.stringify(e.meta || {}));
+    throw new HttpsError('failed-precondition', 'Meta menolak pemulihan: ' + pesanMeta(e));
+  }
+  const pada = new Date().toISOString();
+  await db().collection('marketingPulih').add({ kampanyeAsal: kamp, namaAsal: potong(c.name, 160), kampanyeBaru: baru.kampanye, iklanAsal: ids, iklanBaru: Object.values(baru.iklan), harian, hari, total,
+    mode: status, oleh: p.uid, nama: p.nama || '', pada, pasangPada: TS() });
+  // Pengajuan web yang kampanyenya terarsip → menunjuk ke kampanye baru (Jeda/Aktifkan dari web kembali berfungsi).
+  const web = await db().collection('marketingIklan').where('meta.kampanye', '==', kamp).limit(1).get().catch(() => ({ docs: [] }));
+  if (web.docs[0] && ids.length === 1) {
+    const m = web.docs[0].get('meta') || {}, setBaru = Object.values(baru.set)[0];
+    await web.docs[0].ref.update({ meta: { ...m, status: 'terpasang', mode: status, kampanye: baru.kampanye, adset: setBaru, iklan: baru.iklan[ids[0]], total, pada, oleh: p.uid, nama: p.nama || '', pulih: { pada, dari: kamp }, pesan: null, arsip: null } });
+  }
+  return { ok: true, kampanye: baru.kampanye, iklan: Object.keys(baru.iklan).length, mode: status, total };
+}
 exports.buatPasangIklan = () => { const KEY = defineSecret('META_ADS_TOKEN');
   // Sesudah memasang (berhasil / gagal / video masih diproses), Iklan aktif langsung diperbarui — tidak menunggu tarikan jam berikutnya.
   return onCall({ secrets: [KEY], timeoutSeconds: 540, memory: '512MiB' }, async (req) => { const r = await pasang(req, KEY);
-    if (req.data?.aksi === 'pasang') await tarikLive(KEY.value().trim()).catch((e) => console.warn('segarkan iklan aktif', e.message));
+    if (['pasang', 'pulihkan'].includes(req.data?.aksi)) await tarikLive(KEY.value().trim()).catch((e) => console.warn('segarkan iklan aktif', e.message));
     return r; }); };
 
 // ---------------------------------------------------------------- analisa AI iklan BERJALAN (owner 16 Des 2026)
