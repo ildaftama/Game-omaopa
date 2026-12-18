@@ -1977,7 +1977,7 @@ function akHentiHtml(JN) {
     <span class="hn-st"><span class="mk-chip ${AK_HN_K[x.k][1]}">${esc(x.st)}</span></span>
     <span class="hn-c" data-l="Berhenti"><b>${tglPendek(x.d2)}</b></span>
     <span class="hn-c" data-l="Belanja">${rp(x.sp)}</span>
-    <span class="hn-c" data-l="${esc(x.hn[0].toUpperCase() + x.hn.slice(1))}">${x.hn === 'jangkauan' ? compact(x.h) : fmt(x.h)}</span>
+    <span class="hn-c" data-l="${esc(x.hn[0].toUpperCase() + x.hn.slice(1))}">${x.hn === 'jangkauan' ? compact(x.h) : fmt(x.h)}<small class="hn-u">${esc(x.hn)}</small></span>
     <span class="hn-c" data-l="Biaya/${esc(x.hn === 'jangkauan' ? '1.000 org' : x.hn)}">${x.cpr != null ? rp(x.cpr) : '—'}</span></div>`;
   const sec = m => { const L2 = G[m], on = !!open[m], lagi = (S.akHL || {})[m], [y, mm] = m.split('-');
     return `<section class="mk-card hn-bln${on ? ' on' : ''}"><button type="button" class="hn-h" data-akhb="${m}" aria-expanded="${on}"><span><b>${BLN_P[+mm - 1]} ${y}</b><small>${fmt(L2.length)} iklan berhenti · belanja ${rp(sum(L2.map(x => x.sp)))}</small></span>

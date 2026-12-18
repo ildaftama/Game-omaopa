@@ -1909,3 +1909,5 @@ button.ia-pr:hover{background:var(--bg)}button.ia-pr:focus-visible{outline:2px s
   .hn-c{grid-row:3;display:flex;flex-direction:column;font-size:12px;font-weight:600}.hn-c::before{content:attr(data-l);color:var(--faint);font-size:10.5px;font-weight:400}
   .hn-c b{font-weight:600}
 }
+.hn-u{display:block;font-size:10.5px;color:var(--faint);font-weight:400}
+@media (max-width:760px){.hn-u{display:none}}
