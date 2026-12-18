@@ -72,12 +72,15 @@ window.ForecastStock=(()=>{
  // dan lost, pesanan hari itu dikeluarkan dari terjual; bila rencana forecaster memasukkan pesanan ke
  // kiriman DAN kiriman melebihi rencana reguler (kue pesanan ikut di kiriman outlet), bagian itu juga
  // dikeluarkan dari stok jual. Pesanan yang dikirim terpisah (kiriman = reguler saja) tidak mengurangi stok.
- function todayOrders(id,d){const r=(window.PcsPanels?.data?.()?.orders?.days||[]).find(x=>x.date===d&&x.id===id);return r?byLab(r.qty):null;}
+ function todayOrders(id,d){const r=(window.PcsPanels?.data?.()?.orders?.days||[]).find(x=>x.date===d&&x.id===id);if(!r)return null;const o=byLab(r.qty);(r.sl||[]).forEach((q,i)=>{if(q>0)o[SL_LAB[i]]=(o[SL_LAB[i]]||0)+q;});return o;}
+ // Sweet Layer di rencana tim (produk lain) -> label stok; pesanan Sweet Layer diperlakukan seperti kue inti.
+ const SL_LAB=[19,20,21],labOfItem=n=>{const l=LABELS.indexOf(String(n||'').trim());if(l>=0)return l;const i=window.ForecastCsOrders?.slIndex?.(n);return i==null?-1:SL_LAB[i];};
+ const ciLab=(items,key)=>{const out={};for(const it of items||[]){const l=labOfItem(it.name),v=Number(it[key])||0;if(l>=19&&l<=21&&v>0)out[l]=(out[l]||0)+v;}return out;};
  function planKirim(id,d){
   const r=planRec(id,d);
   const pl=r?.plan;if(!pl)return null;const out={};
   (pl.regular||[]).forEach((q,i)=>{const l=PLAN_LAB[i],v=(q||0)+(pl.orders?.[i]||0);if(l!=null&&v>0)out[l]=(out[l]||0)+v;});
-  for(const it of pl.customItems||[]){const l=LABELS.indexOf(String(it.name||'').trim()),v=(it.regular||0)+(it.orders||0);if(l>=0&&v>0)out[l]=(out[l]||0)+v;}
+  for(const it of pl.customItems||[]){const l=labOfItem(it.name),v=(it.regular||0)+(it.orders||0);if(l>=0&&v>0)out[l]=(out[l]||0)+v;}
   return Object.keys(out).length?out:null;
  }
  // Pesanan dadakan (owner 2026-12-09): pesanan untuk tanggal d yang masuk SETELAH rencana tim disimpan =
@@ -108,7 +111,7 @@ window.ForecastStock=(()=>{
   for(const id of ids){
    const dr=L.daily?.[id]||null,drKirim=!!dr&&Object.values(dr).some(x=>x[1]>0),plan=drKirim?null:planKirim(id,d);
    let day=dr;if(plan){day={};for(let l=0;l<LABELS.length;l++){const x=dr?.[l],a=x?x[0]:prevEnd(id,l,d);if(x||a>0||plan[l])day[l]=[a,plan[l]||0,x?.[2]||0,x?.[3]||0,x?.[4]||0,x?.[5]??null];}}
-   const O=todayOrders(id,d),PR0=planRec(id,d)?.plan,PO=byLab(PR0?.orders),PG=byLab(PR0?.regular),DAD=PR0?dadByLab(id,d):{};
+   const O=todayOrders(id,d),PR0=planRec(id,d)?.plan,PO={...byLab(PR0?.orders),...ciLab(PR0?.customItems,'orders')},PG={...byLab(PR0?.regular),...ciLab(PR0?.customItems,'regular')},DAD=PR0?dadByLab(id,d):{};
    const soldNow=[...snaps].reverse().find(s=>s.s[id])?.s[id]||null,wasteIn=!!day&&Object.values(day).some(x=>x[4]>0||x[5]!=null),items=[],pendX=[];
    for(let lab=0;lab<LABELS.length;lab++){
     const x=day?.[lab],ord=O?.[lab]||0,W=webEv.get(id+'|'+lab)||[];let S=Math.max(0,(soldNow?.[lab]||0)-ord);if(!x&&!S&&!ord&&!W.length)continue;

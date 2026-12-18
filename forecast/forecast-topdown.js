@@ -421,7 +421,9 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
  }
  // Nilai awal produk lain untuk outlet tanpa rencana tersimpan: roti = median penjualan hari
  // yang sama (kalau datanya cukup), lainnya 0.
- function extraDefault(o,nm){const i=rotiIdx(nm),v=i==null?null:o.roti[i];return {r:v==null?'0':String(v),o:'0'};}
+ function extraDefault(o,nm){const i=rotiIdx(nm),v=i==null?null:o.roti[i],k=slOrd(o.id,nm);return {r:v==null?'0':String(v),o:String(k),...(k?{k}:{})};}
+ // Pesanan Sweet Layer dari rekap (pesanan CS), sama seperti pesanan kue inti.
+ function slOrd(id,nm){const i=window.ForecastCsOrders?.slIndex?.(nm);if(i==null)return 0;const pre=data().orders?.days?.find(r=>r.date===date&&r.id===id);return Math.max(0,pre?.sl?.[i]||0);}
  // Isi satu outlet dari rencana tim yang tersimpan (reguler, pesanan, produk lain, catatan).
  function seed(id,r){
   const p=r.plan;draft.cells[id]=p.regular.map(String);draft.orders[id]=p.orders.map(String);draft.notes[id]=p.note||'';
@@ -440,6 +442,8 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
    if(!Array.isArray(draft.orders[id]))draft.orders[id]=o.orders.map(String);
    if(!draft.extra[id])draft.extra[id]={};
    for(const nm of draft.names)if(!draft.extra[id][nm])draft.extra[id][nm]=extraDefault(o,nm);
+   // Pesanan Sweet Layer yang masuk setelah draf dibuat: isi kolom pesanan selama masih 0 (sekali per angka rekap).
+   for(const nm of draft.names){const x=draft.extra[id][nm],k=slOrd(id,nm);if(k>0&&x&&x.k!==k&&!qtyOf(x.o)){x.o=String(k);x.k=k;}}
    if(draft.notes[id]==null)draft.notes[id]='';
   }
   if(!Array.isArray(draft.open))draft.open=[];
@@ -558,7 +562,7 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   const cell=(attr,v,label,hint)=>`<label class="ft-dcell"><span>${label}</span><input class="ft-cell" type="number" inputmode="numeric" min="0" max="10000" step="1" value="${esc(v)}" ${attr}>${hint||''}</label>`;
   return `<tr class="ft-detail" data-ft-detail-row="${esc(id)}"><td colspan="${span}"><div class="ft-detail-box">
    <div class="ft-detail-head"><b>Pesanan · ${esc(name(id))}</b><span>Ditambahkan di luar reguler. Angka awal dari rekap pesanan${r?' / rencana tim':''}.</span></div>
-   <div class="ft-dgrid">${model.names.map((nm,p)=>cell(`data-ft-ord="${esc(id)}:${p}"`,ord[p],esc(SHORT[p].join(' ')),known[p]>0&&qtyOf(ord[p])!==known[p]?`<small class="ft-dwarn">tercatat ${known[p]}</small>`:'')).join('')}${draft.names.map((nm,i)=>cell(`data-ft-xo="${esc(id)}:${i}"`,ex[nm].o,esc(nm))).join('')}</div>
+   <div class="ft-dgrid">${model.names.map((nm,p)=>cell(`data-ft-ord="${esc(id)}:${p}"`,ord[p],esc(SHORT[p].join(' ')),known[p]>0&&qtyOf(ord[p])!==known[p]?`<small class="ft-dwarn">tercatat ${known[p]}</small>`:'')).join('')}${draft.names.map((nm,i)=>{const k=slOrd(id,nm);return cell(`data-ft-xo="${esc(id)}:${i}"`,ex[nm].o,esc(nm),k>0&&qtyOf(ex[nm].o)!==k?`<small class="ft-dwarn">tercatat ${k}</small>`:'');}).join('')}</div>
    <label class="ft-dnote">Catatan outlet<textarea rows="2" maxlength="500" data-ft-note="${esc(id)}" placeholder="Contoh: ada acara kampus, kiriman ditambah">${esc(draft.notes[id])}</textarea></label>
    <div class="ft-detail-foot"><span>Saran rentang per produk & realisasi kirim ada di detail outlet.</span><button type="button" class="button" data-ft-open-outlet="${esc(id)}">Buka detail outlet ↗</button></div>
   </div></td></tr>`;

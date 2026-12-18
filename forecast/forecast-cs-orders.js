@@ -14,6 +14,14 @@ window.ForecastCsOrders=(()=>{
  const timer=setInterval(()=>{start();if(stop)clearInterval(timer);},2000);
  // Jumlah per tanggal|outlet -> qty[12] untuk produk inti.
  function sums(){const m=new Map();for(const o of list)for(const it of o.items){const p=Number(it.p);if(!(p>=0&&p<12))continue;const k=o.date+'|'+o.outlet,a=m.get(k)||Array(12).fill(0);a[p]+=Math.max(0,Math.round(Number(it.q)||0));m.set(k,a);}return m;}
+ // Sweet Layer (owner 2026-12-18: "perlakukan seperti kue lainnya"): pesanan CS masuk rekap pesanan Forecast
+ // sebagai sl[3] = [150 ml, 300 ml, Tiramisu] per tanggal|outlet.
+ const low=s=>String(s||'').trim().toLowerCase();
+ function slIdx(it){if(Number(it?.p)>=0)return -1;const t=low(`${it?.n||''} ${it?.label||''}`);if(/tiramisu/.test(t))return 2;
+  if(!/sweet\s*layer|(^|\s)choco(late)?(\s|$)/.test(t))return -1;return /150|kecil/.test(t)?0:/300/.test(t)?1:-1;}
+ function slSums(){const m=new Map();for(const o of list)for(const it of o.items){const i=slIdx(it);if(i<0)continue;const k=o.date+'|'+o.outlet,a=m.get(k)||[0,0,0];a[i]+=Math.max(0,Math.round(Number(it.q)||0));m.set(k,a);}return m;}
+ // Nama produk (Forecast / label stok) -> indeks Sweet Layer, atau null.
+ function slIndex(name){const i=slIdx({n:name,p:-1});return i<0?null:i;}
  // Owner 2026-12-01: mulai 1 Des 2026 web = alat input, sheet hanya pencocok. Supaya tidak dobel, per kue dipakai
  // angka TERBESAR antara web dan sheet (selisihnya ditandai di halaman CS › Cocokkan sheet). Sebelumnya dijumlah.
  const WEB_FROM='2026-12-01';
@@ -24,7 +32,10 @@ window.ForecastCsOrders=(()=>{
   for(const [k,a] of S){const [date,id]=k.split('|');cov.add(date);
    if(id==='pabrik'){const i=fac.findIndex(r=>r.date===date);if(i>=0)fac[i]=add(fac[i],a);else fac.push({date,qty:a.slice(),cs:a});continue;}
    const i=days.findIndex(r=>r.date===date&&r.id===id);if(i>=0)days[i]=add(days[i],a);else days.push({date,id,qty:a.slice(),cs:a});}
+  for(const [k,a] of slSums()){const [date,id]=k.split('|');cov.add(date);
+   if(id==='pabrik'){const i=fac.findIndex(r=>r.date===date);if(i>=0)fac[i]={...fac[i],sl:a};else fac.push({date,qty:Array(12).fill(0),cs:Array(12).fill(0),sl:a});continue;}
+   const i=days.findIndex(r=>r.date===date&&r.id===id);if(i>=0)days[i]={...days[i],sl:a};else days.push({date,id,qty:Array(12).fill(0),cs:Array(12).fill(0),sl:a});}
   const out={...orders,days,factoryDays:fac,coveredDates:[...cov].sort(),csVersion:version};memo={src:orders,v:version,out};return out;
  }
- return {merge,start,list:()=>list,get version(){return version},get error(){return err}};
+ return {merge,start,slIndex,list:()=>list,get version(){return version},get error(){return err}};
 })();
