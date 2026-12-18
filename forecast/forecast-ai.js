@@ -299,4 +299,4 @@ function dashCard(){
 }
 function paintMalam(){const el=document.getElementById('fai-malam');if(el)el.outerHTML=dashCard()||'<div id="fai-malam" hidden></div>';}
 document.addEventListener('click',e=>{if(!e.target.closest?.('#fai-malam [data-fai-mopen]'))return;e.preventDefault();M.open=!M.open;paintMalam();});
-window.ForecastAI={slot,settingsHtml,boss,dashCard,_malam:()=>M,_malamCtx:malamCtx,_malamPop:malamPop,_demoBusy:(on=true)=>{S.busy=on;S.busyKind="cek";S.busyAt=Date.now();paint();}};
+window.ForecastAI={slot,settingsHtml,boss,dashCard,_malam:()=>M,_malamCtx:malamCtx,_malamPop:malamPop,_rekapLihat:list=>{H.malam={rekap:list};H.mode='malam';histPaint();},_demoBusy:(on=true)=>{S.busy=on;S.busyKind="cek";S.busyAt=Date.now();paint();}};
