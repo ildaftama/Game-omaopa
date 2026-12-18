@@ -830,7 +830,7 @@ async function pulihkanArsip(p, d, tok) {
   const web = await db().collection('marketingIklan').where('meta.kampanye', '==', kamp).limit(1).get().catch(() => ({ docs: [] }));
   if (web.docs[0] && ids.length === 1) {
     const m = web.docs[0].get('meta') || {}, setBaru = Object.values(baru.set)[0];
-    await web.docs[0].ref.update({ meta: { ...m, status: 'terpasang', mode: status, kampanye: baru.kampanye, adset: setBaru, iklan: baru.iklan[ids[0]], total, harian, hari, pada, oleh: p.uid, nama: p.nama || '', pulih: { pada, dari: kamp }, pesan: null, arsip: null } });
+    await web.docs[0].ref.update({ meta: { ...m, status: 'terpasang', mode: status, kampanye: baru.kampanye, adset: setBaru, iklan: baru.iklan[ids[0]], total, harian, hari, pada, oleh: p.uid, nama: p.nama || '', pulih: { pada, dari: kamp }, pesan: null, arsip: null, ubah: null } });
   }
   return { ok: true, kampanye: baru.kampanye, iklan: Object.keys(baru.iklan).length, mode: status, total };
 }
@@ -1041,7 +1041,9 @@ async function pengajuanWeb() {
   const PUL = {};
   for (const x of s.docs) { const m = x.get('meta') || {}; if (m.pulih && !m.hari && m.kampanye) {
     const q = await db().collection('marketingPulih').where('kampanyeBaru', '==', String(m.kampanye)).limit(1).get().catch(() => null);
-    if (q?.docs[0]) PUL[x.id] = q.docs[0].data(); } }
+    if (q?.docs[0]) { const d = q.docs[0].data(); PUL[x.id] = d;
+      // Lengkapi sekali: budget & durasi hasil Pulihkan + buang catatan jeda/aktif milik kampanye lama.
+      await x.ref.update({ 'meta.harian': Number(d.harian) || 0, 'meta.hari': Number(d.hari) || 0, ...(m.ubah && String(m.ubah.pada || '') < String(m.pulih.pada || '') ? { 'meta.ubah': null } : {}) }).catch((e) => console.warn('lengkapi pulih', x.id, e.message)); } } }
   return s.docs.map((x) => { const v = x.data(), m = v.meta || {}, r = v.ringkas || {}, t = ms(v.diputuskanPada), tp = m.status === 'terpasang' ? Date.parse(m.pada || 0) || t : 0;
     const pl = m.pulih ? { harian: Number(m.harian || PUL[x.id]?.harian) || 0, hari: Number(m.hari || PUL[x.id]?.hari) || 0 } : null;
     return { id: x.id, judul: potong(r.judul, 120) || 'Iklan', pengaju: potong(v.diajukanNama, 60) || '', uid: v.diajukanOleh || '', penyetuju: potong(v.diputuskanNama, 60) || '', disetujui: t ? new Date(t).toISOString() : '',
