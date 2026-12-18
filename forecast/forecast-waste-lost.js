@@ -105,7 +105,7 @@ window.ForecastWasteLost=(()=>{
   const prod={},out=new Map(ids.map(id=>[id,{id,omzet:0,sum:blank(),items:{}}]));
   const P=l=>prod[l]||(prod[l]=blank()),I=(o,l)=>o.items[l]||(o.items[l]=blank());
   for(const d of ds)for(const [id,o] of out){if(!noW.has(d)){o.omzet+=gross.get(d+'|'+id)||0;(grossProduct.get(d+'|'+id)||[]).forEach((v,p)=>{const l=SALES_LABEL[p];if(l&&v)P(l).omzet+=v;});}
-   for(const [l,[pcs,nom]] of Object.entries((drItems[d]||items[d])?.[id]||{}))for(const x of [P(l),I(o,l),o.sum]){x.pcs+=pcs;x.nom+=nom;}
+   for(const [l,[pcs,nom]] of Object.entries((drItems[d]||items[d])?.[id]||{})){const nn=nom||(NO_GP.has(l)?pcs*hppFor(l):0);for(const x of [P(l),I(o,l)]){x.pcs+=pcs;x.nom+=nn;}o.sum.pcs+=pcs;o.sum.nom+=nom;}   // Sweet Layer: nilai HPP hanya untuk analisa produk; total outlet tetap
    if(LM()?.months?.[d.slice(0,7)])continue;
    const day=stock?.days?.[d]?.[id];if(!day)continue;
    for(const [k,v] of Object.entries(day)){const l=stock.labels[+k];if(!l)continue;const f=flow(v);P(l).kirim+=v[1];if(NO_GP.has(l)&&!noW.has(d)&&v[5]===1)P(l).omzet+=f.sold*priceFor(prices,id,l);if(v[5]===1&&f.sell>0)P(l).days++;if(f.empty)for(const x of [P(l),I(o,l),o.sum])x.habis++;}
