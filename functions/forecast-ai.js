@@ -105,7 +105,7 @@ async function tanyaAI(req, kunci) {
 
   // Analisa malam otomatis (owner 18 Des 2026, uji coba s.d. 24 Des malam): tiap ±18.00 WIB browser akun perencana
   // pertama yang terbuka mengirim data lengkap; server menjalankan analisa sekali per tanggal kiriman (dijaga transaksi).
-  if (aksi === 'malamStatus' || aksi === 'malamKlaim' || aksi === 'malam') return malam(p, d, aksi, kunci);
+  if (aksi === 'malamStatus' || aksi === 'malamKlaim' || aksi === 'malamTahan' || aksi === 'malam') return malam(p, d, aksi, kunci);
   if (aksi === 'cek') {
     const isi = JSON.stringify(d.konteks || null);
     if (!d.konteks || typeof d.konteks !== 'object') throw new HttpsError('invalid-argument', 'Data draf kosong.');
@@ -179,7 +179,7 @@ async function malam(p, d, aksi, kunci) {
   if (!aktif) throw new HttpsError('failed-precondition', 'Uji coba analisa malam sudah selesai (s.d. ' + MALAM_AKHIR + ').');
   // Owner 2026-12-18: Master bisa menahan analisa (hasil disembunyikan, tidak berjalan otomatis) lalu membukanya lagi.
   if (aksi === 'malamTahan') { if (!p.boss) throw new HttpsError('permission-denied', 'Hanya Master.');
-    await ref.set(d.buka ? { state: 'kosong', coba: 0 } : { state: 'ditahan', ditahanOleh: p.nama, ditahanAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true }); return { ok: true }; }
+    await ref.set(d.buka ? { state: 'kosong', coba: 0 } : { state: 'ditahan', teks: '', json: '', ditahanOleh: p.nama, ditahanAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true }); return { ok: true }; }
   if (aksi === 'malamKlaim') {
     const paksa = (!!d.paksa && p.boss) || uji;
     if (!paksa && jamWIB() < MALAM_JAM) return { jalan: false, alasan: 'belum jam' };
