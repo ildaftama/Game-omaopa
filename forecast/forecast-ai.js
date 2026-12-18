@@ -232,7 +232,7 @@ async function malamTick(){
 setTimeout(()=>malamStatus(true),4000);setInterval(malamTick,60e3);setTimeout(malamTick,9000);
 // Potong per judul bagian: baris yang diawali **Judul** (poin diawali "•", jadi tidak ikut terpotong).
 // Teks analisa tanpa blok JSON (juga untuk hasil lama yang pagar JSON-nya tidak tertutup).
-const bersih=t=>{t=String(t||'');const i=t.search(/`{2,3}\s*json/i);return (i>=0?t.slice(0,i):t).trim();};
+const bersih=t=>{t=String(t||'');const i=t.search(/`{2,3}\s*json/i);return (i>=0?t.slice(0,i):t).replace(/\b(di|pada|lihat|dalam)\s+(blok\s+)?JSON\b/gi,'$1 tabel penempatan').replace(/\bJSON\b/g,'tabel penempatan').trim();};
 function bagian(t,judul){const m=String(t||'').match(new RegExp('(?:^|\\n)\\s*\\*\\*'+judul+'\\*\\*\\s*[—:-]?\\s*([\\s\\S]*?)(?=\\n\\s*\\*\\*[^*\\n]{2,40}\\*\\*|$)','i'));return m?m[1].trim():'';}
 // Penempatan stok per outlet (owner 2026-12-18): dari blok JSON AI = semua outlet × produk yang berbeda dari saran sistem.
 function penempatan(st){

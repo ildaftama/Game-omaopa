@@ -170,7 +170,7 @@ FORMAT (ringkas, tanpa tabel, tanpa heading #):
 **Waspadai** — maks 3 poin (cuaca, event, pesanan, outlet rawan).
 **2 hari berikutnya** — 1 baris per tanggal: perkiraan arah omzet vs prediksi sistem + alasan singkat.
 Terakhir, WAJIB satu blok kode \`\`\`json berisi {"omzetBesokSistem":angka,"omzetBesokAI":angka,"saran":[{"outlet":"nama persis seperti di data","produk":"nama persis seperti di data","dari":angka,"ke":angka,"alasan":"≤8 kata"}]}.
-"saran" di JSON = penempatan stok LENGKAP: SEMUA outlet × produk yang menurut Anda perlu berbeda dari saran sistem (tidak dibatasi 10; termasuk yang dikurangi), dari = saran sistem, ke = saran Anda. Outlet × produk yang tidak dicantumkan dianggap ikut saran sistem. JSON ditampilkan sebagai tabel penempatan per outlet dan dipakai untuk penilaian otomatis besok.`;
+"saran" di JSON = penempatan stok LENGKAP: SEMUA outlet × produk yang menurut Anda perlu berbeda dari saran sistem (tidak dibatasi 10; termasuk yang dikurangi), dari = saran sistem, ke = saran Anda. Outlet × produk yang tidak dicantumkan dianggap ikut saran sistem. Di teks analisa JANGAN menyebut kata "JSON" (sebut "tabel penempatan"). JSON ditampilkan sebagai tabel penempatan per outlet dan dipakai untuk penilaian otomatis besok.`;
 async function malam(p, d, aksi, kunci) {
   const tgl = besokWIB(), uji = !!d.uji && p.boss, ref = db().doc('forecastAI/malam_' + tgl + (uji ? '_uji' : '')), hariIni = tglWIB();   // uji: Master menguji alur tanpa mengganggu analisa jam 18.00
   const aktif = hariIni <= MALAM_AKHIR;
