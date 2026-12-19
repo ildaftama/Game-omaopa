@@ -1416,4 +1416,4 @@ table.ft-rk .fs-dot{margin-right:8px}
 .ft-rk-o li small{color:#b2372b;font-weight:700}
 .ft-rk-o li.d b{color:#b2372b}
 @media (max-width:640px){table.ft-rk{font-size:12.5px}table.ft-rk th,table.ft-rk td{padding:7px 8px}}
-@media (min-width:1301px){.ft-bar-r .ft-legend{flex-wrap:nowrap;white-space:nowrap}.ft-bar-r{gap:8px}.ft-view button{padding-left:10px;padding-right:10px}}
+@media (min-width:1301px){.ft-bar-r .ft-legend{flex-wrap:nowrap;white-space:nowrap}.ft-bar-r .ft-lg-txt{display:none}.ft-bar-r{gap:8px}.ft-view button{padding-left:10px;padding-right:10px}}
