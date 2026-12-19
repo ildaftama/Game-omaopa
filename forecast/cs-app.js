@@ -17,6 +17,9 @@ const addD=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+
 const dLabel=d=>{const t=today();if(d===t)return 'Hari ini';if(d===addD(t,1))return 'Besok';if(d===addD(t,2))return 'Lusa';if(d===addD(t,-1))return 'Kemarin';return new Date(d+'T00:00:00Z').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});};
 const nowWib=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date()).replace(' ','T');
 const recvLabel=r=>{if(!r)return '';const [d,t]=String(r).split('T');return `${dLabel(d)}${t?' '+t.slice(0,5).replace(':','.'):''}`;};
+// Owner 2026-12-19: daftar pesanan diurutkan dari yang terbaru masuk (jam "masuk" yang diisi CS, bila kosong waktu dicatat).
+const atMs=o=>o?.at?.toMillis?.()??(o?.at?.seconds?o.at.seconds*1000:0);
+const inMs=o=>{const r=String(o?.recv||'');if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(r)){const v=Date.parse(r.slice(0,16)+':00+07:00');if(v)return v;}return atMs(o);};
 const when=t=>{const ms=t?.toMillis?.()??(t?.seconds?t.seconds*1000:0);if(!ms)return '';return new Date(ms).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}).replace(',','');};
 
 // ---------- Loading (gaya pemuat Forecast) ----------
@@ -340,7 +343,7 @@ function listView(){
  const t=today(),M=S.listMode||'up',[from,to]=listRange(),q=S.listQ.trim().toLowerCase();needOld(from,to);
  const missN=S.orders.filter(o=>o.status!=='batal'&&o.date>=addD(t,-1)&&missing(o).length).length;
  const adjAll=allOrd().filter(o=>isAdj(o)&&o.status!=='batal'&&(S.listMissing||(o.date>=from&&o.date<=to))).length;
- const shown=allOrd().filter(o=>(!!S.listAdj===isAdj(o))&&(S.listMissing?missing(o).length&&o.status!=='batal'&&o.date>=addD(t,-1):o.date>=from&&o.date<=to)&&(!S.listOutlet||o.outlet===S.listOutlet)&&(!q||String(o.customer||'').toLowerCase().includes(q)||String(o.phone||'').includes(q))).sort((a,b)=>(a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')));
+ const shown=allOrd().filter(o=>(!!S.listAdj===isAdj(o))&&(S.listMissing?missing(o).length&&o.status!=='batal'&&o.date>=addD(t,-1):o.date>=from&&o.date<=to)&&(!S.listOutlet||o.outlet===S.listOutlet)&&(!q||String(o.customer||'').toLowerCase().includes(q)||String(o.phone||'').includes(q))).sort((a,b)=>inMs(b)-inMs(a)||atMs(b)-atMs(a));
  const act=shown.filter(o=>o.status!=='batal'),core=Array(12).fill(0);for(const o of act)for(const it of o.items||[])if(it.p>=0)core[it.p]+=it.q;const sl=slTotals(act);
  const byDate=new Map();for(const o of act){const g=byDate.get(o.date)||{n:0,rp:0,pcs:0,lunas:0,out:new Set()};g.n++;g.rp+=o.total||0;g.pcs+=(o.items||[]).filter(it=>it.p>=0||slOf(it)).reduce((s,it)=>s+it.q,0);if(o.pay==='lunas')g.lunas++;g.out.add(o.outlet);byDate.set(o.date,g);}
  const open=S.listOpen||S.listMissing||!!q;
