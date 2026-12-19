@@ -313,7 +313,7 @@
 
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
-<script type="module" src="core-omaopa.js?v=203"></script>
+<script type="module" src="core-omaopa.js?v=204"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -339,7 +339,7 @@
   var curOf='baru', curOrders=[], OUTLETS_CACHE=[];
   var oOpenAreas={};
   var PAL=['#244c78','#3a7cc4','#5aa9a3','#7c6bb0','#5b7fa6','#c45a7c','#8a93c2','#9fb8d1','#4a5a72'];
-  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
   function csvCell(s){ s=String(s==null?'':s); return '"'+s.replace(/"/g,'""')+'"'; }
   function downloadCSV(lines, fname){
     var blob=new Blob(["\ufeff"+lines.join("\r\n")], {type:'text/csv;charset=utf-8;'});
@@ -3056,7 +3056,7 @@
         +(o.telp?'<div class="sub">'+esc(o.telp)+'</div>':'')+'</div>'
         +(canEdit ? ('<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;width:100%">'
         +(st!=='approved'?'<button class="btn sm green" data-oapp="'+esc(o.id)+'">✓ Approve</button>':'')
-        +'<button class="btn sm sec" data-oedit="'+esc(o.id)+'" data-tot="'+o.total+'" data-out="'+esc(o.outlet||'')+'">Edit</button>'
+        +'<button class="btn sm sec" data-oedit="'+esc(o.id)+'" data-tot="'+(Number(o.total)||0)+'" data-out="'+esc(o.outlet||'')+'">Edit</button>'
         +(st!=='rejected'?'<button class="btn sm sec" data-orej="'+esc(o.id)+'">Tolak</button>':'')
         +'<button class="btn sm red" data-odel="'+esc(o.id)+'">Hapus</button></div>') : '')+'</div>'; }).join('');
     if(!canEdit) return;

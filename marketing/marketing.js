@@ -3345,10 +3345,10 @@ function aiRes(r, o = {}) {
   if (!r) return ''; r = merekDalam(r);
   const tone = r.skor >= 70 ? 'good' : r.skor >= 45 ? 'mid' : 'bad', li = a => a.map(x => `<li>${esc(x)}</li>`).join(''), kp = KEP[r.keputusan];
   return `<div class="bz-air">${o.stale ? '<p class="bz-stale">Draf sudah berubah sejak analisa ini — tekan Tanya AI lagi untuk menilai versi terbaru.</p>' : ''}
-    <div class="bz-air-top"><div class="bz-score ${tone}"><b>${r.skor}</b><small>peluang winning</small></div><div>${kp ? `<span class="mk-chip ${kp[1]}">${kp[0]}</span>` : ''}<p>${esc(r.ringkasan)}</p></div></div>
+    <div class="bz-air-top"><div class="bz-score ${tone}"><b>${esc(r.skor)}</b><small>peluang winning</small></div><div>${kp ? `<span class="mk-chip ${kp[1]}">${kp[0]}</span>` : ''}<p>${esc(r.ringkasan)}</p></div></div>
     <div class="bz-air-cols">${r.kekuatan?.length ? `<div><h4>Sudah bagus</h4><ul class="ok">${li(r.kekuatan)}</ul></div>` : ''}${r.risiko?.length ? `<div><h4>Perlu diwaspadai</h4><ul class="no">${li(r.risiko)}</ul></div>` : ''}</div>
     ${r.saran?.length ? `<h4>Saran</h4><ol class="bz-air-s">${r.saran.map(x => `<li><b>${esc(x.judul)}</b><span>${esc(x.alasan)}</span>${o.step && BAG[x.bagian] ? `<button type="button" class="bz-link" data-bkstep="${BAG[x.bagian]}">ubah ${esc(x.bagian)}</button>` : ''}</li>`).join('')}</ol>` : ''}
-    ${r.budget?.harian ? `<div class="bz-air-b"><b>Budget saran: ${rpFull(r.budget.harian)}/hari · ${r.budget.hari} hari</b><span>${esc(r.budget.alasan)}</span>${o.edit ? `<button type="button" class="bz-apply" data-bkapply="budget" data-v="${r.budget.harian}" data-h="${r.budget.hari}">Pakai budget ini</button>` : ''}</div>` : ''}
+    ${r.budget?.harian ? `<div class="bz-air-b"><b>Budget saran: ${rpFull(r.budget.harian)}/hari · ${esc(r.budget.hari)} hari</b><span>${esc(r.budget.alasan)}</span>${o.edit ? `<button type="button" class="bz-apply" data-bkapply="budget" data-v="${esc(r.budget.harian)}" data-h="${esc(r.budget.hari)}">Pakai budget ini</button>` : ''}</div>` : ''}
     ${r.teks_alternatif?.trim() ? `<div class="bz-air-t"><h4>Usulan teks iklan</h4><p>${esc(r.teks_alternatif)}</p>${o.edit ? `<button type="button" class="bz-apply" data-bkapply="teks">Pakai teks ini</button>` : ''}</div>` : ''}
     <small class="bz-air-m">${esc(r.meta?.oleh || '')} · ${r.meta?.pada ? tglJam(r.meta.pada) : ''} · ${r.meta?.gambar > 1 ? `${r.meta.gambar} bingkai video dicek · ` : r.meta?.gambar ? 'gambar ikut dicek · ' : r.meta?.gambar === 0 || r.meta?.gambar === false ? 'tanpa gambar · ' : ''}${r.meta?.dariSimpanan ? 'dari simpanan, tanpa biaya' : `biaya ±${rpFull(r.meta?.rp || 0)}`}${o.sisa && r.meta?.sisa != null ? ` · sisa jatah Anda ${r.meta.sisa}× hari ini` : ''}</small></div>`;
 }
@@ -3478,10 +3478,10 @@ function belGambar() {
   p.querySelector('.nt-x').onclick = () => belTutup();
 }
 const ST_NM = { menunggu: ['Menunggu persetujuan', 'mid'], disetujui: ['Disetujui', 'good'], ditolak: ['Ditolak', 'bad'], dibatalkan: ['Ditarik', ''], diganti: ['Diperbaiki · diajukan ulang', ''] };
-const aiMini = (r, who) => r ? `<span class="ik-ai ${r.skor >= 70 ? 'good' : r.skor >= 45 ? 'mid' : 'bad'}" title="Analisa AI ${who}">AI ${who} ${r.skor}</span>` : '';
+const aiMini = (r, who) => r ? `<span class="ik-ai ${r.skor >= 70 ? 'good' : r.skor >= 45 ? 'mid' : 'bad'}" title="Analisa AI ${who}">AI ${who} ${esc(r.skor)}</span>` : '';
 function ikRows(r) {
   return `<dl class="ik-dl"><dt>Tujuan</dt><dd>${esc(r.tujuan || '—')}</dd><dt>Sasaran</dt><dd>${esc(r.target || '—')}${r.usia ? ` · usia ${esc(r.usia)}` : ''}</dd>
-    <dt>Budget</dt><dd>${r.harian ? `${rpFull(r.harian)}/hari × ${r.hari} hari = <b>${rpFull(r.harian * r.hari)}</b>` : '—'}</dd><dt>Jadwal</dt><dd>${r.mulai ? `mulai ${dLabelY(r.mulai)}` : '—'}</dd>
+    <dt>Budget</dt><dd>${r.harian ? `${rpFull(r.harian)}/hari × ${esc(r.hari)} hari = <b>${rpFull(r.harian * r.hari)}</b>` : '—'}</dd><dt>Jadwal</dt><dd>${r.mulai ? `mulai ${dLabelY(r.mulai)}` : '—'}</dd>
     <dt>Materi</dt><dd>${esc(r.materi || '—')}${r.cta ? ` · tombol "${esc(r.cta)}"` : ''}</dd></dl>`;
 }
 // Status pemasangan di Meta (owner 16 Des): terpasang (dijeda/aktif) · gagal · belum.
@@ -3527,8 +3527,8 @@ function ikItem(x, mode) {
   const body = `<div class="ik-body"><div class="ik-l">${r.teks ? `<p class="ik-teks">${esc(r.teks)}</p>` : ''}${ikRows(r)}
     ${x.catatan ? `<p class="ik-note"><b>Catatan ${esc(x.diputuskanNama || 'penyetuju')}:</b> ${esc(x.catatan)}</p>` : ''}
     ${x.status === 'disetujui' ? ikMeta(x, mode) : ''}</div><div class="ik-r">
-    ${x.aiPengaju ? `<details class="ik-aid"${mode === 'approval' && !x.aiPenyetuju ? ' open' : ''}><summary>Analisa AI saat diajukan · skor ${x.aiPengaju.skor}</summary>${aiRes(x.aiPengaju)}</details>` : mode === 'approval' ? '<p class="ik-muted">Pengaju tidak meminta analisa AI.</p>' : ''}
-    ${x.aiPenyetuju && (mode === 'approval' || !wait) ? `<details class="ik-aid"${mode === 'approval' ? ' open' : ''}><summary>Analisa AI untuk approval · skor ${x.aiPenyetuju.skor}</summary>${aiRes(x.aiPenyetuju, { sisa: mode === 'approval' })}</details>` : ''}
+    ${x.aiPengaju ? `<details class="ik-aid"${mode === 'approval' && !x.aiPenyetuju ? ' open' : ''}><summary>Analisa AI saat diajukan · skor ${esc(x.aiPengaju.skor)}</summary>${aiRes(x.aiPengaju)}</details>` : mode === 'approval' ? '<p class="ik-muted">Pengaju tidak meminta analisa AI.</p>' : ''}
+    ${x.aiPenyetuju && (mode === 'approval' || !wait) ? `<details class="ik-aid"${mode === 'approval' ? ' open' : ''}><summary>Analisa AI untuk approval · skor ${esc(x.aiPenyetuju.skor)}</summary>${aiRes(x.aiPenyetuju, { sisa: mode === 'approval' })}</details>` : ''}
     ${mode === 'approval' && wait ? `<div class="bz-ai ik-aibar"><span><b>Tanya AI</b> · penilaian kedua untuk keputusan Anda${x.aiPengaju ? ', membaca juga analisa saat diajukan' : ''}. Jatah ${aiJatah()}×/hari.</span><button type="button" class="bz-aibtn" data-ikai="${x.id}"${A.busy || aiJatah() <= 0 ? ' disabled' : ''}>${A.busy ? '<i class="bz-spin"></i>Menganalisa…' : x.aiPenyetuju ? 'Tanya AI lagi' : 'Tanya AI'}</button></div>${A.busy ? aipHtml('ik:' + x.id) : ''}${A.err ? `<p class="bz-warn">${esc(A.err)}</p>` : ''}` : ''}
     ${wait && mode === 'approval' ? (IK.tolak === x.id ? `<div class="ap-act"><input class="ap-note" data-apnote placeholder="Alasan ditolak (dikirim ke pengaju)" maxlength="300"><button type="button" class="mk-btn ap-no" data-ap="tolak" data-id="${x.id}"${busy ? ' disabled' : ''}>Tolak</button><button type="button" class="mk-quiet" data-ap="x" data-id="${x.id}">Batal</button></div>`
       : `<div class="ap-act"><button type="button" class="mk-btn ap-ok" data-ap="setujui" data-id="${x.id}"${busy ? ' disabled' : ''}>${busy ? 'Menyimpan…' : 'Setujui'}</button><button type="button" class="mk-quiet" data-ap="tolak?" data-id="${x.id}">Tolak</button></div>`) : ''}
@@ -3720,16 +3720,16 @@ function vBuat(el) {
     ${b.pilihOutlet ? `<div class="bk-area">${bkLocs().map(l => `<label class="bk-chip${b.outlets.includes(l.id) ? ' on' : ''}"><input type="checkbox" data-bkout="${esc(l.id)}"${b.outlets.includes(l.id) ? ' checked' : ''}>${esc(l.short)}</label>`).join('')}</div><button type="button" class="mk-link bz-link" data-bkmode="area">← pilih per area saja</button>`
       : `<div class="bz-areas">${[1, 2, 3].filter(areaN).map(a => `<label class="bz-opt bz-sm${b.areas.includes(String(a)) ? ' on' : ''}"><input type="checkbox" data-bkarea="${a}"${b.areas.includes(String(a)) ? ' checked' : ''}><b>${esc(AREAS[a].split(' · ')[1])}</b><small>${areaN(a)} outlet</small></label>`).join('')}</div><button type="button" class="mk-link bz-link" data-bkmode="outlet">Pilih outlet tertentu →</button>`}
     <h2 class="bz-q">Budget per hari</h2>
-    <div class="bz-chips">${budgets.map(v => `<button type="button" class="bz-chip${b.harian === v ? ' on' : ''}" data-bkharian="${v}">${rp(v)}</button>`).join('')}<span class="at-in rp bz-own"><i>Rp</i><input type="number" data-bk="harian" min="10000" step="10000" value="${b.harian}" aria-label="Budget harian lainnya"></span></div>
+    <div class="bz-chips">${budgets.map(v => `<button type="button" class="bz-chip${b.harian === v ? ' on' : ''}" data-bkharian="${v}">${rp(v)}</button>`).join('')}<span class="at-in rp bz-own"><i>Rp</i><input type="number" data-bk="harian" min="10000" step="10000" value="${esc(b.harian)}" aria-label="Budget harian lainnya"></span></div>
     <h2 class="bz-q">Berapa lama?</h2>
     <div class="bz-chips">${days.map(v => `<button type="button" class="bz-chip${b.hari === v ? ' on' : ''}" data-bkhari="${v}">${v} hari</button>`).join('')}</div>
     <div class="bz-total"><span>Perkiraan total</span><b>${rpFull(c.total)}</b><small>${rp(b.harian)} × ${c.hari} hari · maks. ${rpFull(ATUR.iklanHarianMaks)}/hari</small></div>
     <details class="bz-more"${b.detail ? ' open' : ''}><summary data-bkdetail>Atur detail (opsional)</summary><div class="bk-3">
-      <label class="bk-f"><span>Mulai</span><input type="date" data-bk="mulai" value="${b.mulai}"></label>
-      <label class="bk-f"><span>Radius dari outlet</span><span class="at-in"><input type="number" data-bk="radius" min="1" max="15" value="${b.radius}"><i>km</i></span></label>
+      <label class="bk-f"><span>Mulai</span><input type="date" data-bk="mulai" value="${esc(b.mulai)}"></label>
+      <label class="bk-f"><span>Radius dari outlet</span><span class="at-in"><input type="number" data-bk="radius" min="1" max="15" value="${esc(b.radius)}"><i>km</i></span></label>
       <label class="bk-f"><span>Gender</span><select data-bk="gender">${[['semua', 'Semua'], ['perempuan', 'Perempuan'], ['laki', 'Laki-laki']].map(([v, t]) => `<option value="${v}"${(b.gender || 'semua') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="bk-f"><span>Penempatan</span><select data-bk="platform"><option value="ig"${b.platform !== 'igfb' ? ' selected' : ''}>Instagram saja</option><option value="igfb"${b.platform === 'igfb' ? ' selected' : ''}>Instagram + Facebook</option></select></label>
-      <label class="bk-f"><span>Usia</span><span class="bz-age"><span class="at-in"><input type="number" data-bk="u1" min="13" max="65" value="${b.u1}"></span>–<span class="at-in"><input type="number" data-bk="u2" min="13" max="65" value="${b.u2}"><i>th</i></span></span></label>
+      <label class="bk-f"><span>Usia</span><span class="bz-age"><span class="at-in"><input type="number" data-bk="u1" min="13" max="65" value="${esc(b.u1)}"></span>–<span class="at-in"><input type="number" data-bk="u2" min="13" max="65" value="${esc(b.u2)}"><i>th</i></span></span></label>
       <label class="bk-f"><span>Judul</span><input data-bk="judul" maxlength="40" value="${esc(b.judul)}" placeholder="Oma Opa Cakery"></label>
       <label class="bk-f"><span>Tombol</span><select data-bk="cta">${BK_CTA.map(x => `<option${x === b.cta ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div></details>`;
   else body = `

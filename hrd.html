@@ -27,7 +27,7 @@
 <div class="hris-toast" id="toast" role="status" hidden></div>
 
 <script>window.OMAOPA_AUTH_SCOPE='hris';</script>
-<script type="module" src="core-omaopa.js?v=203"></script>
+<script type="module" src="core-omaopa.js?v=204"></script>
 <script type="module" src="core-hrd.js?v=95"></script>
 <script src="hris-loader.js?v=1"></script>
 <script src="idp-vis.js?v=7"></script>
@@ -3164,7 +3164,7 @@
         +(bisa&&z.status==='approved'&&!z.validatedByHRD?'<div class="kk-aksi"><button class="btn primary" id="wVal">Validasi WFA</button></div>':'')
         +(bisa&&z.status==='pending'&&z.lewatBatas?'<div class="kk-aksi"><button class="btn primary" data-pt="1">Setujui WFA</button><button class="btn danger-soft" data-pt="0">Tolak</button></div>':'')
         +'<h4 class="ex-bag" style="margin-top:18px">Laporan kerja</h4>'
-        +(l&&l.status!=='perlu_lapor'?'<div class="kr-kes"><p style="white-space:pre-line;margin:0">'+esc(l.ringkasan||'(laporan lama: berkas saja)')+'</p></div>'+(l.fileUrl?'<p><a href="'+esc(l.fileUrl)+'" target="_blank" rel="noopener">Buka berkas laporan</a></p>':'')
+        +(l&&l.status!=='perlu_lapor'?'<div class="kr-kes"><p style="white-space:pre-line;margin:0">'+esc(l.ringkasan||'(laporan lama: berkas saja)')+'</p></div>'+(l.fileUrl?'<p><a href="'+esc(/^https:\/\//i.test(String(l.fileUrl))?l.fileUrl:'#')+'" target="_blank" rel="noopener">Buka berkas laporan</a></p>':'')
             +'<p class="hint">Dikirim '+(l.dikirim?esc(fmtTgl(new Date(l.dikirim))):'-')+(l.status==='disetujui'?' · disetujui '+esc(l.dinilaiOleh):l.status==='revisi'?' · diminta revisi: '+esc(l.catatanHRD):'')+'</p>'
             +(bisa&&l.status!=='disetujui'?'<div class="kk-aksi"><button class="btn primary" id="lOk">Setujui laporan</button><button class="btn" id="lRev">Minta revisi</button></div><div id="lRevBox" hidden><label>Yang perlu diperbaiki (dikirim ke karyawan)</label><textarea id="lCat" rows="2" maxlength="300"></textarea><button class="btn" id="lRevOk" style="margin-top:8px">Kirim permintaan revisi</button></div>':'')
           :'<p class="muted">'+(x.absen&&x.absen.masuk?'Karyawan belum mengirim laporan. Laporan diisi di omaopa.fun/tim › Profil.':'Belum ada absen WFA di hari ini.')+'</p>')
@@ -4934,7 +4934,7 @@
     async function load(more){ var l=box.querySelector('#wlL'); if(!more){ wfaCursor=null; wfaAccum=[]; l.innerHTML=skRows(2); }
       var r={items:[],hasMore:false}; try{ r=await O.listWfaLaporanHRD({fromDate:box.querySelector('#wlF').value||undefined,toDate:box.querySelector('#wlT').value||undefined,cursor:wfaCursor}); }catch(e){}
       wfaAccum=wfaAccum.concat(r.items||[]); wfaCursor=r.cursor;
-      l.innerHTML=wfaAccum.length? wfaAccum.map(function(x){ return '<div class="hris-row">'+avatar(x.namaKaryawan)+'<div class="grow"><div class="nm">'+esc(x.namaKaryawan)+'</div><div class="sub">WFA '+fmtTgl(x.tanggalWfa)+'</div></div><div class="meta">'+(x.status==='submitted'?'<span class="pill ok">Terkirim</span>':'<span class="pill warn">Belum lapor</span>')+(x.fileUrl?'<a class="btn ghost sm" href="'+esc(x.fileUrl)+'" target="_blank" rel="noopener">Unduh</a>':'')+(boleh('hapusAbsensi')?'<button class="btn quiet sm icon danger-text" data-hapuswfa="'+esc(x.id)+'" aria-label="Hapus">'+ico('trash')+'</button>':'')+'</div></div>'; }).join('') : '<p class="muted" style="margin-top:10px">Belum ada laporan.</p>';
+      l.innerHTML=wfaAccum.length? wfaAccum.map(function(x){ return '<div class="hris-row">'+avatar(x.namaKaryawan)+'<div class="grow"><div class="nm">'+esc(x.namaKaryawan)+'</div><div class="sub">WFA '+fmtTgl(x.tanggalWfa)+'</div></div><div class="meta">'+(x.status==='submitted'?'<span class="pill ok">Terkirim</span>':'<span class="pill warn">Belum lapor</span>')+(x.fileUrl?'<a class="btn ghost sm" href="'+esc(/^https:\/\//i.test(String(x.fileUrl))?x.fileUrl:'#')+'" target="_blank" rel="noopener">Unduh</a>':'')+(boleh('hapusAbsensi')?'<button class="btn quiet sm icon danger-text" data-hapuswfa="'+esc(x.id)+'" aria-label="Hapus">'+ico('trash')+'</button>':'')+'</div></div>'; }).join('') : '<p class="muted" style="margin-top:10px">Belum ada laporan.</p>';
       l.querySelectorAll('[data-hapuswfa]').forEach(function(b){ b.onclick=async function(){ if(!(await confirmDialog({ title:'Hapus laporan WFA ini?', text:'Laporan dan berkasnya dihapus permanen.', ok:'Hapus', tone:'danger' }))) return;
         try{ await O.hapusData('wfa',{ ids:[b.getAttribute('data-hapuswfa')] }); b.closest('.hris-row').remove(); toast('Laporan dihapus.'); }catch(e){ toast(errMsg(e),true); } }; });
       box.querySelector('#wlM').innerHTML=r.hasMore?'<button class="btn sm" id="wlMore" style="margin-top:10px">Muat lebih banyak</button>':'';

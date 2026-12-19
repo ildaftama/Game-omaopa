@@ -1171,7 +1171,7 @@ async function listMyTransactions(){
     arr.sort((a,b)=>b.ts-a.ts); return arr;
   }catch(e){ return []; }
 }
-function escHtml(s){ return String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function rpFmt(n){ try{ return 'Rp'+Number(n||0).toLocaleString('id-ID'); }catch(e){ return 'Rp'+n; } }
 function dtFmt(ts){ try{ return ts?new Date(ts).toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'-'; }catch(e){ return '-'; } }
 function ensureQRLib(){
@@ -1272,11 +1272,11 @@ function renderRewards(){
       const stockTxt = remain===null ? '' : (habis ? '🚫 Stok habis' : ('Sisa '+remain+' / '+lim+' pcs'));
       return `<div class="rw-item${habis?' rw-out':''}">`
         +rewardIcon(rw)
-        +`<div class="rw-info"><div class="rw-t">${rw.title}${low?' <span class="rw-badge">Hampir habis!</span>':''}</div>`
-        +`${rw.note?`<div class="rw-n">${rw.note}</div>`:''}`
+        +`<div class="rw-info"><div class="rw-t">${escHtml(rw.title)}${low?' <span class="rw-badge">Hampir habis!</span>':''}</div>`
+        +`${rw.note?`<div class="rw-n">${escHtml(rw.note)}</div>`:''}`
         +`${remain!==null?`<div class="rw-stock">${stockTxt}</div><div class="rw-bar"><span style="width:${pct}%"></span></div>`:''}</div>`
-        +`<div class="rw-act"><div class="rw-c">${rw.cost} poin</div>`
-        +`<button class="rw-btn" data-rid="${rw.id}" ${dis}>${label}</button></div></div>`;
+        +`<div class="rw-act"><div class="rw-c">${escHtml(rw.cost)} poin</div>`
+        +`<button class="rw-btn" data-rid="${escHtml(rw.id)}" ${dis}>${label}</button></div></div>`;
     }).join('') + `<div class="oo-mini"><b>Maksimal tukar 1 reward per hari per akun.</b> Stok terbatas — siapa cepat dia dapat! Tunjukkan kode/QR voucher ke kasir Oma Opa.</div><div class="oo-tc">Jumlah poin & ketentuan reward sepenuhnya kebijakan Oma Opa Cakery dan dapat berubah sewaktu-waktu. Poin dari kecurangan atau pemanfaatan celah dapat dibatalkan & akun ditangguhkan.</div>`;
   } else {
     body.innerHTML = `<div class="rw-empty">Memuat voucher…</div>`;
@@ -1296,7 +1296,7 @@ function renderRewards(){
         if((v.jenis||'')==='spin'){
           const bisa = (st==='aktif' && !hangus);
           return `<div class="rw-voucher" style="border-color:#FF6A3D">`
-            +`<div class="rw-vt">\u{1F3A1} ${v.title||'Tiket Spin'}</div>`
+            +`<div class="rw-vt">\u{1F3A1} ${escHtml(v.title||'Tiket Spin')}</div>`
             +`<div class="rw-n">Buat muter roda hadiah di beranda \u2014 bukan ditunjukkan ke kasir.</div>`
             +(expTxt?`<div class="rw-n">${expTxt}</div>`:'')
             +(bisa
@@ -1304,13 +1304,13 @@ function renderRewards(){
               : `<div style="margin-top:7px"><span class="rw-vs terpakai">${st==='terpakai'?'Sudah dipakai':'Hangus'}</span></div>`)
             +`</div>`;
         }
-        return `<div class="rw-voucher"><div class="rw-vt">${v.title||'Voucher'}</div>`
-          +`${v.note?`<div class="rw-n">${v.note}</div>`:''}`
+        return `<div class="rw-voucher"><div class="rw-vt">${escHtml(v.title||'Voucher')}</div>`
+          +`${v.note?`<div class="rw-n">${escHtml(v.note)}</div>`:''}`
           +(v.fromSpin?`<div class="rw-n" style="background:#FEF4CC;border-radius:9px;padding:6px 8px;margin-top:6px;color:#7A5640;font-weight:700">ℹ️ Maks 1 voucher hadiah spin per hari · tidak bisa digabung voucher lain.</div>`:'')
-          +`<div class="rw-vc">${v.code||'-'}</div>`
+          +`<div class="rw-vc">${escHtml(v.code||'-')}</div>`
           +(expTxt?`<div class="rw-n">${expTxt}</div>`:'')
           +`<span class="rw-vs ${hangus?'terpakai':st}">${hangus?'Hangus':(st==='aktif'?'Aktif':'Sudah dipakai')}</span>`
-          +((st==='aktif'&&!hangus)?`<div class="vqr" data-vq="${v.code}" style="width:122px;height:122px;margin:9px auto 0;background:#fff;border:1.5px solid #F1E4CC;border-radius:11px;display:flex;align-items:center;justify-content:center"></div>`:'')
+          +((st==='aktif'&&!hangus)?`<div class="vqr" data-vq="${escHtml(v.code)}" style="width:122px;height:122px;margin:9px auto 0;background:#fff;border:1.5px solid #F1E4CC;border-radius:11px;display:flex;align-items:center;justify-content:center"></div>`:'')
           +`</div>`;
       }).join('');
       ensureQRLib().then(()=>{ body.querySelectorAll('.vqr').forEach(el=>{ if(el.dataset.done)return; el.dataset.done='1'; el.innerHTML=''; try{ new QRCode(el,{text:'OMAOPA:VOUCHER:'+el.dataset.vq, width:114, height:114, correctLevel:QRCode.CorrectLevel.H}); }catch(e){} }); }).catch(()=>{});

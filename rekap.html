@@ -60,7 +60,7 @@
   <div id="panel" class="card"><div class="muted">Menyiapkan…</div></div>
 </div>
 
-<script type="module" src="core-omaopa.js?v=203"></script>
+<script type="module" src="core-omaopa.js?v=204"></script>
 <script>
 (function(){
   var panel=document.getElementById('panel'), roleBadge=document.getElementById('roleBadge');
@@ -70,7 +70,7 @@
   var BLN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
   function dateMs(s){ var t=new Date(s+'T00:00:00').getTime(); return isNaN(t)?0:t; }
   function ordMs(o){ if(view.ord.basis==='pesan'){ return o.ts || (o.tgl?dateMs(o.tgl):0); } return o.tgl?dateMs(o.tgl):(o.ts||0); }
-  function ordPcs(o){ return o.count || (o.items||[]).reduce(function(a,it){return a+(it.qty||0);},0); }
+  function ordPcs(o){ return Number(o.count) || (o.items||[]).reduce(function(a,it){return a+(Number(it.qty)||0);},0); }
   function HARIfull(d){ return ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][d.getDay()]; }
   function pkl(ms,mode){ var d=new Date(ms); if(mode==='bulanan') return {k:d.getFullYear()+'-'+(d.getMonth()<9?'0':'')+(d.getMonth()+1), label:BLN[d.getMonth()]+' '+d.getFullYear()}; return {k:ymd(d), label:HARIfull(d)+', '+d.getDate()+' '+BLN[d.getMonth()]+' '+d.getFullYear()}; }
   // bangun blok filter (mode + dropdown periode) + ringkasan + tabel detail/ringkas, semua dengan filter MENYATU di atas
@@ -105,7 +105,7 @@
     return filterBox+statsHtml+tbl;
   }
 
-  function esc(s){ return String(s==null?'':s).replace(/[&<>]/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
   function rp(n){ try{ return 'Rp'+Number(n||0).toLocaleString('id-ID'); }catch(e){ return 'Rp'+n; } }
   function fmt(ts){ try{ return ts?new Date(ts).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'-'; }catch(e){ return '-'; } }
   function ymd(d){ var z=function(n){return (n<10?'0':'')+n;}; return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
@@ -273,13 +273,13 @@
     if(!rows.length){ body.innerHTML=emptyBox(basis,st)+'<div class="empty">Belum ada pesanan deal pada rentang & outlet ini.</div>'+delBtn; wireG(body); return; }
     function dShort(s){ if(!s) return '-'; var d=new Date(s+'T00:00:00'); return isNaN(d.getTime())?s:(d.getDate()+' '+BLN[d.getMonth()]); }
     var opt={ rows:rows, msOf:ordMs, mode:st.mode, period:st.period, perLabel:'order', extraFilter:basis,
-      metaOf:function(g){ var o=0; g.list.forEach(function(x){o+=(x.total||0);}); return rp(o); },
+      metaOf:function(g){ var o=0; g.list.forEach(function(x){o+=(Number(x.total)||0);}); return rp(o); },
       stats:[{v:rows.length,k:'ORDER DEAL'},{v:rp(omzet),k:'OMZET'},{v:pcs,k:'TOTAL PCS'}],
       detailHead:[{t:'Tgl pesan'},{t:'Tgl ambil'},{t:'Outlet'},{t:'Nama'},{t:'Item'},{t:'Total',r:1}].concat(info.master?[{t:''}]:[]),
       detailRow:function(o){ var IL=(window.OmaOpa&&window.OmaOpa.itemLabel)||function(it){return (it.cat?it.cat+' – ':'')+(it.name||it.id||'');}; var itlbl=(o.items||[]).map(function(it){return it.qty+'x '+IL(it);}).join(', '); var jam=o.jam?(' '+o.jam):''; return '<tr><td>'+esc(fmt(o.ts))+'</td><td>'+esc(dShort(o.tgl)+jam)+'</td><td>'+esc(o.outlet||'-')+'</td><td>'+esc(o.nama||'-')+'</td><td>'+esc(itlbl||'-')+'</td><td class="right">'+rp(o.total)+'</td>'+delCell('ord',o.id)+'</tr>'; },
-      detailFoot:function(g){ var o=0; g.list.forEach(function(x){o+=(x.total||0);}); return '<tr style="font-weight:900"><td colspan="5">SUBTOTAL</td><td class="right">'+rp(o)+'</td>'+(info.master?'<td></td>':'')+'</tr>'; },
+      detailFoot:function(g){ var o=0; g.list.forEach(function(x){o+=(Number(x.total)||0);}); return '<tr style="font-weight:900"><td colspan="5">SUBTOTAL</td><td class="right">'+rp(o)+'</td>'+(info.master?'<td></td>':'')+'</tr>'; },
       summaryHead:[{t:(st.mode==='bulanan'?'Bulan':'Tanggal')},{t:'Order',r:1},{t:'Pcs',r:1},{t:'Omzet',r:1}],
-      summaryRow:function(g){ var o=0,p=0; g.list.forEach(function(x){o+=(x.total||0);p+=ordPcs(x);}); return '<tr data-period="'+esc(g.k)+'" style="cursor:pointer"><td>'+esc(g.label)+' ›</td><td class="right">'+g.list.length+'</td><td class="right">'+p+'</td><td class="right">'+rp(o)+'</td></tr>'; },
+      summaryRow:function(g){ var o=0,p=0; g.list.forEach(function(x){o+=(Number(x.total)||0);p+=ordPcs(x);}); return '<tr data-period="'+esc(g.k)+'" style="cursor:pointer"><td>'+esc(g.label)+' ›</td><td class="right">'+g.list.length+'</td><td class="right">'+p+'</td><td class="right">'+rp(o)+'</td></tr>'; },
       summaryFoot:function(){ return '<tr style="font-weight:900"><td>TOTAL</td><td class="right">'+rows.length+'</td><td class="right">'+pcs+'</td><td class="right">'+rp(omzet)+'</td></tr>'; }
     };
     body.innerHTML=buildGrouped(opt)+note+delBtn; st.period=opt.period; wireG(body);

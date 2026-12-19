@@ -103,7 +103,7 @@
   <div style="text-align:center"><a class="link" href="index.html">‹ Ke beranda</a></div>
 </div>
 
-<script type="module" src="core-omaopa.js?v=203"></script>
+<script type="module" src="core-omaopa.js?v=204"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
 (function(){
@@ -313,7 +313,7 @@
           +'<div id="vMsg"></div>';
       } else {
         html+='<div class="res ok"><div class="row"><b>'+esc(VOUCHER.title||VOUCHER.code)+'</b>'
-          +(VOUCHER.discType==='percent'?('<span>−'+VOUCHER.discValue+'%</span>'):(VOUCHER.freeItemName?('<span>Gratis '+esc(VOUCHER.freeItemName)+'</span>'):''))+'</div></div>'
+          +(VOUCHER.discType==='percent'?('<span>−'+(Number(VOUCHER.discValue)||0)+'%</span>'):(VOUCHER.freeItemName?('<span>Gratis '+esc(VOUCHER.freeItemName)+'</span>'):''))+'</div></div>'
           +'<a href="#" id="cancelVoucher" class="link" style="display:block;margin-top:6px">Batal pakai voucher</a>';
       }
 
