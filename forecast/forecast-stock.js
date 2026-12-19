@@ -105,7 +105,7 @@ window.ForecastStock=(()=>{
   const DD=dadByLab(id,d0);   // pesanan dadakan hari itu yang ikut dikirim bukan titipan
   for(const [l,k] of Object.entries(K)){const ex=k-(P[l]||0)-(DD[l]||0);if(ex>=TIT_MIN)rem[l]=ex;}
   if(!Object.keys(rem).length)return {};
-  for(const n of [1,2]){const d=addD1(d0,n),O=todayOrders(id,d)||{};for(const l of Object.keys(rem)){const q=Math.min(rem[l],O[l]||0);if(q>0){const e=out[l]||(out[l]={q:0,to:{}});e.q+=q;e.to[d]=(e.to[d]||0)+q;rem[l]-=q;}}}
+  for(const n of [1,2]){const d=addD1(d0,n),O=todayOrders(id,d)||{};for(const l of Object.keys(rem)){const q=Math.min(rem[l],O[l]||0);if(q>=TIT_MIN){const e=out[l]||(out[l]={q:0,to:{}});e.q+=q;e.to[d]=(e.to[d]||0)+q;rem[l]-=q;}}}
   return out;}
  // Daftar titipan dikirim pada tanggal d0 (untuk Stok & Transfer dan Buat forecast).
  function titipan(d0){const out=[];const ids=new Set([...Object.keys(window.STOCK_DAILY?.days?.[d0]||{}),...Object.keys(window.ForecastStockLive?.date===d0?window.ForecastStockLive.daily||{}:{})]);
