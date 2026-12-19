@@ -1857,7 +1857,7 @@
   function thClick(e){
     var b=e.target.closest('[data-thper]'); if(b){ TH.per=b.getAttribute('data-thper'); TH.page=0;
       if(TH.per==='rentang' && !TH.a){ var r=thRange(); TH.a=thYmd(r[0]); TH.b=thYmd(thAdd(r[1],-1)); }
-      document.querySelectorAll('#thPer [data-thper]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      document.querySelectorAll('#thPer [data-thper]').forEach(function(x){ x.classList.toggle('on', x===b); }); thChipShow(b);
       document.getElementById('thPick').innerHTML=thPickHtml(); return thLoad(); }
     if(e.target.closest('#thReload')){ var td=thYmd(new Date()); Object.keys(TH_DAY).forEach(function(k){ if(k>=td) delete TH_DAY[k]; }); return thLoad(); }
     var bar=e.target.closest('[data-thday]'); if(bar){ var v=bar.getAttribute('data-thday'); TH.per='rentang'; TH.a=v; TH.b=v; thSyncPer(); return thLoad(); }
@@ -1870,7 +1870,8 @@
     var mem=e.target.closest('[data-thuid]'); if(mem){ openMember(mem.getAttribute('data-thuid')); window.scrollTo({ top:0, behavior:'smooth' }); return; }
     if(e.target.closest('#thCsv')) return thCsv();
   }
-  function thSyncPer(){ document.querySelectorAll('#thPer [data-thper]').forEach(function(x){ x.classList.toggle('on', x.getAttribute('data-thper')===TH.per); }); var p=document.getElementById('thPick'); if(p) p.innerHTML=thPickHtml(); }
+  function thChipShow(x){ var p=x.parentNode; if(p.scrollWidth>p.clientWidth) p.scrollTo({ left:Math.max(0, x.offsetLeft-p.offsetLeft-40), behavior:'smooth' }); }
+  function thSyncPer(){ document.querySelectorAll('#thPer [data-thper]').forEach(function(x){ var on=x.getAttribute('data-thper')===TH.per; x.classList.toggle('on', on); if(on) thChipShow(x); }); var p=document.getElementById('thPick'); if(p) p.innerHTML=thPickHtml(); }
   var TH_ROWS=[], TH_R=null;
   async function thLoad(){
     var body=document.getElementById('thBody'); if(!body) return; var seq=++TH.seq;
@@ -1887,7 +1888,7 @@
     // pembanding: periode sebelumnya dengan panjang sama (maks. 92 hari), dimuat sesudah tampilan utama
     if(nd<=92){
       var pa, pb;
-      if(TH.per==='bulan'||TH.per==='bulanlalu'||TH.per==='pilihbln'){ pa=new Date(r[0].getFullYear(), r[0].getMonth()-1, 1); pb=new Date(pa.getFullYear(), pa.getMonth(), r[0].getDate()+nd); if(pb>r[0]) pb=new Date(r[0]); }
+      if(TH.per==='bulan'||TH.per==='bulanlalu'||TH.per==='pilihbln'){ pa=new Date(r[0].getFullYear(), r[0].getMonth()-1, 1); pb=new Date(pa.getFullYear(), pa.getMonth(), r[0].getDate()+nd); if(pb>r[0] || r[1]<=thD0(new Date())) pb=new Date(r[0]); }
       else { pa=thAdd(r[0],-nd); pb=new Date(r[0]); }
       // periode yang masih berjalan dibandingkan sampai jam yang sama (mis. hari ini s.d. 14.30 vs kemarin s.d. 14.30)
       var run=r[1]>new Date(), cut=run?(Date.now()-(+r[0]-(+pa))):0;
