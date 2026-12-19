@@ -1794,13 +1794,19 @@
   function thLabel(r){ var a=r[0], b=thAdd(r[1],-1); return +a===+b ? thTgl(a,true) : thTgl(a, a.getFullYear()!==b.getFullYear())+' – '+thTgl(b,true); }
   // ambil semua hari dalam [a,b) — paralel 10 sekaligus, progres ke onProg(selesai,total)
   async function thFetch(a, b, onProg){
-    var days=[], today=thYmd(new Date()), out=[];
-    for(var d=new Date(a); d<b; d=thAdd(d,1)) days.push(new Date(d));
-    var need=days.filter(function(d){ var k=thYmd(d), c=TH_DAY[k]; return !c || (k>=today && Date.now()-c.t>60000); });
-    var done=days.length-need.length, i=0; if(onProg) onProg(done, days.length);
-    async function worker(){ while(i<need.length){ var d=need[i++], k=thYmd(d); var rows=await O.txnRange(+d, +thAdd(d,1)); TH_DAY[k]={ t:Date.now(), rows:rows }; done++; if(onProg) onProg(done, days.length); } }
+    // potongan: bulan yang sudah lewat & tercakup utuh diambil sekali per bulan (cepat), sisanya per hari
+    var segs=[], today=thD0(new Date()), tk=thYmd(today), out=[];
+    for(var d=new Date(a); d<b; ){
+      var m1=new Date(d.getFullYear(), d.getMonth()+1, 1);
+      if(d.getDate()===1 && m1<=b && m1<=today){ segs.push({ k:'M'+thYmd(d).slice(0,7), a:new Date(d), b:m1 }); d=m1; }
+      else { var n=thAdd(d,1); segs.push({ k:thYmd(d), a:new Date(d), b:n }); d=n; }
+    }
+    var need=segs.filter(function(g){ var c=TH_DAY[g.k]; return !c || (g.k>=tk && Date.now()-c.t>60000); });
+    var W=function(g){ return g.k.charAt(0)==='M'?20:1; }, tot=segs.reduce(function(t,g){ return t+W(g); },0), done=tot-need.reduce(function(t,g){ return t+W(g); },0), i=0;
+    if(onProg) onProg(done, tot);
+    async function worker(){ while(i<need.length){ var g=need[i++]; var rows=await O.txnRange(+g.a, +g.b); TH_DAY[g.k]={ t:Date.now(), rows:rows }; done+=W(g); if(onProg) onProg(done, tot); } }
     var ws=[]; for(var w=0; w<Math.min(10, need.length); w++) ws.push(worker()); await Promise.all(ws);
-    days.forEach(function(d){ var c=TH_DAY[thYmd(d)]; if(c) out=out.concat(c.rows); });
+    segs.forEach(function(g){ var c=TH_DAY[g.k]; if(c) out=out.concat(c.rows); });
     return out;
   }
   function thKey(n){ return String(n||'').toLowerCase().replace(/^oma opa cakery\s*/,'').replace(/\s+/g,' ').trim(); }
@@ -1880,7 +1886,7 @@
     var nd=Math.round((r[1]-r[0])/864e5);
     body.innerHTML='<div class="th-load"><div class="th-lt"><span id="thLT">Memuat transaksi '+esc(thLabel(r))+'…</span><b id="thLP">0%</b></div><div class="th-lb"><i id="thLB"></i></div></div>';
     var rows;
-    try{ rows=await thFetch(r[0], r[1], function(d,n){ if(seq!==TH.seq) return; var p=n?Math.round(d/n*100):100, lb=document.getElementById('thLB'), lp=document.getElementById('thLP'), lt=document.getElementById('thLT'); if(lb) lb.style.width=p+'%'; if(lp) lp.textContent=p+'%'; if(lt && n>1) lt.textContent='Memuat transaksi '+thLabel(r)+' · '+d+'/'+n+' hari…'; }); }
+    try{ rows=await thFetch(r[0], r[1], function(d,n){ if(seq!==TH.seq) return; var p=n?Math.round(d/n*100):100, lb=document.getElementById('thLB'), lp=document.getElementById('thLP'), lt=document.getElementById('thLT'); if(lb) lb.style.width=p+'%'; if(lp) lp.textContent=p+'%';  }); }
     catch(e){ if(seq===TH.seq) body.innerHTML='<div class="res bad">Transaksi gagal dimuat: '+esc((e&&e.message)||e)+'</div>'; return; }
     if(seq!==TH.seq) return;
     TH_ROWS=rows.sort(function(x,y){ return y.ts-x.ts; });
