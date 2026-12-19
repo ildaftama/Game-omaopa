@@ -566,3 +566,7 @@ details.st-dad:not([open])>small{display:none}
 .st-grid tbody th{white-space:normal}
 @media (max-width:720px){.st-grid{min-width:calc(140px + var(--stc,14) * 70px)}.st-grid thead th:first-child{width:140px}}
 .st-age-tb small{font-size:11px;color:#8494a3}
+
+/* Titipan pesanan (owner 2026-12-19) */
+.st-tit{border-color:#cfe0ec;background:#f3f8fb}
+.st-dad-cnt.st-tit-cnt{background:#1f3a5f;min-width:auto;padding:0 8px}
