@@ -114,24 +114,22 @@ async function ensureDoc(extra){
   const ref = doc(db,'users',user.uid);
   let snap; try{ snap = await getDoc(ref); }catch(e){ return; }
   const unsynced = parseInt(lsGet(LS_UNSYNCED)||'0',10) || 0;
+  // Poin hanya ditambah server (audit keamanan 19 Des 2026): dok baru mulai 0, poin sebelum login digabung lewat fungsi poinMember (ada batas harian).
   if(!snap.exists()){
-    await setDoc(ref, Object.assign({ points: unsynced, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, extra||{}));
-    lsSet(LS_UNSYNCED, 0);
+    await setDoc(ref, Object.assign({ points: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, extra||{}));
   } else {
-    if(unsynced>0 && !mergedOnce){ await setDoc(ref,{ points: increment(unsynced), updatedAt: serverTimestamp() },{merge:true}); lsSet(LS_UNSYNCED,0); }
     if(extra) await setDoc(ref, Object.assign({updatedAt:serverTimestamp()}, extra), {merge:true});
   }
+  if(unsynced>0 && !mergedOnce){ lsSet(LS_UNSYNCED,0); try{ await _panggilFn('poinMember', { aksi:'gabung', n:unsynced }); }catch(e){} }
   mergedOnce = true;
 }
 
 function addPoints(n, source){
   n = Math.round(n)||0; if(!n) return;
   if(user){
-    const ref = doc(db,'users',user.uid);
-    const patch = { points: increment(n), updatedAt: serverTimestamp() };
-    if(n>0 && (source==='game'||source==='checkin')) patch['earn_'+source] = increment(n);
-    setDoc(ref, patch, {merge:true}).catch(()=>{});
-    // tampilan diupdate oleh onSnapshot
+    // tampilan diupdate oleh onSnapshot. Tambah poin = server (batas harian); kurangi poin (belanja di game) = langsung.
+    if(n>0) return _panggilFn('poinMember', { aksi:'game', n:n }).catch(()=>{});
+    setDoc(doc(db,'users',user.uid), { points: increment(n), updatedAt: serverTimestamp() }, {merge:true}).catch(()=>{});
   } else {
     points += n;
     const u = (parseInt(lsGet(LS_UNSYNCED)||'0',10)||0) + n;
@@ -549,28 +547,12 @@ async function redeem(rewardId){
   if(staffFlag && !superFlag && !masterFlag) throw {message:'Akun staff (Kasir/Admin) tidak bisa menukar poin/voucher.'};
   const rw = (rewardCatalog||defaultRewards()).find(x=>x.id===rewardId); if(!rw) throw {message:'Hadiah tidak ditemukan.'};
   if(rw.active===false) throw {message:'Hadiah sedang tidak tersedia.'};
-  const uref = doc(db,'users',user.uid);
-  const rref = doc(db,'rewards',rw.id);
-  const code = genCode();
-  const vref = doc(db,'vouchers',code);
-  const nm = (profile&&profile.name)||user.displayName||'';
-  const today=_todayStr();
-  await runTransaction(db, async (tx)=>{
-    const us = await tx.get(uref);
-    const rs = await tx.get(rref);
-    if(us.exists() && us.data().lastRedeem===today) throw {message:'Kamu sudah menukar reward hari ini 🙂 Balik lagi besok ya!'};
-    const cur = (us.exists() && typeof us.data().points==='number') ? us.data().points : 0;
-    const claimed = (rs.exists() && typeof rs.data().claimed==='number') ? rs.data().claimed : 0;
-    if(typeof rw.limit==='number' && claimed >= rw.limit) throw {message:'Yah, stok hadiah ini sudah habis 😢'};
-    if(cur < rw.cost) throw {message:'Poin belum cukup.'};
-    tx.set(uref, { points: cur - rw.cost, lastRedeem: today, updatedAt: serverTimestamp() }, {merge:true});
-    tx.set(rref, { claimed: claimed + 1, limit: (rw.limit||null), title: rw.title, updatedAt: serverTimestamp() }, {merge:true});
-    const _rd=(rs.exists()&&rs.data())||{};
-    tx.set(vref, { code:code, uid:user.uid, name:nm, rewardId:rw.id, title:rw.title, note:rw.note||'', cost:rw.cost, status:'aktif', discType:(_rd.discType||rw.discType||'none'), discValue:(_rd.discValue!=null?_rd.discValue:(rw.discValue||0)), discMax:(_rd.discMax!=null?_rd.discMax:(rw.discMax||0)), freeItemId:(_rd.freeItemId||rw.freeItemId||''), freeItemName:(_rd.freeItemName||rw.freeItemName||''), freeItemPrice:(_rd.freeItemPrice!=null?_rd.freeItemPrice:(rw.freeItemPrice||0)), createdAt: serverTimestamp() });
-  });
-  if(profile) profile.lastRedeem=today;
+  // Tukar hadiah di server (audit keamanan 19 Des 2026): potong poin + terbitkan voucher dalam satu transaksi.
+  const r = await _panggilFn('poinMember', { aksi:'tukar', rewardId: rw.id });
+  if(!r || !r.code) throw {message:'Gagal menukar.'};
+  if(profile){ profile.lastRedeem=r.hari||_todayStr(); if(typeof r.poin==='number') profile.points=r.poin; }
   rewardStock[rw.id] = (rewardStock[rw.id]||0) + 1;
-  return code;
+  return r.code;
 }
 async function listVouchers(){
   if(!user) return [];
@@ -1460,11 +1442,11 @@ async function dailyCheckin(){
   const today=_todayStr(); const last=(profile&&profile.lastCheckin)||''; const cur=(profile&&profile.streak)||0;
   if(last===today) return { already:true, streak:cur, reward:0 };
   let ns; if(last===_offsetStr(-1)) ns=(cur>=7?1:cur+1); else ns=1;
-  const reward=CHECKIN_REWARDS[ns-1]||0;
-  await addPoints(reward, 'checkin');
-  try{ await setDoc(doc(db,'users',user.uid), { lastCheckin:today, streak:ns }, {merge:true}); }catch(e){}
-  if(profile){ profile.lastCheckin=today; profile.streak=ns; }
-  return { claimed:true, streak:ns, reward:reward, bonus:(ns===7) };
+  // dihitung server (audit keamanan 19 Des 2026)
+  const r = await _panggilFn('poinMember', { aksi:'checkin' });
+  if(profile && r){ profile.lastCheckin=r.hari||today; profile.streak=r.streak; }
+  if(r && r.already) return { already:true, streak:r.streak, reward:0 };
+  return { claimed:true, streak:r.streak, reward:r.reward, bonus:!!r.bonus };
 }
 const ciBk=document.createElement('div'); ciBk.className='oo-bk';
 ciBk.innerHTML=`<div class="oo-card" style="position:relative;text-align:center">
@@ -1528,11 +1510,11 @@ async function claimNewYearGift(spotId){
   let txns=[]; try{ txns = await listMyTransactions(); }catch(e){}
   const eligible = txns.some(function(t){ return t.ts>=NY_START && t.ts<NY_END; });
   if(!eligible) throw {message:'Belanja dulu di periode Tahun Baru ini buat buka hadiahnya ya 😊'};
-  const merged = Object.assign({}, opened, { [spotId]: reward.label });
-  if(reward.points) addPoints(reward.points, 'newyear');
-  try{ await setDoc(doc(db,'users',user.uid), { nyGifts: merged }, {merge:true}); }catch(e){}
-  if(profile) profile.nyGifts = merged;
-  return { claimed:true, reward:reward.label };
+  // dibuka di server (audit keamanan 19 Des 2026)
+  const r = await _panggilFn('poinMember', { aksi:'tahunbaru', spot:spotId });
+  if(profile && r && r.nyGifts) profile.nyGifts = r.nyGifts;
+  if(r && r.already) return { already:true, reward:r.reward };
+  return { claimed:true, reward:(r&&r.reward)||reward.label };
 }
 
 // ====== Leaderboard / Riwayat ======
@@ -2444,8 +2426,8 @@ async function maybeGrantRegBonus(){
     const c=profile.createdAt; const cms=(c&&c.seconds)?c.seconds*1000:0; if(!cms) return;
     const cd=new Date(cms); const cdStr=cd.getFullYear()+'-'+String(cd.getMonth()+1).padStart(2,'0')+'-'+String(cd.getDate()).padStart(2,'0');
     if(cdStr<p.start || cdStr>p.end) return;
-    await runTransaction(db, async (tx)=>{ const ref=doc(db,'users',user.uid); const snap=await tx.get(ref); const d=snap.exists()?snap.data():{}; if(d.regBonusClaimed===sig) return; tx.set(ref, { points: increment(p.bonus), regBonusClaimed: sig, updatedAt: serverTimestamp() }, {merge:true}); });
-    try{ await addDoc(collection(db,'transactions'), { uid:user.uid, name:(profile.name||''), nominal:0, points:p.bonus, kind:'bonus', outlet:'Bonus pendaftaran', createdAt:serverTimestamp() }); }catch(e){}
+    const rb = await _panggilFn('poinMember', { aksi:'bonusDaftar' });   // server (audit keamanan 19 Des 2026)
+    if(!rb || !rb.ok) return;
     setTimeout(function(){ try{ showRegBonusPopupWhenClear(p.bonus); }catch(e){} }, 1000);
   }catch(e){}
 }
