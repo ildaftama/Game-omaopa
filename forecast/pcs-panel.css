@@ -1385,6 +1385,7 @@ input,select,textarea{transition:border-color .2s,box-shadow .2s}
 
 /* Buat forecast › 4 · Ringkasan stok & pesanan (owner 2026-12-19) */
 .ft-rk-area{padding-bottom:6px}
+.ft-rk-area .ft-table-wrap{max-height:none;overflow:auto hidden}
 .ft-rk-area>.ft-sub-h,.ft-rk-area>.ft-table-wrap,.ft-rk-area>.ft-rk-outs,.ft-rk-area>.ft-rk-sum,.ft-rk-area>.ft-rk-empty{margin-left:14px;margin-right:14px}
 .ft-rk-sum{margin-top:12px;padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.5}
 .ft-rk-sum.ok{background:#ecf7f0;border:1px solid #cfe8d8;color:#24573a}

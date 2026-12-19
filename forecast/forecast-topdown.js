@@ -689,7 +689,7 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   const facQ=r=>all&&r.kind==='core'?qtyOf(draft.fac?.cells?.[r.p]):0;
   const csQ=(r,t)=>{if(r.kind==='core')return t.core[r.p];const i=window.ForecastCsOrders?.slIndex?.(r.nm);return i==null?null:t.sl[i];};
   const L=rows.map(r=>{const reg=ids.reduce((s,id)=>s+regOf(id,r),0),ord=ids.reduce((s,id)=>s+ordOf(id,r),0),fac=facQ(r),w=csQ(r,cs.tot);return {r,reg,ord,fac,pes:ord+fac,w};}).filter(x=>x.reg||x.pes||x.w);
-  const cmp=(f,w)=>w==null?'<span class="ft-rk-na">tidak dicatat CS</span>':f===w?'<span class="ft-rk-ok">✓ cocok</span>':f>w?`<span class="ft-rk-hi">+${nf(f-w)} di atas CS</span>`:`<span class="ft-rk-lo">−${nf(w-f)} kurang dari CS</span>`;
+  const cmp=(f,w)=>!f&&!w?'<span class="ft-rk-na">–</span>':w==null?'<span class="ft-rk-na">tidak dicatat CS</span>':f===w?'<span class="ft-rk-ok">✓ cocok</span>':f>w?`<span class="ft-rk-hi">+${nf(f-w)} di atas CS</span>`:`<span class="ft-rk-lo">−${nf(w-f)} kurang dari CS</span>`;
   const S=k=>L.reduce((a,x)=>a+(x[k]||0),0),bad=L.filter(x=>x.w!=null&&x.pes!==x.w).length;
   const tbody=L.map(x=>`<tr class="${x.w!=null&&x.pes!==x.w?'ft-rk-diff':''}"><th scope="row"><span class="fs-dot" style="background:${x.r.dot||x.r.bg||'#c8d2dc'}"></span>${esc(x.r.label)}</th><td>${nf(x.reg)}</td><td>${nf(x.ord)}</td>${all?`<td>${x.r.kind==='core'?nf(x.fac):'–'}</td>`:''}<td><b>${nf(x.pes)}</b></td><td><b>${nf(x.reg+x.pes)}</b></td><td>${x.w==null?'–':nf(x.w)}</td><td>${cmp(x.pes,x.w)}</td></tr>`).join('');
   // per outlet: pesanan Forecast vs web CS, per kue
