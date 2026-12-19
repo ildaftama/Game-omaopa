@@ -1884,7 +1884,9 @@
       var pa, pb;
       if(TH.per==='bulan'||TH.per==='bulanlalu'||TH.per==='pilihbln'){ pa=new Date(r[0].getFullYear(), r[0].getMonth()-1, 1); pb=new Date(pa.getFullYear(), pa.getMonth(), r[0].getDate()+nd); if(pb>r[0]) pb=new Date(r[0]); }
       else { pa=thAdd(r[0],-nd); pb=new Date(r[0]); }
-      try{ var prev=await thFetch(pa, pb); if(seq!==TH.seq) return; TH.cmp={ s:thStats(thFilter(prev)), lab:thLabel([pa,pb]) }; thDraw(); }catch(e){}
+      // periode yang masih berjalan dibandingkan sampai jam yang sama (mis. hari ini s.d. 14.30 vs kemarin s.d. 14.30)
+      var run=r[1]>new Date(), cut=run?(Date.now()-(+r[0]-(+pa))):0;
+      try{ var prev=await thFetch(pa, pb); if(seq!==TH.seq) return; if(run) prev=prev.filter(function(x){ return x.ts<=cut; }); TH.cmp={ s:thStats(thFilter(prev)), lab:thLabel([pa,pb])+(run?' s.d. jam yang sama':'') }; thDraw(); }catch(e){}
     }
   }
   function thDraw(){
@@ -1905,7 +1907,7 @@
     html+=thChart(rows, r);
     html+=TH.out && outletNamesForSelection(TH.out).length===1 ? thByStaff(rows) : thByOutlet(rows);
     html+='<div class="th-sec"><div class="th-st">Daftar transaksi</div><button type="button" class="btn sm '+(TH.list?'':'sec')+'" id="thListBtn" style="width:auto;margin:0">'+(TH.list?'Tutup daftar':'Lihat daftar ('+num(rows.length)+')')+'</button>'
-      +'<button type="button" class="btn sm sec" id="thCsv" style="width:auto;margin:0">⬇ CSV</button></div>'
+      +'<button type="button" class="btn sm sec" id="thCsv" style="width:auto;margin:0">⤓ CSV</button></div>'
       +(TH.list?'<input id="thQ" class="th-q" placeholder="Cari nama member…" value="'+esc(TH.q)+'"><div id="thList"></div>':'');
     body.innerHTML=html;
     if(TH.list){ thDrawList(); if(!TH_STAFF) thStaffLoad(); }
@@ -3155,7 +3157,7 @@
     if(_g===RG) tabEl.innerHTML='<div class="card wide">'
       +'<div class="row" style="border:none;padding:0 0 8px"><div class="grow nm">Daftar staff</div>'
       +(canEdit?'<button class="btn sm sec" id="sAddToggle" style="width:auto;margin:0">➕ Tambah</button>':'')
-      +'<button class="btn sm sec" id="sExport" style="width:auto;margin:0">⬇ CSV</button><button class="btn sm sec" id="sReload" style="width:auto;margin:0">↻</button></div>'
+      +'<button class="btn sm sec" id="sExport" style="width:auto;margin:0">⤓ CSV</button><button class="btn sm sec" id="sReload" style="width:auto;margin:0">↻</button></div>'
       +(canEdit ? ('<div id="sAddForm" style="display:none;border-top:1px dashed #d7dfeb;margin:4px 0 10px;padding-top:10px"><div class="nm">Tambah staff / kasir</div>'
         +'<label>Cari member untuk dijadikan staff</label><div style="display:flex;gap:6px"><input id="sSearch" placeholder="nama / No. HP member"><button class="btn sec" id="sFind" style="width:auto;margin:0">Cari</button></div><div id="sPick" style="margin-top:7px"></div><input type="hidden" id="sUid">'
         +'<label>Peran</label><select id="sRole"><option value="kasir">🧾 Kasir (akun outlet)</option><option value="admin">🛠️ Admin (buka dashboard)</option><option value="super">⭐ Admin Utama (kelola semua, tak bisa hapus)</option><option value="hrd">🗂️ HRD (cuma kelola data karyawan)</option>'+(masterEdit?'<option value="master">👑 Master (akses penuh + hapus data)</option>':'')+'</select>'
