@@ -201,17 +201,38 @@
   .th-q{ margin:2px 0 8px; padding:8px 10px; font-size:.84rem; }
   .th-li{ display:flex; align-items:center; gap:10px; padding:9px 2px; border-top:1px solid #eef1f6; }
   .th-li:first-child{ border-top:none; }
-  .th-lt2{ flex:0 0 48px; display:flex; flex-direction:column; font-size:.8rem; }
+  .th-lt2{ flex:0 0 74px; display:flex; flex-direction:column; font-size:.8rem; }
   .th-lt2 small{ font-size:.62rem; font-weight:800; color:#7a8699; }
   .th-li a.link{ cursor:pointer; font-size:.84rem; }
   .th-lv{ text-align:right; display:flex; flex-direction:column; font-size:.82rem; white-space:nowrap; }
   .th-lv small{ font-size:.66rem; font-weight:800; color:#2f5f92; } .th-lv small.neg{ color:#C0392B; }
   .th-pg{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px; }
   .th-pg .btn[disabled]{ opacity:.45; }
+  .th-ms{ display:flex; gap:6px; margin:12px 0 0; }
+  .th-ms input{ flex:1; min-width:0; padding:9px 11px; font-size:.86rem; }
+  .th-mhint{ font-size:.76rem; font-weight:700; color:#637187; padding:8px 2px 0; }
+  .th-mres{ border:2px solid #e8ecf3; border-radius:12px; margin-top:8px; overflow:hidden; }
+  .th-mr{ display:flex; align-items:center; gap:10px; padding:9px 11px; border-top:1px solid #eef1f6; cursor:pointer; font-size:.84rem; }
+  .th-mr:first-child{ border-top:none; } .th-mr:hover{ background:#f3f7fc; }
+  .th-go{ font-size:.72rem; font-weight:900; color:#2f5f92; white-space:nowrap; }
+  .th-mp{ margin-top:10px; padding:12px; border:2px solid #d5e0ee; border-radius:14px; background:#f8fafd; }
+  .th-mh{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .th-mh .grow{ flex:1 1 200px; }
+  .th-mk{ display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:9px; font-size:.76rem; font-weight:700; color:#425066; }
+  .th-mk b{ color:var(--coklat); }
+  .th-mp .th-tab{ background:#fff; }
+  .th-mp .th-li{ border-top-color:#e6ebf2; }
+  .th-tr.th-m{ grid-template-columns:minmax(0,1.9fr) .6fr 1.1fr 1.5fr; }
+  .th-lst{ font-size:.72rem; font-weight:700; color:#425066; }
+  .th-on small{ display:block; font-size:.64rem; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .th-rd{ font-size:.66rem; font-weight:700; color:#8a95a8; margin-top:7px; text-align:right; }
   .th-empty{ text-align:center; padding:18px 8px; font-size:.82rem; font-weight:700; color:#7a8699; background:#f7f9fc; border-radius:12px; margin-top:10px; }
   @media (max-width:520px){
     .th-hm{ display:none; }
     .th-tr{ grid-template-columns:minmax(0,1.8fr) .7fr 1.3fr; padding:8px 9px; }
+    .th-tr.th-m{ grid-template-columns:minmax(0,1.5fr) .5fr 1.1fr; }
+    .th-tr.th-m .th-lst{ grid-column:1/-1; text-align:left; margin-top:-3px; font-size:.66rem; color:#7a8699; }
+    .th-rd{ text-align:left; }
     .th-chart{ height:130px; }
     .th-cl{ margin-left:0; flex-basis:100%; }
     .th-pick input{ flex:1 1 0; }
@@ -291,7 +312,7 @@
 
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
-<script type="module" src="core-omaopa.js?v=201"></script>
+<script type="module" src="core-omaopa.js?v=202"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -1767,10 +1788,20 @@
     var pd=document.getElementById('pbDelete'); if(pd) pd.onclick=async function(){ if(busy)return; if(!confirm('Hapus promo ini? Member yang belum sempat dapat bonus tidak akan dapat lagi.')) return; busy=true; this.disabled=true; try{ await O.setPromo({active:false,start:'',end:'',bonus:0}); loadPromoBonus(); }catch(e){ alert((e&&e.message)||'Gagal'); this.disabled=false; } busy=false; };
   }
   // ---------- Histori transaksi (owner 19 Des 2026) ----------
-  // Rentang diambil per hari (O.txnRange) lalu disimpan sementara: hari lampau dipakai ulang lintas filter,
-  // hari ini dibaca ulang bila sudah >60 dtk. Filter outlet & jenis dihitung di peramban (tanpa baca ulang).
-  var TH={ per:'hari', bln:'', a:'', b:'', out:'', jenis:'belanja', page:0, q:'', list:false, allOut:false, cmp:null, seq:0 };
-  var TH_DAY={}, TH_STAFF=null;
+  // HEMAT READ: kartu baru memuat data setelah dibuka. Transaksi disimpan di perangkat (IndexedDB) per hari/bulan;
+  // potongan yang sudah lewat tidak pernah dibaca ulang, potongan berjalan (hari ini) hanya mengambil transaksi BARU.
+  // Pembanding periode sebelumnya memakai hitungan server (count+sum, ±1 read per 1000 transaksi), bukan unduh dokumen.
+  // Filter outlet & jenis dihitung di peramban (tanpa baca ulang).
+  var TH={ per:'hari', bln:'', a:'', b:'', out:'', jenis:'belanja', page:0, q:'', list:false, allOut:false, allMem:false, cmp:null, seq:0, open:false, st:null };
+  try{ TH.open=sessionStorage.getItem('thOpen')==='1'; }catch(e){}
+  var TH_DAY={}, TH_STAFF=null, TH_AGG={}, TH_MEMC={}, TH_LAG=10*60000;
+  var TH_HARI=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+  var TH_IDB=null;
+  function thIdb(){ if(TH_IDB) return TH_IDB; TH_IDB=new Promise(function(res){ try{ var q=indexedDB.open('oo-admin-histori',1); q.onupgradeneeded=function(){ q.result.createObjectStore('seg'); }; q.onsuccess=function(){ res(q.result); }; q.onerror=function(){ res(null); }; }catch(e){ res(null); } }); return TH_IDB; }
+  async function thIdbGet(k){ var db=await thIdb(); if(!db) return null; return new Promise(function(res){ try{ var q=db.transaction('seg').objectStore('seg').get(k); q.onsuccess=function(){ res(q.result||null); }; q.onerror=function(){ res(null); }; }catch(e){ res(null); } }); }
+  async function thIdbPut(k,v){ var db=await thIdb(); if(!db) return; try{ db.transaction('seg','readwrite').objectStore('seg').put(v,k); }catch(e){} }
+  function thJam(d){ return String(d.getHours()).padStart(2,'0')+'.'+String(d.getMinutes()).padStart(2,'0'); }
+  function thWaktu(ts){ var d=new Date(ts); return TH_HARI[d.getDay()]+', '+thTgl(d,true)+' · '+thJam(d); }
   var TH_PER=[['hari','Hari ini'],['kemarin','Kemarin'],['7','7 hari'],['30','30 hari'],['bulan','Bulan ini'],['bulanlalu','Bulan lalu'],['pilihbln','Pilih bulan'],['rentang','Rentang']];
   var TH_KIND={ '':'Kasir', order:'Pesanan web', adjust:'Penyesuaian', referral:'Referral', bonus:'Bonus daftar' };
   var TH_BLN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
@@ -1792,19 +1823,30 @@
     }
   }
   function thLabel(r){ var a=r[0], b=thAdd(r[1],-1); return +a===+b ? thTgl(a,true) : thTgl(a, a.getFullYear()!==b.getFullYear())+' – '+thTgl(b,true); }
-  // ambil semua hari dalam [a,b) — paralel 10 sekaligus, progres ke onProg(selesai,total)
-  async function thFetch(a, b, onProg){
-    // potongan: bulan yang sudah lewat & tercakup utuh diambil sekali per bulan (cepat), sisanya per hari
-    var segs=[], today=thD0(new Date()), tk=thYmd(today), out=[];
+  // ambil semua transaksi dalam [a,b). st = { srv: dokumen dibaca dari server, mem: dari simpanan perangkat }
+  async function thFetch(a, b, onProg, st){
+    st=st||{ srv:0, mem:0 };
+    // potongan: bulan lampau yang tercakup utuh = 1 potongan, sisanya per hari
+    var segs=[], today=thD0(new Date()), out=[];
     for(var d=new Date(a); d<b; ){
       var m1=new Date(d.getFullYear(), d.getMonth()+1, 1);
       if(d.getDate()===1 && m1<=b && m1<=today){ segs.push({ k:'M'+thYmd(d).slice(0,7), a:new Date(d), b:m1 }); d=m1; }
       else { var n=thAdd(d,1); segs.push({ k:thYmd(d), a:new Date(d), b:n }); d=n; }
     }
-    var need=segs.filter(function(g){ var c=TH_DAY[g.k]; return !c || (g.k>=tk && Date.now()-c.t>60000); });
+    await Promise.all(segs.map(async function(g){ if(!TH_DAY[g.k]){ var v=await thIdbGet(g.k); if(v) TH_DAY[g.k]=v; } }));
+    var full=function(g,c){ return c && c.t>=+g.b+TH_LAG; };
+    var need=segs.filter(function(g){ var c=TH_DAY[g.k]; return !c || (!full(g,c) && Date.now()-c.t>60000); });
+    segs.forEach(function(g){ if(need.indexOf(g)<0 && TH_DAY[g.k]) st.mem+=TH_DAY[g.k].rows.length; });
     var W=function(g){ return g.k.charAt(0)==='M'?20:1; }, tot=segs.reduce(function(t,g){ return t+W(g); },0), done=tot-need.reduce(function(t,g){ return t+W(g); },0), i=0;
     if(onProg) onProg(done, tot);
-    async function worker(){ while(i<need.length){ var g=need[i++]; var rows=await O.txnRange(+g.a, +g.b); TH_DAY[g.k]={ t:Date.now(), rows:rows }; done+=W(g); if(onProg) onProg(done, tot); } }
+    async function worker(){ while(i<need.length){ var g=need[i++], c=TH_DAY[g.k], t=Date.now();
+      // potongan berjalan yang sudah pernah dimuat: ambil hanya transaksi sesudah yang terakhir tersimpan (−3 mnt pengaman)
+      var from=(c && c.rows.length) ? Math.max(+g.a, c.max-180000) : +g.a;
+      var rows=await O.txnRange(from, +g.b); st.srv+=Math.max(1, rows.length);
+      var map={}; if(c && from>+g.a){ c.rows.forEach(function(x){ map[x.id]=x; }); st.mem+=c.rows.length; } rows.forEach(function(x){ map[x.id]=x; });
+      var all=Object.keys(map).map(function(k){ return map[k]; }), mx=0; all.forEach(function(x){ if(x.ts>mx) mx=x.ts; });
+      TH_DAY[g.k]={ t:t, max:mx, rows:all }; thIdbPut(g.k, TH_DAY[g.k]);
+      done+=W(g); if(onProg) onProg(done, tot); } }
     var ws=[]; for(var w=0; w<Math.min(10, need.length); w++) ws.push(worker()); await Promise.all(ws);
     segs.forEach(function(g){ var c=TH_DAY[g.k]; if(c) out=out.concat(c.rows); });
     return out;
@@ -1832,12 +1874,16 @@
   }
   function thCardHtml(){
     return '<div class="card wide th" id="thCard"><div class="th-head"><div class="grow"><div class="nm">🧾 Histori transaksi</div><div class="sub">Transaksi member per hari, bulan, atau rentang tertentu — per outlet & per area.</div></div>'
-      +'<button class="btn sm sec" id="thReload" style="width:auto;margin:0" title="Baca ulang data hari ini">↻ Muat ulang</button></div>'
+      +'<button class="btn sm sec" id="thReload" style="width:auto;margin:0;'+(TH.open?'':'display:none')+'" title="Ambil transaksi terbaru">↻ Muat ulang</button>'
+      +'<button class="btn sm '+(TH.open?'sec':'')+'" id="thToggle" style="width:auto;margin:0">'+(TH.open?'Tutup':'Buka histori')+'</button></div>'
+      +'<div id="thMain" style="'+(TH.open?'':'display:none')+'">'
+      +'<div class="th-ms"><input id="thMq" placeholder="Cari member (nama / No. HP) — lihat ia belanja di outlet mana & kapan" autocomplete="off"><button type="button" class="btn sm" id="thMgo" style="width:auto;margin:0">Cari</button></div>'
+      +'<div id="thMres"></div><div id="thMem"></div>'
       +'<div class="th-per" id="thPer">'+TH_PER.map(function(p){ return '<button type="button" data-thper="'+p[0]+'" class="'+(TH.per===p[0]?'on':'')+'">'+p[1]+'</button>'; }).join('')+'</div>'
       +'<div class="th-ctl"><div class="th-pick" id="thPick"></div>'
       +'<select id="thOut" aria-label="Outlet"></select>'
       +'<select id="thJenis" aria-label="Jenis transaksi"><option value="belanja">Belanja (kasir & pesanan web)</option><option value="semua">Semua (termasuk poin bonus & penyesuaian)</option><option value="poin">Hanya poin tanpa belanja</option></select></div>'
-      +'<div id="thBody"></div></div>';
+      +'<div id="thBody"></div></div></div>';
   }
   function thPickHtml(){
     if(TH.per==='pilihbln') return '<input type="month" id="thBln" value="'+esc(TH.bln||thYmd(new Date()).slice(0,7))+'" max="'+thYmd(new Date()).slice(0,7)+'">';
@@ -1851,7 +1897,8 @@
     document.getElementById('thPick').innerHTML=thPickHtml();
     card.onclick=thClick; card.onchange=thChange;
     card.oninput=function(e){ if(e.target.id==='thQ'){ TH.q=e.target.value; TH.page=0; thDrawList(); } };
-    thLoad();
+    card.onkeydown=function(e){ if(e.target.id==='thMq' && e.key==='Enter'){ e.preventDefault(); thMemSearch(); } };
+    if(TH.open) thLoad();
   }
   function thChange(e){
     var id=e.target.id;
@@ -1865,7 +1912,17 @@
       if(TH.per==='rentang' && !TH.a){ var r=thRange(); TH.a=thYmd(r[0]); TH.b=thYmd(thAdd(r[1],-1)); }
       document.querySelectorAll('#thPer [data-thper]').forEach(function(x){ x.classList.toggle('on', x===b); }); thChipShow(b);
       document.getElementById('thPick').innerHTML=thPickHtml(); return thLoad(); }
-    if(e.target.closest('#thReload')){ var td=thYmd(new Date()); Object.keys(TH_DAY).forEach(function(k){ if(k>=td) delete TH_DAY[k]; }); return thLoad(); }
+    if(e.target.closest('#thToggle')){ TH.open=!TH.open; try{ sessionStorage.setItem('thOpen', TH.open?'1':'0'); }catch(_){}
+      document.getElementById('thMain').style.display=TH.open?'':'none'; document.getElementById('thReload').style.display=TH.open?'':'none';
+      var tg=document.getElementById('thToggle'); tg.textContent=TH.open?'Tutup':'Buka histori'; tg.classList.toggle('sec', TH.open);
+      if(TH.open && !TH_R) thLoad(); return; }
+    if(e.target.closest('#thReload')){ Object.keys(TH_DAY).forEach(function(k){ var c=TH_DAY[k]; if(c && Date.now()-c.t<TH_LAG*3) c.t=0; }); TH_MEMC={}; return thLoad(); }
+    if(e.target.closest('#thMgo')) return thMemSearch();
+    var mr=e.target.closest('[data-thmuid]'); if(mr){ document.getElementById('thMres').innerHTML=''; return thMemOpen(mr.getAttribute('data-thmuid'), { name:mr.getAttribute('data-nm'), phone:mr.getAttribute('data-hp'), points:+mr.getAttribute('data-pt') }); }
+    if(e.target.closest('#thMemX')){ document.getElementById('thMem').innerHTML=''; return; }
+    var md=e.target.closest('[data-thdetail]'); if(md){ openMember(md.getAttribute('data-thdetail')); window.scrollTo({ top:0, behavior:'smooth' }); return; }
+    if(e.target.closest('#thMemAll')){ TH.memAll=!TH.memAll; return thMemDraw(); }
+    if(e.target.closest('#thAllMem')){ TH.allMem=!TH.allMem; return thDraw(); }
     var bar=e.target.closest('[data-thday]'); if(bar){ var v=bar.getAttribute('data-thday'); TH.per='rentang'; TH.a=v; TH.b=v; thSyncPer(); return thLoad(); }
     var bm=e.target.closest('[data-thmon]'); if(bm){ TH.per='pilihbln'; TH.bln=bm.getAttribute('data-thmon'); thSyncPer(); return thLoad(); }
     var ro=e.target.closest('[data-thout]'); if(ro){ var nm=ro.getAttribute('data-thout'), so=document.getElementById('thOut'); if([].some.call(so.options,function(o){ return o.value===nm; })){ TH.out=nm; so.value=nm; TH.page=0; return thLoad(); } return; }
@@ -1873,7 +1930,7 @@
     if(e.target.closest('#thClrOut')){ TH.out=''; document.getElementById('thOut').value=''; return thLoad(); }
     if(e.target.closest('#thListBtn')){ TH.list=!TH.list; return thDraw(); }
     var pg=e.target.closest('[data-thpg]'); if(pg){ TH.page=Math.max(0, TH.page+(+pg.getAttribute('data-thpg'))); return thDrawList(); }
-    var mem=e.target.closest('[data-thuid]'); if(mem){ openMember(mem.getAttribute('data-thuid')); window.scrollTo({ top:0, behavior:'smooth' }); return; }
+    var mem=e.target.closest('[data-thuid]'); if(mem){ return thMemOpen(mem.getAttribute('data-thuid'), { name:mem.getAttribute('data-nm')||'' }); }
     if(e.target.closest('#thCsv')) return thCsv();
   }
   function thChipShow(x){ var p=x.parentNode; if(p.scrollWidth>p.clientWidth) p.scrollTo({ left:Math.max(0, x.offsetLeft-p.offsetLeft-40), behavior:'smooth' }); }
@@ -1885,20 +1942,22 @@
     var r=thRange(); TH_R=r; TH.cmp=null;
     var nd=Math.round((r[1]-r[0])/864e5);
     body.innerHTML='<div class="th-load"><div class="th-lt"><span id="thLT">Memuat transaksi '+esc(thLabel(r))+'…</span><b id="thLP">0%</b></div><div class="th-lb"><i id="thLB"></i></div></div>';
-    var rows;
-    try{ rows=await thFetch(r[0], r[1], function(d,n){ if(seq!==TH.seq) return; var p=n?Math.round(d/n*100):100, lb=document.getElementById('thLB'), lp=document.getElementById('thLP'), lt=document.getElementById('thLT'); if(lb) lb.style.width=p+'%'; if(lp) lp.textContent=p+'%';  }); }
+    var rows, st={ srv:0, mem:0 }; TH.st=st;
+    try{ rows=await thFetch(r[0], r[1], function(d,n){ if(seq!==TH.seq) return; var p=n?Math.round(d/n*100):100, lb=document.getElementById('thLB'), lp=document.getElementById('thLP'), lt=document.getElementById('thLT'); if(lb) lb.style.width=p+'%'; if(lp) lp.textContent=p+'%';  }, st); }
     catch(e){ if(seq===TH.seq) body.innerHTML='<div class="res bad">Transaksi gagal dimuat: '+esc((e&&e.message)||e)+'</div>'; return; }
     if(seq!==TH.seq) return;
     TH_ROWS=rows.sort(function(x,y){ return y.ts-x.ts; });
     thDraw();
-    // pembanding: periode sebelumnya dengan panjang sama (maks. 92 hari), dimuat sesudah tampilan utama
-    if(nd<=92){
+    // pembanding: periode sebelumnya dengan panjang sama (maks. 92 hari) — hitungan server, tanpa unduh dokumen
+    if(nd<=92 && TH.jenis!=='poin'){
       var pa, pb;
       if(TH.per==='bulan'||TH.per==='bulanlalu'||TH.per==='pilihbln'){ pa=new Date(r[0].getFullYear(), r[0].getMonth()-1, 1); pb=new Date(pa.getFullYear(), pa.getMonth(), r[0].getDate()+nd); if(pb>r[0] || r[1]<=thD0(new Date())) pb=new Date(r[0]); }
       else { pa=thAdd(r[0],-nd); pb=new Date(r[0]); }
       // periode yang masih berjalan dibandingkan sampai jam yang sama (mis. hari ini s.d. 14.30 vs kemarin s.d. 14.30)
       var run=r[1]>new Date(), cut=run?(Date.now()-(+r[0]-(+pa))):0;
-      try{ var prev=await thFetch(pa, pb); if(seq!==TH.seq) return; if(run) prev=prev.filter(function(x){ return x.ts<=cut; }); TH.cmp={ s:thStats(thFilter(prev)), lab:thLabel([pa,pb])+(run?' s.d. jam yang sama':'') }; thDraw(); }catch(e){}
+      var end=run?Math.min(+pb, cut):+pb, ck=(+pa)+'|'+end+'|'+(TH.out||'')+'|'+TH.jenis;
+      try{ var ag=TH_AGG[ck]; if(!ag){ ag=await O.txnAgg(+pa, end, TH.out?outletNamesForSelection(TH.out):null, TH.jenis==='belanja'); if(!run) TH_AGG[ck]=ag; st.agg=(st.agg||0)+Math.max(1, Math.ceil(ag.n/1000)); }
+        if(seq!==TH.seq) return; TH.cmp={ s:{ n:ag.n, total:ag.total, avg:(TH.jenis==='belanja'&&ag.n)?Math.round(ag.total/ag.n):null }, lab:thLabel([pa,pb])+(run?' s.d. jam yang sama':'') }; thDraw(); }catch(e){ console.warn('pembanding histori', e); }
     }
   }
   function thDraw(){
@@ -1914,10 +1973,12 @@
       +kp('🛒', rp(s.avg), 'Rata-rata belanja', c?thDelta(s.avg,c.avg):'')
       +kp('👥', num(s.members), 'Member bertransaksi', c?thDelta(s.members,c.members):'')
       +kp('⭐', num(s.pts), 'Poin diberikan'+(s.ptsMin?' · '+num(s.ptsMin)+' dikurangi':''), '')
-      +'</div>';
+      +'</div>'
+      +(TH.st?'<div class="th-rd">📦 '+num(TH.st.mem)+' transaksi dari simpanan perangkat · '+num(TH.st.srv+(TH.st.agg||0))+' read server</div>':'');
     if(!rows.length){ body.innerHTML=html+'<div class="th-empty">Belum ada transaksi di periode & outlet ini.</div>'; return; }
     html+=thChart(rows, r);
     html+=TH.out && outletNamesForSelection(TH.out).length===1 ? thByStaff(rows) : thByOutlet(rows);
+    html+=TH.out ? thByMember(rows) : '<div class="th-sec"><div class="th-st">Member per outlet</div><span class="sub">pilih outlet di atas (atau klik outlet di tabel) untuk melihat daftar member yang belanja di sana</span></div>';
     html+='<div class="th-sec"><div class="th-st">Daftar transaksi</div><button type="button" class="btn sm '+(TH.list?'':'sec')+'" id="thListBtn" style="width:auto;margin:0">'+(TH.list?'Tutup daftar':'Lihat daftar ('+num(rows.length)+')')+'</button>'
       +'<button type="button" class="btn sm sec" id="thCsv" style="width:auto;margin:0">⤓ CSV</button></div>'
       +(TH.list?'<input id="thQ" class="th-q" placeholder="Cari nama member…" value="'+esc(TH.q)+'"><div id="thList"></div>':'');
@@ -1957,15 +2018,64 @@
       +'<div class="th-tab"><div class="th-tr th-th th-3"><span>Kasir / sumber</span><span>Transaksi</span><span>Total</span></div>'
       +L.map(function(o){ var nm=o.kasir?((TH_STAFF&&TH_STAFF[o.k])||(o.k==='-'?'(tidak tercatat)':'Kasir '+o.k.slice(0,5))):o.k; return '<div class="th-tr th-3"><span class="th-on"><b>'+esc(nm)+'</b><i class="th-ob"><i style="width:'+Math.max(2, Math.round(o.t/mx*100))+'%"></i></i></span><span>'+num(o.n)+'</span><span><b>'+rp(o.t)+'</b></span></div>'; }).join('')+'</div>';
   }
-  async function thStaffLoad(){ if(TH_STAFF) return; TH_STAFF={}; try{ (await O.listStaff()).forEach(function(s){ TH_STAFF[s.uid]=s.name||s.outlet||''; }); }catch(e){} thDraw(); }
+  function thByMember(rows){
+    var g={}; rows.forEach(function(x){ if(!x.uid) return; var o=g[x.uid]||(g[x.uid]={ uid:x.uid, nm:x.name, n:0, t:0, last:0, outs:{} }); o.n++; o.t+=x.nominal; if(x.ts>o.last){ o.last=x.ts; if(x.name) o.nm=x.name; } o.outs[x.outlet]=1; });
+    var L=Object.keys(g).map(function(k){ return g[k]; }).sort(function(a,b){ return b.last-a.last; }), multi=outletNamesForSelection(TH.out).length>1, show=TH.allMem?L:L.slice(0,10);
+    return '<div class="th-sec"><div class="th-st">Member di '+(multi?'area':'outlet')+' ini</div><span class="sub">'+num(L.length)+' member · terbaru dulu · klik nama untuk riwayat lengkapnya</span></div>'
+      +'<div class="th-tab"><div class="th-tr th-th th-m"><span>Member</span><span>Transaksi</span><span>Total</span><span>Terakhir</span></div>'
+      +show.map(function(o){ return '<div class="th-tr th-m th-click" data-thuid="'+esc(o.uid)+'" data-nm="'+esc(o.nm||'')+'" role="button" tabindex="0"><span class="th-on"><b>'+esc(o.nm||'(tanpa nama)')+'</b>'+(multi?'<small class="sub">'+esc(Object.keys(o.outs).join(', '))+'</small>':'')+'</span><span>'+num(o.n)+'</span><span><b>'+rp(o.t)+'</b></span><span class="th-lst">'+esc(thWaktu(o.last))+'</span></div>'; }).join('')+'</div>'
+      +(L.length>10?'<button type="button" class="btn sm sec th-more" id="thAllMem">'+(TH.allMem?'Tampilkan 10 terbaru':'Tampilkan semua ('+num(L.length)+')')+'</button>':'');
+  }
+  async function thMemSearch(){
+    var q=(document.getElementById('thMq').value||'').trim(), res=document.getElementById('thMres');
+    if(!q){ res.innerHTML='<div class="th-mhint">Ketik nama atau No. HP member dulu.</div>'; return; }
+    res.innerHTML='<div class="th-mhint">Mencari…</div>';
+    var arr=[]; try{ if(/^[0-9+]/.test(q)){ var one=await O.getMemberByPhone(q); arr=one?[one]:[]; } if(!arr.length) arr=await O.listMembers(q,15); }catch(e){}
+    if(!arr.length){ res.innerHTML='<div class="th-mhint">Member tidak ditemukan. Nama dicari dari huruf depan (cth: "budi"), No. HP lengkap atau awalan (cth: 0812…).</div>'; return; }
+    res.innerHTML='<div class="th-mres">'+arr.slice(0,15).map(function(m){ return '<div class="th-mr" data-thmuid="'+esc(m.uid)+'" data-nm="'+esc(m.name||'')+'" data-hp="'+esc(m.phone||'')+'" data-pt="'+(m.points||0)+'" role="button" tabindex="0"><div class="grow"><b>'+esc(m.name||'(tanpa nama)')+'</b><div class="sub">'+esc(m.phone||'-')+' · '+num(m.points||0)+' poin</div></div><span class="th-go">Riwayat ›</span></div>'; }).join('')+'</div>';
+  }
+  var TH_MEM=null;
+  async function thMemOpen(uid, info){
+    var box=document.getElementById('thMem'); if(!box) return;
+    box.innerHTML='<div class="th-mp"><div class="th-mhint">Memuat riwayat transaksi member…</div></div>'; box.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    if(!TH_STAFF) thStaffLoad();
+    var m=info||{}, rows=TH_MEMC[uid], tasks=[];
+    if(!m.phone) tasks.push(O.getMemberByUid(uid).then(function(x){ if(x) m=Object.assign({}, m, x); }).catch(function(){}));
+    if(!rows) tasks.push(O.txnByMember(uid, 300).then(function(x){ rows=x; TH_MEMC[uid]=x; }).catch(function(e){ rows=null; m.err=(e&&e.message)||String(e); }));
+    await Promise.all(tasks);
+    TH_MEM={ uid:uid, m:m, rows:rows||[] }; TH.memAll=false; thMemDraw();
+  }
+  function thMemDraw(){
+    var box=document.getElementById('thMem'); if(!box||!TH_MEM) return;
+    var m=TH_MEM.m, rows=TH_MEM.rows, bel=rows.filter(function(x){ return x.nominal>0; });
+    var tot=bel.reduce(function(t,x){ return t+x.nominal; },0);
+    var g={}; rows.forEach(function(x){ var k=x.outlet||'(tanpa outlet)'; var o=g[k]||(g[k]={ nm:k, n:0, t:0, last:0, first:0 }); o.n++; o.t+=x.nominal; if(x.ts>o.last) o.last=x.ts; if(!o.first||x.ts<o.first) o.first=x.ts; });
+    var L=Object.keys(g).map(function(k){ return g[k]; }).sort(function(a,b){ return b.last-a.last; });
+    var show=TH.memAll?rows:rows.slice(0,15);
+    var hp=String(m.phone||'').replace(/[^0-9]/g,''); if(hp.charAt(0)==='0') hp='62'+hp.slice(1);
+    box.innerHTML='<div class="th-mp">'
+      +'<div class="th-mh"><div class="grow"><div class="nm">👤 '+esc(m.name||'(tanpa nama)')+'</div><div class="sub">'+(m.phone?esc(m.phone)+' · ':'')+(m.homeOutlet?'outlet terdekat: '+esc(m.homeOutlet)+' · ':'')+num(m.points||0)+' poin</div></div>'
+      +(hp?'<a class="btn sm sec" href="https://wa.me/'+hp+'" target="_blank" rel="noopener" style="width:auto;margin:0;text-decoration:none">WhatsApp</a>':'')
+      +'<button type="button" class="btn sm sec" data-thdetail="'+esc(TH_MEM.uid)+'" style="width:auto;margin:0">Detail</button><button type="button" class="th-x" id="thMemX" title="Tutup">✕</button></div>'
+      +(m.err?'<div class="res bad">Riwayat gagal dimuat: '+esc(m.err)+'</div>':'')
+      +'<div class="th-mk"><span><b>'+num(bel.length)+'</b> belanja</span><span><b>'+rp(tot)+'</b> total</span><span>pertama <b>'+(rows.length?esc(thWaktu(rows[rows.length-1].ts)):'-')+'</b></span><span>terakhir <b>'+(rows.length?esc(thWaktu(rows[0].ts)):'-')+'</b></span></div>'
+      +(rows.length?'<div class="th-st" style="margin:12px 0 6px">Outlet tempat belanja</div><div class="th-tab"><div class="th-tr th-th th-m"><span>Outlet</span><span>Kali</span><span>Total</span><span>Terakhir</span></div>'
+        +L.map(function(o){ return '<div class="th-tr th-m"><span class="th-on"><b>'+esc(o.nm)+'</b></span><span>'+num(o.n)+'</span><span><b>'+rp(o.t)+'</b></span><span class="th-lst">'+esc(thWaktu(o.last))+'</span></div>'; }).join('')+'</div>'
+        +'<div class="th-st" style="margin:14px 0 2px">Semua transaksi</div>'
+        +show.map(function(x){ var d=new Date(x.ts), kas=x.kind?(TH_KIND[x.kind]||x.kind):((TH_STAFF&&TH_STAFF[x.staff])||'Kasir');
+          return '<div class="th-li"><div class="th-lt2"><b>'+thJam(d)+'</b><small>'+TH_HARI[d.getDay()]+', '+thTgl(d, d.getFullYear()!==new Date().getFullYear())+'</small></div><div class="grow"><b style="font-size:.84rem">'+esc(x.outlet||'-')+'</b><div class="sub">'+esc(kas)+(x.reason?' · '+esc(x.reason):'')+'</div></div><div class="th-lv"><b>'+(x.nominal?rp(x.nominal):'—')+'</b><small class="'+(x.points<0?'neg':'')+'">'+(x.points>0?'+':'')+num(x.points)+' poin</small></div></div>'; }).join('')
+        +(rows.length>15?'<button type="button" class="btn sm sec th-more" id="thMemAll">'+(TH.memAll?'Ringkas':'Tampilkan semua ('+num(rows.length)+(rows.length>=300?'+':'')+')')+'</button>':'')
+      :'<div class="th-empty">Member ini belum punya transaksi.</div>')
+      +'</div>';
+  }
+  async function thStaffLoad(){ if(TH_STAFF) return; TH_STAFF={}; try{ (await O.listStaff()).forEach(function(s){ TH_STAFF[s.uid]=s.name||s.outlet||''; }); }catch(e){} thDraw(); thMemDraw(); }
   function thDrawList(){
     var box=document.getElementById('thList'); if(!box) return;
     var q=TH.q.trim().toLowerCase(), rows=thFilter(TH_ROWS).filter(function(x){ return !q || (x.name||'').toLowerCase().indexOf(q)>=0; });
     var P=20, pages=Math.max(1, Math.ceil(rows.length/P)); TH.page=Math.min(TH.page, pages-1); var pr=rows.slice(TH.page*P, TH.page*P+P);
-    var multiDay=TH_R && (TH_R[1]-TH_R[0])>864e5;
     box.innerHTML=(pr.length?pr.map(function(x){ var d=new Date(x.ts), kas=x.kind?(TH_KIND[x.kind]||x.kind):((TH_STAFF&&TH_STAFF[x.staff])||'Kasir');
-        return '<div class="th-li"><div class="th-lt2"><b>'+String(d.getHours()).padStart(2,'0')+'.'+String(d.getMinutes()).padStart(2,'0')+'</b>'+(multiDay?'<small>'+thTgl(d)+'</small>':'')+'</div>'
-          +'<div class="grow"><a class="link" data-thuid="'+esc(x.uid)+'" role="button" tabindex="0">'+esc(x.name||'(tanpa nama)')+'</a><div class="sub">'+esc(x.outlet||'-')+' · '+esc(kas)+(x.reason?' · '+esc(x.reason):'')+'</div></div>'
+        return '<div class="th-li"><div class="th-lt2"><b>'+thJam(d)+'</b><small>'+TH_HARI[d.getDay()]+', '+thTgl(d)+'</small></div>'
+          +'<div class="grow"><a class="link" data-thuid="'+esc(x.uid)+'" data-nm="'+esc(x.name||'')+'" role="button" tabindex="0">'+esc(x.name||'(tanpa nama)')+'</a><div class="sub">'+esc(x.outlet||'-')+' · '+esc(kas)+(x.reason?' · '+esc(x.reason):'')+'</div></div>'
           +'<div class="th-lv"><b>'+(x.nominal?rp(x.nominal):'—')+'</b><small class="'+(x.points<0?'neg':'')+'">'+(x.points>0?'+':'')+num(x.points)+' poin</small></div></div>'; }).join('')
       :'<div class="th-empty">Tidak ada transaksi yang cocok.</div>')
       +(pages>1?'<div class="th-pg"><button type="button" class="btn sm sec" data-thpg="-1"'+(TH.page?'':' disabled')+'>‹ Sebelumnya</button><span class="sub">Hal. '+(TH.page+1)+' dari '+pages+' · '+num(rows.length)+' transaksi</span><button type="button" class="btn sm sec" data-thpg="1"'+(TH.page<pages-1?'':' disabled')+'>Berikutnya ›</button></div>':'');

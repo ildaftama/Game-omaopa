@@ -13,7 +13,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, deleteDoc, addDoc, onSnapshot, increment, serverTimestamp,
-  runTransaction, collection, getDocs, getCountFromServer, getAggregateFromServer, sum, query, orderBy, where, limit, startAfter, documentId, arrayUnion
+  runTransaction, collection, getDocs, getCountFromServer, getAggregateFromServer, sum, count, query, orderBy, where, limit, startAfter, documentId, arrayUnion
 } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
 import {
   getStorage, ref as storageRef, uploadBytes, getBytes, getDownloadURL
@@ -615,7 +615,7 @@ async function markVoucherUsed(code){
 async function getMemberByUid(uid){
   uid=(uid||'').trim(); if(!uid) return null;
   try{ const s=await getDoc(doc(db,'users',uid)); if(!s.exists()) return null; const d=s.data();
-    return { uid:uid, name:d.name||'', phone:d.phone||'', points:(typeof d.points==='number')?d.points:0, lifetimeSpend:d.lifetimeSpend||0 }; }
+    return { uid:uid, name:d.name||'', phone:d.phone||'', points:(typeof d.points==='number')?d.points:0, lifetimeSpend:d.lifetimeSpend||0, homeOutlet:d.homeOutlet||'', createdAt:(d.createdAt&&d.createdAt.seconds)?d.createdAt.seconds*1000:0 }; }
   catch(e){ return null; }
 }
 const EARN_PER_POINT = 4000;   // Rp per 1 poin
@@ -769,6 +769,29 @@ async function listMemberTransactionsPaged(uid, opts){
 async function txnRange(fromMs, toMs){
   if(!(await isAdmin())) throw { message:'Khusus admin.' };
   const snap=await getDocs(query(collection(db,'transactions'), where('createdAt','>=',new Date(fromMs)), where('createdAt','<',new Date(toMs))));
+  const arr=[];
+  snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, uid:x.uid||'', name:x.name||'', nominal:Number(x.nominal)||0, points:Number(x.points)||0, kind:x.kind||'', outlet:String(x.outlet||'').trim(), staff:x.staffUid||'', by:x.byName||'', reason:x.reason||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }); });
+  return arr;
+}
+// Ringkasan server (count + sum nominal) — biaya ±1 read per 1000 transaksi, tanpa mengunduh dokumen.
+// names: daftar outlet (dipecah per 30 untuk 'in'); belanja: hanya nominal > 0.
+async function txnAgg(fromMs, toMs, names, belanja){
+  if(!(await isAdmin())) throw { message:'Khusus admin.' };
+  const chunks=[]; if(names && names.length){ for(let i=0;i<names.length;i+=30) chunks.push(names.slice(i,i+30)); } else chunks.push(null);
+  let n=0, total=0;
+  for(const ch of chunks){
+    const cons=[]; if(ch) cons.push(where('outlet','in',ch));
+    cons.push(where('createdAt','>=',new Date(fromMs)), where('createdAt','<',new Date(toMs)));
+    if(belanja) cons.push(where('nominal','>',0));
+    const a=await getAggregateFromServer(query(collection(db,'transactions'), ...cons), { n:count(), t:sum('nominal') });
+    n+=a.data().n||0; total+=a.data().t||0;
+  }
+  return { n:n, total:total };
+}
+// Semua transaksi satu member (terbaru dulu), maks n.
+async function txnByMember(uid, n){
+  if(!(await isAdmin())) throw { message:'Khusus admin.' };
+  const snap=await getDocs(query(collection(db,'transactions'), where('uid','==',uid), orderBy('createdAt','desc'), limit(n||300)));
   const arr=[];
   snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, uid:x.uid||'', name:x.name||'', nominal:Number(x.nominal)||0, points:Number(x.points)||0, kind:x.kind||'', outlet:String(x.outlet||'').trim(), staff:x.staffUid||'', by:x.byName||'', reason:x.reason||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }); });
   return arr;
@@ -2555,7 +2578,7 @@ window.OmaOpa = {
   redeem, listVouchers, listRewardsPublic,
   isStaff, findVoucher, markVoucherUsed,
   getMemberByUid, awardPoints, getStaffOutlet,
-  getStaffInfo, listTransactions, listUsedVouchers, voucherStats,repeatRateByOutlet, avgTransactionStats, memberOutletSummary, memberSignups, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, txnRange, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
+  getStaffInfo, listTransactions, listUsedVouchers, voucherStats,repeatRateByOutlet, avgTransactionStats, memberOutletSummary, memberSignups, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, txnRange, txnAgg, txnByMember, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
   isAdmin, isSuper, isMaster, isHRD, getMemberByPhone, listMembers, listMembersPage, listMembersWhere, memberStats, getMemberScore,
   adminAdjustPoints, adminSetPoints, adminSetScore, adminResetPoints, adminClearTransactions, deleteTransaction,
   listOutlets, listPublicOutlets, addOutlet, updateOutlet, deleteOutlet, seedOutlets, parseMapsLatLng, buildMapsLink,
