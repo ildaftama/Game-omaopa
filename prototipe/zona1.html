@@ -7439,7 +7439,7 @@ onEl.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target===onEl){
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!onEl.hidden){e.stopPropagation();onClose();}},true);
 {const _ci=closeInv;closeInv=function(){if(!onEl.hidden)onEl.hidden=true;_ci();};}
 const ONORD=['judul'].concat(GMBAB.map(b=>b.id));
-function onName(id){return id==='judul'?'Di halaman utama':(wbBabN(id)||id);}
+function onName(id){return String(id==='judul'?'Di halaman utama':(wbBabN(id)||id)).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');} // escape: bab dari presence ditulis tanpa login (audit keamanan 19 Des 2026)
 function onUI(){const m=wbMaster(),d=ON.data;
   [onTP,onHP].forEach(b=>{b.hidden=!m;b.classList.toggle('off',!d);b.querySelector('b').textContent=d?d.n:(ON.err?'–':'…');
     b.setAttribute('aria-label',d?d.n+' pemain sedang main':'Pemain online');b.title='Pemain online';});
