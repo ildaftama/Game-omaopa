@@ -5,6 +5,7 @@ on:
     paths:
       - 'forecast/**'
       - 'marketing/**'
+      - 'prototipe/**'
       - '*.html'
       - '*.js'
       - 'CNAME'
