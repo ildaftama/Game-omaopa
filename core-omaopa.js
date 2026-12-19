@@ -764,6 +764,15 @@ async function listMemberTransactionsPaged(uid, opts){
     return { items:arr, hasMore:snap.docs.length===10, cursor:lastDoc };
   }catch(e){ console.error('listMemberTransactionsPaged gagal:', e); return { items:[], hasMore:false, cursor:null, error:(e&&e.message)||String(e) }; }
 }
+// Histori transaksi di Admin › Member (owner 19 Des 2026): transaksi dalam rentang waktu, ringkas.
+// Pemanggil memecah rentang per hari supaya hasilnya bisa disimpan sementara dan dipakai ulang lintas filter.
+async function txnRange(fromMs, toMs){
+  if(!(await isAdmin())) throw { message:'Khusus admin.' };
+  const snap=await getDocs(query(collection(db,'transactions'), where('createdAt','>=',new Date(fromMs)), where('createdAt','<',new Date(toMs))));
+  const arr=[];
+  snap.forEach(d=>{ const x=d.data(); arr.push({ id:d.id, uid:x.uid||'', name:x.name||'', nominal:Number(x.nominal)||0, points:Number(x.points)||0, kind:x.kind||'', outlet:String(x.outlet||'').trim(), staff:x.staffUid||'', by:x.byName||'', reason:x.reason||'', ts:(x.createdAt&&x.createdAt.seconds)?x.createdAt.seconds*1000:0 }); });
+  return arr;
+}
 async function listAdjustHistory(opts){
   if(!(await isAdmin())) return { items:[], hasMore:false, cursor:null };
   opts=opts||{};
@@ -2546,7 +2555,7 @@ window.OmaOpa = {
   redeem, listVouchers, listRewardsPublic,
   isStaff, findVoucher, markVoucherUsed,
   getMemberByUid, awardPoints, getStaffOutlet,
-  getStaffInfo, listTransactions, listUsedVouchers, voucherStats,repeatRateByOutlet, avgTransactionStats, memberOutletSummary, memberSignups, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
+  getStaffInfo, listTransactions, listUsedVouchers, voucherStats,repeatRateByOutlet, avgTransactionStats, memberOutletSummary, memberSignups, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, txnRange, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
   isAdmin, isSuper, isMaster, isHRD, getMemberByPhone, listMembers, listMembersPage, listMembersWhere, memberStats, getMemberScore,
   adminAdjustPoints, adminSetPoints, adminSetScore, adminResetPoints, adminClearTransactions, deleteTransaction,
   listOutlets, listPublicOutlets, addOutlet, updateOutlet, deleteOutlet, seedOutlets, parseMapsLatLng, buildMapsLink,
