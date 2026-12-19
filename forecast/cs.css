@@ -318,3 +318,13 @@
 .cs-adjbtn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid #cdd9e8;border-radius:999px;background:#fff;color:#2f4d73;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .cs-adjbtn b{padding:0 6px;border-radius:999px;background:#eef3f9;font-size:11px}.cs-adjbtn.on{background:#2f4d73;border-color:#2f4d73;color:#fff}.cs-adjbtn.on b{background:rgba(255,255,255,.2)}
 .cs-form .cs-adjrow{flex-direction:row;align-items:flex-start}
+
+/* Daftar pesanan: total pcs masuk Forecast (owner 2026-12-19) */
+.cs-kpis.cs-kpis3{grid-template-columns:repeat(3,minmax(120px,190px)) 1fr}
+.cs-kpi-pcs{background:#f3f8fb!important;border-color:#d6e6ef!important}
+.cs-kpi-pcs b{color:#1f3a5f}
+.cs-kpi-twin{margin-top:3px;color:#5b6b79!important}
+.cs-kpi-twin strong{color:#1f3a5f}
+@media (max-width:900px){.cs-kpis.cs-kpis3{grid-template-columns:1fr 1fr}.cs-kpis.cs-kpis3 .cs-kpi-pcs{grid-column:1/-1}}
+.cs-kpi-fac{font-style:normal;font-size:14px;font-weight:700;color:#5b6b79;margin-left:6px}
+.cs-tabs em.pcs{background:#e8f3ef;color:#1c6b49}

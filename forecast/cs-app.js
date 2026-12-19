@@ -283,10 +283,14 @@ function paint(){
  root.innerHTML=`<nav class="cs-tabs" id="cs-tabs" aria-label="Menu CS"></nav><div id="cs-banner"></div><div id="cs-view"></div><div id="cs-modal"></div>`;
  paintTabs();paintView();
 }
+// Pcs kue masuk Forecast per pesanan (12 kue inti + Sweet Layer) -- sama dengan yang dihitung Buat forecast.
+const pcsOf=o=>(o.items||[]).filter(it=>it.p>=0||slOf(it)).reduce((s2,it)=>s2+(Number(it.q)||0),0);
+function pcsBadge(d){const L=S.orders.filter(o=>o.status!=='batal'&&o.date===d);const f=L.filter(o=>o.outlet===FACTORY).reduce((a,o)=>a+pcsOf(o),0),all=L.reduce((a,o)=>a+pcsOf(o),0);
+ return all?` <em class="pcs" title="Total pcs pesanan masuk Forecast untuk kiriman besok (termasuk Adjust), sama dengan tab 2 · Pesanan di Buat forecast">besok ${nf(all-f)}${f?` + pabrik ${nf(f)}`:''} pcs</em>`:'';}
 function paintTabs(){
  const el=$('cs-tabs');if(!el)return;const t=today(),up=S.orders.filter(o=>o.status!=='batal'&&o.date>=t).length,bad=compare().bad.length;
  const tabsAll=canEdit()?null:['list','cek'];const inc=S.orders.filter(o=>o.status!=='batal'&&o.date>=addD(t,-1)&&missing(o).length).length,chg=productChanges().length;
- el.innerHTML=[['kasir','Input pesanan'],['list',`Daftar pesanan${up?` <em>${up}</em>`:''}${inc?` <em class="bad" title="belum lengkap">${inc} belum lengkap</em>`:''}`],['cek',`Cocokkan sheet${bad?` <em class="bad">${bad}</em>`:''}`],['produk',`Atur menu${chg?` <em class="bad">${chg}</em>`:''}`]].filter(([k])=>!tabsAll||tabsAll.includes(k)).map(([k,l])=>`<button type="button" data-view="${k}" class="${S.view===k?'on':''}" aria-pressed="${S.view===k}">${l}</button>`).join('')+(!canEdit()?'<span class="cs-editing view">Lihat saja · pesanan diisi oleh Admin CS</span>':'')+(S.editId?`<span class="cs-editing">Sedang mengubah pesanan ${esc(S.order.customer||'')}</span>`:'');
+ el.innerHTML=[['kasir','Input pesanan'],['list',`Daftar pesanan${up?` <em>${up}</em>`:''}${pcsBadge(addD(t,1))}${inc?` <em class="bad" title="belum lengkap">${inc} belum lengkap</em>`:''}`],['cek',`Cocokkan sheet${bad?` <em class="bad">${bad}</em>`:''}`],['produk',`Atur menu${chg?` <em class="bad">${chg}</em>`:''}`]].filter(([k])=>!tabsAll||tabsAll.includes(k)).map(([k,l])=>`<button type="button" data-view="${k}" class="${S.view===k?'on':''}" aria-pressed="${S.view===k}">${l}</button>`).join('')+(!canEdit()?'<span class="cs-editing view">Lihat saja · pesanan diisi oleh Admin CS</span>':'')+(S.editId?`<span class="cs-editing">Sedang mengubah pesanan ${esc(S.order.customer||'')}</span>`:'');
 }
 function paintBanner(){
  const el=$('cs-banner');if(!el)return;const bad=compare().bad,chg=productChanges();
@@ -345,6 +349,9 @@ function listView(){
  const adjAll=allOrd().filter(o=>isAdj(o)&&o.status!=='batal'&&(S.listMissing||(o.date>=from&&o.date<=to))).length;
  const shown=allOrd().filter(o=>(!!S.listAdj===isAdj(o))&&(S.listMissing?missing(o).length&&o.status!=='batal'&&o.date>=addD(t,-1):o.date>=from&&o.date<=to)&&(!S.listOutlet||o.outlet===S.listOutlet)&&(!q||String(o.customer||'').toLowerCase().includes(q)||String(o.phone||'').includes(q))).sort((a,b)=>inMs(b)-inMs(a)||atMs(b)-atMs(a));
  const act=shown.filter(o=>o.status!=='batal'),core=Array(12).fill(0);for(const o of act)for(const it of o.items||[])if(it.p>=0)core[it.p]+=it.q;const sl=slTotals(act);
+ // Owner 2026-12-19: total pcs kue masuk Forecast, supaya forecaster bisa cek sekilas dengan Buat forecast › Ringkasan.
+ const pcsT=act.reduce((a,o)=>a+pcsOf(o),0),pcsF=act.filter(o=>o.outlet===FACTORY).reduce((a,o)=>a+pcsOf(o),0);
+ const twin=S.listMissing||q?0:allOrd().filter(o=>isAdj(o)!==!!S.listAdj&&o.status!=='batal'&&o.date>=from&&o.date<=to&&(!S.listOutlet||o.outlet===S.listOutlet)).reduce((a,o)=>a+pcsOf(o),0);
  const byDate=new Map();for(const o of act){const g=byDate.get(o.date)||{n:0,rp:0,pcs:0,lunas:0,out:new Set()};g.n++;g.rp+=o.total||0;g.pcs+=(o.items||[]).filter(it=>it.p>=0||slOf(it)).reduce((s,it)=>s+it.q,0);if(o.pay==='lunas')g.lunas++;g.out.add(o.outlet);byDate.set(o.date,g);}
  const open=S.listOpen||S.listMissing||!!q;
  const months=[];{let [y,m]=t.slice(0,7).split('-').map(Number);m+=2;if(m>12){m-=12;y++;}for(let k=0;k<14;k++){const v=`${y}-${String(m).padStart(2,'0')}`;if(v<'2026-10')break;months.push(v);m--;if(!m){m=12;y--;}}}
@@ -365,7 +372,7 @@ function listView(){
   <div class="cs-filt"><button type="button" data-lmiss class="cs-missbtn ${S.listMissing?'on':''}">Belum lengkap <b>${nf(missN)}</b></button><button type="button" data-ladj class="cs-adjbtn ${S.listAdj?'on':''}" title="Pesanan harga HPP pabrik: tidak dihitung ke omzet">Adjust <b>${nf(adjAll)}</b></button>${outSel}<input data-lq type="search" placeholder="Cari nama / HP" value="${esc(S.listQ)}"></div>
   ${S.listErr?`<p class="cs-warn">${esc(S.listErr)}</p>`:''}${S.old?.busy?'<p class="cs-note">Memuat pesanan lama…</p>':S.old?.err?'<p class="cs-warn">Pesanan lama belum bisa dibaca.</p>':''}
   <h3 class="cs-lttl">${S.listAdj?'Adjust (HPP pabrik) · ':''}${esc(label)}${S.listOutlet?` · ${esc(S.listOutlet===FACTORY?'Pabrik':outletName(S.listOutlet))}`:''}</h3>
-  <div class="cs-kpis"><div><span>Pesanan</span><b>${nf(act.length)}</b>${shown.length>act.length?`<small>${nf(shown.length-act.length)} batal</small>`:''}</div><div><span>${S.listAdj?'Nilai HPP (bukan omzet)':'Total nilai'}</span><b>${rp(act.reduce((s,o)=>s+(o.total||0),0))}</b></div><div class="wide"><span>Kue masuk Forecast</span><p>${core.map((v,p)=>v?`<em>${esc(CORE[p])} <b>${nf(v)}</b></em>`:'').join('')}${sl.map(([l,v])=>`<em class="sl">${esc(l)} <b>${nf(v)}</b></em>`).join('')}${core.some(v=>v)||sl.length?'':'—'}</p></div></div>
+  <div class="cs-kpis cs-kpis3"><div><span>Pesanan</span><b>${nf(act.length)}</b>${shown.length>act.length?`<small>${nf(shown.length-act.length)} batal</small>`:''}</div><div><span>${S.listAdj?'Nilai HPP (bukan omzet)':'Total nilai'}</span><b>${rp(act.reduce((s,o)=>s+(o.total||0),0))}</b></div><div class="cs-kpi-pcs"><span>Total pcs masuk Forecast</span><b>${nf(pcsT-pcsF)}</b>${pcsF?`<i class="cs-kpi-fac">+ pabrik ${nf(pcsF)}</i>`:''}${twin?`<small class="cs-kpi-twin">+ ${nf(twin)} pcs ${S.listAdj?'non-Adjust':'Adjust'} → <strong>${nf(pcsT+twin)} pcs</strong> di Forecast</small>`:''}</div><div class="wide"><span>Kue masuk Forecast</span><p>${core.map((v,p)=>v?`<em>${esc(CORE[p])} <b>${nf(v)}</b></em>`:'').join('')}${sl.map(([l,v])=>`<em class="sl">${esc(l)} <b>${nf(v)}</b></em>`).join('')}${core.some(v=>v)||sl.length?'':'—'}</p></div></div>
   ${recap}
   ${shown.length?`<button type="button" class="cs-toggle" data-ltoggle aria-expanded="${open}">${open?'Sembunyikan daftar pesanan ▴':`Tampilkan daftar pesanan (${nf(shown.length)}) ▾`}</button>`:'<p class="cs-empty">Belum ada pesanan untuk pilihan ini.</p>'}
   ${open&&shown.length?`<div class="cs-orders">${list}</div>`:''}</section>`;
