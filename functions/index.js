@@ -75,9 +75,12 @@ async function peranPengguna(req) {
   const [st, kw, daftar] = await Promise.all([db.doc('staff/' + uid).get(), db.doc('karyawan/' + uid).get(), bacaPeranAkses()]);
   const x = st.exists ? st.data() : {}, email = (req.auth.token && req.auth.token.email) || '';
   let id = 'karyawan';
-  if (kw.exists && kw.data().peran === 'gm' && daftar.gm) id = 'gm';          // GM punya akun sendiri (setara Master), dibedakan dari akun Master nomor HP
-  else if (x.master === true || email.split('@')[0] === MASTER_PHONE) id = 'master';
-  else if (kw.exists && kw.data().peran && daftar[kw.data().peran]) id = kw.data().peran;
+  // Audit keamanan 19 Des 2026: peran dari dok karyawan hanya berlaku bila sudah disetujui HRD & aktif
+  // (dok karyawan bisa dibuat sendiri oleh pendaftar), dan Master lewat email harus akun nomor HP persis.
+  const kv = kw.exists && kw.data().approvalStatus === 'approved' && kw.data().active !== false ? kw.data() : {};
+  if (kv.peran === 'gm' && daftar.gm) id = 'gm';          // GM punya akun sendiri (setara Master), dibedakan dari akun Master nomor HP
+  else if (x.master === true || email === MASTER_PHONE + '@phone.omaopa.fun') id = 'master';
+  else if (kv.peran && daftar[kv.peran]) id = kv.peran;
   else if (x.hrd === true && daftar.hrd) id = 'hrd';
   return { uid, peran: id, nama: daftar[id].nama, izin: daftar[id].izin, urut: (id === 'master' || id === 'gm') ? 0 : (Number(daftar[id].urut) || 6), daftar };
 }
@@ -790,6 +793,8 @@ async function karyawanAktifCache() {
 }
 async function timDari(uid) {
   const [kw, hr] = await Promise.all([db.doc('karyawan/' + uid).get(), db.doc('karyawanHR/' + uid).get()]);
+  // audit keamanan 19 Des 2026: lingkup tim hanya untuk akun karyawan yang sudah disetujui & aktif
+  if (!kw.exists || kw.data().approvalStatus !== 'approved' || kw.data().active === false) return { lingkup: { lvl: 'staff', kosong: true }, anggota: [] };
   const l = lingkupDari(kw.data() || {}, hr.data() || {});
   if (l.kosong) return { lingkup: l, anggota: [] };
   const [snapK, snapH] = await karyawanAktifCache();
