@@ -116,7 +116,11 @@ async function ensureDoc(extra){
   const unsynced = parseInt(lsGet(LS_UNSYNCED)||'0',10) || 0;
   // Poin hanya ditambah server (audit keamanan 19 Des 2026): dok baru mulai 0, poin sebelum login digabung lewat fungsi poinMember (ada batas harian).
   if(!snap.exists()){
-    await setDoc(ref, Object.assign({ points: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, extra||{}));
+    try{ await setDoc(ref, Object.assign({ points: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, extra||{})); }
+    catch(e){ // dok keburu dibuat proses login yang berjalan bersamaan (createdAt tidak boleh diubah) -> simpan profilnya saja
+      if(!extra) throw e;
+      await setDoc(ref, Object.assign({updatedAt:serverTimestamp()}, extra), {merge:true});
+    }
   } else {
     if(extra) await setDoc(ref, Object.assign({updatedAt:serverTimestamp()}, extra), {merge:true});
   }
@@ -233,7 +237,7 @@ async function registerPhonePin(data){
   if(rc){ try{ const rm=await getDoc(doc(db,'refcodes',rc)); if(rm.exists()){ const ru=(rm.data().uid||''); if(ru && ru!==user.uid) referredBy=ru; } }catch(e){} }
   // buat kode referral unik untuk akun ini
   const myCode=await ensureUniqueRefCode();
-  await ensureDoc({ name:name.trim(), nameLower:name.trim().toLowerCase(), phone:normPhone(phone), gender, age, dob, occupation, homeOutlet, consent:true, provider:'phone', profileComplete:true, refCode:myCode, referredBy:referredBy, refRewarded:false });
+  await ensureDoc({ name:name.trim(), nameLower:name.trim().toLowerCase(), phone:normPhone(phone), gender, age, dob, occupation, homeOutlet, consent:true, provider:'phone', profileComplete:true, refCode:myCode, referredBy:referredBy });   // refRewarded JANGAN dikirim: rules users melarang member menulisnya (seluruh simpan profil ikut ditolak)
   try{ await setDoc(doc(db,'refcodes',myCode), { uid:user.uid, name:name.trim(), createdAt:serverTimestamp() }); }catch(e){}
   pushToSheet({
     type: 'member',
