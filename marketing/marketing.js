@@ -212,6 +212,7 @@ if (DEV) {
       if (d.aksi === 'biayaRinci') return { ringkas: { judul: 'Bolu ogura lembut, cek outlet terdekat!' }, hasil: { skor: 62, keputusan: 'perlu diperbaiki', ringkasan: 'Uji: teks cukup jelas, tapi budget terlalu tipis untuk 10 outlet.', kekuatan: ['Produk terlihat jelas di 2 detik pertama'], risiko: ['Rp5.000/outlet/hari terlalu kecil'], saran: [{ judul: 'Fokus ke 4 outlet terlaris', alasan: 'CTR outlet ini 1,8× rata-rata', bagian: 'sasaran' }], budget: { harian: 80000, hari: 5, alasan: 'Sesuai iklan winning bulan lalu' }, teks_alternatif: 'Bolu ogura lembut, baru keluar oven — mampir ke outlet terdekat!', meta: { oleh: 'Rina', pada: new Date(now).toISOString(), rp: 2100, gambar: 1 } } };
       if (d.aksi === 'biaya') { const L = []; for (let i = 0; i < 26; i++) L.push({ id: 'ai' + i, pada: new Date(now - i * 5.5 * 864e5).toISOString(), oleh: i % 3 ? 'Anisa' : 'Rina', peran: i % 3 ? 'penyetuju' : 'pengaju', rp: 1400 + (i * 137) % 900, masuk: 9000, keluar: 2500, skor: 40 + (i * 7) % 50, ringkasan: 'Uji', ringkas: { tujuan: 'Datang ke outlet', harian: 60000, hari: 7 } }); return { list: L, hariIni: 3 }; }
       const x = mem.ik.find(y => y.id === d.id); if (x) Object.assign(x, { status: { setujui: 'disetujui', tolak: 'ditolak', batal: 'dibatalkan' }[d.aksi], diputuskanNama: ME.master ? 'Master' : 'Uji', diputuskanPada: new Date().toISOString(), catatan: d.catatan || '', kabarBaru: x.diajukanOleh !== me }); return { ok: true }; }
+    if (fn === 'mkPasang' && d.aksi === 'materi') { await new Promise(r => setTimeout(r, 700)); if (d.id === 'i9') throw { message: 'Uji: materi gagal dimuat.' }; return d.id === 'g1' ? { jenis: 'gambar', url: D.ig?.posts?.find(p => p.img)?.img || '' } : { jenis: 'video', url: './.dev-video.mp4', poster: '', ig: d.id === 'i1' ? 'https://www.instagram.com/omaopa/' : '' }; }
     if (fn === 'mkPasang' && d.aksi === 'arsip') { await new Promise(r => setTimeout(r, 600)); const L = [];
       const mk = (i, k, kn, n, h, b, st = {}) => ({ id: 'ar' + i, nama: n, arsip: `2026-12-${h}T16:18:57+0700`, kamp: k, kampNama: kn, obj: 'OUTCOME_ENGAGEMENT', kampArsip: true, kampWaktu: `2026-12-${h}T16:18:57+0700`, kampHarian: 0, set: 's' + k, setHarian: 50000, setTotal: 0, thumb: '', boost: false, belanja: b, tayang: b / 20, jangkau: b / 30, klik: 0, chat: Math.round(b / 9000), tayangAwal: `2026-12-${String(+h - 3).padStart(2, '0')}`, tayangAkhir: `2026-12-${h}`, ...st });   // uji lokal: angka ditimpa arIsi bila id ada di data harian
       L.push(mk(1, 'k1', 'Lupa beli oleh-oleh pas liburan di Solo, Semarang, · 2026-12-18 · web', 'Lupa beli oleh-oleh pas liburan di Solo, Semarang, · 2026-12-18 · web', '18', 6440, { web: 'w1' }));
@@ -3545,6 +3546,31 @@ async function ikPasang(el, id, aksi = 'pasang') {
     if (n <= 3) setTimeout(() => { if (!IK.busy && document.body.contains(el)) ikPasang(el, id); }, DEV ? 3000 : 45000); }
   return ikDaftar(el);
 }
+// Materi pengajuan bisa diputar sebelum diputuskan (owner 21 Des). Elemen disimpan per pengajuan supaya video tidak
+// terulang dari awal saat daftar digambar ulang (mis. ketika Tanya AI ditekan).
+const IKM = {};
+function ikMatIsi(box, id) {
+  const m = IKM[id], r = m.r;
+  const ig = r?.ig ? `<a href="${esc(r.ig)}" target="_blank" rel="noopener">Buka di Instagram ↗</a>` : '';
+  if (m.err || !r) box.innerHTML = `<div class="ik-mv"><span>${esc(m.err || 'Materi gagal dimuat.')}</span><button type="button" class="mk-quiet" data-ikmatulang="${esc(id)}">Coba lagi</button></div>`;
+  else if (r.jenis === 'video') {
+    box.innerHTML = `<video controls playsinline preload="metadata" referrerpolicy="no-referrer"${r.poster ? ` poster="${esc(r.poster)}"` : ''} src="${esc(r.url)}${r.poster ? '' : '#t=0.1'}"></video>${ig ? `<small>${ig}</small>` : ''}`;
+    // Tautan IG/Meta punya masa berlaku: muat ulang tautannya sekali bila gagal; format tak didukung → tawarkan buka di tab baru.
+    box.querySelector('video').onerror = () => { if (!m.ulang) { m.ulang = 1; ikMatMuat(id); } else box.innerHTML = `<div class="ik-mv"><span>Video tidak bisa diputar di browser ini.</span><a href="${esc(r.url)}" target="_blank" rel="noopener">Buka videonya di tab baru ↗</a></div>`; };
+  } else if (r.jenis === 'gambar' && r.url) box.innerHTML = `<img src="${esc(r.url)}" alt="Materi iklan" referrerpolicy="no-referrer">${ig ? `<small>${ig}</small>` : ''}`;
+  else box.innerHTML = `${r.poster ? `<img src="${esc(r.poster)}" alt="Materi iklan" referrerpolicy="no-referrer">` : ''}<small>${ig || 'File materinya sudah tidak tersimpan.'}</small>`;
+}
+function ikMatMuat(id) {
+  const m = IKM[id]; m.err = '';
+  CALL('mkPasang', { aksi: 'materi', id }).then(r => { m.r = r; }).catch(e => { m.err = errMsg(e, 'Materi gagal dimuat.'); }).finally(() => ikMatIsi(m.el, id));
+}
+function ikMatPasang(el) {
+  for (const t of el.querySelectorAll('[data-ikmat]')) {
+    const id = t.dataset.ikmat;
+    if (!IKM[id]) { const box = document.createElement('div'); box.className = 'ik-mat'; box.innerHTML = '<div class="ik-mv"><i class="bz-spin"></i><span>Memuat materi iklan…</span></div>'; IKM[id] = { el: box }; ikMatMuat(id); }
+    t.replaceWith(IKM[id].el);
+  }
+}
 function ikItem(x, mode) {
   const r = x.ringkas || {}, st = ST_NM[x.status] || [x.status, ''], wait = x.status === 'menunggu', busy = IK.busy === x.id, A = IK.ai[x.id] || {};
   const open = IK.open ? IK.open === x.id : mode === 'approval' && wait;
@@ -3552,7 +3578,7 @@ function ikItem(x, mode) {
     <span class="ik-hb"><b class="ik-t">${esc(r.judul || 'Iklan tanpa teks')}</b><span class="ik-chips"><span class="mk-chip ${st[1]}">${st[0]}</span>${aiMini(x.aiPengaju, 'staf')}${aiMini(x.aiPenyetuju, 'manajer')}</span>
     <small>${mode === 'approval' ? `Dari ${esc(x.diajukanNama || '')} · ` : ''}${tglJam(x.diajukanPada)}${r.harian ? ` · ${rpFull(r.harian * r.hari)}` : ''}${x.diputuskanNama && x.status !== 'menunggu' ? ` · ${st[0].toLowerCase()} oleh ${esc(x.diputuskanNama)}` : ''}</small></span><i class="ik-car">${open ? '▴' : '▾'}</i></button>`;
   if (!open) return `<li class="ik-it">${head}</li>`;
-  const body = `<div class="ik-body"><div class="ik-l">${r.teks ? `<p class="ik-teks">${esc(r.teks)}</p>` : ''}${ikRows(r)}
+  const body = `<div class="ik-body"><div class="ik-l"><div class="ik-mat" data-ikmat="${esc(x.id)}"></div>${r.teks ? `<p class="ik-teks">${esc(r.teks)}</p>` : ''}${ikRows(r)}
     ${x.catatan ? `<p class="ik-note"><b>Catatan ${esc(x.diputuskanNama || 'penyetuju')}:</b> ${esc(x.catatan)}</p>` : ''}
     ${x.status === 'disetujui' ? ikMeta(x, mode) : ''}</div><div class="ik-r">
     ${x.aiPengaju ? `<details class="ik-aid"${mode === 'approval' && !x.aiPenyetuju ? ' open' : ''}><summary>Analisa AI saat diajukan · skor ${esc(x.aiPengaju.skor)}</summary>${aiRes(x.aiPengaju)}</details>` : mode === 'approval' ? '<p class="ik-muted">Pengaju tidak meminta analisa AI.</p>' : ''}
@@ -3724,7 +3750,7 @@ function vBuat(el) {
   // Label "Tahap pengembangan" dihapus (owner 16 Des: fitur selesai). Akun tanpa hak draf tetap diberi tahu kenapa tidak bisa mengajukan.
   const dev = E ? '' : `<div class="bz-dev">Akun Anda hanya bisa melihat. Untuk membuat & mengajukan iklan, minta Manajer Marketing mencentang <b>Tulis draf</b> pada jenis akun Anda.</div>`;
   if (sub === 'draf') { el.innerHTML = `<div class="bz">${dev}${tabs}${vDrafList()}</div>`; return ikEvents(el); }
-  if (sub !== 'buat') { el.innerHTML = `<div class="bz">${dev}${tabs}${vIkList(sub)}</div>`; return ikEvents(el); }
+  if (sub !== 'buat') { el.innerHTML = `<div class="bz">${dev}${tabs}${vIkList(sub)}</div>`; ikMatPasang(el); return ikEvents(el); }
   let posts = (D.ig?.posts || []).slice().sort((x, y) => y.d.localeCompare(x.d)).slice(0, 8);
   // Postingan terpilih (mis. dari rekomendasi) selalu tampil di grid walau bukan 8 terbaru.
   if (b.post && !posts.some(p => p.url === b.post)) { const sp = (D.ig?.posts || []).find(p => p.url === b.post); if (sp) posts = [sp, ...posts.slice(0, 7)]; }
@@ -3825,6 +3851,7 @@ function ikEvents(el) {
   el.onclick = async e => {
     const sb = e.target.closest('[data-bzsub]'); if (sb) { S.bzSub = sb.dataset.bzsub; bkMsg = ''; return re(); }
     if (e.target.closest('.ik-body')?.contains(e.target) && e.target.closest('summary')) return;
+    const mu = e.target.closest('[data-ikmatulang]'); if (mu) { const id = mu.dataset.ikmatulang; mu.disabled = true; mu.textContent = 'Memuat…'; return ikMatMuat(id); }
     const op = e.target.closest('[data-ikopen]'); if (op) { const id = op.dataset.ikopen, isOpen = !!op.closest('.ik-it.on'); IK.open = isOpen ? '_' : id; return re(); }
     const L = [...(IK.approval || []), ...(IK.milik || [])];
     const ia = e.target.closest('[data-ikai]'); if (ia && isPenyetuju()) { const id = ia.dataset.ikai, x = L.find(y => y.id === id); if (!x || IK.ai[id]?.busy) return;

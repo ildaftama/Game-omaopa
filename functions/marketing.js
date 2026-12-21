@@ -646,6 +646,28 @@ async function pasangKeMeta(tok, id, s, aktif, gambar, video) {
     e.ids = ids; throw e;
   }
 }
+// Materi pengajuan untuk dilihat sebelum memutuskan (owner 21 Des): video unggahan (tautan Storage bertoken), video/foto
+// postingan IG (tautan segar dari Meta — yang tersimpan cepat kedaluwarsa), atau gambar unggahan. Hanya penyetuju & pengajunya.
+async function materiIklan(p, d, tok) {
+  const id = potong(d.id, 60) || '-', s = await db().doc('marketingIklan/' + id).get();
+  if (!s.exists) throw new HttpsError('not-found', 'Pengajuan tidak ditemukan.');
+  if (!isPenyetuju(p) && s.get('diajukanOleh') !== p.uid) throw new HttpsError('permission-denied', 'Bukan pengajuan Anda.');
+  const ps = s.get('draf')?.pasang || {}, r = s.get('ringkas') || {};
+  const simpan = async () => { const g = (await db().doc('marketingIklanGambar/' + id).get()).get('list') || []; return g[0]?.data ? `data:${g[0].type};base64,${g[0].data}` : ''; };
+  if (ps.src === 'file' && ps.video) {
+    const vp = String(ps.videoPath || ''), poster = await simpan();
+    if (vp.startsWith(VID_DIR) && (await ember().file(vp).exists())[0]) return { jenis: 'video', url: await urlVideo(vp), poster };
+    // Sudah terpasang: salinan di Storage dihapus, videonya ada di Meta.
+    const mv = s.get('meta')?.video; if (mv) { const v = await graph(tok, String(mv), { fields: 'source,picture' }).catch(() => ({})); if (v.source) return { jenis: 'video', url: v.source, poster: poster || v.picture || '' }; }
+    return { jenis: 'hilang', poster };
+  }
+  if (ps.src !== 'file' && /^\d{6,30}$/.test(String(ps.media || ''))) {
+    const v = await graph(tok, ps.media, { fields: 'media_type,media_url,thumbnail_url,permalink' }).catch((e) => { console.warn('materi IG', e.message); return {}; });
+    if (v.media_type === 'VIDEO' && v.media_url) return { jenis: 'video', url: v.media_url, poster: v.thumbnail_url || '', ig: v.permalink || '' };
+    if (v.media_url || v.permalink) return { jenis: v.media_type === 'VIDEO' ? 'hilang' : 'gambar', url: v.media_url || '', poster: v.thumbnail_url || '', ig: v.permalink || '' };
+  }
+  const g = await simpan() || r.img || ''; return g ? { jenis: 'gambar', url: g } : { jenis: 'hilang' };
+}
 async function pasang(req, KEY) {
   const p = await pengguna(req), d = req.data || {}, aksi = String(d.aksi || '');
   const tok = String(KEY.value() || '').trim();
@@ -653,6 +675,7 @@ async function pasang(req, KEY) {
     if (!p.master && !(p.jenis?.tabs || []).includes('iklan')) throw new HttpsError('permission-denied', 'Akun ini tidak bisa membuka Iklan Meta.');
     return daftarArsip(tok);
   }
+  if (aksi === 'materi') return materiIklan(p, d, tok);
   if (!isPenyetuju(p)) throw new HttpsError('permission-denied', 'Khusus Master & Manajer Marketing.');
   if (aksi === 'pulihkan') return pulihkanArsip(p, d, tok);
   if (aksi === 'cek') {   // status sambungan: izin token, akun iklan, Page, IG

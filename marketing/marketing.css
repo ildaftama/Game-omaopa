@@ -1495,6 +1495,12 @@ body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,2
 }
 .ik-l,.ik-r{display:flex;flex-direction:column;gap:10px;min-width:0}
 .ik-r:empty{display:none}
+/* Materi iklan di Approval/Pengajuan: bisa diputar sebelum diputuskan (owner 21 Des) */
+.ik-mat{margin-top:10px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.ik-mat video,.ik-mat img{display:block;max-width:100%;max-height:min(460px,62vh);border-radius:12px;background:#0f1b2d}
+.ik-mat video{min-width:min(230px,100%);min-height:180px}
+.ik-mat small,.ik-mat small a,.ik-mv a{font-size:12px;color:var(--sub)}.ik-mat small a,.ik-mv a{font-weight:600;color:var(--navy);text-decoration:none}
+.ik-mv{width:100%;min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;border-radius:12px;background:var(--bg);font-size:12.5px;color:var(--sub);text-align:center}
 
 /* Daftar ulasan rapi (16 Des): antrean lintas periode, ringkasan umur, saring outlet, urutan, 2 kolom di layar lebar */
 .rq-bar-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
