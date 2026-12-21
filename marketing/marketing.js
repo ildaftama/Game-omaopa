@@ -147,7 +147,7 @@ function ready(data) {
 let lastAct = Date.now(), newCode = false;
 for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input', 'scroll']) addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true });
 // Buat iklan: file video/gambar yang dipilih & unggahan yang sedang jalan tidak bisa disimpan → jangan muat ulang otomatis.
-const busyNow = () => !!S.popOpen || !!document.activeElement?.matches?.('input,textarea,select') || !!document.querySelector('[data-busy]') || !!IK.busy || (S.tab === 'buat' && !!BKF);
+const busyNow = () => !!S.popOpen || !!document.activeElement?.matches?.('input,textarea,select') || !!document.querySelector('[data-busy]') || !!IK.busy || AKAI.busy || AKAI.tBusy || (S.tab === 'buat' && !!BKF);
 function saveState() { try { S.tf[S.tab] = pickF(); sessionStorage.setItem('mk-restore', JSON.stringify({ at: Date.now(), tab: S.tab, tf: S.tf, gran: S.gran, scroll: scrollY })); } catch {} }
 function restoreState() {
   try { const x = JSON.parse(sessionStorage.getItem('mk-restore') || 'null'); sessionStorage.removeItem('mk-restore'); if (!x || Date.now() - x.at > 5 * 60e3) return;
@@ -2106,7 +2106,7 @@ function akHentiHtml(JN) {
 // Membuka tab Iklan aktif = notifikasi iklan dianggap terbaca.
 function akAI_seen() { if (akBaru()) { akTandaiLihat(); akBadges(); } }
 // ---------- Tab Analisa AI iklan berjalan (owner 16 Des): pilih 1 / beberapa / semua iklan → Claude Opus, data Meta real-time ----------
-const AKAI = { mode: 'semua', pilih: new Set(), f: { jenis: '', camp: '', v: '', q: '' }, catatan: '', yakin: false, busy: false, step: 0, hasil: null, err: '', riwayat: null, rOpen: '', buka: new Set(), chat: false, tq: '', tBusy: false, tErr: '' };
+const AKAI = { mode: 'semua', pilih: new Set(), f: { jenis: '', camp: '', v: '', q: '' }, catatan: '', yakin: false, busy: false, hasil: null, err: '', riwayat: null, rOpen: '', buka: new Set(), chat: false, tq: '', tBusy: false, tErr: '' };
 const AKAI_KEP = { 'scale up': ['Scale up', 'good'], pertahankan: ['Pertahankan', 'good'], 'revisi materi': ['Revisi materi', 'mid'], hentikan: ['Hentikan', 'bad'], 'tunggu data': ['Tunggu data', ''] };
 document.addEventListener('click', e => { const bk = e.target.closest?.('[data-akaibuka]'); if (!bk) return; e.stopPropagation(); const it = bk.closest('.akai-it'), id = bk.dataset.akaibuka, on = !it.classList.contains('on'); it.classList.toggle('on', on); bk.setAttribute('aria-expanded', on); on ? AKAI.buka.add(id) : AKAI.buka.delete(id); }, true);
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-akailagi]'); if (!b) return; e.stopPropagation(); const w = b.closest('.akai-lw'), cut = w.classList.toggle('cut'); b.textContent = cut ? `Lihat ${b.dataset.n} iklan lainnya ▾` : 'Tampilkan lebih sedikit ▴'; }, true);
@@ -2182,11 +2182,31 @@ function akaiKirimData(sel) {
 }
 async function akaiJalan(sel) {
   if (AKAI.busy || !sel.length) return;
-  AKAI.busy = true; AKAI.err = ''; AKAI.hasil = null; AKAI.step = 1; render();
-  const tm = [setTimeout(() => { AKAI.step = 2; if (S.tab === 'akai') render(); }, 6000), setTimeout(() => { AKAI.step = 3; if (S.tab === 'akai') render(); }, 40000)];
+  AKAI.busy = true; AKAI.err = ''; AKAI.hasil = null; aipStart('akai', false, false); Object.assign(AIP.akai, { berjalan: true, n: sel.length, foto: sel.map(x => x.a.thumb).filter(Boolean).slice(0, 10) }); render();
+  const box = document.querySelector('.akai-ldc'); if (box) scrollTo({ top: Math.max(0, box.getBoundingClientRect().top + scrollY - 150), behavior: 'smooth' });
   try { const r = await CALL('mkAnalisaBerjalan', { ...akaiKirimData(sel), catatan: AKAI.catatan.slice(0, 500) }); akaiSetHasil(r); AKAI.riwayat = null; BIAYA = null; }
   catch (e) { AKAI.err = errMsg(e, 'Analisa AI gagal, coba lagi.'); }
-  finally { tm.forEach(clearTimeout); AKAI.busy = false; AKAI.step = 0; if (S.tab === 'akai') { render(); document.querySelector('.akai-res, .akai-err')?.scrollIntoView({ block: 'start' }); scrollBy(0, -90); } }
+  finally { aipEnd('akai'); AKAI.busy = false; if (S.tab === 'akai') { render(); document.querySelector('.akai-res, .akai-err')?.scrollIntoView({ block: 'start' }); scrollBy(0, -90); } }
+}
+// Garis denyut jantung ala monitor EKG (owner 21 Des), murni hiasan: titik cahaya berjalan di lintasan, jejaknya memudar.
+function akaiDenyut() {
+  const d = 'M0 100' + [0, 200, 400].map(x => `H${x + 46}q9-13 18 0H${x + 80}l5 8l10-75l12 112l8-45H${x + 136}q14-22 28 0H${x + 200}`).join(''), T = 'dur="3.6s" repeatCount="indefinite"';
+  const diam = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const jejak = (L, o) => `<path d="${d}" pathLength="100" stroke-opacity="${o}" stroke-dasharray="${L} 300" stroke-dashoffset="${L}"><animate attributeName="stroke-dashoffset" from="${L}" to="${L - 150}" ${T}/></path>`;
+  return `<svg class="akai-dn" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice"><path d="${d}" stroke-opacity="${diam ? .9 : .16}"/>${diam ? '' : `<g class="gl">${jejak(48, .28)}${jejak(30, .45)}${jejak(14, 1)}
+    <circle r="5"><animateMotion path="${d}" calcMode="linear" keyPoints="0;1;1" keyTimes="0;.6667;1" ${T}/><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.65;.68;1" ${T}/></circle></g>`}</svg>`;
+}
+// Kartu proses Analisa AI: gambar iklan yang dikirim, garis denyut, bilah, tahap & waktu.
+function akaiProsesHtml() {
+  const a = AIP.akai; if (!a) return '';
+  const s = aipState(a), i = AIP_JL.findIndex(x => x[0] === s.st);
+  return `<article class="mk-card akai-ldc" data-aip="akai"><div class="akai-ldv" aria-hidden="true">
+      ${akaiDenyut()}
+      ${a.foto.length ? `<div class="akai-ldf">${a.foto.map((u, j) => `<img src="${esc(u)}" alt="" style="--j:${j}" referrerpolicy="no-referrer" onerror="this.remove()">`).join('')}</div>` : ''}<span class="akai-ldn">${fmt(a.n)} iklan</span></div>
+    <div class="akai-ldb"><div class="aip-top"><span class="aip-orb" aria-hidden="true"><i></i></span><b data-aip-l role="status">${esc(s.l)}…</b><span class="aip-t" data-aip-t>${aipWaktu(s)}</span></div>
+      <div class="aip-bar"><i data-aip-b style="width:${s.pc.toFixed(1)}%"></i></div>
+      <ol class="aip-st">${AIP_JL.map((x, j) => `<li data-aip-s="${x[0]}" class="${j < i ? 'ok' : j === i ? 'on' : ''}"><i></i>${x[1]}</li>`).join('')}</ol>
+      <small class="aip-n">AI menganalisa ${fmt(a.n)} iklan, biasanya 1–3 menit. Boleh pindah tab dulu, hasilnya muncul di sini. Tahap diperkirakan dari waktu berjalan.</small></div></article>`;
 }
 function akaiHasilHtml(r) {
   if (!r) return '';
@@ -2240,16 +2260,16 @@ function vAkAI(el) {
       <span>${dini.length === 1 ? 'Iklan ini' : 'Iklan-iklan ini'} baru tayang kurang dari ${AK_JAM} jam atau belum menunjukkan performa apa pun (belum ada tayangan, tontonan, klik, maupun hasil). Meta masih dalam fase belajar — hasil AI hanya gambaran awal. <b>Jangan buru-buru menghentikan atau mengubah iklan.</b>${Number.isFinite(siapPaling) ? ` Analisa ideal mulai ${esc(tglJam(new Date(siapPaling).toISOString()))}.` : ''}</span>
       <label class="akai-ok"><input type="checkbox" data-akaiyakin${AKAI.yakin ? ' checked' : ''}> Saya mengerti, tetap analisa sekarang</label></div>` : '';
   const bisa = sel.length && (!dini.length || AKAI.yakin) && !AKAI.busy, listTop = el.querySelector('.akai-list')?.scrollTop || 0, ae = document.activeElement, tqPos = ae?.matches?.('[data-akaitq]') ? [ae.selectionStart, ae.selectionEnd] : null, mTop = el.querySelector('.akai-msgs')?.scrollTop;
-  const steps = ['Menyiapkan data', 'Menarik data Meta real-time', 'Claude menganalisa retensi & biaya', 'Menyusun saran'];
+  // Selama AI bekerja, pilihan iklan diganti kartu proses (isian tetap tersimpan di AKAI).
+  if (AKAI.busy) { el.innerHTML = `<div class="ak akai">${head}${akaiProsesHtml()}${akaiRiwayatHtml()}</div>`; return; }
   el.innerHTML = `<div class="ak akai">${head}
     <article class="mk-card akai-cfg">
       <div class="akai-mode" role="tablist" aria-label="Iklan yang dianalisa">${modeBtn('satu', '1 iklan', 'Analisa mendalam satu iklan')}${modeBtn('beberapa', 'Beberapa iklan', 'Pilih sendiri, bisa disaring')}${modeBtn('semua', `Semua berjalan (${fmt(Math.min(30, L.length))})`, 'Sekaligus, termasuk perbandingan')}</div>
       ${pilihUI}
       ${warn}
       <label class="akai-cat"><span>Pertanyaan / fokus khusus (opsional)</span><textarea rows="2" maxlength="500" data-akaicat placeholder="mis. kenapa outlet Solo lebih murah per chat? perlu ganti video?">${esc(AKAI.catatan)}</textarea></label>
-      <div class="akai-go-row"><button type="button" class="mk-btn" data-akaijalan${bisa ? '' : ' disabled'}>${AKAI.busy ? 'Menganalisa…' : `Analisa ${fmt(sel.length)} iklan dengan AI`}</button>
+      <div class="akai-go-row"><button type="button" class="mk-btn" data-akaijalan${bisa ? '' : ' disabled'}>Analisa ${fmt(sel.length)} iklan dengan AI</button>
         <small>${!sel.length ? (AKAI.mode === 'satu' ? 'Pilih satu iklan di daftar.' : 'Pilih minimal satu iklan.') : dini.length && !AKAI.yakin ? 'Centang konfirmasi di atas untuk melanjutkan.' : `Biasanya 1–3 menit${L.length > 30 && AKAI.mode === 'semua' ? ' · hanya 30 iklan pertama' : ''}.`}</small></div>
-      ${AKAI.busy ? `<ol class="akai-steps">${steps.map((t, i) => `<li class="${i < AKAI.step ? 'done' : i === AKAI.step ? 'now' : ''}">${t}</li>`).join('')}</ol>` : ''}
       ${AKAI.err ? `<p class="bz-warn akai-err">${esc(AKAI.err)}</p>` : ''}
     </article>
     ${akaiHasilHtml(AKAI.hasil)}${akaiRiwayatHtml()}</div>`;
@@ -3361,8 +3381,13 @@ function aipStart(k, gb, prep = true) { AIP[k] = { t0: Date.now(), prep: prep ? 
 function aipPrep(k, l, n, N) { const a = AIP[k]; if (a) a.prep = { l, n, N }; aipTick(); }
 function aipSrv(k, gb) { const a = AIP[k]; if (a) { a.srv = Date.now(); a.gb = gb; } aipTick(); }
 function aipEnd(k) { delete AIP[k]; if (!Object.keys(AIP).length) { clearInterval(aipTimer); aipTimer = 0; } }
+// Analisa AI iklan berjalan (tab Analisa AI): lebih lama dari cek draf, bertambah sesuai jumlah iklan.
+const AIP_JL = [['kirim', 'Menyiapkan data iklan'], ['tarik', 'Menarik data Meta saat ini'], ['nilai', 'Menilai retensi, biaya & hasil'], ['saran', 'Menyusun keputusan & saran']];
+const aipWaktu = s => `${s.el < 60 ? '' : Math.floor(s.el / 60) + ' mnt '}${s.el % 60} dtk · ${Math.floor(s.pc)}%`;
 function aipState(a) {
-  const now = Date.now(), el = Math.round((now - a.t0) / 1000);
+  const now = Date.now(), el = Math.floor((now - a.t0) / 1000);
+  if (a.berjalan) { const t = (now - a.t0) / 1000, pc = 3 + 94 * (1 - Math.exp(-t / (38 + 1.2 * a.n))), st = t < 2.5 ? 'kirim' : t < 12 ? 'tarik' : pc < 72 ? 'nilai' : 'saran';
+    return { st, pc, l: t > 200 ? 'Masih berjalan, sedikit lebih lama dari biasanya' : AIP_JL.find(x => x[0] === st)[1], el }; }
   if (!a.srv) { const r = a.prep?.N ? a.prep.n / a.prep.N : 1 - Math.exp(-(now - a.t0) / 2500); return { st: 'prep', pc: 2 + 16 * r, l: a.prep?.N ? `${a.prep.l} ${a.prep.n}/${a.prep.N}` : a.prep?.l || 'Menyiapkan materi', el }; }
   const t = (now - a.srv) / 1000, pc = 18 + 79 * (1 - Math.exp(-t / (a.gb ? 30 : 18)));
   const st = t < 2 ? 'kirim' : pc < 55 ? 'baca' : a.gb && pc < 82 ? 'visual' : 'saran';
@@ -3371,7 +3396,7 @@ function aipState(a) {
 function aipHtml(k) {
   const a = AIP[k]; if (!a) return '';
   const s = aipState(a), steps = AIP_ST.filter(x => (x[0] !== 'prep' || a.prep) && (x[0] !== 'visual' || a.gb !== false)), i = steps.findIndex(x => x[0] === s.st);
-  return `<div class="aip" data-aip="${esc(k)}" role="status" aria-live="polite"><div class="aip-top"><span class="aip-orb"><i></i></span><b data-aip-l>${esc(s.l)}…</b><span class="aip-t" data-aip-t>${s.el} dtk · ${Math.floor(s.pc)}%</span></div>
+  return `<div class="aip" data-aip="${esc(k)}" role="status" aria-live="polite"><div class="aip-top"><span class="aip-orb"><i></i></span><b data-aip-l>${esc(s.l)}…</b><span class="aip-t" data-aip-t>${aipWaktu(s)}</span></div>
     <div class="aip-bar"><i data-aip-b style="width:${s.pc.toFixed(1)}%"></i></div>
     <ol class="aip-st">${steps.map((x, j) => `<li data-aip-s="${x[0]}" class="${j < i ? 'ok' : j === i ? 'on' : ''}"><i></i>${x[1]}</li>`).join('')}</ol>
     <small class="aip-n">Biasanya 20–60 detik${a.gb ? ', video bisa lebih lama' : ''}. Tahap di server diperkirakan dari waktu berjalan.</small></div>`;
@@ -3379,7 +3404,7 @@ function aipHtml(k) {
 function aipTick() {
   for (const box of document.querySelectorAll('[data-aip]')) {
     const a = AIP[box.dataset.aip]; if (!a) continue; const s = aipState(a);
-    box.querySelector('[data-aip-l]').textContent = s.l + '…'; box.querySelector('[data-aip-t]').textContent = `${s.el} dtk · ${Math.floor(s.pc)}%`; box.querySelector('[data-aip-b]').style.width = s.pc.toFixed(1) + '%';
+    const lb = box.querySelector('[data-aip-l]'); if (lb.textContent !== s.l + '…') lb.textContent = s.l + '…'; box.querySelector('[data-aip-t]').textContent = aipWaktu(s); box.querySelector('[data-aip-b]').style.width = s.pc.toFixed(1) + '%';
     const li = [...box.querySelectorAll('[data-aip-s]')], i = li.findIndex(x => x.dataset.aipS === s.st); li.forEach((x, j) => { x.className = j < i ? 'ok' : j === i ? 'on' : ''; });
   }
 }
