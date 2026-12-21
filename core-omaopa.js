@@ -124,7 +124,7 @@ async function ensureDoc(extra){
   } else {
     if(extra) await setDoc(ref, Object.assign({updatedAt:serverTimestamp()}, extra), {merge:true});
   }
-  if(unsynced>0 && !mergedOnce){ lsSet(LS_UNSYNCED,0); try{ await _panggilFn('poinMember', { aksi:'gabung', n:unsynced }); }catch(e){} }
+  if(unsynced>0 && !mergedOnce){ lsSet(LS_UNSYNCED,0); try{ await _panggilFn('poinMember', { aksi:'gabung', n:unsynced }); }catch(e){ lsSet(LS_UNSYNCED,(parseInt(lsGet(LS_UNSYNCED)||'0',10)||0)+unsynced); } }   // gagal kirim -> simpan lagi, dicoba saat masuk berikutnya
   mergedOnce = true;
 }
 
@@ -143,7 +143,7 @@ function addPoints(n, source){
 }
 
 // ---------- auth flow ----------
-let staffFlag=false, superFlag=false, masterFlag=false, refCodeChecked=false;
+let staffFlag=false, superFlag=false, masterFlag=false, refCodeChecked=false; let _profilDilengkapi=false;
 onAuthStateChanged(auth, async (u)=>{
   if(unsubDoc){ unsubDoc(); unsubDoc=null; }
   mergedOnce = false; refCodeChecked = false;
@@ -167,6 +167,13 @@ onAuthStateChanged(auth, async (u)=>{
       if(d.exists() && data.mustChangePin && !_pinReminded){ _pinReminded=true; setTimeout(function(){ try{ openProfile(); }catch(e){} }, 900); }
       if(d.exists() && data.profileComplete && !data.homeOutlet && !data.mustChangePin && !staffFlag && !_outletAsked){ _outletAsked=true; setTimeout(function(){ try{ askHomeOutlet(); }catch(e){} }, 1400); }
       if(d.exists() && data.profileComplete && data.homeOutlet && !data.dob && !data.mustChangePin && !staffFlag && !_dobAsked){ _dobAsked=true; setTimeout(function(){ try{ askBirthday(); }catch(e){} }, 1400); }
+      // pendaftar 19–21 Des 2026 yang nama/HP-nya gagal tersimpan: lengkapi sendiri dari akun login (hanya kolom kosong)
+      if(d.exists() && !staffFlag && !data.phone && !_profilDilengkapi && user && (user.email||'').endsWith(PHONE_DOMAIN) && user.displayName){
+        _profilDilengkapi=true; const pl={ phone:normPhone(user.email.slice(0,-PHONE_DOMAIN.length)), updatedAt:serverTimestamp() };
+        if(!data.name){ pl.name=user.displayName.trim(); pl.nameLower=pl.name.toLowerCase(); }
+        if(!data.provider) pl.provider='phone'; if(data.profileComplete==null) pl.profileComplete=true;
+        setTimeout(function(){ if(user && user.uid===d.id && !(profile&&profile.phone)) setDoc(ref, pl, {merge:true}).catch(()=>{}); }, 6000);   // beri waktu formulir daftar menyimpan lebih dulu
+      }
       if(d.exists() && !staffFlag){ maybeGrantRegBonus(); }
       if(d.exists() && !staffFlag && !data.refCode && !refCodeChecked){ refCodeChecked=true; ensureRefCode().catch(()=>{}); }
     }, ()=>{});

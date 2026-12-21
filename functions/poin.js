@@ -71,7 +71,8 @@ exports.poinMember = onCall({ memory: '256MiB', maxInstances: 20 }, async (req) 
     return db().runTransaction(async (tx) => {
       const s = await tx.get(uref); if (!s.exists) throw new HttpsError('failed-precondition', 'Data member belum siap. Coba lagi.');
       const u = s.data(), gh = u.gamePoinHari || {}, sudah = gh.tgl === hari ? Number(gh.n) || 0 : 0;
-      const beri = Math.max(0, Math.min(minta, GAME_MAKS_SEKALI, GAME_MAKS_HARI - sudah));
+      // 'gabung' = kumpulan beberapa permainan sebelum login -> hanya batas harian yang berlaku
+      const beri = Math.max(0, Math.min(minta, aksi === 'gabung' ? GAME_MAKS_HARI : GAME_MAKS_SEKALI, GAME_MAKS_HARI - sudah));
       if (!beri) return { ok: true, diberi: 0, batas: true, poin: poinDari(u) };
       tx.set(uref, { points: FV().increment(beri), earn_game: FV().increment(beri), gamePoinHari: { tgl: hari, n: sudah + beri }, updatedAt: FV().serverTimestamp() }, { merge: true });
       return { ok: true, diberi: beri, batas: beri < minta, poin: poinDari(u) + beri };
@@ -136,5 +137,44 @@ exports.poinMember = onCall({ memory: '256MiB', maxInstances: 20 }, async (req) 
     });
   }
   throw new HttpsError('invalid-argument', 'Aksi tidak dikenal.');
+});
+// Pulihkan profil pendaftar 19–21 Des 2026 yang nama/HP-nya ditolak rules (formulir masih mengirim refRewarded).
+// Sumber: akun login member sendiri (displayName + nomor di email). HANYA mengisi kolom kosong; poin dll tidak disentuh.
+// mode 'cek' (bawaan) = hitung saja, tidak menulis. Hanya Master / Admin Utama. Hasil tanpa data pribadi.
+exports.pulihkanProfil = onCall({ memory: '256MiB', maxInstances: 1, timeoutSeconds: 120 }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Masuk dulu ya.');
+  const st = await db().doc('staff/' + req.auth.uid).get(), sd = st.exists ? st.data() || {} : {};
+  if (!(sd.super || sd.master)) throw new HttpsError('permission-denied', 'Khusus Master / Admin Utama.');
+  const jalan = (req.data || {}).mode === 'jalankan';
+  const q = await db().collection('users').where('createdAt', '>=', new Date('2026-12-19T20:00:00+07:00')).limit(2000).get();
+  const calon = q.docs.filter((x) => !x.get('name') || !x.get('phone'));
+  const r = { mode: jalan ? 'jalankan' : 'cek', diperiksa: q.size, calon: calon.length, bisa: 0, tanpaNama: 0, bukanAkunHp: 0, tanpaAkun: 0, staff: 0, ditulis: 0 };
+  for (let i = 0; i < calon.length; i += 100) {
+    const bag = calon.slice(i, i + 100);
+    const [au, sf, kr] = await Promise.all([admin.auth().getUsers(bag.map((x) => ({ uid: x.id }))),
+      db().getAll(...bag.map((x) => db().doc('staff/' + x.id))), db().getAll(...bag.map((x) => db().doc('karyawan/' + x.id)))]);
+    const akun = new Map(au.users.map((u) => [u.uid, u]));
+    for (let j = 0; j < bag.length; j++) {
+      const u = akun.get(bag[j].id);
+      if (!u) { r.tanpaAkun++; continue; }
+      if (sf[j].exists || kr[j].exists) { r.staff++; continue; }
+      const m = /^(62\d{7,14})@phone\.omaopa\.fun$/.exec(u.email || ''); if (!m) { r.bukanAkunHp++; continue; }
+      const nama = String(u.displayName || '').trim(); if (!nama) { r.tanpaNama++; continue; }
+      r.bisa++;
+      if (!jalan) continue;
+      await db().runTransaction(async (tx) => {
+        const s = await tx.get(bag[j].ref); if (!s.exists) return;
+        const d = s.data(), p = {};
+        if (!d.name) { p.name = nama; p.nameLower = nama.toLowerCase(); }
+        if (!d.phone) p.phone = m[1];
+        if (!Object.keys(p).length) return;
+        if (!d.provider) p.provider = 'phone';
+        if (d.profileComplete == null) p.profileComplete = true;   // memunculkan lagi pertanyaan outlet terdekat & tanggal lahir
+        tx.set(bag[j].ref, Object.assign(p, { profilDipulihkan: FV().serverTimestamp() }), { merge: true });
+        r.ditulis++;
+      });
+    }
+  }
+  return r;
 });
 exports._uji = { hadiahDari, tglWib, CHECKIN };

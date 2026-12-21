@@ -4464,6 +4464,7 @@ exports.masukanGame = _masukan.masukanGame;
 exports.masukanGameAdmin = _masukan.masukanGameAdmin;
 // Poin member & tukar hadiah di server (audit keamanan 19 Des 2026) — kode di poin.js
 exports.poinMember = require('./poin').poinMember;
+exports.pulihkanProfil = require('./poin').pulihkanProfil;
 const _jejak = require('./jejak');
 exports.jejakGame = _jejak.jejakGame;
 exports.jejakGameAdmin = _jejak.jejakGameAdmin;
