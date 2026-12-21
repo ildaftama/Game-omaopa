@@ -71,8 +71,14 @@ async function pullMeta(token, prev, until) {
     for (const r of acc) out.ads.monthly.push({ m: r.date_start.slice(0, 7), acc: a.id, spend: num(r.spend), imp: num(r.impressions), reach: num(r.reach), clicks: num(r.clicks), link: num(r.inline_link_clicks), eng: act(r, 'post_engagement'), msg: act(r, 'onsite_conversion.messaging_conversation_started_7d') });
     const camp = await m.all(`${a.id}/insights`, { level: 'campaign', time_increment: 'monthly', time_range: tr, fields: F, limit: 500 });
     for (const r of camp) out.ads.campaigns.push({ m: r.date_start.slice(0, 7), acc: a.id, name: r.campaign_name, obj: r.objective, spend: num(r.spend), imp: num(r.impressions), reach: num(r.reach), link: num(r.inline_link_clicks), eng: act(r, 'post_engagement'), msg: act(r, 'onsite_conversion.messaging_conversation_started_7d') });
-    const day = await m.all(`${a.id}/insights`, { level: 'account', time_increment: 1, time_range: JSON.stringify({ since: addDays(until, -400), until }), fields: 'spend,impressions,inline_link_clicks', limit: 500 });
-    for (const r of day) out.ads.daily.push({ d: r.date_start, spend: num(r.spend), imp: num(r.impressions), link: num(r.inline_link_clicks) });
+    const day = await m.all(`${a.id}/insights`, { level: 'account', time_increment: 1, time_range: JSON.stringify({ since: addDays(until, -400), until }), fields: 'spend,impressions,inline_link_clicks,actions', limit: 500 });
+    // Chat per hari (owner 21 Des): msg = semua chat dari iklan; cs/cm = belanja & chat khusus iklan bertujuan chat (untuk biaya per chat yang jujur).
+    const CHAT = 'onsite_conversion.messaging_conversation_started_7d', chatDay = {};
+    try {
+      for (const r of await m.all(`${a.id}/insights`, { level: 'account', time_increment: 1, time_range: JSON.stringify({ since: addDays(until, -400), until }), fields: 'spend,actions', limit: 500,
+        filtering: JSON.stringify([{ field: 'adset.optimization_goal', operator: 'IN', value: ['REPLIES', 'CONVERSATIONS'] }]) })) chatDay[r.date_start] = [num(r.spend), act(r, CHAT)];
+    } catch (e) { log('Belanja iklan chat dilewati: ' + e.message); }
+    for (const r of day) { const c = chatDay[r.date_start]; out.ads.daily.push({ d: r.date_start, spend: num(r.spend), imp: num(r.impressions), link: num(r.inline_link_clicks), msg: act(r, CHAT), ...(c ? { cs: c[0], cm: c[1] } : {}) }); }
     // Per iklan (owner 2026-12-15: iklan bisa diklik seperti postingan IG): angka per bulan + materi iklannya.
     const adRows = await m.all(`${a.id}/insights`, { level: 'ad', time_increment: 'monthly', time_range: tr, fields: 'ad_id,ad_name,adset_name,campaign_name,objective,spend,impressions,reach,inline_link_clicks,actions', limit: 500 });
     const byAd = {};
