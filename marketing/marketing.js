@@ -2338,7 +2338,7 @@ function vIklan(el) {
 function adsTrend() {
   const g = RAPOR().find(x => x[1] === 'iklan'); if (!g) return '';
   const ms = []; let m = D.until.slice(0, 7); for (let i = 0; i < 12; i++) { ms.unshift(m); m = prevMonth(m); }
-  const rows = [...g[2], { n: 'CTR', k: 'ads', v: (a, b) => { const i = sumWin(adsVal('imp'), a, b); return i ? sumWin(adsVal('link'), a, b) / i : null; }, f: v => (v * 100).toFixed(v < .01 ? 2 : 1).replace('.', ',') + '%', dk: 'pp', t: 'klik link ÷ tayangan' }];
+  const rows = [...g[2], ...((D.m.ads?.daily || []).some(r => r.msg != null) ? [{ n: 'Chat masuk', k: 'ads', v: (a, b) => sumWin(adsVal('msg'), a, b), f: fmt, t: 'chat yang dimulai dari iklan' }] : []), { n: 'CTR', k: 'ads', v: (a, b) => { const i = sumWin(adsVal('imp'), a, b); return i ? sumWin(adsVal('link'), a, b) / i : null; }, f: v => (v * 100).toFixed(v < .01 ? 2 : 1).replace('.', ',') + '%', dk: 'pp', t: 'klik link ÷ tayangan' }];
   S._tr = S._tr || {};
   const t = rows.map((x, i) => trendTile(x, ms, {}, 'ad' + i)).join('');
   return t ? `${sec('Tren 12 bulan', 'per bulan · semua akun iklan')}<div class="mk-legend tr-leg ad-leg"><span><i class="box tr-up"></i>Lebih baik dari tahun lalu</span><span><i class="box tr-dn"></i>Lebih buruk</span><span><i class="box tr-n"></i>Belum ada pembanding</span></div><div class="tr-grid ad-trend" style="--n:${rows.length}">${t}</div>` : '';
