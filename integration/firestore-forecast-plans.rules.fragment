@@ -1,6 +1,10 @@
 // Merge INSIDE match /databases/{database}/documents. Keep all existing rules.
 // Admin, Admin Utama and Master have access by default.
 // Ordinary staff and old forecast-only grants do not grant access.
+// Owner 22 Des: catatan realisasi kirim dibaca satu kueri (web tidak lagi membuka 600 bacaan saat dimuat).
+match /{path=**}/fulfillment/{entry} {
+  allow read: if forecastViewer();
+}
 function forecastManager() {
   return request.auth != null
     && ((forecastStaffAllowed() && exists(/databases/$(database)/documents/staff/$(request.auth.uid))

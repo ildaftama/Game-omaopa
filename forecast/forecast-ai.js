@@ -257,11 +257,20 @@ document.addEventListener('click',e=>{const w=document.getElementById('fai-mpop'
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('fai-mpop')?.remove();});
 // Real time (owner 2026-12-18): notifikasi System "Analisa AI malam sudah siap" masuk -> ambil hasil & tampilkan pop-up saat itu juga.
 window.addEventListener('forecast-notice-new',e=>{if((e.detail||[]).some(n=>n.by==='system'&&/Analisa AI malam/i.test(n.title)))malamStatus(true);});
+// Owner 2026-12-22: analisa malam dijalankan server (functions-robot membuka web ini pukul 18.03). uji = susun data saja, tanpa AI.
+async function malamServer(uji){
+ const tgl=wibDate(1);if(!malamSiap())return {ok:false,alasan:'data belum lengkap'};
+ const c=malamCtx(tgl);if(!c)return {ok:false,alasan:'data belum bisa disusun'};
+ const isi={tanggal:tgl,prediksi:c.prediksiOmzetReguler,rencana:c.rencanaOmzetReguler,outlet:c.outlet.length,outletStok:Object.keys(c.hariIni.data).length,lost:c.trenLostJaringan.periode,musim:!!c.musim,huruf:JSON.stringify(c).length};
+ if(uji)return {ok:true,uji:true,...isi};
+ const k=await call({aksi:'malamKlaim',siap:true});if(!k.jalan)return {ok:false,alasan:k.alasan||k.state||'sudah dijalankan'};
+ const r=await call({aksi:'malam',konteks:c});return {ok:r.state==='selesai',state:r.state,alasan:r.err||'',...isi};
+}
 async function malamTick(){
  if(!can()||M.run||document.hidden)return;
  if(M.st?.tanggal===wibDate()&&wibNow().getUTCHours()>=12){await malamStatus(true);}
  if(wibDate()>MALAM_AKHIR)return;
- const h=wibNow().getUTCHours();if(h<18||h>=22)return;
+ const j=wibNow(),h=j.getUTCHours()+j.getUTCMinutes()/60;if(h<18.58||h>=22)return;   // server jalan 18.03–18.23; browser tim cadangan mulai 18.35
  await malamStatus(false);const st=M.st;if(!st||!st.aktif||st.state==='selesai'||st.state==='proses'||st.state==='ditahan')return;
  if(!malamSiap())return;   // dicoba lagi menit berikutnya, jatah percobaan tidak terpakai
  M.run=true;
@@ -305,4 +314,4 @@ function dashCard(){
 }
 function paintMalam(){const el=document.getElementById('fai-malam');if(el)el.outerHTML=dashCard()||'<div id="fai-malam" hidden></div>';}
 document.addEventListener('click',e=>{if(!e.target.closest?.('#fai-malam [data-fai-mopen]'))return;e.preventDefault();M.open=!M.open;paintMalam();});
-window.ForecastAI={slot,settingsHtml,boss,dashCard,_malam:()=>M,_malamCtx:malamCtx,_malamPop:malamPop,_rekapLihat:list=>{H.malam={rekap:list};H.mode='malam';histPaint();},_demoBusy:(on=true)=>{S.busy=on;S.busyKind="cek";S.busyAt=Date.now();paint();}};
+window.ForecastAI={slot,settingsHtml,boss,dashCard,_malam:()=>M,_malamCtx:malamCtx,_malamSiap:malamSiap,_malamServer:malamServer,_malamPop:malamPop,_rekapLihat:list=>{H.malam={rekap:list};H.mode='malam';histPaint();},_demoBusy:(on=true)=>{S.busy=on;S.busyKind="cek";S.busyAt=Date.now();paint();}};

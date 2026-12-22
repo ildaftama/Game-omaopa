@@ -10,6 +10,16 @@
         "*.local",
         "test-*.js"
       ]
+    },
+    {
+      "source": "functions-robot",
+      "codebase": "robot",
+      "runtime": "nodejs24",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.local"
+      ]
     }
   ],
   "firestore": {

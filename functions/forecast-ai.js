@@ -73,7 +73,9 @@ async function panggil(kunci, messages, maks) {
 }
 
 async function tanyaAI(req, kunci) {
-  const p = await pengguna(req), d = req.data || {}, aksi = String(d.aksi || 'status'), tgl = tglWIB();
+  const d = req.data || {}, aksi = String(d.aksi || 'status'), tgl = tglWIB();
+  // Owner 22 Des: analisa malam dijalankan server (functions-robot). UID tetap ini hanya bisa dibuat Admin SDK, dan hanya untuk aksi malam.
+  const p = req.auth && req.auth.uid === 'sistem-analisa' && /^malam(Status|Klaim)?$/.test(aksi) ? { uid: 'sistem-analisa', boss: false, nama: 'Server' } : await pengguna(req);
   const kuota = db().doc('forecastAI/_pakai');
   const B = await batas(), CEK_MAKS = B.cek, TANYA_MAKS = B.tanya;
   if (aksi === 'atur') {

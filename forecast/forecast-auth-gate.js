@@ -247,8 +247,8 @@ window.ForecastMarkSeen=async(field,t)=>{if(!['chatRead','noticeRead'].includes(
 // Hemat Firestore (owner 2026-12-04): setiap detak dibaca ulang oleh semua tab yang terbuka. Detak tiap 2 menit
 // dan hanya saat tab sedang dilihat; begitu tab dibuka lagi langsung berdetak.
 // Aktivitas untuk panel online Master (owner 2026-12-16): halaman, tab, idle -- dikirim forecast-online.js saat berubah.
-window.ForecastPresenceAct=act=>beat(true,{act:{pg:String(act.pg||'').slice(0,10),tab:String(act.tab||'').slice(0,24),idle:!!act.idle,hid:!!act.hid,t:Math.floor(+act.t||0)}});
-function startPresence(){clearInterval(beatT);beat(true);beatT=setInterval(()=>{if(!document.hidden)beat(true);},120e3);}
+window.ForecastPresenceAct=act=>navigator.webdriver?undefined:beat(true,{act:{pg:String(act.pg||'').slice(0,10),tab:String(act.tab||'').slice(0,24),idle:!!act.idle,hid:!!act.hid,t:Math.floor(+act.t||0)}});
+function startPresence(){if(navigator.webdriver)return;clearInterval(beatT);beat(true);beatT=setInterval(()=>{if(!document.hidden)beat(true);},120e3);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&beatT)beat(true);});
 window.addEventListener('pagehide',()=>{beat(false);});
 // Log perubahan (owner 2026-11-24): dibaca Master & Factory Manager, disimpan 90 hari.
