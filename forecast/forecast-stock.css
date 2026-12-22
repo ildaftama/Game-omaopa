@@ -574,7 +574,7 @@ details.st-dad:not([open])>small{display:none}
 /* Penjualan outlet belum masuk ESB (owner 2026-12-22) */
 .st-c.pos{background:repeating-linear-gradient(135deg,#f3f5f7 0 6px,#e9edf1 6px 12px);color:#52616f}
 .st-pill.pos{background:#e9edf1;color:#52616f}
-.st-grid th em.st-posem{color:#a3322b}
+.st-grid tbody th button:has(.st-posem){flex-wrap:wrap;row-gap:0}.st-grid tbody th em.st-posem{flex-basis:100%;margin-left:16px;font-weight:600;font-size:10.5px}
 .st-posbox{margin:0 0 12px;padding:11px 14px;border:1px solid #f1c9c4;border-left:4px solid #a3322b;border-radius:12px;background:#fdf4f3;display:flex;flex-direction:column;gap:3px}
 .st-posbox>b{color:#a3322b;font-size:14px}
 .st-posbox>span{font-size:12.5px;line-height:1.5;color:#54636f}
