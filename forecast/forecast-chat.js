@@ -55,7 +55,7 @@ window.ForecastChat=(()=>{
   return `<div class="fc-people open"><span class="fc-count">${on} online</span><button type="button" class="fc-ptoggle" data-fc-people aria-expanded="true">Tutup ▴</button>${list.map(p=>`<span class="fc-person ${isOnline(p)?'on':''}" title="${esc(isOnline(p)?'Sedang membuka web':'Terakhir '+ago(p.at))}"><i></i>${esc(p.name)}${p.uid===me()?' (Anda)':''}<small>${esc(roleName(p.role))}${A()?.isMaster?.()&&isOnline(p)&&p.tab?' · buka '+esc(A().tabName?.(p.tab)||p.tab):''}${A()?.isMaster?.()&&!isOnline(p)?' · '+esc(ago(p.at)):''}</small></span>`).join('')}</div>`;
  }
  function sysMsg(n,master){
-  const lab=N()?.linkLabel?.(n.link),t=ms(n.at),rc=master||n.by===me()?receipt('n:'+n.id,n.by,n.at,p=>(n.chat&&ms(p.chatRead)>=t)||(n.notif&&ms(p.noticeRead)>=t),['chatReads','noticeReads'],/^cs(:|$)/.test(String(n.link||''))):'';
+  const lab=n.link?N()?.linkLabel?.(n.link):'',t=ms(n.at),rc=master||n.by===me()?receipt('n:'+n.id,n.by,n.at,p=>(n.chat&&ms(p.chatRead)>=t)||(n.notif&&ms(p.noticeRead)>=t),['chatReads','noticeReads'],/^cs(:|$)/.test(String(n.link||''))):'';
   return `<div class="fc-sys"><div class="fc-sys-head"><b>System</b><span>Pengumuman</span><time>${hhmm(n.at)}</time>${master?`<button type="button" data-fc-ndel="${esc(n.id)}">Hapus</button>`:''}</div>${n.title?`<strong>${esc(n.title)}</strong>`:''}<p>${rich(n.text)}</p>${lab?`<button type="button" class="fc-go" data-fn-go="${esc(n.link)}">Buka ${esc(lab)} →</button>`:''}${rc}</div>`;
  }
  function list(){
