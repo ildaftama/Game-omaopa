@@ -584,7 +584,13 @@ window.ForecastDashboard=(()=>{
  const capT=new Map();
  // Owner 2026-12-22: riwayat lost datang belakangan sesudah halaman terbuka.
  // Sebelum itu prediksi tampil lebih rendah (tanpa kalibrasi permintaan & tambahan lost), jadi belum boleh dikunci atau dikirim ke AI.
- window.ForecastPredReady=()=>!!(window.STOCK_DAILY?.days&&Object.keys(window.ForecastLostDaily?.days||{}).length);
+ // Waste ESB & catatan harian menyusul beberapa detik sesudahnya dan masih menggeser angka, jadi "siap" = datanya ada dan
+ // prediksi besok tidak berubah 15 detik. Sekali siap tetap siap: perubahan sesudahnya adalah data baru yang sah.
+ let predReady=false,readyIv=null,readyV=null,readyT=0;const lostT=()=>!!(window.STOCK_DAILY?.days&&Object.keys(window.ForecastLostDaily?.days||{}).length);
+ window.ForecastPredReady=()=>predReady&&lostT();
+ window.addEventListener?.('forecast-lost-daily',()=>{if(predReady||readyIv||!lostT())return;const t0=Date.now();readyIv=setInterval(()=>{
+  if(!window.ForecastEsbWaste&&Date.now()-t0<3*60e3)return;const p=predict(window.ForecastPlanner.shift(today(),1),true)?.pure,v=Number.isFinite(p)?Math.round(p):null;
+  if(v==null||v!==readyV){readyV=v;readyT=Date.now();return;}if(Date.now()-readyT>=15e3){predReady=true;clearInterval(readyIv);readyIv=null;}},3000);});
  window.ForecastPredCapture=date=>{if(!(date>=SNAP_FROM)||PIN_SKIP.has(date)||date<=today()||!window.ForecastPredLockAPI)return;clearTimeout(capT.get(date));capT.set(date,setTimeout(()=>{capT.delete(date);
   try{if(!window.ForecastPredReady()||Date.now()<lockAt(date)||pinOk(date))return;const r=predict(date,true);if(!r||!Number.isFinite(r.pure)||!Number.isFinite(r.total))return;window.ForecastPredLockAPI.put(date,{pure:Math.round(r.pure),pes:Math.round(r.total-r.pure),total:Math.round(r.total)}).catch(e=>console.warn('pred-lock',e?.code||e));}catch(e){console.warn('pred-lock',e);}},4000));};
  // Owner 2026-12-16: prediksi TIDAK lagi dikunci saat rencana disimpan (forecaster sering simpan terlalu awal, padahal
