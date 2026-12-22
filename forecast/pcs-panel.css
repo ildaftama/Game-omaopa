@@ -1433,7 +1433,6 @@ table.ft-rk .fs-dot{margin-right:8px}
 .ft-kpis>.ft-kpi-sum{grid-column:1/-1;background:#1f3a5f;border-color:#1f3a5f}
 .ft-kpis>.ft-kpi-sum span,.ft-kpis>.ft-kpi-sum small{color:#c9d6e6}
 .ft-kpis>.ft-kpi-sum strong{color:#fff;font-size:23px}
-.ft-kpis>.ft-kpi-sum small{font-size:13px;font-weight:600;color:#e6edf5}
 .ft-kpis>.ft-kpi-fac{grid-column:1/-1}
 .ft-kpis small:empty{display:none}
 /* Owner 2026-12-22: Tanggal, Prediksi, Target sejajar -- label, kotak 46px, dan keterangan segaris */
@@ -1441,6 +1440,7 @@ table.ft-rk .fs-dot{margin-right:8px}
 .ft-ctrl .ft-date,.ft-ctrl .ft-stat-box,.ft-ctrl .ft-target{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0}
 .ft-ctrl .ft-date,.ft-ctrl .ft-stat-box>span,.ft-ctrl .ft-target>label{font-size:11.5px;font-weight:600;line-height:16px;color:#6b7a88;letter-spacing:0}
 .ft-ctrl .ft-date input,.ft-ctrl .ft-stat-box>strong,.ft-ctrl .ft-target-input{box-sizing:border-box;width:100%;height:46px;margin:0;padding:0 12px;border-radius:10px;display:flex;align-items:center}
+.ft-ctrl .ft-stat-box small b{color:#1c2b38}
 .ft-ctrl .ft-stat-box>strong{background:#f4f7fa;border:1px solid #e3e8ee;white-space:nowrap}
 .ft-ctrl .ft-date small,.ft-ctrl .ft-stat-box small,.ft-ctrl .ft-target small{margin:0;line-height:15px}
-@media (max-width:640px){.ft-ctrl-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.ft-ctrl .ft-target{grid-column:1/-1}.ft-ctrl .ft-stat-box>strong{font-size:17px;padding:0 10px}.ft-ctrl .ft-date input{padding:0 8px}}
+@media (max-width:640px){.ft-ctrl-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.ft-ctrl .ft-date{grid-column:1/-1}.ft-ctrl .ft-target{grid-column:auto}.ft-ctrl .ft-stat-box>strong{font-size:17px;padding:0 10px}.ft-ctrl .ft-target-input{padding:0 8px}.ft-ctrl .ft-date input{padding:0 8px}}

@@ -533,8 +533,6 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
  function lwCell(o,pcs){if(o.lw==null)return {txt:'—',cls:'ft-muted',title:'Penjualan minggu lalu belum lengkap'};if(!o.lw)return {txt:pcs?'baru':'—',cls:'ft-muted',title:'Minggu lalu tidak ada penjualan reguler'};const d=(pcs/o.lw-1)*100,big=Math.abs(d)>LW_ALERT;return {txt:(d>0?'+':d<0?'−':'')+Math.abs(Math.round(d))+'%',cls:big?(d>0?'ft-lw-up':'ft-lw-down'):'ft-lw-ok',title:`Minggu lalu terjual ${o.lw} pcs reguler · rencana ${pcs} pcs${big?' · selisih besar, cek lagi':''}`};}
  const qtyOf=v=>{const n=Number(v);return Number.isFinite(n)&&n>=0?n:0;};
  function outletTotals(c,id){const o=c.outlets.get(id),cells=draft.cells[id]||[];let pcs=0,val=0;cells.forEach((v,p)=>{const q=qtyOf(v);pcs+=q;val+=q*(o.prices[p].value||0);});const ex=draft.extra[id]||{};let extra=0,exOrd=0;for(const nm of draft.names){extra+=qtyOf(ex[nm]?.r);exOrd+=qtyOf(ex[nm]?.o);}const ordVal=(draft.orders[id]||[]).reduce((a,b,p)=>a+qtyOf(b)*(o.prices[p]?.value||0),0);return {pcs,val,extra,ordVal,orders:(draft.orders[id]||[]).reduce((a,b)=>a+qtyOf(b),0)+exOrd};}
- const exTxt=t=>t.extra?`${nf(t.extra)} pcs di antaranya produk lain, tidak masuk Rp`:'';
- function lwTotal(c){let lw=0,pcs=0,n=0;for(const id of c.ids){const o=c.outlets.get(id);if(o.lw==null)continue;lw+=o.lw;pcs+=outletTotals(c,id).pcs;n++;}if(!lw)return 'Minggu lalu: data belum lengkap';const d=(pcs/lw-1)*100;return `Minggu lalu ${nf(lw)} pcs terjual · rencana ${d>0?'+':d<0?'−':''}${Math.abs(d).toLocaleString('id-ID',{maximumFractionDigits:1})}%`;}
  // ---- Prediksi per outlet & produk (owner 2026-12-11) ----
  // Permintaan per outlet x produk = basis saran x k, k = prediksi reguler Dashboard (termasuk tambahan lost) / total basis,
  // jadi jumlah semua outlet persis sama dengan "Prediksi besok" di Dashboard.
@@ -546,10 +544,9 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   const DA=window.ForecastDemandAdd,dm={};for(const x of DA?.forDate?.(date)?.list||[])if(x.id===id)dm[x.p]=x.add*(DA.CONV[x.p]||0);
   o.base.forEach((b,p)=>{v+=Math.min(qtyOf(cells[p]),b*k+(dm[p]||0))*(o.prices[p].value||0);});return v+outletTotals(c,id).ordVal;}
  const estTotal=c=>{let s=0,any=false;for(const id of c.ids){const v=estOmzet(c,id);if(v!=null){s+=v;any=true;}}return any?s:null;};
- // Owner 2026-12-22: kotak Total kirim memuat perkiraan terjual & sisanya; prediksi sistem = reguler + pesanan (angka yang
- // sama dengan Dashboard) supaya langsung sebanding dengan Total kirim.
+ // Owner 2026-12-22: Prediksi forecaster (reguler) = nilai stok outlet di tabel, dibandingkan dengan Prediksi sistem (angka yang
+ // sama dengan Dashboard); Total kirim = prediksi forecaster + pesanan.
  const jt=v=>'Rp'+(Math.round(v/1e5)/10).toLocaleString('id-ID',{minimumFractionDigits:1,maximumFractionDigits:1})+' jt';
- const sellTxt=(c,t)=>{const v=estTotal(c);return v==null?'stok outlet + pesanan outlet':`perkiraan terjual ${jt(v)} · sisa ${jt(Math.max(0,t.val+t.ordVal-v))}`;};
  const predAll=c=>{const p=c.pred;if(!p||p.pure==null)return null;const reg=p.pure+(p.cap||0)+(p.dem||0),total=Number.isFinite(p.total)?p.total:reg;return {reg,total,pes:Math.max(0,total-reg)};};
  function breakdown(d){
   const sd=date,sc=cache;date=d;
@@ -743,8 +740,8 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
     <div class="ft-ctrl">
      <div class="ft-ctrl-row">
       <label class="ft-date">Tanggal kiriman<input type="date" id="ft-date" value="${date}"><small>${esc(dateLabel(date))}</small></label>
-      ${(()=>{const P=predAll(c);return `<div class="ft-stat ft-stat-box"><span>Prediksi sistem</span><strong>${P?rp(P.total):'—'}</strong><small>${P?`reguler ${jt(P.reg)} + pesanan ${jt(P.pes)}`:'belum tersedia untuk tanggal ini'}${c.pred?.pinned?'<br>🔒 terkunci':P&&date>today()?'<br>dikunci pukul 20.00':''}</small></div>`;})()}
-      <div class="ft-target"><label for="ft-target">Prediksi omzet reguler</label><div class="ft-target-input"><span>Rp</span><input id="ft-target" inputmode="numeric" value="${esc(nf(draft.target))}" autocomplete="off"></div></div>
+      <div class="ft-target"><label for="ft-target">Prediksi forecaster (reguler)</label><div class="ft-target-input"><span>Rp</span><input id="ft-target" inputmode="numeric" value="${esc(nf(Math.round(t.val)))}" autocomplete="off"></div></div>
+      ${(()=>{const P=predAll(c);return `<div class="ft-stat ft-stat-box"${c.pred?.pinned?' title="Terkunci sejak pukul 20.00"':''}><span>Prediksi sistem (reguler)</span><strong>${P?rp(P.reg):'—'}</strong><small>${P?`reguler + pesanan <b>${rp(P.total)}</b>`:'belum tersedia untuk tanggal ini'}</small></div>`;})()}
      </div>
      ${pred?`<div class="ft-chips"><span class="ft-chips-l">Buffer</span>${BUFFERS.map(b=>`<button type="button" class="ft-chip ${Math.abs((diff??-99)-b)<.05?'on':''} ${b===c.net.pct?'sug':''}" data-ft-buffer="${b}">${b?(b>0?'+':'−')+Math.abs(b)+'%':'0%'}${b===c.net.pct?' · saran':''}</button>`).join('')}</div>`:''}
      ${(()=>{const a=[eventAdvice(c),boostHtml(),dmNote(),mmHtml(),dayWarn(),pred?netWhy(c):'',rainSummary(c)].filter(Boolean).join('');return a?`<div class="ft-advice"><span class="ft-advice-h">Saran untuk tanggal ini</span>${a}</div>`:'';})()}
@@ -752,8 +749,8 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
     </div>
     <div class="ft-side">
     <div class="ft-kpis">
-     <div class="ft-kpi-sum" title="Angka ini sama dengan Total kirim tim di Dashboard setelah rencana disimpan."><span>Total kirim</span><strong data-ft-sum-val>${rp(t.val+t.ordVal)}</strong><small data-ft-est-all title="Perkiraan terjual = kue yang diperkirakan laku menurut pola permintaan, termasuk pesanan. Sisanya bisa untuk transfer, dijual besok, atau jadi waste.">${sellTxt(c,t)}</small></div>
-     <div><span>Stok outlet</span><strong data-ft-total-val>${rp(t.val)}</strong><small data-ft-total-pcs>${nf(t.pcs+t.extra)} pcs</small><small data-ft-total-extra>${exTxt(t)}</small><small data-ft-lw-total>${esc(lwTotal(c))}</small></div>
+     <div class="ft-kpi-sum"><span>Total kirim</span><strong data-ft-sum-val>${rp(t.val+t.ordVal)}</strong></div>
+     <div><span>Stok outlet</span><strong data-ft-total-val>${rp(t.val)}</strong><small data-ft-total-pcs>${nf(t.pcs+t.extra)} pcs</small></div>
      <div><span>Pesanan outlet</span><strong data-ft-total-ordval>${rp(t.ordVal)}</strong><small data-ft-total-ord>${nf(t.orders)} pcs</small></div>
      <div class="ft-kpi-fac" title="${fo?esc(fo.qty.map((q,p)=>q?`${model.names[p]} ${q}`:'').filter(Boolean).join(' · ')||'Tidak ada pesanan pabrik'):'Menunggu sinkron pesanan'}"><span>Pesanan pabrik</span><strong>${foN==null?'—':nf(foN)+' pcs'}</strong><small>${foN==null?'menunggu sinkron':`${rp(foV||0)} · tidak masuk total kirim`}</small>${fo&&foN?`<small class="ft-fac-items">${fo.qty.map((q,p)=>q?`${esc(SHORT[p].join(' '))} <b>${q}</b>`:'').filter(Boolean).join(' · ')}</small>`:''}</div>
     </div>
@@ -805,14 +802,12 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   const v=q(`[data-ft-val="${E}"]`);if(v)v.textContent=rpShort(tt.val);
   document.querySelectorAll(`[data-ft-est="${E}"]`).forEach(el=>{el.textContent=rpShort(estOmzet(c,id));});
   document.querySelectorAll('[data-ft-est-t]').forEach(el=>{const A=el.dataset.ftEstT,ids2=A==='__all__'?c.ids:(c.groups.find(g=>g.name===A)?.ids||c.ids);el.textContent=rpShort(ids2.reduce((s,x)=>s+(estOmzet(c,x)||0),0));});
-  const et=q('[data-ft-est-all]');if(et)et.textContent=sellTxt(c,totals(c));
   const lc=q(`[data-ft-lw="${E}"]`);if(lc){const l=lwCell(c.outlets.get(id),tt.pcs);lc.textContent=l.txt;lc.className=l.cls;lc.title=l.title;}
-  const lt=q('[data-ft-lw-total]');if(lt)lt.textContent=lwTotal(c);
   paintOutlet(c,id);
   const st=q(`[data-ft-status="${E}"]`);if(st){const [k,l]=statusOf(id);st.className='ft-sdot '+k;st.title=l;}
   const tv=q('[data-ft-total-val]');if(tv)tv.textContent=rp(t.val);const ts=q('[data-ft-sum-val]');if(ts)ts.textContent=rp(t.val+t.ordVal);
   const tp=q('[data-ft-total-pcs]');if(tp)tp.textContent=nf(t.pcs+t.extra)+' pcs';
-  const tx=q('[data-ft-total-extra]');if(tx)tx.textContent=exTxt(t);
+  const fc=q('#ft-target');if(fc&&fc!==document.activeElement)fc.value=nf(Math.round(t.val));
   const to=q('[data-ft-total-ord]');if(to)to.textContent=nf(t.orders)+' pcs';
   const tov=q('[data-ft-total-ordval]');if(tov)tov.textContent=rp(t.ordVal);
   saveLabel();scheduleProd();
@@ -830,20 +825,34 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   if(t.dataset.ftFac!==undefined){draft.fac.cells[+t.dataset.ftFac]=t.value;persist();const tot=draft.fac.cells.reduce((a,v)=>a+Math.round(qtyOf(v)),0);for(const el of document.querySelectorAll('[data-ft-fac-total],[data-ft-fac-total2]'))el.textContent=nf(tot);const sh=sheetFactory()?.qty||[];t.classList.toggle('ft-edited',Math.round(qtyOf(t.value))!==(sh[+t.dataset.ftFac]||0));saveLabel();scheduleProd();return false;}
   if(t.dataset.ftMiniStock!==undefined){if(!draft.miniStock||typeof draft.miniStock!=='object')draft.miniStock={};draft.miniStock[t.dataset.ftMiniStock]=t.value;persist();scheduleProd();return false;}
   if(t.dataset.ftProdExtra!==undefined){draft.prodExtra=draft.prodExtra||{};draft.prodExtra[t.dataset.ftProdExtra]=t.value;persist();proposal=null;scheduleProd();return false;}
-  if(t.id==='ft-target'){const n=Number(String(t.value).replace(/\D/g,''));draft.target=n;persist();return false;}
+  if(t.id==='ft-target')return false; // diterapkan saat selesai diketik (change)
   return null;
  }
  function change(e){
   const t=e.target;
   if(t.id==='ft-date'&&/^\d{4}-\d{2}-\d{2}$/.test(t.value)){date=t.value;draft=null;message='';proposal=null;if(!saving)prog=null;return true;}
-  if(t.id==='ft-target'){input(e);return true;}
+  if(t.id==='ft-target'){const n=Number(String(t.value).replace(/\D/g,''));if(n>0&&!locked()&&Math.abs(n-totals(compute()).val)>=1)rebagi(()=>basisFor(n),'Stok outlet disesuaikan dengan prediksi forecaster. Teliti angkanya, lalu simpan.');return true;}
   if(t.id==='ft-per-outlet'){draft.perOutlet=t.checked;const edited=hasEdits();if(!edited){draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.dmN=lastDmN;draft.fpAt=fpAt();draft.chTrim=lastTrim;draft.mm={};draft.wadj={};message='Pembagian diperbarui.';}else message='Klik "Bagi otomatis" untuk menerapkan pengaturan ini.';persist();return true;}
   if(t.dataset.ftCell||t.dataset.ftXr||t.dataset.ftXo||t.dataset.ftOrd||t.dataset.ftNote!==undefined){input(e);return false;}
   return false;
  }
+ // Bagi ulang stok reguler (tombol Bagi otomatis, Buffer, dan isian Prediksi forecaster) -- rumus allocate() yang sama.
+ // Angka yang sudah diubah manual hanya diganti bila forecaster setuju; batal = tidak ada yang berubah.
+ function rebagi(target,msg){
+  if(hasEdits()&&!confirm('Angka reguler yang sudah diubah manual akan diganti hasil bagi otomatis. Pesanan, produk lain & catatan tidak berubah. Lanjutkan?'))return false;
+  draft.target=target();
+  draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.dmN=lastDmN;draft.fpAt=fpAt();draft.chTrim=lastTrim;draft.mm={};draft.rain={};draft.wadj={};persist();message=msg;return true;
+ }
+ // allocate() menambah pcs penutup lost di luar dasar pembagian, jadi dicari dasar yang menghasilkan total stok = angka yang diketik.
+ function basisFor(total){
+  const c=compute(),val=cells=>c.ids.reduce((s,id)=>s+(cells[id]||[]).reduce((a,v,p)=>a+qtyOf(v)*(c.outlets.get(id).prices[p]?.value||0),0),0);
+  let tg=total,best=total,gap=Infinity;
+  for(let i=0;i<5;i++){const d=total-val(allocate(tg,draft.perOutlet));if(Math.abs(d)<gap){gap=Math.abs(d);best=tg;}if(gap<2e4)break;tg=Math.max(1,Math.round(tg+d));}
+  return best;
+ }
  function click(e){
   const b=e.target.closest('[data-ft-buffer]');
-  if(b){const c=compute();if(c.pred?.pure){draft.target=Math.round(c.pred.pure*(1+Number(b.dataset.ftBuffer)/100));persist();}return true;}
+  if(b){const c=compute(),v=Number(b.dataset.ftBuffer);if(c.pred?.pure&&!locked())rebagi(()=>Math.round(c.pred.pure*(1+v/100)),`Buffer ${v>0?'+':v<0?'−':''}${Math.abs(v)}%: stok outlet reguler sudah disesuaikan. Teliti angkanya, lalu simpan.`);return true;}
   const ra=e.target.closest('[data-ft-rain-apply]');
   if(ra){const [id,pct]=ra.dataset.ftRainApply.split(':');applyRain(id,Number(pct));persist();message=`${name(id)}: kiriman reguler diturunkan ${Math.abs(Number(pct))}% karena peluang hujan tinggi.`;return true;}
   const ru=e.target.closest('[data-ft-rain-undo]');
@@ -865,11 +874,8 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   if(e.target.closest('[data-ft-mm]')){if(locked())return true;const m=mmLeft();let n=0;if(m){draft.mm=draft.mm||{};for(const x of m.list){const cur=Number(draft.cells[x.id][x.p])||0;draft.cells[x.id][x.p]=String(cur+x.t);(draft.mm[x.id]=draft.mm[x.id]||{})[x.p]=x.t;wAdd(x.id,x.p,x.t);n+=x.t;}}persist();message=`${nf(n)} pcs Malmil ditambahkan. Teliti angkanya, lalu klik simpan.`;return true;}
   if(e.target.closest('[data-ft-boost]')){if(locked())return true;const day=window.ForecastStockBoost?.dates?.[date]||{};let n=0;for(const [id,row] of Object.entries(day)){const cells=draft.cells[id];if(!cells)continue;for(const [p,want] of Object.entries(row)){const cur=Number(cells[p])||0;if(Number(want)>cur){cells[p]=String(want);wAdd(id,p,Number(want)-cur);n+=Number(want)-cur;}}}persist();message=`${nf(n)} pcs ditambahkan. Teliti angkanya, lalu klik simpan.`;return true;}
   if(e.target.closest('[data-ft-allocate]')){
-   const tgt=document.getElementById('ft-target');if(tgt)draft.target=Number(String(tgt.value).replace(/\D/g,''))||0;
-   if(!draft.target){message='Isi target omzet dulu.';return true;}
-   const edited=hasEdits();
-   if(edited&&!confirm('Angka reguler yang sudah diubah manual akan diganti hasil bagi otomatis. Pesanan, produk lain & catatan tidak berubah. Lanjutkan?'))return false;
-   draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.dmN=lastDmN;draft.fpAt=fpAt();draft.chTrim=lastTrim;draft.mm={};draft.rain={};draft.wadj={};persist();message=`Target ${rp(draft.target)} sudah dibagi ke ${compute().ids.length} outlet. Teliti angkanya, lalu simpan.`;return true;
+   if(!draft.target){message='Isi prediksi forecaster dulu.';return true;}
+   return rebagi(()=>draft.target,`Sudah dibagi ke ${compute().ids.length} outlet. Teliti angkanya, lalu simpan.`);
   }
   const st=e.target.closest('[data-ft-prod-set]');
   if(st){const [pp,dir]=st.dataset.ftProdSet.split(':'),p=+pp,c=compute(),r=PD().plan(prodInputs(c),factoryOrders()?.qty,draft.prodOverride||{},prodOpts()).rows.find(x=>x.p===p);if(r&&r.dir!==dir){draft.prodOverride=draft.prodOverride||{};if(dir===r.auto)delete draft.prodOverride[p];else draft.prodOverride[p]=dir;persist();proposal=null;}return true;}
