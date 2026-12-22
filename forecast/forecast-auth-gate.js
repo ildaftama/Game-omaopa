@@ -1,11 +1,13 @@
 'use strict';
 import {getApps,getApp,initializeApp} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,EmailAuthProvider,reauthenticateWithCredential,updatePassword} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js';
-import {getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,collection,onSnapshot,writeBatch,serverTimestamp,query,where,orderBy,limit,Timestamp} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
+import {bukaDb,jaga} from './fs-cache.js?v=20261222-fs1';
+import {doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,collection,onSnapshot,writeBatch,serverTimestamp,query,where,orderBy,limit,Timestamp} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
 const app=getApps().some(a=>a.name==='[DEFAULT]')?getApp():initializeApp({apiKey:'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg',authDomain:'oma-opa-game.firebaseapp.com',projectId:'oma-opa-game',appId:'1:737187594894:web:07e8fdd4dbb2e5fa903fdf'});
 if(/[?&](password|pin|id|loginid)=/.test(location.search))history.replaceState(null,'',location.pathname+location.hash);
-// Hemat Firestore (4 Des): cache IndexedDB → buka ulang/muat ulang tab hanya membaca dok yang berubah (bila <30 mnt)
-const auth=getAuth(app),db=(()=>{try{return initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});}catch{return getFirestore(app);}})(),gate=document.getElementById('forecast-access-gate'),root=document.getElementById('forecast-app');
+// Hemat Firestore (4 Des): cache IndexedDB → buka ulang/muat ulang tab hanya membaca dok yang berubah (bila <30 mnt).
+// Tiap tab mandiri sejak 22 Des (fs-cache.js).
+const auth=getAuth(app),db=await bukaDb(app),gate=document.getElementById('forecast-access-gate'),root=document.getElementById('forecast-app');
 let loaded=false,loading=null,generation=0,roleStop=null,liveStop=null,officeStop=null,boostStop=null,stockStop=null,lostStop=null,lostMStop=null,esbWStop=null,fpStop=null,txStop=null,profStop=null,bundleSha=null,bundleSrc=null,dataStop=null,pendingData=false,pendingCode=false,lastAct=Date.now(),refreshing=false;
 // Layar pemuatan (owner 2026-11-23): progres mengikuti tahap yang benar-benar berjalan (akun, unduh
 // data per bagian, buka data, modul per file, tampilan). Perkiraan waktu dari pemuatan sebelumnya
@@ -91,7 +93,7 @@ onAuthStateChanged(auth,async user=>{const run=++generation;
  if(loaded){location.reload();return;}
  if(!user){locked('Masuk untuk membuka perencanaan dan data outlet.',true);return;}
  startLoader();
- try{flStage(0,2,5,'Memeriksa hak akses');if(registering)await registering.catch(()=>{});const r=await resolveRole(user);if(run!==generation)return;const role=r.role;
+ try{flStage(0,2,5,'Memeriksa hak akses');if(registering)await registering.catch(()=>{});const r=await jaga(resolveRole(user));if(run!==generation)return;const role=r.role;
   if(r.src==='staff'&&!PHONE_OK.includes(user.uid)){locked('Login nomor HP sudah ditutup. Silakan masuk dengan ID & password dari Master.');return;}
   if(!window.ForecastRolePolicy.member(role)){locked(deniedText(r));return;}
   // Akun CS hanya memakai halaman Pesanan CS.

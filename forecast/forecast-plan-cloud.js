@@ -114,14 +114,18 @@ window.ForecastPlanCloud={state:'loading',message:'Menyambungkan akun staf…',r
    try{await b.commit();}catch(e){throw Error(e.code==='permission-denied'?'Izin memulihkan belum aktif (aturan Firestore belum dipublikasikan).':'Pemulihan gagal. Periksa koneksi.');}
   };
   // Realisasi kirim: dicatat terpisah dari plan/baseline, tidak membuat revisi baru.
-  cloud.getFulfillment=async key=>{
-   const snap=await dbSDK.getDoc(dbSDK.doc(db,'forecastPlans',key,'fulfillment','current'));return snap.exists()?snap.data():null;
-  };
+  // Owner 2026-12-22 (web macet saat memuat): dulu satu bacaan per rencana, ±600 permintaan tiap web dibuka padahal hampir
+  // semuanya kosong. Sekarang satu kueri untuk semua (perlu aturan grup koleksi fulfillment); hanya layar isian/Monitoring
+  // yang boleh membaca satuan bila aturan itu belum aktif.
+  let fulAll=null;
+  const fulBaca=async key=>{const s=await dbSDK.getDoc(dbSDK.doc(db,'forecastPlans',key,'fulfillment','current'));return s.exists()?s.data():null;};
+  const fulMuat=()=>fulAll||(fulAll=dbSDK.getDocs(dbSDK.collectionGroup(db,'fulfillment')).then(s=>{const m=new Map();s.docs.forEach(d=>{if(d.id==='current')m.set(d.ref.parent.parent.id,d.data());});return m;},()=>null));
+  cloud.getFulfillment=async(key,satuan)=>{const m=await fulMuat();return m?m.get(key)||null:satuan?fulBaca(key):null;};
   cloud.saveFulfillment=async(key,shipped,note)=>{
    if(cloud.state!=='ready'||!auth.currentUser)throw Error('Masuk dengan akun staf terlebih dahulu.');
    if(!window.ForecastPlanner.validShipped(shipped))throw Error('Jumlah kue real dikirim harus bilangan bulat 0–10000 untuk setiap produk aktif.');
    try{
-    await dbSDK.setDoc(dbSDK.doc(db,'forecastPlans',key,'fulfillment','current'),{schemaVersion:1,shipped,recordedAt:dbSDK.serverTimestamp(),recordedBy:auth.currentUser.uid,note:note||''});
+    await dbSDK.setDoc(dbSDK.doc(db,'forecastPlans',key,'fulfillment','current'),{schemaVersion:1,shipped,recordedAt:dbSDK.serverTimestamp(),recordedBy:auth.currentUser.uid,note:note||''});(await fulAll)?.set(key,{schemaVersion:1,shipped,note:note||''});
    }catch(e){if(e.code==='permission-denied')throw Error('Izin menyimpan realisasi kirim belum aktif.');throw Error('Realisasi kirim belum tersimpan. Periksa koneksi dan coba lagi.');}
   };
  }catch{cloud.state='error';cloud.message='Penyimpanan tim belum tersambung. Draft tersimpan di perangkat ini.';emit();}

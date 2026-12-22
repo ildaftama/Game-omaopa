@@ -5,10 +5,11 @@
 // dicocokkan (csSheet/{YYYY-MM}, dikirim sinkron per jam) dan selisihnya diberi tanda.
 import {initializeApp,getApps,getApp} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js';
-import {getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,getDocs,setDoc,collection,query,where,orderBy,limit,onSnapshot,addDoc,updateDoc,deleteDoc,deleteField,serverTimestamp,Timestamp} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
+import {bukaDb,jaga} from './fs-cache.js?v=20261222-fs1';
+import {doc,getDoc,getDocs,setDoc,collection,query,where,orderBy,limit,onSnapshot,addDoc,updateDoc,deleteDoc,deleteField,serverTimestamp,Timestamp} from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
 
 const app=getApps().length?getApp():initializeApp({apiKey:'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg',authDomain:'oma-opa-game.firebaseapp.com',projectId:'oma-opa-game',appId:'1:737187594894:web:07e8fdd4dbb2e5fa903fdf'});
-const auth=getAuth(app),db=(()=>{try{return initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});}catch{return getFirestore(app);}})(),DOMAIN='forecast.omaopa.fun',SHEET_FROM='2026-12-01';
+const auth=getAuth(app),db=await bukaDb(app),DOMAIN='forecast.omaopa.fun',SHEET_FROM='2026-12-01';
 const $=id=>document.getElementById(id),root=$('cs-root');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=v=>Math.round(v||0).toLocaleString('id-ID'),rp=v=>'Rp'+nf(v);
@@ -168,7 +169,7 @@ const PLANNER=['master','factory','spv','forecaster'];
 // Factory/SPV/Forecaster hanya melihat Daftar pesanan & Cocokkan sheet.
 const canEdit=()=>S.role==='cs'||S.role==='master';
 async function roleOf(u){
- try{const s=await getDoc(doc(db,'forecastUsers',u.uid));if(s.exists()){const d=s.data();if(d.status!=='active')return null;return {role:d.role,name:d.name||d.id||''};}}catch{}
+ try{const s=await jaga(getDoc(doc(db,'forecastUsers',u.uid)));if(s.exists()){const d=s.data();if(d.status!=='active')return null;return {role:d.role,name:d.name||d.id||''};}}catch{}
  try{const s=await getDoc(doc(db,'staff',u.uid));if(s.exists()){const d=s.data();if(d.master||d.super)return {role:'master',name:'Master'};}}catch{}
  return null;
 }
