@@ -582,8 +582,11 @@ window.ForecastDashboard=(()=>{
  const PIN_SKIP=new Set(['2026-12-16']);let PIN={},pinStop=null;
  function pinWatch(){if(pinStop||!window.ForecastPredLockAPI||!window.ForecastAuth?.role)return;pinStop=window.ForecastPredLockAPI.listen(SNAP_FROM,o=>{if(!o)return;PIN=o;window.dispatchEvent(new Event('forecast-pred-lock'));});}
  const capT=new Map();
+ // Owner 2026-12-22: riwayat lost datang belakangan sesudah halaman terbuka.
+ // Sebelum itu prediksi tampil lebih rendah (tanpa kalibrasi permintaan & tambahan lost), jadi belum boleh dikunci atau dikirim ke AI.
+ window.ForecastPredReady=()=>!!(window.STOCK_DAILY?.days&&Object.keys(window.ForecastLostDaily?.days||{}).length);
  window.ForecastPredCapture=date=>{if(!(date>=SNAP_FROM)||PIN_SKIP.has(date)||date<=today()||!window.ForecastPredLockAPI)return;clearTimeout(capT.get(date));capT.set(date,setTimeout(()=>{capT.delete(date);
-  try{if(Date.now()<lockAt(date)||pinOk(date))return;const r=predict(date,true);if(!r||!Number.isFinite(r.pure)||!Number.isFinite(r.total))return;window.ForecastPredLockAPI.put(date,{pure:Math.round(r.pure),pes:Math.round(r.total-r.pure),total:Math.round(r.total)}).catch(e=>console.warn('pred-lock',e?.code||e));}catch(e){console.warn('pred-lock',e);}},4000));};
+  try{if(!window.ForecastPredReady()||Date.now()<lockAt(date)||pinOk(date))return;const r=predict(date,true);if(!r||!Number.isFinite(r.pure)||!Number.isFinite(r.total))return;window.ForecastPredLockAPI.put(date,{pure:Math.round(r.pure),pes:Math.round(r.total-r.pure),total:Math.round(r.total)}).catch(e=>console.warn('pred-lock',e?.code||e));}catch(e){console.warn('pred-lock',e);}},4000));};
  // Owner 2026-12-16: prediksi TIDAK lagi dikunci saat rencana disimpan (forecaster sering simpan terlalu awal, padahal
  // prediksi masih bisa naik). Dikunci pukul 20.00 WIB H-1: browser tim perencana yang terbuka saat itu menyimpan angka
  // ke forecastPredLock/D sekali saja. Simpanan sebelum 20.00 (aturan lama) diabaikan.

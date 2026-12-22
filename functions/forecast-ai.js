@@ -189,6 +189,9 @@ async function malam(p, d, aksi, kunci) {
   if (aksi === 'malamKlaim') {
     const paksa = (!!d.paksa && p.boss) || uji;
     if (!paksa && jamWIB() < MALAM_JAM) return { jalan: false, alasan: 'belum jam' };
+    // Owner 2026-12-22: browser versi lama mengirim data sebelum riwayat lost tiba (prediksi sistem terbaca terlalu rendah).
+    // Hanya browser yang menyatakan datanya sudah lengkap yang boleh mengambil tugas.
+    if (!d.siap && !uji) return { jalan: false, alasan: 'data belum lengkap' };
     return db().runTransaction(async (t) => { const s = await t.get(ref), v = s.exists ? s.data() : null;
       const mulai = v && v.mulai ? v.mulai.toMillis() : 0, sibuk = v && v.state === 'proses' && Date.now() - mulai < 8 * 60e3;
       if (sibuk || (v && v.state === 'ditahan') || (v && v.state === 'selesai' && !paksa) || (v && (Number(v.coba) || 0) >= 3 && !paksa)) return { jalan: false, ...ringkas(v) };

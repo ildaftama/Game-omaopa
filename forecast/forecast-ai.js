@@ -25,6 +25,7 @@ function rich(t){
 }
 const can=()=>!!window.ForecastRolePolicy?.planner?.(window.ForecastAuth?.role);
 let fn=null;const call=d=>{if(!fn)fn=httpsCallable(getFunctions(getApp(),'asia-southeast2'),'fcTanyaAI',{timeout:540000});return fn(d).then(r=>r.data);};
+const siap=()=>!!window.ForecastPredReady?.();
 const KEY='omaopa-fc-ai-v1';
 const boss=()=>{const r=window.ForecastAuth?.role;return !!(r&&(r.master||r.factory));};
 const rpf=v=>'Rp'+Math.round(v||0).toLocaleString('id-ID');
@@ -154,7 +155,7 @@ function slot(){
 }
 
 async function cek(){
- const ctx=window.ForecastTopdown?.aiContext?.();if(!ctx){S.err='Draf belum siap. Tunggu data selesai dimuat.';paint();return;}
+ const ctx=siap()?window.ForecastTopdown?.aiContext?.():null;if(!ctx){S.err='Draf belum siap. Tunggu data selesai dimuat.';paint();return;}
  S.busy=true;S.busyKind='cek';S.busyAt=Date.now();S.err='';paint();
  try{const r=await call({aksi:'cek',konteks:ctx});S.byDate[ctx.tanggal]={sesi:r.sesi,tanyaSisa:r.tanyaSisa,items:[{q:'',a:r.jawaban}]};S.status={...(S.status||{}),cekMaks:r.cekMaks,cekPakai:r.cekPakai,tanyaMaks:r.tanyaSisa};save();}
  catch(e){S.err=errMsg(e);}
@@ -209,6 +210,10 @@ const MALAM_AKHIR='2026-12-24';
 const M={st:null,at:0,run:false,open:false};
 const wibNow=()=>new Date(Date.now()+7*3600e3),wibDate=(o=0)=>new Date(Date.now()+7*3600e3+o*864e5).toISOString().slice(0,10);
 const tglPendek=d=>{try{return new Date(d+'T12:00:00+07:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Jakarta'});}catch{return d;}};
+// Owner 2026-12-22: analisa 22 & 23 Des dikirim dari browser yang baru terbuka, saat riwayat lost & stok hari ini belum tiba,
+// sehingga prediksi sistem yang dibaca AI terlalu rendah. Sekarang menunggu datanya lengkap dulu, sebelum mengklaim tugas.
+const stokSiap=()=>{try{return !!window.ForecastStock?.compute?.()?.ok&&!!window.ForecastHourProfile;}catch{return false;}};
+const malamSiap=()=>siap()&&(stokSiap()||wibNow().getUTCHours()>=20);   // stok hari ini tak kunjung ada: tetap jalan mulai 20.00
 function malamCtx(tgl){
  const base=window.ForecastTopdown?.aiContextFor?.(tgl);if(!base||!base.outlet?.length)return null;
  const hariIni={};try{const S=window.ForecastStock,c=S?.compute?.();if(c?.ok)for(const o of c.outlets){const r={};for(const it of o.items){if(!(it.sell>0))continue;r[S.LABELS[it.lab]]=[Math.round(it.sold||0),Math.round(it.sell),it.st==='pos'?'penjualan belum masuk ESB, jangan dianggap tidak laku':it.st];}if(Object.keys(r).length)hariIni[o.id]=r;}}catch(e){console.warn('malam hariIni',e);}
@@ -258,8 +263,9 @@ async function malamTick(){
  if(wibDate()>MALAM_AKHIR)return;
  const h=wibNow().getUTCHours();if(h<18||h>=22)return;
  await malamStatus(false);const st=M.st;if(!st||!st.aktif||st.state==='selesai'||st.state==='proses'||st.state==='ditahan')return;
+ if(!malamSiap())return;   // dicoba lagi menit berikutnya, jatah percobaan tidak terpakai
  M.run=true;
- try{const k=await call({aksi:'malamKlaim'});if(!k.jalan){M.st={...st,...k};return;}
+ try{const k=await call({aksi:'malamKlaim',siap:true});if(!k.jalan){M.st={...st,...k};return;}
   const ctx=malamCtx(k.tanggal);if(!ctx)return;   // klaim kedaluwarsa sendiri ±8 menit; akun lain/menit berikutnya mencoba lagi
   M.st={...st,state:'proses'};paintMalam();
   const r=await call({aksi:'malam',konteks:ctx});M.st={...st,...r};malamPop();}
