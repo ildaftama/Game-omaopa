@@ -1433,5 +1433,6 @@ table.ft-rk .fs-dot{margin-right:8px}
 .ft-kpis>.ft-kpi-sum{grid-column:1/-1;background:#1f3a5f;border-color:#1f3a5f}
 .ft-kpis>.ft-kpi-sum span,.ft-kpis>.ft-kpi-sum small{color:#c9d6e6}
 .ft-kpis>.ft-kpi-sum strong{color:#fff;font-size:23px}
+.ft-kpis>.ft-kpi-sum small{font-size:13px;font-weight:600;color:#e6edf5}
 .ft-kpis>.ft-kpi-fac{grid-column:1/-1}
 .ft-kpis small:empty{display:none}
