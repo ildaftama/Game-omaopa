@@ -730,7 +730,7 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
      <div class="ft-ctrl-row">
       <label class="ft-date">Tanggal kiriman<input type="date" id="ft-date" value="${date}"><small>${esc(dateLabel(date))}</small></label>
       <div class="ft-stat"><span>Prediksi sistem</span><strong>${rp(pred)}</strong><small>${pred?'omzet reguler, tanpa pesanan':'belum tersedia untuk tanggal ini'}${c.pred?.pinned?` · 🔒 dikunci pukul 20.00${typeof c.pred.pinned==='number'?' (tersimpan '+new Date(c.pred.pinned).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'})+')':''}`:pred&&date>today()?' · masih bisa berubah, dikunci otomatis pukul 20.00':''}${c.pred?.cap>0?` · prediksi Dashboard +${rp(c.pred.cap)} dari tambahan saran Malmil`:''}</small></div>
-      <div class="ft-stat ft-stat-est"><span>Estimasi omzet dari rencana</span><strong data-ft-est-all>${(()=>{const v=estTotal(c);return v==null?'—':rp(v);})()}</strong><small>isi tabel saat ini, termasuk pesanan · per outlet di baris "Estimasi omzet" di bawah nama outlet</small></div>
+      <div class="ft-stat ft-stat-est"><span>Estimasi omzet dari rencana</span><strong data-ft-est-all>${(()=>{const v=estTotal(c);return v==null?'—':rp(v);})()}</strong><small>kue yang diperkirakan laku (dibatasi permintaan), sudah termasuk pesanan · per outlet di baris "Estimasi omzet"</small></div>
       <div class="ft-target"><label for="ft-target">Target omzet reguler</label><div class="ft-target-input"><span>Rp</span><input id="ft-target" inputmode="numeric" value="${esc(nf(draft.target))}" autocomplete="off"></div><small>${diff==null?'':Math.abs(diff)<.05?'sesuai prediksi':`${diff>0?'+':''}${diff.toLocaleString('id-ID',{maximumFractionDigits:1})}% dari prediksi`}</small></div>
      </div>
      ${pred?`<div class="ft-chips"><span class="ft-chips-l">Buffer</span>${BUFFERS.map(b=>`<button type="button" class="ft-chip ${Math.abs((diff??-99)-b)<.05?'on':''} ${b===c.net.pct?'sug':''}" data-ft-buffer="${b}">${b?(b>0?'+':'−')+Math.abs(b)+'%':'0%'}${b===c.net.pct?' · saran':''}</button>`).join('')}</div>`:''}
@@ -739,6 +739,7 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
     </div>
     <div class="ft-side">
     <div class="ft-kpis">
+     <div class="ft-kpi-sum" title="Nilai kiriman reguler + nilai pesanan outlet. Angka yang sama tampil di Dashboard sebagai Rencana kirim tim setelah disimpan."><span>Total nilai kiriman · reguler + pesanan</span><strong data-ft-sum-val>${rp(t.val+t.ordVal)}</strong><small>sama dengan "Rencana kirim tim" di Dashboard setelah disimpan · seolah semua kue terjual</small></div>
      <div title="Jumlah pcs reguler yang dikirim × harga, seolah semua laku. Perkiraan yang benar-benar terjual ada di Estimasi omzet dari rencana."><span>Nilai kiriman reguler · bila terjual semua</span><strong data-ft-total-val>${rp(t.val)}</strong><small>pcs × harga, bukan prediksi omzet · 12 produk inti, tanpa pesanan pabrik</small></div>
      <div><span>Stok reguler</span><strong data-ft-total-pcs>${nf(t.pcs+t.extra)} pcs</strong><small data-ft-lw-total>${esc(lwTotal(c))}</small><small data-ft-total-extra>${t.extra?`termasuk ${nf(t.extra)} pcs produk lain`:'produk lain belum diisi'}</small></div>
      <div><span>Pesanan outlet</span><strong data-ft-total-ord>${nf(t.orders)} pcs</strong><small data-ft-total-ordval>${rp(t.ordVal)} · ditambahkan terpisah</small></div>
@@ -797,7 +798,7 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   const lt=q('[data-ft-lw-total]');if(lt)lt.textContent=lwTotal(c);
   paintOutlet(c,id);
   const st=q(`[data-ft-status="${E}"]`);if(st){const [k,l]=statusOf(id);st.className='ft-sdot '+k;st.title=l;}
-  const tv=q('[data-ft-total-val]');if(tv)tv.textContent=rp(t.val);
+  const tv=q('[data-ft-total-val]');if(tv)tv.textContent=rp(t.val);const ts=q('[data-ft-sum-val]');if(ts)ts.textContent=rp(t.val+t.ordVal);
   const tp=q('[data-ft-total-pcs]');if(tp)tp.textContent=nf(t.pcs+t.extra)+' pcs';
   const tx=q('[data-ft-total-extra]');if(tx)tx.textContent=t.extra?`termasuk ${nf(t.extra)} pcs produk lain`:'produk lain belum diisi';
   const to=q('[data-ft-total-ord]');if(to)to.textContent=nf(t.orders)+' pcs';

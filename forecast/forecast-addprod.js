@@ -114,8 +114,8 @@ window.ForecastAddProd=(()=>{
   for(const route of Object.values(cf.routes)){
    let dem=0,stk=0;
    for(const id of route.ids){const o=byId.get(id);if(!o||(only&&!only.has(id)))continue;
-    const rp=rainOf(rm,id);if(rp!=null&&rp>cf.rainMax){if(!base.rainOut.some(x=>x.id===id)){let need=0,lost=0;for(const it of o.items){if(!UNIT.has(it.lab)||!it.demand||it.st==='baru'||it.st==='na')continue;const k=Math.max(0,(it.rest||0)-Math.max(0,it.left||0));if(k<.5)continue;const pr=tc?.priceOf?.(it.lab,id);need+=k;lost+=k*(pr?pr.end:(it.price||0));}base.rainOut.push({id,p:rp,route:route.name,need,lost});}continue;}
-    for(const it of o.items){const u=UNIT.get(it.lab);if(!u||!it.demand||it.st==='baru'||it.st==='na')continue;
+    const rp=rainOf(rm,id);if(rp!=null&&rp>cf.rainMax){if(!base.rainOut.some(x=>x.id===id)){let need=0,lost=0;for(const it of o.items){if(!UNIT.has(it.lab)||!it.demand||it.st==='baru'||it.st==='na'||it.st==='pos')continue;const k=Math.max(0,(it.rest||0)-Math.max(0,it.left||0));if(k<.5)continue;const pr=tc?.priceOf?.(it.lab,id);need+=k;lost+=k*(pr?pr.end:(it.price||0));}base.rainOut.push({id,p:rp,route:route.name,need,lost});}continue;}
+    for(const it of o.items){const u=UNIT.get(it.lab);if(!u||!it.demand||it.st==='baru'||it.st==='na'||it.st==='pos')continue;
      dem+=it.demand;stk+=it.sell;
      // Stok Chiffon: 'stock' = kirim sekarang (perjalanan sendiri), 'stockp' = ikut mobil produksi (tanpa ongkir tambahan).
      // Owner 2026-11-30: Chiffon TIDAK ikut tambah produksi; kekurangannya hanya diberitahukan (ambil dari stok pabrik).

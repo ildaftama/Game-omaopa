@@ -26,7 +26,7 @@ window.ForecastTransferLog=(()=>{
   return groups.map(([t,ids])=>[t,ids.sort((x,y)=>S().name(x).localeCompare(S().name(y)))]);
  }
  // Sisa stok sekarang per outlet x produk (hanya untuk hari ini).
- function leftMap(){const c=S().compute(),m=new Map();if(c.ok)for(const o of c.outlets)for(const it of o.items)m.set(o.id+'|'+it.lab,Math.max(0,Math.round(it.left)));return m;}
+ function leftMap(){const c=S().compute(),m=new Map();if(c.ok)for(const o of c.outlets)for(const it of o.items)m.set(o.id+'|'+it.lab,Math.max(0,Math.round(it.leftEsb??it.left)));return m;}
 
  // ---------- Form catat / ubah ----------
  function open(pre={},editId=null){

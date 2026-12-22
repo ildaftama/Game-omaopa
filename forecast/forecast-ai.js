@@ -211,7 +211,7 @@ const wibNow=()=>new Date(Date.now()+7*3600e3),wibDate=(o=0)=>new Date(Date.now(
 const tglPendek=d=>{try{return new Date(d+'T12:00:00+07:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Jakarta'});}catch{return d;}};
 function malamCtx(tgl){
  const base=window.ForecastTopdown?.aiContextFor?.(tgl);if(!base||!base.outlet?.length)return null;
- const hariIni={};try{const S=window.ForecastStock,c=S?.compute?.();if(c?.ok)for(const o of c.outlets){const r={};for(const it of o.items){if(!(it.sell>0))continue;r[S.LABELS[it.lab]]=[Math.round(it.sold||0),Math.round(it.sell),it.st];}if(Object.keys(r).length)hariIni[o.id]=r;}}catch(e){console.warn('malam hariIni',e);}
+ const hariIni={};try{const S=window.ForecastStock,c=S?.compute?.();if(c?.ok)for(const o of c.outlets){const r={};for(const it of o.items){if(!(it.sell>0))continue;r[S.LABELS[it.lab]]=[Math.round(it.sold||0),Math.round(it.sell),it.st==='pos'?'penjualan belum masuk ESB, jangan dianggap tidak laku':it.st];}if(Object.keys(r).length)hariIni[o.id]=r;}}catch(e){console.warn('malam hariIni',e);}
  const ev=d=>{try{return (window.ForecastCalendar?.forDate?.(d)||[]).map(x=>`${x.e.title} (${x.e.city||x.e.region||''})`).slice(0,6);}catch{return [];}};
  const kedepan=[1,2,3,4,5,6,7].map(o=>{const d=wibDate(o);let p=null;try{p=window.ForecastDashboard?.predict?.(d)?.pure;}catch{}return {tanggal:d,prediksiOmzetSistem:p!=null?Math.round(p):null,event:ev(d)};});
  let musim=null;try{musim=musimCtx(tgl,ev);}catch(e){console.warn('malam musim',e);}

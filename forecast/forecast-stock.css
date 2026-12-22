@@ -570,3 +570,11 @@ details.st-dad:not([open])>small{display:none}
 /* Titipan pesanan (owner 2026-12-19) */
 .st-tit{border-color:#cfe0ec;background:#f3f8fb}
 .st-dad-cnt.st-tit-cnt{background:#1f3a5f;min-width:auto;padding:0 8px}
+
+/* Penjualan outlet belum masuk ESB (owner 2026-12-22) */
+.st-c.pos{background:repeating-linear-gradient(135deg,#f3f5f7 0 6px,#e9edf1 6px 12px);color:#52616f}
+.st-pill.pos{background:#e9edf1;color:#52616f}
+.st-grid th em.st-posem{color:#a3322b}
+.st-posbox{margin:0 0 12px;padding:11px 14px;border:1px solid #f1c9c4;border-left:4px solid #a3322b;border-radius:12px;background:#fdf4f3;display:flex;flex-direction:column;gap:3px}
+.st-posbox>b{color:#a3322b;font-size:14px}
+.st-posbox>span{font-size:12.5px;line-height:1.5;color:#54636f}

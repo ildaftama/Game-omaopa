@@ -847,7 +847,7 @@ window.ForecastDashboard=(()=>{
   })();
   const t=today(),ym=t.slice(0,7),ymNext=addMonth(ym),dates=[...monthDates(ym),...monthDates(ymNext)];
   pinWatch();
-  const rowsRaw=dates.map(date=>({date,actualPure:actualPureByDate.has(date)?actualPureByDate.get(date):null,actualTotal:actualAt(date),actualPesanan:actualPesananByDate.has(date)?actualPesananByDate.get(date):null,forecastPure:forecastPureAt(date),forecastTotal:forecastTotalAt(date),plan:planAt(date)}));
+  const rowsRaw=dates.map(date=>({date,actualPure:actualPureByDate.has(date)?actualPureByDate.get(date):null,actualTotal:actualAt(date),actualPesanan:actualPesananByDate.has(date)?actualPesananByDate.get(date):null,forecastPure:forecastPureAt(date),forecastTotal:forecastTotalAt(date),plan:planAt(date),planOrd:date===t?planOrdersAt(date):null}));
   const rowsGross=outletId==='__all__'?rowsRaw.map(r=>{const k=PIN[r.date];return k&&r.date>=SNAP_FROM&&!PIN_SKIP.has(r.date)&&pinOk(r.date)&&Number.isFinite(k.pure)&&Number.isFinite(k.total)?{...r,forecastPure:k.pure,forecastTotal:k.total,pinned:k.at?.toMillis?.()||true}:r;}):rowsRaw;
   // ---- Omzet = NET SALES ESB (owner 2026-11-25: "omzet itu ada di net sales, patokannya sana") ----
   // Mesin prediksi tetap belajar dari PCS x harga (net sales ESB baru tersimpan sejak ~22 Okt 2026,
@@ -1499,16 +1499,16 @@ window.ForecastDashboard=(()=>{
   // Sekarang sisa omzet = per outlet x produk: min(perkiraan laku sisa hari, stok yang masih ada) x harga
   // (stok berjalan tab Stok & Transfer), lalu diskalakan ke Net Sales (rasio net real / nilai terjual stok).
   try{const C=window.ForecastStock?.compute?.(),ids=new Set(rows.map(r=>r.id));
-   if(C?.ok){let rem=0,want=0,soldG=0,dd=0,d0=0,out=0;const outO=new Set(),bulkO=new Set();let pendV=0,tailPre=0,leftG=0,wasteH=0,carryH=0,bulkV=0,bulkP=0,ordV=0;const carryF=new Map(),FAMN=['Ogura','Ogura','Malmil','Malmil','Malmil','Malmil','Mini','Chiffon','Chiffon','Chiffon','Chiffon','Chiffon Lite','Chiffon Lite','Roti','Roti','Roti','Roti','Roti','Roti','Sweet Layer','Sweet Layer','Sweet Layer'];
+   if(C?.ok){let rem=0,want=0,soldG=0,dd=0,d0=0,out=0,offV=0;const offO=[];const outO=new Set(),bulkO=new Set();let pendV=0,tailPre=0,leftG=0,wasteH=0,carryH=0,bulkV=0,bulkP=0,ordV=0;const carryF=new Map(),FAMN=['Ogura','Ogura','Malmil','Malmil','Malmil','Malmil','Mini','Chiffon','Chiffon','Chiffon','Chiffon','Chiffon Lite','Chiffon Lite','Roti','Roti','Roti','Roti','Roti','Roti','Sweet Layer','Sweet Layer','Sweet Layer'];
     // Estimasi waste (owner 2026-12-01): sisa saat tutup = stok sekarang - laku sampai tutup, dinilai HPP
     // (Pengaturan › Produk / Daftar harga). Produk di luar 12 inti tanpa HPP: harga jual x rasio HPP/harga inti.
     const LAB_CORE={0:0,1:1,2:2,3:3,4:2,5:3,6:4,7:7,8:8,9:9,11:10,12:11},PL=window.ForecastPriceList;
     for(const o of C.outlets){if(!ids.has(o.id))continue;const H=window.ForecastProducts?.hpp?.(o.id)||[],bl=PL?.byLab?.(o.id)||{};
      let rh=0,rp=0;for(const x of o.items){const c=LAB_CORE[x.lab];if(c!=null&&H[c]>0&&x.price>0){rh+=H[c];rp+=x.price;}}const ratio=rp>0?rh/rp:.45;
      const hppOf=x=>{const c=LAB_CORE[x.lab];if(c!=null&&H[c]>0)return H[c];const v=bl[x.lab]?.outlet;return v>0?v:(x.price||0)*ratio;};
-     for(const q of o.pendX||[])pendV+=q.q*(q.price||0);
-     for(const x of o.items){const pr=x.price||0;soldG+=((x.sold||0)+(x.ordTaken??x.ord??0))*pr;pendV+=(x.ordPend||0)*pr;bulkV+=(x.bulk||0)*pr;bulkP+=x.bulk||0;if(x.bulk>0)bulkO.add(o.id);ordV+=(x.ord||0)*pr;if(x.rest==null)continue;
-     leftG+=Math.max(0,x.left)*pr;const can=Math.min(x.rest,Math.max(0,x.left));tailPre+=Math.min(Math.max(0,x.left-can),(x.lastSlot||0)*.5)*pr;{const w=Math.max(0,x.left-can)*hppOf(x);wasteH+=w;if(w>0&&![2,3,4,5].includes(x.lab)){carryH+=w;const f=FAMN[x.lab]||'Lainnya';carryF.set(f,(carryF.get(f)||0)+w);}}rem+=can*pr;want+=x.rest*pr;if(x.left<=0){out++;outO.add(o.id);}if(x.d0>0){dd+=x.demand*pr;d0+=x.d0*pr;}}}
+     if(o.pos)offO.push(o.id);for(const q of o.pendX||[])pendV+=q.q*(q.price||0);
+     for(const x of o.items){const pr=x.price||0;soldG+=((x.sold||0)+(x.ordTaken??x.ord??0))*pr;pendV+=(x.ordPend||0)*pr;bulkV+=(x.bulk||0)*pr;bulkP+=x.bulk||0;if(x.bulk>0)bulkO.add(o.id);ordV+=(x.ord||0)*pr;offV+=(x.unsync||0)*pr;if(x.rest==null)continue;
+     leftG+=Math.max(0,x.left)*pr;const can=Math.min(x.rest,Math.max(0,x.left));tailPre+=Math.min(Math.max(0,x.left-can),(x.lastSlot||0)*.5)*pr;{const w=Math.max(0,x.left-can)*hppOf(x);wasteH+=w;if(w>0&&![2,3,4,5].includes(x.lab)){carryH+=w;const f=FAMN[x.lab]||'Lainnya';carryF.set(f,(carryF.get(f)||0)+w);}}rem+=can*pr;want+=x.rest*pr;if(x.left<=0&&x.st!=='pos'){out++;outO.add(o.id);}if(x.d0>0){dd+=x.demand*pr;d0+=x.d0*pr;}}}
     // Owner 2026-12-01 20.38 ("estimasi kok sama dengan real"): outlet ternyata masih berjualan setelah 20.00
     // (20.09-20.39: 18 outlet, ~28 pcs/jam), padahal pola per jam berhenti di 20.00. Ekor 20.00-21.00 = laju
     // jual terkini (stok berjalan, 60 menit terakhir) x nilai net per pcs hari ini x jam efektif tersisa
@@ -1524,7 +1524,7 @@ window.ForecastDashboard=(()=>{
     // estimasi dicampur prediksi sistem dengan bobot = bagian permintaan sehari yang sudah lewat (penuh di 40%).
     if(soldG>0){const k=Math.max(.7,Math.min(1.3,sum/soldG));const BRK=!(tail>0)?tailPre*k:0;tail+=BRK;// Owner 2026-12-04: pesanan belum diambil (belum masuk ESB) ditambahkan penuh; bagian campuran pagi memakai
     // prediksi + borongan yang sudah terjadi (prediksi sudah memuat pesanan, tapi tidak bisa memuat borongan).
-    const pend=pendV*k,raw=sum+rem*k+tail+pend,dn=soldG/(soldG+want),w=Math.min(1,dn/.4),est=pred>0&&w<1?w*raw+(1-w)*Math.max(sum+pend,pred+bulkV*k):raw;return {est,raw,w,tail,pend,share:null,pace:d0>0?dd/d0:null,rem:rem*k,want:want*k,out,outO:outO.size,leftG,wasteH,carryH,bulkV:bulkV*k,bulkP,bulkO:bulkO.size,ordV:ordV*k,carryF:[...carryF].sort((a,b)=>b[1]-a[1]).map(x=>x[0]),stock:true};}}}catch{}
+    const pend=(pendV+offV)*k,raw=sum+rem*k+tail+pend,dn=soldG/(soldG+want),w=Math.min(1,dn/.4),est=pred>0&&w<1?w*raw+(1-w)*Math.max(sum+pend,pred+bulkV*k):raw;return {est,raw,w,tail,pend:pendV*k,offV:offV*k,offO,share:null,pace:d0>0?dd/d0:null,rem:rem*k,want:want*k,out,outO:outO.size,leftG,wasteH,carryH,bulkV:bulkV*k,bulkP,bulkO:bulkO.size,ordV:ordV*k,carryF:[...carryF].sort((a,b)=>b[1]-a[1]).map(x=>x[0]),stock:true};}}}catch{}
   const P=window.ForecastHourProfile,ty=[0,6].includes(new Date(it.date+'T12:00:00Z').getUTCDay())?1:0;
   const hp=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(it.asOf)).split(':').map(Number),h=hp[0]%24+hp[1]/60;
   const OPEN=8,CLOSE=20,cum=(p,x)=>{if(x<=OPEN)return 0;if(x>=CLOSE)return 1;let a=0;const i=Math.floor(x-OPEN);for(let k=0;k<i;k++)a+=p[k];return Math.min(1,a+p[i]*(x-OPEN-i));};
@@ -1546,12 +1546,13 @@ window.ForecastDashboard=(()=>{
   const sum=liveNet(rows,trend);
   const pred=trend.rows.find(x=>x.date===it.date)?.forecastTotal,jam=new Date(it.asOf).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'});
   // Owner 2026-12-01: real vs estimasi sampai tutup vs rencana tim vs prediksi sistem, kolom sejajar.
-  const plan=trend.rows.find(x=>x.date===it.date)?.plan,E=closeEstimate(it,rows,sum,pred,trend);
+  const planRow=trend.rows.find(x=>x.date===it.date),plan=planRow?.plan,planOrd=planRow?.planOrd,E=closeEstimate(it,rows,sum,pred,trend);
   const rp=v=>v>0?'Rp'+Math.round(v).toLocaleString('id-ID'):'—',pc=(a,t)=>t>0&&a>0?Math.round(a/t*100).toLocaleString('id-ID')+'%':'—';
   const why=[];
   if(E?.stock&&E.w<1)why.push(`masih awal hari: estimasi = ${Math.round(E.w*100)}% laju jual hari ini + ${100-Math.round(E.w*100)}% prediksi sistem (data hari ini makin dominan sampai ±40% permintaan sehari terlewati)`);
   if(E?.stock&&(E.bulkP>0||E.ordV>0))why.push(`${E.ordV>0?`pesanan hari ini ${moneyBig(E.ordV)}`:''}${E.ordV>0&&E.bulkP>0?' dan ':''}${E.bulkP>0?`borongan terdeteksi ±${E.bulkP} pcs (${moneyBig(E.bulkV)}, ${E.bulkO} outlet)`:''} <b>tidak dihitung sebagai traffic alami</b> saat menghitung laju jual sisa hari`);
   {const dd=window.ForecastStock?.dadakan?.(it.date)||[];const v=dd.reduce((a,x)=>a+x.rp,0),n=dd.reduce((a,x)=>a+x.pcs,0);if(n)why.push(`<b>pesanan dadakan</b> (masuk setelah rencana disimpan) ${v?moneyBig(v)+' · ':''}${n} pcs di ${dd.length} outlet: kue diambil dari stok reguler, prediksi tetap beku · rincian di tab Stok &amp; Transfer`);}
+  if(E?.offO?.length)why.push(`penjualan <b>${E.offO.map(id=>esc(window.ForecastStock?.name?.(id)||id)).join(', ')}</b> belum masuk ESB (POS belum mengirim data): omzet real belum lengkap${E.offV>=50000?`, perkiraan ${moneyBig(E.offV)} sudah ditambahkan ke estimasi`:''}`);
   if(E?.stock&&E.pend>=50000)why.push(`pesanan hari ini yang <b>belum diambil</b> (belum masuk ESB) ${moneyBig(E.pend)} sudah ditambahkan ke estimasi`);
   if(E?.stock&&E.want-E.rem>=Math.max(300000,E.want*.15))why.push(`sisa stok hanya cukup untuk <b>${moneyBig(E.rem)}</b> dari perkiraan permintaan ${moneyBig(E.want)} sampai tutup${E.out?` (${E.outO} dari ${ids.length} outlet sudah kehabisan sebagian varian; total ${E.out} varian habis)`:''}`);
   if(E&&!E.final&&E.pace!=null&&(E.stock||E.share>=.15)){const d=Math.round((E.pace-1)*100);if(Math.abs(d)>=5)why.push(`laju jual s.d. ${esc(jam)} ${d<0?'<b>'+Math.abs(d)+'% lebih lambat</b>':'<b>'+d+'% lebih cepat</b>'} dari pola biasanya`);}
@@ -1561,7 +1562,7 @@ window.ForecastDashboard=(()=>{
   return `<div class="fd-today"><div class="fd-tgrid">
    ${col('real',realLab,'',sum,`tercapai ${pc(sum,pred)} dari prediksi`)}
    ${col('est',it.final?'Omzet akhir hari ini':'Estimasi sampai tutup','',E?.est,E?(it.final?'angka final ESB':`${pc(E.est,pred)} dari prediksi · ${pc(E.est,plan)} dari rencana`):'pola jam belum tersedia')}
-   ${col('plan','Rencana kirim tim','forecaster',plan,plan>0?`${E?.stock?`estimasi waste <b>${moneyBig(E.wasteH)}</b> (HPP)${E.carryH>0?`<br><small class="fd-tcarry">${moneyBig(E.carryH)} masih bisa dijual besok (${esc(E.carryF.join(', '))})</small>`:''}<small class="fd-tcarry" style="display:block;margin-top:2px">Sweet Layer tidak dihitung waste (tahan lama, dijual lagi besok)</small>`:'nilai kue dikirim'}`:'rencana belum disimpan')}
+   ${col('plan','Rencana kirim tim','forecaster',plan,plan>0?`${planOrd>0?`reguler ${moneyBig(plan-planOrd)} + pesanan ${moneyBig(planOrd)}<br>`:''}${E?.stock?`estimasi waste <b>${moneyBig(E.wasteH)}</b> (HPP)${E.carryH>0?`<br><small class="fd-tcarry">${moneyBig(E.carryH)} masih bisa dijual besok (${esc(E.carryF.join(', '))})</small>`:''}<small class="fd-tcarry" style="display:block;margin-top:2px">Sweet Layer tidak dihitung waste (tahan lama, dijual lagi besok)</small>`:'nilai kue dikirim'}`:'rencana belum disimpan')}
    ${col('pred','Prediksi sistem','mesin',pred,pred>0?`real ${pc(sum,pred)} · estimasi ${pc(E?.est,pred)}`:'—')}
   </div>${why.length?`<p class="fd-twhy">Catatan estimasi: ${why.join(' · ')}.</p>`:''}<small>${rows.length}/${ids.length} outlet terbaca. ${it.final?'Angka final ESB · kartu ini tampil sampai 00.00.':'Outlet umumnya tutup 20.00 — diperbarui tiap jam, angka final ESB masuk mulai 20.50. Estimasi = real + sisa laku sampai tutup, dibatasi stok yang masih ada di tiap outlet. Rencana kirim tim = jumlah kue yang dikirim × harga jual (termasuk buffer), bukan target omzet. Estimasi waste = perkiraan sisa saat tutup × HPP; Malmil tidak bisa dijual besok, produk lain (Ogura, Chiffon, Roti, dll.) masih bisa.'}</small></div>`;
  }

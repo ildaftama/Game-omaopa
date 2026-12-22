@@ -22,7 +22,7 @@ window.ForecastStock=(()=>{
  const priceOf=(prices,id,lab)=>(lab<6?prices[id]?.[PRICE[SAME[lab]]]?.price:0)||REF[lab]||0;
  // PRIOR_W 1,0: kalibrasi 1-26 Nov (uji balik semua hari, 11.813 kasus) -> bias -2%.
  const OPEN=8,CLOSE=20,PRIOR_W=1,KURANG=.8,STALE_MIN=40;
- const ST={habis:['Habis','habis'],kurang:['Kurang stok','kurang'],normal:['Normal','normal'],over:['Over stok','over'],na:['Belum terbaca','na'],baru:['Produk baru','baru']};
+ const ST={habis:['Habis','habis'],kurang:['Kurang stok','kurang'],normal:['Normal','normal'],over:['Over stok','over'],na:['Belum terbaca','na'],baru:['Produk baru','baru'],pos:['Belum pasti','pos']};
  const state={view:'stok',area:'all',group:'all',status:null,outlet:null,hDay:null};try{const v=JSON.parse(localStorage.getItem('omaopa-stock-ui')||'{}');for(const k of ['view','area','group'])if(typeof v[k]==='string')state[k]=v[k];}catch{}
  const remember=()=>{try{localStorage.setItem('omaopa-stock-ui',JSON.stringify({view:state.view,area:state.area,group:state.group}));}catch{}};let selected='__all__',baseCache=null;
  const name=id=>window.OUTLET_INTELLIGENCE?.outlets?.[id]?.name||id;
@@ -117,11 +117,27 @@ window.ForecastStock=(()=>{
  // Keterangan saat kursor di sel stok (owner 2026-12-18): stok awal & asalnya, bukan hanya nama produk.
  function tipStok(it){const n=v=>Math.round(v||0).toLocaleString('id-ID'),tf=Math.round(it.tf||0),kir=Math.max(0,Math.round((it.sell||0)-(it.old||0)-tf));
   const aw=Math.round(it.old||0)+kir,L=[`${LABELS[it.lab]} · ${it.bag?'Kemasan':ST[it.st]?.[0]||''}`,`Stok awal: ${n(aw)} pcs (sisa kemarin ${n(it.old)}${it.oldPending?', belum dikurangi waste pagi':''} + kiriman ${n(kir)})`];
-  if(tf)L.push(`Transfer ${tf>0?'masuk +':'keluar −'}${n(Math.abs(tf))} → stok jual ${n(it.sell)} pcs`);L.push(`Terjual ${n(it.sold)} · sisa ${n(Math.max(0,it.left))}`);
+  if(tf)L.push(`Transfer ${tf>0?'masuk +':'keluar −'}${n(Math.abs(tf))} → stok jual ${n(it.sell)} pcs`);L.push(it.st==='pos'?`Penjualan belum masuk ESB (terbaca ${n(it.sold)}) · sisa ${it.unsync!=null?'±'+n(it.left)+' (perkiraan)':'belum pasti'}`:`Terjual ${n(it.sold)} · sisa ${n(Math.max(0,it.left))}`);
   if(it.ord)L.push(`Pesanan ${n(it.ord)} pcs (tidak termasuk stok jual)`);
   if(it.titIn)L.push(`Titipan kemarin untuk pesanan hari ini: ${n(it.titIn)} pcs (tidak termasuk stok jual)`);
   if(it.tit)L.push(`Titipan pesanan ${Object.entries(it.titTo||{}).map(([d,q])=>`${dShort(d)} ${n(q)}`).join(', ')} pcs (dikirim lebih awal, tidak termasuk stok jual)`);return L.join('\n');}
  const dShort=d=>new Date(d+'T12:00:00+07:00').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',timeZone:'Asia/Jakarta'});
+ // Owner 2026-12-22 (kasus Jakal UII): penjualan outlet belum masuk ESB (POS belum mengirim data), terbaca 0 dari pagi,
+ // sehingga stok tampak utuh padahal sudah habis dan outlet itu malah disarankan jadi pengirim transfer.
+ // Dikenali bila total terjual tidak bertambah >= 1,5 jam padahal menurut pola jual outlet itu (dibatasi stok yang masih ada)
+ // seharusnya sudah laku >= 12 pcs. Uji 22 Des: Jakal 21 pcs, 27 outlet lain paling tinggi 9 pcs.
+ const POS_MIN=12,POS_HOURS=1.5;
+ function posGap(id,items,snaps,d){
+  let h0=OPEN,pv=0,ref=null,lastH=null;
+  for(const sn of snaps){const v=sn.s[id];if(!v)continue;lastH=sn.h;const t=v.slice(0,22).reduce((a,b)=>a+(b||0),0);if(t!==pv){pv=t;h0=sn.h;ref=v;}}
+  if(lastH==null||lastH-h0<POS_HOURS)return null;
+  let exp=0;for(const it of items){if(!(it.d0>0)||it.bag)continue;const p=profile(id,it.lab,d);if(!p)continue;const st=Math.max(0,it.sell-Math.max(0,(ref?.[it.lab]||0)-(it.ord||0)));exp+=Math.min(st,it.d0*Math.max(0,cum(p,lastH)-cum(p,h0)));}
+  return exp>=POS_MIN?{since:pv>0?h0:null,lastH,exp}:null;}
+ // Sisa stok outlet itu = perkiraan (pola jual sejak data terakhir); tidak dihitung habis/lost/over dan tidak ikut saran transfer.
+ function posApply(id,items,g,now,d){
+  for(const it of items){if(it.bag||it.st==='na'||it.st==='habis')continue;const p=profile(id,it.lab,d);it.leftEsb=it.left;
+   if(it.d0>0&&p){const h0=g.since??OPEN;it.unsync=Math.min(Math.max(0,it.left),it.d0*Math.max(0,cum(p,now)-cum(p,h0)));it.left=Math.max(0,it.left-it.unsync);it.demand=it.d0;it.rest=it.d0*(1-cum(p,now));it.rate=it.d0*(p[Math.min(p.length-1,Math.max(0,Math.floor(now-OPEN)))]||0);}
+   it.st='pos';it.at=null;it.gaps=[];for(const k of ['lostNow','lostDay','short','extra','over'])delete it[k];}}
  function compute(){
   const L=window.ForecastStockLive,d=today();
   if(!L||L.date!==d)return {ok:false,reason:L?'Belum ada tarikan hari ini.':'Data stok berjalan belum tersedia.'};
@@ -179,7 +195,8 @@ window.ForecastStock=(()=>{
    // Umur Sweet Layer (owner 2026-12-15): peringatan saat umur 4 hari (hari ke-5 = terakhir, lalu waste).
    // Daily Report mencatat stok per baris umur; yang terjual hari ini dianggap mengambil yang paling tua dulu.
    for(const it of items){const ag=dr?.[it.lab]?.[6];if(!Array.isArray(ag))continue;const raw=soldNow?.[it.lab]||0,a5=Math.max(0,(ag[4]||0)-raw),a4=Math.max(0,(ag[3]||0)+(ag[4]||0)-raw)-a5;if(a4+a5>0){it.age4=a4;it.age5=a5;}}
-   if(items.length)outlets.push({id,items,pendX,day:!!day,wasteIn,planKirim:!!plan});
+   const pos=posGap(id,items,snaps,d);if(pos)posApply(id,items,pos,now,d);
+   if(items.length)outlets.push({id,items,pendX,day:!!day,wasteIn,planKirim:!!plan,pos});
   }
   return {ok:true,asOf:L.asOf,dailyAt:L.dailyAt,lastH:last?.h,outlets,now};
  }
@@ -212,16 +229,17 @@ window.ForecastStock=(()=>{
   if(it.st==='kurang')return `<strong>${nf(it.left)}</strong><small>habis ±${hm(it.at)}</small>`;
   if(it.st==='over')return `<strong>${nf(it.left)}</strong><small>sisa ±${nf(it.extra)}</small>`;
   if(it.st==='baru')return `<strong>${nf(Math.max(0,it.left))}</strong><small>produk baru</small>`;
+  if(it.st==='pos')return it.unsync!=null?`<strong>±${nf(it.left)}</strong><small>perkiraan</small>`:`<strong>≤${nf(Math.max(0,it.left))}</strong><small>belum pasti</small>`;
   if(it.st==='na')return `<strong>${nf(Math.max(0,it.left))}</strong><small>${it.bag?'sisa stok':it.noSales?'jual tdk terbaca':'tanpa Daily'}</small>`;
   return `<strong>${nf(it.left)}</strong><small>cukup</small>`;
  }
  function detail(o){
-  const rows=o.items.filter(it=>inGroup(it.lab)).map(it=>{const why=it.st==='habis'?`${it.noStock?`Tidak ada stok untuk dijual sejak buka: kiriman ${nf(it.kirim)} pcs${it.dad?`, ${nf(it.dad)} pcs disisihkan untuk pesanan dadakan`:''}.`:it.before?`Sudah habis saat tarikan pertama ${hm(it.before)}; jam pastinya belum terekam, diperkirakan ±${hm(it.at)}.`:`Habis sekitar ${hm(it.at)}.`} Lost sejauh ini ±${nf(it.lostNow)} pcs${it.price?` (${rp(it.lostNow*it.price)})`:''}, sampai tutup ±${nf(it.lostDay)} pcs.${it.over?` Terjual ${nf(it.over)} pcs melebihi stok tercatat: cek transfer masuk yang belum dicatat.`:''}`:it.st==='kurang'?`Diperkirakan habis sekitar ${hm(it.at)}, kurang ±${nf(it.short)} pcs sampai tutup.`:it.st==='over'?`Diperkirakan sisa ±${nf(it.extra)} pcs saat tutup.`:it.st==='baru'?'Produk baru di outlet ini, menunggu data untuk estimasi penjualan. Sementara hanya ditampilkan stoknya.':it.st==='na'?(it.bag?'Kemasan: hanya stok (stok jual hari ini dikurangi terjual di ESB), tanpa estimasi habis atau lost.':it.noSales?'Penjualan produk ini belum terbaca dari ESB.':'Belum ada di Daily Report hari ini.'):'Stok cukup sampai tutup.';
+  const rows=o.items.filter(it=>inGroup(it.lab)).map(it=>{const why=it.st==='pos'?`Penjualan belum masuk ESB. Stok ${nf(it.sell)} pcs${it.unsync!=null?`, menurut pola jual seharusnya sudah laku ±${nf(it.unsync)} pcs`:''}. Tanyakan sisa sebenarnya ke outlet.`:it.st==='habis'?`${it.noStock?`Tidak ada stok untuk dijual sejak buka: kiriman ${nf(it.kirim)} pcs${it.dad?`, ${nf(it.dad)} pcs disisihkan untuk pesanan dadakan`:''}.`:it.before?`Sudah habis saat tarikan pertama ${hm(it.before)}; jam pastinya belum terekam, diperkirakan ±${hm(it.at)}.`:`Habis sekitar ${hm(it.at)}.`} Lost sejauh ini ±${nf(it.lostNow)} pcs${it.price?` (${rp(it.lostNow*it.price)})`:''}, sampai tutup ±${nf(it.lostDay)} pcs.${it.over?` Terjual ${nf(it.over)} pcs melebihi stok tercatat: cek transfer masuk yang belum dicatat.`:''}`:it.st==='kurang'?`Diperkirakan habis sekitar ${hm(it.at)}, kurang ±${nf(it.short)} pcs sampai tutup.`:it.st==='over'?`Diperkirakan sisa ±${nf(it.extra)} pcs saat tutup.`:it.st==='baru'?'Produk baru di outlet ini, menunggu data untuk estimasi penjualan. Sementara hanya ditampilkan stoknya.':it.st==='na'?(it.bag?'Kemasan: hanya stok (stok jual hari ini dikurangi terjual di ESB), tanpa estimasi habis atau lost.':it.noSales?'Penjualan produk ini belum terbaca dari ESB.':'Belum ada di Daily Report hari ini.'):'Stok cukup sampai tutup.';
    const tfTxt=it.ev?.length?` Transfer hari ini: ${it.ev.map(e=>`${e.d>0?'+':'−'}${nf(Math.abs(e.d))}${e.src==='daily'?' (Daily Report)':` jam ${hm(e.h)}`}`).join(', ')}.`:'';
    const gapTxt=it.gaps?.length?` Sempat kosong ${it.gaps.map(([a,b])=>`±${hm(a)}–${hm(b)}`).join(', ')} sebelum transfer masuk.`:'';
    const ageTxt=it.age4||it.age5?` <b class="st-agew">Umur stok: ${it.age5?`${nf(it.age5)} pcs hari ke-5 (hari terakhir, besok jadi waste)`:''}${it.age5&&it.age4?' dan ':''}${it.age4?`${nf(it.age4)} pcs umur 4 hari`:''}, jual duluan.</b>`:'';
    const why2=why+ageTxt+gapTxt+tfTxt+(it.st!=='habis'&&it.lostNow>0?` Lost saat kosong ±${nf(it.lostNow)} pcs${it.price?` (${rp(it.lostNow*it.price)})`:''}.`:'');
-   return `<tr><th scope="row">${esc(LABELS[it.lab])}</th><td>${pill(it.st,it.bag?'Kemasan':null)}</td><td>${nf(it.sell)}${it.old?`<small>${it.oldPending?'termasuk ':''}${nf(it.old)} kemarin</small>`:''}${it.planKirim&&it.kirim?`<small>kiriman ${nf(it.kirim)} dari rencana</small>`:''}</td><td>${nf(it.sold)}${it.ord?`<small>pesanan ${nf(it.ord)} tidak dihitung</small>`:''}</td><td><b>${nf(Math.max(0,it.left))}</b></td><td>${it.st==='habis'||it.st==='baru'||it.bag?'—':`${(it.rate||0).toLocaleString('id-ID',{maximumFractionDigits:1})}/jam`}</td><td>${it.st==='baru'||it.bag?'—':nf(it.rest)}</td><td class="st-why">${why2}</td></tr>`;}).join('');
+   return `<tr><th scope="row">${esc(LABELS[it.lab])}</th><td>${pill(it.st,it.bag?'Kemasan':null)}</td><td>${nf(it.sell)}${it.old?`<small>${it.oldPending?'termasuk ':''}${nf(it.old)} kemarin</small>`:''}${it.planKirim&&it.kirim?`<small>kiriman ${nf(it.kirim)} dari rencana</small>`:''}</td><td>${nf(it.sold)}${it.ord?`<small>pesanan ${nf(it.ord)} tidak dihitung</small>`:''}</td><td><b>${it.st==='pos'?(it.unsync!=null?'±':'≤'):''}${nf(Math.max(0,it.left))}</b></td><td>${it.st==='habis'||it.st==='baru'||it.bag?'—':`${(it.rate||0).toLocaleString('id-ID',{maximumFractionDigits:1})}/jam`}</td><td>${it.st==='baru'||it.bag?'—':nf(it.rest)}</td><td class="st-why">${why2}</td></tr>`;}).join('');
   return `<div class="st-detail"><table><thead><tr><th>Produk</th><th>Status</th><th>Stok jual hari ini</th><th>Terjual</th><th>Sisa</th><th>Laju sekarang</th><th>Perkiraan laku s.d. tutup</th><th>Keterangan</th></tr></thead><tbody>${rows}</tbody></table>${o.wasteIn?'':'<p class="st-note">Kolom waste hari ini belum diisi. Sisa kemarin Malmil dianggap dibuang; sisa kemarin produk lain masih dihitung bisa dijual.</p>'}</div>`;
  }
  // ---------- Rekomendasi transfer (owner 2026-11-26) ----------
@@ -291,7 +309,7 @@ window.ForecastStock=(()=>{
   const r=tfRng(seed),common=Array.from({length:TF_N},()=>Math.exp(.14*tfGauss(r)-.0098));
   // Sisa permintaan dari sekarang s.d. tutup (sampel), per outlet x produk.
   const S=new Map();
-  for(const o of c.outlets)for(const x of o.items){if(!x.demand||x.st==='baru'||x.st==='na'||!(x.price>0))continue;const p=profile(o.id,x.lab,d);if(!p)continue;
+  for(const o of c.outlets)for(const x of o.items){if(!x.demand||x.st==='baru'||x.st==='na'||x.st==='pos'||!(x.price>0))continue;const p=profile(o.id,x.lab,d);if(!p)continue;
    const sg=TF_SIG[FAM[x.lab]]??.3,cn=cum(p,now),R=new Int16Array(TF_N);for(let s=0;s<TF_N;s++)R[s]=tfPois(r,x.demand*(1-cn)*common[s]*Math.exp(sg*tfGauss(r)-sg*sg/2));
    S.set(o.id+'|'+x.lab,{id:o.id,x,p,cn,R,left:Math.max(0,Math.floor(x.left)),inc:0,out:0});}
   // Penerima: tambahan terjual dari q kue yang tiba jam arr (per sampel).
@@ -371,8 +389,8 @@ window.ForecastStock=(()=>{
  }
  // ---------- Tampilan ----------
  let lastTrips=[];
- const STATUS_OPTS=[['all','Semua status'],['act','Perlu tindakan'],['habis','Habis'],['kurang','Kurang stok'],['over','Over stok'],['normal','Normal'],['baru','Produk baru']];
- const okStatus=st=>!state.status||state.status==='all'?true:state.status==='act'?['habis','kurang','over'].includes(st):st===state.status;
+ const STATUS_OPTS=[['all','Semua status'],['act','Perlu tindakan'],['habis','Habis'],['kurang','Kurang stok'],['over','Over stok'],['normal','Normal'],['baru','Produk baru'],['pos','Belum pasti (ESB)']];
+ const okStatus=st=>!state.status||state.status==='all'?true:state.status==='act'?['habis','kurang','over','pos'].includes(st):st===state.status;
  const sel=(key,opts,val,label)=>`<label class="st-sel"><span>${label}</span><select data-st-sel="${key}">${opts.map(([k,t])=>`<option value="${esc(k)}"${k===val?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
  // Owner 2026-12-04: riwayat stok harian -- sisa akhir tiap outlet x produk pada tanggal terpilih, dan nasibnya
  // besok pagi: dibuang (waste, kolom waste Daily Report besok) atau dibawa jual lagi. STOCK_DAILY per sel:
@@ -425,6 +443,11 @@ window.ForecastStock=(()=>{
   if(!L.length)return '';const pcs=L.reduce((a,x)=>a+x.q,0);
   return `<details class="st-dad st-tit" data-st-tit${titOpen?' open':''}><summary class="st-dad-h"><b>📦 Titipan pesanan</b><em class="st-dad-cnt st-tit-cnt">${nf(pcs)} pcs</em><span>Dikirim lebih awal untuk pesanan · <b>jangan dijual</b>, sudah dikeluarkan dari stok jual</span><i class="st-dad-tg" aria-hidden="true">${titOpen?'Tutup ▴':'Lihat ▾'}</i></summary><ul>${L.map(x=>`<li><span class="st-dad-o">${esc(name(x.id))}</span><span class="st-dad-i">${esc(x.name)} <b>${nf(x.q)}</b> · untuk pesanan <b>${esc(dShort(x.for))}</b>${x.for===t?' (hari ini)':''}</span><span class="st-dad-n">${x.sent===t?`kiriman ${nf(x.kirim)}, rencana ${nf(x.plan)} · pesanan ${nf(x.ord)}`:`dititipkan ${esc(dShort(x.sent))} · pesanan ${nf(x.ord)}`}</span></li>`).join('')}</ul><small>Terdeteksi otomatis: kiriman Daily Report di atas rencana tim pada outlet × kue yang punya pesanan 1–2 hari ke depan.</small></details>`;
  }
+ // Outlet yang penjualannya belum masuk ESB (owner 2026-12-22).
+ function posBoxHtml(c,ids){
+  const L=c.outlets.filter(o=>o.pos&&(selected!=='__all__'?o.id===selected:!ids||ids.has(o.id)));if(!L.length)return '';
+  return `<section class="st-posbox" role="status"><b>⚠ Penjualan belum masuk ESB: ${L.map(o=>`${esc(name(o.id))} (${o.pos.since==null?'sejak buka':'sejak '+hm(o.pos.since)})`).join(', ')}</b><span>POS outlet belum mengirim data, jadi sisa stoknya hanya <b>perkiraan</b> (tanda ±) dan bisa saja sudah habis. Tanyakan sisa sebenarnya ke outlet dan minta kasir mengecek koneksi POS. Outlet ini sementara tidak ikut saran transfer dan tambah produksi.</span></section>`;
+ }
  // Peringatan umur Sweet Layer (owner 2026-12-15).
  function ageBoxHtml(c,ids){
   const list=[];for(const o of c.outlets){if(selected!=='__all__'?o.id!==selected:ids&&!ids.has(o.id))continue;for(const it of o.items)if(it.age4||it.age5)list.push({o,it});}
@@ -462,7 +485,7 @@ window.ForecastStock=(()=>{
   const seg=`<div class="st-seg" role="tablist" aria-label="Tampilan">${[['stok','Stok'],['transfer','Rekomendasi transfer'],...(canProd?[['prod','Tambah produksi <small class="st-dev">tahap pengembangan</small>']]:[]),['log','Catatan transfer'],['hist','Riwayat harian']].map(([k,t])=>`<button type="button" role="tab" data-st-view="${k}" aria-selected="${state.view===k}" class="${state.view===k?'on':''}">${t}${k==='transfer'&&nTrips?` <em>${nTrips}</em>`:''}${k==='prod'&&nProd?` <em class="ap">${nProd}</em>`:''}${k==='log'&&nIss?` <em class="warn" title="Transfer di Daily Report yang belum dicatat atau tidak sesuai (hari ini & kemarin)">${nIss} perlu dicek</em>`:k==='log'&&nLog?` <em class="n">${nLog}</em>`:''}</button>`).join('')}</div>${window.ForecastTransferAPI?.canWrite?.()?'<button type="button" class="st-add" data-st-add>+ Catat transfer</button>':''}`;
   const fresh=`<div class="st-fresh${stale?' stale':''}"><i aria-hidden="true"></i><span>Data ${c.lastH!=null?hm(c.lastH):'—'}${stale?` · ${nf(age)} mnt belum berubah`:''}</span><small>Daily Report ${daily}${nPlan?` · ${nf(nPlan)} outlet pakai rencana forecaster (kiriman di Daily Report belum terisi)`:''}</small></div>`;
   const filters=`<div class="st-tools">${selected==='__all__'?sel('area',[['all','Semua area'],...[...byArea.values()].map(a=>[a.key,a.title])],state.area,'Area'):`<span class="st-one"><small>Outlet</small>${esc(name(selected))}</span>`}${['log','prod'].includes(state.view)?'':sel('group',GROUPS.map(([k,t])=>[k,t]),state.group,'Produk')}${state.view==='stok'?sel('status',STATUS_OPTS,state.status||'all','Status'):''}</div>`;
-  const dadBox=dadBoxHtml(ids)+titBoxHtml(ids)+(state.view==='stok'?ageBoxHtml(c,ids):'');
+  const dadBox=posBoxHtml(c,ids)+dadBoxHtml(ids)+titBoxHtml(ids)+(state.view==='stok'?ageBoxHtml(c,ids):'');
   let body;
   if(state.view==='transfer')body=transferView(c,ids);
   else if(state.view==='prod')body='<div class="wl-build st-devnote" role="status"><b>🚧 Tahap pengembangan</b><span>Saran tambah produksi masih diuji. Pakai sebagai bahan pertimbangan; keputusan akhir tetap di forecaster.</span></div>'+(window.ForecastAddProd?.view?.(c,ids)||'<div class="st-empty"><b>Modul tambah produksi belum termuat.</b></div>');
@@ -477,7 +500,7 @@ window.ForecastStock=(()=>{
     const rows=a.rows.filter(o=>o.items.some(it=>inGroup(it.lab)&&okStatus(it.st))).sort((x,y)=>(a.centers.includes(y.id)-a.centers.includes(x.id))||name(x.id).localeCompare(name(y.id))).map(o=>{
      const map=new Map(o.items.map(it=>[it.lab,it])),open=state.outlet===o.id;
      const cells=cols.map(lab=>{const it=map.get(lab);if(!it)return '<td class="st-c empty">·</td>';return `<td class="st-c ${ST[it.st][1]}${okStatus(it.st)?'':' dim'}" title="${esc(tipStok(it))}">${cellText(it)}</td>`;}).join('');
-     return `<tr class="${open?'open':''}"><th scope="row"><button type="button" data-st-outlet="${esc(o.id)}" aria-expanded="${open}"><span class="st-caret">${open?'▾':'▸'}</span>${esc(name(o.id))}${a.centers.includes(o.id)?' <i>Center</i>':''}${o.day?'':' <em>tanpa Daily Report</em>'}</button></th>${cells}</tr>${open?`<tr class="st-open"><td colspan="${cols.length+1}">${detail(o)}</td></tr>`:''}`;}).join('');
+     return `<tr class="${open?'open':''}"><th scope="row"><button type="button" data-st-outlet="${esc(o.id)}" aria-expanded="${open}"><span class="st-caret">${open?'▾':'▸'}</span>${esc(name(o.id))}${a.centers.includes(o.id)?' <i>Center</i>':''}${o.day?'':' <em>tanpa Daily Report</em>'}${o.pos?' <em class="st-posem">belum masuk ESB</em>':''}</button></th>${cells}</tr>${open?`<tr class="st-open"><td colspan="${cols.length+1}">${detail(o)}</td></tr>`:''}`;}).join('');
     if(!rows)return '';
     return `<section class="st-area"><h3>${esc(a.title)}<small>${a.rows.length} outlet${a.centers.length?` · Center ${esc(a.centers.map(name).join(', '))}`:''}</small></h3><div class="st-scroll"><table class="st-grid" style="--stc:${cols.length}"><thead><tr><th>Outlet</th>${cols.map(l=>`<th title="${esc(LABELS[l])}">${esc(SHORT[l])}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;}).join('');
    const legend=`<div class="st-legend">${['habis','kurang','normal','over','baru'].map(k=>pill(k)).join('')}<span class="st-hint">Angka = sisa stok sekarang · klik nama outlet untuk rincian</span></div>`;

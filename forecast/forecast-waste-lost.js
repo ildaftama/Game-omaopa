@@ -245,7 +245,7 @@ window.ForecastWasteLost=(()=>{
    let body='',sub='hari ini';
    if(c?.ok){const habis=[],kurang=[];let cukup=0,lost=0;
     for(const o of c.outlets)for(const it of o.items){if(!CHIF_LABS.has(it.lab))continue;lost+=(it.lostNow||0)*(it.price||0);
-     if(it.st==='habis')habis.push({o:o.id,it});else if(it.st==='kurang')kurang.push({o:o.id,it});else if(it.st!=='na'&&it.st!=='baru')cukup++;}
+     if(it.st==='habis')habis.push({o:o.id,it});else if(it.st==='kurang')kurang.push({o:o.id,it});else if(it.st!=='na'&&it.st!=='baru'&&it.st!=='pos')cukup++;}
     sub=`hari ini · data ${hm(c.lastH)} WIB`;
     const L=S.LABELS||window.STOCK_DAILY?.labels||[],nm=x=>`${esc(name(x.o))} · ${esc(L[x.it.lab]||'')}`;
     const li=[...habis.sort((a,b)=>(a.it.at??99)-(b.it.at??99)).map(x=>`<li><span>${nm(x)}</span><b class="wl-chf-h">${x.it.noStock?'kosong sejak buka':'habis'+(x.it.at!=null?' '+hm(x.it.at):'')}</b></li>`),...kurang.map(x=>`<li><span>${nm(x)}</span><b class="wl-chf-k">sisa ${nf(Math.max(0,x.it.left))} · kurang ±${nf(x.it.short||0)}</b></li>`)];
