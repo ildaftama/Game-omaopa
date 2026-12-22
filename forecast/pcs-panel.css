@@ -1443,4 +1443,6 @@ table.ft-rk .fs-dot{margin-right:8px}
 .ft-ctrl .ft-stat-box small b{color:#1c2b38}
 .ft-ctrl .ft-stat-box>strong{background:#f4f7fa;border:1px solid #e3e8ee;white-space:nowrap}
 .ft-ctrl .ft-date small,.ft-ctrl .ft-stat-box small,.ft-ctrl .ft-target small{margin:0;line-height:15px}
-@media (max-width:640px){.ft-ctrl-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.ft-ctrl .ft-date{grid-column:1/-1}.ft-ctrl .ft-target{grid-column:auto}.ft-ctrl .ft-stat-box>strong{font-size:17px;padding:0 10px}.ft-ctrl .ft-target-input{padding:0 8px}.ft-ctrl .ft-date input{padding:0 8px}}
+.ft-ctrl-row label i,.ft-ctrl-row span i{font-style:normal}
+.ft-hero>.ft-ctrl{align-content:start}
+@media (max-width:640px){.ft-ctrl-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.ft-ctrl-row label i,.ft-ctrl-row span i{display:block}.ft-ctrl .ft-date{grid-column:1/-1}.ft-ctrl .ft-target{grid-column:auto}.ft-ctrl .ft-stat-box>strong{font-size:17px;padding:0 10px}.ft-ctrl .ft-target-input{padding:0 8px}.ft-ctrl .ft-date input{padding:0 8px}}

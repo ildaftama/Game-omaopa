@@ -740,8 +740,8 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
     <div class="ft-ctrl">
      <div class="ft-ctrl-row">
       <label class="ft-date">Tanggal kiriman<input type="date" id="ft-date" value="${date}"><small>${esc(dateLabel(date))}</small></label>
-      <div class="ft-target"><label for="ft-target">Prediksi forecaster (reguler)</label><div class="ft-target-input"><span>Rp</span><input id="ft-target" inputmode="numeric" value="${esc(nf(Math.round(t.val)))}" autocomplete="off"></div></div>
-      ${(()=>{const P=predAll(c);return `<div class="ft-stat ft-stat-box"${c.pred?.pinned?' title="Terkunci sejak pukul 20.00"':''}><span>Prediksi sistem (reguler)</span><strong>${P?rp(P.reg):'—'}</strong><small>${P?`reguler + pesanan <b>${rp(P.total)}</b>`:'belum tersedia untuk tanggal ini'}</small></div>`;})()}
+      <div class="ft-target"><label for="ft-target">Prediksi forecaster <i>(reguler)</i></label><div class="ft-target-input"><span>Rp</span><input id="ft-target" inputmode="numeric" value="${esc(nf(Math.round(t.val)))}" autocomplete="off"></div></div>
+      ${(()=>{const P=predAll(c);return `<div class="ft-stat ft-stat-box"${c.pred?.pinned?' title="Terkunci sejak pukul 20.00"':''}><span>Prediksi sistem <i>(reguler)</i></span><strong>${P?rp(P.reg):'—'}</strong><small>${P?`reguler + pesanan <b>${rp(P.total)}</b>`:'belum tersedia untuk tanggal ini'}</small></div>`;})()}
      </div>
      ${pred?`<div class="ft-chips"><span class="ft-chips-l">Buffer</span>${BUFFERS.map(b=>`<button type="button" class="ft-chip ${Math.abs((diff??-99)-b)<.05?'on':''} ${b===c.net.pct?'sug':''}" data-ft-buffer="${b}">${b?(b>0?'+':'−')+Math.abs(b)+'%':'0%'}${b===c.net.pct?' · saran':''}</button>`).join('')}</div>`:''}
      ${(()=>{const a=[eventAdvice(c),boostHtml(),dmNote(),mmHtml(),dayWarn(),pred?netWhy(c):'',rainSummary(c)].filter(Boolean).join('');return a?`<div class="ft-advice"><span class="ft-advice-h">Saran untuk tanggal ini</span>${a}</div>`:'';})()}
@@ -831,7 +831,7 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
  function change(e){
   const t=e.target;
   if(t.id==='ft-date'&&/^\d{4}-\d{2}-\d{2}$/.test(t.value)){date=t.value;draft=null;message='';proposal=null;if(!saving)prog=null;return true;}
-  if(t.id==='ft-target'){const n=Number(String(t.value).replace(/\D/g,''));if(n>0&&!locked()&&Math.abs(n-totals(compute()).val)>=1)rebagi(()=>basisFor(n),'Stok outlet disesuaikan dengan prediksi forecaster. Teliti angkanya, lalu simpan.');return true;}
+  if(t.id==='ft-target'){t.blur();const n=Number(String(t.value).replace(/\D/g,''));if(n>0&&!locked()&&Math.abs(n-totals(compute()).val)>=1)rebagi(()=>basisFor(n),'Stok outlet disesuaikan dengan prediksi forecaster. Teliti angkanya, lalu simpan.');return true;}
   if(t.id==='ft-per-outlet'){draft.perOutlet=t.checked;const edited=hasEdits();if(!edited){draft.auto=allocate(draft.target,draft.perOutlet);draft.cells=JSON.parse(JSON.stringify(draft.auto));draft.dmN=lastDmN;draft.fpAt=fpAt();draft.chTrim=lastTrim;draft.mm={};draft.wadj={};message='Pembagian diperbarui.';}else message='Klik "Bagi otomatis" untuk menerapkan pengaturan ini.';persist();return true;}
   if(t.dataset.ftCell||t.dataset.ftXr||t.dataset.ftXo||t.dataset.ftOrd||t.dataset.ftNote!==undefined){input(e);return false;}
   return false;
