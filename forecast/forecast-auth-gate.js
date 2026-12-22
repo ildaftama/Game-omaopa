@@ -135,11 +135,31 @@ async function silentData(){
 }
 const codeSet=()=>new Set([...document.querySelectorAll('[data-forecast-src],[src],[href]')].map(e=>e.getAttribute('data-forecast-src')||e.getAttribute('src')||e.getAttribute('href')||'').filter(v=>v.includes('?v=')));
 async function checkCode(){try{const t=await(await fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'})).text(),have=codeSet(),want=[...t.matchAll(/(?:data-forecast-src|src|href)="([^"]+\?v=[^"]+)"/g)].map(x=>x[1]);if(want.length>5&&want.some(v=>!have.has(v)))pendingCode=true;}catch{}}
+// Pita "Ada pembaruan web" (owner 2026-12-22): forecaster yang terus bekerja tidak kebagian muat ulang otomatis, jadi
+// diberi tahu lewat pita dan memuat ulang sendiri. Tidak pernah memaksa; bila sedang menyimpan, ditunggu sampai selesai.
+let barSnooze=0;
+const savingNow=()=>[...document.querySelectorAll('[data-ft-save]')].some(b=>/Menyimpan/.test(b.textContent));
+function updateBar(){
+ if(document.getElementById('web-update')||Date.now()<barSnooze)return;
+ const b=document.createElement('div');b.id='web-update';b.className='web-update';b.setAttribute('role','status');
+ b.innerHTML='<span><b>Ada pembaruan web.</b> Muat ulang supaya tampilannya terbaru. Isian Anda tidak hilang.</span><button type="button" data-web-reload>Muat ulang</button><button type="button" class="x" data-web-later aria-label="Tutup, ingatkan lagi nanti">×</button>';
+ document.body.appendChild(b);
+ b.addEventListener('click',async e=>{
+  if(e.target.closest('[data-web-later]')){barSnooze=Date.now()+CHECK_CODE;b.remove();return;}
+  const r=e.target.closest('[data-web-reload]');if(!r||r.disabled)return;r.disabled=true;
+  while(savingNow()){r.textContent='Menunggu simpan…';await new Promise(f=>setTimeout(f,500));}
+  r.textContent='Memuat…';
+  try{sessionStorage.setItem('forecast-restore',JSON.stringify({focus:window.ForecastFocus?.(),scroll:scrollY,at:Date.now()}));}catch{}
+  try{await Promise.race([fetch(location.pathname,{cache:'reload'}),new Promise(f=>setTimeout(f,4000))]);}catch{}
+  location.reload();
+ });
+}
 let codeAt=Date.now()-CHECK_CODE+60e3;
 setInterval(async()=>{
  if(!loaded||refreshing||root.hidden)return;const idle=Date.now()-lastAct;
  if(!pendingCode&&Date.now()-codeAt>CHECK_CODE){codeAt=Date.now();await checkCode();}
  if(pendingCode&&idle>(document.hidden?2*60e3:IDLE_CODE)&&!busy()&&!NO_RELOAD.includes(window.ForecastFocus?.())){try{sessionStorage.setItem('forecast-restore',JSON.stringify({focus:window.ForecastFocus?.(),scroll:scrollY,at:Date.now()}));}catch{}location.reload();return;}
+ if(pendingCode)updateBar();
  if(pendingData&&bundleSrc&&idle>IDLE_DATA&&!busy()){refreshing=true;try{await silentData();}catch{}finally{refreshing=false;}}
 },20e3);
 // Kelola akun Forecast (khusus Master). Akun baru dibuat lewat app Firebase kedua supaya sesi
