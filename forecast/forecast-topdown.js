@@ -180,6 +180,14 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
  // Sedang mengetik di tabel -> jangan render ulang (fokus & kursor hilang); tunda sampai keluar dari kotak.
  const typing=()=>{const a=document.activeElement;return !!(a&&a.closest?.('.ft-wrap,.fpd-wrap,#ft-prod')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));};
  function liveRender(){if(typing()){live.pend=true;return;}live.pend=false;rerender();}
+ // Owner 2026-12-22: tab dibuka sebelum semua data termuat -> prediksi yang tersimpan di cache tertinggal dari Dashboard.
+ // Dicek tiap 3 dtk (predict() Dashboard sudah di-memo, jadi ringan): bila berbeda, hitung & gambar ulang dengan rumus yang
+ // sama. Target dan isian draf tidak disentuh; selama ada yang mengetik atau menyimpan, ditunda.
+ const predSig=p=>p?[p.pure,p.total,p.cap,p.dem].map(v=>Math.round(Number(v)||0)).join('/')+(p.pinned?'/k':''):'';
+ function predFresh(){if(document.hidden||saving||!cache||!date||!cache.key.startsWith(date+'|')||typing()||!document.querySelector('.ft-wrap'))return;
+  let now='';try{now=predSig(window.ForecastDashboard?.predict?.(date)||null);}catch{return;}
+  if(!now||now===cache.predSig)return;cache=null;liveRender();}
+ setInterval(predFresh,3e3);
  document.addEventListener('focusout',()=>{if(live.pend)setTimeout(()=>{if(live.pend&&!typing()){live.pend=false;rerender();}},400);});
  // Hemat read: sambungan langsung ditutup bila halaman Buat forecast / Rencana produksi tidak sedang terbuka
  // (dicek tiap 30 dtk); dibuka lagi otomatis (1 read) saat halaman itu dibuka kembali.
@@ -247,7 +255,7 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   for(const [id,o] of outlets){const r=wl?.byOutlet.get(id);o.wl=r;o.adj=bufferFor(r,W,L);}
   const rawNet=bufferFor(wl?.net,W,L),net=optimistic()&&rawNet.pct<0?{pct:0,kind:'opt'}:rawNet;
   let pDown=0,pUp=0,pOut=new Set();for(const [id,o] of outlets)o.recs.forEach(r=>{if(!r.perf)return;if(r.perf.f<1){pDown++;pOut.add(id);}else if(r.perf.f>1)pUp++;});
-  cache={key,ids,outlets,B,pred,wl,net,W,L,groups:groups(ids),perfSum:{down:pDown,up:pUp,outlets:pOut.size}};return cache;
+  cache={key,predSig:predSig(pred0),ids,outlets,B,pred,wl,net,W,L,groups:groups(ids),perfSum:{down:pDown,up:pUp,outlets:pOut.size}};return cache;
  }
  const record=id=>cloud().records.find(r=>r.date===date&&r.outlet===id);
  // Pembulatan "sisa terbesar": semua dibulatkan ke bawah dulu, lalu PCS ditambahkan satu per
