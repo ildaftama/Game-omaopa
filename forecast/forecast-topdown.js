@@ -543,6 +543,14 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   // permintaan tambahan dari forecast-demand-add (lost yang diperkirakan bisa terjual), sama dengan yang dipakai Dashboard
   const DA=window.ForecastDemandAdd,dm={};for(const x of DA?.forDate?.(date)?.list||[])if(x.id===id)dm[x.p]=x.add*(DA.CONV[x.p]||0);
   o.base.forEach((b,p)=>{v+=Math.min(qtyOf(cells[p]),b*k+(dm[p]||0))*(o.prices[p].value||0);});return v+outletTotals(c,id).ordVal;}
+ // Owner 2026-12-22: dua baris pembanding di tiap outlet, sama-sama reguler + pesanan. Sistem = prediksi yang sama dengan kotak
+ // "Prediksi sistem" & Dashboard, dibagi per outlet; forecaster = nilai stok di tabel. Setelah terkunci (dem 0) tambahan lost
+ // sudah termasuk di angka kunci.
+ function sysOmzet(c,id){const o=c.outlets.get(id),k=demandK(c);if(!o||k==null)return null;
+  const add=c.pred?.dem>0?(window.ForecastDemandAdd?.expectRevenue?.(date,id)||0):0;
+  return o.base.reduce((v,b,p)=>v+b*k*(o.prices[p].value||0),0)+add+outletTotals(c,id).ordVal;}
+ const fcOmzet=(c,id)=>{const t=outletTotals(c,id);return t.val+t.ordVal;};
+ const sumOf=(ids,f)=>{let v=0,any=false;for(const id of ids){const x=f(id);if(x!=null){v+=x;any=true;}}return any?v:null;};
  const estTotal=c=>{let s=0,any=false;for(const id of c.ids){const v=estOmzet(c,id);if(v!=null){s+=v;any=true;}}return any?s:null;};
  // Owner 2026-12-22: Prediksi forecaster (reguler) = nilai stok outlet di tabel, dibandingkan dengan Prediksi sistem (angka yang
  // sama dengan Dashboard); Total kirim = prediksi forecaster + pesanan.
@@ -654,7 +662,7 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
   const gSum=kind=>ids.reduce((s,id)=>s+colSum(kind,id),0);
   const regFoot=`<tfoot><tr><th class="ft-pcol" scope="row">Total pcs</th>${colTot('reg')}<td class="ft-tcol" data-ft-gt="reg|${A}">${nf(gSum('reg'))}</td></tr><tr class="ft-fmeta"><th class="ft-pcol" scope="row" title="pcs × harga">Nilai stok</th>${ids.map((id,ci)=>`<td data-ci="${ci+1}" data-ft-val="${esc(id)}">${rpShort(outletTotals(c,id).val)}</td>`).join('')}<td class="ft-tcol" data-ft-gv="${A}">${rpShort(ids.reduce((s,id)=>s+outletTotals(c,id).val,0))}</td></tr><tr class="ft-fmeta"><th class="ft-pcol" scope="row" title="Reguler 12 produk inti dibanding terjual hari yang sama minggu lalu">vs minggu lalu</th>${ids.map((id,ci)=>{const l=lwCell(c.outlets.get(id),outletTotals(c,id).pcs);return `<td class="${l.cls}" data-ci="${ci+1}" data-ft-lw="${esc(id)}" title="${esc(l.title)}">${l.txt}</td>`;}).join('')}<td class="ft-tcol"></td></tr></tfoot>`;
   const foot=kind=>`<tfoot><tr><th class="ft-pcol" scope="row">Total pcs</th>${colTot(kind)}<td class="ft-tcol" data-ft-gt="${kind}|${A}">${nf(gSum(kind))}</td></tr></tfoot>`;
-  const tbl=(kind,title,sub,extra='')=>`<div class="ft-sub-h ft-sub-${kind}"><b>${title}</b><span>${sub}</span>${extra}</div><div class="ft-table-wrap ft-grid-wrap"><table class="ft-grid ft-grid-${kind}" data-kind="${kind}">${colgroup}<thead><tr>${head}</tr><tr class="ft-hest"><th class="ft-pcol ft-hsub-l" scope="row" title="Perkiraan omzet outlet bila rencana ini dikirim: per kue yang terjual = yang lebih kecil antara rencana kirim dan prediksi permintaan, ditambah pesanan">Perkiraan terjual</th>${ids.map((id,ci)=>`<th class="ft-hest-c" data-ci="${ci+1}" data-ft-est="${esc(id)}">${rpShort(estOmzet(c,id))}</th>`).join('')}<th class="ft-tcol" data-ft-est-t="${A}">${rpShort(ids.reduce((s,id)=>s+(estOmzet(c,id)||0),0))}</th></tr><tr class="ft-hsub">${headSub}</tr></thead><tbody>${body(kind)||`<tr><td class="ft-empty" colspan="${n+2}">Belum ada pesanan di area ini. Klik <b>Tampilkan semua produk</b> untuk mengisi.</td></tr>`}</tbody>${kind==='reg'?regFoot:foot(kind)}</table></div>`;
+  const tbl=(kind,title,sub,extra='')=>`<div class="ft-sub-h ft-sub-${kind}"><b>${title}</b><span>${sub}</span>${extra}</div><div class="ft-table-wrap ft-grid-wrap"><table class="ft-grid ft-grid-${kind}" data-kind="${kind}">${colgroup}<thead><tr>${head}</tr>${[['sys','Sistem + pesanan','Prediksi omzet sistem untuk outlet ini: reguler + pesanan',sysOmzet],['fc','Forecaster + pesanan','Stok outlet di tabel × harga + pesanan',fcOmzet]].map(([k,l,tip,f])=>`<tr class="ft-hest ft-hest-${k}"><th class="ft-pcol ft-hsub-l" scope="row" title="${tip}">${l}</th>${ids.map((id,ci)=>`<th class="ft-hest-c" data-ci="${ci+1}" data-ft-om="${k}|${esc(id)}">${rpShort(f(c,id))}</th>`).join('')}<th class="ft-tcol" data-ft-omt="${k}|${A}">${rpShort(sumOf(ids,id=>f(c,id)))}</th></tr>`).join('')}<tr class="ft-hsub">${headSub}</tr></thead><tbody>${body(kind)||`<tr><td class="ft-empty" colspan="${n+2}">Belum ada pesanan di area ini. Klik <b>Tampilkan semua produk</b> untuk mengisi.</td></tr>`}</tbody>${kind==='reg'?regFoot:foot(kind)}</table></div>`;
   const notes=ids.filter(id=>draft.open.includes(id)).map(id=>`<div class="ft-note-box"><b>${esc(name(id))}</b><textarea rows="2" maxlength="500" data-ft-note="${esc(id)}" placeholder="Catatan outlet, misalnya ada acara kampus">${esc(draft.notes[id])}</textarea><button type="button" class="button quiet" data-ft-open-outlet="${esc(id)}">Detail outlet ↗</button><button type="button" class="ft-note-x" data-ft-toggle="${esc(id)}" aria-label="Tutup catatan">×</button></div>`).join('');
   const sum=k=>nf(gSum(k));
   return `<section class="ft-area" style="--acc:${g.color};--acc-soft:${PR().routeBg(g.name)||'#eef2f6'}">
@@ -800,8 +808,10 @@ window.addEventListener?.('forecast-factory-prod',()=>{if(dmRealloc()&&document.
  function refreshTotals(id){
   const c=compute(),tt=outletTotals(c,id),t=totals(c),E=CSS.escape(id);
   const v=q(`[data-ft-val="${E}"]`);if(v)v.textContent=rpShort(tt.val);
-  document.querySelectorAll(`[data-ft-est="${E}"]`).forEach(el=>{el.textContent=rpShort(estOmzet(c,id));});
-  document.querySelectorAll('[data-ft-est-t]').forEach(el=>{const A=el.dataset.ftEstT,ids2=A==='__all__'?c.ids:(c.groups.find(g=>g.name===A)?.ids||c.ids);el.textContent=rpShort(ids2.reduce((s,x)=>s+(estOmzet(c,x)||0),0));});
+  for(const [k,f] of [['sys',sysOmzet],['fc',fcOmzet]]){
+   document.querySelectorAll(`[data-ft-om="${k}|${E}"]`).forEach(el=>{el.textContent=rpShort(f(c,id));});
+   document.querySelectorAll(`[data-ft-omt^="${k}|"]`).forEach(el=>{const ids2=c.groups.find(g=>esc(g.name)===el.dataset.ftOmt.slice(k.length+1)||g.name===el.dataset.ftOmt.slice(k.length+1))?.ids;if(ids2?.includes(id))el.textContent=rpShort(sumOf(ids2,x=>f(c,x)));});
+  }
   const lc=q(`[data-ft-lw="${E}"]`);if(lc){const l=lwCell(c.outlets.get(id),tt.pcs);lc.textContent=l.txt;lc.className=l.cls;lc.title=l.title;}
   paintOutlet(c,id);
   const st=q(`[data-ft-status="${E}"]`);if(st){const [k,l]=statusOf(id);st.className='ft-sdot '+k;st.title=l;}

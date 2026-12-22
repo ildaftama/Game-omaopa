@@ -1446,3 +1446,4 @@ table.ft-rk .fs-dot{margin-right:8px}
 .ft-ctrl-row label i,.ft-ctrl-row span i{font-style:normal}
 .ft-hero>.ft-ctrl{align-content:start}
 @media (max-width:640px){.ft-ctrl-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.ft-ctrl-row label i,.ft-ctrl-row span i{display:block}.ft-ctrl .ft-date{grid-column:1/-1}.ft-ctrl .ft-target{grid-column:auto}.ft-ctrl .ft-stat-box>strong{font-size:17px;padding:0 10px}.ft-ctrl .ft-target-input{padding:0 8px}.ft-ctrl .ft-date input{padding:0 8px}}
+.ft-grid thead tr.ft-hest.ft-hest-sys th,.ft-grid thead tr.ft-hest.ft-hest-sys .ft-hsub-l{background:#f2f5f9;color:#44566a;border-bottom-color:#e1e7ee}
