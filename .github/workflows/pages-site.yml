@@ -8,6 +8,7 @@ on:
       - 'prototipe/**'
       - '*.html'
       - '*.js'
+      - 'kasir.json'
       - 'CNAME'
       - '.github/workflows/pages-site.yml'
   workflow_dispatch:
