@@ -407,7 +407,9 @@ async function urlVideo(path) {
   if (!tk) { tk = require('crypto').randomUUID(); await f.setMetadata({ metadata: { firebaseStorageDownloadTokens: tk } }); }
   return `https://firebasestorage.googleapis.com/v0/b/${ember().name}/o/${encodeURIComponent(path)}?alt=media&token=${tk}`;
 }
-const hapusVideo = (path) => (path && String(path).startsWith(VID_DIR) ? ember().file(path).delete().catch(() => null) : null);
+// Versi putar (owner 23 Des): video iPhone (HEVC) tidak tampil di banyak browser → functions-video menyimpan salinan H.264 di <path>.putar.mp4.
+const urlPutar = async (path) => ((await ember().file(path + '.putar.mp4').exists())[0] ? urlVideo(path + '.putar.mp4') : '');
+const hapusVideo = (path) => (path && String(path).startsWith(VID_DIR) ? Promise.all([path, path + '.putar.mp4'].map((x) => ember().file(x).delete().catch(() => null))) : null);
 exports.mkIklan = onCall(async (req) => {
   const p = await pengguna(req), d = req.data || {}, aksi = String(d.aksi || 'hitung'), M = isPenyetuju(p);
   if (!isPembuat(p)) throw new HttpsError('permission-denied', 'Akun ini hanya bisa melihat.');
@@ -470,7 +472,7 @@ exports.mkIklan = onCall(async (req) => {
   if (aksi === 'drafLihat') {   // lihat draf anggota tim (baca saja)
     const s = await drafCol.doc(potong(d.id, 60) || '-').get(); if (!s.exists) throw new HttpsError('not-found', 'Draf tidak ditemukan — mungkin sudah diajukan atau dihapus pembuatnya.');
     const draf = s.get('draf') || null, fp = String(draf?.file?.path || '');
-    if (fp.startsWith(VID_DIR)) { const ada = (await ember().file(fp).exists())[0]; if (ada) draf.file.url = await urlVideo(fp); else delete draf.file; }
+    if (fp.startsWith(VID_DIR)) { const ada = (await ember().file(fp).exists())[0]; if (ada) { draf.file.url = await urlVideo(fp); draf.file.urlPutar = await urlPutar(fp); } else delete draf.file; }
     return { draf, nama: s.get('nama') || '', milik: s.get('pemilik') === p.uid };
   }
   if (aksi === 'drafSimpan') {
@@ -656,7 +658,7 @@ async function materiIklan(p, d, tok) {
   const simpan = async () => { const g = (await db().doc('marketingIklanGambar/' + id).get()).get('list') || []; return g[0]?.data ? `data:${g[0].type};base64,${g[0].data}` : ''; };
   if (ps.src === 'file' && ps.video) {
     const vp = String(ps.videoPath || ''), poster = await simpan();
-    if (vp.startsWith(VID_DIR) && (await ember().file(vp).exists())[0]) return { jenis: 'video', url: await urlVideo(vp), poster };
+    if (vp.startsWith(VID_DIR) && (await ember().file(vp).exists())[0]) { const pu = await urlPutar(vp), asli = await urlVideo(vp); return { jenis: 'video', url: pu || asli, asli, siap: !!pu, poster }; }
     // Sudah terpasang: salinan di Storage dihapus, videonya ada di Meta.
     const mv = s.get('meta')?.video; if (mv) { const v = await graph(tok, String(mv), { fields: 'source,picture' }).catch(() => ({})); if (v.source) return { jenis: 'video', url: v.source, poster: poster || v.picture || '' }; }
     return { jenis: 'hilang', poster };
@@ -668,6 +670,18 @@ async function materiIklan(p, d, tok) {
   }
   const g = await simpan() || r.img || ''; return g ? { jenis: 'gambar', url: g } : { jenis: 'hilang' };
 }
+// Materi iklan yang sudah ada di Meta (rincian Iklan aktif / Semua materi iklan, owner 23 Des): video dari postingan IG iklan itu,
+// atau dari video akun iklan. Boleh dilihat semua yang bisa membuka tab Iklan Meta; tautannya sementara jadi diambil saat diputar.
+async function materiIklanMeta(p, d, tok) {
+  if (!p.master && !(p.jenis?.tabs || []).some((t) => ['iklan', 'aktif'].includes(t))) throw new HttpsError('permission-denied', 'Akun ini tidak bisa membuka Iklan Meta.');
+  const id = String(d.iklan || ''); if (!/^\d{6,30}$/.test(id)) throw new HttpsError('invalid-argument', 'Iklan tidak dikenali.');
+  const cr = (await graph(tok, id, { fields: 'creative{video_id,object_story_spec,source_instagram_media_id,effective_instagram_media_id,image_url,thumbnail_url}' }).catch((e) => { console.warn('materi iklan', e.message); throw new HttpsError('unavailable', 'Meta belum memberi materi iklan ini. Coba lagi sebentar.'); })).creative || {};
+  const poster = cr.image_url || cr.object_story_spec?.video_data?.image_url || '', im = cr.source_instagram_media_id || cr.effective_instagram_media_id, vid = cr.video_id || cr.object_story_spec?.video_data?.video_id;
+  const [m, v] = await Promise.all([im ? graph(tok, im, { fields: 'media_type,media_url,thumbnail_url' }).catch(() => ({})) : {}, vid ? graph(tok, vid, { fields: 'source,picture' }).catch(() => ({})) : {}]);
+  if (m.media_type === 'VIDEO' && m.media_url) return { jenis: 'video', url: m.media_url, poster: m.thumbnail_url || poster };
+  if (v.source) return { jenis: 'video', url: v.source, poster: poster || v.picture || '' };
+  return { jenis: 'hilang', poster: poster || m.thumbnail_url || cr.thumbnail_url || '' };
+}
 async function pasang(req, KEY) {
   const p = await pengguna(req), d = req.data || {}, aksi = String(d.aksi || '');
   const tok = String(KEY.value() || '').trim();
@@ -676,6 +690,7 @@ async function pasang(req, KEY) {
     return daftarArsip(tok);
   }
   if (aksi === 'materi') return materiIklan(p, d, tok);
+  if (aksi === 'materiIklan') return materiIklanMeta(p, d, tok);
   if (!isPenyetuju(p)) throw new HttpsError('permission-denied', 'Khusus Master & Manajer Marketing.');
   if (aksi === 'pulihkan') return pulihkanArsip(p, d, tok);
   if (aksi === 'cek') {   // status sambungan: izin token, akun iklan, Page, IG

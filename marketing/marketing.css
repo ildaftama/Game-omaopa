@@ -1501,6 +1501,15 @@ body{background:radial-gradient(1400px 520px at 50% -260px,#e6ebfb 0%,rgba(230,2
 .ik-mat video{min-width:min(190px,100%);min-height:180px}
 .ik-mat small,.ik-mat small a,.ik-mv a{font-size:12px;color:var(--sub)}.ik-mat small a,.ik-mv a{font-weight:600;color:var(--navy);text-decoration:none}
 .ik-mv{width:100%;min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;border-radius:12px;background:var(--bg);font-size:12.5px;color:var(--sub);text-align:center}
+.ik-mv img{max-height:240px!important;opacity:.55}.ik-mt{display:flex;gap:8px;align-items:center;line-height:1.45}
+/* Video iklan yang sudah tayang diputar di rinciannya (owner 23 Des) */
+.ad-putar{display:block;position:relative;width:100%;padding:0;border:0;background:none;cursor:pointer;border-radius:10px}
+.ad-putar > i{position:absolute!important;inset:0;width:auto!important;height:auto!important;background:none!important;display:grid;place-items:center}
+.ad-putar > i svg{width:52px;height:52px;padding:13px;border-radius:50%;background:rgba(15,27,45,.72);fill:#fff;box-sizing:border-box;transition:transform .15s,background .15s}
+.ad-putar:hover > i svg{transform:scale(1.07);background:var(--navy)}
+.ad-putar:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+@media (max-width:760px){.ad-putar:has(.ia-dth){max-width:180px}.ad-putar:has(.ad-big){max-width:260px}.ad-mat{max-width:260px}}
+.ad-mat{margin-top:0;width:100%}.ad-mat video{width:100%;min-width:0}
 
 /* Daftar ulasan rapi (16 Des): antrean lintas periode, ringkasan umur, saring outlet, urutan, 2 kolom di layar lebar */
 .rq-bar-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}

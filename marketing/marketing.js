@@ -212,7 +212,8 @@ if (DEV) {
       if (d.aksi === 'biayaRinci') return { ringkas: { judul: 'Bolu ogura lembut, cek outlet terdekat!' }, hasil: { skor: 62, keputusan: 'perlu diperbaiki', ringkasan: 'Uji: teks cukup jelas, tapi budget terlalu tipis untuk 10 outlet.', kekuatan: ['Produk terlihat jelas di 2 detik pertama'], risiko: ['Rp5.000/outlet/hari terlalu kecil'], saran: [{ judul: 'Fokus ke 4 outlet terlaris', alasan: 'CTR outlet ini 1,8× rata-rata', bagian: 'sasaran' }], budget: { harian: 80000, hari: 5, alasan: 'Sesuai iklan winning bulan lalu' }, teks_alternatif: 'Bolu ogura lembut, baru keluar oven — mampir ke outlet terdekat!', meta: { oleh: 'Rina', pada: new Date(now).toISOString(), rp: 2100, gambar: 1 } } };
       if (d.aksi === 'biaya') { const L = []; for (let i = 0; i < 26; i++) L.push({ id: 'ai' + i, pada: new Date(now - i * 5.5 * 864e5).toISOString(), oleh: i % 3 ? 'Anisa' : 'Rina', peran: i % 3 ? 'penyetuju' : 'pengaju', rp: 1400 + (i * 137) % 900, masuk: 9000, keluar: 2500, skor: 40 + (i * 7) % 50, ringkasan: 'Uji', ringkas: { tujuan: 'Datang ke outlet', harian: 60000, hari: 7 } }); return { list: L, hariIni: 3 }; }
       const x = mem.ik.find(y => y.id === d.id); if (x) Object.assign(x, { status: { setujui: 'disetujui', tolak: 'ditolak', batal: 'dibatalkan' }[d.aksi], diputuskanNama: ME.master ? 'Master' : 'Uji', diputuskanPada: new Date().toISOString(), catatan: d.catatan || '', kabarBaru: x.diajukanOleh !== me }); return { ok: true }; }
-    if (fn === 'mkPasang' && d.aksi === 'materi') { await new Promise(r => setTimeout(r, 700)); if (d.id === 'i9') throw { message: 'Uji: materi gagal dimuat.' }; return d.id === 'g1' ? { jenis: 'gambar', url: D.ig?.posts?.find(p => p.img)?.img || '' } : { jenis: 'video', url: './.dev-video.mp4', poster: '', ig: d.id === 'i1' ? 'https://www.instagram.com/omaopa/' : '' }; }
+    if (fn === 'mkPasang' && d.aksi === 'materiIklan') { await new Promise(r => setTimeout(r, 700)); return { jenis: 'video', url: './.dev-video.mp4', poster: '' }; }
+    if (fn === 'mkPasang' && d.aksi === 'materi') { await new Promise(r => setTimeout(r, 700)); if (d.id === 'i9') throw { message: 'Uji: materi gagal dimuat.' }; if (d.id === 'i1') { const n = mem.mat = (mem.mat || 0) + 1; return n < 3 ? { jenis: 'video', url: './.dev-hevc.mov', asli: './.dev-hevc.mov', siap: false, poster: '' } : { jenis: 'video', url: './.dev-putar.mp4', asli: './.dev-hevc.mov', siap: true, poster: '' }; } return d.id === 'g1' ? { jenis: 'gambar', url: D.ig?.posts?.find(p => p.img)?.img || '' } : { jenis: 'video', url: './.dev-video.mp4', poster: '', ig: d.id === 'i1' ? 'https://www.instagram.com/omaopa/' : '' }; }
     if (fn === 'mkPasang' && d.aksi === 'arsip') { await new Promise(r => setTimeout(r, 600)); const L = [];
       const mk = (i, k, kn, n, h, b, st = {}) => ({ id: 'ar' + i, nama: n, arsip: `2026-12-${h}T16:18:57+0700`, kamp: k, kampNama: kn, obj: 'OUTCOME_ENGAGEMENT', kampArsip: true, kampWaktu: `2026-12-${h}T16:18:57+0700`, kampHarian: 0, set: 's' + k, setHarian: 50000, setTotal: 0, thumb: '', boost: false, belanja: b, tayang: b / 20, jangkau: b / 30, klik: 0, chat: Math.round(b / 9000), tayangAwal: `2026-12-${String(+h - 3).padStart(2, '0')}`, tayangAkhir: `2026-12-${h}`, ...st });   // uji lokal: angka ditimpa arIsi bila id ada di data harian
       L.push(mk(1, 'k1', 'Lupa beli oleh-oleh pas liburan di Solo, Semarang, · 2026-12-18 · web', 'Lupa beli oleh-oleh pas liburan di Solo, Semarang, · 2026-12-18 · web', '18', 6440, { web: 'w1' }));
@@ -1820,7 +1821,7 @@ function akDetail(a, k, n) {
   const lain = k.W.filter(w => w[0] !== 'good' && !n.alasan.includes(w[1]) && !(n.v === 'tinjau' && w[0] === 'mid' && /ditinjau/i.test(w[1])));
   const cpm = k.t[1] ? k.t[0] / k.t[1] * 1000 : null;
   return `<div class="ia-det">
-    <div class="ia-dl"><span class="ia-dth">${a.thumb ? `<img src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}${a.type === 'video' ? '<i>▶</i>' : ''}</span>
+    <div class="ia-dl">${(h => a.type === 'video' ? adMain(a.id, h) : h)(`<span class="ia-dth">${a.thumb ? `<img src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`)}
       ${a.body ? `<p class="ia-cap">${esc(a.body.slice(0, 220))}${a.body.length > 220 ? '…' : ''}</p>` : ''}
       <div class="ak-f">${a.ig ? `<a href="${esc(a.ig)}" target="_blank" rel="noopener">Lihat di Instagram ↗</a>` : ''}<a href="${mgr}" target="_blank" rel="noopener">Buka di Ads Manager ↗</a></div></div>
     <div class="ia-dr">
@@ -1921,6 +1922,7 @@ function vAktif(el) {
   const modeTab = L ? `<div class="ia-mode" role="tablist" aria-label="Status iklan">${[['jalan', 'Berjalan', jalan.length + pra.length], ['henti', 'Dihentikan', nHenti], ['arsip', 'Diarsipkan', ARSIP.list ? arGrup(JN).reduce((a, g) => a + g.ads.length, 0) : null]].map(([k, t, n]) => `<button type="button" role="tab" aria-selected="${MODE === k}" class="${MODE === k ? 'on' : ''}" data-akmode="${k}">${t}${n != null ? ` <span>${fmt(n)}</span>` : ''}</button>`).join('')}</div>` : '';
   if (MODE === 'arsip' && !ARSIP.list && !ARSIP.busy && !ARSIP.err) arMuat();
   el.innerHTML = MODE === 'arsip' && L ? `<div class="ak">${head}${jenisTab}${modeTab}${akArsipHtml(JN)}</div>` : MODE === 'henti' && L ? `<div class="ak">${head}${jenisTab}${modeTab}${akHentiHtml(JN)}</div>` : `<div class="ak">${head}${jenisTab}${modeTab}${praHtml}${body}</div>`;
+  ikMatPasang(el);
   el.querySelector('[data-akmuat]')?.addEventListener('click', () => liveLoad(true));
   el.onclick = e => {
     const fx = e.target.closest('[data-akfix]'); if (fx) { IK.open = IK.gulir = fx.dataset.akfix; S.bzSub = isPenyetuju() ? 'approval' : 'pengajuan'; IK.milik = null; IK.approval = null; IK.msg = ''; return; }   // lanjut ke penangan [data-tab] → tab Buat
@@ -2327,6 +2329,7 @@ function vIklan(el) {
   ${sec('Materi iklan', esc(periodLabel()))}${adWinCard()}
   ${sec('Rincian', 'klik untuk membuka')}${fold('camp', 'Kampanye', `${fmt(cl.length)} kampanye · belanja, jangkauan, klik, biaya per klik, chat`, `<article class="mk-card" data-card="camp"><div class="mk-card-head"><div><h2>Kampanye</h2><p>Kampanye yang berjalan di bulan ${[...months].sort().map(m => mLabel(m + '-01')).join(', ')} · angka per bulan penuh</p></div><span class="mk-count">${fmt(cl.length)} kampanye</span></div>
   ${cl.length ? `<div class="mk-table-wrap"><table class="mk-table"><thead><tr><th>Kampanye</th><th>Tujuan</th><th>Belanja</th><th>Jangkauan</th><th>Klik link</th><th>Rp / klik</th><th>Chat</th></tr></thead><tbody>${cl.slice(pg.from, pg.to).map(c => { const o = OBJ[c.obj] || [String(c.obj || '').replace('OUTCOME_', ''), '']; return `<tr class="row${S.adCamp === c.name ? ' open' : ''}" data-camp="${esc(c.name)}" title="Lihat iklan di kampanye ini"><td class="name" style="white-space:normal;max-width:340px">${esc(c.name)}<small>${mLabel(c.last + '-01')} · ${fmt(adsIn(months).filter(a => a.camp === c.name).length)} iklan</small></td><td><span class="mk-chip ${o[1]}">${esc(o[0])}</span></td><td>${rp(c.spend)}</td><td>${compact(c.reach)}</td><td>${fmt(c.link)}</td><td>${c.link ? rp(c.spend / c.link) : '<span class="muted">—</span>'}</td><td>${c.msg ? fmt(c.msg) : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>${pg.html}<p class="mk-note">Total ${rp(tsp)}. Klik kampanye untuk melihat iklannya. Tujuan Awareness (kuning) membeli jangkauan; Traffic/Penjualan (hijau) mengarahkan orang bertindak.</p>` : '<p class="mk-empty">Tidak ada kampanye berjalan di periode ini.</p>'}</article>`)}${fold('adlist', 'Semua materi iklan', `${S.adCamp ? 'kampanye ' + esc(S.adCamp) + ' · ' : ''}tiap iklan dengan gambar & angkanya`, adsCard(months))}${(t => t ? fold('adstx', 'Iklan vs transaksi outlet', 'tabel lengkap per periode iklan, pembanding & tren transaksi', t) : '')(adsTxCard(w))}${(t => t ? fold('target', 'Sasaran iklan', 'wilayah tayang & audiens iklan', t) : '')(regionCard(w, months) + adsDemoCard(months))}`;
+  ikMatPasang(el);
   if ($('#c-ads')) barChart($('#c-ads'), { name: 'Belanja', fmtV: rp, pts });
   bindTrend(el);
   if ($('#c-reg')) barChart($('#c-reg'), { name: 'Belanja', fmtV: rp, stack: ['var(--s1)', 'var(--s2)'], pts: S._regPts, h: 170 });
@@ -2435,7 +2438,7 @@ function adsCard(months) {
   const thumb = (a, cls = 'ad-th') => adImg(a) ? `<img class="${cls}" src="${esc(adImg(a))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'${cls} ad-noimg',textContent:'Tanpa gambar'}))">` : `<span class="${cls} ad-noimg">Tanpa gambar</span>`;
   const st = a => { const x = AD_STATUS[a.status] || [a.status ? a.status.toLowerCase() : '', '']; return x[0] ? `<span class="mk-chip ${x[1]}">${esc(x[0])}</span>` : ''; };
   const detail = a => { const [sp, imp, reach, link, eng, msg] = a.t, o = OBJ[a.obj] || [String(a.obj || '').replace('OUTCOME_', ''), ''];
-    return `<div class="ad-detail">${thumb(a, 'ad-big')}<div><div class="ad-meta">${st(a)} <span class="mk-chip ${o[1]}">${esc(o[0])}</span>${a.type === 'video' ? ' <span class="mk-chip">Video</span>' : ''}</div>
+    return `<div class="ad-detail">${a.type === 'video' ? `<div>${adMain(a.id, thumb(a, 'ad-big'))}</div>` : thumb(a, 'ad-big')}<div><div class="ad-meta">${st(a)} <span class="mk-chip ${o[1]}">${esc(o[0])}</span>${a.type === 'video' ? ' <span class="mk-chip">Video</span>' : ''}</div>
       ${a.title ? `<h3>${esc(a.title)}</h3>` : ''}<p class="ad-body">${a.body ? esc(a.body) : '<span class="muted">Teks iklan tidak tersedia (iklan memakai postingan yang sudah ada).</span>'}</p>
       ${CTA[a.cta] ? `<p class="ad-cta">Tombol: <b>${esc(CTA[a.cta])}</b></p>` : ''}
       <dl class="ad-stats"><div><dt>Belanja</dt><dd>${rp(sp)}</dd></div><div><dt>Tayangan</dt><dd>${fmt(imp)}</dd></div><div><dt>Jangkauan</dt><dd>${fmt(reach)}</dd></div><div><dt>Klik link</dt><dd>${fmt(link)}</dd></div><div><dt>Rp / klik</dt><dd>${link ? rp(sp / link) : '—'}</dd></div><div><dt>Interaksi</dt><dd>${fmt(eng)}</dd></div><div><dt>Chat dimulai</dt><dd>${fmt(msg)}</dd></div><div><dt>CPM</dt><dd>${imp ? rp(sp / imp * 1000) : '—'}</dd></div></dl>
@@ -3557,18 +3560,35 @@ function ikMatIsi(box, id) {
   else if (r.jenis === 'video') {
     box.innerHTML = `<video controls playsinline preload="metadata" referrerpolicy="no-referrer"${r.poster ? ` poster="${esc(r.poster)}"` : ''} src="${esc(r.url)}${r.poster ? '' : '#t=0.1'}"></video>${ig ? `<small>${ig}</small>` : ''}`;
     // Tautan IG/Meta punya masa berlaku: muat ulang tautannya sekali bila gagal; format tak didukung → tawarkan buka di tab baru.
-    box.querySelector('video').onerror = () => { if (!m.ulang) { m.ulang = 1; ikMatMuat(id); } else box.innerHTML = `<div class="ik-mv"><span>Video tidak bisa diputar di browser ini.</span><a href="${esc(r.url)}" target="_blank" rel="noopener">Buka videonya di tab baru ↗</a></div>`; };
+    // Video iPhone (HEVC): banyak browser hanya mengeluarkan suaranya (lebar gambar 0) → tunggu versi H.264 dari server (owner 23 Des).
+    const v = box.querySelector('video'), hevc = r.siap === false;
+    v.onloadedmetadata = () => { if (!v.videoWidth) ikMatTunggu(id); };
+    v.onerror = () => { if (hevc) ikMatTunggu(id); else if (!m.ulang) { m.ulang = 1; ikMatMuat(id); } else ikMatGagal(id); };
+    if (m.main) { m.main = false; v.play().catch(() => null); }
   } else if (r.jenis === 'gambar' && r.url) box.innerHTML = `<img src="${esc(r.url)}" alt="Materi iklan" referrerpolicy="no-referrer">${ig ? `<small>${ig}</small>` : ''}`;
   else box.innerHTML = `${r.poster ? `<img src="${esc(r.poster)}" alt="Materi iklan" referrerpolicy="no-referrer">` : ''}<small>${ig || 'File materinya sudah tidak tersimpan.'}</small>`;
 }
+const ikMatGagal = id => { const m = IKM[id], u = m.r?.asli || m.r?.url || ''; m.el.innerHTML = `<div class="ik-mv"><span>Video ini tidak bisa diputar di browser ini.</span>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">Buka videonya di tab baru ↗</a>` : ''}</div>`; };
+function ikMatTunggu(id) {   // versi putar dibuat server ±1 menit setelah diunggah; dicek tiap 10 detik selama halaman masih menampilkannya
+  const m = IKM[id]; if (m.r?.siap !== false || (m.cek = (m.cek || 0) + 1) > 30) return ikMatGagal(id);
+  m.el.innerHTML = `<div class="ik-mv">${m.r.poster ? `<img src="${esc(m.r.poster)}" alt="">` : ''}<span class="ik-mt"><i class="bz-spin"></i>Menyiapkan video supaya bisa diputar di sini… biasanya ±1 menit.</span></div>`;
+  setTimeout(() => { if (!document.contains(m.el)) { delete IKM[id]; return; }
+    CALL('mkPasang', { aksi: 'materi', id }).then(r => { m.r = r; if (r.jenis === 'video' && r.siap === false) ikMatTunggu(id); else ikMatIsi(m.el, id); }).catch(() => ikMatTunggu(id)); }, DEV ? 2500 : 10000);
+}
+// Video iklan yang sudah tayang: dimuat baru saat tombol putar ditekan (kunci 'ad:<id iklan>').
+const adMain = (id, foto, cls) => IKM['ad:' + id] ? `<div class="ik-mat ad-mat" data-ikmat="ad:${esc(id)}"></div>` : `<button type="button" class="ad-putar ${cls || ''}" data-adputar="${esc(id)}" aria-label="Putar video iklan">${foto}<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></i></button>`;
+document.addEventListener('click', e => { const b = e.target.closest('[data-adputar]'); if (!b) return; e.stopPropagation(); e.preventDefault();
+  const id = 'ad:' + b.dataset.adputar, box = ikMatBaru(id, 'ad-mat'); IKM[id].main = true; b.replaceWith(box); ikMatMuat(id); }, true);
+document.addEventListener('click', e => { const mu = e.target.closest('.ad-mat [data-ikmatulang]'); if (!mu) return; e.stopPropagation(); const id = mu.dataset.ikmatulang; mu.disabled = true; mu.textContent = 'Memuat…'; IKM[id].main = true; ikMatMuat(id); }, true);
+function ikMatBaru(id, cls) { const box = document.createElement('div'); box.className = 'ik-mat ' + (cls || ''); box.innerHTML = `<div class="ik-mv"><i class="bz-spin"></i><span>${cls ? 'Memuat video…' : 'Memuat materi iklan…'}</span></div>`; IKM[id] = { el: box }; return box; }
 function ikMatMuat(id) {
   const m = IKM[id]; m.err = '';
-  CALL('mkPasang', { aksi: 'materi', id }).then(r => { m.r = r; }).catch(e => { m.err = errMsg(e, 'Materi gagal dimuat.'); }).finally(() => ikMatIsi(m.el, id));
+  CALL('mkPasang', id.startsWith('ad:') ? { aksi: 'materiIklan', iklan: id.slice(3) } : { aksi: 'materi', id }).then(r => { m.r = r; }).catch(e => { m.err = errMsg(e, 'Materi gagal dimuat.'); }).finally(() => ikMatIsi(m.el, id));
 }
 function ikMatPasang(el) {
   for (const t of el.querySelectorAll('[data-ikmat]')) {
     const id = t.dataset.ikmat;
-    if (!IKM[id]) { const box = document.createElement('div'); box.className = 'ik-mat'; box.innerHTML = '<div class="ik-mv"><i class="bz-spin"></i><span>Memuat materi iklan…</span></div>'; IKM[id] = { el: box }; ikMatMuat(id); }
+    if (!IKM[id]) { ikMatBaru(id); ikMatMuat(id); }
     t.replaceWith(IKM[id].el);
   }
 }
@@ -3733,7 +3753,7 @@ function vDrafTim() {
     if (!V || V === 'muat') body = '<p class="mk-empty">Memuat isi draf…</p>';
     else if (V.err) body = `<p class="bz-warn">${esc(V.err)}</p>`;
     else { const dr = V.draf || {}, rr = drafRingkasDari(dr), f = dr.file;
-      const med = f?.url ? (/^video/.test(f.type || '') ? `<video class="df-med" src="${esc(f.url)}" controls playsinline preload="metadata"></video>` : `<img class="df-med" src="${esc(f.url)}" alt="">`)
+      const med = f?.url ? (/^video/.test(f.type || '') ? `<video class="df-med" src="${esc(f.urlPutar || f.url)}" controls playsinline preload="metadata"></video>` : `<img class="df-med" src="${esc(f.url)}" alt="">`)
         : rr.img ? `<img class="df-med" src="${esc(rr.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
       body = `<div class="ik-body"><div class="ik-l">${rr.teks ? `<p class="ik-teks">${esc(rr.teks)}</p>` : '<p class="ik-muted">Teks iklan belum diisi.</p>'}${ikRows({ ...r, ...rr })}</div>
         <div class="ik-r">${med}${canBuat() ? `<div class="ap-act"><button type="button" class="mk-btn" data-dfsalin="${x.id}">Salin jadi draf saya</button></div><p class="ik-muted">Salinan dibuka di Buat iklan; draf asli milik ${esc(x.nama || 'pembuatnya')} tidak berubah.</p>` : ''}</div></div>`; }

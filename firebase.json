@@ -20,6 +20,16 @@
         ".git",
         "*.local"
       ]
+    },
+    {
+      "source": "functions-video",
+      "codebase": "video",
+      "runtime": "nodejs24",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.local"
+      ]
     }
   ],
   "firestore": {

@@ -1,4 +1,6 @@
 marketing/.dev-data.json
 marketing/.dev-arsip.json
 marketing/.dev-live.json
-marketing/.dev-video.mp4
+marketing/.dev-*.mp4
+marketing/.dev-*.mov
+functions-video/node_modules/
