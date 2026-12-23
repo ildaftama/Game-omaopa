@@ -29,21 +29,22 @@ const argKonversi = (masuk, keluar, hdr) => [...masuk, '-map', '0:v:0', '-map', 
   '-r', '30', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '25', '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-movflags', '+faststart', '-y', keluar];
 exports._uji = { baca, perlu, argKonversi, jalan };
 
-exports.mkVideoPutar = onObjectFinalized({ bucket: BUCKET, region: process.env.VIDEO_REGION || 'asia-southeast2', memory: '2GiB', cpu: 2, timeoutSeconds: 540, concurrency: 1, maxInstances: 3 }, async (ev) => {
+exports.mkVideoPutar = onObjectFinalized({ bucket: BUCKET, region: process.env.VIDEO_REGION || 'asia-southeast2', memory: '4GiB', cpu: 2, timeoutSeconds: 540, concurrency: 1, maxInstances: 3 }, async (ev) => {
   const nama = ev.data.name || '', tipe = ev.data.contentType || '';
   if (!nama.startsWith(DIR) || nama.endsWith(AKHIR) || !/^video\//.test(tipe)) return;
   const b = admin.storage().bucket(ev.data.bucket), asli = b.file(nama), t0 = Date.now();
-  const { access_token: tk } = await admin.app().options.credential.getAccessToken();
-  const masuk = ['-headers', `Authorization: Bearer ${tk}\r\n`, '-i', `https://storage.googleapis.com/storage/v1/b/${ev.data.bucket}/o/${encodeURIComponent(nama)}?alt=media`];
-  const v = baca((await jalan(masuk, 60000)).err);
-  if (!perlu(v, Number(ev.data.size) || 0)) { console.log('tidak perlu dikonversi', v.baris); return; }
-  const out = path.join(os.tmpdir(), Date.now() + '.mp4');
+  // Diunduh dulu ke /tmp: ffmpeg statis ini mogok (signal 11) bila membaca https langsung di server.
+  const asliTmp = path.join(os.tmpdir(), Date.now() + '.asli'), out = asliTmp + '.mp4', masuk = ['-i', asliTmp];
   try {
+    await asli.download({ destination: asliTmp });
+    const cek = await jalan(masuk, 60000), v = baca(cek.err);
+    if (!v.codec) { console.error('video tidak terbaca', cek.kode, cek.err.slice(-400)); return; }
+    if (!perlu(v, Number(ev.data.size) || 0)) { console.log('tidak perlu dikonversi', v.baris); return; }
     let r = await jalan(argKonversi(masuk, out, v.hdr), 420000);
     if (r.kode !== 0 && v.hdr) r = await jalan(argKonversi(masuk, out, false), 420000);   // warna HDR gagal diolah → tanpa olah warna
-    if (r.kode !== 0) { console.error('konversi gagal', r.kode, r.err.replaceAll(tk, '***').slice(-600)); return; }
+    if (r.kode !== 0) { console.error('konversi gagal', r.kode, r.err.slice(-600)); return; }
     await b.upload(out, { destination: nama + AKHIR, metadata: { contentType: 'video/mp4', cacheControl: 'private, max-age=3600' } });
     if (!(await asli.exists())[0]) await b.file(nama + AKHIR).delete().catch(() => null);   // aslinya keburu dihapus
     console.log('versi putar siap', v.baris, Math.round((Date.now() - t0) / 1000) + ' dtk');
-  } finally { fs.rm(out, () => null); }
+  } finally { for (const x of [asliTmp, out]) fs.rm(x, { force: true }, () => null); }
 });
