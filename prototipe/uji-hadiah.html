@@ -7505,7 +7505,7 @@ const CTN={sent:0,MAX:20,seen:new Set(),data:null,err:'',busy:0,del:0};
 function ctPid(){let p='';try{p=localStorage.getItem('z1dev')||'';}catch(_){}
   if(!p){p='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);try{localStorage.setItem('z1dev',p);}catch(_){}}return p.slice(0,24);}
 function ctVer(){try{return (new URLSearchParams(location.search).get('v')||'').slice(0,8);}catch(_){return '';}}
-function ctSend(d){if(!d||d.up)return;const key=d.k+'|'+d.m;if(CTN.seen.has(key)||CTN.sent>=CTN.MAX)return;CTN.seen.add(key);CTN.sent++;d.up=1;
+function ctSend(d){if(!d||d.up||/^(localhost|127\.|\[::1\]|192\.168\.)/.test(location.hostname))return;/* uji lokal tidak masuk catatan pemain */const key=d.k+'|'+d.m;if(CTN.seen.has(key)||CTN.sent>=CTN.MAX)return;CTN.seen.add(key);CTN.sent++;d.up=1;
   try{localStorage.setItem('z1err',JSON.stringify(ERL.a));}catch(_){}
   let s='';try{s=JSON.stringify(d.s||{}).slice(0,600);}catch(_){}
   let bab='';try{bab=String(onBab()).slice(0,20);}catch(_){}
@@ -7885,14 +7885,14 @@ addEventListener('pagehide',jjFlush);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)jjFlush();});
 
 /* ================= PEMBERITAHUAN VERSI BARU (owner 14 Des) — hanya versi web =================
-   - Nomor versi build ditanam saat deploy (52 diganti angka ?v=); prototipe/versi.json berisi versi terbaru.
+   - Nomor versi build ditanam saat deploy (53 diganti angka ?v=); prototipe/versi.json berisi versi terbaru.
    - Cek ringan (file statis, tanpa Firestore): 20 dtk setelah dibuka, lalu tiap 3 menit, dan saat tab kembali dibuka.
    - Di halaman utama (belum main) → langsung pindah ke versi baru (tidak ada yang hilang).
    - Sedang main → kartu "Versi baru" saat jalan-jalan bebas (tidak saat bos/adegan): Simpan & muat ulang (lanjut otomatis
      dari simpanan) atau Nanti (muncul lagi 5 menit kemudian).
    - Pindah lewat URL ?v=<baru> (bukan reload biasa) supaya tidak tertahan cache; bila versi yang sama sudah dicoba
      dan masih versi lama, tidak dipaksa lagi (cegah muat ulang berulang). */
-const ZV={b:'52',on:0,snooze:0,last:0,nw:0};
+const ZV={b:'53',on:0,snooze:0,last:0,nw:0};
 ZV.cur=/^\d+$/.test(ZV.b)?+ZV.b:0;
 function zvUrl(v){const u=new URL(location.href);u.searchParams.set('v',v);u.searchParams.delete('r');return u.toString();}
 function zvTried(v){try{return sessionStorage.getItem('zvTry')===String(v);}catch(_){return false;}}
@@ -7922,6 +7922,21 @@ async function zvCheck(){if(!ZV.cur||document.hidden)return;const n=Date.now();i
     if(v>ZV.cur&&!zvTried(v)){ZV.nw=v;if(!TT.started)zvGo(v,0);}}catch(_){}}
 if(ZV.cur){setTimeout(zvCheck,20000);setInterval(zvCheck,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)zvCheck();});
   setInterval(()=>{if(ZV.nw&&TT.started)zvShow();},1000);}
+
+/* ================= PERAPIAN HASIL AUDIT (23 Des) =================
+   1) Laptop: Enter/Spasi menekan tombol yang sedang disorot di kartu/panel (dulu dimakan kontrol game, tidak terjadi apa-apa).
+      E/Enter/Spasi saat panel terbuka tidak lagi mengenai benda di belakang panel (mis. peti terbuka dari balik Tas).
+   2) Kartu akhir fase Paduka & kartu tamat selalu muat di layar pendek (HP mendatar).
+   3) Tombol Master di halaman utama tidak menutupi tombol × panel (HP mendatar). */
+const RPK='.z1-inv,.z1-let,.z1-pdend,.pl-end,.bc-ov,.mk-ov,.gm-iosp,.gm-fsp,.gm-onp';
+addEventListener('keydown',e=>{const k=e.key,ent=k==='Enter'||k===' ';if(!ent&&k!=='e'&&k!=='E')return;
+  if(TT.on||PZ.on||PT.on||DL.on||CS||e.ctrlKey||e.metaKey||e.altKey)return;
+  const f=document.activeElement;if(f&&/^(INPUT|TEXTAREA)$/.test(f.tagName))return;
+  if(ent&&f&&f.tagName==='BUTTON'&&f.closest(RPK)&&f.offsetParent){e.stopImmediatePropagation();if(e.repeat)e.preventDefault();return;}
+  if(invOpen||BC.cardOn){e.preventDefault();e.stopImmediatePropagation();}},true);
+function rpFit(el){try{const c=el.querySelector('.c');if(!c||el.hidden)return;c.style.zoom='';const z=Math.min(1,(el.clientHeight-14)/c.offsetHeight);if(z<1)c.style.zoom=Math.max(.6,z).toFixed(3);}catch(_){}}
+[pdEndEl,r2Cd,plEndEl].forEach(el=>{new MutationObserver(()=>rpFit(el)).observe(el,{attributes:true,attributeFilter:['hidden'],childList:true,subtree:true});addEventListener('resize',()=>rpFit(el));});
+document.head.insertAdjacentHTML('beforeend','<style>#z1title .tt-pan{z-index:8}</style>');
 
 /* ================= resmi.js · HADIAH PETI RESMI (owner 13 Des) — khusus versi web =================
    Saklar di server: settings/petiGame.mode  (diatur Master di admin › Program › Hadiah Peti Game)
