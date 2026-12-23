@@ -9,7 +9,7 @@
  const IDLE_MS=5*60e3,MIN_GAP=20e3;
  const TAB={dashboard:'Dashboard',wastelost:'Waste & Lost Sales',stock:'Stok & Transfer',recap:'Rekap Harian',forecast:'Forecast',calendar:'Kalender Event',guide:'Update Metode',office:'Kantor Agen AI',perf:'Performa Forecaster',notes:'Catatan',settings:'Pengaturan'};
  const CSV={kasir:'Input pesanan',list:'Daftar pesanan',cek:'Cocokkan sheet',produk:'Atur produk'};
- const ROLE={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',cs:'Admin CS',marketing:'Marketing'};
+ const ROLE={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',accounting:'Accounting',cs:'Admin CS',marketing:'Marketing'};
  const onCs=()=>!!document.getElementById('cs-root');
 
  // ---------- Pelacak aktivitas (semua akun) ----------

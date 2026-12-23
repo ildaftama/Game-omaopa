@@ -24,6 +24,8 @@ function rich(t){
  }).join('\n');
 }
 const can=()=>!!window.ForecastRolePolicy?.planner?.(window.ForecastAuth?.role);
+// Hasil analisa malam & rekapnya juga bisa dibaca Accounting (owner 2026-12-23: lihat semuanya, tidak mengubah).
+const lihat=()=>can()||window.ForecastAuth?.role?.accounting===true;
 let fn=null;const call=d=>{if(!fn)fn=httpsCallable(getFunctions(getApp(),'asia-southeast2'),'fcTanyaAI',{timeout:540000});return fn(d).then(r=>r.data);};
 const siap=()=>!!window.ForecastPredReady?.();
 const KEY='omaopa-fc-ai-v1';
@@ -69,7 +71,7 @@ function histBody(){
 }
 function histPaint(){const m=document.getElementById('fai-modal');const b=m?.querySelector('.fai-mbody');if(b)b.innerHTML=modalBody();}
 // Owner 2026-12-18: rekap analisa malam otomatis dipisah dari analisa forecast manual (cek draf).
-const modeSw=()=>`<div class="fai-hmode" role="tablist"><button type="button" class="${H.mode==='cek'?'on':''}" data-fai-hmode="cek">Analisa forecast <small>manual · cek draf</small></button><button type="button" class="${H.mode==='malam'?'on':''}" data-fai-hmode="malam">Rekap analisa malam <small>otomatis ±18.00</small></button></div>`;
+const modeSw=()=>!can()?'':`<div class="fai-hmode" role="tablist"><button type="button" class="${H.mode==='cek'?'on':''}" data-fai-hmode="cek">Analisa forecast <small>manual · cek draf</small></button><button type="button" class="${H.mode==='malam'?'on':''}" data-fai-hmode="malam">Rekap analisa malam <small>otomatis ±18.00</small></button></div>`;
 const busyH='<div class="fai-busy"><span class="fai-spin"></span>Memuat riwayat…</div>';
 function modalBody(){return modeSw()+(H.mode==='malam'?(H.malam?rekapBody():busyH):(H.data?histBody():busyH));}
 async function loadHist(){const m=document.getElementById('fai-modal');const b=m?.querySelector('.fai-mbody');
@@ -243,7 +245,7 @@ function musimCtx(tgl,ev){
  return {catatan:'Penjualan pcs (semua produk, tanpa pesanan terpisah) dari ESB sejak Jan 2025. pcsPerOutlet dipakai agar sebanding walau jumlah outlet berubah. Indeks musim = rata-rata pcs/outlet/hari bulan itu vs rata-rata bulan-bulan di TAHUN yang sama (peak ≥+15%, high +5–15%, low ≤−10%); vsBulanSamaTahunLalu = perubahan % dibanding bulan yang sama tahun lalu (tren tahunan). Bulan berjalan belum penuh.',
   tren8Minggu:tren,hariSamaDenganBesok:hariSama,tahunLaluSekitarBesok:tahunLalu,bulanan};
 }
-async function malamStatus(force){const h=wibNow().getUTCHours(),gap=h>=18&&h<22&&M.st?.state!=='selesai'?90e3:5*60e3;if(!can()||(!force&&Date.now()-M.at<gap))return;M.at=Date.now();try{M.st=await call({aksi:'malamStatus'});}catch{}paintMalam();malamPop();}
+async function malamStatus(force){const h=wibNow().getUTCHours(),gap=h>=18&&h<22&&M.st?.state!=='selesai'?90e3:5*60e3;if(!lihat()||(!force&&Date.now()-M.at<gap))return;M.at=Date.now();try{M.st=await call({aksi:'malamStatus'});}catch{}paintMalam();malamPop();}
 // Pop-up sekali per akun per tanggal kiriman (owner 2026-12-18) begitu analisa selesai; tombol membuka Dashboard.
 function malamPop(){const st=M.st;if(!can()||st?.state!=='selesai'||st.tanggal!==wibDate(1)||document.getElementById('fai-mpop'))return;
  const key='fai-malam-pop-'+(window.ForecastAuth?.uid||'')+'-'+st.tanggal;try{if(localStorage.getItem(key))return;localStorage.setItem(key,'1');}catch{return;}
@@ -298,7 +300,7 @@ function penempatan(st,rk){
 }
 document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-fai-mpl],[data-fai-rpl]')){const o=e.target.open;if(e.target.matches('[data-fai-mpl]'))M.pl=o;const i=e.target.querySelector('summary i');if(i)i.textContent=o?'Tutup ▴':'Lihat ▾';}},true);
 function dashCard(){
- if(!can())return '';const st=M.st,ph='<div id="fai-malam" hidden></div>';if(!st)return ph;
+ if(!lihat())return '';const st=M.st,ph='<div id="fai-malam" hidden></div>';if(!st)return ph;
  const tgl=st.tanggal,foot=`<p class="fai-m-foot">Uji coba · analisa otomatis tiap ±18.00 WIB · <b>aktif sampai ${tglPendek(MALAM_AKHIR)} malam</b>. Keputusan akhir tetap di forecaster. <button type="button" class="fai-m-link" data-fai-rekap>Rekap analisa malam</button></p>`;
  if(!st.aktif&&st.state!=='selesai')return ph;
  if(st.state==='ditahan')return ph;   // ditahan Master: kartu & pop-up disembunyikan

@@ -168,6 +168,8 @@ const PLANNER=['master','factory','spv','forecaster'];
 // Owner 2026-12-01: hanya Admin CS (peran 'cs') dan Master yang boleh mengisi/mengubah/menghapus pesanan & mengatur produk POS.
 // Factory/SPV/Forecaster hanya melihat Daftar pesanan & Cocokkan sheet.
 const canEdit=()=>S.role==='cs'||S.role==='master';
+// Owner 2026-12-23: Accounting membuka halaman CS, hanya melihat.
+const VIEWERS=[...PLANNER,'accounting'];
 async function roleOf(u){
  try{const s=await jaga(getDoc(doc(db,'forecastUsers',u.uid)));if(s.exists()){const d=s.data();if(d.status!=='active')return null;return {role:d.role,name:d.name||d.id||''};}}catch{}
  try{const s=await getDoc(doc(db,'staff',u.uid));if(s.exists()){const d=s.data();if(d.master||d.super)return {role:'master',name:'Master'};}}catch{}
@@ -184,8 +186,8 @@ onAuthStateChanged(auth,async u=>{
  while(stops.length)stops.pop()();
  if(!u){loginView();return;}
  loader(0);const r=await roleOf(u);
- if(!r||!(r.role==='cs'||PLANNER.includes(r.role))){loginView('Akun ini belum punya akses Pesanan CS. Minta Master mengatur peran CS.');try{await signOut(auth);}catch{}return;}
- S.user=u;S.role=r.role;S.name=r.name;$('cs-who').textContent=`${r.name||'Akun'} · ${r.role==='cs'?'Admin CS':r.role==='master'?'Master':'Tim Forecast · lihat saja'}`;$('cs-signout').hidden=false;$('cs-apps').hidden=r.role==='cs';
+ if(!r||!(r.role==='cs'||VIEWERS.includes(r.role))){loginView('Akun ini belum punya akses Pesanan CS. Minta Master mengatur peran CS.');try{await signOut(auth);}catch{}return;}
+ S.user=u;S.role=r.role;S.name=r.name;$('cs-who').textContent=`${r.name||'Akun'} · ${r.role==='cs'?'Admin CS':r.role==='master'?'Master':r.role==='accounting'?'Accounting · lihat saja':'Tim Forecast · lihat saja'}`;$('cs-signout').hidden=false;$('cs-apps').hidden=r.role==='cs';
  {const h=location.hash.slice(1);if(['kasir','list','cek','produk'].includes(h))S.view=h;}
  if(!canEdit()&&['kasir','produk'].includes(S.view))S.view='list';
  chatSetup(r);

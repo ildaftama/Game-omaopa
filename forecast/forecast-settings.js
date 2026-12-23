@@ -46,7 +46,7 @@ window.ForecastSettings=(()=>{
  // Data Analis akun baru hanya melihat. Kelola akun khusus Master.
  const isMaster=()=>!!window.ForecastRolePolicy?.fullSettings?.(window.ForecastAuth?.role);
  // Data pendukung boleh DIBUKA pelihat penuh (Tamu umum), tanpa tautan sheet & tanpa Eksperimen.
- const canSupport=()=>isMaster()||!!window.ForecastRolePolicy?.auditView?.(window.ForecastAuth?.role);
+ const canSupport=()=>isMaster()||!!window.ForecastRolePolicy?.supportViewer?.(window.ForecastAuth?.role);
  const canEdit=()=>!!window.ForecastRolePolicy?.settingsEditor?.(window.ForecastAuth?.role);
  const isAccountAdmin=()=>!!window.ForecastRolePolicy?.accountAdmin?.(window.ForecastAuth?.role);
  const isLogViewer=()=>!!window.ForecastRolePolicy?.logViewer?.(window.ForecastAuth?.role);

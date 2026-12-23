@@ -46,11 +46,11 @@ FORMAT JAWABAN CEK DRAF (ringkas dan to the point; tidak ada batas kata, tapi ja
 Tanpa tabel, tanpa heading markdown (#), tanpa pembuka/penutup basa-basi. Tebalkan dengan **teks**. Bahasa Indonesia santai tapi rapi. Rupiah ditulis seperti Rp1.250.000.
 Untuk pertanyaan lanjutan: jawab langsung dan to the point tanpa mengulang ringkasan; panjang jawaban menyesuaikan pertanyaan (boleh rinci bila memang diminta).`;
 
-async function pengguna(req) {
+async function pengguna(req, baca) {   // baca: aksi yang hanya menampilkan hasil analisa malam, boleh untuk Accounting
   if (!req.auth) throw new HttpsError('unauthenticated', 'Silakan masuk dulu.');
   const uid = req.auth.uid, [fu, st] = await Promise.all([db().doc('forecastUsers/' + uid).get(), db().doc('staff/' + uid).get()]);
   const f = fu.exists ? fu.data() : null, s = st.exists ? st.data() : null;
-  const ok = (f && f.status === 'active' && PERAN.includes(f.role)) || (s && (s.master || s.super || s.admin));
+  const ok = (f && f.status === 'active' && (PERAN.includes(f.role) || (baca && f.role === 'accounting'))) || (s && (s.master || s.super || s.admin));
   if (!ok) throw new HttpsError('permission-denied', 'Tanya AI hanya untuk tim perencana Forecast.');
   const boss = !!((f && f.status === 'active' && (f.role === 'master' || f.role === 'factory')) || (s && s.master));
   return { uid, boss, nama: String((f && (f.name || f.id)) || (s && s.master ? 'Master' : 'Forecast')).slice(0, 60) };
@@ -75,7 +75,7 @@ async function panggil(kunci, messages, maks) {
 async function tanyaAI(req, kunci) {
   const d = req.data || {}, aksi = String(d.aksi || 'status'), tgl = tglWIB();
   // Owner 22 Des: analisa malam dijalankan server (functions-robot). UID tetap ini hanya bisa dibuat Admin SDK, dan hanya untuk aksi malam.
-  const p = req.auth && req.auth.uid === 'sistem-analisa' && /^malam(Status|Klaim)?$/.test(aksi) ? { uid: 'sistem-analisa', boss: false, nama: 'Server' } : await pengguna(req);
+  const p = req.auth && req.auth.uid === 'sistem-analisa' && /^malam(Status|Klaim)?$/.test(aksi) ? { uid: 'sistem-analisa', boss: false, nama: 'Server' } : await pengguna(req, aksi === 'malamStatus' || aksi === 'malamRiwayat');
   const kuota = db().doc('forecastAI/_pakai');
   const B = await batas(), CEK_MAKS = B.cek, TANYA_MAKS = B.tanya;
   if (aksi === 'atur') {

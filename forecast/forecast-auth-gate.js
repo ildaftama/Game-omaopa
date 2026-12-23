@@ -313,7 +313,7 @@ window.ForecastMasterNotesAPI={
 };
 // Akun saya & ganti password (owner 2026-11-24). Akun ID memasukkan password lama dulu; akun lama
 // (nomor HP + PIN) tidak bisa diganti dari sini.
-const ROLE_NAME={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',cs:'Admin CS',marketing:'Marketing',super:'Admin Utama',admin:'Admin'};
+const ROLE_NAME={master:'Master',factory:'Factory Manager',spv:'SPV Logistik',forecaster:'Forecaster',analyst:'Data Analis',esbadmin:'Admin ESB',guest:'Tamu',accounting:'Accounting',cs:'Admin CS',marketing:'Marketing',super:'Admin Utama',admin:'Admin'};
 function accountButton(){
  const out=document.querySelector('[data-forecast-signout]');if(!out||document.querySelector('[data-account-open]'))return;
  const b=document.createElement('button');b.type='button';b.className=out.className;b.dataset.accountOpen='';b.textContent='Akun saya';out.before(b);

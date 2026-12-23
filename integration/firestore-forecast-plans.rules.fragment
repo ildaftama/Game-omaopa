@@ -34,7 +34,7 @@ function forecastPlanner() {
 }
 // Data Analis hanya membaca.
 function forecastViewer() {
-  return forecastPlanner() || forecastUserIn(['analyst','esbadmin','guest']);
+  return forecastPlanner() || forecastUserIn(['analyst','esbadmin','guest','accounting']);
 }
 // Chat, status online, daftar nama, dan Kantor (tamu kini juga melihat data lewat forecastViewer).
 function forecastCommunity() {
@@ -49,7 +49,7 @@ function forecastUserValid(d) {
     && d.id is string && d.id.matches('^[a-z0-9][a-z0-9._-]{2,29}$')
     && d.name is string && d.name.size() > 0 && d.name.size() <= 40
     && d.status in ['pending','active','disabled']
-    && d.role in ['','master','factory','spv','forecaster','analyst','esbadmin','guest','cs']
+    && d.role in ['','master','factory','spv','forecaster','analyst','esbadmin','guest','cs','accounting']
     && (!('char' in d) || d.char in ['','f1','f2','ga1','ga2','ga3','gmk','ghr','gbd','gout','gfba']);
 }
 // Daftar sendiri: hanya akun @forecast.omaopa.fun miliknya, status menunggu, tanpa peran.
@@ -368,7 +368,7 @@ function csOrderValid(d) {
     && d.status in ['aktif','batal'] && d.total is int;
 }
 match /csOrders/{id} {
-  allow read: if forecastPlanner() || forecastUserIn(['cs']);
+  allow read: if forecastPlanner() || forecastUserIn(['cs','accounting']);
   allow create: if (forecastUserIn(['cs']) || forecastMasterUser()) && csOrderValid(request.resource.data)
     && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
   allow update: if (forecastUserIn(['cs']) || forecastMasterUser()) && csOrderValid(request.resource.data)
@@ -379,13 +379,13 @@ match /csOrders/{id} {
 }
 // Pengaturan menu POS CS (tampil/sembunyi, produk tambahan, patokan produk Forecast yang sudah dilihat).
 match /csConfig/{id} {
-  allow read: if forecastPlanner() || forecastUserIn(['cs']);
+  allow read: if forecastPlanner() || forecastUserIn(['cs','accounting']);
   allow write: if (forecastMasterUser() || forecastUserIn(['cs'])) && request.resource.data.keys().hasOnly(['hidden','custom','seen','updatedBy','updatedByName','updatedAt'])
     && request.resource.data.updatedBy == request.auth.uid;
 }
 // Rincian sheet PESANAN sejak Des 2026 (ditulis akun sinkronisasi GitHub Actions), dibaca halaman CS.
 match /csSheet/{month} {
-  allow read: if forecastPlanner() || forecastUserIn(['cs']);
+  allow read: if forecastPlanner() || forecastUserIn(['cs','accounting']);
   allow write: if request.auth != null && forecastStaffAllowed();
 }
 // Status online: tiap akun hanya menulis dokumennya sendiri.
@@ -408,7 +408,7 @@ match /forecastPresence/{uid} {
 // Log perubahan rencana setelah hari H & pengaturan. Dibaca Master & Factory Manager, 90 hari.
 match /forecastChangeLog/{id} {
   // Owner 2026-12-01: Tamu umum (char kosong) = pelihat penuh, ikut membaca log.
-  allow read: if forecastMasterUser() || forecastUserIn(['factory'])
+  allow read: if forecastMasterUser() || forecastUserIn(['factory','accounting'])
     || (forecastUserIn(['guest']) && get(/databases/$(database)/documents/forecastUsers/$(request.auth.uid)).data.get('char','') in ['','guest']);
   allow create: if request.auth != null
     && request.resource.data.keys().hasOnly(['type','key','date','outlet','revision','summary','changes','by','byName','role','at','expireAt'])

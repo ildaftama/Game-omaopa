@@ -8,7 +8,7 @@ window.ForecastCsOrders=(()=>{
  let list=[],version=0,stop=null,memo=null,err=false;
  function start(){
   if(stop||!window.ForecastCsAPI||!window.ForecastAuth)return;
-  if(!window.ForecastRolePolicy?.planner?.(window.ForecastAuth.role))return;
+  if(!window.ForecastRolePolicy?.csUser?.(window.ForecastAuth.role))return;
   stop=window.ForecastCsAPI.listen(addD(today(),-60),l=>{if(!l){err=true;return;}err=false;list=l.filter(o=>o&&o.status!=='batal'&&Array.isArray(o.items));version++;memo=null;window.dispatchEvent(new Event('forecast-cs-orders'));});
  }
  const timer=setInterval(()=>{start();if(stop)clearInterval(timer);},2000);
