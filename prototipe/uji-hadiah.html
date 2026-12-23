@@ -1538,7 +1538,7 @@ function frame(now){requestAnimationFrame(frame);if(TT.on){frame.l=now;musTick(n
   const tgt=Math.max(0,Math.min(S.w-VW,(scene==='kapang'||kpOn())?kpCamX():fight?(TF?Math.max(tkMin()-12,Math.min(S.w-VW,opa.x-34)):Math.round((opa.x+GB.x)/2-VW/2)):cb));cam=Math.round(tgt)+(now-shakeT<320?Math.round(Math.sin(now/18)*2):0);const cx=cam;
   near=null;let best=15;const lowO=opa.jy>-14;S.items.forEach(o=>{if(!vis(o))return;const dd=Math.abs(o.x-opa.x);if(dd>=best)return;let c=o;if(o.y&&!o.roof){if(opa.air||Math.abs(opa.fy-o.y)>3){if(!lowO||!o.hint)return;c={x:o.x,label:'Lihat',msg:o.hint,up:o};}}else if(!lowO)return;best=dd;near=c;});let lim=near?best:30;S.npcs.forEach(n=>{const dd=Math.abs(n.x-opa.x);if(dd<lim&&opa.jy>-30){lim=dd;best=dd;near={npc:n,label:n.type==='cat'?'Elus':'Bicara',x:n.x};}});
   if(fight||ride)near=null;if(scene==='takhta'){pdTick(now,dt);near=pdNear();}else if(scene==='gdi'){gdTick(now,dt);near=gdNear(near);}
-  const cN=near&&near.chest&&!near.roof,showA=near&&!cN;if(actEl.disabled===!!near)actEl.disabled=!near;const lbl=showA&&near.npc&&say&&say.n===near.npc&&say.ci!=null&&say.ci<near.npc.lines.length-1?'Lanjut':showA?near.label:'';const albl=cN?'Ambil':showA?lbl:'Aksi';if(actLbl.textContent!==albl)actLbl.textContent=albl;
+  const cN=near&&near.chest&&!near.roof,showA=near&&!cN;if(actEl.disabled===!!near)actEl.disabled=!near;const lbl=showA&&near.npc&&say&&say.n===near.npc&&say.ci!=null&&say.ci<near.npc.lines.length-1?'Lanjut':showA?near.label:'';const albl=cN?'Buka':showA?lbl:'Aksi';if(actLbl.textContent!==albl)actLbl.textContent=albl;
   const tk=!!(cN&&!opened[near.chest]);if(actEl.classList.contains('take')!==tk)actEl.classList.toggle('take',tk);{const rd=equip==='spoon'&&scene==='out'&&!gateOpen&&Math.abs(opa.x-GATEX)<=GATETOL&&!opa.air;if(itemEl.classList.contains('ready')!==rd)itemEl.classList.toggle('ready',rd);}locEl.textContent=locName();if(kpOn())kpUI();itemSync();
   const tm=timeOf(),night=scene==='out'&&tm==='malam',pal=night?PN:P;
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,VW,VHT);
@@ -6028,6 +6028,8 @@ function dlgNext(){dlgLeave();if(!DL.on)return;
   if(ride||CS||KO||A4.cut||fight){dlgEnd();return;}
   const c=DL.q.shift();if(!c){dlgMenu();return;}if(c.fn){try{c.fn();}catch(e){console.error(e);}if(c.stop)return;dlgNext();return;}DL.cur=c;DL.lastO=!!c.o;DL.menu=0;dlgO.innerHTML='';dlgC.classList.remove('menu');
   const p=DL.p,sp=c.o?DLOPA:p;let t=dlgTxt(c.t);
+  /* 23 Des: kalimat pilihan (DKP/DPH) bisa berisi {t,m}; dulu macet karena dianggap teks */
+  if(t&&typeof t==='object'){if(c.m==null&&t.m)c.m=t.m;t=dlgTxt(t.t);}t=t==null?'…':String(t);
   /* kalimat panjang dipecah per kalimat (owner 9 Des): kotak chat tetap ringkas, tiap potongan ditekan lanjut */
   if(!c.sp&&t&&t.length>DLMAX){const parts=dlgSplit(t,DLMAX);if(parts.length>1){const k=c.i!=null?c.i:c.o?-1:(p.lines||[]).indexOf(t);
     DL.q.unshift(...parts.slice(1).map((x,j,a)=>Object.assign({},c,{t:x,sp:1,pi:-1,i:j===a.length-1?c.i:undefined})));
@@ -6721,12 +6723,13 @@ function bookIcon(){return icoCanvas(g=>{const f=(c,x,y,w,h)=>{g.fillStyle=c;g.f
   f('#5b3a1f',1,2,9,13);f('#5b3a1f',10,2,9,13);f('#fff3d6',2,3,7,11);f('#ffe39a',11,3,7,11);f('#8a4f1f',9,2,2,14);f('#5b3a1f',2,15,16,1);
   f('#c9a66b',3,5,5,1);f('#c9a66b',3,7,5,1);f('#c9a66b',3,9,4,1);f('#f7c51e',13,6,3,3);f('#f7c51e',14,5,1,5);f('#f7c51e',12,7,5,1);f('#f05d5e',15,12,2,4);},20,17);}
 function msPeti(){BEKAL.teh=(BEKAL.teh||0)+1;bagEl.classList.add('new');try{itemUI();}catch(_){}
-  setTimeout(()=>{const first=!MS.book;MS.book=1;msSave();bkEl.hidden=false;
+  /* 23 Des: kartu barang menunggu kartu peti ditutup, supaya tidak lewat di belakangnya */
+  setTimeout(function w(){if(PT.on){setTimeout(w,250);return;}const first=!MS.book;MS.book=1;msSave();bkEl.hidden=false;
     itemCard(MENU.find(x=>x.id==='teh').ico(),'Teh Hangat Oma','Teh yang Oma siapkan pagi tadi. Disimpan di <b>Tas</b> sebagai bekal (+1 hati).');
     if(first)itemCard(bookIcon(),'Buku Petualangan Opa','Buku catatan Opa berisi <b>misi-misi kecil</b> di setiap tempat. Selesaikan misinya, lalu tekan <b>Misi</b> (laptop: tombol M) untuk klaim hadiah!');
     msBadge();},900);}
 /* petunjuk peti setelah adegan pembuka (sekali per permainan) */
-{const _f=proEnd;proEnd=function(){const r=_f.apply(this,arguments);if(!opened.cR)setTimeout(()=>{if(scene==='opa'&&!opened.cR&&!CS&&!PRO)toast('<b>Eh, ada yang berkilau di pojok ruangan!</b> Dekati peti itu, lalu tekan <b>Buka</b>.',5200);},2600);return r;};}
+{const _f=proEnd;proEnd=function(){const r=_f.apply(this,arguments);if(!opened.cR)setTimeout(()=>{if(scene==='opa'&&!opened.cR&&!CS&&!PRO)toast('<b>Eh, ada yang berkilau di pojok ruangan!</b> Dekati peti itu, lalu '+(ptFine()?'tekan tombol <b>Buka</b> atau <b>E</b>.':'tekan <b>Buka</b>.'),5200);},2600);return r;};}
 /* kait uji */
 try{Object.assign(window.__z1||{},{ms:()=>MS,msReset:()=>{localStorage.removeItem(MSK);location.reload();},msOpen,msDone:id=>{const m=MSD.find(x=>x.id===id);if(m){MS.done[id]=Date.now();msQ.push(m);msSave();}}});}catch(_){}
 /* ---------- penata bagian atas layar (owner 14 Des): pesan game, pil misi, kartu misi dilacak, banner & petunjuk tidak saling menutupi ----------
@@ -7056,7 +7059,7 @@ for(const k in SCENES){try{(SCENES[k].items||[]).forEach(o=>{if(!o.chest)return;
 if(!MS.pt||typeof MS.pt!=='object')MS.pt={};
 let ptSrv=null; /* versi resmi: {open(kunci,tingkat)->Promise<idHadiah|null>, live:1, uid} — dipasang hadiah.js (web) */
 /* catatan hadiah: versi uji di MS.pt; versi resmi terpisah per akun member di MS.ptR[uid] (hasil dari server) */
-function ptS(){if(!(ptSrv&&ptSrv.live))return MS.pt;if(!MS.ptR||typeof MS.ptR!=='object')MS.ptR={};const u=ptSrv.uid||'_';return MS.ptR[u]||(MS.ptR[u]={});}
+function ptS(){if(!(ptSrv&&ptSrv.live))return MS.pt&&typeof MS.pt==='object'?MS.pt:(MS.pt={});if(!MS.ptR||typeof MS.ptR!=='object')MS.ptR={};const u=ptSrv.uid||'_';return MS.ptR[u]||(MS.ptR[u]={});}
 function ptPend(){const S=ptS();if(!S._p||typeof S._p!=='object')S._p={};return S._p;}
 const PTPZ={
   spin:{n:'Tiket Spin',d:'1× putar Spin Wheel gratis',c:'#2e9e8f'},
@@ -7108,13 +7111,14 @@ function ptImg(t,op){const k=t+'_'+op;if(PTIMG[k])return PTIMG[k];try{PTIMG[k]=t
 /* ---------- kartu buka peti ---------- */
 const ptOv=document.createElement('div');ptOv.className='pt-ov';ptOv.hidden=true;stage.appendChild(ptOv);
 ptOv.addEventListener('pointerdown',e=>e.stopPropagation());
+function ptFine(){try{return matchMedia('(hover:hover) and (pointer:fine)').matches;}catch(_){return false;}}
 const PTNM={0:'Peti Kayu',1:'Peti Emas',2:'Peti Silver',3:'Peti Platinum'};
 const PT={on:0,key:null,t:0,st:0,inv0:false,after:null};
 function ptOpen(t,key,title,after,coin){if(PT.on)return;PT.on=1;PT.key=key;PT.t=t;PT.st=0;PT.coin=coin||0;PT.after=after||null;PT.inv0=invOpen;invOpen=true;try{dirKey=0;stickEnd();}catch(_){}try{toastEl.classList.remove('on');}catch(_){}
   const nm=PTNM[t];
   ptOv.innerHTML='<div class="pt-c t'+t+'"><span class="rib">'+(title||nm)+'</span><div class="pt-ray"></div>'+
-    '<button type="button" class="pt-ch" aria-label="Buka '+nm+'"><img alt="" src="'+ptImg(t,false)+'"><i></i><i></i><i></i></button>'+
-    '<p class="pt-tp">Ketuk peti untuk membuka!</p><div class="pt-rv" hidden></div></div>';
+    '<button type="button" class="pt-ch" aria-label="Buka '+nm+'"><img alt="" draggable="false" src="'+ptImg(t,false)+'"><i></i><i></i><i></i></button>'+
+    '<p class="pt-tp">'+(ptFine()?'Klik peti atau tekan <b>E</b> untuk membuka!':'Ketuk peti untuk membuka!')+'</p><div class="pt-rv" hidden></div></div>';
   ptOv.hidden=false;void ptOv.offsetWidth;ptOv.classList.add('on');ptFit();
   try{tone(392,523,.12,.035,'triangle');tone(523,659,.12,.03,'triangle',.1);}catch(_){}
   setTimeout(()=>{const b=ptOv.querySelector('.pt-ch');if(b)b.focus();},80);}
@@ -7126,7 +7130,10 @@ function ptGet(key,t){const S=ptS(),o=S[key];if(o)return Promise.resolve(o.p);
   return p.then(id=>{S[key]={p:id,t,at:Date.now()};if(live)S[key].srv=1;delete ptPend()[key];msSave();return id;});}
 function ptTap(){if(PT.st)return;PT.st=1;const c=ptOv.querySelector('.pt-c'),ch=c.querySelector('.pt-ch');ch.classList.add('sh');
   try{sfx('pop',{rate:.8,vol:.5});tone(330,349,.08,.03,'square');tone(349,392,.08,.03,'square',.18);tone(392,440,.08,.03,'square',.36);}catch(_){}
-  const got=PT.t===0?ptGet(PT.key,0).catch(()=>{if(ptSrv&&ptSrv.live){ptPend()[PT.key]={t:0,q:1,n:'Peti Kayu · ada hadiah!'};msSave();}return null;}):ptGet(PT.key,PT.t);
+  /* 23 Des: kesalahan apa pun jadi penolakan (bukan macet bergetar), server lambat dibatasi 15 dtk */
+  const ask=()=>new Promise((ok,no)=>{setTimeout(()=>no(new Error('Peti belum bisa dibuka. Periksa internet, lalu ketuk lagi.')),15000);ok(ptGet(PT.key,PT.t));});
+  const got=PT.t===0?ask().catch(()=>{if(ptSrv&&ptSrv.live){ptPend()[PT.key]={t:0,q:1,n:'Peti Kayu · ada hadiah!'};msSave();}return null;}):ask();
+  got.catch(()=>{}); /* ditangani di bawah setelah animasi; jangan tercatat sebagai error liar */
   setTimeout(()=>{got.then(id=>ptShow(id)).catch(e=>{PT.st=0;ch.classList.remove('sh');const tp=c.querySelector('.pt-tp');tp.textContent=(e&&e.message)||'Peti belum bisa dibuka. Periksa internet, lalu ketuk lagi.';tp.classList.add('er');
     ptPend()[PT.key]={t:PT.t,n:c.querySelector('.rib').textContent};msSave();
     if(!c.querySelector('.pt-lt')){c.insertAdjacentHTML('beforeend','<button type="button" class="pt-lt">Nanti saja</button><p class="pt-ltn">Peti ini tetap tersimpan. Buka lagi kapan saja di <b>Buku Misi › Hadiah peti saya</b>.</p>');}ptFit();});},820);}
@@ -7144,7 +7151,14 @@ function ptShow(id){const c=ptOv.querySelector('.pt-c'),ch=c.querySelector('.pt-
   setTimeout(()=>{try{msSpark(rv.querySelector('.pt-pz'),PT.t===3||/^(mal|tmal|sw|bag|p2k)$/.test(id)?40:26);}catch(_){}const b=rv.querySelector('.pt-ok');if(b)b.focus();},260);}
 function ptClose(){ptOv.classList.remove('on');ptOv.hidden=true;PT.on=0;invOpen=PT.inv0;const a=PT.after;PT.after=null;try{if(typeof msRender==='function'&&!msEl.hidden)msRender();}catch(_){}if(a)setTimeout(a,120);}
 ptOv.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button');if(!t){if(e.target!==ptOv)return;e.stopPropagation();const er=ptOv.querySelector('.pt-tp.er');if(PT.st===0&&!er)ptTap();else if(PT.st!==1)ptClose();return;}e.stopPropagation();if(t.classList.contains('pt-ch'))ptTap();else if(t.classList.contains('pt-ok')||t.classList.contains('pt-lt'))ptClose();else if(t.dataset.pk){const k=t.dataset.pk,P=ptPend()[k];if(!P)return;ptClose();setTimeout(()=>ptOpen(P.t,k,P.n),160);}});
-addEventListener('keydown',e=>{if(!PT.on)return;if(e.key==='Tab'||e.key==='Enter'||e.key===' ')return;e.stopPropagation();},true);
+/* 23 Des: laptop — E / Enter / Spasi membuka peti & menutup kartu. Dulu tombol itu dimakan kontrol game, kartu tidak bisa dibuka lewat keyboard. */
+addEventListener('keydown',e=>{if(!PT.on||e.key==='Tab'||e.ctrlKey||e.metaKey||e.altKey)return;e.stopImmediatePropagation();
+  const k=e.key;if(k==='Enter'||k===' '||k==='e'||k==='E'){e.preventDefault();if(e.repeat)return;const f=document.activeElement;
+    if(k!=='e'&&k!=='E'&&f&&ptOv.contains(f)&&f.tagName==='BUTTON'){f.click();return;}
+    if(PT.st===0)ptTap();else if(PT.st>1)ptClose();}
+  else if(k==='Escape'){e.preventDefault();if(PT.st>1||ptOv.querySelector('.pt-lt'))ptClose();}},true);
+{const _c=closeInv;closeInv=function(){if(PT.on)return;return _c.apply(this,arguments);};}
+/* owner 23 Des: peti di dunia TIDAK bisa diklik langsung (peti genteng dll. harus didatangi); hanya lewat tombol Buka / E. */
 {const _f=msBusy;msBusy=function(){return !!PT.on||_f();};}
 /* ---------- kait: peti dunia ---------- */
 /* peti kayu yang belum punya isi koin: diberi 20 koin supaya kartunya selalu ada isinya (owner 13 Des) */
@@ -7200,7 +7214,7 @@ function ptList(){if(PT.on)return;PT.on=1;PT.st=3;PT.after=null;PT.inv0=invOpen;
  '.pt-c .rib{position:relative;z-index:2;display:inline-block;margin:-6px auto 4px;padding:4px 14px;border-radius:999px;font-size:12px;font-weight:900;color:#fff;background:#e0913f;border:2px solid #5b3a1f;letter-spacing:.3px}.pt-c.t1 .rib{background:linear-gradient(180deg,#f7c51e,#e0a400);color:#5b3a1f}.pt-c.t2 .rib{background:linear-gradient(180deg,#e6e9f2,#b3b8cc);color:#3e3a4a}'+
  '.pt-ray{position:absolute;left:50%;top:118px;width:420px;height:420px;margin:-210px 0 0 -210px;border-radius:50%;opacity:0;transition:opacity .4s;background:repeating-conic-gradient(from 0deg,rgba(255,214,90,.55) 0 10deg,transparent 10deg 24deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 62%);mask:radial-gradient(circle,#000 18%,transparent 62%);animation:ptSpin 9s linear infinite;pointer-events:none}.pt-c.t2 .pt-ray{background:repeating-conic-gradient(from 0deg,rgba(170,215,240,.55) 0 10deg,transparent 10deg 24deg)}.pt-c.open .pt-ray{opacity:1}'+
  '@keyframes ptSpin{to{transform:rotate(360deg)}}'+
- '.pt-ch{position:relative;z-index:1;display:block;margin:8px auto 2px;padding:0;border:0;background:none;cursor:pointer;animation:ptBob 1.6s ease-in-out infinite}.pt-ch img{display:block;width:126px;height:112px;image-rendering:pixelated}.pt-ch:focus-visible{outline:3px solid #2e9e8f;outline-offset:4px;border-radius:12px}'+
+ '.pt-ch{position:relative;z-index:1;display:block;margin:8px auto 2px;padding:0;border:0;background:none;cursor:pointer;animation:ptBob 1.6s ease-in-out infinite}.pt-ch img{pointer-events:none;-webkit-user-drag:none;user-select:none;display:block;width:126px;height:112px;image-rendering:pixelated}.pt-ch:focus-visible{outline:3px solid #2e9e8f;outline-offset:4px;border-radius:12px}'+
  '.pt-ch i{position:absolute;width:9px;height:9px;background:#fff6c8;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:ptTw 1.4s ease-in-out infinite}.pt-ch i:nth-of-type(1){left:2px;top:18px}.pt-ch i:nth-of-type(2){right:0;top:4px;animation-delay:.5s}.pt-ch i:nth-of-type(3){right:12px;bottom:14px;animation-delay:.9s}'+
  '@keyframes ptBob{50%{transform:translateY(-5px)}}@keyframes ptTw{0%,100%{transform:scale(.3);opacity:.2}50%{transform:scale(1.1);opacity:1}}'+
  '.pt-ch.sh{animation:ptSh .14s linear infinite}@keyframes ptSh{0%{transform:rotate(-5deg) translateX(-2px)}50%{transform:rotate(5deg) translateX(2px)}100%{transform:rotate(-5deg) translateX(-2px)}}'+
@@ -7664,8 +7678,10 @@ document.head.insertAdjacentHTML('beforeend','<style>.sv-new{max-width:320px}.sv
    selesai; peti kembali 0 tapi misi peti selesai. Sebab: kemajuan misi (MS, z1misi) tersimpan otomatis terus, terpisah dari Simpan.
    Sekarang: Simpan ikut mencatat salinan MS; Muat simpanan memulihkan MS dari simpanan itu; Main dari awal = misi mulai dari nol.
    Simpanan lama (sebelum 14 Des) belum punya salinan misi → misi dibiarkan seperti sekarang. */
-function svMs(src){try{const s=src?JSON.parse(JSON.stringify(src)):{};for(const k of Object.keys(MS))delete MS[k];Object.assign(MS,s);
-  ['done','cl','talk','ask','n','peti','seen','fl','md'].forEach(k=>{if(!MS[k]||typeof MS[k]!=='object')MS[k]={};});MS.book=MS.book||0;
+/* 23 Des: 'pt' (isi peti) wajib ikut dibuat lagi — dulu tertinggal, sehingga kartu peti bergetar terus & tidak pernah terbuka.
+   ptR = hadiah dari server per akun, bukan milik satu permainan: tidak ikut terhapus. */
+function svMs(src){try{const s=src?JSON.parse(JSON.stringify(src)):{},R=MS.ptR;for(const k of Object.keys(MS))delete MS[k];Object.assign(MS,s);if(R)MS.ptR=R;
+  ['done','cl','talk','ask','n','peti','seen','fl','md','pt'].forEach(k=>{if(!MS[k]||typeof MS[k]!=='object')MS[k]={};});MS.book=MS.book||0;
   for(const k in msLast)delete msLast[k];msInit=0;msQ.length=0;MSPQ.length=0;msSave();msPing();try{msTrk();}catch(_){}}catch(_){}}
 {const _s=wbSnap;wbSnap=function(){const d=_s();try{d.ms=JSON.parse(JSON.stringify(MS));}catch(_){}return d;};}
 {const _r=wbRestore;wbRestore=function(d){_r.apply(this,arguments);if(d&&d.ms&&typeof d.ms==='object')svMs(d.ms);};}
@@ -7869,14 +7885,14 @@ addEventListener('pagehide',jjFlush);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)jjFlush();});
 
 /* ================= PEMBERITAHUAN VERSI BARU (owner 14 Des) — hanya versi web =================
-   - Nomor versi build ditanam saat deploy (51 diganti angka ?v=); prototipe/versi.json berisi versi terbaru.
+   - Nomor versi build ditanam saat deploy (52 diganti angka ?v=); prototipe/versi.json berisi versi terbaru.
    - Cek ringan (file statis, tanpa Firestore): 20 dtk setelah dibuka, lalu tiap 3 menit, dan saat tab kembali dibuka.
    - Di halaman utama (belum main) → langsung pindah ke versi baru (tidak ada yang hilang).
    - Sedang main → kartu "Versi baru" saat jalan-jalan bebas (tidak saat bos/adegan): Simpan & muat ulang (lanjut otomatis
      dari simpanan) atau Nanti (muncul lagi 5 menit kemudian).
    - Pindah lewat URL ?v=<baru> (bukan reload biasa) supaya tidak tertahan cache; bila versi yang sama sudah dicoba
      dan masih versi lama, tidak dipaksa lagi (cegah muat ulang berulang). */
-const ZV={b:'51',on:0,snooze:0,last:0,nw:0};
+const ZV={b:'52',on:0,snooze:0,last:0,nw:0};
 ZV.cur=/^\d+$/.test(ZV.b)?+ZV.b:0;
 function zvUrl(v){const u=new URL(location.href);u.searchParams.set('v',v);u.searchParams.delete('r');return u.toString();}
 function zvTried(v){try{return sessionStorage.getItem('zvTry')===String(v);}catch(_){return false;}}
