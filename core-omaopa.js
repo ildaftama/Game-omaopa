@@ -3,13 +3,13 @@
 //  Dipakai oleh semua game/halaman: cukup <script type="module" src="core-omaopa.js">
 //  Tanpa SMS: "No HP + PIN" memakai Email/Password (HP -> email internal, PIN -> password).
 // ============================================================
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
 import {
-  getAuth, onAuthStateChanged, setPersistence, browserLocalPersistence,
+  getAuth, onAuthStateChanged,
   GoogleAuthProvider, signInWithPopup,
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
   EmailAuthProvider, reauthenticateWithCredential, updatePassword,
-  signOut as fbSignOut, updateProfile
+  signOut as fbSignOut, updateProfile, updateCurrentUser
 } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, deleteDoc, addDoc, onSnapshot, increment, serverTimestamp,
@@ -40,7 +40,22 @@ const auth = getAuth(app);
 let authSettled = false;
 const db   = getFirestore(app);
 const storage = getStorage(app);
-setPersistence(auth, browserLocalPersistence).catch(()=>{});
+// Login disimpan di tempat bawaan Firebase (tetap masuk setelah browser ditutup). Jangan dipindah dengan setPersistence: tiap halaman
+// dibuka, login berpindah tempat dan tab lain (Forecast, game) mengira akunnya keluar.
+
+// Sesi halaman staf (/admin, /rekap, /staff, /pos) dipisah dari web Forecast (owner 23 Des 2026: "buka forecast dan /admin, yang admin
+// datanya tidak mau ke load"). Dulu keduanya memakai satu tempat login, jadi masuk/keluar di Forecast mengganti akun di tab admin.
+// Beranda & game tetap di sesi biasa: login staf di beranda terbawa ke halaman staf, dan keluar di salah satunya keluar di keduanya.
+const SESI_STAF = 'staf', akunForecast = (u)=> !!u && /@forecast\.omaopa\.fun$/i.test(u.email||'');
+function authSesi(nama){
+  const n = nama || '[DEFAULT]', a = getApps().find(x=>x.name===n) || (nama ? initializeApp(firebaseConfig, nama) : initializeApp(firebaseConfig));
+  return getAuth(a);
+}
+async function salinSesiStaf(){
+  await auth.authStateReady(); if(auth.currentUser) return;
+  const lain = authSesi(''); await lain.authStateReady();
+  if(lain.currentUser && !akunForecast(lain.currentUser) && !auth.currentUser) await updateCurrentUser(auth, lain.currentUser);
+}
 
 const LS_PTS = 'omaopa_points';        // cermin dompet (dipakai game utk tampilan)
 const LS_UNSYNCED = 'omaopa_unsynced'; // poin yg didapat saat belum login (digabung saat login)
@@ -144,7 +159,8 @@ function addPoints(n, source){
 
 // ---------- auth flow ----------
 let staffFlag=false, superFlag=false, masterFlag=false, refCodeChecked=false; let _profilDilengkapi=false;
-onAuthStateChanged(auth, async (u)=>{
+const pantauAkun = ()=> onAuthStateChanged(auth, async (u)=>{
+  if(AUTH_SCOPE!=='hris' && akunForecast(u)) u = null;   // akun Forecast bukan member: jangan dibuatkan dompet/kode referral, tampil sebagai tamu
   if(unsubDoc){ unsubDoc(); unsubDoc=null; }
   mergedOnce = false; refCodeChecked = false;
   user = u || null;
@@ -183,6 +199,7 @@ onAuthStateChanged(auth, async (u)=>{
     emit();
   }
 });
+if(AUTH_SCOPE===SESI_STAF) salinSesiStaf().catch(()=>{}).then(pantauAkun); else pantauAkun();
 
 async function signInGoogle(){
   const prov = new GoogleAuthProvider();
@@ -259,7 +276,13 @@ async function registerPhonePin(data){
     outlet_terdekat: homeOutlet
   });
 }
-async function doSignOut(){ await fbSignOut(auth); }
+async function doSignOut(){
+  const uid = auth.currentUser && auth.currentUser.uid;
+  if(uid && AUTH_SCOPE!=='hris'){   // akun yang sama di sesi pasangannya (beranda <-> halaman staf) ikut keluar
+    try{ const lain = authSesi(AUTH_SCOPE===SESI_STAF ? '' : SESI_STAF); await lain.authStateReady(); if(lain.currentUser && lain.currentUser.uid===uid) await fbSignOut(lain); }catch(e){}
+  }
+  await fbSignOut(auth);
+}
 function askHomeOutlet(){
   if(!user || !profile || document.getElementById('ooOutletAsk')) return;
   var outs=(window.OMA_OUTLETS||[]); var byArea={}; outs.forEach(function(o){ if(!o||o.internalOnly) return; var a=o.area||'Lainnya'; (byArea[a]=byArea[a]||[]).push((o.name||'').replace(/^Oma Opa Cakery\s*/i,'')); });

@@ -313,7 +313,8 @@
 
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
-<script type="module" src="core-omaopa.js?v=207"></script>
+<script>window.OMAOPA_AUTH_SCOPE='staf';</script>
+<script type="module" src="core-omaopa.js?v=208"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -376,7 +377,7 @@
       var flags=await Promise.all([ O.isSuper().catch(function(){return false;}), O.isMaster().catch(function(){return false;}) ]);
       canEdit=!!flags[0]; masterEdit=!!flags[1];
       var rbg=document.getElementById('roleBadge'); if(rbg){ rbg.textContent=canEdit?'ADMIN UTAMA':'LIHAT-SAJA'; rbg.style.background=canEdit?'#172b4d':'#8b96a8'; }
-      gate.style.display='none'; gateKey=''; app.style.display=''; bootState=2; render();
+      gate.style.display='none'; gateKey=''; app.style.display=''; bootState=2; bootUid=u.uid; render();
     } finally { if(bootState===1) bootState=0; }
   }
   document.querySelectorAll('.tabs button').forEach(function(b){ b.onclick=function(){
@@ -3452,7 +3453,10 @@
 
   var _logoutLink=document.getElementById('logoutLink'); if(_logoutLink) _logoutLink.onclick=async function(){ try{ if(window.OmaOpa) await window.OmaOpa.signOut(); }catch(e){} location.reload(); };
   window.addEventListener('omaopa:ready', boot);
-  window.addEventListener('omaopa:change', function(){ if(app.style.display==='none') boot(); });
+  var bootUid='';
+  // akun keluar/berganti dari tab lain: jangan biarkan halaman tampil dengan data kosong, periksa ulang aksesnya
+  function cekAkunGanti(){ var u=O&&O.getUser(); if(bootState!==2||app.style.display==='none'||(u&&u.uid===bootUid)) return; bootState=0; app.style.display='none'; gateKey=''; boot(); }
+  window.addEventListener('omaopa:change', function(){ if(app.style.display==='none') boot(); else setTimeout(cekAkunGanti,800); });
   setTimeout(boot, 800);
 })();
 </script>
