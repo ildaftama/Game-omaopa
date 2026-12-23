@@ -666,6 +666,7 @@ async function awardPoints(uid, nominal){
   if(pts<=0) throw {message:'Belanja minimal Rp'+EARN_PER_POINT.toLocaleString('id-ID')+' untuk dapat 1 poin.'};
   const outlet=await getStaffOutlet();
   const uref=doc(db,'users',uid); let newTotal=0, mname='';
+  const tref=doc(collection(db,'transactions'));
   await runTransaction(db, async (tx)=>{
     const us=await tx.get(uref);
     if(!us.exists()) throw {message:'Member tidak ditemukan.'};
@@ -673,12 +674,35 @@ async function awardPoints(uid, nominal){
     newTotal=cur+pts;
     tx.set(uref,{ points:newTotal, lastTxnAt:serverTimestamp(), lifetimeSpend:increment(nominal), updatedAt:serverTimestamp() },{merge:true});
     tx.set(doc(db,'leaderboard',uid), { name:mname, points:newTotal, updatedAt:serverTimestamp() }, {merge:true});
-    const tref=doc(collection(db,'transactions'));
     tx.set(tref,{ uid:uid, name:mname, nominal:nominal, points:pts, outlet:outlet, staffUid:(user?user.uid:''), createdAt:serverTimestamp() });
   });
   pushToSheet({ type:'txn', waktu:new Date().toISOString(), outlet:outlet, nama:mname, uid:uid, nominal:nominal, poin:pts });
   try{ await maybePayReferral(uid); }catch(e){}
-  return { points:pts, newTotal:newTotal, outlet:outlet };
+  return { id:tref.id, points:pts, newTotal:newTotal, outlet:outlet };
+}
+// ---------- kasir: batalkan transaksi sendiri di hari yang sama (23 Des 2026) ----------
+// Rules transactions: kasir hanya boleh menghapus baris belanja buatan akunnya sendiri, tanggal WIB hari ini.
+function awalHariWIB(){ const H=7*3600e3; return Math.floor((Date.now()+H)/864e5)*864e5-H; }
+async function listTrxSaya(){
+  if(!user) return [];
+  const outlet=await getStaffOutlet();
+  const snap=await getDocs(query(collection(db,'transactions'), where('outlet','==',outlet), where('createdAt','>=',new Date(awalHariWIB())), orderBy('createdAt','asc')));
+  const arr=[]; snap.forEach(d=>{ const x=d.data(); if(x.kind || x.staffUid!==user.uid) return; arr.push({ id:d.id, name:x.name||'', nominal:Number(x.nominal)||0, points:Number(x.points)||0, ts:(x.createdAt&&x.createdAt.toMillis)?x.createdAt.toMillis():0 }); });
+  return arr.reverse();
+}
+async function batalTrx(id){
+  id=(id||'').trim(); if(!user) throw {message:'Belum masuk.'}; if(!id) throw {message:'Transaksi tidak dikenali.'};
+  const s=await getDoc(doc(db,'transactions',id)); if(!s.exists()) throw {message:'Transaksi ini sudah dibatalkan.'};
+  const x=s.data(), t0=(x.createdAt&&x.createdAt.toMillis)?x.createdAt.toMillis():0;
+  if(x.kind || x.staffUid!==user.uid) throw {message:'Hanya transaksi yang dibuat akun kasir ini yang bisa dibatalkan.'};
+  if(t0<awalHariWIB()) throw {message:'Hanya transaksi hari ini yang bisa dibatalkan. Untuk hari sebelumnya, hubungi kantor.'};
+  const rs=await getDocs(query(collection(db,'transactions'), where('uid','==',x.uid))); let kor=false;
+  rs.forEach(d=>{ const k=d.data(); const tk=(k.createdAt&&k.createdAt.toMillis)?k.createdAt.toMillis():0; if(k.kind==='adjust' && k.uid===x.uid && k.points<0 && tk>=t0) kor=true; });
+  if(kor) throw {message:'Poin member ini sudah dikurangi lewat Adjust poin setelah transaksi ini. Tidak dibatalkan supaya poinnya tidak terpotong dua kali. Hubungi kantor.'};
+  const h=await hapusTrx(id); if(!h) throw {message:'Transaksi ini sudah dibatalkan.'};
+  logAudit('batal_transaksi', '[KASIR '+(h.outlet||'-')+'] Batalkan transaksi '+(h.name||h.uid)+' · Rp'+(Number(h.nominal)||0).toLocaleString('id-ID')+' · '+(h.points||0)+' poin · ditarik '+h.tarik+' poin (id:'+id+')');
+  pushToSheet({ type:'txn', waktu:new Date().toISOString(), outlet:h.outlet||'', nama:(h.name||'')+' (DIBATALKAN)', uid:h.uid, nominal:-(Number(h.nominal)||0), poin:-(Number(h.points)||0) });
+  return { name:h.name||'', nominal:Number(h.nominal)||0, points:Number(h.points)||0, tarik:h.tarik };
 }
 
 // ---------- referral & poin pesanan ----------
@@ -2659,7 +2683,7 @@ window.OmaOpa = {
   redeem, listVouchers, listRewardsPublic,
   isStaff, findVoucher, markVoucherUsed,
   getMemberByUid, awardPoints, getStaffOutlet,
-  getStaffInfo, listTransactions, listUsedVouchers, voucherStats,repeatRateByOutlet, avgTransactionStats, memberOutletSummary, memberSignups, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, txnRange, txnAgg, txnByMember, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
+  listTrxSaya, batalTrx, getStaffInfo, listTransactions, listUsedVouchers, voucherStats,repeatRateByOutlet, avgTransactionStats, memberOutletSummary, memberSignups, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, txnRange, txnAgg, txnByMember, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
   isAdmin, isSuper, isMaster, isHRD, getMemberByPhone, listMembers, listMembersPage, listMembersWhere, memberStats, getMemberScore,
   adminAdjustPoints, adminSetPoints, adminSetScore, adminResetPoints, adminClearTransactions, deleteTransaction,
   listOutlets, listPublicOutlets, addOutlet, updateOutlet, deleteOutlet, seedOutlets, parseMapsLatLng, buildMapsLink,

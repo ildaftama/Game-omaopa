@@ -61,7 +61,7 @@
 </div>
 
 <script>window.OMAOPA_AUTH_SCOPE='staf';</script>
-<script type="module" src="core-omaopa.js?v=211"></script>
+<script type="module" src="core-omaopa.js?v=212"></script>
 <script>
 (function(){
   var panel=document.getElementById('panel'), roleBadge=document.getElementById('roleBadge');
@@ -292,7 +292,7 @@
     var tr = type==='txn' ? allTxn.find(function(x){ return x.id===id; }) : null;
     var kor = tr && (!tr.kind||tr.kind==='order') && tr.points>0 && allTxn.some(function(x){ return x.kind==='adjust' && x.uid===tr.uid && x.points===-tr.points && x.ts>=tr.ts; });
     var extra = !tr ? '' : kor ? '\n\nPoinnya sudah pernah dikoreksi, jadi poin member tidak berubah. Belanja '+rp(tr.nominal)+' ditarik, dan baris koreksinya ikut dihapus.' : ((!tr.kind||tr.kind==='order')
-      ? '\n\nBelanja '+rp(tr.nominal)+' dan '+Number(tr.points||0).toLocaleString('id-ID')+' poinnya ikut ditarik dari member. Tidak perlu Adjust poin lagi.'
+      ? '\n\nBelanja '+rp(tr.nominal)+' dan '+Number(tr.points||0).toLocaleString('id-ID')+' poinnya ikut ditarik dari member. Tidak perlu Adjust poin lagi.'+(allTxn.some(function(x){ return x.kind==='adjust' && x.uid===tr.uid && x.points<0 && x.ts>=tr.ts; })?'\n\nPERHATIAN: poin member ini pernah dikurangi lewat Adjust setelah transaksi ini. Kalau itu untuk membetulkan transaksi ini, jangan dihapus, nanti poinnya terpotong dua kali.':'')
       : '\n\nIni baris '+(tr.kind==='adjust'?'koreksi':tr.kind)+' poin: hanya catatannya yang dihapus, poin member tidak berubah.');
     if(!confirm('Hapus 1 '+label+' ini? Permanen & tidak bisa dibatalkan.'+extra)) return;
     var fn = type==='ord' ? window.OmaOpa.deleteOrder : (type==='txn' ? window.OmaOpa.deleteTransaction : window.OmaOpa.deleteVoucherRec);

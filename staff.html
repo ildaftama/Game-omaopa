@@ -41,6 +41,21 @@
   .pill.aktif{ background:#2E7D32; color:#fff; }
   .pill.terpakai{ background:#9a8b78; color:#fff; }
   .uid{ font-family:monospace; font-size:.8rem; background:#F1E4CC; border-radius:8px; padding:6px 9px; word-break:break-all; margin-top:6px; }
+  .trx{ display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #F2E8D2; }
+  .trx:last-child{ border-bottom:none; }
+  .trx .i{ flex:1; min-width:0; }
+  .trx .nm{ font-weight:900; font-size:.9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .trx .sb{ font-size:.76rem; font-weight:700; color:#8a6a3a; margin-top:2px; }
+  .btl{ flex:none; border:2px solid #F3C2C2; background:#fff; color:#C0392B; font-weight:900; font-size:.8rem; border-radius:11px; padding:10px 12px; cursor:pointer; font-family:inherit; }
+  .btl[disabled]{ opacity:.55; }
+  .baru{ position:sticky; top:8px; z-index:20; display:flex; align-items:center; gap:10px; background:#613925; color:#FFF8EC; border-radius:14px; padding:12px 14px; margin-bottom:12px; font-weight:800; font-size:.85rem; line-height:1.35; box-shadow:0 6px 18px rgba(97,57,37,.25); }
+  .baru span{ flex:1; }
+  .baru button{ flex:none; border:none; background:var(--kuning); color:#5A3A05; font-weight:900; font-family:inherit; font-size:.85rem; border-radius:11px; padding:11px 13px; cursor:pointer; }
+  .tirai{ position:fixed; inset:0; z-index:50; background:rgba(60,35,20,.55); display:flex; align-items:center; justify-content:center; padding:18px; }
+  .tirai .isi{ background:#fff; border-radius:20px; padding:20px 18px; max-width:380px; width:100%; max-height:88vh; overflow:auto; }
+  .tirai h2{ font-family:'Fredoka'; font-size:1.2rem; margin:0 0 8px; }
+  .tirai p,.tirai li{ font-size:.88rem; font-weight:700; line-height:1.5; margin:0 0 8px; }
+  .tirai ol{ margin:0 0 4px; padding-left:20px; }
   a.link{ color:#C98A1B; font-weight:800; text-decoration:none; }
 </style>
 </head>
@@ -54,12 +69,13 @@
   <div class="head">
     <h1>Kasir Oma Opa</h1><span class="badge">STAFF</span>
   </div>
+  <div id="baru"></div>
   <div id="panel" class="card"><div class="muted">Menyiapkan…</div></div>
   <div style="text-align:center"><a class="link" href="index.html">‹ Ke beranda</a></div>
 </div>
 
 <script>window.OMAOPA_AUTH_SCOPE='staf';</script>
-<script type="module" src="core-omaopa.js?v=211"></script>
+<script type="module" src="core-omaopa.js?v=212"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
 (function(){
@@ -70,6 +86,55 @@
   async function stopScan(){ if(scanner && scanning){ try{ await scanner.stop(); }catch(e){} scanning=false; } }
 
   function esc(s){ return String(s==null?'':s).replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+  // ---- versi & fitur kasir (kasir.json). Naikkan KASIR_VERSI di sini DAN "versi" di kasir.json setiap ada perubahan halaman kasir,
+  // isi "info" dengan penjelasan singkat: kasir yang masih membuka versi lama melihat ajakan muat ulang. ----
+  var KASIR_VERSI=1, KJ={}, stafOK=false;
+  async function cekVersi(){
+    if(document.hidden) return;
+    try{ var r=await fetch('kasir.json?r='+Date.now(),{cache:'no-store'}); if(!r.ok) return; KJ=await r.json(); }catch(e){ return; }
+    var el=document.getElementById('baru');
+    if((+KJ.versi||0)>KASIR_VERSI){ if(el && !el.firstChild){ el.innerHTML='<div class="baru"><span>Ada versi baru halaman kasir.'+(KJ.info?' '+esc(KJ.info):'')+'</span><button id="muatBaru">Muat ulang</button></div>'; document.getElementById('muatBaru').onclick=function(){ location.replace(location.pathname+'?v='+(+KJ.versi)+'-'+Date.now()); }; } }
+    pasangBatal();
+  }
+  function pasangBatal(){
+    if(!stafOK || !KJ.batalkan) return;
+    var o=document.getElementById('trxBtn'); if(o) o.style.display='';
+    var sudah=false; try{ sudah=localStorage.getItem('kasirInfoBatal')==='1'; }catch(e){}
+    if(sudah || document.querySelector('.tirai') || busy || document.getElementById('nom')) return;   // jangan menutupi input yang sedang diisi
+    var t=document.createElement('div'); t.className='tirai';
+    t.innerHTML='<div class="isi"><h2>↩️ Fitur baru: Batalkan transaksi</h2>'
+      +'<p>Salah ketik nominal atau salah pilih member? Sekarang bisa dibatalkan sendiri.</p>'
+      +'<ol><li>Ketuk <b>Batalkan</b> setelah memberi poin, atau buka <b>Transaksi saya hari ini</b>.</li><li>Poin dan belanja member kembali seperti semula.</li><li>Input ulang nominal yang benar.</li></ol>'
+      +'<p>Hanya untuk transaksi hari ini dari akun kasir ini. Setiap pembatalan tercatat. Jangan pakai Adjust poin untuk salah nominal.</p>'
+      +'<button class="btn" id="infoOk">Mengerti</button></div>';
+    document.body.appendChild(t);
+    document.getElementById('infoOk').onclick=function(){ try{ localStorage.setItem('kasirInfoBatal','1'); }catch(e){} t.remove(); };
+  }
+  setInterval(cekVersi, 5*60000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) cekVersi(); });
+  async function batalkan(id, nama, nominal, poin, b){
+    if(busy) return false;
+    if(!confirm('Batalkan transaksi '+(nama||'member')+' '+rp(nominal)+'?\n\n'+poin+' poin ditarik dari member. Setelah itu input ulang yang benar.')) return false;
+    busy=true; b.disabled=true; var lama=b.textContent; b.textContent='Memproses…';
+    try{ return await window.OmaOpa.batalTrx(id); }
+    catch(e){ var m=(e&&e.message)||'coba lagi'; if(/permission/i.test(m)) m='Izin ditolak server. Kabari kantor.'; alert('Gagal membatalkan: '+m); b.disabled=false; b.textContent=lama; return false; }
+    finally{ busy=false; }
+  }
+  async function bukaTrx(){
+    var out=document.getElementById('out'); if(!out) return;
+    out.innerHTML='<div class="muted" style="margin-top:12px">Mengambil transaksi…</div>';
+    var a; try{ a=await window.OmaOpa.listTrxSaya(); }catch(e){ out.innerHTML='<div class="res bad">Gagal mengambil transaksi. Coba lagi.</div>'; return; }
+    if(!a.length){ out.innerHTML='<div class="res warn">Belum ada transaksi dari akun ini hari ini.</div>'; return; }
+    out.innerHTML='<div class="res" style="background:#FFFCF5;border:2px solid #EFE2C4"><div class="t">Transaksi saya hari ini</div>'
+      +a.map(function(x,i){ return '<div class="trx"><div class="i"><div class="nm">'+esc(x.name||'Member')+'</div><div class="sb">'+new Date(x.ts).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+' · '+rp(x.nominal)+' · '+x.points+' poin</div></div><button class="btl" data-i="'+i+'">Batalkan</button></div>'; }).join('')+'</div>';
+    out.querySelectorAll('.btl').forEach(function(b){ b.onclick=async function(){ var x=a[+b.dataset.i]; var r=await batalkan(x.id,x.name,x.nominal,x.points,b); if(r) selesaiBatal(r); }; });
+  }
+  function selesaiBatal(r){
+    var out=document.getElementById('out'); if(!out) return;
+    out.innerHTML='<div class="res ok"><div class="t">✓ Transaksi dibatalkan</div><div class="row">'+esc(r.name||'Member')+' — '+rp(r.nominal)+', '+r.tarik+' poin ditarik</div>'
+      +(r.tarik<r.points?'<div class="row">Sebagian poinnya sudah dipakai member, jadi hanya sisanya yang ditarik.</div>':'')+'</div><button class="btn sec" id="again">Selesai</button>';
+    document.getElementById('again').onclick=function(){ refresh(); };
+  }
   function fmtDate(ts){ try{ if(ts&&ts.seconds){ return new Date(ts.seconds*1000).toLocaleString('id-ID'); } }catch(e){} return '-'; }
 
   async function refresh(){
@@ -106,9 +171,12 @@
       + '<label style="margin-top:14px">Kode voucher</label>'
       + '<input id="code" placeholder="OO-XXXXXXXX" autocomplete="off" autocapitalize="characters">'
       + '<button class="btn sec" id="checkBtn">Cek voucher</button>'
+      + '<button class="btn sec" id="trxBtn" style="display:none;margin-top:14px">🧾 Transaksi saya hari ini</button>'
       + '<div id="out"></div>'
       + '<div style="text-align:right;margin-top:14px"><a class="link" href="rekap.html?v=49">📊 Rekap</a> &nbsp;·&nbsp; <a class="link" id="logoutStaff" href="#">Keluar staff</a></div>';
     document.getElementById('scanBtn').onclick = toggleScan;
+    document.getElementById('trxBtn').onclick = bukaTrx;
+    stafOK=true; if(KJ.versi) pasangBatal(); else cekVersi();
     var mpInput = document.getElementById('memberPhone');
     document.getElementById('checkPhoneBtn').onclick = function(){ doCheckMemberPhone(mpInput.value); };
     mpInput.addEventListener('keydown', function(e){ if(e.key==='Enter') doCheckMemberPhone(mpInput.value); });
@@ -217,7 +285,9 @@
           +'<div class="row">'+esc(m.name||'Member')+' — belanja '+rp(n)+'</div>'
           +'<div class="row">Total poin sekarang: <b>'+r.newTotal+'</b></div>'
           +(r.outlet?'<div class="row">Outlet: '+esc(r.outlet)+'</div>':'')+'</div>'
-          +'<button class="btn sec" id="again">Selesai</button>';
+          +'<button class="btn sec" id="again">Selesai</button>'
+          +(KJ.batalkan&&r.id?'<button class="btn sec" id="undoTrx" style="color:#C0392B;border-color:#F3C2C2">↩️ Salah input? Batalkan</button>':'');
+        var un=document.getElementById('undoTrx'); if(un) un.onclick=async function(){ var h=await batalkan(r.id,m.name,n,r.points,un); if(h) selesaiBatal(h); };
         document.getElementById('again').onclick=function(){ refresh(); };
       }catch(e){
         out.innerHTML='<div class="res bad">Gagal: '+esc((e&&e.message)||'coba lagi')+'</div><button class="btn sec" id="again">Kembali</button>';

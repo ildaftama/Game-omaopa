@@ -314,7 +314,7 @@
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
 <script>window.OMAOPA_AUTH_SCOPE='staf';</script>
-<script type="module" src="core-omaopa.js?v=211"></script>
+<script type="module" src="core-omaopa.js?v=212"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -1521,7 +1521,7 @@
     }
     async function loadAuditLog(from, to){
       var w=document.getElementById('auWrap'); if(!w) return; w.classList.remove('muted'); w.innerHTML='<div class="muted">Memuat…</div>';
-      var LBL={adjust_poin:'🔧 Adjust poin', reset_semua_poin:'⚠️ Reset semua poin', reset_poin_periode:'⚠️ Kurangi poin (periode)', hapus_semua_transaksi:'⚠️ Hapus transaksi', hapus_transaksi:'🗑️ Hapus transaksi', hapus_voucher_terpakai:'⚠️ Hapus voucher terpakai', hapus_voucher:'🗑️ Hapus voucher', hapus_pesanan:'🗑️ Hapus pesanan web', hapus_member:'⚠️ Hapus member', reset_pin:'🔑 Reset PIN', tambah_staff:'👤 Tambah staff', ubah_peran_staff:'👤 Ubah peran staff', cabut_staff:'👤 Cabut staff', ubah_pesan_wa:'💬 Ubah pesan WA', pasang_promo:'📣 Pasang promo', upload_banner:'🖼️ Upload banner', hapus_banner:'🖼️ Hapus banner'};
+      var LBL={adjust_poin:'🔧 Adjust poin', reset_semua_poin:'⚠️ Reset semua poin', reset_poin_periode:'⚠️ Kurangi poin (periode)', hapus_semua_transaksi:'⚠️ Hapus transaksi', hapus_transaksi:'🗑️ Hapus transaksi', batal_transaksi:'↩️ Transaksi dibatalkan kasir', hapus_voucher_terpakai:'⚠️ Hapus voucher terpakai', hapus_voucher:'🗑️ Hapus voucher', hapus_pesanan:'🗑️ Hapus pesanan web', hapus_member:'⚠️ Hapus member', reset_pin:'🔑 Reset PIN', tambah_staff:'👤 Tambah staff', ubah_peran_staff:'👤 Ubah peran staff', cabut_staff:'👤 Cabut staff', ubah_pesan_wa:'💬 Ubah pesan WA', pasang_promo:'📣 Pasang promo', upload_banner:'🖼️ Upload banner', hapus_banner:'🖼️ Hapus banner'};
       var arr=[]; try{ arr=await O.listAudit({limit:150, from:from||'', to:to||''}); }catch(e){}
       if(!arr.length){ w.innerHTML='<div class="muted">Tidak ada tindakan tercatat pada periode ini.</div>'; return; }
       var PAGE=25, shown=0;
