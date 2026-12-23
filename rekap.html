@@ -61,7 +61,7 @@
 </div>
 
 <script>window.OMAOPA_AUTH_SCOPE='staf';</script>
-<script type="module" src="core-omaopa.js?v=210"></script>
+<script type="module" src="core-omaopa.js?v=211"></script>
 <script>
 (function(){
   var panel=document.getElementById('panel'), roleBadge=document.getElementById('roleBadge');
@@ -289,7 +289,11 @@
   function delCell(type, id){ if(!info || !info.master) return ''; return '<td style="text-align:center"><button data-del="'+type+'" data-id="'+esc(String(id||''))+'" title="Hapus baris ini" style="background:#fff;border:1.5px solid #E8B4B4;color:#C0392B;border-radius:8px;padding:3px 8px;font-weight:800;cursor:pointer">🗑</button></td>'; }
   function delOne(type, id){
     var label = type==='ord' ? 'pesanan' : (type==='txn' ? 'transaksi' : 'voucher terpakai');
-    var extra = type==='txn' ? '\n\nTotal belanja member ikut dikurangi, tapi poinnya TIDAK ditarik otomatis. Kalau poinnya juga mau ditarik, jangan hapus transaksi ini: cukup Adjust poin, supaya total poin di Rekap tetap pas.' : '';
+    var tr = type==='txn' ? allTxn.find(function(x){ return x.id===id; }) : null;
+    var kor = tr && (!tr.kind||tr.kind==='order') && tr.points>0 && allTxn.some(function(x){ return x.kind==='adjust' && x.uid===tr.uid && x.points===-tr.points && x.ts>=tr.ts; });
+    var extra = !tr ? '' : kor ? '\n\nPoinnya sudah pernah dikoreksi, jadi poin member tidak berubah. Belanja '+rp(tr.nominal)+' ditarik, dan baris koreksinya ikut dihapus.' : ((!tr.kind||tr.kind==='order')
+      ? '\n\nBelanja '+rp(tr.nominal)+' dan '+Number(tr.points||0).toLocaleString('id-ID')+' poinnya ikut ditarik dari member. Tidak perlu Adjust poin lagi.'
+      : '\n\nIni baris '+(tr.kind==='adjust'?'koreksi':tr.kind)+' poin: hanya catatannya yang dihapus, poin member tidak berubah.');
     if(!confirm('Hapus 1 '+label+' ini? Permanen & tidak bisa dibatalkan.'+extra)) return;
     var fn = type==='ord' ? window.OmaOpa.deleteOrder : (type==='txn' ? window.OmaOpa.deleteTransaction : window.OmaOpa.deleteVoucherRec);
     Promise.resolve().then(function(){ return fn(id); })

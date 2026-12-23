@@ -321,7 +321,9 @@ async function deleteMyAccount(currentPin){
   if(!user) throw {message:'Masuk dulu ya.'};
   const ph=(profile&&profile.phone)||'';
   if(ph){ try{ const cred=EmailAuthProvider.credential(phoneEmail(ph), String(currentPin)); await reauthenticateWithCredential(user, cred); }catch(e){ throw {message:'PIN salah.'}; } }
+  else if(Date.now()-new Date((user.metadata&&user.metadata.lastSignInTime)||0).getTime()>4*60000) throw {message:'Demi keamanan, keluar lalu masuk lagi dulu, kemudian ulangi hapus akun.'};   // tanpa ini data terhapus tapi loginnya tidak
   const uid=user.uid;
+  if(unsubDoc){ unsubDoc(); unsubDoc=null; }
   try{ await deleteDoc(doc(db,'users',uid)); }catch(e){}
   try{ await deleteDoc(doc(db,'leaderboard',uid)); }catch(e){}
   try{ await deleteDoc(doc(db,'scores',uid)); }catch(e){}
@@ -692,7 +694,8 @@ async function ensureRefCode(){
   if(!user) return '';
   try{
     const uref=doc(db,'users',user.uid); const s=await getDoc(uref);
-    if(s.exists() && s.data().refCode) return s.data().refCode;
+    if(!s.exists()) return '';   // akun baru dihapus: jangan dibuat lagi (dulu muncul sebagai member kosong)
+    if(s.data().refCode) return s.data().refCode;
     const code=await ensureUniqueRefCode();
     await setDoc(uref,{ refCode:code, updatedAt:serverTimestamp() },{merge:true});
     try{ await setDoc(doc(db,'refcodes',code),{ uid:user.uid, name:(s.exists()?(s.data().name||''):''), createdAt:serverTimestamp() }); }catch(e){}
@@ -1030,11 +1033,20 @@ async function backfillNameLower(){
 async function backfillLifetimeSpend(){
   if(!(await isMaster())) throw {message:'Khusus Master.'};
   let txs=[];
-  try{ const snap=await getDocs(collection(db,'transactions')); snap.forEach(d=>{ const x=d.data(); if(!x.uid) return; txs.push({uid:x.uid, nominal:x.nominal||0}); }); }catch(e){}
+  try{ const snap=await getDocs(collection(db,'transactions')); snap.forEach(d=>{ const x=d.data(); if(!x.uid) return; txs.push({uid:x.uid, nominal:x.nominal||0}); }); }catch(e){ throw {message:'Gagal membaca transaksi. Coba lagi.'}; }
   const sum={}; txs.forEach(t=>{ sum[t.uid]=(sum[t.uid]||0)+t.nominal; });
+  // hanya yang berbeda yang dihitung ulang (dari riwayat terbaru member itu), dan akun yang sudah dihapus tidak dibuat lagi
+  const beda=[]; try{ const us=await getDocs(collection(db,'users')); us.forEach(d=>{ if((Number(d.data().lifetimeSpend)||0)!==(sum[d.id]||0)) beda.push(d.id); }); }catch(e){ throw {message:'Gagal membaca data member. Coba lagi.'}; }
   let n=0;
-  for(const uid of Object.keys(sum)){
-    try{ await setDoc(doc(db,'users',uid), { lifetimeSpend:sum[uid] }, {merge:true}); n++; }catch(e){}
+  for(const uid of beda){
+    try{
+      const uref=doc(db,'users',uid), awal=await getDoc(uref); if(!awal.exists()) continue;
+      const a=Number(awal.data().lifetimeSpend)||0;
+      const ts=await getDocs(query(collection(db,'transactions'), where('uid','==',uid))); let s=0; ts.forEach(d=>{ s+=Number(d.data().nominal)||0; });
+      if(s===a) continue;
+      await runTransaction(db, async(tx)=>{ const c=await tx.get(uref); if(!c.exists() || (Number(c.data().lifetimeSpend)||0)!==a) throw {message:'berubah'}; tx.set(uref, { lifetimeSpend:s }, {merge:true}); });
+      n++;
+    }catch(e){}
   }
   logAudit('backfill_lifetimespend', 'Migrasi lifetimeSpend dari riwayat transaksi ('+n+' member terupdate).');
   return { count:n };
@@ -1049,7 +1061,7 @@ async function backfillLastTxnAt(){
   const last={}; txs.forEach(t=>{ if(!last[t.uid]||t.ts>last[t.uid]) last[t.uid]=t.ts; });
   let n=0;
   for(const uid of Object.keys(last)){
-    try{ await setDoc(doc(db,'users',uid), { lastTxnAt:new Date(last[uid]) }, {merge:true}); n++; }catch(e){}
+    try{ const us=await getDoc(doc(db,'users',uid)); if(!us.exists()) continue; await setDoc(doc(db,'users',uid), { lastTxnAt:new Date(last[uid]) }, {merge:true}); n++; }catch(e){}
   }
   logAudit('backfill_lasttxn', 'Migrasi lastTxnAt dari riwayat transaksi ('+n+' member terupdate).');
   return { count:n };
@@ -1769,7 +1781,8 @@ async function adminAdjustPoints(uid, delta, reason){
   await runTransaction(db, async(tx)=>{
     const us=await tx.get(uref); if(!us.exists()) throw {message:'Member tidak ditemukan.'};
     const d=us.data(); const cur=(typeof d.points==='number')?d.points:0; mname=d.name||''; mOutlet=d.homeOutlet||'';
-    newTotal=Math.max(0, cur+delta); applied=newTotal-cur;
+    if(cur+delta<0) throw {message:'Poin member cuma '+cur.toLocaleString('id-ID')+', tidak bisa dikurangi '+Math.abs(delta).toLocaleString('id-ID')+'. Kalau transaksinya sudah dihapus, poinnya sudah ikut ditarik.'};
+    newTotal=cur+delta; applied=delta;
     tx.set(uref,{ points:newTotal, updatedAt:serverTimestamp() },{merge:true});
     tx.set(doc(db,'leaderboard',uid), { name:mname, points:newTotal, updatedAt:serverTimestamp() },{merge:true});
     const tref=doc(collection(db,'transactions'));
@@ -1841,16 +1854,34 @@ async function adminClearTransactions(range){
   logAudit('hapus_semua_transaksi', 'Hapus transaksi kasir'+((range&&(range.from||range.to))?(' periode '+(range.from||'awal')+' s/d '+(range.to||'sekarang')):' (SEMUA)')+' ('+n+' baris).');
   return { count:n };
 }
-// hapus 1 transaksi + kurangi total belanja member (23 Des 2026: transaksi salah ketik dihapus, tapi total belanja member tetap Rp895 miliar).
-// Poin member TIDAK ditarik otomatis (aturan lama, sudah diberitahukan di tombol hapus).
+// hapus 1 transaksi + kembalikan akibatnya ke member, supaya poin & total belanja selalu = isi riwayat (23 Des 2026).
+// - belanja (kasir/pesanan web): total belanja DAN poinnya ditarik (poin tidak pernah di bawah 0).
+// - kalau poinnya sudah dikoreksi kasir (baris adjust persis kebalikannya), poin member tidak ditarik dua kali;
+//   baris koreksi itu dihapus berpasangan supaya tidak tertinggal sendirian (kejadian 10 Des 2026).
+// - baris adjust/bonus/referral: hanya catatannya yang dihapus.
 async function hapusTrx(id){
   const tref=doc(db,'transactions',id);
+  const s0=await getDoc(tref); if(!s0.exists()) return null;
+  const x0=s0.data(), belanja=!!x0.uid && (!x0.kind || x0.kind==='order'), p0=Number(x0.points)||0;
+  let kref=null;
+  if(belanja && p0>0){
+    const t0=(x0.createdAt&&x0.createdAt.toMillis)?x0.createdAt.toMillis():0;
+    const rs=await getDocs(query(collection(db,'transactions'), where('uid','==',x0.uid)));
+    rs.forEach(d=>{ const k=d.data(); const tk=(k.createdAt&&k.createdAt.toMillis)?k.createdAt.toMillis():0; if(!kref && k.kind==='adjust' && k.points===-p0 && tk>=t0) kref=doc(db,'transactions',d.id); });
+  }
   return runTransaction(db, async(tx)=>{
     const s=await tx.get(tref); if(!s.exists()) return null;
-    const x=s.data(), nom=Number(x.nominal)||0, uref=(x.uid&&nom>0)?doc(db,'users',x.uid):null;
-    const us=uref?await tx.get(uref):null;
-    if(us && us.exists()) tx.set(uref, { lifetimeSpend:Math.max(0,(Number(us.data().lifetimeSpend)||0)-nom) }, {merge:true});
-    tx.delete(tref); return x;
+    const x=s.data(), nom=Number(x.nominal)||0, pts=Number(x.points)||0, uref=belanja?doc(db,'users',x.uid):null;
+    const us=uref?await tx.get(uref):null, ks=kref?await tx.get(kref):null;
+    const koreksi=!!(ks && ks.exists() && ks.data().points===-pts);
+    let tarik=0;
+    if(us && us.exists()){
+      const u=us.data(), cur=Number(u.points)||0; tarik=koreksi?0:Math.max(0,Math.min(cur,pts));
+      tx.set(uref, { lifetimeSpend:Math.max(0,(Number(u.lifetimeSpend)||0)-nom), points:cur-tarik, updatedAt:serverTimestamp() }, {merge:true});
+      if(tarik) tx.set(doc(db,'leaderboard',x.uid), { points:cur-tarik, updatedAt:serverTimestamp() }, {merge:true});
+    }
+    if(koreksi) tx.delete(kref);
+    tx.delete(tref); return Object.assign({}, x, { tarik:tarik, koreksi:koreksi });
   });
 }
 async function adminDeleteTransactions(ids){
@@ -1864,7 +1895,7 @@ async function adminDeleteTransactions(ids){
   logAudit('hapus_transaksi', 'Hapus '+n+' transaksi terpilih: '+detail.slice(0,8).join('; ')+(detail.length>8?(' … (+'+(detail.length-8)+' lagi)'):''));
   return { count:n };
 }
-async function deleteTransaction(id){ if(!(await isMaster())) throw {message:'Khusus Master.'}; id=(id||'').trim(); if(!id) throw {message:'ID kosong.'}; const x=await hapusTrx(id); if(!x) throw {message:'Transaksi ini sudah tidak ada.'}; const info=(x.name||'?')+' · '+(x.outlet||'-')+' · '+(x.nominal||0)+' · '+(x.points||0)+' poin'; logAudit('hapus_transaksi', 'Hapus 1 transaksi: '+info+' (id:'+id+')'); }
+async function deleteTransaction(id){ if(!(await isMaster())) throw {message:'Khusus Master.'}; id=(id||'').trim(); if(!id) throw {message:'ID kosong.'}; const x=await hapusTrx(id); if(!x) throw {message:'Transaksi ini sudah tidak ada.'}; const info=(x.name||'?')+' · '+(x.outlet||'-')+' · '+(x.nominal||0)+' · '+(x.points||0)+' poin'; logAudit('hapus_transaksi', 'Hapus 1 transaksi: '+info+' · ditarik '+x.tarik+' poin'+(x.koreksi?' · baris koreksi −'+x.points+' poin ikut dihapus':'')+' (id:'+id+')'); return { tarik:x.tarik, koreksi:x.koreksi }; }
 function slug(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60) || ('o'+Date.now()); }
 function parseMapsLatLng(input){
   if(!input) return null;

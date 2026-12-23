@@ -314,7 +314,7 @@
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
 <script>window.OMAOPA_AUTH_SCOPE='staf';</script>
-<script type="module" src="core-omaopa.js?v=210"></script>
+<script type="module" src="core-omaopa.js?v=211"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -1407,7 +1407,7 @@
         var ids=Array.prototype.map.call(box.querySelectorAll('.dtChk:checked'), function(c){return c.value;});
         var m=document.getElementById('dtMsg');
         if(!ids.length){ m.innerHTML='<div class="res bad">Belum ada yang dicentang.</div>'; return; }
-        if(!confirm('Hapus '+ids.length+' transaksi terpilih? Tidak bisa dibatalkan.')) return;
+        if(!confirm('Hapus '+ids.length+' transaksi terpilih? Tidak bisa dibatalkan.\n\nBelanja dan poin dari transaksi itu ikut ditarik dari member, jadi tidak perlu Adjust poin lagi.')) return;
         if(busy) return; busy=true; m.innerHTML='<div class="muted" style="margin-top:8px">Menghapus…</div>';
         try{ var r=await O.adminDeleteTransactions(ids); TXN=null; m.innerHTML='<div class="res ok">✓ '+r.count+' transaksi dihapus.</div>'; loadDetailTx(); }
         catch(e){ m.innerHTML='<div class="res bad">Gagal: '+esc((e&&e.message)||'')+'</div>'; } busy=false;
