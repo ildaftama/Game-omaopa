@@ -61,7 +61,7 @@
 </div>
 
 <script>window.OMAOPA_AUTH_SCOPE='staf';</script>
-<script type="module" src="core-omaopa.js?v=209"></script>
+<script type="module" src="core-omaopa.js?v=210"></script>
 <script>
 (function(){
   var panel=document.getElementById('panel'), roleBadge=document.getElementById('roleBadge');
@@ -108,6 +108,7 @@
 
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
   function rp(n){ try{ return 'Rp'+Number(n||0).toLocaleString('id-ID'); }catch(e){ return 'Rp'+n; } }
+  function pn(n){ n=Number(n)||0; return (n<0?'−':'+')+Math.abs(n).toLocaleString('id-ID'); }
   function fmt(ts){ try{ return ts?new Date(ts).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'-'; }catch(e){ return '-'; } }
   function ymd(d){ var z=function(n){return (n<10?'0':'')+n;}; return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
 
@@ -234,13 +235,13 @@
     if(!rows.length){ body.innerHTML=emptyBox('',st)+'<div class="empty">Belum ada transaksi pada rentang & outlet ini.</div>'; wireG(body); return; }
     var opt={ rows:rows, msOf:function(x){return x.ts;}, mode:st.mode, period:st.period, perLabel:'transaksi',
       metaOf:function(g){ var o=0; g.list.forEach(function(x){o+=(x.nominal||0);}); return rp(o); },
-      stats:[{v:rows.length,k:'TRANSAKSI'},{v:rp(omzet),k:'OMZET'},{v:poin,k:'POIN'}],
+      stats:[{v:rows.length,k:'TRANSAKSI'},{v:rp(omzet),k:'OMZET'},{v:pn(poin),k:'POIN'}],
       detailHead:[{t:'Waktu'},{t:'Outlet'},{t:'Member'},{t:'Nominal',r:1},{t:'Poin',r:1}].concat(info.master?[{t:''}]:[]),
-      detailRow:function(x){ return '<tr><td>'+fmt(x.ts)+'</td><td>'+esc(x.outlet||'-')+'</td><td>'+esc(x.name||(x.uid?x.uid.slice(0,6):'-'))+'</td><td class="right">'+rp(x.nominal)+'</td><td class="right">+'+(x.points||0)+'</td>'+delCell('txn',x.id)+'</tr>'; },
-      detailFoot:function(g){ var o=0,p=0; g.list.forEach(function(x){o+=(x.nominal||0);p+=(x.points||0);}); return '<tr style="font-weight:900"><td colspan="3">SUBTOTAL</td><td class="right">'+rp(o)+'</td><td class="right">+'+p+'</td>'+(info.master?'<td></td>':'')+'</tr>'; },
+      detailRow:function(x){ return '<tr><td>'+fmt(x.ts)+'</td><td>'+esc(x.outlet||'-')+'</td><td>'+esc(x.name||(x.uid?x.uid.slice(0,6):'-'))+'</td><td class="right">'+rp(x.nominal)+'</td><td class="right">'+pn(x.points)+'</td>'+delCell('txn',x.id)+'</tr>'; },
+      detailFoot:function(g){ var o=0,p=0; g.list.forEach(function(x){o+=(x.nominal||0);p+=(x.points||0);}); return '<tr style="font-weight:900"><td colspan="3">SUBTOTAL</td><td class="right">'+rp(o)+'</td><td class="right">'+pn(p)+'</td>'+(info.master?'<td></td>':'')+'</tr>'; },
       summaryHead:[{t:(st.mode==='bulanan'?'Bulan':'Tanggal')},{t:'Trx',r:1},{t:'Omzet',r:1},{t:'Poin',r:1}],
-      summaryRow:function(g){ var o=0,p=0; g.list.forEach(function(x){o+=(x.nominal||0);p+=(x.points||0);}); return '<tr data-period="'+esc(g.k)+'" style="cursor:pointer"><td>'+esc(g.label)+' ›</td><td class="right">'+g.list.length+'</td><td class="right">'+rp(o)+'</td><td class="right">+'+p+'</td></tr>'; },
-      summaryFoot:function(){ return '<tr style="font-weight:900"><td>TOTAL</td><td class="right">'+rows.length+'</td><td class="right">'+rp(omzet)+'</td><td class="right">+'+poin+'</td></tr>'; }
+      summaryRow:function(g){ var o=0,p=0; g.list.forEach(function(x){o+=(x.nominal||0);p+=(x.points||0);}); return '<tr data-period="'+esc(g.k)+'" style="cursor:pointer"><td>'+esc(g.label)+' ›</td><td class="right">'+g.list.length+'</td><td class="right">'+rp(o)+'</td><td class="right">'+pn(p)+'</td></tr>'; },
+      summaryFoot:function(){ return '<tr style="font-weight:900"><td>TOTAL</td><td class="right">'+rows.length+'</td><td class="right">'+rp(omzet)+'</td><td class="right">'+pn(poin)+'</td></tr>'; }
     };
     body.innerHTML=buildGrouped(opt); st.period=opt.period; wireG(body);
   }
@@ -288,7 +289,7 @@
   function delCell(type, id){ if(!info || !info.master) return ''; return '<td style="text-align:center"><button data-del="'+type+'" data-id="'+esc(String(id||''))+'" title="Hapus baris ini" style="background:#fff;border:1.5px solid #E8B4B4;color:#C0392B;border-radius:8px;padding:3px 8px;font-weight:800;cursor:pointer">🗑</button></td>'; }
   function delOne(type, id){
     var label = type==='ord' ? 'pesanan' : (type==='txn' ? 'transaksi' : 'voucher terpakai');
-    var extra = type==='txn' ? '\n\n(Catatan: poin yang sudah diberikan ke member TIDAK otomatis ditarik kembali.)' : '';
+    var extra = type==='txn' ? '\n\nTotal belanja member ikut dikurangi, tapi poinnya TIDAK ditarik otomatis. Kalau poinnya juga mau ditarik, jangan hapus transaksi ini: cukup Adjust poin, supaya total poin di Rekap tetap pas.' : '';
     if(!confirm('Hapus 1 '+label+' ini? Permanen & tidak bisa dibatalkan.'+extra)) return;
     var fn = type==='ord' ? window.OmaOpa.deleteOrder : (type==='txn' ? window.OmaOpa.deleteTransaction : window.OmaOpa.deleteVoucherRec);
     Promise.resolve().then(function(){ return fn(id); })

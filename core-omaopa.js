@@ -1615,7 +1615,7 @@ async function openHistory(){
   let html='<div class="lb-pts">🪙 '+points+' poin</div>';
   if(!list.length){ html+='<div class="lb-empty">Belum ada transaksi.<br>Belanja di outlet & tunjukkan QR member buat dapat poin! 🛍️</div>'; }
   else { html+=list.map(x=>`<div class="hs-item"><div><div class="hs-out">${escHtml(x.outlet||'Oma Opa Cakery')}</div><div class="hs-date">${dtFmt(x.ts)}</div></div>`
-      +`<div><div class="hs-nom">${rpFmt(x.nominal)}</div><div class="hs-pts">+${x.points} poin</div></div></div>`).join(''); }
+      +`<div><div class="hs-nom">${rpFmt(x.nominal)}</div><div class="hs-pts">${x.points<0?'−':'+'}${Math.abs(x.points).toLocaleString('id-ID')} poin</div></div></div>`).join(''); }
   hsO.body.innerHTML=html;
 }
 
@@ -1841,18 +1841,30 @@ async function adminClearTransactions(range){
   logAudit('hapus_semua_transaksi', 'Hapus transaksi kasir'+((range&&(range.from||range.to))?(' periode '+(range.from||'awal')+' s/d '+(range.to||'sekarang')):' (SEMUA)')+' ('+n+' baris).');
   return { count:n };
 }
+// hapus 1 transaksi + kurangi total belanja member (23 Des 2026: transaksi salah ketik dihapus, tapi total belanja member tetap Rp895 miliar).
+// Poin member TIDAK ditarik otomatis (aturan lama, sudah diberitahukan di tombol hapus).
+async function hapusTrx(id){
+  const tref=doc(db,'transactions',id);
+  return runTransaction(db, async(tx)=>{
+    const s=await tx.get(tref); if(!s.exists()) return null;
+    const x=s.data(), nom=Number(x.nominal)||0, uref=(x.uid&&nom>0)?doc(db,'users',x.uid):null;
+    const us=uref?await tx.get(uref):null;
+    if(us && us.exists()) tx.set(uref, { lifetimeSpend:Math.max(0,(Number(us.data().lifetimeSpend)||0)-nom) }, {merge:true});
+    tx.delete(tref); return x;
+  });
+}
 async function adminDeleteTransactions(ids){
   if(!(await isMaster())) throw {message:'Khusus Master.'};
   ids=(ids||[]).map(x=>String(x||'').trim()).filter(Boolean);
   if(!ids.length) throw {message:'Pilih transaksi dulu.'};
   let n=0; const detail=[];
   for(const id of ids){
-    try{ const s=await getDoc(doc(db,'transactions',id)); if(s.exists()){ const x=s.data(); detail.push((x.name||'?')+'/'+(x.outlet||'-')+'/Rp'+(x.nominal||0)); } await deleteDoc(doc(db,'transactions',id)); n++; }catch(e){}
+    try{ const x=await hapusTrx(id); if(x){ detail.push((x.name||'?')+'/'+(x.outlet||'-')+'/Rp'+(x.nominal||0)); n++; } }catch(e){}
   }
   logAudit('hapus_transaksi', 'Hapus '+n+' transaksi terpilih: '+detail.slice(0,8).join('; ')+(detail.length>8?(' … (+'+(detail.length-8)+' lagi)'):''));
   return { count:n };
 }
-async function deleteTransaction(id){ if(!(await isMaster())) throw {message:'Khusus Master.'}; id=(id||'').trim(); if(!id) throw {message:'ID kosong.'}; let info=''; try{ const s=await getDoc(doc(db,'transactions',id)); if(s.exists()){ const x=s.data(); info=(x.name||'?')+' · '+(x.outlet||'-')+' · '+(x.nominal||0)+' · '+(x.points||0)+' poin'; } }catch(e){} await deleteDoc(doc(db,'transactions',id)); logAudit('hapus_transaksi', 'Hapus 1 transaksi: '+info+' (id:'+id+')'); }
+async function deleteTransaction(id){ if(!(await isMaster())) throw {message:'Khusus Master.'}; id=(id||'').trim(); if(!id) throw {message:'ID kosong.'}; const x=await hapusTrx(id); if(!x) throw {message:'Transaksi ini sudah tidak ada.'}; const info=(x.name||'?')+' · '+(x.outlet||'-')+' · '+(x.nominal||0)+' · '+(x.points||0)+' poin'; logAudit('hapus_transaksi', 'Hapus 1 transaksi: '+info+' (id:'+id+')'); }
 function slug(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60) || ('o'+Date.now()); }
 function parseMapsLatLng(input){
   if(!input) return null;
