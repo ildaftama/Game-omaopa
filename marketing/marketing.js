@@ -529,7 +529,7 @@ function prep(x) {
     g: { f: g.start, l: n ? addDays(g.start, li) : null, lImp: n ? addDays(g.start, tail(allImp)) : null, lDir: n ? addDays(g.start, tail(allDir)) : null, ends: n ? Object.fromEntries(Object.entries(tails).map(([k, i]) => [k, addDays(g.start, i)])) : {}, name: 'Google' },
     ig: { f: igDays[0], l: igDays.at(-1), name: 'Instagram' },
     ads: { f: adsDays[0] || x.until, l: x.until, name: 'Iklan' },
-    rv: { f: rvFirst < g.start ? rvFirst : g.start, l: x.until, name: 'Ulasan' },
+    rv: { f: rvFirst < g.start ? rvFirst : g.start, l: g.gagal ? (g.sampai || rv[0]?.d || x.until) : x.until, name: 'Ulasan' },
     v: { f: g.visits?.last ? g.visits.start : null, l: g.visits?.last || null, name: 'Kasir' },
   };
   const firstAll = [src.g.f, src.ig.f, src.ads.f].filter(Boolean).sort()[0] || x.until;
@@ -920,7 +920,8 @@ function render() {
   document.querySelectorAll('.mk-tabs [data-tab], .mk-user [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === grp));
   app.dataset.sect = grp; drawSubtabs();
   const ageH = (Date.now() - new Date(D.updatedAt)) / 36e5, fr = $('#mk-fresh');
-  fr.textContent = `Diperbarui ${pulledTxt()}`; fr.classList.toggle('stale', ageH > 36);
+  const gg = D.g?.gagal, gl = D.src?.g?.l, gTua = !!gl && (Date.parse(D.until) - Date.parse(gl)) / 864e5 >= 7;   // Google biasanya tertinggal 3–5 hari
+  fr.textContent = `Diperbarui ${pulledTxt()}` + (gg || gTua ? ` · Google Maps baru s.d. ${dLabel(gl)}${gg?.izin ? ', izin Google perlu diperbarui' : ''}` : ''); fr.classList.toggle('stale', ageH > 36 || !!gg || gTua);
   const un = unrepN(), badge = $('#mk-unrep-badge'); badge.hidden = !un; badge.textContent = un;
   if (!LIVE.at && canTab('aktif')) liveLoad(); else akBadges();
   // Badge dihitung setelah halaman tampil (dulu ±200 ms menahan tampilan pertama).

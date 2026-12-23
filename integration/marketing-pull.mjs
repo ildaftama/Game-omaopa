@@ -378,7 +378,9 @@ export async function main(argv = process.argv.slice(2)) {
   else if (fs.existsSync(outFile)) { try { prev = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch {} }
   const [metaPart, gbp] = await Promise.all([
     pullMeta(env.META_TOKEN, prev, until).catch(e => { log('Meta gagal: ' + e.message); return prev?.meta || null; }),
-    pullGbp(env, until, prev?.gbp).catch(e => { log('Google gagal: ' + e.message); return prev?.gbp || null; }),
+    pullGbp(env, until, prev?.gbp).then(g => g && { ...g, sampai: until }).catch(e => { log('Google gagal: ' + e.message); console.log('::warning title=Data Google Maps tidak diperbarui::' + e.message);
+      // data lama tetap dipakai, tapi ditandai supaya halaman memberi tahu (23 Des: izin Google mati, halaman diam saja)
+      const p = prev?.gbp; return p ? { ...p, gagal: { mulai: p.gagal?.mulai || new Date().toISOString(), izin: /Login Google/.test(e.message) } } : null; }),
   ]);
   if (gbp && !auth && env.FIREBASE_SYNC_EMAIL) try { auth = await signIn(env); } catch {}
   if (gbp) {

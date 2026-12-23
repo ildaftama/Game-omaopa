@@ -59,7 +59,7 @@
 </div>
 
 <script>window.OMAOPA_AUTH_SCOPE='staf';</script>
-<script type="module" src="core-omaopa.js?v=208"></script>
+<script type="module" src="core-omaopa.js?v=209"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
 (function(){
@@ -209,6 +209,7 @@
     document.getElementById('giveBtn').onclick=async function(ev){
       if(busy) return; var n=parseInt((nom.value||'').replace(/\D/g,''),10)||0;
       if(n<=0){ nom.focus(); return; }
+      if(n>2000000 && !confirm('Nominal belanja '+rp(n)+' — sudah benar?')) { nom.focus(); return; }
       busy=true; var b=ev.target; b.disabled=true; b.textContent='Memproses…';
       try{
         var r=await window.OmaOpa.awardPoints(uid, n);

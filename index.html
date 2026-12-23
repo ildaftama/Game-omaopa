@@ -476,7 +476,7 @@
       var logged=window.OmaOpa&&window.OmaOpa.getUser&&window.OmaOpa.getUser();
       if(!logged){ vb.style.display='none'; return; }
       vb.style.display='';
-      if(window.OmaOpa.listVouchers){ window.OmaOpa.listVouchers().then(function(list){ var n=(list||[]).filter(function(v){return v && (v.status==='aktif'||!v.status);}).length; var c=document.getElementById('vchCount'); if(c){ if(n>0){ c.textContent=n>9?'9+':String(n); c.style.display=''; } else c.style.display='none'; } }).catch(function(){}); }
+      if(window.OmaOpa.listVouchers){ window.OmaOpa.listVouchers().then(function(list){ var n=(list||[]).filter(function(v){ if(!v || !(v.status==='aktif'||!v.status)) return false; var e=v.expiresAt, ms=e?(e.seconds?e.seconds*1000:new Date(e).getTime()):0; return !(ms&&ms<Date.now()); }).length; var c=document.getElementById('vchCount'); if(c){ if(n>0){ c.textContent=n>9?'9+':String(n); c.style.display=''; } else c.style.display='none'; } }).catch(function(){}); }
     }
     window.addEventListener('omaopa:ready', refreshVch);
     window.addEventListener('omaopa:change', refreshVch);
@@ -545,7 +545,7 @@
 
 <script src="menu-data.js?v=69"></script>
 <script src="outlets-data.js?v=69"></script>
-<script type="module" src="core-omaopa.js?v=208"></script>
+<script type="module" src="core-omaopa.js?v=209"></script>
 <script>
   try{ var _ci=document.getElementById('coin'); if(_ci) _ci.textContent = parseInt(localStorage.getItem('omaopa_points')||'0',10)||0; }catch(e){}
   function soon(){ alert('Fitur ini hadir sebentar lagi. Sekarang kumpulkan poin dulu lewat game ya!'); }
@@ -735,20 +735,25 @@
         +vline
         +'Total : '+rpid(grandTotal())+'\n'
         +'Catatan tambahan : '+((form.note&&form.note.trim())||'-');
-      try{ if(window.OmaOpa&&window.OmaOpa.logOrder){ var _oitems=ol.map(function(x){ return {id:x.m.id,cat:x.m.cat,name:x.m.name,price:x.m.price,qty:x.q}; }); if(_free) _oitems.push({id:_free.id||'free',cat:'Voucher',name:'Gratis '+_free.name,price:0,qty:1}); window.OmaOpa.logOrder({ items: _oitems, total: grandTotal(), outlet: form.outlet, nama: form.nama, telp: form.telp, tgl: form.tgl, jam: form.jam, note: form.note, voucherCode:(selVoucher?selVoucher.code:''), voucherDisc:_disc }); } }catch(e){}
+      // pesanan dicatat dulu (maks 1,5 detik) baru pindah ke WhatsApp; ketuk ulang pesanan yang sama tidak dicatat dua kali
+      var catat=null;
+      try{ if(window.OmaOpa&&window.OmaOpa.logOrder&&msg!==pesanTerakhir){ var _oitems=ol.map(function(x){ return {id:x.m.id,cat:x.m.cat,name:x.m.name,price:x.m.price,qty:x.q}; }); if(_free) _oitems.push({id:_free.id||'free',cat:'Voucher',name:'Gratis '+_free.name,price:0,qty:1}); catat=window.OmaOpa.logOrder({ items: _oitems, total: grandTotal(), outlet: form.outlet, nama: form.nama, telp: form.telp, tgl: form.tgl, jam: form.jam, note: form.note, voucherCode:(selVoucher?selVoucher.code:''), voucherDisc:_disc }); pesanTerakhir=msg; } }catch(e){}
       var oArea=form.outletArea||''; if(!oArea){ for(var oi=0;oi<OUTLETS.length;oi++){ if(OUTLETS[oi].name===form.outlet){ oArea=String(OUTLETS[oi].area||''); break; } } }
       var waUrl='https://wa.me/'+waFor(form.outlet, oArea)+'?text='+encodeURIComponent(msg);
       if(err){ err.innerHTML='<a href="'+waUrl.replace(/"/g,'&quot;')+'" target="_blank" rel="noopener" style="display:block;background:#25D366;color:#fff;font-weight:900;text-align:center;text-decoration:none;border-radius:13px;padding:13px;margin-top:8px;box-shadow:0 3px 0 #1da851">Buka WhatsApp →</a><div class="cf-hint" style="text-align:center">Kalau tidak otomatis terbuka, ketuk tombol hijau ini.</div>'; try{ err.scrollIntoView({block:'center'}); }catch(e){} }
-      try{ window.location.href=waUrl; }catch(e){}
+      var sudah=false, keWa=function(){ if(sudah) return; sudah=true; try{ window.location.href=waUrl; }catch(e){} };
+      if(catat&&catat.then){ setTimeout(keWa,1500); catat.then(keWa,keWa); } else keWa();
     }
+    var pesanTerakhir='';
     function refreshOutlets(){ try{ if(window.OmaOpa&&window.OmaOpa.listPublicOutlets){ window.OmaOpa.listPublicOutlets().then(function(a){ if(a&&a.length){ OUTLETS=a; if(view==='form') renderForm(); } }).catch(function(){}); } }catch(e){} }
     function refreshMenu(){ try{ if(window.OmaOpa&&window.OmaOpa.listMenu){ window.OmaOpa.listMenu().then(function(a){ if(a&&a.length){ MENU=a; if(view==='list') render(); } }).catch(function(){}); } }catch(e){} }
     // aturan voucher spin (owner 13 Des 2026): maks 1 voucher spin per hari & tidak digabung voucher lain di hari yang sama
     function hariWib(ms){ return new Date(ms).toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'}); }
+    function hangusV(v){ var e=v.expiresAt, ms=e?(e.seconds?e.seconds*1000:new Date(e).getTime()):0; return !!(ms&&ms<Date.now()); }
     function loadMyVouchers(){ myVouchers=[]; try{ if(window.OmaOpa&&window.OmaOpa.getUser&&window.OmaOpa.getUser()&&window.OmaOpa.listVouchers){ window.OmaOpa.listVouchers().then(function(list){
       var hari=hariWib(Date.now()), spinHariIni=false, lainHariIni=false;
       (list||[]).forEach(function(v){ if(!v||v.status!=='terpakai'||v.jenis==='spin') return; var u=v.usedAt, ms=(u&&u.seconds)?u.seconds*1000:0; if(!ms||hariWib(ms)!==hari) return; if(v.fromSpin) spinHariIni=true; else lainHariIni=true; });
-      myVouchers=(list||[]).filter(function(v){return v&&(v.status==='aktif'||!v.status)&&(v.discType==='percent'||v.discType==='freeitem');}).map(function(v){
+      myVouchers=(list||[]).filter(function(v){return v&&(v.status==='aktif'||!v.status)&&(v.discType==='percent'||v.discType==='freeitem')&&!hangusV(v);}).map(function(v){
         var tahan=v.fromSpin?(spinHariIni?'sudah pakai 1 voucher spin hari ini':(lainHariIni?'tidak bisa digabung voucher lain hari ini':'')):(spinHariIni?'tidak bisa digabung voucher spin hari ini':'');
         return Object.assign({}, v, { tahan:tahan });
       });

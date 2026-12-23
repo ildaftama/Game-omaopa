@@ -551,7 +551,19 @@ function rewardIcon(rw){
 let rewardStock = {};      // id -> jumlah klaim
 let rewardCatalog = null;  // daftar efektif: default kode + override Firestore + reward custom
 function defaultRewards(){ return REWARDS.map(rw=>Object.assign({ note:'', active:true, icon:'' }, rw, { claimed:0 })); }
+// Koleksi rewards hanya terbaca setelah login. Tamu memakai salinan publik settings/katalogHadiah (judul & biaya saja, tanpa stok),
+// yang ditulis ulang setiap Admin Utama membuka atau mengubah tab Hadiah.
+async function katalogTamu(){
+  let it=[]; try{ const s=await getDoc(doc(db,'settings','katalogHadiah')); it=(s.exists()&&s.data().items)||[]; }catch(e){}
+  const list=(it.length?it:defaultRewards()).map(r=>({ id:String(r.id||''), title:String(r.title||''), note:String(r.note||''), cost:Number(r.cost)||0, icon:String(r.icon||''), active:true, limit:null, claimed:0 }));
+  list.sort((a,b)=>a.cost-b.cost); rewardCatalog=list; rewardStock={}; return list;
+}
+async function salinKatalogTamu(){
+  try{ const list=await loadRewardCatalog(); if(!list.length) return;
+    await setDoc(doc(db,'settings','katalogHadiah'), { items:list.filter(r=>r.active!==false).map(r=>({ id:r.id, title:r.title||'', note:r.note||'', cost:Number(r.cost)||0, icon:r.icon||'' })), updatedAt:serverTimestamp() }); }catch(e){}
+}
 async function loadRewardCatalog(){
+  if(!user) return katalogTamu();
   let docs={};
   try{ const snap=await getDocs(collection(db,'rewards')); snap.forEach(d=>{ docs[d.id]=d.data()||{}; }); }catch(e){}
   const num=(v)=> (typeof v==='number')?v:null;
@@ -602,6 +614,7 @@ async function isStaff(){
   if(!user) return false;
   try{ const s = await getDoc(doc(db,'staff',user.uid)); return s.exists(); }catch(e){ return false; }
 }
+function voucherHangus(v){ if(!v||!v.expiresAt) return false; const ms=(v.expiresAt.seconds)?v.expiresAt.seconds*1000:new Date(v.expiresAt).getTime(); return !isNaN(ms) && Date.now()>ms; }
 async function findVoucher(code){
   code=(code||'').trim().toUpperCase(); if(!code) return null;
   try{
@@ -619,13 +632,19 @@ async function getStaffOutlet(){
 async function markVoucherUsed(code){
   code=(code||'').trim().toUpperCase(); if(!code) throw {message:'Kode kosong.'};
   const outlet=await getStaffOutlet();
-  let data={};
-  try{ const s=await getDoc(doc(db,'vouchers',code)); if(s.exists()) data=s.data(); }catch(e){}
+  const vref=doc(db,'vouchers',code);
+  const s=await getDoc(vref); if(!s.exists()) throw {message:'Voucher tidak ditemukan.'};
+  const data=s.data()||{};
   if((data.jenis||'')==='spin') throw {message:'Ini TIKET SPIN, bukan voucher belanja. Tiket cuma dipakai member buat muter roda di aplikasi — jangan ditandai terpakai.'};
   if(data.expiresAt){ const expMs=(data.expiresAt.seconds)?data.expiresAt.seconds*1000:new Date(data.expiresAt).getTime(); if(!isNaN(expMs) && Date.now()>expMs) throw {message:'Voucher ini udah kadaluarsa, gak bisa dipakai lagi.'}; }
   // aturan voucher spin (owner 13 Des 2026), dicek di server: maks 1 voucher spin/hari & tidak dicampur voucher lain
   if(data.uid && data.status!=='terpakai'){ const r=await cekAturanVoucher(code); if(r && r.ok===false) throw {message:r.pesan||'Voucher ini belum bisa dipakai hari ini.'}; }
-  await setDoc(doc(db,'vouchers',code), { status:'terpakai', usedAt: serverTimestamp(), usedOutlet:outlet, usedBy:(user?user.uid:'') }, {merge:true});
+  // satu voucher hanya sekali: status diperiksa lagi saat menulis, jadi dua kasir yang membuka voucher yang sama tidak bisa sama-sama berhasil
+  await runTransaction(db, async (tx)=>{
+    const vs=await tx.get(vref); if(!vs.exists()) throw {message:'Voucher tidak ditemukan.'};
+    const v=vs.data()||{}; if(v.status==='terpakai') throw {message:'Voucher ini SUDAH DIPAKAI'+(v.usedOutlet?(' di '+v.usedOutlet):'')+'. Jangan berikan benefitnya lagi ya.'};
+    tx.set(vref, { status:'terpakai', usedAt: serverTimestamp(), usedOutlet:outlet, usedBy:(user?user.uid:'') }, {merge:true});
+  });
   pushToSheet({ type:'voucher', waktu:new Date().toISOString(), outlet:outlet, kode:code, title:data.title||'', nama:data.name||'', uid:data.uid||'' });
 }
 async function getMemberByUid(uid){
@@ -635,10 +654,12 @@ async function getMemberByUid(uid){
   catch(e){ return null; }
 }
 const EARN_PER_POINT = 4000;   // Rp per 1 poin
+const NOMINAL_MAKS = 50000000; // satu transaksi kasir (10 Des 2026: nomor HP terketik sebagai nominal, member dapat 223 juta poin)
 async function awardPoints(uid, nominal){
   uid=(uid||'').trim(); nominal=Math.max(0, Math.floor(Number(nominal)||0));
   if(!uid) throw {message:'UID kosong.'};
   if(nominal<=0) throw {message:'Nominal belanja tidak valid.'};
+  if(nominal>NOMINAL_MAKS) throw {message:'Nominal Rp'+nominal.toLocaleString('id-ID')+' terlalu besar. Cek lagi, mungkin yang terketik nomor HP.'};
   const pts=Math.floor(nominal/EARN_PER_POINT);
   if(pts<=0) throw {message:'Belanja minimal Rp'+EARN_PER_POINT.toLocaleString('id-ID')+' untuk dapat 1 poin.'};
   const outlet=await getStaffOutlet();
@@ -1277,7 +1298,7 @@ function renderRewards(){
   if(rwTab==='katalog'){
     body.innerHTML = (rewardCatalog||defaultRewards()).filter(rw=>rw.active!==false).map(rw=>{
       const claimed = rewardStock[rw.id]||0;
-      const lim = rw.limit||0;
+      const lim = user ? (rw.limit||0) : 0;   // sisa stok hanya diketahui setelah login
       const remain = lim ? Math.max(0, lim-claimed) : null;
       const habis = remain!==null && remain<=0;
       const low = remain!==null && remain>0 && remain<=Math.max(10, Math.round(lim*0.1));
@@ -2132,7 +2153,8 @@ async function removeStaff(uid){ if(!(await isSuper())) throw {message:'Khusus a
   logAudit('cabut_staff', 'Cabut akses staff (uid:'+uid+').'); }
 
 // ---- kelola reward ----
-async function listRewardsAdmin(){ return await loadRewardCatalog(); }
+let _katalogDisalin=false;
+async function listRewardsAdmin(){ const l=await loadRewardCatalog(); if(!_katalogDisalin && superFlag){ _katalogDisalin=true; salinKatalogTamu(); } return l; }
 async function saveReward(id, patch){
   if(!(await isSuper())) throw {message:'Khusus admin utama.'}; patch=patch||{};
   if(!id){ const t=(patch.title||'').trim(); if(!t) throw {message:'Judul reward wajib.'}; id=slug(t); }
@@ -2147,11 +2169,11 @@ async function saveReward(id, patch){
   if(patch.freeItemName!=null) data.freeItemName=String(patch.freeItemName||'');
   if(patch.freeItemPrice!=null && patch.freeItemPrice!=='') data.freeItemPrice=Math.max(0,Math.floor(Number(patch.freeItemPrice)||0));
   data.updatedAt=serverTimestamp();
-  await setDoc(doc(db,'rewards',id), data, {merge:true}); return { id:id };
+  await setDoc(doc(db,'rewards',id), data, {merge:true}); salinKatalogTamu(); return { id:id };
 }
-async function setRewardActive(id, active){ if(!(await isSuper())) throw {message:'Khusus admin utama.'}; await setDoc(doc(db,'rewards',(id||'').trim()), { active:!!active, updatedAt:serverTimestamp() },{merge:true}); }
+async function setRewardActive(id, active){ if(!(await isSuper())) throw {message:'Khusus admin utama.'}; await setDoc(doc(db,'rewards',(id||'').trim()), { active:!!active, updatedAt:serverTimestamp() },{merge:true}); salinKatalogTamu(); }
 async function resetRewardClaimed(id){ if(!(await isSuper())) throw {message:'Khusus admin utama.'}; await setDoc(doc(db,'rewards',(id||'').trim()), { claimed:0, updatedAt:serverTimestamp() },{merge:true}); }
-async function deleteReward(id){ if(!(await isSuper())) throw {message:'Khusus admin utama.'}; id=(id||'').trim(); if(REWARDS.some(function(r){return r.id===id;})){ await setDoc(doc(db,'rewards',id), { deleted:true, active:false, updatedAt:serverTimestamp() }, {merge:true}); } else { await deleteDoc(doc(db,'rewards',id)); } }
+async function deleteReward(id){ if(!(await isSuper())) throw {message:'Khusus admin utama.'}; id=(id||'').trim(); if(REWARDS.some(function(r){return r.id===id;})){ await setDoc(doc(db,'rewards',id), { deleted:true, active:false, updatedAt:serverTimestamp() }, {merge:true}); } else { await deleteDoc(doc(db,'rewards',id)); } salinKatalogTamu(); }
 
 // ---- voucher (admin) ----
 async function adminClearUsedVouchers(range){
@@ -2553,7 +2575,7 @@ async function setOrderStatus(id, status){ if(!(await isSuper())) throw {message
         if(voucherCode){
           // aturan voucher spin (1x sehari, tidak digabung) ikut berlaku di pesanan web
           try{ const at=await cekAturanVoucher(voucherCode); if(at && at.ok===false){ voucherWarn=true; voucherPesan=at.pesan||''; } }catch(e){}
-          if(!voucherPesan) try{ await runTransaction(db, async (tx)=>{ const vref=doc(db,'vouchers',voucherCode); const vs=await tx.get(vref); if(!vs.exists()){ voucherWarn=true; return; } const vd=vs.data()||{}; if(vd.status && vd.status!=='aktif'){ voucherWarn=true; return; } tx.set(vref, { status:'terpakai', usedAt:serverTimestamp(), usedVia:'order', usedOrder:id, usedBy:(user?user.uid:'') }, {merge:true}); }); }catch(e){ voucherWarn=true; }
+          if(!voucherPesan) try{ await runTransaction(db, async (tx)=>{ const vref=doc(db,'vouchers',voucherCode); const vs=await tx.get(vref); if(!vs.exists()){ voucherWarn=true; return; } const vd=vs.data()||{}; if(vd.status && vd.status!=='aktif'){ voucherWarn=true; return; } if(voucherHangus(vd)){ voucherWarn=true; voucherPesan='voucher ini sudah kadaluarsa.'; return; } tx.set(vref, { status:'terpakai', usedAt:serverTimestamp(), usedVia:'order', usedOrder:id, usedBy:(user?user.uid:'') }, {merge:true}); }); }catch(e){ voucherWarn=true; }
           if(!voucherWarn){ try{ pushToSheet({ type:'voucher', waktu:new Date().toISOString(), outlet:(d.outlet||''), kode:voucherCode, title:'', nama:(d.nama||''), uid:(d.uid||'') }); }catch(e){} }
         }
       } }
