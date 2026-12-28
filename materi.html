@@ -67,7 +67,7 @@ dialog{border:0;border-radius:14px;padding:24px;width:min(380px,calc(100vw - 28p
 <main class="w"><div class="hs" id="hs"></div><div id="dft"></div></main>
 <dialog id="dlg"><h2>Masuk untuk mengubah judul</h2><p>Khusus akun Master dan Manajer HRD.</p><form id="fm"><label>ID atau nomor HP<input id="fid" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password atau PIN<input id="fpw" type="password" autocomplete="current-password" required></label><p class="pe" id="pe" role="status"></p><div class="br"><button class="btn d" id="fb">Masuk</button><button type="button" class="btn g" id="fx">Batal</button></div></form></dialog>
 <dialog id="pdl" aria-label="Pratinjau materi"></dialog>
-<script src="/materi-daftar.js"></script>
+<script src="/materi-daftar.js?v=2"></script>
 <script type="module">
 const cfg={apiKey:'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg',authDomain:'oma-opa-game.firebaseapp.com',projectId:'oma-opa-game',appId:'1:737187594894:web:07e8fdd4dbb2e5fa903fdf'};
 const $=i=>document.getElementById(i),el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p)){if(v==null||v===false)continue;if(a==='class')e.className=v;else if(a in e)e[a]=v;else e.setAttribute(a,v)}e.append(...k.flat().filter(x=>x!=null&&x!==false));return e};
