@@ -48,7 +48,7 @@ fetch(`https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(
 async function server(){if(F)return F;const V='https://www.gstatic.com/firebasejs/12.14.0/firebase-',[A,U,S]=await Promise.all([import(V+'app.js'),import(V+'auth.js'),import(V+'firestore.js')]),ap=A.initializeApp(cfg,'materi'),au=U.getAuth(ap),db=S.getFirestore(ap),ambil=async(c,i)=>(await S.getDoc(S.doc(db,c,i))).data();
   const izin=async u=>{const em=u.email||'';if(em.endsWith('@forecast.omaopa.fun')){const d=await ambil('forecastUsers',u.uid);return d?.status==='active'&&d.role==='master'?d.name||'Master':null}
     if(em.endsWith('@phone.omaopa.fun')){const d=await ambil('staff',u.uid);return d?.master===true?d.name||d.nama||'Master':null}
-    const d=await ambil('karyawan',u.uid);return d?.peran==='manajerHrd'&&d.approvalStatus==='approved'&&d.active!==false?d.nama||d.name||'Manajer HRD':null};
+    const d=await ambil('karyawan',u.uid);return d?.peran==='manajerHrd'&&d.approvalStatus==='approved'&&d.active!==false?d.namaLengkap||'Manajer HRD':null};
   return F={siap:()=>au.authStateReady().then(()=>au.currentUser),izin,keluar:()=>U.signOut(au),simpan:(i,j)=>S.setDoc(S.doc(db,'materi',i),{judul:j,ubah:S.serverTimestamp()}),
     async masuk(id,pw){id=id.trim().toLowerCase();let hp=id.replace(/\D/g,'');const no=/^\+?[\d\s-]{9,}$/.test(id);if(no)hp=hp.replace(/^0/,'62').replace(/^8/,'628');const em=no?[hp+'@karyawan.omaopa.fun',hp+'@phone.omaopa.fun']:[id+'@akun.omaopa.fun',id+'@forecast.omaopa.fun'];let er;for(const e of em){try{return(await U.signInWithEmailAndPassword(au,e,pw)).user}catch(x){er=x;if(/network|too-many/.test(x.code))throw x}}throw er}}}
 $('fx').onclick=()=>$('dlg').close();
