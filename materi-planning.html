@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>Planning, Eksekusi, dan Evaluasi</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Materi training: Planning, Eksekusi, dan Evaluasi.">
+<meta property="og:title" content="Planning, Eksekusi, dan Evaluasi"><meta property="og:type" content="article"><meta property="og:image" content="https://omaopa.fun/materi-berkas/planning/01.webp">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<style>
+/* ===== Slide ===== */
+/* Navy #1B2A4A, terang #F5F7FA, amber #E8930C (planning), biru #24769A (eksekusi) */
+section { box-sizing: border-box; padding: 128px 128px 160px; background: #F5F7FA; color: #1B2A4A; font-family: 'Plus Jakarta Sans', Arial, sans-serif; }
+section div { box-sizing: border-box; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 120px; line-height: 1.04; font-weight: 800; letter-spacing: -0.03em; width: 900px; }
+h2 { font-size: 64px; line-height: 1.12; font-weight: 800; letter-spacing: -0.02em; }
+h3 { font-size: 40px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+p, li { font-size: 32px; line-height: 1.4; }
+.amber { background: #E8930C; color: #1B2A4A; }
+.blue { background: #24769A; color: #FDFEFF; }
+.navy, .dark { background: #1B2A4A; color: #F5F7FA; }
+.amber-t { color: #B86F00; } .blue-t { color: #24769A; } .navy-t { color: #1B2A4A; }
+
+/* Penanda tahap di kaki slide */
+.track { position: absolute; left: 128px; bottom: 64px; width: 900px; display: flex; gap: 40px; }
+.track p { font-size: 24px; line-height: 1.2; color: #5B6880; }
+.track .now { color: #1B2A4A; font-weight: 700; text-decoration: underline; text-underline-offset: 8px; }
+.note { position: absolute; right: 128px; bottom: 64px; width: 700px; text-align: right; font-size: 24px; line-height: 1.2; color: #5B6880; }
+
+/* Cover */
+.sub { margin-top: 40px; font-size: 32px; color: #C9D3E3; width: 900px; }
+.road { position: absolute; left: 0px; top: 470px; }
+.fl { position: absolute; left: 1576px; top: 334px; animation: pop 500ms 2.7s ease-out both; }
+.lb { position: absolute; width: 240px; font-weight: 700; animation: rise 500ms ease-out both; animation-delay: var(--d); }
+
+/* Pengertian */
+.huge { font-size: 120px; line-height: 1.04; letter-spacing: -0.03em; }
+.def { margin-top: 48px; width: 700px; font-size: 44px; line-height: 1.35; font-weight: 600; letter-spacing: -0.01em; }
+.art { position: absolute; left: 912px; top: 330px; animation: rise 700ms ease-out both; }
+
+/* Kartu */
+.cards, .flow { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 32px; margin-top: 72px; }
+.card { padding: 52px 44px; border-radius: 20px; min-height: 560px; }
+.cards .card { background: #FDFEFF; }
+.cards .card.amber { background: #E8930C; } .cards .card.blue { background: #24769A; } .cards .card.navy { background: #1B2A4A; }
+.card h3 { font-size: 44px; margin-bottom: 20px; }
+.ic { display: block; width: 104px; height: 104px; margin-bottom: 48px; }
+.ask { margin-top: 56px; font-size: 44px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+.sum { margin-top: 56px; }
+.sum .card { min-height: 620px; padding: 44px 40px; }
+.sum .q { font-weight: 700; margin-bottom: 28px; }
+.sum ol { margin: 0; padding-left: 40px; }
+.sum li { margin-bottom: 14px; }
+
+.mini { display: block; width: 440px; height: 220px; margin-bottom: 40px; }
+.ring { position: absolute; left: 640px; top: 320px; }
+.nd { position: absolute; width: 220px; height: 220px; border-radius: 110px; padding: 82px 0; text-align: center; }
+.nd p { font-size: 40px; line-height: 56px; font-weight: 800; letter-spacing: -0.01em; }
+.nk { position: absolute; font-size: 40px; line-height: 1.25; font-weight: 600; }
+.tg { position: absolute; left: 780px; top: 500px; width: 360px; text-align: center; font-size: 32px; font-weight: 700; }
+.sideart { position: absolute; left: 100px; top: 520px; }
+.tulis { position: absolute; left: 128px; top: 400px; }
+
+.dua { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 48px; }
+.cek { position: relative; height: 500px; border-radius: 20px; padding: 44px 48px; }
+.cek h3 { font-size: 44px; width: 460px; height: 120px; }
+.cek ul { margin: 28px 0 0; padding-left: 36px; }
+.cek li { margin-bottom: 10px; font-size: 32px; }
+.out { position: absolute; left: 48px; bottom: 36px; width: 700px; font-size: 40px; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em; }
+.kecil { position: absolute; right: 36px; top: 32px; }
+.dua + .ask { margin-top: 36px; }
+
+.what.amber .alamat { margin-top: 20px; font-size: 64px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; width: 860px; }
+.what .w900 { width: 900px; }
+.qrbox { position: absolute; left: 1090px; top: 189px; width: 702px; height: 702px; border-radius: 32px; background: #FDFEFF; }
+.qr { position: absolute; left: 18px; top: 18px; }
+.tumpuk { position: absolute; left: 104px; top: 762px; }
+
+.kata { width: 1560px; font-size: 88px; line-height: 1.14; font-weight: 800; letter-spacing: -0.03em; }
+.oleh { margin-top: 40px; font-size: 32px; font-weight: 600; }
+.kotak { position: absolute; top: 720px; width: 112px; height: 112px; border-radius: 16px; }
+.putih { background: #FDFEFF; }
+.ket { position: absolute; top: 856px; font-size: 32px; line-height: 1.25; font-weight: 700; }
+.hemat { opacity: 0; } .hemat.visible { opacity: 1; animation: pop 400ms ease-out both; animation-delay: calc(var(--i) * 90ms); }
+
+.gr { position: absolute; }
+.gr svg { position: absolute; left: 0; top: 0; }
+.akar { position: absolute; left: 128px; top: 440px; width: 340px; height: 260px; border-radius: 20px; padding: 44px 36px; }
+.akar p { font-size: 44px; line-height: 1.3; font-weight: 800; letter-spacing: -0.01em; }
+.cabang { position: absolute; left: 600px; width: 440px; height: 140px; border-radius: 20px; padding: 22px 32px; }
+.cabang p { font-size: 36px; line-height: 48px; font-weight: 700; letter-spacing: -0.01em; }
+.daun { position: absolute; left: 1172px; width: 620px; height: 212px; border-radius: 20px; background: #FDFEFF; }
+.daun p { position: absolute; left: 92px; width: 510px; font-size: 30px; line-height: 60px; font-weight: 600; }
+.kt { position: absolute; left: 28px; width: 40px; height: 40px; border: 4px solid #1B2A4A; border-radius: 10px; }
+.ct { position: absolute; width: 40px; height: 40px; border-radius: 10px; background: #1E7F5C; }
+.ct svg, .ct2 svg { position: absolute; left: 0; top: 0; }
+.ct2 { position: absolute; left: 412px; top: 392px; width: 96px; height: 96px; border-radius: 48px; background: #1E7F5C; }
+.tampak { opacity: 0; } .tampak.visible { opacity: 1; transition: opacity 400ms ease-out; }
+
+/* Langkah */
+.heads { display: flex; gap: 32px; margin-top: 44px; padding-left: 104px; }
+.heads p { font-size: 24px; font-weight: 700; color: #5B6880; }
+.heads .h1c { width: 600px; }
+.steps { margin-top: 12px; }
+.step { display: flex; align-items: center; gap: 32px; border-top: 2px solid #CBD4E1; padding: 18px 0; }
+.s4 .step { padding: 32px 0; }
+.lk { display: flex; align-items: center; gap: 32px; width: 704px; }
+.no { width: 72px; height: 72px; border-radius: 36px; text-align: center; font-size: 32px; line-height: 72px; font-weight: 800; }
+.step h3 { width: 600px; }
+.muncul { opacity: 0; } .muncul.visible { opacity: 1; animation: rise 450ms ease-out; }
+.tulis-ex { opacity: 0; } .tulis-ex.visible { opacity: 1; animation: tulis 700ms ease-out; }
+@keyframes tulis { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+.ex { width: 928px; color: #3F4D68; }
+.tri p { line-height: 48px; }
+.tri strong { display: inline-block; width: 48px; font-weight: 800; color: #B86F00; }
+#p3 .step { padding: 13px 0; }
+#p3 .heads { margin-top: 32px; }
+
+/* Yang perlu diperhatikan */
+.side { position: absolute; left: 0; top: 0; width: 680px; height: 1080px; padding: 128px 72px 128px 128px; }
+.care { position: absolute; left: 776px; top: 128px; width: 1016px; height: 824px; display: flex; flex-direction: column; justify-content: space-between; }
+.item { border-top: 4px solid #1B2A4A; padding-top: 32px; height: 250px; }
+.item h3 { font-size: 64px; line-height: 1.12; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 16px; }
+
+/* Praktik */
+.five { position: absolute; left: 128px; bottom: 128px; width: 1664px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr; gap: 32px; }
+.five p { border-top: 6px solid #1B2A4A; padding-top: 28px; font-size: 40px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+
+/* Animasi: poin muncul satu per satu setiap klik */
+.pop { opacity: 0; }
+.pop.visible { opacity: 1; animation: pop 450ms ease-out; }
+.rise { animation: rise 500ms ease-out both; animation-delay: calc(var(--i) * 150ms); }
+@keyframes pop { 0% { opacity: 0; transform: scale(0.8); } 65% { opacity: 1; transform: scale(1.04); } 100% { opacity: 1; transform: scale(1); } }
+.bln { position: absolute; top: 248px; width: 554px; height: 320px; border-left: 3px solid #B7C3D4; }
+.bln p { padding-left: 20px; font-size: 36px; line-height: 1.2; font-weight: 700; }
+.pita { position: absolute; height: 72px; border-radius: 12px; }
+.pita p { padding: 0 24px; font-size: 32px; line-height: 72px; font-weight: 700; }
+.ram { background: #F6D5CE; color: #7E2415; } .leb { background: #B8432F; } .leb p { position: absolute; left: 125px; top: 0; width: 250px; padding: 0 0 0 16px; }
+.tiga { position: absolute; left: 128px; top: 640px; width: 1664px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 48px; }
+.tiga > div { border-top: 6px solid #1B2A4A; padding-top: 24px; }
+.tiga h3 { font-size: 44px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 12px; }
+.tiga p { font-size: 34px; line-height: 1.35; }
+#program .side p { margin-top: 48px; font-size: 40px; line-height: 1.35; font-weight: 600; }
+.prg { position: absolute; left: 776px; top: 128px; width: 1016px; }
+.pk, .pb { display: grid; grid-template-columns: 420px 268px 1fr; gap: 24px; align-items: center; }
+.pk p { font-size: 28px; line-height: 1.2; font-weight: 700; color: #5B6880; }
+.pk { padding-bottom: 20px; }
+.pb { border-top: 4px solid #1B2A4A; height: 180px; }
+.pb h3 { font-size: 40px; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em; }
+.pb p { font-size: 32px; line-height: 1.3; }
+@keyframes rise { from { opacity: 0; transform: translateY(80px); } to { opacity: 1; transform: translateY(0); } }
+
+section{position:relative;width:1920px;height:1080px;overflow:hidden}x-shape{display:block}x-shape[kind=arrow-right]{clip-path:polygon(0 30%,60% 30%,60% 0,100% 50%,60% 100%,60% 70%,0 70%)}x-shape[kind=arrow-down]{clip-path:polygon(30% 0,70% 0,70% 60%,100% 60%,50% 100%,0 60%,30% 60%)}x-icon{display:block;border:6px solid currentColor;box-sizing:border-box;border-radius:50%}
+/* ===== Halaman ===== */
+body{margin:0;background:#E9EDF3;color:#1B2A4A;font:400 14px/1.5 'Plus Jakarta Sans',Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+button,.kb{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text-decoration:none;touch-action:manipulation}:focus-visible{outline:3px solid #F2B14A;outline-offset:2px}
+#hd{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #D8DFE9}#hd>div{max-width:1120px;margin:0 auto;padding:0 18px;height:58px;display:flex;align-items:center;gap:14px;box-sizing:border-box}
+#hd .kb{white-space:nowrap;color:#36517F;padding:8px 0}#jd{flex:1;min-width:0;font-size:15px;line-height:1.3;font-weight:600;letter-spacing:0;width:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pres{min-height:40px;padding:0 16px;border-radius:10px;background:#E8930C;font-weight:600;white-space:nowrap}#pres:hover{background:#F5A52B}
+#baca{max-width:1120px;margin:0 auto;padding:20px 18px 60px;display:grid;gap:18px;box-sizing:border-box}
+.bk{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#fff;box-shadow:0 1px 4px #1b2a4a26;cursor:pointer}.bi{width:1920px;height:1080px;transform-origin:0 0;transform:scale(var(--s,.5))}
+#pt{position:fixed;inset:0;z-index:20;background:#0E1730;overflow:hidden;touch-action:manipulation;user-select:none}#pt[hidden]{display:none}
+#pg{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden}#pg>section{position:absolute;inset:0;animation:msk .32s ease-out}#pg.mdr>section{animation:none}@keyframes msk{from{transform:translateX(70px);opacity:.2}to{transform:none;opacity:1}}
+#kt{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;background:#0E1730e6;color:#fff;border-radius:12px;padding:4px;transition:opacity .25s;z-index:2}#kt.smb{opacity:0;pointer-events:none}#kt button{min-width:44px;height:42px;padding:0 10px;border-radius:9px;font-size:14px}#kt button:hover{background:#ffffff22}#kt span{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+#pt.ptr #kt{left:14px;bottom:auto;top:50%;transform:translate(-50%,-50%) rotate(90deg) translateY(-22px)}
+@media(max-width:560px){#hd>div{gap:10px;padding:0 12px}#baca{padding:12px 12px 40px;gap:12px}#pres{padding:0 12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media print{@page{size:13.333in 7.5in;margin:0}#hd,#pt{display:none}#baca{display:block;padding:0;max-width:none}.bk{border-radius:0;box-shadow:none;break-after:page}}
+</style></head><body>
+<header id="hd"><div><a class="kb" href="/materi">‹ Materi</a><h1 id="jd">Planning, Eksekusi, dan Evaluasi</h1><button id="pres">Presentasikan</button></div></header>
+<main id="baca">
+<div class="bk" data-n="1"><div class="bi"><section id="cover" lang="id" class="dark">
+<svg class="road" width="1680" height="560" viewBox="-80 0 1680 560" aria-label="Garis kusut yang berubah menjadi jalan menuju bendera, melewati planning, eksekusi, dan evaluasi"><defs><linearGradient id="gr" gradientUnits="userSpaceOnUse" x1="160" y1="0" x2="1510" y2="0"><stop offset="0.25" stop-color="#6F7F9C"/><stop offset="0.5" stop-color="#E8930C"/><stop offset="0.78" stop-color="#4FA9CF"/><stop offset="1" stop-color="#FDFEFF"/></linearGradient></defs><path d="M-120 400C40 330 150 240 250 260S410 460 300 480 130 390 290 290 580 220 530 390 270 500 370 320 680 200 660 360 480 500 570 440 750 390 910 370 1070 340 1170 280 1320 200 1420 120L1510 40" fill="none" stroke="url(#gr)" stroke-width="16" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="0"><animate attributeName="stroke-dashoffset" values="1;0" dur="2.8s" begin="0s"/></path><circle cx="910" cy="370" r="30" fill="#E8930C" stroke="#1B2A4A" stroke-width="10"><animate attributeName="opacity" values="0;0;0;0;0;0;1;1;1;1;1" dur="2.8s" begin="0s"/></circle><circle cx="1170" cy="280" r="30" fill="#4FA9CF" stroke="#1B2A4A" stroke-width="10"><animate attributeName="opacity" values="0;0;0;0;0;0;0;1;1;1;1" dur="2.8s" begin="0s"/></circle><circle cx="1420" cy="120" r="30" fill="#FDFEFF" stroke="#1B2A4A" stroke-width="10"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;1;1;1" dur="2.8s" begin="0s"/></circle></svg>
+<h1>Dari Rencana Menjadi Hasil</h1>
+<p class="sub">Training Manajer: Planning, Eksekusi, dan Evaluasi</p>
+<p class="lb" style="left:950px;top:886px;--d:1.7s">Planning</p><p class="lb" style="left:1220px;top:798px;--d:2s">Eksekusi</p><p class="lb" style="left:1490px;top:640px;--d:2.3s">Evaluasi</p>
+<svg class="fl" width="150" height="190" viewBox="0 0 150 190" data-alt="decorative"><path d="M12 180V14" stroke="#FDFEFF" stroke-width="14" stroke-linecap="round"/><path d="M18 14H142L112 52L142 90H18Z" fill="#E8930C"/></svg>
+</section></div></div>
+<div class="bk" data-n="2"><div class="bi"><section id="tahap" lang="id">
+<h2>Tiga tahap yang saling terhubung</h2>
+<svg class="ring" width="640" height="640" viewBox="0 0 640 640" aria-label="Lingkaran yang terus berputar menghubungkan tiga tahap"><circle cx="320" cy="320" r="300" fill="none" stroke="#CBD4E1" stroke-width="12"/><g transform="translate(320 320)"><g><circle cx="0" cy="-300" r="17" fill="#E8930C"/><animateTransform attributeName="transform" type="rotate" values="0;360" dur="9s" repeatCount="indefinite"/></g></g><g transform="translate(320 320)"><g><circle cx="0" cy="-300" r="17" fill="#24769A"/><animateTransform attributeName="transform" type="rotate" values="120;480" dur="9s" repeatCount="indefinite"/></g></g><g transform="translate(320 320)"><g><circle cx="0" cy="-300" r="17" fill="#1B2A4A"/><animateTransform attributeName="transform" type="rotate" values="240;600" dur="9s" repeatCount="indefinite"/></g></g></svg>
+<div class="nd amber fragment pop" data-fragment-index="1" style="left:850px;top:230px"><p>Planning</p></div>
+<p class="nk fragment muncul" data-fragment-index="1" style="left:1190px;top:290px;width:560px">Mau ke mana, dan bagaimana caranya?</p>
+<div class="nd blue fragment pop" data-fragment-index="2" style="left:1110px;top:680px"><p>Eksekusi</p></div>
+<p class="nk fragment muncul" data-fragment-index="2" style="left:1370px;top:746px;width:422px">Sudah berjalan atau belum?</p>
+<div class="nd navy fragment pop" data-fragment-index="3" style="left:590px;top:680px"><p>Evaluasi</p></div>
+<p class="nk fragment muncul" data-fragment-index="3" style="left:128px;top:746px;width:422px;text-align:right">Berhasil atau tidak, dan mengapa?</p>
+<p class="tg fragment pop" data-fragment-index="4">Hasil evaluasi menjadi dasar planning berikutnya</p>
+</section></div></div>
+<div class="bk" data-n="3"><div class="bi"><section id="p1" lang="id" class="amber what">
+<h2 class="huge">Planning</h2>
+<p class="def">Menentukan tujuan, cara mencapainya, dan alasan memilih cara tersebut.</p>
+<svg class="art" width="880" height="500" viewBox="0 0 880 500" aria-label="Jalur titik-titik tersusun sampai ke bendera tujuan"><circle cx="60" cy="430" r="30" fill="#1B2A4A"/><circle cx="88" cy="426" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="114" cy="416" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="137" cy="401" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="159" cy="381" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="180" cy="360" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="201" cy="338" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="224" cy="315" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="248" cy="295" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="275" cy="278" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="306" cy="266" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;0;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="340" cy="259" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;0;0;1;1;1;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="380" cy="260" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;0;0;0;1;1;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="424" cy="263" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;0;0;0;0;1;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="463" cy="262" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;0;0;0;0;0;1;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="499" cy="256" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;1;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="531" cy="247" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;1;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="560" cy="236" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;1;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="587" cy="221" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;1;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="611" cy="205" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;1;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="635" cy="187" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;1;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="657" cy="169" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;1;1;1;1" dur="2.2s" begin="0s"/></circle><circle cx="678" cy="149" r="9" fill="#1B2A4A"><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;1;1;1" dur="2.2s" begin="0s"/></circle><g><path d="M700 150V10" stroke="#1B2A4A" stroke-width="16" stroke-linecap="round"/><path d="M706 14H846L812 56L846 98H706Z" fill="#FDFEFF"/><animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;1;1" dur="2.6s" begin="0s"/><animateTransform attributeName="transform" type="translate" values="0 60;0 60;0 60;0 60;0 60;0 60;0 60;0 60;0 60;0 -14;0 0" dur="2.6s" begin="0s"/></g></svg>
+</section></div></div>
+<div class="bk" data-n="4"><div class="bi"><section id="game" lang="id" class="amber what">
+<h2 class="huge w900">Mengapa planning penting?</h2>
+<p class="def fragment muncul" data-fragment-index="1">Kita buktikan lewat game. Pindai kode ini atau buka:</p>
+<p class="alamat fragment muncul" data-fragment-index="1">omaopa.fun/gameplanning</p>
+<svg class="tumpuk" width="528" height="264" viewBox="0 0 528 264" aria-label="Satu kartu di antara lima kartu naik dan menyala"><g transform="scale(1.2)"><rect x="20" y="95" width="70" height="100" rx="10" fill="#F6C679"/><rect x="102" y="95" width="70" height="100" rx="10" fill="#F6C679"/><rect x="184" y="50" width="70" height="100" rx="10" fill="#1B2A4A"><animate attributeName="y" values="95;95;50;50;50;50;95" dur="5s" repeatCount="indefinite"/><animate attributeName="fill" values="#F6C679;#F6C679;#1B2A4A;#1B2A4A;#1B2A4A;#1B2A4A;#F6C679" dur="5s" repeatCount="indefinite"/></rect><rect x="266" y="95" width="70" height="100" rx="10" fill="#F6C679"/><rect x="348" y="95" width="70" height="100" rx="10" fill="#F6C679"/><path d="M203 100L215 113L237 86" fill="none" stroke="#FDFEFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="opacity" values="0;0;0;1;1;1;0" dur="5s" repeatCount="indefinite"/></path></g></svg>
+<div class="qrbox fragment pop" data-fragment-index="1"><svg class="qr" width="666" height="666" viewBox="0 0 666 666" aria-label="Kode QR menuju omaopa.fun/gameplanning"><path d="M72 72h18v18h-18zM90 72h18v18h-18zM108 72h18v18h-18zM126 72h18v18h-18zM144 72h18v18h-18zM162 72h18v18h-18zM180 72h18v18h-18zM324 72h18v18h-18zM342 72h18v18h-18zM360 72h18v18h-18zM378 72h18v18h-18zM396 72h18v18h-18zM468 72h18v18h-18zM486 72h18v18h-18zM504 72h18v18h-18zM522 72h18v18h-18zM540 72h18v18h-18zM558 72h18v18h-18zM576 72h18v18h-18zM72 90h18v18h-18zM180 90h18v18h-18zM270 90h18v18h-18zM306 90h18v18h-18zM360 90h18v18h-18zM468 90h18v18h-18zM576 90h18v18h-18zM72 108h18v18h-18zM108 108h18v18h-18zM126 108h18v18h-18zM144 108h18v18h-18zM180 108h18v18h-18zM252 108h18v18h-18zM270 108h18v18h-18zM306 108h18v18h-18zM360 108h18v18h-18zM378 108h18v18h-18zM468 108h18v18h-18zM504 108h18v18h-18zM522 108h18v18h-18zM540 108h18v18h-18zM576 108h18v18h-18zM72 126h18v18h-18zM108 126h18v18h-18zM126 126h18v18h-18zM144 126h18v18h-18zM180 126h18v18h-18zM216 126h18v18h-18zM252 126h18v18h-18zM306 126h18v18h-18zM342 126h18v18h-18zM360 126h18v18h-18zM378 126h18v18h-18zM396 126h18v18h-18zM414 126h18v18h-18zM468 126h18v18h-18zM504 126h18v18h-18zM522 126h18v18h-18zM540 126h18v18h-18zM576 126h18v18h-18zM72 144h18v18h-18zM108 144h18v18h-18zM126 144h18v18h-18zM144 144h18v18h-18zM180 144h18v18h-18zM234 144h18v18h-18zM252 144h18v18h-18zM270 144h18v18h-18zM306 144h18v18h-18zM396 144h18v18h-18zM468 144h18v18h-18zM504 144h18v18h-18zM522 144h18v18h-18zM540 144h18v18h-18zM576 144h18v18h-18zM72 162h18v18h-18zM180 162h18v18h-18zM216 162h18v18h-18zM252 162h18v18h-18zM270 162h18v18h-18zM288 162h18v18h-18zM342 162h18v18h-18zM378 162h18v18h-18zM396 162h18v18h-18zM432 162h18v18h-18zM468 162h18v18h-18zM576 162h18v18h-18zM72 180h18v18h-18zM90 180h18v18h-18zM108 180h18v18h-18zM126 180h18v18h-18zM144 180h18v18h-18zM162 180h18v18h-18zM180 180h18v18h-18zM216 180h18v18h-18zM252 180h18v18h-18zM288 180h18v18h-18zM324 180h18v18h-18zM360 180h18v18h-18zM396 180h18v18h-18zM432 180h18v18h-18zM468 180h18v18h-18zM486 180h18v18h-18zM504 180h18v18h-18zM522 180h18v18h-18zM540 180h18v18h-18zM558 180h18v18h-18zM576 180h18v18h-18zM216 198h18v18h-18zM234 198h18v18h-18zM342 198h18v18h-18zM432 198h18v18h-18zM90 216h18v18h-18zM108 216h18v18h-18zM180 216h18v18h-18zM234 216h18v18h-18zM288 216h18v18h-18zM306 216h18v18h-18zM324 216h18v18h-18zM342 216h18v18h-18zM432 216h18v18h-18zM468 216h18v18h-18zM486 216h18v18h-18zM522 216h18v18h-18zM72 234h18v18h-18zM90 234h18v18h-18zM162 234h18v18h-18zM198 234h18v18h-18zM306 234h18v18h-18zM342 234h18v18h-18zM378 234h18v18h-18zM414 234h18v18h-18zM432 234h18v18h-18zM468 234h18v18h-18zM486 234h18v18h-18zM522 234h18v18h-18zM540 234h18v18h-18zM558 234h18v18h-18zM576 234h18v18h-18zM72 252h18v18h-18zM144 252h18v18h-18zM162 252h18v18h-18zM180 252h18v18h-18zM198 252h18v18h-18zM216 252h18v18h-18zM234 252h18v18h-18zM252 252h18v18h-18zM288 252h18v18h-18zM324 252h18v18h-18zM360 252h18v18h-18zM414 252h18v18h-18zM450 252h18v18h-18zM504 252h18v18h-18zM522 252h18v18h-18zM576 252h18v18h-18zM72 270h18v18h-18zM108 270h18v18h-18zM126 270h18v18h-18zM162 270h18v18h-18zM252 270h18v18h-18zM270 270h18v18h-18zM306 270h18v18h-18zM324 270h18v18h-18zM360 270h18v18h-18zM396 270h18v18h-18zM468 270h18v18h-18zM486 270h18v18h-18zM504 270h18v18h-18zM72 288h18v18h-18zM108 288h18v18h-18zM144 288h18v18h-18zM180 288h18v18h-18zM198 288h18v18h-18zM216 288h18v18h-18zM252 288h18v18h-18zM270 288h18v18h-18zM288 288h18v18h-18zM306 288h18v18h-18zM342 288h18v18h-18zM414 288h18v18h-18zM432 288h18v18h-18zM450 288h18v18h-18zM468 288h18v18h-18zM522 288h18v18h-18zM558 288h18v18h-18zM90 306h18v18h-18zM108 306h18v18h-18zM126 306h18v18h-18zM252 306h18v18h-18zM270 306h18v18h-18zM342 306h18v18h-18zM378 306h18v18h-18zM396 306h18v18h-18zM414 306h18v18h-18zM432 306h18v18h-18zM468 306h18v18h-18zM522 306h18v18h-18zM576 306h18v18h-18zM72 324h18v18h-18zM90 324h18v18h-18zM108 324h18v18h-18zM162 324h18v18h-18zM180 324h18v18h-18zM216 324h18v18h-18zM252 324h18v18h-18zM306 324h18v18h-18zM324 324h18v18h-18zM342 324h18v18h-18zM378 324h18v18h-18zM396 324h18v18h-18zM414 324h18v18h-18zM468 324h18v18h-18zM522 324h18v18h-18zM540 324h18v18h-18zM576 324h18v18h-18zM90 342h18v18h-18zM198 342h18v18h-18zM216 342h18v18h-18zM234 342h18v18h-18zM252 342h18v18h-18zM270 342h18v18h-18zM324 342h18v18h-18zM342 342h18v18h-18zM396 342h18v18h-18zM414 342h18v18h-18zM432 342h18v18h-18zM450 342h18v18h-18zM522 342h18v18h-18zM558 342h18v18h-18zM144 360h18v18h-18zM180 360h18v18h-18zM234 360h18v18h-18zM324 360h18v18h-18zM342 360h18v18h-18zM360 360h18v18h-18zM432 360h18v18h-18zM468 360h18v18h-18zM486 360h18v18h-18zM576 360h18v18h-18zM162 378h18v18h-18zM252 378h18v18h-18zM270 378h18v18h-18zM288 378h18v18h-18zM324 378h18v18h-18zM414 378h18v18h-18zM432 378h18v18h-18zM450 378h18v18h-18zM468 378h18v18h-18zM486 378h18v18h-18zM522 378h18v18h-18zM540 378h18v18h-18zM576 378h18v18h-18zM72 396h18v18h-18zM90 396h18v18h-18zM108 396h18v18h-18zM144 396h18v18h-18zM162 396h18v18h-18zM180 396h18v18h-18zM198 396h18v18h-18zM234 396h18v18h-18zM252 396h18v18h-18zM288 396h18v18h-18zM306 396h18v18h-18zM324 396h18v18h-18zM342 396h18v18h-18zM360 396h18v18h-18zM378 396h18v18h-18zM396 396h18v18h-18zM414 396h18v18h-18zM432 396h18v18h-18zM504 396h18v18h-18zM576 396h18v18h-18zM108 414h18v18h-18zM126 414h18v18h-18zM144 414h18v18h-18zM234 414h18v18h-18zM270 414h18v18h-18zM288 414h18v18h-18zM306 414h18v18h-18zM432 414h18v18h-18zM450 414h18v18h-18zM468 414h18v18h-18zM522 414h18v18h-18zM558 414h18v18h-18zM576 414h18v18h-18zM72 432h18v18h-18zM90 432h18v18h-18zM126 432h18v18h-18zM180 432h18v18h-18zM216 432h18v18h-18zM234 432h18v18h-18zM252 432h18v18h-18zM270 432h18v18h-18zM342 432h18v18h-18zM360 432h18v18h-18zM432 432h18v18h-18zM450 432h18v18h-18zM468 432h18v18h-18zM486 432h18v18h-18zM504 432h18v18h-18zM522 432h18v18h-18zM216 450h18v18h-18zM324 450h18v18h-18zM342 450h18v18h-18zM360 450h18v18h-18zM378 450h18v18h-18zM432 450h18v18h-18zM504 450h18v18h-18zM522 450h18v18h-18zM558 450h18v18h-18zM576 450h18v18h-18zM72 468h18v18h-18zM90 468h18v18h-18zM108 468h18v18h-18zM126 468h18v18h-18zM144 468h18v18h-18zM162 468h18v18h-18zM180 468h18v18h-18zM252 468h18v18h-18zM324 468h18v18h-18zM342 468h18v18h-18zM360 468h18v18h-18zM432 468h18v18h-18zM468 468h18v18h-18zM504 468h18v18h-18zM522 468h18v18h-18zM540 468h18v18h-18zM576 468h18v18h-18zM72 486h18v18h-18zM180 486h18v18h-18zM252 486h18v18h-18zM270 486h18v18h-18zM288 486h18v18h-18zM306 486h18v18h-18zM342 486h18v18h-18zM360 486h18v18h-18zM414 486h18v18h-18zM432 486h18v18h-18zM504 486h18v18h-18zM522 486h18v18h-18zM576 486h18v18h-18zM72 504h18v18h-18zM108 504h18v18h-18zM126 504h18v18h-18zM144 504h18v18h-18zM180 504h18v18h-18zM360 504h18v18h-18zM414 504h18v18h-18zM432 504h18v18h-18zM450 504h18v18h-18zM468 504h18v18h-18zM486 504h18v18h-18zM504 504h18v18h-18zM576 504h18v18h-18zM72 522h18v18h-18zM108 522h18v18h-18zM126 522h18v18h-18zM144 522h18v18h-18zM180 522h18v18h-18zM234 522h18v18h-18zM270 522h18v18h-18zM306 522h18v18h-18zM324 522h18v18h-18zM414 522h18v18h-18zM432 522h18v18h-18zM486 522h18v18h-18zM504 522h18v18h-18zM522 522h18v18h-18zM558 522h18v18h-18zM72 540h18v18h-18zM108 540h18v18h-18zM126 540h18v18h-18zM144 540h18v18h-18zM180 540h18v18h-18zM216 540h18v18h-18zM234 540h18v18h-18zM270 540h18v18h-18zM324 540h18v18h-18zM342 540h18v18h-18zM378 540h18v18h-18zM396 540h18v18h-18zM450 540h18v18h-18zM504 540h18v18h-18zM558 540h18v18h-18zM576 540h18v18h-18zM72 558h18v18h-18zM180 558h18v18h-18zM216 558h18v18h-18zM234 558h18v18h-18zM252 558h18v18h-18zM270 558h18v18h-18zM324 558h18v18h-18zM342 558h18v18h-18zM360 558h18v18h-18zM396 558h18v18h-18zM432 558h18v18h-18zM522 558h18v18h-18zM72 576h18v18h-18zM90 576h18v18h-18zM108 576h18v18h-18zM126 576h18v18h-18zM144 576h18v18h-18zM162 576h18v18h-18zM180 576h18v18h-18zM234 576h18v18h-18zM252 576h18v18h-18zM306 576h18v18h-18zM342 576h18v18h-18zM360 576h18v18h-18zM396 576h18v18h-18zM432 576h18v18h-18zM450 576h18v18h-18zM468 576h18v18h-18zM486 576h18v18h-18zM504 576h18v18h-18zM522 576h18v18h-18zM576 576h18v18h-18z" fill="#1B2A4A"/></svg></div>
+</section></div></div>
+<div class="bk" data-n="5"><div class="bi"><section id="p2" lang="id">
+<h2>Mengapa planning penting?</h2>
+<div class="cards">
+<div class="card fragment pop"><svg class="mini" width="440" height="220" viewBox="0 0 440 220" aria-label="Satu kartu di antara lima kartu naik dan menyala"><rect x="20" y="95" width="70" height="100" rx="10" fill="#CBD4E1"/><rect x="102" y="95" width="70" height="100" rx="10" fill="#CBD4E1"/><rect x="184" y="50" width="70" height="100" rx="10" fill="#E8930C"><animate attributeName="y" values="95;95;50;50;50;50;95" dur="5s" repeatCount="indefinite"/><animate attributeName="fill" values="#CBD4E1;#CBD4E1;#E8930C;#E8930C;#E8930C;#E8930C;#CBD4E1" dur="5s" repeatCount="indefinite"/></rect><rect x="266" y="95" width="70" height="100" rx="10" fill="#CBD4E1"/><rect x="348" y="95" width="70" height="100" rx="10" fill="#CBD4E1"/><path d="M203 100L215 113L237 86" fill="none" stroke="#1B2A4A" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="opacity" values="0;0;0;1;1;1;0" dur="5s" repeatCount="indefinite"/></path></svg>
+<h3>Prioritas jelas</h3><p>Tim tahu mana yang harus didahulukan</p></div>
+<div class="card fragment pop"><svg class="mini" width="440" height="220" viewBox="0 0 440 220" aria-label="Kalender dengan tanda merah yang berkurang satu per satu"><rect x="62" y="34" width="44" height="44" rx="8" fill="#CBD4E1"/><rect x="116" y="34" width="44" height="44" rx="8" fill="#B8432F"></rect><rect x="170" y="34" width="44" height="44" rx="8" fill="#CBD4E1"/><rect x="224" y="34" width="44" height="44" rx="8" fill="#CBD4E1"><animate attributeName="fill" values="#B8432F;#B8432F;#CBD4E1;#CBD4E1;#CBD4E1;#CBD4E1;#CBD4E1;#CBD4E1;#CBD4E1;#B8432F" dur="6s" repeatCount="indefinite"/></rect><rect x="278" y="34" width="44" height="44" rx="8" fill="#CBD4E1"/><rect x="332" y="34" width="44" height="44" rx="8" fill="#CBD4E1"/><rect x="62" y="90" width="44" height="44" rx="8" fill="#CBD4E1"><animate attributeName="fill" values="#B8432F;#B8432F;#B8432F;#CBD4E1;#CBD4E1;#CBD4E1;#CBD4E1;#CBD4E1;#CBD4E1;#B8432F" dur="6s" repeatCount="indefinite"/></rect><rect x="116" y="90" width="44" height="44" rx="8" fill="#CBD4E1"/><rect x="170" y="90" width="44" height="44" rx="8" fill="#CBD4E1"><animate attributeName="fill" values="#B8432F;#B8432F;#B8432F;#B8432F;#CBD4E1;#CBD4E1;#CBD4E1;#CBD4E1;#CBD4E1;#B8432F" dur="6s" repeatCount="indefinite"/></rect><rect x="224" y="90" width="44" height="44" rx="8" fill="#CBD4E1"/><rect x="278" y="90" width="44" height="44" rx="8" fill="#CBD4E1"><animate attributeName="fill" values="#B8432F;#B8432F;#B8432F;#B8432F;#B8432F;#CBD4E1;#CBD4E1;#CBD4E1;#CBD4E1;#B8432F" dur="6s" repeatCount="indefinite"/></rect><rect x="332" y="90" width="44" height="44" rx="8" fill="#CBD4E1"/><rect x="62" y="146" width="44" height="44" rx="8" fill="#CBD4E1"/><rect x="116" y="146" width="44" height="44" rx="8" fill="#CBD4E1"><animate attributeName="fill" values="#B8432F;#B8432F;#B8432F;#B8432F;#B8432F;#B8432F;#CBD4E1;#CBD4E1;#CBD4E1;#B8432F" dur="6s" repeatCount="indefinite"/></rect><rect x="170" y="146" width="44" height="44" rx="8" fill="#CBD4E1"/><rect x="224" y="146" width="44" height="44" rx="8" fill="#CBD4E1"/><rect x="278" y="146" width="44" height="44" rx="8" fill="#CBD4E1"><animate attributeName="fill" values="#B8432F;#B8432F;#B8432F;#B8432F;#B8432F;#B8432F;#B8432F;#CBD4E1;#CBD4E1;#B8432F" dur="6s" repeatCount="indefinite"/></rect><rect x="332" y="146" width="44" height="44" rx="8" fill="#CBD4E1"/></svg>
+<h3>Pekerjaan mendadak berkurang</h3><p>Kebutuhan disiapkan sejak awal</p></div>
+<div class="card fragment pop"><svg class="mini" width="440" height="220" viewBox="0 0 440 220" aria-label="Batang grafik naik sampai menyentuh garis target"><rect x="100" y="140" width="66" height="60" rx="6" fill="#CBD4E1"></rect><rect x="188" y="105" width="66" height="95" rx="6" fill="#CBD4E1"></rect><rect x="276" y="50" width="66" height="150" rx="6" fill="#E8930C"><animate attributeName="height" values="40;40;150;150;150;150;40" dur="5s" repeatCount="indefinite"/><animate attributeName="y" values="160;160;50;50;50;50;160" dur="5s" repeatCount="indefinite"/></rect><path d="M70 50H380" stroke="#1B2A4A" stroke-width="5" stroke-dasharray="12 12"/><path d="M350 88L366 104L396 70" fill="none" stroke="#1E7F5C" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="opacity" values="0;0;0;1;1;1;0" dur="5s" repeatCount="indefinite"/></path></svg>
+<h3>Hasil bisa diukur</h3><p>Ada target sebagai patokan</p></div>
+</div>
+<div class="track"><p class="now">Planning</p><p>Eksekusi</p><p>Evaluasi</p></div>
+</section></div></div>
+<div class="bk" data-n="6"><div class="bi"><section id="p3" lang="id">
+<h2>Langkah menyusun planning</h2>
+<div class="heads"><p class="h1c">Langkah</p><p class="fragment muncul" data-fragment-index="6">Contoh</p></div>
+<div class="steps s5">
+<div class="step"><div class="lk fragment pop" data-fragment-index="1"><p class="no amber">1</p><h3>Tentukan masalah</h3></div><p class="ex fragment tulis-ex" data-fragment-index="6">Ada outlet kehabisan ogura, ada yang kelebihan</p></div>
+<div class="step"><div class="lk fragment pop" data-fragment-index="2"><p class="no amber">2</p><h3>Tetapkan target</h3></div><p class="ex fragment tulis-ex" data-fragment-index="7">Waste 8% ke 3%, lost sales 18% ke 10%, akhir Februari</p></div>
+<div class="step"><div class="lk fragment pop" data-fragment-index="3"><p class="no amber">3</p><h3>Cari penyebab utama</h3></div><p class="ex fragment tulis-ex" data-fragment-index="8">Forecaster belum menerima laporan rutin dari outlet</p></div>
+<div class="step"><div class="lk fragment pop" data-fragment-index="4"><p class="no amber">4</p><h3>Pilih aksi</h3></div><div class="ex tri fragment tulis-ex" data-fragment-index="9">
+<p><strong>A</strong> Seragamkan format laporan stok</p>
+<p><strong>B</strong> Briefing semua outlet</p>
+<p><strong>C</strong> Jalankan laporan stok rutin</p>
+</div></div>
+<div class="step"><div class="lk fragment pop" data-fragment-index="5"><p class="no amber">5</p><h3>Tetapkan PIC dan tenggat</h3></div><div class="ex tri fragment tulis-ex" data-fragment-index="10">
+<p><strong>A</strong> Forecaster, selesai 8 Januari</p>
+<p><strong>B</strong> Manajer outlet, selesai 14 Januari</p>
+<p><strong>C</strong> Supervisor outlet, mulai 15 Januari</p>
+</div></div>
+</div>
+<div class="track"><p class="now">Planning</p><p>Eksekusi</p><p>Evaluasi</p></div>
+<p class="note">Contoh dan angka hanya ilustrasi.</p>
+</section></div></div>
+<div class="bk" data-n="7"><div class="bi"><section id="depan" lang="id">
+<h2>Perhitungkan yang akan datang</h2>
+<div class="bln" style="left:128px"><p>Januari</p></div>
+<div class="bln" style="left:683px"><p>Februari</p></div>
+<div class="bln" style="left:1238px"><p>Maret</p></div>
+<div class="pita amber" style="left:396px;top:368px;width:1396px"><p>Laporan stok rutin</p></div>
+<div class="pita ram fragment pop" data-fragment-index="1" style="left:822px;top:456px;width:553px"><p>Ramadan</p></div>
+<div class="pita leb fragment pop" data-fragment-index="1" style="left:1381px;top:456px;width:125px"><p>Libur Lebaran</p></div>
+<div class="tiga">
+<div class="fragment pop" data-fragment-index="2"><h3>Yang sudah pasti</h3><p>Lebaran, libur sekolah, akhir tahun</p></div>
+<div class="fragment pop" data-fragment-index="3"><h3>Yang mungkin terjadi</h3><p>Karyawan keluar, harga bahan naik</p></div>
+<div class="fragment pop" data-fragment-index="4"><h3>Antisipasinya</h3><p>Siapkan orang dan stok sebelum tanggalnya</p></div>
+</div>
+<div class="track"><p class="now">Planning</p><p>Eksekusi</p><p>Evaluasi</p></div>
+<p class="note">Tanggal 2027 bisa berubah sesuai penetapan pemerintah.</p>
+</section></div></div>
+<div class="bk" data-n="8"><div class="bi"><section id="p4" lang="id">
+<div class="side amber"><h2>Yang perlu diperhatikan saat planning</h2><svg class="sideart" width="480" height="480" viewBox="0 0 480 480" aria-label="Anak panah menancap di tengah sasaran"><circle cx="220" cy="250" r="190" fill="none" stroke="#1B2A4A" stroke-width="6" opacity="0"><animate attributeName="r" values="190;235" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.7;0" dur="2.4s" repeatCount="indefinite"/></circle><circle cx="220" cy="250" r="190" fill="#1B2A4A"/><circle cx="220" cy="250" r="145" fill="#FDFEFF"/><circle cx="220" cy="250" r="100" fill="#1B2A4A"/><circle cx="220" cy="250" r="55" fill="#FDFEFF"/><circle cx="220" cy="250" r="20" fill="#B8432F"/><g><path d="M222 248L420 50" stroke="#7A3E00" stroke-width="14" stroke-linecap="round"/><path d="M384 40L432 -2L436 40L478 44L436 92L392 84Z" fill="#FDFEFF"/><animateTransform attributeName="transform" type="translate" values="520 -520;520 -520;0 0" dur="1.1s" begin="0s"/></g></svg>
+</div>
+<div class="care">
+<div class="item fragment pop"><h3>Target harus terukur</h3><p>Ada angka dan batas waktu</p></div>
+<div class="item fragment pop"><h3>Maksimal tiga target utama</h3><p>Terlalu banyak target membuat tim tidak fokus</p></div>
+<div class="item fragment pop"><h3>Satu PIC per aksi</h3><p>Dua nama biasanya saling menunggu</p></div>
+</div>
+</section></div></div>
+<div class="bk" data-n="9"><div class="bi"><section id="program" lang="id">
+<div class="side amber"><h2>Hasil planning: program kerja</h2><p class="fragment muncul" data-fragment-index="1">Planning adalah prosesnya. Program kerja adalah hasilnya.</p><svg class="sideart" width="480" height="430" viewBox="0 0 480 430" aria-label="Kalender dengan jadwal yang sudah dicentang"><rect x="28" y="52" width="424" height="364" rx="28" fill="#FDFEFF"/><path d="M28 80a28 28 0 0 1 28-28h368a28 28 0 0 1 28 28v62H28Z" fill="#1B2A4A"/><path d="M136 22V84M344 22V84" stroke="#1B2A4A" stroke-width="22" stroke-linecap="round"/><path d="M136 40V84M344 40V84" stroke="#FDFEFF" stroke-width="8" stroke-linecap="round"/><path d="M68 196H232M168 266H412M68 336H314" stroke="#D5DDE8" stroke-width="36" stroke-linecap="round"/><path d="M68 196H232" stroke="#24769A" stroke-width="36" stroke-linecap="round"/><path d="M168 266H412" stroke="#E8930C" stroke-width="36" stroke-linecap="round"/><path d="M68 336H314" stroke="#1B2A4A" stroke-width="36" stroke-linecap="round"/><circle cx="392" cy="352" r="58" fill="#1E7F5C" stroke="#E8930C" stroke-width="12"/><path d="M366 353L385 372L420 333" fill="none" stroke="#FDFEFF" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div class="prg">
+<div class="pk"><p>Tindakan</p><p>PIC</p><p>Jadwal</p></div>
+<div class="pb fragment pop" data-fragment-index="2"><h3>Seragamkan format laporan</h3><p>Forecaster</p><p>4–8 Januari</p></div>
+<div class="pb fragment pop" data-fragment-index="3"><h3>Briefing semua outlet</h3><p>Manajer outlet</p><p>11–14 Januari</p></div>
+<div class="pb fragment pop" data-fragment-index="4"><h3>Jalankan laporan stok rutin</h3><p>Supervisor outlet</p><p>Mulai 15 Januari</p></div>
+<div class="pb fragment pop" data-fragment-index="5"><h3>Siapkan stok Lebaran</h3><p>Manajer pabrik</p><p>Selesai 26 Februari</p></div>
+</div>
+<p class="note">Contoh hanya ilustrasi.</p>
+</section></div></div>
+<div class="bk" data-n="10"><div class="bi"><section id="kutip" lang="id" class="amber">
+<h2 class="kata">“Setiap menit untuk merencanakan menghemat sepuluh menit saat mengerjakannya.”</h2>
+<p class="oleh">Brian Tracy, penulis Eat That Frog!</p>
+<div class="kotak navy fragment pop" data-fragment-index="1" style="left:128px"></div>
+<p class="ket fragment muncul" data-fragment-index="1" style="left:128px;width:260px">1 menit merencanakan</p>
+<div class="kotak putih fragment hemat" data-fragment-index="2" style="left:444px;--i:0"></div>
+<div class="kotak putih fragment hemat" data-fragment-index="2" style="left:580px;--i:1"></div>
+<div class="kotak putih fragment hemat" data-fragment-index="2" style="left:716px;--i:2"></div>
+<div class="kotak putih fragment hemat" data-fragment-index="2" style="left:852px;--i:3"></div>
+<div class="kotak putih fragment hemat" data-fragment-index="2" style="left:988px;--i:4"></div>
+<div class="kotak putih fragment hemat" data-fragment-index="2" style="left:1124px;--i:5"></div>
+<div class="kotak putih fragment hemat" data-fragment-index="2" style="left:1260px;--i:6"></div>
+<div class="kotak putih fragment hemat" data-fragment-index="2" style="left:1396px;--i:7"></div>
+<div class="kotak putih fragment hemat" data-fragment-index="2" style="left:1532px;--i:8"></div>
+<div class="kotak putih fragment hemat" data-fragment-index="2" style="left:1668px;--i:9"></div>
+<p class="ket fragment muncul" data-fragment-index="2" style="left:444px;width:1200px">10 menit pengerjaan yang dihemat</p>
+</section></div></div>
+<div class="bk" data-n="11"><div class="bi"><section id="e1" lang="id" class="blue what">
+<h2 class="huge">Eksekusi</h2>
+<p class="def">Menjalankan rencana sesuai tenggat sambil memantau dan mengatasi kendala.</p>
+<svg class="art" width="880" height="500" viewBox="0 0 880 500" aria-label="Titik bergerak di jalur menuju bendera tujuan"><path transform="translate(60 430)" d="M0 0C120 0 150 -190 320 -170S560 -230 640 -300" fill="none" stroke="#FDFEFF" stroke-width="16" stroke-linecap="round" opacity="0.35"/><path transform="translate(60 430)" d="M0 0C120 0 150 -190 320 -170S560 -230 640 -300" fill="none" stroke="#FDFEFF" stroke-width="16" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="0"><animate attributeName="stroke-dashoffset" values="1;0" dur="5s" repeatCount="indefinite"/></path><g><path d="M700 150V10" stroke="#FDFEFF" stroke-width="16" stroke-linecap="round"/><path d="M706 14H846L812 56L846 98H706Z" fill="#E8930C"/></g><circle cx="60" cy="430" r="40" fill="#E8930C" stroke="#FDFEFF" stroke-width="12"><animateMotion dur="5s" repeatCount="indefinite" path="M0 0C120 0 150 -190 320 -170S560 -230 640 -300"/></circle></svg>
+</section></div></div>
+<div class="bk" data-n="12"><div class="bi"><section id="e2" lang="id">
+<h2>Mengapa eksekusi penting?</h2>
+<div class="cards">
+<div class="card fragment pop"><svg class="mini" width="440" height="220" viewBox="0 0 440 220" aria-label="Dokumen rencana berubah menjadi kue ogura"><rect x="30" y="60" width="90" height="116" rx="8" fill="#FDFEFF" stroke="#1B2A4A" stroke-width="7"/><path d="M52 92H98M52 118H98M52 144H80" stroke="#1B2A4A" stroke-width="7" stroke-linecap="round"/><path d="M146 118H280" stroke="#CBD4E1" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 18"/><circle cx="146" cy="118" r="13" fill="#24769A"><animateMotion dur="2.5s" repeatCount="indefinite" path="M0 0H134"/></circle><g><rect x="302" y="112" width="110" height="60" rx="7" fill="#FFE3A3"/><path d="M302 124V108Q302 88 322 88H392Q412 88 412 108V124Z" fill="#B96A22"/><path d="M288 178H426" stroke="#1B2A4A" stroke-width="8" stroke-linecap="round"/><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 0;0 -16;0 0" dur="2.5s" repeatCount="indefinite"/></g></svg>
+<h3>Rencana menjadi hasil</h3><p>Tanpa dijalankan, rencana hanya dokumen</p></div>
+<div class="card fragment pop"><svg class="mini" width="440" height="220" viewBox="0 0 440 220" aria-label="Masalah kecil ditangani sebelum membesar"><circle cx="220" cy="110" r="92" fill="none" stroke="#CBD4E1" stroke-width="7" stroke-dasharray="14 14"/><circle cx="220" cy="110" r="46" fill="#1E7F5C"><animate attributeName="r" values="14;30;46;46;46;46;14" dur="5s" repeatCount="indefinite"/><animate attributeName="fill" values="#B8432F;#B8432F;#B8432F;#1E7F5C;#1E7F5C;#1E7F5C;#B8432F" dur="5s" repeatCount="indefinite"/></circle><path d="M200 112L215 127L242 95" fill="none" stroke="#FDFEFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="opacity" values="0;0;0;1;1;1;0" dur="5s" repeatCount="indefinite"/></path></svg>
+<h3>Kendala cepat teratasi</h3><p>Masalah kecil tidak sempat membesar</p></div>
+<div class="card fragment pop"><svg class="mini" width="440" height="220" viewBox="0 0 440 220" aria-label="Panah yang berbeda arah menjadi searah"><g transform="translate(90 68)"><g><path d="M-34 0H26M6 -20L28 0L6 20" fill="none" stroke="#1B2A4A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><animateTransform attributeName="transform" type="rotate" values="-140;-140;0;0;0;0;-140" dur="5s" repeatCount="indefinite"/></g></g><g transform="translate(220 68)"><g><path d="M-34 0H26M6 -20L28 0L6 20" fill="none" stroke="#24769A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><animateTransform attributeName="transform" type="rotate" values="95;95;0;0;0;0;95" dur="5s" repeatCount="indefinite"/></g></g><g transform="translate(350 68)"><g><path d="M-34 0H26M6 -20L28 0L6 20" fill="none" stroke="#1B2A4A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><animateTransform attributeName="transform" type="rotate" values="40;40;0;0;0;0;40" dur="5s" repeatCount="indefinite"/></g></g><g transform="translate(90 156)"><g><path d="M-34 0H26M6 -20L28 0L6 20" fill="none" stroke="#24769A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><animateTransform attributeName="transform" type="rotate" values="-70;-70;0;0;0;0;-70" dur="5s" repeatCount="indefinite"/></g></g><g transform="translate(220 156)"><g><path d="M-34 0H26M6 -20L28 0L6 20" fill="none" stroke="#1B2A4A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><animateTransform attributeName="transform" type="rotate" values="160;160;0;0;0;0;160" dur="5s" repeatCount="indefinite"/></g></g><g transform="translate(350 156)"><g><path d="M-34 0H26M6 -20L28 0L6 20" fill="none" stroke="#24769A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><animateTransform attributeName="transform" type="rotate" values="-25;-25;0;0;0;0;-25" dur="5s" repeatCount="indefinite"/></g></g></svg>
+<h3>Tim tetap searah</h3><p>Semua tahu perkembangan terbaru</p></div>
+</div>
+<div class="track"><p>Planning</p><p class="now">Eksekusi</p><p>Evaluasi</p></div>
+</section></div></div>
+<div class="bk" data-n="13"><div class="bi"><section id="e3" lang="id">
+<h2>Langkah melakukan eksekusi</h2>
+<div class="heads"><p class="h1c">Langkah</p><p class="fragment muncul" data-fragment-index="5">Contoh</p></div>
+<div class="steps s4">
+<div class="step"><div class="lk fragment pop" data-fragment-index="1"><p class="no blue">1</p><h3>Bagi tugas</h3></div><p class="ex fragment tulis-ex" data-fragment-index="5">Outlet melaporkan data, forecaster menyusun forecast</p></div>
+<div class="step"><div class="lk fragment pop" data-fragment-index="2"><p class="no blue">2</p><h3>Jalankan sesuai tenggat</h3></div><p class="ex fragment tulis-ex" data-fragment-index="6">Laporan outlet dimulai serentak 15 Januari</p></div>
+<div class="step"><div class="lk fragment pop" data-fragment-index="3"><p class="no blue">3</p><h3>Check-in setiap minggu</h3></div><p class="ex fragment tulis-ex" data-fragment-index="7">Apa yang selesai, apa kendalanya, apa berikutnya</p></div>
+<div class="step"><div class="lk fragment pop" data-fragment-index="4"><p class="no blue">4</p><h3>Atasi kendala</h3></div><p class="ex fragment tulis-ex" data-fragment-index="8">Outlet sering terlambat melapor, jam lapor diatur ulang</p></div>
+</div>
+<div class="track"><p>Planning</p><p class="now">Eksekusi</p><p>Evaluasi</p></div>
+<p class="note">Contoh dan angka hanya ilustrasi.</p>
+</section></div></div>
+<div class="bk" data-n="14"><div class="bi"><section id="e4" lang="id">
+<div class="side blue"><h2>Yang perlu diperhatikan saat eksekusi</h2><svg class="sideart" width="480" height="480" viewBox="0 0 480 480" aria-label="Dua roda gigi yang berputar bersama"><g transform="translate(170 300)"><g fill="#FDFEFF"><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(0.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(36.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(72.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(108.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(144.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(180.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(216.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(252.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(288.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(324.0)"/><circle r="118"/><circle r="50" fill="#24769A"/><animateTransform attributeName="transform" type="rotate" values="0;360" dur="14s" repeatCount="indefinite"/></g></g><g transform="translate(362 152)"><g fill="#E8930C"><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(0.0)"/><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(51.4)"/><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(102.9)"/><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(154.3)"/><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(205.7)"/><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(257.1)"/><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(308.6)"/><circle r="82"/><circle r="34" fill="#24769A"/><animateTransform attributeName="transform" type="rotate" values="0;-360" dur="9.8s" repeatCount="indefinite"/></g></g></svg>
+</div>
+<div class="care">
+<div class="item fragment pop"><h3>Delegasi harus jelas</h3><p>Sebutkan hasil, tenggat, dan waktu melapor</p></div>
+<div class="item fragment pop"><h3>Kendala segera dilaporkan</h3><p>Jangan menunggu akhir bulan</p></div>
+<div class="item fragment pop"><h3>Saring pekerjaan mendadak</h3><p>Jadwalkan ulang jika tidak ada yang dirugikan</p></div>
+</div>
+</section></div></div>
+<div class="bk" data-n="15"><div class="bi"><section id="v1" lang="id" class="navy what">
+<h2 class="huge">Evaluasi</h2>
+<p class="def">Menilai apakah rencana berjalan lancar dan berdampak pada target.</p>
+<svg class="art" width="880" height="500" viewBox="0 0 880 500" aria-label="Kaca pembesar memeriksa jalur lalu menampilkan centang"><path transform="translate(60 430)" d="M0 0C120 0 150 -190 320 -170S560 -230 640 -300" fill="none" stroke="#FDFEFF" stroke-width="16" stroke-linecap="round"/><g><path d="M700 150V10" stroke="#FDFEFF" stroke-width="16" stroke-linecap="round"/><path d="M706 14H846L812 56L846 98H706Z" fill="#E8930C"/></g><g><circle cx="420" cy="256" r="104" fill="#24769A" stroke="#FDFEFF" stroke-width="20"/><path d="M494 330L580 416" stroke="#FDFEFF" stroke-width="30" stroke-linecap="round"/><path d="M372 258L408 294L470 222" fill="none" stroke="#FDFEFF" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="opacity" values="0;0;0;0;1" dur="2.6s" begin="0s"/></path><animateTransform attributeName="transform" type="translate" values="-330 160;-230 90;-90 10;0 0;0 0" dur="2.6s" begin="0s"/></g></svg>
+</section></div></div>
+<div class="bk" data-n="16"><div class="bi"><section id="v2" lang="id">
+<h2>Mengapa evaluasi penting?</h2>
+<div class="cards">
+<div class="card fragment pop"><svg class="mini" width="440" height="220" viewBox="0 0 440 220" aria-label="Cara terbaik ditiru sehingga semua batang ikut naik"><rect x="70" y="50" width="60" height="150" rx="6" fill="#1E7F5C"><animate attributeName="height" values="60;60;60;150;150;150;60" dur="5s" repeatCount="indefinite"/><animate attributeName="y" values="140;140;140;50;50;50;140" dur="5s" repeatCount="indefinite"/><animate attributeName="fill" values="#CBD4E1;#CBD4E1;#CBD4E1;#1E7F5C;#1E7F5C;#1E7F5C;#CBD4E1" dur="5s" repeatCount="indefinite"/></rect><rect x="150" y="50" width="60" height="150" rx="6" fill="#1E7F5C"></rect><rect x="230" y="50" width="60" height="150" rx="6" fill="#1E7F5C"><animate attributeName="height" values="80;80;80;150;150;150;80" dur="5s" repeatCount="indefinite"/><animate attributeName="y" values="120;120;120;50;50;50;120" dur="5s" repeatCount="indefinite"/><animate attributeName="fill" values="#CBD4E1;#CBD4E1;#CBD4E1;#1E7F5C;#1E7F5C;#1E7F5C;#CBD4E1" dur="5s" repeatCount="indefinite"/></rect><rect x="310" y="50" width="60" height="150" rx="6" fill="#1E7F5C"><animate attributeName="height" values="45;45;45;150;150;150;45" dur="5s" repeatCount="indefinite"/><animate attributeName="y" values="155;155;155;50;50;50;155" dur="5s" repeatCount="indefinite"/><animate attributeName="fill" values="#CBD4E1;#CBD4E1;#CBD4E1;#1E7F5C;#1E7F5C;#1E7F5C;#CBD4E1" dur="5s" repeatCount="indefinite"/></rect><path d="M180 6L188 22L206 24L193 37L196 54L180 46L164 54L167 37L154 24L172 22Z" fill="#E8930C"/></svg>
+<h3>Tahu yang berhasil</h3><p>Cara yang baik bisa diulang</p></div>
+<div class="card fragment pop"><svg class="mini" width="440" height="220" viewBox="0 0 440 220" aria-label="Tanda silang berubah menjadi centang di dalam putaran"><g transform="translate(220 110)"><g><path d="M0 -80A80 80 0 1 1 -69 -40" fill="none" stroke="#1B2A4A" stroke-width="12" stroke-linecap="round"/><path d="M-94 -46L-68 -74L-50 -30Z" fill="#1B2A4A"/><animateTransform attributeName="transform" type="rotate" values="0;360" dur="5s" repeatCount="indefinite"/></g></g><path d="M196 86L244 134M244 86L196 134" stroke="#B8432F" stroke-width="13" stroke-linecap="round" opacity="0"><animate attributeName="opacity" values="1;1;1;0;0;0;1" dur="5s" repeatCount="indefinite"/></path><path d="M190 112L212 134L252 88" fill="none" stroke="#1E7F5C" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="opacity" values="0;0;0;1;1;1;0" dur="5s" repeatCount="indefinite"/></path></svg>
+<h3>Kesalahan tidak terulang</h3><p>Penyebabnya sudah diketahui</p></div>
+<div class="card fragment pop"><svg class="mini" width="440" height="220" viewBox="0 0 440 220" aria-label="Bola naik tangga, setiap anak tangga lebih tinggi"><rect x="40" y="170" width="90" height="50" fill="#CBD4E1"/><rect x="130" y="132" width="90" height="88" fill="#8FB9CC"/><rect x="220" y="94" width="90" height="126" fill="#24769A"/><rect x="310" y="56" width="90" height="164" fill="#1B2A4A"/><circle cx="85" cy="150" r="18" fill="#E8930C"><animateMotion dur="4s" repeatCount="indefinite" path="M0 0Q45 -90 90 -38Q135 -128 180 -76Q225 -166 270 -114"/></circle></svg>
+<h3>Rencana berikutnya lebih baik</h3><p>Disusun dari data, bukan perkiraan</p></div>
+</div>
+<div class="track"><p>Planning</p><p>Eksekusi</p><p class="now">Evaluasi</p></div>
+</section></div></div>
+<div class="bk" data-n="17"><div class="bi"><section id="v5" lang="id">
+<h2>Evaluasi memeriksa dua hal</h2>
+<div class="dua">
+<div class="cek blue fragment pop" data-fragment-index="1"><svg class="kecil" width="200" height="200" viewBox="0 0 200 200" aria-label="Roda gigi berputar"><g transform="scale(0.4)"><g transform="translate(170 300)"><g fill="#FDFEFF"><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(0.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(36.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(72.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(108.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(144.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(180.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(216.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(252.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(288.0)"/><rect x="-20" y="-151" width="40" height="59" rx="6" transform="rotate(324.0)"/><circle r="118"/><circle r="50" fill="#24769A"/><animateTransform attributeName="transform" type="rotate" values="0;360" dur="14s" repeatCount="indefinite"/></g></g><g transform="translate(362 152)"><g fill="#E8930C"><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(0.0)"/><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(51.4)"/><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(102.9)"/><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(154.3)"/><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(205.7)"/><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(257.1)"/><rect x="-14" y="-105" width="28" height="41" rx="6" transform="rotate(308.6)"/><circle r="82"/><circle r="34" fill="#24769A"/><animateTransform attributeName="transform" type="rotate" values="0;-360" dur="9.8s" repeatCount="indefinite"/></g></g></g></svg>
+<h3>Eksekusi: sudah dijalankan?</h3><ul><li>Tugas dikerjakan sesuai instruksi</li><li>Tenggat terpenuhi</li><li>Kendala langsung ditangani</li></ul><p class="out">Jika belum, perbaiki eksekusinya</p></div>
+<div class="cek amber fragment pop" data-fragment-index="2"><svg class="kecil" width="200" height="200" viewBox="0 0 200 200" aria-label="Anak panah di tengah sasaran"><g transform="scale(0.4)"><circle cx="220" cy="250" r="190" fill="none" stroke="#1B2A4A" stroke-width="6" opacity="0"><animate attributeName="r" values="190;235" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.7;0" dur="2.4s" repeatCount="indefinite"/></circle><circle cx="220" cy="250" r="190" fill="#1B2A4A"/><circle cx="220" cy="250" r="145" fill="#FDFEFF"/><circle cx="220" cy="250" r="100" fill="#1B2A4A"/><circle cx="220" cy="250" r="55" fill="#FDFEFF"/><circle cx="220" cy="250" r="20" fill="#B8432F"/><g><path d="M222 248L420 50" stroke="#7A3E00" stroke-width="14" stroke-linecap="round"/><path d="M384 40L432 -2L436 40L478 44L436 92L392 84Z" fill="#FDFEFF"/><animateTransform attributeName="transform" type="translate" values="520 -520;520 -520;0 0" dur="1.1s" begin="0s"/></g></g></svg>
+<h3>Planning: sudah tepat?</h3><ul><li>Target realistis</li><li>Penyebab yang dipilih benar</li><li>Aksi menjawab penyebabnya</li></ul><p class="out">Jika belum, ubah planningnya</p></div>
+</div>
+<p class="ask fragment pop" data-fragment-index="3">Periksa eksekusi dulu, baru nilai planningnya.</p>
+<div class="track"><p>Planning</p><p>Eksekusi</p><p class="now">Evaluasi</p></div>
+</section></div></div>
+<div class="bk" data-n="18"><div class="bi"><section id="v3" lang="id">
+<h2>Langkah melakukan evaluasi</h2>
+<div class="heads"><p class="h1c">Langkah</p><p class="fragment muncul" data-fragment-index="6">Contoh</p></div>
+<div class="steps s5">
+<div class="step"><div class="lk fragment pop" data-fragment-index="1"><p class="no navy">1</p><h3>Bandingkan target dan hasil</h3></div><p class="ex fragment tulis-ex" data-fragment-index="6">Waste 3% tercapai, lost sales masih 13% dari target 10%</p></div>
+<div class="step"><div class="lk fragment pop" data-fragment-index="2"><p class="no navy">2</p><h3>Cek eksekusinya</h3></div><p class="ex fragment tulis-ex" data-fragment-index="7">Baru 9 dari 11 outlet yang melapor rutin</p></div>
+<div class="step"><div class="lk fragment pop" data-fragment-index="3"><p class="no navy">3</p><h3>Cek planningnya</h3></div><p class="ex fragment tulis-ex" data-fragment-index="8">9 outlet yang rutin mencapai target, planning sudah tepat</p></div>
+<div class="step"><div class="lk fragment pop" data-fragment-index="4"><p class="no navy">4</p><h3>Cari penyebabnya</h3></div><p class="ex fragment tulis-ex" data-fragment-index="9">Dua outlet tidak menaati instruksi pelaporan</p></div>
+<div class="step"><div class="lk fragment pop" data-fragment-index="5"><p class="no navy">5</p><h3>Tentukan tindak lanjut</h3></div><p class="ex fragment tulis-ex" data-fragment-index="10">Tegaskan instruksinya, pantau dua outlet tiap minggu</p></div>
+</div>
+<div class="track"><p>Planning</p><p>Eksekusi</p><p class="now">Evaluasi</p></div>
+<p class="note">Contoh dan angka hanya ilustrasi.</p>
+</section></div></div>
+<div class="bk" data-n="19"><div class="bi"><section id="v4" lang="id">
+<div class="side navy"><h2>Yang perlu diperhatikan saat evaluasi</h2><svg class="sideart" width="480" height="480" viewBox="0 0 480 480" aria-label="Kaca pembesar memeriksa grafik dan berhenti di batang yang rendah"><rect x="30" y="280" width="60" height="150" rx="8" fill="#5F7397"/><rect x="114" y="200" width="60" height="230" rx="8" fill="#5F7397"/><rect x="198" y="320" width="60" height="110" rx="8" fill="#E8930C"/><rect x="282" y="160" width="60" height="270" rx="8" fill="#5F7397"/><rect x="366" y="110" width="60" height="320" rx="8" fill="#5F7397"/><g><circle cx="228" cy="330" r="82" fill="#FDFEFF" fill-opacity="0.18" stroke="#FDFEFF" stroke-width="16"/><path d="M288 390L352 454" stroke="#FDFEFF" stroke-width="26" stroke-linecap="round"/><animateTransform attributeName="transform" type="translate" values="-150 -60;-60 -150;90 -190;0 0;0 0;0 0;-150 -60" dur="8s" repeatCount="indefinite"/></g></svg>
+</div>
+<div class="care">
+<div class="item fragment pop"><h3>Gunakan data</h3><p>Bukan perasaan atau asumsi</p></div>
+<div class="item fragment pop"><h3>Cari penyebab, bukan pelaku</h3><p>Agar tim berani menyampaikan kondisi sebenarnya</p></div>
+<div class="item fragment pop"><h3>Setiap temuan ditindaklanjuti</h3><p>Lengkap dengan PIC dan tenggat</p></div>
+</div>
+</section></div></div>
+<div class="bk" data-n="20"><div class="bi"><section id="rangkuman" lang="id">
+<h2>Rangkuman</h2>
+<div class="cards sum">
+<div class="card amber rise" style="--i:0"><h3>Planning</h3><p class="q">Hasilnya program kerja</p><ol><li>Tentukan masalah</li><li>Tetapkan target</li><li>Cari penyebab utama</li><li>Perhitungkan event ke depan</li><li>Pilih aksi</li><li>Tetapkan PIC dan tenggat</li></ol></div>
+<div class="card blue rise" style="--i:1"><h3>Eksekusi</h3><p class="q">Jalankan, pantau, atasi kendala</p><ol><li>Bagi tugas</li><li>Jalankan sesuai tenggat</li><li>Check-in setiap minggu</li><li>Atasi kendala</li></ol></div>
+<div class="card navy rise" style="--i:2"><h3>Evaluasi</h3><p class="q">Lancar dan berdampak?</p><ol><li>Bandingkan target dan hasil</li><li>Cek eksekusinya</li><li>Cek planningnya</li><li>Cari penyebabnya</li><li>Tentukan tindak lanjut</li></ol></div>
+</div>
+</section></div></div>
+<div class="bk" data-n="21"><div class="bi"><section id="praktik" lang="id" class="amber what">
+<h2 class="huge">Susun program kerja Anda</h2>
+<div class="five">
+<p class="fragment pop">Masalah</p>
+<p class="fragment pop">Target</p>
+<p class="fragment pop">Penyebab utama</p>
+<p class="fragment pop">Event ke depan</p>
+<p class="fragment pop">Aksi, PIC, tenggat</p>
+</div>
+</section></div></div>
+</main>
+<div id="pt" hidden role="dialog" aria-label="Mode presentasi"><div id="pg"></div><div id="kt"><button id="bl" aria-label="Sebelumnya">‹</button><span id="no"></span><button id="mj" aria-label="Berikutnya">›</button><button id="pn">Layar penuh</button><button id="tt">Tutup</button></div></div>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},bk=[].slice.call(document.querySelectorAll('.bk')),asli=bk.map(function(b){return b.querySelector('section').cloneNode(true)}),N=bk.length,i=0,lk=0,gr=[],T;
+/* Mode baca: semua isi slide langsung terlihat. */
+bk.forEach(function(b){b.querySelectorAll('.fragment').forEach(function(f){f.classList.add('visible')});b.onclick=function(){buka(+b.dataset.n-1)}});
+function skala(){bk.forEach(function(b){b.firstElementChild.style.setProperty('--s',b.clientWidth/1920)});if(!$('pt').hidden)muat()}
+function muat(){var w=innerWidth,h=innerHeight,p=h>w*1.15&&w<700,s=p?Math.min(h/1920,w/1080):Math.min(w/1920,h/1080);$('pt').classList.toggle('ptr',p);$('pg').style.transform='translate(-50%,-50%) '+(p?'rotate(90deg) ':'')+'scale('+s+')'}
+addEventListener('resize',skala);skala();
+function pasang(n,akhir){i=n;var s=asli[n].cloneNode(true),f=[].slice.call(s.querySelectorAll('.fragment')),m={},u=1e3;f.forEach(function(e){var k=e.dataset.fragmentIndex;k=k==null?u++:+k;(m[k]=m[k]||[]).push(e)});gr=Object.keys(m).map(Number).sort(function(a,b){return a-b}).map(function(k){return m[k]});lk=akhir?gr.length:0;if(akhir)f.forEach(function(e){e.classList.add('visible')});$('pg').classList.toggle('mdr',!!akhir);$('pg').replaceChildren(s);$('no').textContent=(n+1)+' / '+N;history.replaceState(null,'','#'+(n+1))}
+function maju(){if(lk<gr.length)gr[lk++].forEach(function(e){e.classList.add('visible')});else if(i<N-1)pasang(i+1)}
+function mundur(){if(lk>0)gr[--lk].forEach(function(e){e.classList.remove('visible')});else if(i>0)pasang(i-1,true)}
+function tampil(){$('kt').classList.remove('smb');clearTimeout(T);T=setTimeout(function(){$('kt').classList.add('smb')},2600)}
+function buka(n){$('pt').hidden=false;document.documentElement.style.overflow='hidden';muat();pasang(n);tampil()}
+function tutup(){if(document.fullscreenElement)document.exitFullscreen();$('pt').hidden=true;$('pg').replaceChildren();document.documentElement.style.overflow='';bk[i].scrollIntoView({block:'center'});history.replaceState(null,'',location.pathname)}
+function penuh(){if(document.fullscreenElement)document.exitFullscreen();else if($('pt').requestFullscreen)$('pt').requestFullscreen().catch(function(){})}
+if(!document.documentElement.requestFullscreen)$('pn').hidden=true,$('pn').style.display='none';
+$('pres').onclick=function(){buka(0);if(innerWidth>700)penuh()};$('mj').onclick=function(e){e.stopPropagation();maju();tampil()};$('bl').onclick=function(e){e.stopPropagation();mundur();tampil()};$('pn').onclick=function(e){e.stopPropagation();penuh()};$('tt').onclick=function(e){e.stopPropagation();tutup()};
+$('pt').onclick=function(e){var p=$('pt').classList.contains('ptr'),q=p?e.clientY/innerHeight:e.clientX/innerWidth;q<.3?mundur():maju()};
+$('pt').onmousemove=tampil;$('pt').addEventListener('touchstart',tampil,{passive:true});
+addEventListener('keydown',function(e){if($('pt').hidden)return;var k=e.key;if(k==='ArrowRight'||k==='ArrowDown'||k==='PageDown'||k===' '||k==='Enter'){if(e.target.tagName==='BUTTON'&&(k===' '||k==='Enter'))return;e.preventDefault();maju()}else if(k==='ArrowLeft'||k==='ArrowUp'||k==='PageUp'){e.preventDefault();mundur()}else if(k==='Escape'&&!document.fullscreenElement)tutup();else if(k==='f'||k==='F')penuh();else if(k==='Home')pasang(0);else if(k==='End')pasang(N-1,true)});
+var h=parseInt(location.hash.slice(1),10);if(h>=1&&h<=N)buka(h-1);
+/* Judul bisa diubah Master atau Manajer HRD di halaman /materi. */
+fetch('https://firestore.googleapis.com/v1/projects/oma-opa-game/databases/(default)/documents/materi/planning?key=AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg').then(function(r){return r.ok?r.json():null}).then(function(d){var j=d&&d.fields&&d.fields.judul&&d.fields.judul.stringValue;if(j){$('jd').textContent=j;document.title=j}}).catch(function(){});
+})();
+</script></body></html>

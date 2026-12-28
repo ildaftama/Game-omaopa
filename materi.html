@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>Materi Training</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Kumpulan materi training yang bisa dibuka siapa saja.">
+<meta property="og:title" content="Materi Training"><meta property="og:image" content="https://omaopa.fun/materi-berkas/planning/01.webp">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..600&display=swap">
+<style>
+/* omaopa.fun/materi: umum, tanpa login. Judul hanya bisa diubah Master Forecast dan Manajer HRD (dijaga juga oleh aturan database). */
+:root{--ink:#1B2A4A;--soft:#56637C;--line:#D8DFE9;--amber:#E8930C}
+*{box-sizing:border-box;margin:0;min-width:0}[hidden]{display:none!important}
+body{background:#F3F6FA;color:var(--ink);font:400 14px/1.55 'Plus Jakarta Sans',Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;touch-action:manipulation}a{color:inherit;text-decoration:none}:focus-visible{outline:3px solid #F2B14A;outline-offset:2px}
+.w{max-width:1160px;margin:0 auto;padding:0 20px}h1{font-size:26px;line-height:1.2;font-weight:600;letter-spacing:-.015em}h2{font-size:21px;line-height:1.3;font-weight:600;letter-spacing:-.01em}
+header{background:var(--ink);color:#fff;padding:34px 0 30px}header .w{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end}header div div{flex:1 1 300px}header p{color:#C7D1E2;margin-top:4px}
+#kelola{color:#C7D1E2;font-size:13px;min-height:40px;display:flex;gap:12px;align-items:center}#kelola button{min-height:40px;text-decoration:underline;text-underline-offset:3px}#kelola button:hover{color:#fff}
+main.w{padding-top:26px;padding-bottom:70px}main{display:grid;gap:22px}
+.m{background:#fff;border:1px solid var(--line);border-radius:14px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);overflow:hidden}
+.pv{background:#E9EDF3;border-right:1px solid var(--line);display:flex;flex-direction:column}.ly{position:relative;aspect-ratio:16/9;overflow:hidden;background:#fff}.ly img{width:100%;height:100%;display:block;object-fit:cover}
+.ly button{position:absolute;top:50%;margin-top:-22px;width:44px;height:44px;border-radius:50%;background:#fffffff2;box-shadow:0 1px 5px #1b2a4a40;font-size:20px;line-height:1}.ly button:hover{background:#fff}.ly button:disabled{opacity:0;pointer-events:none}.ly .kr{left:12px}.ly .kn{right:12px}
+.no{position:absolute;right:12px;bottom:12px;background:#1B2A4Ae0;color:#fff;border-radius:7px;padding:2px 9px;font-size:13px;font-variant-numeric:tabular-nums}
+.fl{display:flex;gap:8px;overflow-x:auto;padding:10px;scrollbar-width:thin}.fl button{flex:none;width:92px;aspect-ratio:16/9;border-radius:6px;overflow:hidden;padding:0;box-shadow:0 0 0 1px var(--line)}.fl img{width:100%;height:100%;display:block}.fl button.on{box-shadow:0 0 0 2.5px var(--amber)}
+.is{padding:26px 28px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}.is small{color:var(--soft);font-size:13px}.is>p{color:var(--soft)}
+.ub{font-size:13px;color:#24769A;min-height:32px;text-decoration:underline;text-underline-offset:3px}
+.ak{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:14px}.btn{display:inline-grid;place-items:center;min-height:42px;padding:0 18px;border-radius:10px;background:var(--amber);font-weight:500}.btn:hover{background:#F5A52B}.btn.g{background:#fff;box-shadow:inset 0 0 0 1.5px #BAC5D5}.btn.g:hover{box-shadow:inset 0 0 0 2px var(--ink)}.btn.d{background:var(--ink);color:#fff}.btn:disabled{opacity:.5}
+form{width:100%;display:grid;gap:11px}input{width:100%;height:44px;border:1.5px solid #BAC5D5;border-radius:10px;padding:0 13px;background:#fff;font-size:16px}input:focus{outline:2px solid #1b2a4a22;border-color:var(--ink)}label{display:grid;gap:4px;font-size:13px}.br{display:flex;gap:9px}.pe{min-height:20px;font-size:13px;color:#B8432F}
+dialog{border:0;border-radius:14px;padding:24px;width:min(380px,calc(100vw - 28px));margin:auto;color:var(--ink);box-shadow:0 24px 70px #0f1b3570}dialog::backdrop{background:#1b2a4a8c}dialog h2{font-size:18px;margin-bottom:4px}dialog>p{color:var(--soft);margin-bottom:14px}
+@media(max-width:860px){.m{grid-template-columns:1fr}.pv{border-right:0;border-bottom:1px solid var(--line)}.is{padding:18px}.w{padding:0 14px}main.w{padding-top:16px}header{padding:24px 0 20px}.ly button{width:40px;height:40px}}
+</style></head><body>
+<header><div class="w"><div><h1>Materi Training</h1><p>Bisa dibuka siapa saja, tanpa login.</p></div><span id="kelola"></span></div></header>
+<main class="w" id="dft"></main>
+<dialog id="dlg"><h2>Masuk untuk mengubah judul</h2><p>Khusus akun Master dan Manajer HRD.</p><form id="fm"><label>ID atau nomor HP<input id="fid" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password atau PIN<input id="fpw" type="password" autocomplete="current-password" required></label><p class="pe" id="pe" role="status"></p><div class="br"><button class="btn d" id="fb">Masuk</button><button type="button" class="btn g" id="fx">Batal</button></div></form></dialog>
+<script src="/materi-daftar.js"></script>
+<script type="module">
+const cfg={apiKey:'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg',authDomain:'oma-opa-game.firebaseapp.com',projectId:'oma-opa-game',appId:'1:737187594894:web:07e8fdd4dbb2e5fa903fdf'};
+const $=i=>document.getElementById(i),el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p)){if(v==null||v===false)continue;if(a==='class')e.className=v;else if(a in e)e[a]=v;else e.setAttribute(a,v)}e.append(...k.flat().filter(x=>x!=null&&x!==false));return e};
+const M=window.MATERI||[],J={};let EDIT=false,F=null;const judul=m=>J[m.id]||m.judul,gbr=(m,n)=>m.gambar+String(n).padStart(2,'0')+'.webp';
+function kartu(m){let n=1;const im=el('img',{width:960,height:540,alt:''}),no=el('span',{class:'no'}),kr=el('button',{class:'kr',ariaLabel:'Slide sebelumnya',onclick:e=>{e.preventDefault();ke(n-1)}},'‹'),kn=el('button',{class:'kn',ariaLabel:'Slide berikutnya',onclick:e=>{e.preventDefault();ke(n+1)}},'›'),ly=el('a',{class:'ly',href:m.url},im,kr,kn,no);
+  const fl=el('div',{class:'fl'},Array.from({length:m.slide},(_,i)=>el('button',{ariaLabel:'Lihat slide '+(i+1),onclick:()=>ke(i+1)},el('img',{src:gbr(m,i+1),alt:'',loading:'lazy',width:92,height:52}))));
+  function ke(x,awal){n=Math.max(1,Math.min(m.slide,x));im.src=gbr(m,n);im.alt=`Pratinjau slide ${n}, ${judul(m)}`;no.textContent=`${n} / ${m.slide}`;kr.disabled=n===1;kn.disabled=n===m.slide;ly.href=n>1?`${m.url}#${n}`:m.url;[...fl.children].forEach((b,i)=>b.classList.toggle('on',i===n-1));if(!awal){const b=fl.children[n-1];fl.scrollTo({left:b.offsetLeft-fl.offsetLeft-fl.clientWidth/2+46,behavior:'smooth'})}}
+  const tj=el('div',{style:'width:100%'}),lihat=()=>tj.replaceChildren(el('h2',{},judul(m)),EDIT?el('button',{class:'ub',onclick:ubah},'Ubah judul'):'');
+  function ubah(){const i=el('input',{value:judul(m),maxLength:100,ariaLabel:'Judul materi'}),p=el('p',{class:'pe',role:'status'}),b=el('button',{class:'btn d'},'Simpan');tj.replaceChildren(el('form',{onsubmit:async e=>{e.preventDefault();const v=i.value.trim().replace(/\s+/g,' ');if(v.length<3)return p.textContent='Judul minimal 3 huruf.';b.disabled=true;p.textContent='';try{await F.simpan(m.id,v);J[m.id]=v;lihat()}catch{b.disabled=false;p.textContent='Judul belum tersimpan. Periksa koneksi, lalu coba lagi.'}}},i,p,el('div',{class:'br'},b,el('button',{type:'button',class:'btn g',onclick:lihat},'Batal'))));i.focus();i.select()}
+  lihat();ke(1,true);return el('article',{class:'m'},el('div',{class:'pv'},ly,fl),el('div',{class:'is'},el('small',{},`${m.tanggal}, ${m.slide} slide`),tj,el('p',{},m.ket),el('div',{class:'ak'},el('a',{class:'btn',href:m.url},'Buka materi'),el('a',{class:'btn g',href:m.url+'#1'},'Presentasikan'))))}
+const gb=()=>$('dft').replaceChildren(...(M.length?M.map(kartu):[el('p',{},'Belum ada materi.')]));
+const kelola=nm=>$('kelola').replaceChildren(...(nm?[el('span',{},nm),el('button',{onclick:async()=>{await F.keluar();EDIT=false;ingat(0);kelola();gb()}},'Keluar')]:[el('button',{onclick:()=>{$('pe').textContent='';$('dlg').showModal()}},'Kelola judul')]));
+const ingat=v=>{try{v?localStorage.setItem('materi-masuk','1'):localStorage.removeItem('materi-masuk')}catch{}};
+gb();kelola();
+fetch(`https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/materi?pageSize=200&key=${cfg.apiKey}`).then(r=>r.ok?r.json():{}).then(d=>{(d.documents||[]).forEach(x=>{const v=x.fields?.judul?.stringValue;if(v)J[x.name.split('/').pop()]=v});if(Object.keys(J).length)gb()}).catch(()=>{});
+/* Firebase baru dimuat saat ada yang masuk, supaya halaman umum tetap ringan. */
+async function server(){if(F)return F;const V='https://www.gstatic.com/firebasejs/12.14.0/firebase-',[A,U,S]=await Promise.all([import(V+'app.js'),import(V+'auth.js'),import(V+'firestore.js')]),ap=A.initializeApp(cfg,'materi'),au=U.getAuth(ap),db=S.getFirestore(ap),ambil=async(c,i)=>(await S.getDoc(S.doc(db,c,i))).data();
+  const izin=async u=>{const em=u.email||'';if(em.endsWith('@forecast.omaopa.fun')){const d=await ambil('forecastUsers',u.uid);return d?.status==='active'&&d.role==='master'?d.name||'Master':null}
+    if(em.endsWith('@phone.omaopa.fun')){const d=await ambil('staff',u.uid);return d?.master===true?d.name||d.nama||'Master':null}
+    const d=await ambil('karyawan',u.uid);return d?.peran==='manajerHrd'&&d.approvalStatus==='approved'&&d.active!==false?d.nama||d.name||'Manajer HRD':null};
+  return F={siap:()=>au.authStateReady().then(()=>au.currentUser),izin,keluar:()=>U.signOut(au),simpan:(i,j)=>S.setDoc(S.doc(db,'materi',i),{judul:j,ubah:S.serverTimestamp()}),
+    async masuk(id,pw){id=id.trim().toLowerCase();let hp=id.replace(/\D/g,'');const no=/^\+?[\d\s-]{9,}$/.test(id);if(no)hp=hp.replace(/^0/,'62').replace(/^8/,'628');const em=no?[hp+'@karyawan.omaopa.fun',hp+'@phone.omaopa.fun']:[id+'@akun.omaopa.fun',id+'@forecast.omaopa.fun'];let er;for(const e of em){try{return(await U.signInWithEmailAndPassword(au,e,pw)).user}catch(x){er=x;if(/network|too-many/.test(x.code))throw x}}throw er}}}
+$('fx').onclick=()=>$('dlg').close();
+$('fm').onsubmit=async e=>{e.preventDefault();const b=$('fb'),p=$('pe');b.disabled=true;p.textContent='';try{const f=await server(),u=await f.masuk($('fid').value,$('fpw').value),nm=await f.izin(u).catch(()=>null);if(!nm){await f.keluar();p.textContent='Akun ini tidak punya izin mengubah judul.'}else{EDIT=true;ingat(1);kelola(nm);gb();$('fm').reset();$('dlg').close()}}catch(x){p.textContent=/network/.test(x.code)?'Koneksi sedang bermasalah. Coba lagi.':/too-many/.test(x.code)?'Terlalu banyak percobaan. Tunggu beberapa menit.':'ID atau password tidak cocok.'}b.disabled=false};
+let sdh=false;try{sdh=!!localStorage.getItem('materi-masuk')}catch{}
+if(sdh)server().then(async f=>{const u=await f.siap(),nm=u&&await f.izin(u).catch(()=>null);if(nm){EDIT=true;kelola(nm);gb()}}).catch(()=>{});
+</script></body></html>
