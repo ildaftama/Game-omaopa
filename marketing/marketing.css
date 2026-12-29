@@ -1967,3 +1967,6 @@ button.ia-pr:hover{background:var(--bg)}button.ia-pr:focus-visible{outline:2px s
 @keyframes akaiFt{0%,60%,100%{transform:none;opacity:.72}25%{transform:translateY(-5px);opacity:1}}
 @media (max-width:760px){.akai-ldc{grid-template-columns:1fr}.akai-ldv{min-height:180px}.akai-ldf{right:18px;bottom:12px}.akai-ldf img{width:34px;height:34px}.akai-ldf img:nth-child(n+7){display:none}.akai-ldb{padding:16px 14px}.akai-ldb .aip-top b{font-size:14px}}
 @media (prefers-reduced-motion:reduce){.akai-ldf img,.akai-ldb .aip-orb{animation:none}}
+.mk-ruang{display:flex;align-items:center;gap:8px;margin:4px 0 6px;padding:6px 14px 6px 7px;border-radius:10px;background:#14233d;color:#fff;text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap}
+.mk-ruang:hover{background:#203658}.mk-tabs .mk-ruang .ti{background:#f0a02b;color:#14233d}.mk-ruang~button[data-tab=buat]{margin-left:auto}
+@media (max-width:480px){.mk-tabs .mk-ruang{flex:1 1 0;min-width:0;flex-direction:column;gap:3px;padding:6px 2px 8px;margin:0}.mk-tabs .mk-ruang .tl{display:none}}

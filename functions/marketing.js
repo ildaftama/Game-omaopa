@@ -13,9 +13,16 @@ const TS = () => admin.firestore.FieldValue.serverTimestamp();
 
 const DOMAIN = 'forecast.omaopa.fun';
 // 'perhatian' jadi hak tersendiri sejak 16 Des 2026 (owner: centang Perlu perhatian di jenis akun tidak tersimpan).
-const TABS = ['ringkasan', 'perhatian', 'maps', 'ulasan', 'ig', 'iklan'];
+// 'ruang' = Ruang Kerja (owner 29 Des 2026), kodenya di ruang.js. Pemantau & Tim Outlet tidak ikut kecuali dicentang Master.
+const TABS = ['ringkasan', 'perhatian', 'maps', 'ulasan', 'ig', 'iklan', 'ruang'];
 // Daftar lama (tanpa tabsV 2) belum mengenal 'perhatian': dulu ikut Ringkasan, jadi diberikan bila Ringkasan dicentang.
-const tabsJenis = (j) => { const t = (j.tabs || []).filter((x) => TABS.includes(x)); return Number(j.tabsV) >= 2 || !t.includes('ringkasan') || t.includes('perhatian') ? t : [...t, 'perhatian']; };
+const tabsJenis = (j) => {
+  let t = (j.tabs || []).filter((x) => TABS.includes(x)); const v = Number(j.tabsV) || 0;
+  if (v < 2 && t.includes('ringkasan') && !t.includes('perhatian')) t = [...t, 'perhatian'];
+  // Daftar sebelum tabsV 3 belum mengenal 'ruang': diberikan ke tim marketing (manajer, admin, staf) saja.
+  if (v < 3) { t = t.filter((x) => x !== 'ruang'); if (['manajer', 'admin', 'staf'].includes(String(j.id)) || j.kelolaAkun) t = [...t, 'ruang']; }
+  return t;
+};
 const KIRIM = ['tidak', 'positif', 'semua'];
 // kelolaAkun (owner 15 Des): boleh membuat/mengatur akun Marketing, tapi tidak bisa memberi atau mengubah jenis yang
 // juga boleh kelola akun (tidak bisa menaikkan pangkat), tidak menyentuh akun Forecast/Master, dan tidak mengubah hak akses jenis.
@@ -27,7 +34,7 @@ const JENIS_BAWAAN = [
   { id: 'outlet', nama: 'Tim Outlet', tabs: ['ringkasan', 'maps', 'ulasan'], draf: false, kirim: 'tidak', batas: 10, areaSaja: true, ket: 'Melihat Google Maps & ulasan, biasanya dibatasi satu area.' },
   { id: 'pemantau', nama: 'Pemantau', tabs: TABS, draf: false, kirim: 'tidak', batas: 0, areaSaja: false, ket: 'Hanya melihat.' },
 ];
-const bersihJenis = (j) => ({ id: String(j.id), nama: String(j.nama || j.id), tabs: tabsJenis(j), tabsV: 2, draf: !!j.draf, kelolaAkun: !!j.kelolaAkun, kirim: KIRIM.includes(j.kirim) ? j.kirim : 'tidak', batas: Math.max(0, Math.min(500, Math.round(Number(j.batas) || 0))), areaSaja: !!j.areaSaja, ket: String(j.ket || '') });
+const bersihJenis = (j) => ({ id: String(j.id), nama: String(j.nama || j.id), tabs: tabsJenis(j), tabsV: 3, draf: !!j.draf, kelolaAkun: !!j.kelolaAkun, kirim: KIRIM.includes(j.kirim) ? j.kirim : 'tidak', batas: Math.max(0, Math.min(500, Math.round(Number(j.batas) || 0))), areaSaja: !!j.areaSaja, ket: String(j.ket || '') });
 const MASTER_J = { id: 'master', nama: 'Master', tabs: TABS, draf: true, kirim: 'semua', batas: 0, areaSaja: false, kelolaAkun: true };
 // Area mengikuti halaman (marketing.js areaOf): 3 Semarang/Salatiga/Ambarawa, 2 Solo Raya, 1 sisanya.
 const areaDari = (c) => /semarang|salatiga|ambarawa/i.test(c) ? '3' : /surakarta|solo|sukoharjo|karanganyar|sragen|boyolali|nusukan/i.test(c) ? '2' : '1';
@@ -151,7 +158,7 @@ exports.mkAkses = onCall(async (req) => {
     for (const j of list) {
       const id = String(j.id || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20), nama = String(j.nama || '').trim().slice(0, 30);
       if (!id || !nama || seen.has(id) || id === 'master') continue; seen.add(id);
-      bersih.push({ ...bersihJenis({ ...j, id, nama, tabsV: 2 }), ket: String(j.ket || '').slice(0, 120) });
+      bersih.push({ ...bersihJenis({ ...j, id, nama, tabsV: Number(j.tabsV) >= 3 ? 3 : 2 }), ket: String(j.ket || '').slice(0, 120) });
     }
     if (!bersih.length) throw new HttpsError('invalid-argument', 'Minimal satu jenis akun.');
     await db().doc('marketingAkses/_jenis').set({ list: bersih, versi: 2, diaturOleh: p.uid, diaturPada: TS() });
@@ -276,6 +283,7 @@ Fakta merek (wajib dipatuhi di semua teks yang Anda tulis, termasuk teks_alterna
 const merek = (t) => String(t).replace(/(?<![@\w./])oma[\s-]?opa[\s-]?cakery(?!\w|\.(?:fun|com|id)\b)/gi, 'Oma Opa Cakery').replace(/(?<![@\w./])oma[\s-]?opa(?!\w|\.(?:fun|com|id)\b)/gi, 'Oma Opa');
 const merekDalam = (v) => (typeof v === 'string' ? merek(v) : Array.isArray(v) ? v.map(merekDalam) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, merekDalam(x)])) : v);
 exports._merek = merek;
+exports.pengguna = pengguna; exports.bacaJenis = bacaJenis;   // dipakai ruang.js
 const AI_SKEMA = {
   type: 'object', additionalProperties: false,
   required: ['skor', 'keputusan', 'ringkasan', 'kekuatan', 'risiko', 'saran', 'teks_alternatif', 'budget'],
