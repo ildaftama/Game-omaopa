@@ -10,8 +10,9 @@ const crypto = require('crypto');
 const { defineSecret } = require('firebase-functions/params');
 const { HttpsError } = require('firebase-functions/v2/https');
 const admin = require('firebase-admin');
-const ID = defineSecret('KALENDER_CLIENT_ID'), SANDI = defineSecret('KALENDER_CLIENT_SECRET');
-exports.RAHASIA = [ID, SANDI];
+// ID aplikasi di Google Cloud (OAuth client "Ruang Kerja") bukan rahasia; yang rahasia hanya KALENDER_CLIENT_SECRET.
+const ID = '737187594894-iicav9qfb570pc78r10b5jep0n42e790.apps.googleusercontent.com', SANDI = defineSecret('KALENDER_CLIENT_SECRET');
+exports.RAHASIA = [SANDI];
 const SITUS = 'https://omaopa.fun', KEMBALI = SITUS + '/kalender-google.html', LINGKUP = 'https://www.googleapis.com/auth/calendar.events.owned';
 const API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 const NAIK = (n) => admin.firestore.FieldValue.increment(n), BUANG = () => admin.firestore.FieldValue.delete();
@@ -36,7 +37,7 @@ module.exports.buat = (nd, akar) => {
   };
   async function aksesToken(s) {
     const c = token.get(s.gen); if (c && c.sampai > Date.now()) return c.t;
-    const r = await post('https://oauth2.googleapis.com/token', { client_id: ID.value(), client_secret: SANDI.value(), refresh_token: bukaKunci(s.refresh), grant_type: 'refresh_token' }), j = await r.json().catch(() => ({}));
+    const r = await post('https://oauth2.googleapis.com/token', { client_id: ID, client_secret: SANDI.value(), refresh_token: bukaKunci(s.refresh), grant_type: 'refresh_token' }), j = await r.json().catch(() => ({}));
     if (!r.ok) { if (j.error === 'invalid_grant') { await putuskan(s.gen); throw galat('putus'); } throw galat('lain'); }
     token.set(s.gen, { t: j.access_token, sampai: Date.now() + (j.expires_in - 120) * 1e3 }); return j.access_token;
   }
@@ -114,12 +115,12 @@ module.exports.buat = (nd, akar) => {
     },
     async mulai(saya) {
       const state = nd + '.' + crypto.randomBytes(24).toString('base64url'); await RH.doc('mulai-' + saya.uid).set({ state, pada: Date.now() });
-      return { url: 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: ID.value(), redirect_uri: KEMBALI, response_type: 'code', scope: 'openid email ' + LINGKUP, access_type: 'offline', prompt: 'select_account consent', state }) };
+      return { url: 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: ID, redirect_uri: KEMBALI, response_type: 'code', scope: 'openid email ' + LINGKUP, access_type: 'offline', prompt: 'select_account consent', state }) };
     },
     async sambung(saya, d) {
       const r = RH.doc('mulai-' + saya.uid), m = await r.get(); await r.delete();
       if (!m.exists || m.get('state') !== String(d.state || '') || m.get('pada') < Date.now() - 15 * 6e4) gagal('failed-precondition', 'Permintaannya sudah kedaluwarsa. Klik Hubungkan Google Calendar lagi.');
-      const h = await post('https://oauth2.googleapis.com/token', { client_id: ID.value(), client_secret: SANDI.value(), code: String(d.code || ''), redirect_uri: KEMBALI, grant_type: 'authorization_code' }), j = await h.json().catch(() => ({}));
+      const h = await post('https://oauth2.googleapis.com/token', { client_id: ID, client_secret: SANDI.value(), code: String(d.code || ''), redirect_uri: KEMBALI, grant_type: 'authorization_code' }), j = await h.json().catch(() => ({}));
       if (!h.ok || !j.refresh_token) { console.warn('kalender', nd, 'sambung', h.status, j.error); gagal('failed-precondition', 'Google belum memberi izin. Coba hubungkan lagi.'); }
       const cabut = () => post('https://oauth2.googleapis.com/revoke', { token: j.refresh_token }).catch(() => {});
       if (!String(j.scope || '').split(' ').includes(LINGKUP)) { await cabut(); gagal('failed-precondition', 'Izin kalendernya belum dicentang. Hubungkan lagi, lalu centang izin Google Calendar.'); }
