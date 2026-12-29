@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="hris-theme.css?v=26">
 <script src="hris-tema.js?v=2"></script>
 <link rel="stylesheet" href="hrd-chat.css?v=9">
-<link rel="stylesheet" href="hrd-layout.css?v=90">
+<link rel="stylesheet" href="hrd-layout.css?v=91">
 <link rel="stylesheet" href="slip-gaji.css?v=8">
 </head>
 <body class="hrd-page">
@@ -344,9 +344,11 @@
     var sisa=TAMPIL.filter(function(x){ return !dipakai[x.id]; }).map(function(x){ return x.id; }); if(sisa.length) grup.push(['lain','Lainnya',sisa]);
     var btn=function(id){ var x=ada[id], on=id===t.id; return '<button class="hris-tab mn-it'+(on?' active':'')+'" role="tab" aria-selected="'+on+'" data-tab="'+id+'">'+ico(TAB_ICO[id]||'file','ico tab-ico')
       +'<span class="tab-lbl">'+esc(x.label)+(id==='cekcuti'?' <em class="mn-sem">sementara</em>':'')+'</span><span class="count" id="cnt-'+id+'">'+(state.counts[id]||'')+'</span></button>'; };
+    // Ruang Kerja HRD punya halaman sendiri (owner 29 Des 2026); pintasannya di bawah Ringkasan
+    var ruang='<a class="mn-ruang" href="/ruangkerjahrd" title="Buka Ruang Kerja HRD"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="4.6" height="16" rx="1.5"/><rect x="9.7" y="4" width="4.6" height="10" rx="1.5"/><rect x="15.9" y="4" width="4.6" height="13" rx="1.5"/></svg><span>Ruang Kerja</span></a>';
     return grup.filter(function(g){ return g[2].length; }).map(function(g){ var tt=g[1] && g[2].indexOf(t.id)<0 && tutup.indexOf(g[0])>=0;
       return '<div class="mn-g'+(tt?' tutup':'')+'" data-g="'+g[0]+'">'+(g[1]?'<button class="mn-gl" type="button" data-mg="'+g[0]+'" aria-expanded="'+!tt+'"><span class="mn-gn">'+esc(g[1])+'</span><span class="mn-gc" id="mgc-'+g[0]+'"></span>'+ico('chev','ico mn-chev')+'</button>':'')
-        +'<div class="mn-its"><div class="mn-in">'+g[2].map(btn).join('')+'</div></div></div>'; }).join(''); }
+        +'<div class="mn-its"><div class="mn-in">'+g[2].map(btn).join('')+(g[0]==='utama'?ruang:'')+'</div></div></div>'; }).join(''); }
   function angkaCount(v){ return parseInt(String(v||'').replace(/\D/g,''),10)||0; }
   function menuHitung(){ var tot=0;
     document.querySelectorAll('.hrd-menu .mn-g').forEach(function(g){ var n=0; g.querySelectorAll('.mn-it .count').forEach(function(c){ n+=angkaCount(c.textContent); }); tot+=n; var gc=g.querySelector('.mn-gc'); if(gc){ var l=angkaCount(gc.textContent); gc.textContent=n||''; if(n>l && g.classList.contains('tutup')) denyutkan(gc); } });

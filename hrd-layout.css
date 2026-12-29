@@ -1456,3 +1456,10 @@ button.rk-kpi:hover{border-color:#c9d5e4;box-shadow:var(--shadow-2);transform:tr
 .k-ring-f{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;font-size:12px}
 @media (max-width:640px){ .k-ring{padding:14px 12px} .k-grup{grid-template-columns:1fr} }
 .k-balik{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:#f8fafc;font-size:12.5px;color:var(--sub)}
+
+/* pintasan ke Ruang Kerja HRD (/ruangkerjahrd), owner 29 Des 2026 */
+.mn-ruang{display:flex;align-items:center;gap:8px;margin:4px 0;padding:7px 10px 7px 5px;border-radius:10px;background:var(--accent-soft);color:var(--navy);font-size:13.5px;font-weight:600;text-decoration:none}
+.mn-ruang svg{width:24px;height:24px;padding:5px;border-radius:8px;background:var(--navy);fill:#fff;flex:none}
+.mn-ruang:hover{box-shadow:inset 0 0 0 1px var(--accent-2)}
+.mn-ruang:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+@media(max-width:1099px){.mn-ruang{margin:0;min-height:48px;border-radius:12px}}

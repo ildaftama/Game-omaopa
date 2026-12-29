@@ -20,7 +20,6 @@ async function radiusUntuk(o) {
   return RADIUS_ABSEN;
 }
 const RADIUS_DEKAT_BEBAS = 150;       // absen bebas lokasi: outlet terdekat dicatat bila ≤ 150 m
-const MASTER_PHONE = '6287820498399';
 
 // ---------------------------------------------------------------- utilitas
 function tanggalJkt(d) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d || new Date()); }
@@ -73,15 +72,7 @@ async function bacaPeranAkses() { const s = await db.doc('settings/peranAkses').
 async function peranPengguna(req) {
   const uid = butuhLogin(req);
   const [st, kw, daftar] = await Promise.all([db.doc('staff/' + uid).get(), db.doc('karyawan/' + uid).get(), bacaPeranAkses()]);
-  const x = st.exists ? st.data() : {}, email = (req.auth.token && req.auth.token.email) || '';
-  let id = 'karyawan';
-  // Audit keamanan 19 Des 2026: peran dari dok karyawan hanya berlaku bila sudah disetujui HRD & aktif
-  // (dok karyawan bisa dibuat sendiri oleh pendaftar), dan Master lewat email harus akun nomor HP persis.
-  const kv = kw.exists && kw.data().approvalStatus === 'approved' && kw.data().active !== false ? kw.data() : {};
-  if (kv.peran === 'gm' && daftar.gm) id = 'gm';          // GM punya akun sendiri (setara Master), dibedakan dari akun Master nomor HP
-  else if (x.master === true || email === MASTER_PHONE + '@phone.omaopa.fun') id = 'master';
-  else if (kv.peran && daftar[kv.peran]) id = kv.peran;
-  else if (x.hrd === true && daftar.hrd) id = 'hrd';
+  const id = P.peranEfektif(st.data(), kw.data(), daftar, (req.auth.token && req.auth.token.email) || '');
   return { uid, peran: id, nama: daftar[id].nama, izin: daftar[id].izin, urut: (id === 'master' || id === 'gm') ? 0 : (Number(daftar[id].urut) || 6), daftar };
 }
 async function pastikanIzin(req, izin) {

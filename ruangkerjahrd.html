@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Ruang Kerja HRD · Oma Opa Cakery</title>
+<link rel="icon" href="/logo-omaopa.webp">
+<script>try{document.documentElement.dataset.rkTema=localStorage.getItem('rk-tema')||'terang'}catch(e){}</script>
+<script src="/hris-tema.js?v=2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="/ruang-kerja.css?v=6">
+</head>
+<body>
+<div id="rk"><p class="rk-muat">Membuka Ruang Kerja…</p></div>
+<script src="/ruang-kerja.js?v=6"></script>
+<script>RuangKerja.tema('hrd')</script>
+<script type="module">
+// Ruang Kerja HRD (owner 29 Des 2026). Sesi login sama dengan /hrd (nama aplikasi 'hris', lihat core-hrd.js), jadi yang sudah masuk di sana langsung masuk di sini.
+import { getApps, initializeApp } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-functions.js';
+const ap = getApps().find(a => a.name === 'hris') || initializeApp({ apiKey: 'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg', authDomain: 'oma-opa-game.firebaseapp.com', projectId: 'oma-opa-game', appId: '1:737187594894:web:07e8fdd4dbb2e5fa903fdf' }, 'hris');
+const auth = getAuth(ap), panggil = httpsCallable(getFunctions(ap, 'asia-southeast2'), 'ruangKerja'), el = document.getElementById('rk');
+// Contoh program: nama contoh, daftar tindakan, lalu target [jenis, apa, contoh sekarang, contoh target]. Muncul sebagai pilihan cepat di Buat program.
+const contoh = [
+  ['Rekrutmen outlet', ['Tentukan kebutuhan orang per outlet', 'Susun syarat dan iklan lowongan', 'Pasang lowongan', 'Seleksi berkas', 'Wawancara', 'Tawarkan kerja dan atur hari pertama'], ['menaikkan', 'posisi kosong yang terisi', '0 orang', '8 orang']],
+  ['Pelatihan karyawan', ['Tentukan materi dan pesertanya', 'Siapkan bahan pelatihan', 'Atur jadwal dengan kepala outlet', 'Jalankan pelatihan', 'Uji hasil belajar', 'Catat yang perlu diulang'], ['menaikkan', 'karyawan yang lulus pelatihan', '0%', '90%']],
+  ['Disiplin kehadiran', ['Cek data terlambat per outlet', 'Cari penyebabnya bersama kepala outlet', 'Kirim pengingat aturan jam kerja', 'Bicara dengan karyawan yang sering terlambat', 'Evaluasi hasilnya'], ['menurunkan', 'keterlambatan per bulan', '120 kali', '60 kali']],
+  ['Kelengkapan data', ['Cek data yang belum lengkap', 'Kabari karyawan dan kepala outlet', 'Bantu karyawan yang kesulitan', 'Periksa data yang masuk'], ['menaikkan', 'data karyawan yang lengkap', '70%', '100%']],
+];
+// Sama dengan loginHRDGate di core-hrd.js: nomor HP dicoba sebagai akun karyawan dulu, lalu akun staf lama; selain itu ID karyawan.
+const masuk = async (id, pw) => {
+  const hp = /^(\+?62|0)?8[\d\s-]{7,15}$/.test(id) ? '62' + id.replace(/\D/g, '').replace(/^(62|0)/, '') : '';
+  if (!hp) return signInWithEmailAndPassword(auth, id + '@akun.omaopa.fun', pw);
+  try { await signInWithEmailAndPassword(auth, hp + '@karyawan.omaopa.fun', pw); }
+  catch (e) { if (/network|too-many/.test(e?.code)) throw e; await signInWithEmailAndPassword(auth, hp + '@phone.omaopa.fun', pw); }
+};
+onAuthStateChanged(auth, u => {
+  el.replaceChildren(); window.RuangKerja.lepas(); if (!u) return RuangKerja.gerbang(el, { nama: 'HRD', ket: 'Rencana, tugas, dan diskusi tim HRD di satu tempat.', akun: 'Pakai akun yang sama dengan halaman HRD.', id: 'Nomor HP atau ID', pw: 'PIN atau password', bantu: ['/hrd', 'Kembali ke halaman HRD'], masuk });
+  const box = document.createElement('div'); el.append(box);
+  window.RuangKerja.pasang(box, { divisi: 'hrd', nama: 'HRD', kunci: u.uid, contoh, kembali: ['/hrd', 'Kembali ke halaman HRD'], keluar: () => signOut(auth), panggil: d => panggil(d).then(r => r.data) });
+});
+</script>
+</body>
+</html>
