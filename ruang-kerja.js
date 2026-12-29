@@ -474,6 +474,18 @@
 
   window.RuangKerja = {
     tema: temaDivisi,   // dipanggil halaman divisi sebelum login, dari salinan di perangkat
+    // Halaman masuk. o = { nama, ket, akun, id, pw: tulisan label, bantu: [alamat, tulisan], masuk(id, password) → Promise }
+    gerbang(el, o) {
+      el.innerHTML = `<div class="rk rk-gerbang"><section><img src="/logo-omaopa.webp" alt="Oma Opa Cakery" width="64" height="64"><h1>Ruang Kerja<br>${esc(o.nama)}</h1><p>${esc(o.ket)}</p></section>
+  <form action="javascript:void 0" novalidate><h2>Masuk</h2><p>${esc(o.akun)}</p><label>${esc(o.id)}<input name="id" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40"></label><label>${esc(o.pw)}<input name="pw" type="password" autocomplete="current-password" maxlength="64"></label><p class="rk-err" role="alert"></p><button type="submit" class="rk-btn utama">Masuk</button><a href="${esc(o.bantu[0])}">${esc(o.bantu[1])}</a></form></div>`;
+      const f = el.querySelector('form'), b = f.querySelector('button'), say = m => { f.querySelector('.rk-err').textContent = m; };
+      f.onsubmit = async e => {
+        e.preventDefault(); const id = f.elements.id.value.trim().toLowerCase(), pw = f.elements.pw.value; if (!id || !pw) return say('Isi kedua kolom dulu.');
+        b.disabled = true; say('');
+        try { await o.masuk(id, pw); }
+        catch (x) { say(/network/.test(x?.code) ? 'Koneksi sedang bermasalah. Coba lagi.' : /too-many/.test(x?.code) ? 'Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.' : 'Akun atau password tidak cocok. Periksa lagi, lalu coba masuk.'); b.disabled = false; }
+      };
+    },
     lepas() { tutup(); segarT = 0; O = D = null; galat = ''; },   // dipanggil saat akun keluar
     pasang(el, o) {
       if (!O || O.kunci !== o.kunci || O.divisi !== o.divisi) { tutup(); D = null; galat = ''; S = awal(); muatJalan = null; }

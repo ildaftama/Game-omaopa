@@ -9,6 +9,7 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const admin = require('firebase-admin');
 const mk = require('./marketing');
+const P = require('./peran');
 const kalender = require('./kalender');
 const db = () => admin.firestore();
 const NAIK = (n) => admin.firestore.FieldValue.increment(n);
@@ -46,7 +47,31 @@ const DIVISI = {
       }).filter(Boolean);
     },
   },
+  // HRD (owner 29 Des 2026): akun dan peran sama dengan /hrd. Yang boleh membuka halaman HRD boleh membuka Ruang Kerja HRD;
+  // peran bertingkat manajer mengelola, peran HRD lainnya staf.
+  hrd: {
+    async kenali(req) {
+      if (!req.auth) gagal('unauthenticated', 'Masuk dulu ya.');
+      const uid = req.auth.uid, [st, kw, daftar] = await Promise.all([db().doc('staff/' + uid).get(), db().doc('karyawan/' + uid).get(), peranHrd()]);
+      const id = P.peranEfektif(st.data(), kw.data(), daftar, String((req.auth.token && req.auth.token.email) || '')), puncak = id === 'master' || id === 'gm';
+      if (!puncak && (!daftar[id].izin.aksesHrd || kw.get('active') === false)) gagal('permission-denied', 'Ruang Kerja ini untuk tim HRD. Peranmu belum boleh membuka halaman HRD.');
+      return { uid, nama: namaHrd(st.data(), kw.data(), id), peran: puncak ? 'master' : daftar[id].tingkat === 'manajer' ? 'manajer' : 'staf' };
+    },
+    async anggota() {
+      const daftar = await peranHrd(), ids = Object.keys(daftar).filter((x) => daftar[x].izin.aksesHrd), KW = db().collection('karyawan'), SF = db().collection('staff'), bagi = [];
+      for (let i = 0; i < ids.length; i += 30) bagi.push(KW.where('peran', 'in', ids.slice(i, i + 30)).get());
+      const [m, h, ...k] = await Promise.all([SF.where('master', '==', true).get(), SF.where('hrd', '==', true).get(), ...bagi]);
+      const sf = new Map([...m.docs, ...h.docs].map((x) => [x.id, x.data()])), kw = new Map(k.flatMap((x) => x.docs).map((x) => [x.id, x.data()]));
+      const kurang = [...sf.keys()].filter((x) => !kw.has(x)); if (kurang.length) (await db().getAll(...kurang.map((x) => KW.doc(x)))).forEach((x) => { if (x.exists) kw.set(x.id, x.data()); });
+      return [...new Set([...sf.keys(), ...kw.keys()])].map((uid) => {
+        const s = sf.get(uid), v = kw.get(uid), id = P.peranEfektif(s, v, daftar, ''), puncak = id === 'master' || id === 'gm';
+        return puncak || (daftar[id].izin.aksesHrd && !(v && v.active === false)) ? { uid, nama: namaHrd(s, v, id), id } : null;
+      }).filter(Boolean).map(({ id, ...x }, i, l) => (id === 'master' && l.some((y) => y.uid !== x.uid && y.nama === x.nama) ? { ...x, nama: x.nama + ' (Master)' } : x));   // akun Master nomor HP dan akun GM bisa milik orang yang sama
+    },
+  },
 };
+async function peranHrd() { const s = await db().doc('settings/peranAkses').get(); return P.daftarPeran((s.exists && s.get('peran')) || {}); }
+const namaHrd = (staff, karyawan, id) => teks((karyawan && karyawan.namaLengkap) || (staff && (staff.name || staff.nama)), 60) || (id === 'master' ? 'Master' : 'Tanpa nama');
 
 exports.ruangKerja = onCall({ secrets: kalender.RAHASIA }, async (req) => {
   const d = req.data || {}, aksi = String(d.aksi || ''), nd = String(d.divisi || '');

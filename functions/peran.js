@@ -52,4 +52,15 @@ function daftarPeran(simpanan) {
   });
   return out;
 }
-module.exports = { IZIN, BAWAAN, daftarPeran, kosong, TIDAK_BISA_DIHAPUS };
+// Peran efektif seseorang: Master (dokumen staff) > peran di data karyawan > akun staff HRD lama > Karyawan. Dipakai index.js dan ruang.js.
+// Audit keamanan 19 Des 2026: peran dari dok karyawan hanya berlaku bila sudah disetujui HRD & aktif
+// (dok karyawan bisa dibuat sendiri oleh pendaftar), dan Master lewat email harus akun nomor HP persis.
+const MASTER_PHONE = '6287820498399';
+function peranEfektif(staff, karyawan, daftar, email) {
+  const x = staff || {}, kv = karyawan && karyawan.approvalStatus === 'approved' && karyawan.active !== false ? karyawan : {};
+  if (kv.peran === 'gm' && daftar.gm) return 'gm';          // GM punya akun sendiri (setara Master), dibedakan dari akun Master nomor HP
+  if (x.master === true || email === MASTER_PHONE + '@phone.omaopa.fun') return 'master';
+  if (kv.peran && daftar[kv.peran]) return kv.peran;
+  return x.hrd === true && daftar.hrd ? 'hrd' : 'karyawan';
+}
+module.exports = { MASTER_PHONE, peranEfektif, IZIN, BAWAAN, daftarPeran, kosong, TIDAK_BISA_DIHAPUS };
