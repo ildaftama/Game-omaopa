@@ -9,11 +9,11 @@
 <script src="/hris-tema.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="/ruang-kerja.css?v=2">
+<link rel="stylesheet" href="/ruang-kerja.css?v=3">
 </head>
 <body>
 <div id="rk"><p class="rk-muat">Membuka Ruang Kerja…</p></div>
-<script src="/ruang-kerja.js?v=2"></script>
+<script src="/ruang-kerja.js?v=3"></script>
 <script>RuangKerja.tema('marketing')</script>
 <script type="module">
 // Ruang Kerja Marketing (owner 29 Des 2026). Sesi login sama dengan /marketing, jadi yang sudah masuk di sana langsung masuk di sini.
@@ -22,6 +22,13 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-functions.js';
 const ap = getApps().some(a => a.name === '[DEFAULT]') ? getApp() : initializeApp({ apiKey: 'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg', authDomain: 'oma-opa-game.firebaseapp.com', projectId: 'oma-opa-game', appId: '1:737187594894:web:07e8fdd4dbb2e5fa903fdf' });
 const auth = getAuth(ap), panggil = httpsCallable(getFunctions(ap, 'asia-southeast2'), 'ruangKerja'), el = document.getElementById('rk');
+// Contoh program: nama contoh dan daftar tindakannya. Muncul sebagai pilihan cepat di Buat program.
+const contoh = [
+  ['Promo musiman', ['Tentukan paket dan harga', 'Foto produk', 'Desain materi promo', 'Jadwalkan konten Instagram', 'Pasang iklan', 'Evaluasi hasil promo']],
+  ['Produk baru', ['Tentukan nama dan harga produk', 'Foto dan video produk', 'Siapkan materi untuk outlet', 'Kabari semua outlet', 'Unggah konten peluncuran', 'Kumpulkan masukan pelanggan']],
+  ['Konten Instagram', ['Susun ide konten', 'Buat jadwal unggah', 'Ambil foto dan video', 'Edit dan tulis caption', 'Unggah dan balas komentar', 'Evaluasi konten']],
+  ['Ulasan Google', ['Susun contoh balasan', 'Balas ulasan yang belum dijawab', 'Catat keluhan yang sering muncul', 'Bahas perbaikan dengan outlet', 'Cek perkembangan rating']],
+];
 const formMasuk = () => {
   el.innerHTML = `<div class="rk rk-gerbang"><section><img src="/logo-omaopa.webp" alt="Oma Opa Cakery" width="64" height="64"><h1>Ruang Kerja<br>Marketing</h1><p>Rencana, tugas, dan diskusi tim marketing di satu tempat.</p></section>
   <form action="javascript:void 0" novalidate><h2>Masuk</h2><p>Pakai akun yang sama dengan halaman Marketing.</p><label>ID akun atau nomor HP<input name="id" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40"></label><label>Password atau PIN<input name="pw" type="password" autocomplete="current-password" maxlength="64"></label><p class="rk-err" role="alert"></p><button type="submit" class="rk-btn utama">Masuk</button><a href="/marketing/">Belum punya akun? Daftar di halaman Marketing</a></form></div>`;
@@ -37,7 +44,7 @@ const formMasuk = () => {
 onAuthStateChanged(auth, u => {
   el.replaceChildren(); window.RuangKerja.lepas(); if (!u) return formMasuk();
   const box = document.createElement('div'); el.append(box);
-  window.RuangKerja.pasang(box, { divisi: 'marketing', nama: 'Marketing', kunci: u.uid, kembali: ['/marketing/', 'Kembali ke halaman Marketing'], keluar: () => signOut(auth), panggil: d => panggil(d).then(r => r.data) });
+  window.RuangKerja.pasang(box, { divisi: 'marketing', nama: 'Marketing', kunci: u.uid, contoh, kembali: ['/marketing/', 'Kembali ke halaman Marketing'], keluar: () => signOut(auth), panggil: d => panggil(d).then(r => r.data) });
 });
 </script>
 </body>

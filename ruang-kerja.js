@@ -18,7 +18,7 @@
   const taut = s => esc(s).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
   const pesanGalat = e => { const c = String(e?.code || ''); return /not-found|internal|unavailable|deadline|unknown/.test(c) && !/dihapus/.test(e?.message || '') ? 'Server belum bisa dihubungi. Periksa koneksi lalu coba lagi.' : String(e?.message || 'Belum berhasil, coba lagi.'); };
 
-  let O = null, EL = null, D = null, galat = '', S = null, muatJalan = null, timer = 0, kirim = false;
+  let O = null, EL = null, D = null, galat = '', S = null, muatJalan = null, timer = 0, kirim = false, balasan = null;
   const awal = () => ({ sub: 'papan', prog: '', orang: '', fokus: '', zoom: 'bulan', geser: 0, tanya: 'semua', draf: {}, balas: '', selesai: false });
   const kelola = () => D?.saya.peran !== 'staf', milik = k => kelola() || k.pic?.uid === D.saya.uid;
   const aktif = () => !!EL?.isConnected && !!EL.querySelector('.rk-app');
@@ -50,7 +50,7 @@
   async function ubah(data, pesan, tombol) {
     if (kirim) return false; kirim = true; if (tombol) tombol.disabled = true;
     const le = dlg?.open && dlg.querySelector('.rk-err'); if (le) le.textContent = '';
-    try { await P(data); await muat(true); if (pesan) kabar(pesan); return true; }
+    try { balasan = await P(data); await muat(true); if (pesan) kabar(pesan); return true; }
     catch (e) { const t = pesanGalat(e), er = dlg?.open && dlg.querySelector('.rk-err'); if (er) er.textContent = t; else kabar(t, true); return false; }
     finally { kirim = false; if (tombol) tombol.disabled = false; }
   }
@@ -173,7 +173,7 @@
   let dlg = null, KI = null;   // KI = kartu yang sedang dibuka: { id, list (komentar), ubah }
   function buka(html, kelas = '') {
     if (!dlg) { dlg = document.createElement('dialog'); dlg.className = 'rk-dlg'; document.body.append(dlg);
-      dlg.addEventListener('click', klik); dlg.addEventListener('submit', submit); dlg.addEventListener('input', input); dlg.addEventListener('change', pilih);
+      dlg.addEventListener('click', klik); dlg.addEventListener('submit', submit); dlg.addEventListener('input', input); dlg.addEventListener('change', pilih); dlg.addEventListener('keydown', tombol);
       dlg.addEventListener('cancel', e => { if (!bolehTutup()) e.preventDefault(); });
       dlg.addEventListener('close', () => { dlg.innerHTML = ''; KI = null; if (coba) { coba = ''; temaDivisi(O?.divisi, D?.tema); } }); }
     dlg.className = 'rk-dlg ' + kelas; dlg.innerHTML = html; if (!dlg.open) dlg.showModal();
@@ -185,9 +185,69 @@
   const pilihOrang = (nama, v, lbl) => `<label>${lbl}<select name="${nama}">${opsi([['', 'Pilih orang'], ...semuaOrang(v)], v?.uid || '')}</select></label>`;
   const dt = (n, l, v) => `<label>${l}<input type="date" name="${n}" value="${esc(v || '')}"></label>`;
   const aksiHtml = (t, hapus = '') => `<p class="rk-err" role="alert"></p><footer>${hapus}<span></span><button type="button" class="rk-btn garis" data-rk="tutup">Batal</button><button type="submit" class="rk-btn">${t}</button></footer>`;
-  const barisTindakan = () => `<li><input name="tJudul" maxlength="160" placeholder="Tindakan, misalnya: foto produk" aria-label="Tindakan"><select name="tPic" aria-label="PIC tindakan">${opsi([['', 'PIC'], ...D.anggota.map(a => [a.uid, a.nama])], '')}</select><input type="date" name="tTgl" aria-label="Tenggat tindakan"><button type="button" class="rk-x" data-rk="barisHapus" aria-label="Hapus baris">×</button></li>`;
+  // ---------- buat / ubah program: tiga langkah dengan pratinjau langsung ----------
+  const barisTindakan = (judul = '', contoh = '') => `<li${contoh ? ` data-contoh="${esc(judul)}"` : ''}><input name="tJudul" maxlength="160" value="${esc(judul)}" placeholder="Tulis tindakan, lalu tekan Enter" aria-label="Tindakan" enterkeyhint="next"><span class="rk-tpic">${av(null)}<select name="tPic" aria-label="PIC tindakan">${opsi([['', 'PIC'], ...D.anggota.map(a => [a.uid, a.nama])], '')}</select></span><input type="date" name="tTgl" aria-label="Tenggat tindakan"><button type="button" class="rk-x" data-rk="barisHapus" aria-label="Hapus tindakan">×</button></li>`;
+  const LANGKAH = ['Rencana', 'Jadwal', 'Tindakan'], DURASI = [[7, '1 minggu'], [14, '2 minggu'], [30, '1 bulan'], [90, '3 bulan']];
+  const pilihPj = v => { const l = semuaOrang(v); return l.length > 10 ? pilihOrang('pj', v, 'Siapa penanggung jawabnya?') : `<fieldset class="rk-pj"><legend>Siapa penanggung jawabnya?</legend><div>${l.map(([uid, nama]) => `<label><input type="radio" name="pj" value="${esc(uid)}"${uid === v?.uid ? ' checked' : ''}><span>${av({ uid, nama })}${esc(nama)}</span></label>`).join('')}</div></fieldset>`; };
   function formProgram(p) {
-    buka(`<form data-busy data-rk-form="program" data-id="${p?.id || ''}" novalidate>${kepala(p ? 'Ubah program' : 'Buat program')}<div class="rk-isi"><label>Nama program<input name="nama" maxlength="100" value="${esc(p?.nama)}" placeholder="Misalnya: Promo Ramadan"></label><label>Target<input name="target" maxlength="300" value="${esc(p?.target)}" placeholder="Misalnya: penjualan hampers naik dari 100 juta ke 120 juta"></label><label>Penjelasan<textarea name="tujuan" rows="3" maxlength="1000" placeholder="Mengapa program ini perlu dijalankan">${esc(p?.tujuan)}</textarea></label><div class="rk-tiga">${pilihOrang('pj', p ? p.pj : D.anggota.find(a => a.uid === D.saya.uid), 'Penanggung jawab')}${dt('mulai', 'Mulai', p?.mulai)}${dt('tenggat', 'Tenggat', p?.tenggat)}</div>${p ? '' : `<fieldset><legend>Tindakan</legend><p class="rk-sub">Setiap tindakan menjadi kartu di papan tugas. Bisa ditambah lagi nanti.</p><ul class="rk-tl">${barisTindakan().repeat(3)}</ul><button type="button" class="rk-link" data-rk="barisTambah">Tambah tindakan</button></fieldset>`}</div>${aksiHtml(p ? 'Simpan perubahan' : 'Simpan program')}</form>`, 'lebar');
+    KI = null; const ct = p ? [] : O.contoh || [], n = p ? 2 : 3, h = p ? /\d+/.exec(warna(p.id))?.[0] : RONA[D.program.length % 8];
+    buka(`<form class="rk-susun" data-busy data-rk-form="program" data-id="${p?.id || ''}" data-n="${n}" data-l="0" style="--h:${h}" autocomplete="off" novalidate>${kepala(p ? 'Ubah program' : 'Buat program')}
+    <ol class="rk-langkah">${LANGKAH.slice(0, n).map((t, i) => `<li><button type="button" data-rk="langkah" data-k="${i}"><i>${i + 1}</i>${t}</button></li>`).join('')}</ol>
+    <div class="rk-duo"><div class="rk-isi">
+      <section data-l="0"><label class="rk-besar">Program apa yang mau dijalankan?<input name="nama" maxlength="100" value="${esc(p?.nama)}" placeholder="Misalnya: Promo Ramadan"></label>
+        ${ct.length ? `<div class="rk-ct"><p>Mau mulai dari contoh? Daftar tindakannya langsung terisi dan bisa diubah.</p><div>${ct.map((c, i) => `<button type="button" class="rk-cip" aria-pressed="false" data-rk="contoh" data-k="${i}">${esc(c[0])}</button>`).join('')}</div></div>` : ''}
+        <label>Hasil apa yang ingin dicapai?<input name="target" maxlength="300" value="${esc(p?.target)}" placeholder="Misalnya: penjualan hampers naik dari 100 juta ke 120 juta"></label>
+        <label>Mengapa perlu dijalankan? <textarea name="tujuan" rows="3" maxlength="1000" placeholder="Boleh dikosongkan">${esc(p?.tujuan)}</textarea></label></section>
+      <section data-l="1" hidden><div class="rk-ct"><h3>Berapa lama programnya?</h3><div>${DURASI.map(([d, t]) => `<button type="button" class="rk-cip" aria-pressed="false" data-rk="durasi" data-k="${d}">${t}</button>`).join('')}</div></div>
+        <div class="rk-dua">${dt('mulai', 'Mulai', p?.mulai)}${dt('tenggat', 'Tenggat', p?.tenggat)}</div>${pilihPj(p ? p.pj : D.anggota.find(a => a.uid === D.saya.uid))}</section>
+      ${p ? '' : `<section data-l="2" hidden><div class="rk-tj"><div><h3>Apa saja yang perlu dikerjakan?</h3><p class="rk-sub">Setiap tindakan menjadi kartu di papan tugas.</p></div><button type="button" class="rk-cip" data-rk="tglOto">Isi tenggat otomatis</button></div><ul class="rk-tl susun">${barisTindakan().repeat(3)}</ul><button type="button" class="rk-tbh" data-rk="barisTambah">+ Tambah tindakan</button></section>`}
+    </div><aside class="rk-pv" aria-label="Pratinjau"></aside></div>
+    <p class="rk-err" role="alert"></p><footer><button type="button" class="rk-btn garis" data-rk="mundur">Kembali</button><span></span>${p ? '<button type="submit" class="rk-btn">Simpan perubahan</button>' : '<button type="submit" class="rk-btn utama"></button>'}</footer></form>`, 'susun');
+    const f = dlg.querySelector('form'); langkah(f, 0); pratinjau(f); f.elements.nama.focus();
+  }
+  // Pindah langkah. Maju hanya bila isian wajib di langkah sebelumnya sudah benar.
+  function langkah(f, n) {
+    const er = f.querySelector('.rk-err'), v = x => f.elements[x].value.trim(); er.textContent = '';
+    const tampil = i => { f.dataset.l = i; f.querySelectorAll('section[data-l]').forEach(s => { s.hidden = +s.dataset.l !== i; }); f.querySelectorAll('.rk-langkah button').forEach((b, x) => { b.classList.toggle('on', x === i); b.classList.toggle('lewat', x < i); if (x === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+      f.querySelector('[data-rk=mundur]').hidden = !i; if (!f.dataset.id) f.querySelector('[type=submit]').textContent = i === 2 ? 'Simpan program' : 'Lanjut'; f.querySelector('.rk-isi').scrollTop = f.querySelector('.rk-duo').scrollTop = 0; };
+    if (n > 0 && !v('nama')) { tampil(0); er.textContent = 'Isi nama program dulu.'; f.elements.nama.focus(); return false; }
+    if (n > 1 && v('mulai') && v('tenggat') && v('mulai') > v('tenggat')) { tampil(1); er.textContent = 'Tanggal mulai tidak boleh setelah tenggat.'; return false; }
+    tampil(n === 2 && f.dataset.id ? +f.dataset.l : n); return true;
+  }
+  const barisIsi = f => [...f.querySelectorAll('.rk-tl li')].map(l => { const g = n => l.querySelector(`[name=${n}]`).value.trim(); return { l, judul: g('tJudul'), pic: g('tPic'), tenggat: g('tTgl') }; });
+  const orangIni = (f, uid) => { const x = D.anggota.find(a => a.uid === uid); return x || (uid && progIni(f.dataset.id)?.pj?.uid === uid ? progIni(f.dataset.id).pj : null); };
+  function pratinjau(f) {
+    const v = n => f.elements[n]?.value.trim() || '', p = progIni(f.dataset.id), t = p ? urutkan(maju(p).l).map(k => ({ judul: k.judul, tenggat: k.tenggat, o: k.pic })) : barisIsi(f).filter(x => x.judul).map(x => ({ ...x, o: orangIni(f, x.pic) }));
+    f.querySelectorAll('.rk-tpic').forEach(s => { s.querySelector('i').outerHTML = av(orangIni(f, s.querySelector('select').value)); });
+    const m = v('mulai'), z = v('tenggat'), hari = m && z && z >= m ? (Date.parse(z) - Date.parse(m)) / 864e5 : 0, pj = orangIni(f, v('pj'));
+    f.querySelectorAll('[data-rk=durasi]').forEach(b => { const on = hari === +b.dataset.k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    const tl = [m, z, ...t.map(x => x.tenggat)].filter(Boolean).sort(), A = tl[0], Z = tl.at(-1), pc = x => A === Z ? 50 : (Date.parse(x) - Date.parse(A)) / (Date.parse(Z) - Date.parse(A)) * 100;
+    f.querySelector('.rk-pv').innerHTML = `<p>Pratinjau</p><article><h3 class="${v('nama') ? '' : 'kosong'}">${esc(v('nama')) || 'Nama program'}</h3><div class="rk-pvs">${pj ? `${av(pj)}<span>${esc(pj.nama)}</span>` : ''}<span>${m || z ? rentang({ mulai: m, tenggat: z }) : 'Belum dijadwalkan'}</span></div>${v('target') ? `<small>Target</small><p>${esc(v('target'))}</p>` : ''}
+      ${A ? `<div class="rk-pvt" aria-hidden="true"><b${m && z ? ` style="left:${pc(m)}%;right:${100 - pc(z)}%"` : ' hidden'}></b>${t.filter(x => x.tenggat).map(x => `<i style="left:${pc(x.tenggat)}%"></i>`).join('')}</div><div class="rk-pvl"><span>${tgl(A)}</span>${A === Z ? '' : `<span>${tgl(Z)}</span>`}</div>` : ''}
+      ${t.length ? `<ul>${t.slice(0, 7).map(x => `<li>${av(x.o)}<span>${esc(x.judul)}</span><small>${tgl(x.tenggat)}</small></li>`).join('')}</ul>${t.length > 7 ? `<p class="rk-sub">dan ${t.length - 7} tindakan lagi</p>` : ''}` : `<p class="rk-sub">${p ? 'Belum ada tindakan.' : 'Tindakan yang kamu tulis akan muncul di sini.'}</p>`}</article>`;
+  }
+  function pakaiContoh(f, i, b) {
+    const ul = f.querySelector('.rk-tl'), on = b.getAttribute('aria-pressed') !== 'true';
+    // Hanya baris kosong dan baris contoh yang belum disentuh yang diganti; tulisan sendiri tetap ada.
+    barisIsi(f).forEach(x => { if (!x.pic && !x.tenggat && (!x.judul || x.judul === x.l.dataset.contoh)) x.l.remove(); });
+    ul.insertAdjacentHTML('beforeend', on ? O.contoh[i][1].map(j => barisTindakan(j, 1)).join('') : ''); if (!ul.children.length) ul.innerHTML = barisTindakan().repeat(3);
+    f.querySelectorAll('[data-rk=contoh]').forEach(x => { const y = on && x === b; x.classList.toggle('on', y); x.setAttribute('aria-pressed', y); });
+  }
+  function tanggalOto(f) {
+    const a = f.elements.mulai.value, z = f.elements.tenggat.value, l = barisIsi(f).filter(x => x.judul), n = (Date.parse(z) - Date.parse(a)) / 864e5;
+    if (!(n > 0)) { f.querySelector('.rk-err').textContent = 'Isi tanggal mulai dan tenggat di langkah Jadwal dulu.'; return; }
+    if (!l.length) { f.querySelector('.rk-err').textContent = 'Tulis tindakannya dulu, lalu tenggatnya bisa dibagi rata.'; return; }
+    l.forEach((x, i) => { if (!x.tenggat) x.l.querySelector('[name=tTgl]').value = geserHari(a, Math.round(n * (i + 1) / l.length)); });
+  }
+  // Enter di baris tindakan melanjutkan ke baris berikutnya, seperti menulis daftar.
+  function tombol(e) {
+    if (e.key !== 'Enter' || e.isComposing || e.target.name !== 'tJudul') return; e.preventDefault(); const li = e.target.closest('li'); if (!e.target.value.trim()) return;
+    if (!li.nextElementSibling) li.parentElement.insertAdjacentHTML('beforeend', barisTindakan()); li.nextElementSibling.querySelector('input').focus();
+  }
+  function rayakan() {
+    if (!halus()) return; const d = document.createElement('div'); d.className = 'rk-pesta'; d.setAttribute('aria-hidden', 'true');
+    d.innerHTML = Array.from({ length: 36 }, (_, i) => `<i style="--x:${(Math.random() * 80 - 40).toFixed(1)}vw;--y:${(-Math.random() * 38 - 8).toFixed(1)}vh;--r:${Math.round(Math.random() * 900 - 450)}deg;--h:${RONA[i % 8]};animation-delay:${i * 6}ms"></i>`).join('');
+    document.body.append(d); setTimeout(() => d.remove(), 2200);
   }
   const kartuTema = () => Object.entries(TEMA).map(([id, t]) => `<button type="button" class="rk-tm${id === coba ? ' on' : ''}" aria-pressed="${id === coba}" data-rk="temaPilih" data-id="${id}" style="--tn:${t.navy};--ta:${t.accent};--tb:${t.accent2};--ts:${t.soft}"><span aria-hidden="true"><i></i><u><s></s><s></s><s></s></u></span><b>${esc(t.nama)}</b></button>`).join('');
   const modeHtml = () => [['terang', 'Terang'], ['gelap', 'Gelap']].map(([k, n]) => { const on = gelap() === (k === 'gelap'); return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-rk="mode" data-k="${k}">${n}</button>`; }).join('');
@@ -270,8 +330,15 @@
     if (a === 'kartuHapus') return yakin('Hapus tugas?', `<b>${esc(kartuIni(id).judul)}</b> dan diskusinya akan dihapus permanen.`, 'Hapus tugas', { aksi: 'hapusKartu', id }, 'Tugas dihapus.');
     if (a === 'pindah') return pindah(id, k);
     const tl = b.closest('fieldset')?.querySelector('.rk-tl'), tambah = h => { tl.insertAdjacentHTML('beforeend', h); tl.lastElementChild.querySelector('input').focus(); };
+    const fs = b.closest('.rk-susun');
+    if (a === 'langkah') return langkah(fs, +k); if (a === 'mundur') return langkah(fs, +fs.dataset.l - 1);
+    if (a === 'contoh' || a === 'durasi' || a === 'tglOto') {
+      fs.dataset.berubah = 1; delete fs.dataset.yakin; fs.querySelector('.rk-err').textContent = '';
+      if (a === 'contoh') pakaiContoh(fs, +k, b); else if (a === 'tglOto') tanggalOto(fs); else { const m = fs.elements.mulai; if (!m.value) m.value = wib(); fs.elements.tenggat.value = geserHari(m.value, +k); }
+      return pratinjau(fs);
+    }
     if (a === 'barisTambah') return tambah(barisTindakan()); if (a === 'cekTambah') return tambah(barisCek()); if (a === 'tautTambah') return tambah(barisTaut());
-    if (a === 'barisHapus') { b.closest('form').dataset.berubah = 1; return b.closest('li').remove(); }
+    if (a === 'barisHapus') { const f = b.closest('form'); f.dataset.berubah = 1; b.closest('li').remove(); if (fs) pratinjau(fs); return; }
     const segar = () => kartu ? gambarKartu() : gambar(), akar = kartu ? dlg : EL;
     if (a === 'balas') { S.balas = S.balas === id ? '' : id; segar(); akar.querySelector(`[data-draf="b:${id}"]`)?.focus(); return; }
     if (a === 'terjawab') return ubah({ aksi: 'terjawab', kartu, id, ok: !!b.dataset.ok }, '', b);
@@ -281,6 +348,7 @@
     const f = e.target.closest('[data-rk-form]'); if (!f) return; e.preventDefault(); const t = f.dataset.rkForm, { id, kartu } = f.dataset, b = f.querySelector('[type=submit]'), v = n => f.elements[n]?.value.trim() ?? '', er = m => { f.querySelector('.rk-err').textContent = m; };
     if (t === 'tampilan') { const nm = TEMA[coba].nama.replace(' (bawaan)', ''); if (await ubah({ aksi: 'tema', tema: coba }, `Tema ${nm} tersimpan untuk semua anggota.`, b)) tutup(); return; }
     if (t === 'yakin') { if (await ubah(...f._d, b)) tutup(); return; }
+    if (t === 'program') { const l = +f.dataset.l; if (!id && l < 2) { if (langkah(f, l + 1)) f.querySelector('section:not([hidden]) :is(input:not([type=radio]),.rk-cip)')?.focus(); return; } if (!langkah(f, id ? 2 : l)) return; }
     if (t === 'program' || t === 'kartu') {
       const wajib = t === 'program' ? 'nama' : 'judul'; er(''); if (!v(wajib)) { er(t === 'program' ? 'Isi nama program dulu.' : 'Isi judul tugas dulu.'); return f.elements[wajib].focus(); }
       if (v('mulai') && v('tenggat') && v('mulai') > v('tenggat')) return er('Tanggal mulai tidak boleh setelah tenggat.');
@@ -288,7 +356,7 @@
       let data;
       if (t === 'program') { const tl = li('.rk-tl li').map(l => ({ judul: g(l, 'tJudul'), pic: g(l, 'tPic'), tenggat: g(l, 'tTgl') })); if (tl.some(x => !x.judul && (x.pic || x.tenggat))) return er('Ada baris tindakan yang belum diberi nama.'); data = { aksi: 'simpanProgram', id, nama: v('nama'), target: v('target'), tujuan: v('tujuan'), pj: v('pj'), mulai: v('mulai'), tenggat: v('tenggat'), tindakan: tl.filter(x => x.judul) }; }
       else { const tt = li('.taut li').map(l => ({ t: g(l, 'tt'), u: g(l, 'tu') })).filter(x => x.t || x.u); if (tt.some(x => !/^https?:\/\/\S+$/i.test(x.u))) return er('Alamat tautan harus lengkap dan diawali https://'); data = { aksi: 'simpanKartu', id, judul: v('judul'), program: v('program'), pic: v('pic'), mulai: v('mulai'), tenggat: v('tenggat'), ket: v('ket'), cek: li('.cek li').map(l => ({ id: l.dataset.cid, t: g(l, 'cek') })).filter(x => x.t), tautan: tt }; }
-      if (await ubah(data, id ? 'Perubahan tersimpan.' : t === 'program' ? 'Program tersimpan. Tindakannya sudah ada di papan.' : 'Tugas tersimpan.', b)) { delete f.dataset.berubah; if (t === 'kartu' && id) bukaKartu(id); else tutup(); }
+      if (await ubah(data, id ? 'Perubahan tersimpan.' : t === 'program' ? 'Program tersimpan. Tindakannya sudah ada di papan.' : 'Tugas tersimpan.', b)) { delete f.dataset.berubah; if (t === 'kartu' && id) bukaKartu(id); else tutup(); if (t === 'program' && !id) { S.sub = 'papan'; S.prog = progIni(balasan?.id) ? balasan.id : ''; S.orang = S.fokus = ''; gambar(); scrollTo(0, 0); rayakan(); } }
       return;
     }
     if (t === 'tautan') { const k = KI.id, u = v('u'); if (!/^https?:\/\/\S+$/i.test(u)) return kabar('Alamat tautan harus lengkap dan diawali https://', true); const dr = [S.draf['lt:' + k], S.draf['lu:' + k]]; S.draf['lt:' + k] = S.draf['lu:' + k] = ''; if (!await ubah({ aksi: 'tautan', id: k, tautan: { t: v('t'), u } }, 'Tautan ditambahkan.', b)) [S.draf['lt:' + k], S.draf['lu:' + k]] = dr; return; }
@@ -297,7 +365,7 @@
     const ok = await ubah(t === 'balas' ? { aksi: 'balas', kartu, id, teks } : { aksi: 'tulis', kartu, teks, tanya: f.elements.tanya.checked }, '', b);
     if (!ok) { S.draf[dk] = teks; S.balas = sb; if (q !== undefined) S.draf[qk] = q; }
   }
-  function input(e) { const d = e.target.dataset?.draf; if (d) S.draf[d] = e.target.value; const c = e.target.dataset?.cekdraf; if (c) S.draf[c] = e.target.checked; const f = e.target.closest('form[data-busy]'); if (f) { f.dataset.berubah = 1; delete f.dataset.yakin; f.querySelector('.rk-err').textContent = ''; } }
+  function input(e) { const d = e.target.dataset?.draf; if (d) S.draf[d] = e.target.value; const c = e.target.dataset?.cekdraf; if (c) S.draf[c] = e.target.checked; const f = e.target.closest('form[data-busy]'); if (f) { f.dataset.berubah = 1; delete f.dataset.yakin; f.querySelector('.rk-err').textContent = ''; if (f.dataset.rkForm === 'program') pratinjau(f); } }
   async function pilih(e) {
     const p = e.target.dataset?.rkPilih; if (p) { S[p] = e.target.value; return gambar(); }
     const c = e.target.dataset?.rkCek; if (!c) return; const k = kartuIni(KI.id), x = k.cek.find(y => y.id === c), ok = e.target.checked;
