@@ -94,7 +94,13 @@ function chatInit(user, name) {
     return;
   }
   const db = ME.db, col = collection(db, 'marketingChat'), presRef = uid => doc(db, 'marketingPresence', uid);
-  const beat = (online = true, extra) => setDoc(presRef(user.uid), { name, role: chatRole(), tab: String(S.tab || '').slice(0, 20), at: serverTimestamp(), online, ...(extra || {}) }, { merge: true }).catch(() => {});
+  // Keadaan untuk panel online Master dititipkan di `tab` (aturan Firestore hanya mengizinkan kolom yang ada, maks 20 huruf):
+  // "ig|i|a3" = tab | a aktif / i idle ≥5 menit / h web tidak dilihat | detik sejak aktivitas terakhir (basis 36).
+  let gerak = Date.now(), terkirim = 'a', kirimAt = 0;
+  const keadaan = () => document.hidden ? 'h' : Date.now() - gerak >= 5 * 60e3 ? 'i' : 'a';
+  const isiTab = () => { terkirim = keadaan(); kirimAt = Date.now(); return `${String(S.tab || '').slice(0, 11)}|${terkirim}|${Math.min(1679615, Math.max(0, Math.round((Date.now() - gerak) / 1000))).toString(36)}`; };
+  const uraiTab = p => { const [t, st, d] = String(p.tab || '').split('|'); return st ? { ...p, tab: t, buka: p.online, act: { st, diam: parseInt(d, 36) || 0 } } : { ...p, buka: p.online }; };
+  const beat = (online = true, extra) => setDoc(presRef(user.uid), { name, role: chatRole(), tab: isiTab(), at: serverTimestamp(), online, ...(extra || {}) }, { merge: true }).catch(() => {});
   let off = null, log = null, sent = 0;
   // Jam baca dikoreksi ke jam server (jam HP bisa maju/mundur): selisih diukur sekali per sesi.
   const clock = async () => { if (off != null) return off; const t0 = Date.now(); await beat(true); try { const at = (await getDoc(presRef(user.uid))).data()?.at?.toMillis?.(); off = at ? at - (t0 + Date.now()) / 2 : 0; } catch { off = 0; } return off; };
@@ -104,7 +110,7 @@ function chatInit(user, name) {
     remove(id) { return deleteDoc(doc(db, 'marketingChat', id)); },
     edit(id, text) { const t = String(text).trim().slice(0, 1000); if (!t) return Promise.reject(Error('kosong')); return updateDoc(doc(db, 'marketingChat', id), { text: t, editedAt: serverTimestamp() }); },
     async cleanup() { const s = await getDocs(query(col, where('expireAt', '<', Timestamp.now()), limit(100))); await Promise.all(s.docs.map(d => deleteDoc(d.ref).catch(() => {}))); },
-    listenPresence(cb) { return onSnapshot(collection(db, 'marketingPresence'), s => cb(s.docs.map(d => ({ uid: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))), () => cb(null)); },
+    listenPresence(cb) { return onSnapshot(collection(db, 'marketingPresence'), s => cb(s.docs.map(d => uraiTab({ uid: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))), () => cb(null)); },
     async markSeen(field, t) {
       if (field !== 'chatRead' || !(t > 0) || t <= sent) return; sent = t;
       if (!log) { try { log = ((await getDoc(presRef(user.uid))).data()?.chatReads || []).filter(x => x && x.m > 0).slice(-30); } catch { log = []; } }
@@ -115,16 +121,15 @@ function chatInit(user, name) {
   };
   // Detak online tiap 2 menit saat tab dilihat (hemat baca), langsung saat tab dibuka lagi / pindah bagian.
   beat(true); setInterval(() => { if (!document.hidden) beat(true); }, 120e3);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(true); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) gerak = Date.now(); beat(true); });
+  // Kembali dari idle: kabari segera (maks 1x per 20 detik). Masuk idle ikut detak 2 menit, jadi tidak ada tulisan tambahan.
+  const tanda = () => { gerak = Date.now(); if (terkirim === 'i' && Date.now() - kirimAt > 20e3) beat(true); };
+  for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll']) addEventListener(ev, tanda, { passive: true, capture: true });
+  let mm = 0; addEventListener('mousemove', () => { const n = Date.now(); if (n - mm > 5e3) { mm = n; tanda(); } }, { passive: true });
   addEventListener('pagehide', () => beat(false));
   let lastTab = S.tab; setInterval(() => { if (S.tab !== lastTab && !document.hidden) { lastTab = S.tab; beat(true); } }, 15e3);
 }
-// Chip "N online" di kepala halaman: siapa saja yang sedang membuka /marketing; klik = buka chat.
-addEventListener('fc-presence', e => {
-  const b = $('#mk-online'); if (!b) return; const on = (e.detail || []).filter(p => p.online);
-  b.hidden = false; b.innerHTML = `<i></i>${on.length} online`; b.title = on.map(p => p.name + (p.uid === ME?.uid ? ' (Anda)' : '')).join(', ') || 'Tidak ada yang online';
-});
-document.addEventListener('click', e => { if (e.target.closest('#mk-online')) document.querySelector('.fc-btn')?.click(); });
+// Chip "N online" & panel rinci khusus Master: marketing-online.js (owner 29 Des).
 
 // Owner 16 Des "masih patah-patah": hitungan berat (dampak iklan ke kasir, analisa konten/iklan, daftar perhatian)
 // dikerjakan lebih dulu saat halaman diam, satu per satu, supaya kunjungan pertama ke tab tidak tersendat.
@@ -243,7 +248,7 @@ if (DEV) {
   // (menunggu persetujuan Master, lalu diberi peran Marketing atau peran lain).
   const idOk = id => /^[a-z0-9][a-z0-9._-]{2,29}$/.test(id), passOk = p => p.length >= 8 && /[a-z]/i.test(p) && /\d/.test(p);
   let mode = 'id', registering = null;
-  $('#mk-signout').onclick = () => signOut(auth);
+  $('#mk-signout').onclick = async () => { try { if (auth.currentUser && window.ForecastChatAPI) await Promise.race([setDoc(doc(db, 'marketingPresence', auth.currentUser.uid), { online: false, at: serverTimestamp() }, { merge: true }), new Promise(r => setTimeout(r, 1500))]); } catch {} signOut(auth); };
   const pw = (n, ac) => `<label>${n === 'pw2' ? 'Ulangi password' : 'Password'}<input name="${n}" type="password" autocomplete="${ac}" maxlength="64" required></label>`;
   const loginForm = (err = '') => {
     const e = err ? `<p class="mk-err" role="status">${esc(err)}</p>` : '<p class="mk-err" role="status"></p>';

@@ -788,6 +788,12 @@ section>.an-h~.an-h{margin-top:18px}
 .mk-online{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer}
 .mk-online i{width:8px;height:8px;border-radius:50%;background:#2fb36b;box-shadow:0 0 0 3px #dff3e6}
 .mk-online:hover{border-color:#b9c7d8}
+.mk-online i.idle{background:#d39b2a;box-shadow:0 0 0 3px #fbf0d9}.mk-online i.away{background:#9aa6b2;box-shadow:0 0 0 3px #eef1f4}
+.mo-wrap{position:relative;display:inline-flex}.mo-panel{line-height:1.4}.mo-panel li{position:relative}.mo-panel li b{padding-right:92px}
+.mo-panel .fo-st{position:absolute;top:9px;right:8px}.mo-panel .mo-ket{grid-column:2;font-size:12px;color:#5b6b7a}
+.mo-panel .fo-av.off{background:#c3ccd5}.mo-panel .fo-st.off{background:#eef1f4;color:#6d7d8d}.mo-panel li.off b{color:#4a5a69}
+.mo-sub{padding:10px 14px 2px;border-top:1px solid #edf1f5;font-size:12px;font-weight:700;color:#5b6b7a}
+@media (max-width:640px){.mo-panel{position:fixed;top:64px;left:12px;right:12px;width:auto;max-height:72vh}}
 .fc-btn{background:var(--navy,#1d3557)}
 /* Tab Pencarian (owner 16 Des) */
 .mk-tabs button[data-tab=cari]{--c:#0f8a7e}
