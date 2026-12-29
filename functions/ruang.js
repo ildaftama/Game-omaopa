@@ -1,7 +1,7 @@
 // Ruang Kerja divisi (owner 29 Des 2026): program, papan tugas, diskusi, dan monitoring dalam satu tempat.
 // Semua lewat fungsi server ruangKerja, jadi tidak perlu aturan Firestore baru. Data per divisi:
 //   ruangKerja/{divisi}                         = { rev, tema } rev naik setiap ada perubahan (halaman cukup membaca ini untuk tahu ada yang baru)
-//   ruangKerja/{divisi}/program/{id}            = program: nama, tujuan, target, penanggung jawab, jadwal, status
+//   ruangKerja/{divisi}/program/{id}            = program: nama, tujuan, target (kalimat) + ukur { kata, apa, dari, ke }, penanggung jawab, jadwal, status
 //   ruangKerja/{divisi}/kartu/{id}              = tindakan / kartu papan (program '' = tugas di luar program)
 //   ruangKerja/{divisi}/kartu/{id}/komentar/{id} dan ruangKerja/{divisi}/tanya/{id} = pesan + balasan
 // Hak: Master & manajer = semuanya; staf = kartu miliknya (geser sampai "Perlu dicek", checklist, tautan), bertanya, berkomentar.
@@ -18,6 +18,13 @@ const idBersih = (s) => (/^[A-Za-z0-9_-]{1,40}$/.test(String(s || '')) ? String(
 const idKecil = () => Math.random().toString(36).slice(2, 10);
 const tanggal = (s) => { const t = teks(s, 10); if (!t) return ''; const d = new Date(t + 'T00:00:00Z'); return /^\d{4}-\d\d-\d\d$/.test(t) && !isNaN(d) && d.toISOString().slice(0, 10) === t ? t : gagal('invalid-argument', 'Tanggal belum benar.'); };
 const jadwal = (d) => { const mulai = tanggal(d.mulai), tenggat = tanggal(d.tenggat); if (mulai && tenggat && mulai > tenggat) gagal('invalid-argument', 'Tanggal mulai tidak boleh setelah tenggat.'); return { mulai, tenggat }; };
+// Angka target program, formatnya sama dengan Planning Cerita: "Menaikkan penjualan dari 100 juta ke 120 juta".
+const ukuran = (u) => {
+  if (!u || !teks(u.apa, 120)) return null;
+  const kata = ['menaikkan', 'menurunkan', 'menyelesaikan'].includes(u.kata) ? u.kata : gagal('invalid-argument', 'Jenis target tidak dikenal.'), polos = kata === 'menyelesaikan';
+  const dari = polos ? '' : teks(u.dari, 24), ke = polos ? '' : teks(u.ke, 24); if (!dari !== !ke) gagal('invalid-argument', 'Isi angka sekarang dan angka targetnya.');
+  return { kata, apa: teks(u.apa, 120), dari, ke };
+};
 const tautan = (l) => (Array.isArray(l) ? l : []).slice(0, 10).map((x) => ({ t: teks(x && x.t, 80), u: teks(x && x.u, 500) })).filter((x) => x.u).map((x) => (/^https?:\/\/[^\s]+$/i.test(x.u) ? x : gagal('invalid-argument', 'Tautan harus diawali https://')));
 
 // Divisi yang punya Ruang Kerja. Divisi baru cukup menambah satu entri: siapa pemanggilnya dan siapa anggotanya.
@@ -74,7 +81,7 @@ exports.ruangKerja = onCall(async (req) => {
     const nama = teks(d.nama, 100), now = Date.now(); if (!nama) gagal('invalid-argument', 'Isi nama program dulu.');
     const r = d.id ? PR.doc(idBersih(d.id)) : PR.doc(), lama = d.id ? await r.get() : null;
     if (lama && !lama.exists) gagal('not-found', 'Program ini sudah dihapus.');
-    const data = { nama, tujuan: teks(d.tujuan, 1000), target: teks(d.target, 300), pj: await cariOrang(d.pj, lama && lama.get('pj')), ...jadwal(d), diubah: now, diubahOleh: saya.nama };
+    const data = { nama, tujuan: teks(d.tujuan, 1000), target: teks(d.target, 300), ...(d.ukur === undefined ? {} : { ukur: ukuran(d.ukur) }), pj: await cariOrang(d.pj, lama && lama.get('pj')), ...jadwal(d), diubah: now, diubahOleh: saya.nama };
     const w = db().batch();
     if (lama) w.update(r, data);
     else {
