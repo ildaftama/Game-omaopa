@@ -1155,6 +1155,18 @@ async function getTrafficStats(fromYmd, toYmd){
     return { total:total, guests:guests, members:members, hours:hours, series:series };
   }catch(e){ return { total:0, guests:0, members:0, hours:new Array(24).fill(0), series:{} }; }
 }
+// Malmil di web (29 Des 2026): malmil-pet.js menambah angka di stats/pet_TANGGAL, satu kali per perangkat.
+// Dokumennya sengaja tanpa field "date" supaya tidak ikut terhitung di getTrafficStats.
+async function getMalmilStats(){
+  const snap=await getDocs(query(collection(db,'stats'), where('hari','>=','2026-12-29')));
+  const total={}, halaman={}, harian=[];
+  snap.forEach(d=>{ if(!String(d.id).startsWith('pet_')) return; const x=d.data(); const h={ hari:x.hari };
+    ['lihat','suka','main','tutup','batal'].forEach(k=>{ total[k]=(total[k]||0)+(x[k]||0); h[k]=x[k]||0;
+      Object.keys(x).forEach(f=>{ if(f.indexOf(k+'_')===0){ const p=f.slice(k.length+1); (halaman[p]=halaman[p]||{})[k]=(halaman[p][k]||0)+(x[f]||0); } }); });
+    harian.push(h); });
+  ['lihat','suka','main','tutup','batal'].forEach(k=>{ total[k]=total[k]||0; });
+  return { total, halaman, harian:harian.sort((a,b)=>a.hari<b.hari?-1:1) };
+}
 async function listUsedVouchers(outlet){
   try{
     const q = query(collection(db,'vouchers'), where('status','==','terpakai'));
@@ -2683,7 +2695,7 @@ window.OmaOpa = {
   redeem, listVouchers, listRewardsPublic,
   isStaff, findVoucher, markVoucherUsed,
   getMemberByUid, awardPoints, getStaffOutlet,
-  listTrxSaya, batalTrx, getStaffInfo, listTransactions, listUsedVouchers, voucherStats,repeatRateByOutlet, avgTransactionStats, memberOutletSummary, memberSignups, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, txnRange, txnAgg, txnByMember, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, listAudit, adminDeleteTransactions,
+  listTrxSaya, batalTrx, getStaffInfo, listTransactions, listUsedVouchers, voucherStats,repeatRateByOutlet, avgTransactionStats, memberOutletSummary, memberSignups, membersByMonth, omzetByMonth, listInactiveMembersPaged, listAdjustHistory, txnRange, txnAgg, txnByMember, listMemberTransactionsPaged, listMenu, saveMenuItem, deleteMenuItem, migrateMenuFromStatic, backfillLastTxnAt, backfillNameLower, backfillAdjustOutlet, backfillLifetimeSpend, countAllTransactions, trackVisit, startPresence, getOnlineCount, getTrafficStats, getMalmilStats, listAudit, adminDeleteTransactions,
   isAdmin, isSuper, isMaster, isHRD, getMemberByPhone, listMembers, listMembersPage, listMembersWhere, memberStats, getMemberScore,
   adminAdjustPoints, adminSetPoints, adminSetScore, adminResetPoints, adminClearTransactions, deleteTransaction,
   listOutlets, listPublicOutlets, addOutlet, updateOutlet, deleteOutlet, seedOutlets, parseMapsLatLng, buildMapsLink,

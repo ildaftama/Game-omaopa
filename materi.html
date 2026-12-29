@@ -123,4 +123,5 @@ $('fx').onclick=()=>$('dlg').close();
 $('fm').onsubmit=async e=>{e.preventDefault();const b=$('fb'),p=$('pe');b.disabled=true;p.textContent='';try{const f=await server(),u=await f.masuk($('fid').value,$('fpw').value),nm=await f.izin(u).catch(()=>null);if(!nm){await f.keluar();p.textContent='Akun ini tidak punya izin mengubah judul.'}else{EDIT=true;ingat(1);kelola(nm);gb();$('fm').reset();$('dlg').close()}}catch(x){p.textContent=/network/.test(x.code)?'Koneksi sedang bermasalah. Coba lagi.':/too-many/.test(x.code)?'Terlalu banyak percobaan. Tunggu beberapa menit.':'ID atau password tidak cocok.'}b.disabled=false};
 let sdh=false;try{sdh=!!localStorage.getItem('materi-masuk')}catch{}
 if(sdh)server().then(async f=>{const u=await f.siap(),nm=u&&await f.izin(u).catch(()=>null);if(nm){EDIT=true;kelola(nm);gb()}}).catch(()=>{});
-</script></body></html>
+</script><script defer src="/malmil-pet.js?v=1" data-hal="materi"></script>
+</body></html>

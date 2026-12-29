@@ -314,7 +314,7 @@
 <script src="outlets-data.js?v=62"></script>
 <script src="menu-data.js?v=62"></script>
 <script>window.OMAOPA_AUTH_SCOPE='staf';</script>
-<script type="module" src="core-omaopa.js?v=212"></script>
+<script type="module" src="core-omaopa.js?v=213"></script>
 <script>
 (function(){
   var O=null, gate=document.getElementById('gate'), app=document.getElementById('app'), tabEl=document.getElementById('tab');
@@ -2890,6 +2890,9 @@
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 8px" id="trPer"><button class="btn sm sec trp" data-d="7">7 hari</button><button class="btn sm trp" data-d="30">30 hari</button><button class="btn sm sec trp" data-d="90">3 bln</button><button class="btn sm sec trp" data-d="180">6 bln</button><button class="btn sm sec trp" data-d="365">12 bln</button></div>'
       +'<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;font-size:.8rem"><input type="date" id="trFrom" style="flex:1;min-width:0"><span>—</span><input type="date" id="trTo" style="flex:1;min-width:0"><button class="btn sm" id="trGo">OK</button></div>'
       +'<div id="trBody" class="muted">Memuat…</div></div>';
+    html+='<div class="card wide" id="mmCard"><div class="nm">🍞 Malmil di web</div>'
+      +'<div class="muted" style="font-size:.74rem;margin:4px 0 9px">Dihitung satu kali per perangkat, sejak 29 Des 2026. "Suka" = menekan tombol hati. "Diajak main" = mengklik Malmil. "Menutup" = menekan ×, dikurangi yang memanggilnya lagi.</div>'
+      +'<div id="mmBody" class="muted">Memuat…</div></div>';
     html+='<div class="card" id="bdCard"><div class="nm">🎂 Ulang tahun per bulan</div>'
       +'<div class="muted" style="font-size:.74rem;margin:4px 0 9px">Kelompok member berdasarkan bulan lahir — buat kirim ucapan/promo ultah. Klik bulan untuk lihat daftarnya.</div>'
       +'<div id="bdBody" class="muted">Memuat…</div></div>';
@@ -3001,6 +3004,20 @@
       }; });
     }
     loadBirthdays();
+    (function(){
+      var NM={member:'Halaman member',forecast:'Forecast',hrd:'HRD',marketing:'Marketing',cs:'CS',admin:'Admin',tim:'Tim',pabrik:'Pabrik',rekap:'Rekap',materi:'Materi',lain:'Lainnya'};
+      function isi(){ var b=document.getElementById('mmBody'); if(!b||!O.getMalmilStats) return;
+        O.getMalmilStats().then(function(s){ var t=s.total, tutup=function(x){ return Math.max(0,(x.tutup||0)-(x.batal||0)); }, ps=function(a,b){ return b?Math.round(a/b*100)+'%':'–'; };
+          if(!t.lihat){ b.innerHTML='Belum ada data. Angkanya muncul setelah ada yang membuka web.'; return; }
+          var kpi=function(v,l,sub){ return '<div class="kpi"><div class="v">'+num(v)+'</div><div class="l">'+l+(sub?' · '+sub:'')+'</div></div>'; };
+          var h='<div class="kpis">'+kpi(t.lihat,'Melihat')+kpi(t.suka,'Suka ❤',ps(t.suka,t.lihat))+'</div><div class="kpis">'+kpi(t.main,'Diajak main',ps(t.main,t.lihat))+kpi(tutup(t),'Menutup ×',ps(tutup(t),t.lihat))+'</div>';
+          h+='<div style="margin-top:12px;font-size:.78rem;font-weight:700">Per halaman</div>';
+          Object.keys(s.halaman).sort(function(a,c){ return (s.halaman[c].lihat||0)-(s.halaman[a].lihat||0); }).forEach(function(k){ var x=s.halaman[k];
+            h+='<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid rgba(0,0,0,.08);font-size:.8rem"><span>'+(NM[k]||'Lainnya')+'</span><span style="text-align:right">'+num(x.lihat||0)+' lihat · '+num(x.suka||0)+' suka · '+num(x.main||0)+' main · '+num(tutup(x))+' tutup</span></div>'; });
+          b.innerHTML=h;
+        }).catch(function(){ b.innerHTML='Gagal memuat data Malmil.'; }); }
+      isi();
+    })();
     (function(){
       function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
       function parseYmd(x){ var q=String(x).split('-'); return new Date(+q[0],+q[1]-1,+q[2]); }
@@ -3460,5 +3477,6 @@
   setTimeout(boot, 800);
 })();
 </script>
+<script defer src="/malmil-pet.js?v=1" data-hal="admin"></script>
 </body>
 </html>
