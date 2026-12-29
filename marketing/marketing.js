@@ -79,7 +79,7 @@ function chatName(user, role, raw) {
   return n.slice(0, 60);
 }
 const chatRole = () => (ME?.master ? 'Master' : ME?.jenis?.nama || 'Akun Forecast').slice(0, 30);
-const tabName = t => ALL_TABS.find(x => x[0] === t)?.[1] || ({ akun: 'Akun', atur: 'Pengaturan', buat: 'Buat Iklan', cari: 'Pencarian', biaya: 'Biaya AI' })[t] || t;
+const tabName = t => ALL_TABS.find(x => x[0] === t)?.[1] || ({ akun: 'Akun', atur: 'Pengaturan', buat: 'Buat Iklan', cari: 'Pencarian', biaya: 'Biaya AI', aktif: 'Iklan aktif', akai: 'Analisa AI iklan' })[t] || t;
 function chatInit(user, name) {
   if (window.ForecastChatAPI) return;
   const DAY = 864e5, common = { title: 'Chat tim marketing', sub: 'Dibaca semua akun yang membuka halaman Marketing', storeKey: 'mk-chat-read-', uid: () => user.uid, isMaster: () => !!ME?.master, tabName };
