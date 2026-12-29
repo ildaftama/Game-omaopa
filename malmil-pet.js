@@ -50,7 +50,7 @@
 
   /* ---------- tampilan ---------- */
   var SENTUH = matchMedia('(hover: none), (pointer: coarse)').matches, TENANG = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var S = 1; function skala() { var r = window.devicePixelRatio || 1; S = Math.max(1, Math.round((SENTUH || innerWidth < 640 ? 1.25 : 1.5) * r) / r); }
+  var S = 1; function skala() { S = SENTUH || innerWidth < 640 ? 1.33 : 1.2; } // 29 Des: laptop 75% dari ukuran awal, HP tetap
   skala();
   var host = document.createElement('div'); host.id = 'malmil-pet'; host.setAttribute('aria-hidden', 'false');
   host.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:440;pointer-events:none;border:0;margin:0;padding:0';
@@ -58,14 +58,14 @@
   R.innerHTML = '<style>' +
     ':host{all:initial}@media print{.w{display:none!important}}' +
     '.w{position:fixed;left:0;top:0;font-family:Nunito,"DM Sans",system-ui,sans-serif;transition:opacity .25s}.w.off{opacity:0;visibility:hidden}' +
-    'canvas{position:absolute;image-rendering:pixelated;pointer-events:none}' +
+    'canvas{position:absolute;pointer-events:none}' +
     '.m,.s{font-family:Nunito,"DM Sans",system-ui,sans-serif}' +
-    '.b{position:absolute;transform:translate(-50%,-100%);background:#fffaf2;color:#4a2a14;border:2px solid #5b3a1f;border-radius:10px;padding:5px 10px;font-size:13px;line-height:1.3;font-weight:700;width:max-content;max-width:210px;text-align:center;pointer-events:none;opacity:0;transition:opacity .15s}.b.on{opacity:1}' +
-    '.b.angka{font-size:34px;padding:2px 16px;background:#ffe08a}' +
+    '.b{position:absolute;transform:translate(-50%,-100%);background:#fffaf2;color:#4a2a14;border:2px solid #5b3a1f;border-radius:10px;padding:4px 9px;font-size:12px;line-height:1.3;font-weight:700;width:max-content;max-width:190px;text-align:center;pointer-events:none;opacity:0;transition:opacity .15s}.b.on{opacity:1}' +
+    '.b.angka{font-size:28px;padding:2px 16px;background:#ffe08a}' +
     'button{font:inherit;cursor:pointer}' +
     '.t{position:absolute;top:0;height:26px;display:flex;justify-content:space-between;opacity:0;visibility:hidden;transition:opacity .15s}.t.on{opacity:1;visibility:visible}' +
-    '.t button{all:unset;cursor:pointer;width:50%;height:26px;display:flex;align-items:center;justify-content:flex-start;pointer-events:auto;opacity:.5;transition:opacity .15s,transform .15s;-webkit-tap-highlight-color:transparent}' +
-    '.t .x{justify-content:flex-end;margin-left:auto}.t button:hover{opacity:1}.t button:hover svg{transform:scale(1.2)}.t button:focus-visible{opacity:1;outline:2px solid #2f7de1;border-radius:6px}.t svg{width:14px;height:14px;margin:0 2px;display:block;overflow:visible;transition:transform .15s;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fff)}' +
+    '.t button{all:unset;cursor:pointer;width:50%;height:26px;padding:0 0 4px 12px;margin-left:-12px;box-sizing:content-box;display:flex;align-items:center;justify-content:flex-start;pointer-events:auto;opacity:.5;transition:opacity .15s,transform .15s;-webkit-tap-highlight-color:transparent}' +
+    '.t .x{justify-content:flex-end;padding:0 12px 4px 0;margin:0 -12px 0 auto}.t button:hover{opacity:1}.t button:hover svg{transform:scale(1.2)}.t button:focus-visible{opacity:1;outline:2px solid #2f7de1;border-radius:6px}.t svg{width:12px;height:12px;margin:0 1px;display:block;overflow:visible;transition:transform .15s;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fff)}' +
     '.m{position:fixed;background:#fff;color:#33241a;border:1px solid #d9c9b4;border-radius:12px;box-shadow:0 8px 26px #0003;padding:6px;display:none;flex-direction:column;min-width:178px;pointer-events:auto;font-size:14px}.m.on{display:flex}' +
     '.m button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;font-weight:600}.m button:hover,.m button:focus-visible{background:#fff1cf}' +
     '.s{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#33241a;color:#fff;border-radius:12px;padding:10px 10px 10px 16px;font-size:14px;display:none;align-items:center;gap:12px;pointer-events:auto;box-shadow:0 6px 20px #0004;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box}.s.on{display:flex}' +
@@ -75,7 +75,8 @@
     '<button class="x" aria-label="Tutup Malmil" title="Tutup Malmil"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7m0-7l-7 7" stroke="#4a2a14" stroke-width="1.9" stroke-linecap="round"/></svg></button></div></div>' +
     '<div class="m" role="menu"></div><div class="s" role="status"><span>Malmil sudah ditutup.</span><button>Panggil lagi</button></div>';
   var $ = function (q) { return R.querySelector(q); }, W = $('.w'), C = $('.c'), F = $('.f'), B = $('.b'), T = $('.t'), MN = $('.m'), SN = $('.s');
-  C.width = CW; C.height = CH; F.width = FW; F.height = FH;
+  var K = 4; C.width = CW * K; C.height = CH * K; // digambar besar lalu diperkecil: piksel tetap rata di semua layar
+  F.width = FW; F.height = FH;
   var cx = C.getContext('2d'), fx = F.getContext('2d');
   function ukur() {
     skala(); C.style.cssText = 'width:' + CW * S + 'px;height:' + CH * S + 'px;left:' + -CX * S + 'px;top:' + -GR * S + 'px';
@@ -216,10 +217,10 @@
     if (!boleh) { if (jalan) { p.v = 0; setSt('idle'); jalan = 0; } }
     else if (!jalan && d > (tujuan ? 3 : 34 * s) && (tujuan || !diBadan(mx, my, 14) && (!KERJA || still > 550 && d > 60 * s))) { jalan = 1; p.qt = Math.min(p.qt, stay ? p.qt : 0); setSt('walk'); }
     if (jalan) {
-      var want = 65 * s; if (d > 130 * s || p.st === 'run' && d > 50 * s) want = Math.min(360, 190 + d / s * .25) * s;
+      var g = s * 1.2, want = 65 * g; if (d > 130 * s || p.st === 'run' && d > 50 * s) want = Math.min(360, 190 + d / s * .25) * g;
       p.v += (want - p.v) * Math.min(1, dt / 140); var st = p.v * dt / 1000;
       if (st >= d || d < 2) { p.x = tx; p.y = ty; p.v = 0; if (!tujuan) p.face = -side; setSt('idle'); nextTh = 3500 + Math.random() * 5000; return; }
-      p.x += dx / d * st; p.y += dy / d * st; if (Math.abs(dx) > 6 * s) p.face = dx < 0 ? -1 : 1; setSt(p.v > 120 * s ? 'run' : 'walk'); return;
+      p.x += dx / d * st; p.y += dy / d * st; if (Math.abs(dx) > 6 * s) p.face = dx < 0 ? -1 : 1; setSt(p.v > 120 * g ? 'run' : 'walk'); return;
     }
     if (p.st === 'idle') {
       if (!SENTUH && Math.abs(mx - p.x) > 12 * s) p.face = mx < p.x ? -1 : 1;
@@ -232,7 +233,7 @@
 
   function gambar() {
     var st = p.st === 'pesta' ? 'joget' : p.st === 'hitung' ? 'happy' : p.st, q = SEQ[st + (p.face < 0 ? 'L' : 'R')], cell = q.f[(p.t / q.ms | 0) % q.f.length];
-    if (cell !== lastCell) { lastCell = cell; cx.clearRect(0, 0, CW, CH); cx.drawImage(img, cell % M.cols * CW, (cell / M.cols | 0) * CH, CW, CH, 0, 0, CW, CH); }
+    if (cell !== lastCell) { lastCell = cell; cx.imageSmoothingEnabled = false; cx.clearRect(0, 0, CW * K, CH * K); cx.drawImage(img, cell % M.cols * CW, (cell / M.cols | 0) * CH, CW, CH, 0, 0, CW * K, CH * K); }
     var f = p.st === 'pesta' && NY && !TENANG && fwi && fwi.complete && fwi.naturalWidth ? (p.t / 60 | 0) % 64 : -1;
     if (f !== lastFw) { lastFw = f; fx.clearRect(0, 0, FW, FH); if (f >= 0) fx.drawImage(fwi, f % 8 * FW, (f >> 3) * FH, FW, FH, 0, 0, FW, FH); }
     var r = window.devicePixelRatio || 1; W.style.transform = 'translate(' + Math.round(p.x * r) / r + 'px,' + Math.round(p.y * r) / r + 'px)';
