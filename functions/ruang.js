@@ -1,7 +1,7 @@
 // Ruang Kerja divisi (owner 29 Des 2026): program, papan tugas, diskusi, dan monitoring dalam satu tempat.
 // Semua lewat fungsi server ruangKerja, jadi tidak perlu aturan Firestore baru. Data per divisi:
 //   ruangKerja/{divisi}                         = { rev, tema } rev naik setiap ada perubahan (halaman cukup membaca ini untuk tahu ada yang baru)
-//   ruangKerja/{divisi}/program/{id}            = program: nama, tujuan, target (kalimat) + ukur { kata, apa, dari, ke }, penanggung jawab, jadwal, status
+//   ruangKerja/{divisi}/program/{id}            = program: nama, tujuan, target (kalimat) + ukur { kata, apa, dari, ke } + hasil [{ t, v, uid, nama }], penanggung jawab, jadwal, status
 //   ruangKerja/{divisi}/kartu/{id}              = tindakan / kartu papan (program '' = tugas di luar program)
 //   ruangKerja/{divisi}/kartu/{id}/komentar/{id} dan ruangKerja/{divisi}/tanya/{id} = pesan + balasan
 // Hak: Master & manajer = semuanya; staf = kartu miliknya (geser sampai "Perlu dicek", checklist, tautan), bertanya, berkomentar.
@@ -95,6 +95,20 @@ exports.ruangKerja = onCall(async (req) => {
     butuhKelola(); if (!['aktif', 'selesai'].includes(d.status)) gagal('invalid-argument', 'Status tidak dikenal.');
     const r = PR.doc(idBersih(d.id));
     await db().runTransaction(async (t) => { if (!(await t.get(r)).exists) gagal('not-found', 'Program ini sudah dihapus.'); t.update(r, { status: d.status, diubah: Date.now(), diubahOleh: saya.nama }); naikkan(t); });
+    return { ok: true };
+  }
+  // Hasil terbaru dari target berangka: satu catatan per tanggal. Dicatat manajer, Master, atau penanggung jawab program.
+  if (aksi === 'catatHasil' || aksi === 'hapusHasil') {
+    const r = PR.doc(idBersih(d.id)), t = tanggal(d.t), v = teks(d.v, 24), catat = aksi === 'catatHasil';
+    if (!t || t > new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10)) gagal('invalid-argument', 'Tanggal hasil tidak boleh setelah hari ini.');
+    if (catat && !/\d/.test(v)) gagal('invalid-argument', 'Isi hasilnya dengan angka.');
+    await db().runTransaction(async (x) => {
+      const s = await x.get(r); if (!s.exists) gagal('not-found', 'Program ini sudah dihapus.');
+      const p = s.data(); if (!kelola && !(p.pj && p.pj.uid === saya.uid)) gagal('permission-denied', 'Hasil dicatat oleh penanggung jawab program atau manajer.');
+      if (catat && !(p.ukur && p.ukur.ke)) gagal('failed-precondition', 'Isi angka target programnya dulu.');
+      const l = (p.hasil || []).filter((y) => y.t !== t); if (catat) l.push({ t, v, uid: saya.uid, nama: saya.nama });
+      x.update(r, { hasil: l.sort((a, b) => a.t.localeCompare(b.t)).slice(-100) }); naikkan(x);
+    });
     return { ok: true };
   }
   if (aksi === 'hapusProgram') {
