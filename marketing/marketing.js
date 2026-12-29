@@ -38,7 +38,7 @@ const ATUR_DEF = { balasTarget: 50, telpTurun: 20, dilihatAmbang: 5, merekAmbang
 let ATUR = { ...ATUR_DEF };
 const PREF_DEF = { tabAwal: 'ringkasan', cmpAwal: 'ly' };
 const pref = () => { try { return { ...PREF_DEF, ...JSON.parse(localStorage.getItem('mk-pref') || '{}') }; } catch { return { ...PREF_DEF }; } };
-const FORM_TABS = ['akun', 'atur', 'buat', 'biaya', 'aktif', 'akai'];
+const FORM_TABS = ['akun', 'atur', 'buat', 'biaya', 'aktif', 'akai', 'ruang'];
 const gate = $('#mk-gate'), app = $('#mk-app');
 let lastViewTab = null;   // tab yang terakhir digambar (animasi muncul hanya saat pindah tab)
 app.addEventListener('animationend', () => app.classList.remove('mk-fade'));
@@ -326,12 +326,19 @@ if (DEV) {
   }, 20e3);
 }
 
+// ---------- Ruang Kerja (owner 29 Des 2026) — tampilan di /ruang-kerja.js, data lewat Cloud Function ruangKerja ----------
+function vRuang(el) {
+  if (!window.RuangKerja) { el.innerHTML = '<article class="mk-card"><p class="mk-empty">Ruang Kerja belum termuat. Muat ulang halaman ini.</p></article>'; return; }
+  const box = document.createElement('div'); el.append(box);
+  window.RuangKerja.pasang(box, { divisi: 'marketing', kunci: ME?.uid || '', panggil: d => CALL('ruangKerja', d) });
+}
+
 // ---------- akun & hak akses (khusus Master) — lewat Cloud Function mkAkses ----------
 // Owner 2026-12-15: Master membuat akun sesuai jenisnya (Admin Marketing, Staf, Tim Outlet, Pemantau, atau jenis
 // buatan sendiri); tiap jenis punya hak tab & menulis draf balasan; tiap akun bisa dibatasi satu area.
 // Menyetujui & mengirim balasan ulasan ke Google: khusus Master.
 let AK = null, akMsg = '', akBusy = false;
-const ALL_TABS = [['ringkasan', 'Ringkasan'], ['perhatian', 'Perlu perhatian'], ['maps', 'Google Maps'], ['ulasan', 'Ulasan'], ['ig', 'Instagram'], ['iklan', 'Iklan Meta']];
+const ALL_TABS = [['ringkasan', 'Ringkasan'], ['perhatian', 'Perlu perhatian'], ['maps', 'Google Maps'], ['ulasan', 'Ulasan'], ['ig', 'Instagram'], ['iklan', 'Iklan Meta'], ['ruang', 'Ruang Kerja']];
 const ROLE_NAME = { master: 'Master', factory: 'Factory Manager', spv: 'SPV Logistik', forecaster: 'Forecaster', analyst: 'Data Analis', esbadmin: 'Admin ESB', guest: 'Tamu', accounting: 'Accounting', cs: 'Admin CS', marketing: 'Marketing' };
 const canTab = t => t === 'akai' ? canBuat() && canTab('aktif') : t === 'biaya' ? isPenyetuju() : t === 'buat' || t === 'atur' || !ME?.jenis || ME.master || ME.jenis.tabs.includes(t === 'perhatian' && !(ME.jenis.tabsV >= 2) ? 'ringkasan' : t === 'cari' ? 'maps' : t === 'aktif' ? 'iklan' : t);
 const canDraft = () => !!ME && (ME.master || ME.jenis?.draf);
@@ -391,7 +398,7 @@ function vAkun(el) {
   };
   const say = m => { akMsg = m; draw(); };
   const call = async (data, okMsg) => { akBusy = true; draw(); try { await CALL('mkAkses', data); await loadAkun(); akMsg = okMsg; } catch (e) { akMsg = e?.message?.replace(/^.*?: /, '') || 'Belum berhasil, coba lagi.'; } akBusy = false; draw(); };
-  const readJ = () => [...el.querySelectorAll('.ak-jt tbody tr')].map((tr, i) => { const base = (S.akJ || AK.jenis)[i]; return { id: base.id, nama: tr.querySelector('.ak-jn').value.trim(), ket: tr.querySelector('.ak-jk').value.trim(), tabs: [...tr.querySelectorAll('[data-jt]')].filter(c => c.checked).map(c => c.dataset.jt), draf: tr.querySelector('[data-jd]').checked, kirim: tr.querySelector('[data-jkirim]').value, batas: Math.max(0, Math.round(+tr.querySelector('[data-jbatas]').value || 0)), areaSaja: tr.querySelector('[data-jarea]').checked, kelolaAkun: tr.querySelector('[data-jkelola]').checked }; });
+  const readJ = () => [...el.querySelectorAll('.ak-jt tbody tr')].map((tr, i) => { const base = (S.akJ || AK.jenis)[i]; return { id: base.id, tabsV: 3, nama: tr.querySelector('.ak-jn').value.trim(), ket: tr.querySelector('.ak-jk').value.trim(), tabs: [...tr.querySelectorAll('[data-jt]')].filter(c => c.checked).map(c => c.dataset.jt), draf: tr.querySelector('[data-jd]').checked, kirim: tr.querySelector('[data-jkirim]').value, batas: Math.max(0, Math.round(+tr.querySelector('[data-jbatas]').value || 0)), areaSaja: tr.querySelector('[data-jarea]').checked, kelolaAkun: tr.querySelector('[data-jkelola]').checked }; });
   draw(); if (!AK) loadAkun().then(draw, e => say('Daftar akun belum bisa dimuat (' + (e?.message || 'galat') + ').'));
   el.onsubmit = async e => {
     e.preventDefault(); if (e.target.getAttribute('id') !== 'ak-new') return; const f = e.target, v = Object.fromEntries(new FormData(f));
@@ -401,7 +408,7 @@ function vAkun(el) {
   el.onclick = async e => {
     if (e.target.closest('[data-gen]')) { el.querySelector('#ak-new [name=password]').value = genPass(); return; }
     const f2 = e.target.closest('[data-f2]'); if (f2) { S.akF = f2.dataset.f2; S.pg.akun = 0; return draw(); }
-    if (e.target.closest('[data-jadd]')) { S.akJ = readJ(); S.akJ.push({ id: 'jenis' + Date.now().toString(36).slice(-4), nama: 'Jenis baru', ket: '', tabs: ALL_TABS.map(x => x[0]), draf: false, kirim: 'tidak', batas: 10, areaSaja: false }); return draw(); }
+    if (e.target.closest('[data-jadd]')) { S.akJ = readJ(); S.akJ.push({ id: 'jenis' + Date.now().toString(36).slice(-4), nama: 'Jenis baru', ket: '', tabsV: 3, tabs: ALL_TABS.map(x => x[0]).filter(t => t !== 'ruang'), draf: false, kirim: 'tidak', batas: 10, areaSaja: false }); return draw(); }
     const jd = e.target.closest('[data-jdel]'); if (jd) { S.akJ = readJ(); S.akJ.splice(+jd.dataset.jdel, 1); return draw(); }
     if (e.target.closest('[data-jsave]')) { const list = readJ(); if (list.some(j => !j.nama)) return say('Nama jenis akun tidak boleh kosong.'); await call({ aksi: 'simpanJenis', list }, 'Jenis akun tersimpan.'); S.akJ = null; return draw(); }
     const x = e.target.closest('[data-akx]'); if (!x) return; const box = x.closest('[data-uid]'), uid = box.dataset.uid, u = AK.akun.find(a => a.uid === uid), act = x.dataset.akx;
@@ -932,7 +939,7 @@ function render() {
   if (!LIVE.at && canTab('aktif')) liveLoad(); else akBadges();
   // Badge dihitung setelah halaman tampil (dulu ±200 ms menahan tampilan pertama).
   const ab = $('#mk-att-badge'); if (ab) requestAnimationFrame(() => setTimeout(() => { const an = attCount(); ab.hidden = !an; ab.textContent = an; }, 0));
-  const fn = { ringkasan: vRingkasan, perhatian: vPerhatian, maps: vMaps, cari: vCari, ulasan: vUlasan, ig: vIg, iklan: vIklan, aktif: vAktif, akai: vAkAI, akun: vAkun, atur: vAtur, buat: vBuat, biaya: vBiaya }[S.tab] || vRingkasan;
+  const fn = { ringkasan: vRingkasan, perhatian: vPerhatian, maps: vMaps, cari: vCari, ulasan: vUlasan, ig: vIg, iklan: vIklan, aktif: vAktif, akai: vAkAI, akun: vAkun, atur: vAtur, buat: vBuat, biaya: vBiaya, ruang: vRuang }[S.tab] || vRingkasan;
   // Animasi muncul hanya saat pindah tab; klik/filter/data baru di tab yang sama langsung diganti tanpa kedip,
   // tinggi & posisi gulir dijaga supaya halaman tidak melompat (owner 15 Des).
   const v = view(), y = scrollY, fade = lastViewTab !== S.tab; lastViewTab = S.tab;
