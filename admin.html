@@ -3005,7 +3005,7 @@
     }
     loadBirthdays();
     (function(){
-      var NM={member:'Halaman member',forecast:'Forecast',hrd:'HRD',marketing:'Marketing',cs:'CS',admin:'Admin',tim:'Tim',pabrik:'Pabrik',rekap:'Rekap',materi:'Materi',lain:'Lainnya'};
+      var NM={member:'Halaman member',forecast:'Forecast',hrd:'HRD',marketing:'Marketing',cs:'CS',admin:'Admin',tim:'Tim',pabrik:'Pabrik',rekap:'Rekap',materi:'Materi',cerita:'Planning Cerita',lain:'Lainnya'};
       function isi(){ var b=document.getElementById('mmBody'); if(!b||!O.getMalmilStats) return;
         O.getMalmilStats().then(function(s){ var t=s.total, tutup=function(x){ return Math.max(0,(x.tutup||0)-(x.batal||0)); }, ps=function(a,b){ return b?Math.round(a/b*100)+'%':'–'; };
           if(!t.lihat){ b.innerHTML='Belum ada data. Angkanya muncul setelah ada yang membuka web.'; return; }
@@ -3477,6 +3477,6 @@
   setTimeout(boot, 800);
 })();
 </script>
-<script defer src="/malmil-pet.js?v=2" data-hal="admin"></script>
+<script defer src="/malmil-pet.js?v=3" data-hal="admin"></script>
 </body>
 </html>

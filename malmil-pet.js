@@ -53,7 +53,7 @@
   var S = 1; function skala() { S = SENTUH || innerWidth < 640 ? 1.33 : 1.2; } // 29 Des: laptop 75% dari ukuran awal, HP tetap
   skala();
   var host = document.createElement('div'); host.id = 'malmil-pet'; host.setAttribute('aria-hidden', 'false');
-  host.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:440;pointer-events:none;border:0;margin:0;padding:0';
+  host.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:' + (+(SC && SC.dataset.z) || 440) + ';pointer-events:none;border:0;margin:0;padding:0';
   var R = host.attachShadow({ mode: 'open' });
   R.innerHTML = '<style>' +
     ':host{all:initial}@media print{.w{display:none!important}}' +
@@ -243,7 +243,7 @@
   }
 
   /* ---------- putaran: cepat saat bergerak, hemat saat diam ---------- */
-  var mati = 0, last = 0, raf = 0, tmr = 0, cekT = 0, sembunyi = 0;
+  var siap = 0, mati = 0, last = 0, raf = 0, tmr = 0, cekT = 0, sembunyi = 0;
   function cekSembunyi() {
     var penuh = document.fullscreenElement || document.webkitFullscreenElement, s = !!penuh;
     if (!s && SENTUH && ngetik) s = true;
@@ -262,7 +262,7 @@
     var cepat = !sembunyi && !hilang && /^(walk|run|pesta|happy|joget|dizzy|wake|hitung|dadah)$/.test(p.st);
     if (cepat) raf = requestAnimationFrame(putar); else tmr = setTimeout(function () { tmr = 0; raf = requestAnimationFrame(putar); }, p.st === 'sleep' ? 100 : 60);
   }
-  function bangun() { if (!mati && !raf && !tmr) jadwal(); }
+  function bangun() { if (siap && !mati && !raf && !tmr) jadwal(); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { last = 0; bangun(); } });
 
   /* ---------- mulai setelah halaman selesai dimuat ---------- */
@@ -275,7 +275,7 @@
       if (!adaMouse) { mx = p.x - 32 * S; my = p.y - 26 * S; pmx = mx; pmy = my; extX = mx; }
       W.classList.remove('off'); setSt('dadah');
       if (!get('n_lihat')) kata('Halo, aku Malmil! ' + (SENTUH ? 'Ketuk' : 'Klik') + ' 2x di tempat kosong biar aku diam.', 6500); else kata(NY ? 'Selamat Tahun Baru!' : 'Halo!', 1800);
-      sekali('lihat'); bangun();
+      sekali('lihat'); siap = 1; bangun();
     };
     img.src = BASE + (NY ? 'malmil-tahun-baru.webp?' : 'malmil.webp?') + V;
   }
