@@ -40,12 +40,23 @@
     if (muatJalan && !paksa) return muatJalan;
     const o = O, j = (async () => {
       try {
-        const r = await P({ aksi: 'muat', ...(D && !galat ? { rev: D.rev } : {}), anggota: !D }); if (o !== O) return;
-        if (!r.sama) { D = { ...r, anggota: r.anggota || D?.anggota || [] }; galat = ''; if (!coba) temaDivisi(O.divisi, D.tema); gambar(); segarkanKartu(); } else if (galat) { galat = ''; gambar(); }
+        const r = await P({ aksi: 'muat', ...(D && !galat ? { rev: D.rev } : {}), av: D?.av ?? -1 }); if (o !== O) return;
+        if (!r.sama) { D = { ...r, anggota: r.anggota || D?.anggota || [] }; galat = ''; if (!coba) temaDivisi(O.divisi, D.tema); gambar(); segarkanKartu(); tiba(); segarKal(); } else if (galat) { galat = ''; gambar(); }
       } catch (e) { if (o !== O) return; if (!D) { galat = e?.code && /permission|unauth/.test(e.code) ? e.message : 'siap'; gambar(); } }
     })().finally(() => { if (muatJalan === j) muatJalan = null; });
     return muatJalan = j;
   }
+  // Datang dari Google (izin kalender) atau dari tautan tugas di kalender. Alamatnya langsung dibersihkan, isinya dipakai sekali.
+  const TIBA = new URLSearchParams(location.search); if (TIBA.has('state') || TIBA.has('kartu')) history.replaceState(null, '', location.pathname);
+  function tiba() {
+    const k = TIBA.get('kartu'), st = TIBA.get('state'), kode = TIBA.get('kalender'); if (!k && !st) return; for (const x of ['kartu', 'state', 'kalender']) TIBA.delete(x);
+    if (k) return kartuIni(k) ? bukaKartu(k) : kabar('Tugas ini sudah dihapus.', true);
+    if (!kelola()) return; S.sub = 'tim'; gambar(); if (!kode) return kabar('Google Calendar belum jadi dihubungkan.', true);
+    S.sambung = true; gambar(); setTimeout(async () => { const j = muatJalan; if (j) await j; const ok = await ubah({ aksi: 'kalSambung', state: st, code: kode }, ''); S.sambung = false; gambar(); if (ok) { kabar('Google Calendar terhubung.'); rayakan(); } });
+  }
+  // Mencoba lagi undangan yang gagal dan membaca jawaban staf. Server membatasi paling sering tiap 10 menit.
+  let segarT = 0;
+  async function segarKal() { if (D?.kal?.st !== 'ok' || Date.now() - segarT < 6e5) return; segarT = Date.now(); const o = O; try { const x = await P({ aksi: 'kalSegar' }); if (o === O && !x.lewat && !kirim) muat(true); } catch {} }
   // Kirim perubahan lalu ambil data terbaru. Kembali true bila berhasil.
   async function ubah(data, pesan, tombol) {
     if (kirim) return false; kirim = true; if (tombol) tombol.disabled = true;
@@ -64,13 +75,14 @@
     lini: IK('<path d="M4 6h9M8 12h10M12 18h8"/>'), program: IK('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>'),
     tanya: IK('<path d="M4 5.5h16v11H11l-4.5 3.5v-3.5H4z"/>'), monitor: IK('<path d="M3.5 13h4l2.5-7 4 12 2.5-5h4"/>'),
     gelap: IK('<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>'), terang: IK('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>'),
+    tim: IK('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 15l2 2 4-4"/>'),
     kembali: IK('<path d="M10 6 4 12l6 6M4 12h16"/>'), atur: IK('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'), keluar: IK('<path d="M14 4H5v16h9M10 12h10M17 8.5l3.5 3.5-3.5 3.5"/>'),
   };
   const BANGUN = `<div class="rk-bangun" role="note">${IK('<path d="M4 20h16M6 20l3-13h6l3 13M8 12h8M7 16h10"/>')}<p><b>Ruang Kerja sedang dibangun.</b> Sudah boleh dicoba, tetapi tampilan dan isinya masih bisa berubah.</p></div>`;
   const gelap = () => document.documentElement.dataset.rkTema === 'gelap';
   const kakiHtml = () => `<div class="rk-kaki">${D ? `<div class="rk-saya">${av(D.saya)}<span><b>${esc(D.saya.nama)}</b><small>${{ master: 'Master', manajer: 'Manajer', staf: 'Staf' }[D.saya.peran]}</small></span></div>` : ''}<div><a class="rk-ikon" href="${esc(O.kembali[0])}" title="${esc(O.kembali[1])}" aria-label="${esc(O.kembali[1])}">${IKON.kembali}</a><button type="button" class="rk-ikon" data-rk="tema" title="${gelap() ? 'Mode terang' : 'Mode gelap'}" aria-label="${gelap() ? 'Mode terang' : 'Mode gelap'}">${gelap() ? IKON.terang : IKON.gelap}</button>${D && kelola() ? `<button type="button" class="rk-ikon" data-rk="atur" title="Pengaturan tampilan" aria-label="Pengaturan tampilan">${IKON.atur}</button>` : ''}<button type="button" class="rk-ikon" data-rk="keluar" title="Keluar" aria-label="Keluar">${IKON.keluar}</button></div></div>`;
   const merek = () => `<div class="rk-merek"><img src="/logo-omaopa.webp" alt="" width="40" height="40"><span><small>Ruang Kerja</small><b>${esc(O.nama)}</b></span></div>`;
-  const JUDUL = { papan: ['Papan tugas', 'Geser kartu sesuai kemajuannya.'], lini: ['Linimasa', 'Jadwal semua program dan tindakannya.'], program: ['Program', 'Target dan kemajuan tiap program.'], tanya: ['Tanya & diskusi', 'Tempat bertanya dan membahas pekerjaan.'], monitor: ['Monitoring', 'Yang perlu ditindaklanjuti sekarang.'] };
+  const JUDUL = { papan: ['Papan tugas', 'Geser kartu sesuai kemajuannya.'], lini: ['Linimasa', 'Jadwal semua program dan tindakannya.'], program: ['Program', 'Target dan kemajuan tiap program.'], tanya: ['Tanya & diskusi', 'Tempat bertanya dan membahas pekerjaan.'], monitor: ['Monitoring', 'Yang perlu ditindaklanjuti sekarang.'], tim: ['Tim & kalender', 'Daftar staf dan sambungan ke Google Calendar.'] };
   let subLama = '';
   const halus = () => !matchMedia('(prefers-reduced-motion:reduce)').matches;
   const posisi = () => new Map([...EL.querySelectorAll('.rk-k')].map(x => [x.dataset.id, x.getBoundingClientRect()]));
@@ -80,12 +92,12 @@
     // Teks yang sedang ditulis dan posisi kursor dijaga saat data baru masuk.
     const f = document.activeElement, fk = EL.contains(f) ? f.dataset.draf || (f.dataset.rkPilih ? 'p:' + f.dataset.rkPilih : '') : '', sel = fk && f.selectionStart != null ? [f.selectionStart, f.selectionEnd] : null, gx = EL.querySelector('.rk-papan')?.scrollLeft || 0;
     const nt = D.tanya.filter(t => t.buka).length + D.kartu.reduce((a, k) => a + (k.nTanya || 0), 0), nm = D.kartu.filter(k => jalan(k) && (telat(k) || k.kolom === 'cek')).length;
-    const sub = [['papan', 'Papan tugas', 0, 'Papan'], ['lini', 'Linimasa', 0, 'Linimasa'], ['program', 'Program', 0, 'Program'], ['tanya', 'Tanya & diskusi', nt, 'Tanya'], ...(kelola() ? [['monitor', 'Monitoring', nm, 'Pantau']] : [])];
+    const sub = [['papan', 'Papan tugas', 0, 'Papan'], ['lini', 'Linimasa', 0, 'Linimasa'], ['program', 'Program', 0, 'Program'], ['tanya', 'Tanya & diskusi', nt, 'Tanya'], ...(kelola() ? [['monitor', 'Monitoring', nm, 'Pantau'], ['tim', 'Tim & kalender', D.kal ? D.kal.st === 'putus' ? '!' : tanpaEmail().length : 0, 'Tim']] : [])];
     if (!sub.some(x => x[0] === S.sub)) S.sub = 'papan';
     const baru = subLama !== S.sub, lama = !baru && S.sub === 'papan' && halus() ? posisi() : null, pr = D.program.filter(p => p.status !== 'selesai').sort((a, b) => a.dibuat - b.dibuat); subLama = S.sub;
     EL.innerHTML = `<div class="rk rk-app"><aside class="rk-sisi">${merek()}<nav aria-label="Bagian Ruang Kerja">${sub.map(([k, l, n, p]) => `<button type="button" class="${S.sub === k ? 'on' : ''}"${S.sub === k ? ' aria-current="page"' : ''} data-rk="sub" data-k="${k}">${IKON[k]}<span class="pj">${l}</span><span class="pd">${p}</span>${n ? `<b>${n}</b>` : ''}</button>`).join('')}</nav>
       ${pr.length ? `<div class="rk-sprog"><h2>Program berjalan</h2><ul>${pr.map(p => `<li><button type="button" class="${S.sub === 'papan' && S.prog === p.id ? 'on' : ''}" data-rk="keProg" data-id="${p.id}"${warna(p.id)}><i class="rk-titik"></i><span>${esc(p.nama)}</span><small>${maju(p).p}%</small></button></li>`).join('')}</ul></div>` : ''}${kakiHtml()}</aside>
-      <main class="rk-utama${baru ? ' masuk' : ''}">${BANGUN}<header class="rk-atas"><div><h1>${JUDUL[S.sub][0]}</h1><p>${JUDUL[S.sub][1]}</p></div>${kelola() ? `<div class="rk-aksi"><button type="button" class="rk-btn garis" data-rk="kartuBaru">Tambah tugas</button><button type="button" class="rk-btn utama" data-rk="progBaru">Buat program</button></div>` : ''}</header>${({ papan: vPapan, lini: vLini, program: vProgram, tanya: vTanya, monitor: vMonitor })[S.sub]()}</main></div>`;
+      <main class="rk-utama${baru ? ' masuk' : ''}">${BANGUN}<header class="rk-atas"><div><h1>${JUDUL[S.sub][0]}</h1><p>${JUDUL[S.sub][1]}</p></div>${kelola() ? `<div class="rk-aksi"><button type="button" class="rk-btn garis" data-rk="kartuBaru">Tambah tugas</button><button type="button" class="rk-btn utama" data-rk="progBaru">Buat program</button></div>` : ''}</header>${({ papan: vPapan, lini: vLini, program: vProgram, tanya: vTanya, monitor: vMonitor, tim: vTim })[S.sub]()}</main></div>`;
     const pp = EL.querySelector('.rk-papan'); if (pp) pp.scrollLeft = gx;
     // Kartu yang berpindah tempat meluncur ke posisi barunya.
     if (lama?.size && lama.size < 150) EL.querySelectorAll('.rk-k').forEach(x => { const a = lama.get(x.dataset.id), b = x.getBoundingClientRect(); if (a && (Math.abs(a.left - b.left) > 2 || Math.abs(a.top - b.top) > 2)) x.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
@@ -119,7 +131,7 @@
   const saring = () => D.kartu.filter(k => (!S.fokus || (jalan(k) && FOKUS[S.fokus][1](k))) && (S.prog === '' ? !(progIni(k.program)?.status === 'selesai') : S.prog === '-' ? !k.program : k.program === S.prog) && (!S.orang || (S.orang === '-' ? !k.pic : k.pic?.uid === S.orang)));
   function kartuHtml(k) {
     const p = progIni(k.program), n = (k.cek || []).length, ok = (k.cek || []).filter(x => x.ok).length;
-    return `<li><button type="button" class="rk-k${telat(k) ? ' telat' : ''}" data-rk="buka" data-id="${k.id}"${warna(k.program)}${milik(k) ? ' draggable="true"' : ''}>${p ? `<small class="rk-kp"><i class="rk-titik"></i>${esc(p.nama)}</small>` : ''}<b>${esc(k.judul)}</b>${n ? `<span class="rk-mini" aria-hidden="true"><i style="width:${ok / n * 100}%"></i></span>` : ''}<span class="rk-km">${k.tenggat ? `<span class="${telat(k) ? 'bad' : ''}">${telat(k) ? 'Terlambat, ' : ''}${tgl(k.tenggat)}</span>` : ''}${n ? `<span>${ok}/${n} checklist</span>` : ''}${k.nKomentar ? `<span>${k.nKomentar} komentar</span>` : ''}${k.nTanya ? `<span class="warn">${k.nTanya} pertanyaan</span>` : ''}${av(k.pic)}</span></button></li>`;
+    return `<li><button type="button" class="rk-k${telat(k) ? ' telat' : ''}" data-rk="buka" data-id="${k.id}"${warna(k.program)}${milik(k) ? ' draggable="true"' : ''}>${p ? `<small class="rk-kp"><i class="rk-titik"></i>${esc(p.nama)}</small>` : ''}<b>${esc(k.judul)}</b>${n ? `<span class="rk-mini" aria-hidden="true"><i style="width:${ok / n * 100}%"></i></span>` : ''}<span class="rk-km">${k.tenggat ? `<span class="${telat(k) ? 'bad' : ''}">${telat(k) ? 'Terlambat, ' : ''}${tgl(k.tenggat)}</span>` : ''}${n ? `<span>${ok}/${n} checklist</span>` : ''}${k.nKomentar ? `<span>${k.nKomentar} komentar</span>` : ''}${k.nTanya ? `<span class="warn">${k.nTanya} pertanyaan</span>` : ''}${D.kal && k.kal ? k.kal.st === 'gagal' ? '<span class="warn">Belum masuk kalender</span>' : `<span class="rk-kalok" title="${esc(kalKet(k)?.[1] || 'Ada di Google Calendar')}">${IKON.tim}<i>Ada di Google Calendar</i></span>` : ''}${av(k.pic)}</span></button></li>`;
   }
   const opsi = (l, v) => l.map(([a, b]) => `<option value="${esc(a)}"${a === v ? ' selected' : ''}>${esc(b)}</option>`).join('');
   // Orang yang sudah tidak aktif tetap muncul bila masih memegang kartu.
@@ -140,7 +152,7 @@
   function vProgram() {
     if (!D.program.length) return kosong('Belum ada program', kelola() ? 'Isi target, tindakan, PIC, dan jadwalnya. Progres dihitung dari tindakan yang selesai.' : 'Program akan muncul di sini setelah dibuat manajer.', kelola() ? '<button type="button" class="rk-btn" data-rk="progBaru">Buat program</button>' : '');
     const l = [...D.program].sort((a, b) => (a.status === 'selesai') - (b.status === 'selesai') || (a.tenggat || '9').localeCompare(b.tenggat || '9') || b.dibuat - a.dibuat);
-    return `<div class="rk-prog">${l.map(p => { const m = maju(p); return `<article class="rk-kartu${p.status === 'selesai' ? ' tutup' : ''}"${warna(p.id)}><header><div><h3><i class="rk-titik"></i>${esc(p.nama)}</h3><p>${rentang(p)}${p.pj ? ` · ${esc(p.pj.nama)}` : ''}</p></div>${p.status === 'selesai' ? '<span class="rk-chip ok">Selesai</span>' : m.telat ? `<span class="rk-chip bad">${m.telat} terlambat</span>` : ''}</header>${targetHtml(p.ukur, p.target)}${p.tujuan ? `<p class="rk-tujuan">${taut(p.tujuan)}</p>` : ''}<div class="rk-maju">${bar(m)}<span>${m.t ? `${m.n} dari ${m.t} tindakan selesai` : 'Belum ada tindakan'}</span></div><footer><button type="button" class="rk-btn garis" data-rk="keProg" data-id="${p.id}">Lihat papan</button>${kelola() ? `<button type="button" class="rk-link" data-rk="kartuBaru" data-id="${p.id}">Tambah tindakan</button><button type="button" class="rk-link" data-rk="progUbah" data-id="${p.id}">Ubah</button><button type="button" class="rk-link" data-rk="progStatus" data-id="${p.id}">${p.status === 'selesai' ? 'Aktifkan lagi' : 'Tandai selesai'}</button><button type="button" class="rk-link bad" data-rk="progHapus" data-id="${p.id}">Hapus</button>` : ''}</footer></article>`; }).join('')}</div>`;
+    return `<div class="rk-prog">${l.map(p => { const m = maju(p); return `<article class="rk-kartu${p.status === 'selesai' ? ' tutup' : ''}"${warna(p.id)}><header><div><h3><i class="rk-titik"></i>${esc(p.nama)}</h3><p>${rentang(p)}${p.pj ? ` · ${esc(p.pj.nama)}` : ''}</p></div>${p.status === 'selesai' ? '<span class="rk-chip ok">Selesai</span>' : m.telat ? `<span class="rk-chip bad">${m.telat} terlambat</span>` : ''}</header>${hasilHtml(p, m)}${p.tujuan ? `<p class="rk-tujuan">${taut(p.tujuan)}</p>` : ''}<div class="rk-maju">${bar(m)}<span>${m.t ? `${m.n} dari ${m.t} tindakan selesai` : 'Belum ada tindakan'}</span></div><footer><button type="button" class="rk-btn garis" data-rk="keProg" data-id="${p.id}">Lihat papan</button>${kelola() ? `<button type="button" class="rk-link" data-rk="kartuBaru" data-id="${p.id}">Tambah tindakan</button><button type="button" class="rk-link" data-rk="progUbah" data-id="${p.id}">Ubah</button><button type="button" class="rk-link" data-rk="progStatus" data-id="${p.id}">${p.status === 'selesai' ? 'Aktifkan lagi' : 'Tandai selesai'}</button><button type="button" class="rk-link bad" data-rk="progHapus" data-id="${p.id}">Hapus</button>` : ''}</footer></article>`; }).join('')}</div>`;
   }
 
   // ---------- pesan (ruang tanya & komentar kartu memakai bentuk yang sama) ----------
@@ -162,11 +174,50 @@
   const baris = (k, ket) => `<li><button type="button" data-rk="buka" data-id="${k.id}">${av(k.pic)}<span><b>${esc(k.judul)}</b><small>${esc([k.pic?.nama || 'Belum ada PIC', progIni(k.program)?.nama].filter(Boolean).join(' · '))}</small></span><em>${ket}</em></button></li>`;
   function vMonitor() {
     const h = wib(), h7 = geserHari(h, 7), J = D.kartu.filter(jalan), hari = t => Math.round((Date.parse(h) - Date.parse(t)) / 864e5), byT = (a, b) => a.tenggat.localeCompare(b.tenggat);
-    const T = J.filter(telat).sort(byT), C = urutkan(J.filter(k => k.kolom === 'cek')), M = J.filter(k => k.tenggat >= h && k.tenggat <= h7).sort(byT), X = J.filter(k => !k.pic || !k.tenggat);
+    const T = J.filter(telat).sort(byT), C = urutkan(J.filter(k => k.kolom === 'cek')), M = J.filter(k => k.tenggat >= h && k.tenggat <= h7).sort(byT), X = J.filter(k => !k.pic || !k.tenggat), H = D.program.filter(perluCatat);
     const blok = (j, l, ket, nol) => `<article class="rk-kartu"><h3>${j}<i>${l.length}</i></h3>${l.length ? `<ul class="rk-baris">${l.map(k => baris(k, ket(k))).join('')}</ul>` : `<p class="rk-sub">${nol}</p>`}</article>`;
     const o = semuaOrang().map(([uid, nama]) => { const a = J.filter(k => k.pic?.uid === uid); return { uid, nama, a: a.length, t: a.filter(telat).length, c: a.filter(k => k.kolom === 'cek').length, s: D.kartu.filter(k => k.pic?.uid === uid && k.kolom === 'selesai' && k.selesaiPada >= Date.now() - 30 * 864e5).length }; }).sort((a, b) => b.a - a.a || a.nama.localeCompare(b.nama)), mx = Math.max(1, ...o.map(x => x.a));
     return `<div class="rk-mon">${blok('Terlambat', T, k => `<span class="bad">${hari(k.tenggat)} hari</span>`, 'Tidak ada tugas yang terlambat.')}${blok('Menunggu dicek', C, () => 'Periksa', 'Tidak ada tugas yang menunggu dicek.')}${blok('Tenggat 7 hari ke depan', M, k => k.tenggat === h ? 'Hari ini' : tgl(k.tenggat), 'Tidak ada tenggat dalam 7 hari ke depan.')}${blok('Belum lengkap', X, k => !k.pic && !k.tenggat ? 'PIC dan tenggat' : !k.pic ? 'PIC kosong' : 'Tenggat kosong', 'Semua tugas sudah punya PIC dan tenggat.')}
+    ${D.program.some(berangka) ? `<article class="rk-kartu lebar"><h3>Hasil perlu dicatat<i>${H.length}</i></h3>${H.length ? `<ul class="rk-baris">${H.map(p => { const u = capaian(p).u; return `<li><button type="button" data-rk="catat" data-id="${p.id}">${av(p.pj)}<span><b>${esc(p.nama)}</b><small>${esc([p.pj?.nama || 'Belum ada penanggung jawab', kalimat(p.ukur)].join(' · '))}</small></span><em>${u ? `Terakhir ${tgl(u.t)}` : 'Belum pernah'}</em></button></li>`; }).join('')}</ul>` : '<p class="rk-sub">Semua hasil program sudah dicatat dalam seminggu terakhir.</p>'}</article>` : ''}
     <article class="rk-kartu lebar"><h3>Beban tugas tiap orang</h3><table class="rk-beban"><thead><tr><th>Nama</th><th>Tugas berjalan</th><th>Terlambat</th><th>Perlu dicek</th><th>Selesai 30 hari</th></tr></thead><tbody>${o.map(x => `<tr><td><button type="button" class="rk-link" data-rk="keOrang" data-id="${esc(x.uid)}">${esc(x.nama)}</button></td><td><span class="rk-bb"><i style="width:${x.a / mx * 100}%"></i></span>${x.a}</td><td class="${x.t ? 'bad' : ''}">${x.t}</td><td>${x.c}</td><td>${x.s}</td></tr>`).join('')}</tbody></table></article></div>`;
+  }
+
+  // ---------- tim & Google Calendar ----------
+  const tanpaEmail = () => D.anggota.filter(a => !a.email && D.kartu.some(k => jalan(k) && k.pic?.uid === a.uid));
+  const JWB = { needsAction: ['', 'Undangan terkirim, belum dijawab'], accepted: ['ok', 'Sudah masuk kalender'], tentative: ['', 'Undangan dijawab "Mungkin"'], declined: ['warn', 'Undangan ditolak'], dihapus: ['warn', 'Acaranya dihapus di Google Calendar'] };
+  // Keadaan satu tugas di Google Calendar: [warna, kalimat], atau null bila tidak perlu ditampilkan.
+  function kalKet(k) {
+    if (!D.kal) return null; const x = k.kal, n = k.pic?.nama;
+    if (x?.st === 'gagal') return ['warn', x.kode === 'batas' ? 'Belum masuk kalender. Batas undangan Google sedang tercapai, nanti dicoba lagi otomatis.' : 'Belum masuk kalender. Nanti dicoba lagi otomatis.'];
+    if (x) return JWB[x.jwb] || JWB.needsAction;
+    if (k.kolom === 'selesai' || !kelola()) return null; if (D.kal.st === 'putus') return ['warn', 'Belum dikirim, sambungan Google Calendar terputus'];
+    if (!k.pic || !k.tenggat) return ['', `Isi ${!k.pic && !k.tenggat ? 'PIC dan tenggat' : !k.pic ? 'PIC' : 'tenggat'} supaya masuk kalender`];
+    if (progIni(k.program)?.status === 'selesai') return null;
+    if (!punyaEmail(k.pic.uid)) return ['warn', `Email ${n} belum diisi`]; return k.tenggat < wib() ? ['', 'Tidak dikirim karena tenggatnya sudah lewat'] : ['', 'Sedang dikirim'];
+  }
+  const punyaEmail = uid => !!D.anggota.find(a => a.uid === uid)?.email;
+  const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  function vTim() {
+    const K = D.kal, ok = K?.st === 'ok', J = D.kartu.filter(jalan), masuk = k => ok && k.kal?.st === 'ok', h = wib(), dekat = J.filter(k => k.tenggat >= h && k.pic).sort((a, b) => a.tenggat.localeCompare(b.tenggat)).slice(0, 5), n = J.filter(masuk).length, te = tanpaEmail();
+    const agenda = dekat.map((k, i) => { const baru = k.tenggat !== dekat[i - 1]?.tenggat; return `<li>${baru ? `<time><small>${HARI[new Date(k.tenggat + 'T00:00:00Z').getUTCDay()]}</small><b>${+k.tenggat.slice(8)}</b></time>` : '<time></time>'}<button type="button" class="${masuk(k) ? '' : 'belum'}" data-rk="buka" data-id="${k.id}"${warna(k.program)}><span><b>${esc(k.judul)}</b><small>${esc(k.pic.nama)}${ok && !masuk(k) ? !punyaEmail(k.pic.uid) ? ', email belum diisi' : ', belum masuk kalender' : ''}</small></span>${av(k.pic)}</button></li>`; }).join('');
+    const kiri = S.sambung ? '<h2>Menghubungkan Google Calendar…</h2><p>Tugas yang sedang berjalan ikut dikirim ke kalender staf. Tunggu sebentar.</p>'
+      : ok ? `<span class="rk-gs"><i></i>Terhubung</span><h2>${esc(K.email)}</h2><p>Undangan dikirim atas nama akun ini. Dihubungkan oleh ${esc(K.nama)}, ${tgl(wib(K.pada))}.</p><dl><div><dd>${n}</dd><dt>tugas di kalender</dt></div><div><dd>${te.length}</dd><dt>staf bertugas tanpa email</dt></div></dl><button type="button" class="rk-btn" data-rk="kalPutus">Putuskan</button>`
+      : `${K ? '<span class="rk-gs putus"><i></i>Sambungan terputus</span><h2>Hubungkan lagi Google Calendar</h2>' : '<h2>Tugas langsung masuk ke kalender staf</h2>'}<p>${K ? `Izin untuk ${esc(K.email)} sudah tidak berlaku. Tugas tetap tersimpan, tetapi undangan baru belum terkirim.` : 'Hubungkan akun Google-mu sekali. Setelah itu, tugas yang punya PIC dan tenggat otomatis dikirim ke kalender stafnya.'}</p><button type="button" class="rk-btn utama" data-rk="kalMulai">${IKON.tim}Hubungkan Google Calendar</button>${K ? '<button type="button" class="rk-btn" data-rk="kalPutus">Putuskan</button>' : ''}`;
+    const orang = [...D.anggota].map(a => { const l = J.filter(k => k.pic?.uid === a.uid); return { ...a, t: l.length, k: l.filter(masuk).length }; });
+    return `<div class="rk-tim"><section class="rk-gk"><div>${kiri}</div><div class="rk-ag"><h3>${ok ? 'Kalender staf, tenggat terdekat' : 'Yang akan masuk ke kalender staf'}</h3>${agenda ? `<ul>${agenda}</ul>` : '<p>Tugas yang punya PIC dan tenggat akan tampil di sini.</p>'}</div></section>
+    <section class="rk-kartu rk-sf"><header><div><h3>Staf ${esc(O.nama)}<i>${orang.length}</i></h3><p class="rk-sub">Undangan dikirim ke email yang tertulis di sini. Staf tanpa akun web juga bisa ditambahkan.</p></div><button type="button" class="rk-btn" data-rk="stafAtur">Atur staf</button></header>
+    <ul>${orang.map(a => `<li>${av(a)}<div><b>${esc(a.nama)}</b>${a.email ? `<small>${esc(a.email)}</small>` : '<small class="warn">Email belum diisi</small>'}</div><span class="rk-tk">${a.manual ? 'Tanpa akun web' : 'Punya akun web'}</span><span class="rk-tn">${a.t ? `${a.t} tugas berjalan${ok ? a.k ? `, <b>${a.k} di kalender</b>` : ', belum ada di kalender' : ''}` : 'Belum ada tugas'}</span></li>`).join('')}</ul>
+    ${ok ? `<p class="rk-tip">Supaya undangan langsung masuk ke kalender tanpa menekan apa pun, minta staf menyimpan <b>${esc(K.email)}</b> di kontak Google mereka.</p>` : ''}</section></div>`;
+  }
+  const barisStaf = a => `<li data-uid="${esc(a?.uid || '')}">${av(a || { uid: '', nama: '+' })}${a && !a.manual ? `<b>${esc(a.nama)}</b>` : `<input name="sNama" maxlength="60" value="${esc(a?.nama)}" placeholder="Nama staf" aria-label="Nama staf">`}<input name="sEmail" type="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="120" value="${esc(a?.email)}" placeholder="nama@gmail.com" aria-label="Email ${esc(a?.nama || 'staf')}">${a && !a.manual ? '<span></span>' : `<button type="button" class="rk-x" data-rk="stafHapus" aria-label="Hapus ${esc(a?.nama || 'baris')}">×</button>`}</li>`;
+  function formStaf() {
+    KI = null; buka(`<form data-busy data-rk-form="staf" autocomplete="off" novalidate>${kepala('Atur staf', 'Tulis email Google yang dipakai staf di HP-nya.')}<div class="rk-isi"><fieldset class="rk-sfs"><ul class="rk-tl staf">${D.anggota.map(barisStaf).join('')}</ul><button type="button" class="rk-link" data-rk="stafTambah">+ Tambah staf</button></fieldset></div>${aksiHtml('Simpan daftar')}</form>`, 'lebar');
+    dlg.querySelector('form')._hapus = [];
+  }
+  // Petunjuk di isian tugas: ke kalender siapa dan tanggal berapa.
+  function petunjukKal(f) {
+    const el = f.querySelector('.rk-pk'); if (!el) return; const u = f.elements.pic.value, t = f.elements.tenggat.value, a = D.anggota.find(x => x.uid === u);
+    el.textContent = D.kal?.st !== 'ok' ? '' : !u || !t ? 'Pilih PIC dan tenggat supaya tugas ini masuk Google Calendar.' : !a?.email ? `Email ${a?.nama || 'PIC'} belum diisi, jadi belum bisa masuk kalendernya.` : t < wib() ? 'Tenggatnya sudah lewat, jadi tidak dikirim ke kalender.' : `Akan masuk ke kalender ${a.nama} pada ${tgl(t)}.`;
   }
 
   // ---------- dialog ----------
@@ -196,6 +247,26 @@
   const ukurIni = p => { if (p?.ukur) return p.ukur; const t = p?.target || '', m = /^(.+?)\s+(naik|turun)\s+dari\s+(.{1,24}?)\s+ke\s+(.{1,24})$/i.exec(t); return m ? { kata: /naik/i.test(m[2]) ? 'menaikkan' : 'menurunkan', apa: m[1].charAt(0).toLowerCase() + m[1].slice(1), dari: m[3], ke: m[4] } : { kata: t ? 'menyelesaikan' : 'menaikkan', apa: t, dari: '', ke: '' }; };
   const isiUkur = f => { const v = n => f.elements[n].value.trim(), kata = v('kata'), polos = kata === 'menyelesaikan'; return { kata, apa: v('apa'), dari: polos ? '' : v('dari'), ke: polos ? '' : v('ke') }; };
   const targetHtml = (u, t) => { if (!u?.apa || !u.dari || !u.ke) return t ? `<p class="rk-target"><span>Target</span>${esc(t)}</p>` : ''; const [b, salah] = beda(u); return `<div class="rk-angka"><span>${KATA[u.kata]} ${esc(u.apa)}</span><p><b>${esc(u.dari)}</b><i aria-label="ke">→</i><b class="ke">${esc(u.ke)}</b>${b && !salah ? `<em>${b}</em>` : ''}</p></div>`; };
+  // ---------- hasil: angka terbaru dibanding kondisi awal dan target ----------
+  const selisihHari = t => Math.round((Date.parse(wib()) - Date.parse(t)) / 864e5);
+  const berangka = p => !!(p.ukur?.apa && p.ukur.dari && p.ukur.ke), bolehCatat = p => p.status !== 'selesai' && berangka(p) && (kelola() || p.pj?.uid === D.saya.uid);
+  const capaian = p => { const l = p.hasil || [], u = l.at(-1), a = angka(p.ukur?.dari), z = angka(p.ukur?.ke), v = u && angka(u.v); return { l, u, p: a && z && v && a.n !== z.n ? Math.round(Math.max(0, Math.min(1, (v.n - a.n) / (z.n - a.n))) * 100) : null }; };
+  // Perlu dicatat lagi: program berjalan yang belum punya catatan seminggu terakhir.
+  const perluCatat = p => p.status !== 'selesai' && berangka(p) && !(p.mulai > wib()) && selisihHari(capaian(p).u?.t || p.mulai || wib(p.dibuat)) >= 7;
+  const garisHasil = p => { const a = [p.ukur.dari, ...(p.hasil || []).map(x => x.v)].map(x => angka(x)?.n).filter(x => x != null); if (a.length < 3) return ''; const mi = Math.min(...a), ma = Math.max(...a), X = i => 4 + i * 92 / (a.length - 1), Y = v => 28 - (ma === mi ? .5 : (v - mi) / (ma - mi)) * 22; return `<svg class="rk-grs" viewBox="0 0 100 32" width="100" height="32" aria-hidden="true"><path d="${a.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('')}"/><circle cx="${X(a.length - 1)}" cy="${Y(a.at(-1))}" r="3.5"/></svg>`; };
+  function hasilHtml(p, m) {
+    if (!berangka(p)) return targetHtml(p.ukur, p.target);
+    const c = capaian(p), u = p.ukur, tb = bolehCatat(p) ? `<button type="button" class="rk-btn${perluCatat(p) ? '' : ' garis'}" data-rk="catat" data-id="${p.id}">Catat hasil</button>` : '';
+    if (!c.u) return targetHtml(u, p.target).replace(/<\/div>$/, `<div class="rk-hs"><small>Hasil belum pernah dicatat</small>${tb}</div></div>`);
+    const kata = c.p === 100 ? ['Target tercapai.', 'ok'] : c.p !== null && m.p >= 70 && c.p < 40 ? ['Tindakan hampir selesai, tetapi hasilnya belum banyak bergerak. Cek lagi caranya.', 'warn'] : [`Dicatat ${esc(c.u.nama)}, ${tgl(c.u.t)}`, ''];
+    return `<div class="rk-angka"><span>${KATA[u.kata]} ${esc(u.apa)}</span><p><b class="ke">${esc(c.u.v)}</b>${garisHasil(p)}</p>${c.p === null ? '' : `<div class="rk-bar" role="img" aria-label="${c.p}% menuju target"><i style="width:${c.p}%"></i></div>`}<div class="rk-uj"><span>Awal ${esc(u.dari)}</span>${c.p === null ? '' : `<b>${c.p}% tercapai</b>`}<span>Target ${esc(u.ke)}</span></div><div class="rk-hs"><small class="${kata[1]}">${kata[0]}</small>${tb}</div></div>`;
+  }
+  const riwayatHtml = p => { const l = [...(p.hasil || [])].reverse(); return l.length ? `<section><h3>Riwayat</h3><ul class="rk-rwy">${l.map(x => `<li><span>${tgl(x.t)}</span><b>${esc(x.v)}</b><small>${esc(x.nama)}</small><button type="button" class="rk-x" data-rk="hasilHapus" data-id="${p.id}" data-k="${x.t}" aria-label="Hapus catatan ${tgl(x.t)}">×</button></li>`).join('')}</ul></section>` : ''; };
+  function formHasil(p) {
+    KI = null; const u = p.ukur;
+    buka(`<form data-busy data-rk-form="hasil" data-id="${p.id}" autocomplete="off" novalidate>${kepala('Catat hasil', esc(p.nama))}<div class="rk-isi"><p>${esc(u.apa.charAt(0).toUpperCase() + u.apa.slice(1))}: awalnya <b>${esc(u.dari)}</b>, targetnya <b>${esc(u.ke)}</b>. Cukup dicatat seminggu sekali.</p><div class="rk-dua"><label>Angka terbaru<input class="rk-besar" name="v" maxlength="24" placeholder="Contoh: ${esc(u.ke)}"></label><label>Per tanggal<input type="date" name="t" value="${wib()}" max="${wib()}"></label></div><div class="rk-rw">${riwayatHtml(p)}</div></div>${aksiHtml('Simpan hasil')}</form>`);
+    dlg.querySelector('[name=v]').focus();
+  }
   const DURASI = [[7, '1 minggu'], [14, '2 minggu'], [30, '1 bulan'], [90, '3 bulan']];
   // Halaman penyusunan mengikuti Planning Cerita: target di atas, tindakan bercabang di bawahnya, berakhir di hasil.
   // Dialog dibuka tanpa mode modal supaya menu samping tetap bisa dipakai, jadi terasa sebagai satu halaman.
@@ -271,7 +342,7 @@
   const barisTaut = x => `<li><input name="tt" maxlength="80" value="${esc(x?.t)}" placeholder="Nama file" aria-label="Nama tautan"><input name="tu" type="url" maxlength="500" value="${esc(x?.u)}" placeholder="https://" aria-label="Alamat tautan"><button type="button" class="rk-x" data-rk="barisHapus" aria-label="Hapus baris">×</button></li>`;
   function formKartu(k, prog = '') {
     if (k) KI = { ...KI, id: k.id, ubah: true };
-    buka(`<form data-busy data-rk-form="kartu" data-id="${k?.id || ''}" novalidate>${kepala(k ? 'Ubah tugas' : 'Tambah tugas')}<div class="rk-isi"><label>Judul<input name="judul" maxlength="160" value="${esc(k?.judul)}"></label><label>Program<select name="program">${opsi([['', 'Di luar program'], ...D.program.filter(p => p.status !== 'selesai' || p.id === (k?.program || prog)).map(p => [p.id, p.nama])], k?.program ?? prog)}</select></label><div class="rk-tiga">${pilihOrang('pic', k?.pic, 'PIC')}${dt('mulai', 'Mulai', k?.mulai)}${dt('tenggat', 'Tenggat', k?.tenggat)}</div><label>Keterangan<textarea name="ket" rows="3" maxlength="3000">${esc(k?.ket)}</textarea></label><fieldset><legend>Checklist</legend><ul class="rk-tl cek">${(k?.cek || []).map(barisCek).join('')}</ul><button type="button" class="rk-link" data-rk="cekTambah">Tambah langkah</button></fieldset><fieldset><legend>Tautan file</legend><ul class="rk-tl taut">${(k?.tautan || []).map(barisTaut).join('')}</ul><button type="button" class="rk-link" data-rk="tautTambah">Tambah tautan</button></fieldset></div>${aksiHtml(k ? 'Simpan perubahan' : 'Simpan tugas')}</form>`, 'lebar');
+    buka(`<form data-busy data-rk-form="kartu" data-id="${k?.id || ''}" novalidate>${kepala(k ? 'Ubah tugas' : 'Tambah tugas')}<div class="rk-isi"><label>Judul<input name="judul" maxlength="160" value="${esc(k?.judul)}"></label><label>Program<select name="program">${opsi([['', 'Di luar program'], ...D.program.filter(p => p.status !== 'selesai' || p.id === (k?.program || prog)).map(p => [p.id, p.nama])], k?.program ?? prog)}</select></label><div class="rk-tiga">${pilihOrang('pic', k?.pic, 'PIC')}${dt('mulai', 'Mulai', k?.mulai)}${dt('tenggat', 'Tenggat', k?.tenggat)}</div><p class="rk-pk" role="status"></p><label>Keterangan<textarea name="ket" rows="3" maxlength="3000">${esc(k?.ket)}</textarea></label><fieldset><legend>Checklist</legend><ul class="rk-tl cek">${(k?.cek || []).map(barisCek).join('')}</ul><button type="button" class="rk-link" data-rk="cekTambah">Tambah langkah</button></fieldset><fieldset><legend>Tautan file</legend><ul class="rk-tl taut">${(k?.tautan || []).map(barisTaut).join('')}</ul><button type="button" class="rk-link" data-rk="tautTambah">Tambah tautan</button></fieldset></div>${aksiHtml(k ? 'Simpan perubahan' : 'Simpan tugas')}</form>`, 'lebar'); petunjukKal(dlg.querySelector('form'));
   }
   async function bukaKartu(id) { KI = { id, list: null }; S.balas = ''; gambarKartu(); await muatKomentar(); }
   async function muatKomentar() { const ki = KI; if (!ki) return; try { const r = await P({ aksi: 'komentar', kartu: ki.id }); if (KI?.id !== ki.id) return; KI.list = r.list; KI.n = kartuIni(ki.id)?.nKomentar; KI.gagal = false; } catch { if (KI?.id === ki.id && !KI.list) KI.gagal = true; } if (KI?.id === ki.id && !KI.ubah) gambarKartu(); }
@@ -280,7 +351,7 @@
     const k = kartuIni(KI.id); if (!k) return; const m = milik(k), p = progIni(k.program), y = dlg?.querySelector('.rk-isi')?.scrollTop || 0, er = dlg?.open ? dlg.querySelector('.rk-err')?.textContent || '' : '';
     const f = dlg?.contains(document.activeElement) ? document.activeElement : null, fk = f?.dataset.draf || '', sel = fk ? [f.selectionStart, f.selectionEnd] : null;
     const kol = KOLOM.filter(([id]) => kelola() || (k.kolom === 'selesai' ? id === 'selesai' : id !== 'selesai'));
-    buka(`<div class="rk-det">${kepala(esc(k.judul), p ? esc(p.nama) : 'Di luar program')}<div class="rk-isi"><dl><div><dt>PIC</dt><dd>${k.pic ? esc(k.pic.nama) : 'Belum ada'}</dd></div><div><dt>Jadwal</dt><dd class="${telat(k) ? 'bad' : ''}">${rentang(k)}${telat(k) ? ' (terlambat)' : ''}</dd></div></dl>
+    buka(`<div class="rk-det">${kepala(esc(k.judul), p ? esc(p.nama) : 'Di luar program')}<div class="rk-isi"><dl><div><dt>PIC</dt><dd>${k.pic ? esc(k.pic.nama) : 'Belum ada'}</dd></div><div><dt>Jadwal</dt><dd class="${telat(k) ? 'bad' : ''}">${rentang(k)}${telat(k) ? ' (terlambat)' : ''}</dd></div>${(() => { const x = kalKet(k); return x ? `<div><dt>Google Calendar</dt><dd class="rk-kd ${x[0]}">${esc(x[1])}</dd></div>` : ''; })()}</dl>
     <div class="rk-pindah"><span>Posisi</span>${m ? `<div class="rk-seg kecil">${kol.map(([id, n]) => `<button type="button" class="${k.kolom === id ? 'on' : ''}" aria-pressed="${k.kolom === id}" data-rk="pindah" data-id="${k.id}" data-k="${id}">${n}</button>`).join('')}</div>` : `<b>${NK[k.kolom]}</b>`}</div>${m && !kelola() && k.kolom !== 'selesai' ? '<p class="rk-sub">Kalau sudah beres, pindahkan ke Perlu dicek. Manajer yang menandai selesai.</p>' : ''}
     ${k.ket ? `<p class="rk-ket">${taut(k.ket)}</p>` : ''}
     ${k.cek?.length ? `<section><h3>Checklist<i>${k.cek.filter(x => x.ok).length}/${k.cek.length}</i></h3><ul class="rk-cek">${k.cek.map(x => `<li><label><input type="checkbox" data-rk-cek="${x.id}"${x.ok ? ' checked' : ''}${m ? '' : ' disabled'}><span>${esc(x.t)}</span></label></li>`).join('')}</ul></section>` : ''}
@@ -336,6 +407,12 @@
     if (a === 'tutup') { if (bolehTutup()) tutup(); return; }
     if (a === 'progBaru') return formProgram();
     if (a === 'progUbah') return formProgram(progIni(id));
+    if (a === 'kalMulai') { b.disabled = true; return P({ aksi: 'kalMulai' }).then(x => { location.href = x.url; }).catch(x => { b.disabled = false; kabar(pesanGalat(x), true); }); }
+    if (a === 'kalPutus') return yakin('Putuskan Google Calendar?', `Tugas yang masih berjalan dihapus dari kalender staf, dan tugas baru tidak lagi dikirim. Semua tugas di Ruang Kerja tetap ada.`, 'Putuskan', { aksi: 'kalPutus' }, 'Google Calendar diputuskan.');
+    if (a === 'stafAtur') return formStaf();
+    if (a === 'stafHapus') { const li = b.closest('li'), f = b.closest('form'), u = li.dataset.uid; if (u && !b.dataset.yakin) { b.dataset.yakin = 1; b.textContent = 'Hapus?'; b.classList.add('yakin'); return; } if (u) f._hapus.push(u); f.dataset.berubah = 1; return li.remove(); }
+    if (a === 'catat') return formHasil(progIni(id));
+    if (a === 'hasilHapus') { if (!b.dataset.yakin) { b.dataset.yakin = 1; b.textContent = 'Hapus?'; b.classList.add('yakin'); return; } return ubah({ aksi: 'hapusHasil', id, t: k }, 'Catatan dihapus.', b).then(ok => { const w = dlg?.querySelector('.rk-rw'), p = progIni(id); if (ok && w && p) w.innerHTML = riwayatHtml(p); }); }
     if (a === 'progStatus') { const p = progIni(id), s = p.status === 'selesai' ? 'aktif' : 'selesai'; return ubah({ aksi: 'statusProgram', id, status: s }, s === 'selesai' ? 'Program ditandai selesai.' : 'Program aktif lagi.', b); }
     if (a === 'progHapus') { const p = progIni(id), n = maju(p).t; return yakin('Hapus program?', `<b>${esc(p.nama)}</b>${n ? ` beserta ${n} tugas dan seluruh diskusinya` : ''} akan dihapus permanen dan tidak bisa dikembalikan.`, 'Hapus program', { aksi: 'hapusProgram', id }, 'Program dihapus.'); }
     if (a === 'kartuBaru') return formKartu(null, id || (progIni(S.prog) ? S.prog : ''));
@@ -349,7 +426,7 @@
       if (a === 'contoh') pakaiContoh(fs, +k, b); else if (a === 'tglOto') tanggalOto(fs); else { const m = fs.elements.mulai; if (!m.value) m.value = wib(); fs.elements.tenggat.value = geserHari(m.value, +k); }
       return segarkanForm(fs);
     }
-    if (a === 'barisTambah') return tambah(barisTindakan()); if (a === 'cekTambah') return tambah(barisCek()); if (a === 'tautTambah') return tambah(barisTaut());
+    if (a === 'stafTambah') return tambah(barisStaf()); if (a === 'barisTambah') return tambah(barisTindakan()); if (a === 'cekTambah') return tambah(barisCek()); if (a === 'tautTambah') return tambah(barisTaut());
     if (a === 'barisHapus') { const f = b.closest('form'); f.dataset.berubah = 1; b.closest('li').remove(); if (fs) segarkanForm(fs); return; }
     const segar = () => kartu ? gambarKartu() : gambar(), akar = kartu ? dlg : EL;
     if (a === 'balas') { S.balas = S.balas === id ? '' : id; segar(); akar.querySelector(`[data-draf="b:${id}"]`)?.focus(); return; }
@@ -359,6 +436,17 @@
   async function submit(e) {
     const f = e.target.closest('[data-rk-form]'); if (!f) return; e.preventDefault(); const t = f.dataset.rkForm, { id, kartu } = f.dataset, b = f.querySelector('[type=submit]'), v = n => f.elements[n]?.value.trim() ?? '', er = m => { f.querySelector('.rk-err').textContent = m; };
     if (t === 'tampilan') { const nm = TEMA[coba].nama.replace(' (bawaan)', ''); if (await ubah({ aksi: 'tema', tema: coba }, `Tema ${nm} tersimpan untuk semua anggota.`, b)) tutup(); return; }
+    if (t === 'hasil') {
+      const p = progIni(id); let n = v('v'); if (!p) return er('Program ini sudah dihapus.'); if (!angka(n)) { er('Isi hasilnya dengan angka.'); return f.elements.v.focus(); }
+      const st = (/[\d.,]+\s*(.*)$/.exec(p.ukur.ke) || [])[1] || ''; if (/^[\d.,]+$/.test(n) && st) n += (st[0] === '%' ? '' : ' ') + st;   // "265" menjadi "265 kotak"
+      const a = angka(n), z = angka(p.ukur.ke); if (z && a.u !== z.u) { er(`Samakan satuannya dengan target, misalnya ${p.ukur.ke}.`); return f.elements.v.focus(); }
+      if (await ubah({ aksi: 'catatHasil', id, v: n, t: v('t') }, 'Hasil tersimpan.', b)) { delete f.dataset.berubah; tutup(); } return;
+    }
+    if (t === 'staf') {
+      const l = [...f.querySelectorAll('.staf li')].map(x => ({ x, uid: x.dataset.uid, nama: x.querySelector('[name=sNama]')?.value.trim(), email: x.querySelector('[name=sEmail]').value.trim() })).filter(x => x.uid || x.nama || x.email), tp = l.find(x => x.nama === ''), em = l.find(x => x.email && !/^\S+@\S+\.\S+$/.test(x.email));
+      if (tp) { er('Isi nama stafnya dulu.'); return tp.x.querySelector('[name=sNama]').focus(); } if (em) { er('Email ini belum benar. Contoh: nama@gmail.com'); return em.x.querySelector('[name=sEmail]').focus(); }
+      if (await ubah({ aksi: 'simpanStaf', list: l.map(({ x, ...y }) => y), hapus: f._hapus }, 'Daftar staf tersimpan.', b)) { delete f.dataset.berubah; tutup(); } return;
+    }
     if (t === 'yakin') { if (await ubah(...f._d, b)) tutup(); return; }
     if (t === 'program') { const x = periksa(f); if (x) { er(x[1]); return f.elements[x[0]].focus(); } }
     if (t === 'program' || t === 'kartu') {
@@ -377,7 +465,7 @@
     const ok = await ubah(t === 'balas' ? { aksi: 'balas', kartu, id, teks } : { aksi: 'tulis', kartu, teks, tanya: f.elements.tanya.checked }, '', b);
     if (!ok) { S.draf[dk] = teks; S.balas = sb; if (q !== undefined) S.draf[qk] = q; }
   }
-  function input(e) { const d = e.target.dataset?.draf; if (d) S.draf[d] = e.target.value; const c = e.target.dataset?.cekdraf; if (c) S.draf[c] = e.target.checked; const f = e.target.closest('form[data-busy]'); if (f) { f.dataset.berubah = 1; delete f.dataset.yakin; f.querySelector('.rk-err').textContent = ''; if (f.dataset.rkForm === 'program') segarkanForm(f); } }
+  function input(e) { const d = e.target.dataset?.draf; if (d) S.draf[d] = e.target.value; const c = e.target.dataset?.cekdraf; if (c) S.draf[c] = e.target.checked; const f = e.target.closest('form[data-busy]'); if (f) { f.dataset.berubah = 1; delete f.dataset.yakin; f.querySelector('.rk-err').textContent = ''; if (f.dataset.rkForm === 'program') segarkanForm(f); if (f.dataset.rkForm === 'kartu') petunjukKal(f); } }
   async function pilih(e) {
     const p = e.target.dataset?.rkPilih; if (p) { S[p] = e.target.value; return gambar(); }
     const c = e.target.dataset?.rkCek; if (!c) return; const k = kartuIni(KI.id), x = k.cek.find(y => y.id === c), ok = e.target.checked;
@@ -386,14 +474,14 @@
 
   window.RuangKerja = {
     tema: temaDivisi,   // dipanggil halaman divisi sebelum login, dari salinan di perangkat
-    lepas() { tutup(); O = D = null; galat = ''; },   // dipanggil saat akun keluar
+    lepas() { tutup(); segarT = 0; O = D = null; galat = ''; },   // dipanggil saat akun keluar
     pasang(el, o) {
       if (!O || O.kunci !== o.kunci || O.divisi !== o.divisi) { tutup(); D = null; galat = ''; S = awal(); muatJalan = null; }
       O = O && O.kunci === o.kunci && O.divisi === o.divisi ? Object.assign(O, o) : { ...o };
       if (EL !== el || !el._rk) { EL = el; el._rk = true; el.addEventListener('click', klik); el.addEventListener('submit', submit); el.addEventListener('input', input); el.addEventListener('change', pilih); for (const t of ['dragstart', 'dragend', 'dragover', 'drop']) el.addEventListener(t, drag); }
       gambar(); muat();
       // Perubahan dari orang lain dicek tiap 45 detik selama halaman dilihat (murah: server cukup membaca satu angka).
-      if (!timer) { timer = setInterval(() => { if (aktif() && !document.hidden && !seret && !kirim && D) muat(); }, 45e3); document.addEventListener('visibilitychange', () => { if (!document.hidden && aktif() && !kirim && D) muat(); }); }
+      if (!timer) { timer = setInterval(() => { if (aktif() && !document.hidden && !seret && !kirim && D) { muat(); segarKal(); } }, 45e3); document.addEventListener('visibilitychange', () => { if (!document.hidden && aktif() && !kirim && D) muat(); }); }
     },
   };
 })();

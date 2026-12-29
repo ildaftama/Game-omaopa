@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Menghubungkan Google Calendar</title></head>
+<body style="font:16px/1.5 system-ui,sans-serif;padding:80px 20px;text-align:center"><p>Menghubungkan Google Calendar…</p>
+<script>
+// Alamat balik dari Google untuk semua Ruang Kerja. state = "<divisi>.<acak>", jadi diteruskan ke halaman divisinya; pemeriksaannya di server.
+const q = new URLSearchParams(location.search), d = /^([a-z]{2,20})\.[\w-]+$/.exec(q.get('state') || '');
+location.replace(d ? '/ruangkerja' + d[1] + '?' + new URLSearchParams({ kalender: q.get('code') || '', state: q.get('state') }) : '/');
+</script></body></html>
