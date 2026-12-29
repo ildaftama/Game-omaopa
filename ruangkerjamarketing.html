@@ -22,12 +22,12 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-functions.js';
 const ap = getApps().some(a => a.name === '[DEFAULT]') ? getApp() : initializeApp({ apiKey: 'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg', authDomain: 'oma-opa-game.firebaseapp.com', projectId: 'oma-opa-game', appId: '1:737187594894:web:07e8fdd4dbb2e5fa903fdf' });
 const auth = getAuth(ap), panggil = httpsCallable(getFunctions(ap, 'asia-southeast2'), 'ruangKerja'), el = document.getElementById('rk');
-// Contoh program: nama contoh dan daftar tindakannya. Muncul sebagai pilihan cepat di Buat program.
+// Contoh program: nama contoh, daftar tindakan, lalu target [jenis, apa, contoh sekarang, contoh target]. Muncul sebagai pilihan cepat di Buat program.
 const contoh = [
-  ['Promo musiman', ['Tentukan paket dan harga', 'Foto produk', 'Desain materi promo', 'Jadwalkan konten Instagram', 'Pasang iklan', 'Evaluasi hasil promo']],
-  ['Produk baru', ['Tentukan nama dan harga produk', 'Foto dan video produk', 'Siapkan materi untuk outlet', 'Kabari semua outlet', 'Unggah konten peluncuran', 'Kumpulkan masukan pelanggan']],
-  ['Konten Instagram', ['Susun ide konten', 'Buat jadwal unggah', 'Ambil foto dan video', 'Edit dan tulis caption', 'Unggah dan balas komentar', 'Evaluasi konten']],
-  ['Ulasan Google', ['Susun contoh balasan', 'Balas ulasan yang belum dijawab', 'Catat keluhan yang sering muncul', 'Bahas perbaikan dengan outlet', 'Cek perkembangan rating']],
+  ['Promo musiman', ['Tentukan paket dan harga', 'Foto produk', 'Desain materi promo', 'Jadwalkan konten Instagram', 'Pasang iklan', 'Evaluasi hasil promo'], ['menaikkan', 'penjualan produk promo', '100 juta', '120 juta']],
+  ['Produk baru', ['Tentukan nama dan harga produk', 'Foto dan video produk', 'Siapkan materi untuk outlet', 'Kabari semua outlet', 'Unggah konten peluncuran', 'Kumpulkan masukan pelanggan'], ['menaikkan', 'penjualan produk baru per minggu', '0 kotak', '200 kotak']],
+  ['Konten Instagram', ['Susun ide konten', 'Buat jadwal unggah', 'Ambil foto dan video', 'Edit dan tulis caption', 'Unggah dan balas komentar', 'Evaluasi konten'], ['menaikkan', 'jangkauan Instagram per bulan', '50 ribu', '80 ribu']],
+  ['Ulasan Google', ['Susun contoh balasan', 'Balas ulasan yang belum dijawab', 'Catat keluhan yang sering muncul', 'Bahas perbaikan dengan outlet', 'Cek perkembangan rating'], ['menaikkan', 'ulasan yang dibalas', '60%', '100%']],
 ];
 const formMasuk = () => {
   el.innerHTML = `<div class="rk rk-gerbang"><section><img src="/logo-omaopa.webp" alt="Oma Opa Cakery" width="64" height="64"><h1>Ruang Kerja<br>Marketing</h1><p>Rencana, tugas, dan diskusi tim marketing di satu tempat.</p></section>
