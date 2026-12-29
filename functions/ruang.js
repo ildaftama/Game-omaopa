@@ -1,6 +1,6 @@
 // Ruang Kerja divisi (owner 29 Des 2026): program, papan tugas, diskusi, dan monitoring dalam satu tempat.
 // Semua lewat fungsi server ruangKerja, jadi tidak perlu aturan Firestore baru. Data per divisi:
-//   ruangKerja/{divisi}                         = { rev } naik setiap ada perubahan (halaman cukup membaca ini untuk tahu ada yang baru)
+//   ruangKerja/{divisi}                         = { rev, tema } rev naik setiap ada perubahan (halaman cukup membaca ini untuk tahu ada yang baru)
 //   ruangKerja/{divisi}/program/{id}            = program: nama, tujuan, target, penanggung jawab, jadwal, status
 //   ruangKerja/{divisi}/kartu/{id}              = tindakan / kartu papan (program '' = tugas di luar program)
 //   ruangKerja/{divisi}/kartu/{id}/komentar/{id} dan ruangKerja/{divisi}/tanya/{id} = pesan + balasan
@@ -59,7 +59,13 @@ exports.ruangKerja = onCall(async (req) => {
     if (d.rev === rev) return { sama: true };
     const [p, k, baru, buka, a] = await Promise.all([PR.get(), KR.get(), akar.collection('tanya').orderBy('pada', 'desc').limit(150).get(), akar.collection('tanya').where('buka', '==', true).get(), d.anggota ? orang() : null]);
     const tn = new Map(); [...baru.docs, ...buka.docs].forEach((x) => tn.set(x.id, isi(x)));
-    return { saya, rev, program: p.docs.map(isi), kartu: k.docs.map(isi), tanya: [...tn.values()].sort((x, y) => y.pada - x.pada), ...(a ? { anggota: a } : {}) };
+    return { saya, rev, tema: m.get('tema') || 'navy', program: p.docs.map(isi), kartu: k.docs.map(isi), tanya: [...tn.values()].sort((x, y) => y.pada - x.pada), ...(a ? { anggota: a } : {}) };
+  }
+
+  // Tema warna berlaku untuk semua anggota divisi. Daftar temanya di hris-tema.js; halaman memakai Navy bila tidak dikenal.
+  if (aksi === 'tema') {
+    butuhKelola(); if (!/^[a-z]{2,20}$/.test(String(d.tema || ''))) gagal('invalid-argument', 'Tema tidak dikenal.');
+    await akar.set({ rev: NAIK(1), tema: String(d.tema) }, { merge: true }); return { ok: true };
   }
 
   // ---------------------------------------------------------------- program

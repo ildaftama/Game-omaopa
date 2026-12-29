@@ -29,6 +29,10 @@
   // Tiap program punya warna sendiri di papan, linimasa, dan menu samping.
   const RONA = [214, 28, 158, 282, 345, 188, 48, 250];
   const warna = id => { const i = [...D.program].sort((a, b) => a.dibuat - b.dibuat).findIndex(p => p.id === id); return i < 0 ? '' : ` style="--h:${RONA[i % 8]}"`; };
+  // Tema warna memakai daftar yang sama dengan /hrd (hris-tema.js). Tersimpan per divisi; salinannya di perangkat supaya halaman tidak berkedip.
+  const TEMA = window.HrisTema?.TEMA || {}; let coba = '';
+  function warnai(id) { const t = TEMA[id] || TEMA.navy, s = document.documentElement.style; if (t) for (const k of ['navy', 'accent', 'accent2', 'soft']) s.setProperty('--t-' + k, t[k]); }
+  function temaDivisi(div, id) { const k = 'rk-warna-' + div; try { if (id) localStorage.setItem(k, id); else id = localStorage.getItem(k); } catch {} warnai(id); }
   const P = data => O.panggil({ divisi: O.divisi, ...data });
 
   // ---------- data ----------
@@ -37,7 +41,7 @@
     const o = O, j = (async () => {
       try {
         const r = await P({ aksi: 'muat', ...(D && !galat ? { rev: D.rev } : {}), anggota: !D }); if (o !== O) return;
-        if (!r.sama) { D = { ...r, anggota: r.anggota || D?.anggota || [] }; galat = ''; gambar(); segarkanKartu(); } else if (galat) { galat = ''; gambar(); }
+        if (!r.sama) { D = { ...r, anggota: r.anggota || D?.anggota || [] }; galat = ''; if (!coba) temaDivisi(O.divisi, D.tema); gambar(); segarkanKartu(); } else if (galat) { galat = ''; gambar(); }
       } catch (e) { if (o !== O) return; if (!D) { galat = e?.code && /permission|unauth/.test(e.code) ? e.message : 'siap'; gambar(); } }
     })().finally(() => { if (muatJalan === j) muatJalan = null; });
     return muatJalan = j;
@@ -60,11 +64,11 @@
     lini: IK('<path d="M4 6h9M8 12h10M12 18h8"/>'), program: IK('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>'),
     tanya: IK('<path d="M4 5.5h16v11H11l-4.5 3.5v-3.5H4z"/>'), monitor: IK('<path d="M3.5 13h4l2.5-7 4 12 2.5-5h4"/>'),
     gelap: IK('<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>'), terang: IK('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>'),
-    kembali: IK('<path d="M10 6 4 12l6 6M4 12h16"/>'), keluar: IK('<path d="M14 4H5v16h9M10 12h10M17 8.5l3.5 3.5-3.5 3.5"/>'),
+    kembali: IK('<path d="M10 6 4 12l6 6M4 12h16"/>'), atur: IK('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'), keluar: IK('<path d="M14 4H5v16h9M10 12h10M17 8.5l3.5 3.5-3.5 3.5"/>'),
   };
   const BANGUN = `<div class="rk-bangun" role="note">${IK('<path d="M4 20h16M6 20l3-13h6l3 13M8 12h8M7 16h10"/>')}<p><b>Ruang Kerja sedang dibangun.</b> Sudah boleh dicoba, tetapi tampilan dan isinya masih bisa berubah.</p></div>`;
   const gelap = () => document.documentElement.dataset.rkTema === 'gelap';
-  const kakiHtml = () => `<div class="rk-kaki">${D ? `<div class="rk-saya">${av(D.saya)}<span><b>${esc(D.saya.nama)}</b><small>${{ master: 'Master', manajer: 'Manajer', staf: 'Staf' }[D.saya.peran]}</small></span></div>` : ''}<div><a class="rk-ikon" href="${esc(O.kembali[0])}" title="${esc(O.kembali[1])}" aria-label="${esc(O.kembali[1])}">${IKON.kembali}</a><button type="button" class="rk-ikon" data-rk="tema" title="${gelap() ? 'Mode terang' : 'Mode gelap'}" aria-label="${gelap() ? 'Mode terang' : 'Mode gelap'}">${gelap() ? IKON.terang : IKON.gelap}</button><button type="button" class="rk-ikon" data-rk="keluar" title="Keluar" aria-label="Keluar">${IKON.keluar}</button></div></div>`;
+  const kakiHtml = () => `<div class="rk-kaki">${D ? `<div class="rk-saya">${av(D.saya)}<span><b>${esc(D.saya.nama)}</b><small>${{ master: 'Master', manajer: 'Manajer', staf: 'Staf' }[D.saya.peran]}</small></span></div>` : ''}<div><a class="rk-ikon" href="${esc(O.kembali[0])}" title="${esc(O.kembali[1])}" aria-label="${esc(O.kembali[1])}">${IKON.kembali}</a><button type="button" class="rk-ikon" data-rk="tema" title="${gelap() ? 'Mode terang' : 'Mode gelap'}" aria-label="${gelap() ? 'Mode terang' : 'Mode gelap'}">${gelap() ? IKON.terang : IKON.gelap}</button>${D && kelola() ? `<button type="button" class="rk-ikon" data-rk="atur" title="Pengaturan tampilan" aria-label="Pengaturan tampilan">${IKON.atur}</button>` : ''}<button type="button" class="rk-ikon" data-rk="keluar" title="Keluar" aria-label="Keluar">${IKON.keluar}</button></div></div>`;
   const merek = () => `<div class="rk-merek"><img src="/logo-omaopa.webp" alt="" width="40" height="40"><span><small>Ruang Kerja</small><b>${esc(O.nama)}</b></span></div>`;
   const JUDUL = { papan: ['Papan tugas', 'Geser kartu sesuai kemajuannya.'], lini: ['Linimasa', 'Jadwal semua program dan tindakannya.'], program: ['Program', 'Target dan kemajuan tiap program.'], tanya: ['Tanya & diskusi', 'Tempat bertanya dan membahas pekerjaan.'], monitor: ['Monitoring', 'Yang perlu ditindaklanjuti sekarang.'] };
   let subLama = '';
@@ -171,7 +175,7 @@
     if (!dlg) { dlg = document.createElement('dialog'); dlg.className = 'rk-dlg'; document.body.append(dlg);
       dlg.addEventListener('click', klik); dlg.addEventListener('submit', submit); dlg.addEventListener('input', input); dlg.addEventListener('change', pilih);
       dlg.addEventListener('cancel', e => { if (!bolehTutup()) e.preventDefault(); });
-      dlg.addEventListener('close', () => { dlg.innerHTML = ''; KI = null; }); }
+      dlg.addEventListener('close', () => { dlg.innerHTML = ''; KI = null; if (coba) { coba = ''; temaDivisi(O?.divisi, D?.tema); } }); }
     dlg.className = 'rk-dlg ' + kelas; dlg.innerHTML = html; if (!dlg.open) dlg.showModal();
   }
   // Isian yang sudah diubah tidak hilang karena salah tekan.
@@ -184,6 +188,12 @@
   const barisTindakan = () => `<li><input name="tJudul" maxlength="160" placeholder="Tindakan, misalnya: foto produk" aria-label="Tindakan"><select name="tPic" aria-label="PIC tindakan">${opsi([['', 'PIC'], ...D.anggota.map(a => [a.uid, a.nama])], '')}</select><input type="date" name="tTgl" aria-label="Tenggat tindakan"><button type="button" class="rk-x" data-rk="barisHapus" aria-label="Hapus baris">×</button></li>`;
   function formProgram(p) {
     buka(`<form data-busy data-rk-form="program" data-id="${p?.id || ''}" novalidate>${kepala(p ? 'Ubah program' : 'Buat program')}<div class="rk-isi"><label>Nama program<input name="nama" maxlength="100" value="${esc(p?.nama)}" placeholder="Misalnya: Promo Ramadan"></label><label>Target<input name="target" maxlength="300" value="${esc(p?.target)}" placeholder="Misalnya: penjualan hampers naik dari 100 juta ke 120 juta"></label><label>Penjelasan<textarea name="tujuan" rows="3" maxlength="1000" placeholder="Mengapa program ini perlu dijalankan">${esc(p?.tujuan)}</textarea></label><div class="rk-tiga">${pilihOrang('pj', p ? p.pj : D.anggota.find(a => a.uid === D.saya.uid), 'Penanggung jawab')}${dt('mulai', 'Mulai', p?.mulai)}${dt('tenggat', 'Tenggat', p?.tenggat)}</div>${p ? '' : `<fieldset><legend>Tindakan</legend><p class="rk-sub">Setiap tindakan menjadi kartu di papan tugas. Bisa ditambah lagi nanti.</p><ul class="rk-tl">${barisTindakan().repeat(3)}</ul><button type="button" class="rk-link" data-rk="barisTambah">Tambah tindakan</button></fieldset>`}</div>${aksiHtml(p ? 'Simpan perubahan' : 'Simpan program')}</form>`, 'lebar');
+  }
+  const kartuTema = () => Object.entries(TEMA).map(([id, t]) => `<button type="button" class="rk-tm${id === coba ? ' on' : ''}" aria-pressed="${id === coba}" data-rk="temaPilih" data-id="${id}" style="--tn:${t.navy};--ta:${t.accent};--tb:${t.accent2};--ts:${t.soft}"><span aria-hidden="true"><i></i><u><s></s><s></s><s></s></u></span><b>${esc(t.nama)}</b></button>`).join('');
+  const modeHtml = () => [['terang', 'Terang'], ['gelap', 'Gelap']].map(([k, n]) => { const on = gelap() === (k === 'gelap'); return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-rk="mode" data-k="${k}">${n}</button>`; }).join('');
+  function formTampilan() {
+    KI = null; coba = TEMA[D.tema] ? D.tema : 'navy';
+    buka(`<form data-rk-form="tampilan">${kepala('Pengaturan tampilan')}<div class="rk-isi"><section><h3>Tema warna</h3><p class="rk-sub">Ketuk tema untuk mencobanya di layar ini. Setelah disimpan, tema berlaku untuk semua anggota ${esc(O.nama)}.</p><div class="rk-tema">${kartuTema()}</div></section><section><h3>Mode layar</h3><p class="rk-sub">Hanya berlaku di perangkat ini dan langsung tersimpan.</p><div class="rk-seg kecil rk-mode">${modeHtml()}</div></section></div>${aksiHtml('Simpan tema')}</form>`, 'lebar');
   }
   const barisCek = x => `<li data-cid="${esc(x?.id || '')}"><input name="cek" maxlength="200" value="${esc(x?.t)}" placeholder="Langkah kecil" aria-label="Isi checklist"><button type="button" class="rk-x" data-rk="barisHapus" aria-label="Hapus baris">×</button></li>`;
   const barisTaut = x => `<li><input name="tt" maxlength="80" value="${esc(x?.t)}" placeholder="Nama file" aria-label="Nama tautan"><input name="tu" type="url" maxlength="500" value="${esc(x?.u)}" placeholder="https://" aria-label="Alamat tautan"><button type="button" class="rk-x" data-rk="barisHapus" aria-label="Hapus baris">×</button></li>`;
@@ -235,7 +245,11 @@
     const b = e.target.closest('[data-rk]'); if (!b) return; const { id, k, kartu } = b.dataset, a = b.dataset.rk;
     if (a === 'ulang') { galat = ''; gambar(); return muat(); }
     if (a === 'sub') { S.sub = k; gambar(); return scrollTo(0, 0); }
-    if (a === 'tema') { const g = !gelap(); document.documentElement.dataset.rkTema = g ? 'gelap' : 'terang'; try { localStorage.setItem('rk-tema', g ? 'gelap' : 'terang'); } catch {} gambar(); return EL.querySelector('[data-rk=tema]')?.focus(); }
+    const mode = m => { document.documentElement.dataset.rkTema = m; try { localStorage.setItem('rk-tema', m); } catch {} gambar(); };
+    if (a === 'tema') { mode(gelap() ? 'terang' : 'gelap'); return EL.querySelector('[data-rk=tema]')?.focus(); }
+    if (a === 'mode') { mode(k); dlg.querySelector('.rk-mode').innerHTML = modeHtml(); return dlg.querySelector(`[data-rk=mode][data-k=${k}]`).focus(); }
+    if (a === 'atur') return formTampilan();
+    if (a === 'temaPilih') { coba = id; warnai(id); return dlg.querySelectorAll('.rk-tm').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); }
     if (a === 'keluar') return O.keluar();
     if (a === 'fokus') { S.fokus = S.fokus === k ? '' : k; return gambar(); }
     if (a === 'bersih') { S.prog = S.orang = S.fokus = ''; return gambar(); }
@@ -265,6 +279,7 @@
   }
   async function submit(e) {
     const f = e.target.closest('[data-rk-form]'); if (!f) return; e.preventDefault(); const t = f.dataset.rkForm, { id, kartu } = f.dataset, b = f.querySelector('[type=submit]'), v = n => f.elements[n]?.value.trim() ?? '', er = m => { f.querySelector('.rk-err').textContent = m; };
+    if (t === 'tampilan') { const nm = TEMA[coba].nama.replace(' (bawaan)', ''); if (await ubah({ aksi: 'tema', tema: coba }, `Tema ${nm} tersimpan untuk semua anggota.`, b)) tutup(); return; }
     if (t === 'yakin') { if (await ubah(...f._d, b)) tutup(); return; }
     if (t === 'program' || t === 'kartu') {
       const wajib = t === 'program' ? 'nama' : 'judul'; er(''); if (!v(wajib)) { er(t === 'program' ? 'Isi nama program dulu.' : 'Isi judul tugas dulu.'); return f.elements[wajib].focus(); }
@@ -290,6 +305,7 @@
   }
 
   window.RuangKerja = {
+    tema: temaDivisi,   // dipanggil halaman divisi sebelum login, dari salinan di perangkat
     lepas() { tutup(); O = D = null; galat = ''; },   // dipanggil saat akun keluar
     pasang(el, o) {
       if (!O || O.kunci !== o.kunci || O.divisi !== o.divisi) { tutup(); D = null; galat = ''; S = awal(); muatJalan = null; }

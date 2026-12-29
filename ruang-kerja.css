@@ -6,6 +6,13 @@
 html[data-rk-tema=gelap]{--rk-bg:#0e1828;--rk-muka:#18263c;--rk-ink:#e8eef7;--rk-sub:#a3b2c8;--rk-line:#2a3b56;--rk-batas:#40557a;--rk-lunak:#131f32;--rk-timbul:#1f3049;--rk-navy:#9cc3f0;--rk-aktif:#7fb3f0;
 --rk-sisi:#0a1220;--rk-sisi-on:#1c2d49;--rk-bad:#ff9f8a;--rk-bad-bg:#4a241d;--rk-ok:#74d39c;--rk-ok-bg:#17402a;--rk-warn:#f3c665;--rk-warn-bg:#40320f;--rk-warn-ink:#f6dc9f;
 --rk-bayang:0 1px 2px rgba(0,0,0,.3);color-scheme:dark}
+/* Tema warna: empat warna dasar (--t-*) dipasang ruang-kerja.js dari daftar tema /hrd, sisanya diturunkan di sini. Browser lama tetap memakai warna di atas. */
+:root{--t-navy:#172b42;--t-accent:#244c78;--t-accent2:#2f5d92;--t-soft:#edf2f8}
+@supports (color:color-mix(in srgb,red,blue)){
+:root{--rk-bg:color-mix(in srgb,var(--t-soft) 78%,#fff);--rk-ink:color-mix(in srgb,var(--t-navy) 60%,#131820);--rk-sub:color-mix(in srgb,var(--t-navy) 40%,#6f7886);--rk-line:color-mix(in srgb,var(--t-navy) 13%,#fff);--rk-batas:color-mix(in srgb,var(--t-navy) 27%,#fff);--rk-lunak:color-mix(in srgb,var(--t-navy) 7%,var(--t-soft));--rk-timbul:color-mix(in srgb,var(--t-soft) 50%,#fff);--rk-navy:var(--t-accent);--rk-aktif:var(--t-accent2);
+--rk-sisi:var(--t-navy);--rk-sisi-ink:color-mix(in srgb,var(--t-navy) 8%,#fff);--rk-sisi-sub:color-mix(in srgb,var(--t-navy) 32%,#fff);--rk-sisi-on:color-mix(in srgb,var(--t-navy) 85%,#fff)}
+html[data-rk-tema=gelap]{--rk-bg:color-mix(in srgb,var(--t-navy) 42%,#05070b);--rk-muka:color-mix(in srgb,var(--t-navy) 72%,#090c11);--rk-ink:color-mix(in srgb,var(--t-navy) 8%,#fff);--rk-sub:color-mix(in srgb,var(--t-navy) 34%,#fff);--rk-line:color-mix(in srgb,var(--t-navy) 86%,#fff);--rk-batas:color-mix(in srgb,var(--t-navy) 68%,#fff);--rk-lunak:color-mix(in srgb,var(--t-navy) 54%,#05070b);--rk-timbul:color-mix(in srgb,var(--t-navy) 92%,#fff);--rk-navy:color-mix(in srgb,var(--t-accent2) 42%,#fff);--rk-aktif:color-mix(in srgb,var(--t-accent2) 55%,#fff);
+--rk-sisi:color-mix(in srgb,var(--t-navy) 34%,#020306);--rk-sisi-on:color-mix(in srgb,var(--t-navy) 92%,#fff)}}
 .rk [style*="--h"],.rk-dlg [style*="--h"]{--p-ink:hsl(var(--h) 55% 32%);--p-isi:hsl(var(--h) 62% 50%);--p-bg:hsl(var(--h) 65% 91%)}
 html[data-rk-tema=gelap] :is(.rk,.rk-dlg) [style*="--h"]{--p-ink:hsl(var(--h) 75% 82%);--p-isi:hsl(var(--h) 62% 62%);--p-bg:hsl(var(--h) 38% 27%)}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
@@ -160,7 +167,12 @@ body{margin:0;background:var(--rk-bg);font:14px/1.5 'Plus Jakarta Sans',system-u
 .rk-det section{border-top:1px solid var(--rk-line);padding-top:14px;display:grid;gap:10px}
 .rk-cek{display:grid;gap:8px}.rk-cek label{font-size:14px!important}.rk-cek input:checked+span{color:var(--rk-sub);text-decoration:line-through}
 .rk-tt{display:grid;gap:4px}.rk-tt a{overflow-wrap:anywhere}.rk-tf{display:grid;grid-template-columns:1fr 1.6fr auto;gap:8px}
-.rk-kabar{position:fixed;z-index:60;left:50%;bottom:24px;transform:translateX(-50%);max-width:calc(100vw - 32px);background:#172b4d;color:#fff;border-radius:10px;padding:10px 16px}.rk-kabar.buruk{background:#93311d}
+/* Pengaturan tampilan */
+.rk-tema{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,46%),1fr));gap:10px;margin-top:10px}
+.rk-tm{display:grid;gap:8px;padding:8px 8px 10px;border:1px solid var(--rk-batas);border-radius:12px;background:var(--rk-muka);color:inherit;font:inherit;text-align:left;cursor:pointer}.rk-tm:hover{border-color:var(--rk-sub)}.rk-tm.on{border-color:var(--rk-aktif);box-shadow:0 0 0 2px var(--rk-aktif)}
+.rk-tm b{font-size:13px;font-weight:600;padding:0 2px}.rk-tm span{display:grid;grid-template-columns:26px 1fr;height:54px;border-radius:7px;overflow:hidden;background:var(--ts)}.rk-tm i{background:var(--tn)}.rk-tm u{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:9px 8px;text-decoration:none}.rk-tm s{border-radius:4px;background:var(--ta)}.rk-tm s:nth-child(2){background:var(--tb)}.rk-tm s:nth-child(3){background:#f0a02b}
+.rk-mode{margin-top:8px}
+.rk-kabar{position:fixed;z-index:60;left:50%;bottom:24px;transform:translateX(-50%);max-width:calc(100vw - 32px);background:var(--t-navy);color:#fff;border-radius:10px;padding:10px 16px;box-shadow:0 0 0 1px rgba(255,255,255,.18)}.rk-kabar.buruk{background:#93311d}
 @media (max-width:1180px){.rk-papan{grid-template-columns:repeat(4,minmax(250px,1fr));overflow-x:auto;padding:3px 0 10px;scroll-snap-type:x proximity}.rk-kol{scroll-snap-align:start}.rk-tanya{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:860px){
   .rk-app{display:block}.rk-sisi{position:static;height:auto;flex-direction:row;align-items:center;gap:8px;padding:10px 14px;overflow:visible}
