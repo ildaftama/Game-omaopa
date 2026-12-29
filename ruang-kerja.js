@@ -1,7 +1,8 @@
 'use strict';
-// Ruang Kerja divisi (owner 29 Des 2026): papan tugas, program, tanya & diskusi, dan monitoring. Dipakai bersama semua
-// halaman divisi; sekarang di /marketing. Data & hak akses lewat fungsi server ruangKerja (functions/ruang.js).
-// Pakai: RuangKerja.pasang(elemen, { divisi, panggil(data) → Promise, kunci }). Kunci = uid, supaya ganti akun mulai dari awal.
+// Ruang Kerja divisi (owner 29 Des 2026): papan tugas, linimasa, program, tanya & diskusi, dan monitoring.
+// Satu halaman penuh per divisi, mis. /ruangkerjamarketing. Tampilannya sama untuk semua divisi; halaman divisi hanya
+// mengurus login, lalu memanggil RuangKerja.pasang(elemen, { divisi, nama, kembali: [alamat, tulisan], keluar(), panggil(data) → Promise, kunci }).
+// Kunci = uid, supaya ganti akun mulai dari awal. Data & hak akses lewat fungsi server ruangKerja (functions/ruang.js).
 (() => {
   const KOLOM = [['belum', 'Belum mulai'], ['kerja', 'Dikerjakan'], ['cek', 'Perlu dicek'], ['selesai', 'Selesai']], NK = Object.fromEntries(KOLOM);
   const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -12,18 +13,22 @@
   const rentang = x => x.mulai && x.tenggat ? `${tgl(x.mulai)} – ${tgl(x.tenggat)}` : x.tenggat ? `Tenggat ${tgl(x.tenggat)}` : x.mulai ? `Mulai ${tgl(x.mulai)}` : 'Belum dijadwalkan';
   const waktu = t => { const m = Math.floor((Date.now() - t) / 6e4), j = new Date(t + 7 * 36e5).toISOString().slice(11, 16).replace(':', '.'); return m < 1 ? 'baru saja' : m < 60 ? `${m} menit lalu` : wib(t) === wib() ? `Hari ini ${j}` : `${tgl(wib(t))}, ${j}`; };
   const huruf = n => esc(String(n || '?').trim().charAt(0).toUpperCase());
-  const av = p => p ? `<i class="rk-av" title="${esc(p.nama)}">${huruf(p.nama)}</i>` : '<i class="rk-av kosong" title="Belum ada PIC">?</i>';
+  const rona = u => [...String(u || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+  const av = p => p ? `<i class="rk-av" style="--h:${rona(p.uid)}" title="${esc(p.nama)}">${huruf(p.nama)}</i>` : '<i class="rk-av kosong" title="Belum ada PIC">?</i>';
   const taut = s => esc(s).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
   const pesanGalat = e => { const c = String(e?.code || ''); return /not-found|internal|unavailable|deadline|unknown/.test(c) && !/dihapus/.test(e?.message || '') ? 'Server belum bisa dihubungi. Periksa koneksi lalu coba lagi.' : String(e?.message || 'Belum berhasil, coba lagi.'); };
 
   let O = null, EL = null, D = null, galat = '', S = null, muatJalan = null, timer = 0, kirim = false;
-  const awal = () => ({ sub: 'papan', prog: '', orang: '', tanya: 'semua', draf: {}, balas: '', selesai: false });
+  const awal = () => ({ sub: 'papan', prog: '', orang: '', fokus: '', zoom: 'bulan', geser: 0, tanya: 'semua', draf: {}, balas: '', selesai: false });
   const kelola = () => D?.saya.peran !== 'staf', milik = k => kelola() || k.pic?.uid === D.saya.uid;
-  const aktif = () => !!EL?.isConnected && !!EL.querySelector('.rk');
+  const aktif = () => !!EL?.isConnected && !!EL.querySelector('.rk-app');
   const kartuIni = id => D.kartu.find(k => k.id === id), progIni = id => D.program.find(p => p.id === id);
   const telat = k => k.kolom !== 'selesai' && !!k.tenggat && k.tenggat < wib();
   const urutkan = l => l.sort((a, b) => a.urut - b.urut || a.dibuat - b.dibuat);
   const maju = p => { const l = D.kartu.filter(k => k.program === p.id), n = l.filter(k => k.kolom === 'selesai').length; return { l, n, t: l.length, p: l.length ? Math.round(n / l.length * 100) : 0, telat: l.filter(telat).length }; };
+  // Tiap program punya warna sendiri di papan, linimasa, dan menu samping.
+  const RONA = [214, 28, 158, 282, 345, 188, 48, 250];
+  const warna = id => { const i = [...D.program].sort((a, b) => a.dibuat - b.dibuat).findIndex(p => p.id === id); return i < 0 ? '' : ` style="--h:${RONA[i % 8]}"`; };
   const P = data => O.panggil({ divisi: O.divisi, ...data });
 
   // ---------- data ----------
@@ -49,25 +54,68 @@
   function kabar(t, buruk) { let k = document.querySelector('.rk-kabar'); if (!k) { k = document.createElement('div'); k.className = 'rk-kabar'; k.setAttribute('role', 'status'); } (dlg?.open ? dlg : document.body).append(k); k.textContent = t; k.classList.toggle('buruk', !!buruk); k.hidden = false; clearTimeout(kabarT); kabarT = setTimeout(() => { k.hidden = true; }, buruk ? 6000 : 3000); }
 
   // ---------- kerangka ----------
-  const BANGUN = '<div class="rk-bangun" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 20l3-13h6l3 13M8 12h8M7 16h10"/></svg><p><b>Ruang Kerja sedang dibangun.</b> Sudah boleh dicoba, tetapi tampilan dan isinya masih bisa berubah.</p></div>';
+  const IK = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const IKON = {
+    papan: IK('<rect x="3.5" y="4" width="4.6" height="16" rx="1.5"/><rect x="9.7" y="4" width="4.6" height="10" rx="1.5"/><rect x="15.9" y="4" width="4.6" height="13" rx="1.5"/>'),
+    lini: IK('<path d="M4 6h9M8 12h10M12 18h8"/>'), program: IK('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>'),
+    tanya: IK('<path d="M4 5.5h16v11H11l-4.5 3.5v-3.5H4z"/>'), monitor: IK('<path d="M3.5 13h4l2.5-7 4 12 2.5-5h4"/>'),
+    gelap: IK('<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>'), terang: IK('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>'),
+    kembali: IK('<path d="M10 6 4 12l6 6M4 12h16"/>'), keluar: IK('<path d="M14 4H5v16h9M10 12h10M17 8.5l3.5 3.5-3.5 3.5"/>'),
+  };
+  const BANGUN = `<div class="rk-bangun" role="note">${IK('<path d="M4 20h16M6 20l3-13h6l3 13M8 12h8M7 16h10"/>')}<p><b>Ruang Kerja sedang dibangun.</b> Sudah boleh dicoba, tetapi tampilan dan isinya masih bisa berubah.</p></div>`;
+  const gelap = () => document.documentElement.dataset.rkTema === 'gelap';
+  const kakiHtml = () => `<div class="rk-kaki">${D ? `<div class="rk-saya">${av(D.saya)}<span><b>${esc(D.saya.nama)}</b><small>${{ master: 'Master', manajer: 'Manajer', staf: 'Staf' }[D.saya.peran]}</small></span></div>` : ''}<div><a class="rk-ikon" href="${esc(O.kembali[0])}" title="${esc(O.kembali[1])}" aria-label="${esc(O.kembali[1])}">${IKON.kembali}</a><button type="button" class="rk-ikon" data-rk="tema" title="${gelap() ? 'Mode terang' : 'Mode gelap'}" aria-label="${gelap() ? 'Mode terang' : 'Mode gelap'}">${gelap() ? IKON.terang : IKON.gelap}</button><button type="button" class="rk-ikon" data-rk="keluar" title="Keluar" aria-label="Keluar">${IKON.keluar}</button></div></div>`;
+  const merek = () => `<div class="rk-merek"><img src="/logo-omaopa.webp" alt="" width="40" height="40"><span><small>Ruang Kerja</small><b>${esc(O.nama)}</b></span></div>`;
+  const JUDUL = { papan: ['Papan tugas', 'Geser kartu sesuai kemajuannya.'], lini: ['Linimasa', 'Jadwal semua program dan tindakannya.'], program: ['Program', 'Target dan kemajuan tiap program.'], tanya: ['Tanya & diskusi', 'Tempat bertanya dan membahas pekerjaan.'], monitor: ['Monitoring', 'Yang perlu ditindaklanjuti sekarang.'] };
+  let subLama = '';
+  const halus = () => !matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const posisi = () => new Map([...EL.querySelectorAll('.rk-k')].map(x => [x.dataset.id, x.getBoundingClientRect()]));
   function gambar() {
     if (!EL?.isConnected) return;
-    if (!D) { EL.innerHTML = `<section class="rk">${BANGUN}<div class="rk-kartu rk-kosong">${galat ? `<b>${galat === 'siap' ? 'Ruang Kerja belum bisa dibuka' : 'Akunmu belum punya akses'}</b><p>${galat === 'siap' ? 'Bagian ini masih disiapkan, atau koneksi sedang bermasalah.' : esc(galat)}</p><button type="button" class="rk-btn garis" data-rk="ulang">Coba lagi</button>` : '<p>Membuka Ruang Kerja…</p>'}</div></section>`; return; }
+    if (!D) { subLama = ''; EL.innerHTML = `<div class="rk rk-tunggu">${merek()}${BANGUN}<div class="rk-kartu rk-kosong">${galat ? `<b>${galat === 'siap' ? 'Ruang Kerja belum bisa dibuka' : 'Akunmu belum punya akses'}</b><p>${galat === 'siap' ? 'Bagian ini masih disiapkan, atau koneksi sedang bermasalah.' : esc(galat)}</p><button type="button" class="rk-btn" data-rk="ulang">Coba lagi</button>` : '<p>Membuka Ruang Kerja…</p>'}</div>${kakiHtml()}</div>`; return; }
     // Teks yang sedang ditulis dan posisi kursor dijaga saat data baru masuk.
     const f = document.activeElement, fk = EL.contains(f) ? f.dataset.draf || (f.dataset.rkPilih ? 'p:' + f.dataset.rkPilih : '') : '', sel = fk && f.selectionStart != null ? [f.selectionStart, f.selectionEnd] : null, gx = EL.querySelector('.rk-papan')?.scrollLeft || 0;
-    const nt = D.tanya.filter(t => t.buka).length + D.kartu.reduce((a, k) => a + (k.nTanya || 0), 0), nm = D.kartu.filter(k => telat(k) || k.kolom === 'cek').length;
-    const sub = [['papan', 'Papan tugas'], ['program', 'Program'], ['tanya', 'Tanya & diskusi', nt], ...(kelola() ? [['monitor', 'Monitoring', nm]] : [])];
+    const nt = D.tanya.filter(t => t.buka).length + D.kartu.reduce((a, k) => a + (k.nTanya || 0), 0), nm = D.kartu.filter(k => jalan(k) && (telat(k) || k.kolom === 'cek')).length;
+    const sub = [['papan', 'Papan tugas', 0, 'Papan'], ['lini', 'Linimasa', 0, 'Linimasa'], ['program', 'Program', 0, 'Program'], ['tanya', 'Tanya & diskusi', nt, 'Tanya'], ...(kelola() ? [['monitor', 'Monitoring', nm, 'Pantau']] : [])];
     if (!sub.some(x => x[0] === S.sub)) S.sub = 'papan';
-    EL.innerHTML = `<section class="rk">${BANGUN}<div class="rk-atas"><div class="rk-seg" role="tablist" aria-label="Bagian Ruang Kerja">${sub.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${S.sub === k}" class="${S.sub === k ? 'on' : ''}" data-rk="sub" data-k="${k}">${l}${n ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>${kelola() ? `<div class="rk-aksi"><button type="button" class="rk-btn garis" data-rk="kartuBaru">Tambah tugas</button><button type="button" class="rk-btn" data-rk="progBaru">Buat program</button></div>` : ''}</div>${({ papan: vPapan, program: vProgram, tanya: vTanya, monitor: vMonitor })[S.sub]()}</section>`;
+    const baru = subLama !== S.sub, lama = !baru && S.sub === 'papan' && halus() ? posisi() : null, pr = D.program.filter(p => p.status !== 'selesai').sort((a, b) => a.dibuat - b.dibuat); subLama = S.sub;
+    EL.innerHTML = `<div class="rk rk-app"><aside class="rk-sisi">${merek()}<nav aria-label="Bagian Ruang Kerja">${sub.map(([k, l, n, p]) => `<button type="button" class="${S.sub === k ? 'on' : ''}"${S.sub === k ? ' aria-current="page"' : ''} data-rk="sub" data-k="${k}">${IKON[k]}<span class="pj">${l}</span><span class="pd">${p}</span>${n ? `<b>${n}</b>` : ''}</button>`).join('')}</nav>
+      ${pr.length ? `<div class="rk-sprog"><h2>Program berjalan</h2><ul>${pr.map(p => `<li><button type="button" class="${S.sub === 'papan' && S.prog === p.id ? 'on' : ''}" data-rk="keProg" data-id="${p.id}"${warna(p.id)}><i class="rk-titik"></i><span>${esc(p.nama)}</span><small>${maju(p).p}%</small></button></li>`).join('')}</ul></div>` : ''}${kakiHtml()}</aside>
+      <main class="rk-utama${baru ? ' masuk' : ''}">${BANGUN}<header class="rk-atas"><div><h1>${JUDUL[S.sub][0]}</h1><p>${JUDUL[S.sub][1]}</p></div>${kelola() ? `<div class="rk-aksi"><button type="button" class="rk-btn garis" data-rk="kartuBaru">Tambah tugas</button><button type="button" class="rk-btn utama" data-rk="progBaru">Buat program</button></div>` : ''}</header>${({ papan: vPapan, lini: vLini, program: vProgram, tanya: vTanya, monitor: vMonitor })[S.sub]()}</main></div>`;
     const pp = EL.querySelector('.rk-papan'); if (pp) pp.scrollLeft = gx;
+    // Kartu yang berpindah tempat meluncur ke posisi barunya.
+    if (lama?.size && lama.size < 150) EL.querySelectorAll('.rk-k').forEach(x => { const a = lama.get(x.dataset.id), b = x.getBoundingClientRect(); if (a && (Math.abs(a.left - b.left) > 2 || Math.abs(a.top - b.top) > 2)) x.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
     if (fk) { const n = [...EL.querySelectorAll('[data-draf],[data-rk-pilih]')].find(x => (x.dataset.draf || 'p:' + x.dataset.rkPilih) === fk); if (n) { n.focus({ preventScroll: true }); if (sel) try { n.setSelectionRange(...sel); } catch {} } }
   }
 
+  // ---------- ringkasan di atas papan ----------
+  const jalan = k => k.kolom !== 'selesai' && progIni(k.program)?.status !== 'selesai';
+  const FOKUS = { telat: ['Terlambat', k => telat(k)], dekat: ['Tenggat 7 hari', k => k.tenggat >= wib() && k.tenggat <= geserHari(wib(), 7)], cek: ['Perlu dicek', k => k.kolom === 'cek'], saya: ['Tugas saya', k => k.pic?.uid === D.saya.uid] };
+  function ringkas() {
+    const l = D.kartu.filter(k => progIni(k.program)?.status !== 'selesai'), n = l.filter(k => k.kolom === 'selesai').length, p = l.length ? Math.round(n / l.length * 100) : 0, c = 2 * Math.PI * 34;
+    return `<section class="rk-ringkas" aria-label="Ringkasan"><div class="rk-cincin"><svg viewBox="0 0 80 80" role="img" aria-label="${p}% tugas selesai"><circle cx="40" cy="40" r="34"/><circle class="isi" cx="40" cy="40" r="34" style="--c:${c};stroke-dasharray:${c};stroke-dashoffset:${c * (1 - p / 100)}"/></svg><b>${p}<small>%</small></b></div><p><b>${n} dari ${l.length} tugas selesai</b><span>di seluruh program yang sedang berjalan</span></p><div class="rk-fokus">${Object.entries(FOKUS).map(([k, [nm, fn]]) => { const j = l.filter(x => jalan(x) && fn(x)).length; return `<button type="button" class="${k}${S.fokus === k ? ' on' : ''}${j ? '' : ' nol'}" aria-pressed="${S.fokus === k}" data-rk="fokus" data-k="${k}"><b>${j}</b><span>${nm}</span></button>`; }).join('')}</div></section>`;
+  }
+
+  // ---------- linimasa ----------
+  function vLini() {
+    const pr = [...D.program].filter(p => p.status !== 'selesai').sort((a, b) => (a.mulai || a.tenggat || '9').localeCompare(b.mulai || b.tenggat || '9') || a.dibuat - b.dibuat), lepas = D.kartu.filter(k => !k.program && k.kolom !== 'selesai');
+    if (!pr.length && !lepas.length) return kosong('Belum ada jadwal', 'Program dan tindakan yang punya tanggal akan tampil sebagai garis waktu di sini.');
+    const bln = S.zoom === 'bulan', N = bln ? 42 : 126, h = wib(), sen = geserHari(h, -((new Date(h + 'T00:00:00Z').getUTCDay() + 6) % 7)), A = geserHari(sen, -7 + S.geser * (bln ? 28 : 84)), Z = geserHari(A, N - 1), ke = t => (Date.parse(t) - Date.parse(A)) / 864e5, pc = x => (x / N * 100).toFixed(3) + '%';
+    const tik = []; if (bln) for (let i = 0; i < N; i += 7) tik.push([i, tgl(geserHari(A, i))]); else for (let i = 0; i < N; i++) { const t = geserHari(A, i); if (t.endsWith('-01') || !i) tik.push([i, t.endsWith('-01') ? BLN[+t.slice(5, 7) - 1] + (t.slice(5, 7) === '01' ? ' ' + t.slice(0, 4) : '') : '']); }
+    const garis = tik.map(([i]) => `<i class="g" style="left:${pc(i)}"></i>`).join('') + (h >= A && h <= Z ? `<i class="kini" style="left:${pc(ke(h) + .5)}"></i>` : '');
+    const batang = (x, kelas, lbl, isi = '', at = '') => { const a = x.mulai || x.tenggat, b = x.tenggat || x.mulai; if (!a) return '<em>Belum dijadwalkan</em>'; if (b < A) return `<em>Berakhir ${tgl(b)}</em>`; if (a > Z) return `<em class="kn">Mulai ${tgl(a)}</em>`;
+      const l = Math.max(0, ke(a)), w = Math.min(N, ke(b) + 1) - l; return `<${at ? 'button type="button"' : 'div'} class="rk-bt ${kelas}${a < A ? ' kr' : ''}${b > Z ? ' kn' : ''}" style="left:${pc(l)};width:${pc(w)}" title="${esc(lbl)}, ${rentang(x)}"${at ? ` aria-label="${esc(lbl)}, ${rentang(x)}" ${at}` : ''}>${isi}</${at ? 'button' : 'div'}>`; };
+    const brs = k => `<div class="rk-lb"><button type="button" class="rk-ln" data-rk="buka" data-id="${k.id}">${av(k.pic)}<span>${esc(k.judul)}</span></button><div class="rk-lt">${garis}${batang(k, 't ' + k.kolom + (telat(k) ? ' telat' : ''), k.judul, '', `data-rk="buka" data-id="${k.id}"`)}</div></div>`;
+    const kl = l => l.sort((a, b) => (a.mulai || a.tenggat || '9').localeCompare(b.mulai || b.tenggat || '9') || a.urut - b.urut).map(brs).join('');
+    return `<div class="rk-lalat"><div class="rk-seg kecil">${[['bulan', '6 minggu'], ['kuartal', '4 bulan']].map(([k, n]) => `<button type="button" class="${S.zoom === k ? 'on' : ''}" aria-pressed="${S.zoom === k}" data-rk="zoom" data-k="${k}">${n}</button>`).join('')}</div><div><button type="button" class="rk-btn garis" data-rk="lgeser" data-k="-1" aria-label="Mundur">‹</button><button type="button" class="rk-btn garis" data-rk="lgeser" data-k="0">Hari ini</button><button type="button" class="rk-btn garis" data-rk="lgeser" data-k="1" aria-label="Maju">›</button></div><p class="rk-ket2"><span class="cek">Perlu dicek</span><span class="telat">Terlambat</span><span class="selesai">Selesai</span></p></div>
+    <div class="rk-kartu rk-lini"><div class="rk-lb kp"><span></span><div class="rk-lt">${tik.map(([i, t]) => `<span style="left:${pc(i)}">${t}</span>`).join('')}</div></div>${pr.map(p => { const m = maju(p); return `<section${warna(p.id)}><div class="rk-lb p"><h3><i class="rk-titik"></i><span>${esc(p.nama)}</span></h3><div class="rk-lt">${garis}${batang(p, 'p', p.nama, `<i style="width:${m.p}%"></i><b>${m.p}%</b>`)}</div></div>${kl(m.l)}</section>`; }).join('')}${lepas.length ? `<section style="--h:214"><div class="rk-lb p"><h3><span>Di luar program</span></h3><div class="rk-lt">${garis}</div></div>${kl(lepas)}</section>` : ''}</div>`;
+  }
+
   // ---------- papan ----------
-  const saring = () => D.kartu.filter(k => (S.prog === '' ? !(progIni(k.program)?.status === 'selesai') : S.prog === '-' ? !k.program : k.program === S.prog) && (!S.orang || (S.orang === '-' ? !k.pic : k.pic?.uid === S.orang)));
+  const saring = () => D.kartu.filter(k => (!S.fokus || (jalan(k) && FOKUS[S.fokus][1](k))) && (S.prog === '' ? !(progIni(k.program)?.status === 'selesai') : S.prog === '-' ? !k.program : k.program === S.prog) && (!S.orang || (S.orang === '-' ? !k.pic : k.pic?.uid === S.orang)));
   function kartuHtml(k) {
     const p = progIni(k.program), n = (k.cek || []).length, ok = (k.cek || []).filter(x => x.ok).length;
-    return `<li><button type="button" class="rk-k${telat(k) ? ' telat' : ''}" data-rk="buka" data-id="${k.id}"${milik(k) ? ' draggable="true"' : ''}>${p ? `<small class="rk-kp">${esc(p.nama)}</small>` : ''}<b>${esc(k.judul)}</b><span class="rk-km">${k.tenggat ? `<span class="${telat(k) ? 'bad' : ''}">${telat(k) ? 'Terlambat, ' : ''}${tgl(k.tenggat)}</span>` : ''}${n ? `<span>${ok}/${n} checklist</span>` : ''}${k.nKomentar ? `<span>${k.nKomentar} komentar</span>` : ''}${k.nTanya ? `<span class="warn">${k.nTanya} pertanyaan</span>` : ''}${av(k.pic)}</span></button></li>`;
+    return `<li><button type="button" class="rk-k${telat(k) ? ' telat' : ''}" data-rk="buka" data-id="${k.id}"${warna(k.program)}${milik(k) ? ' draggable="true"' : ''}>${p ? `<small class="rk-kp"><i class="rk-titik"></i>${esc(p.nama)}</small>` : ''}<b>${esc(k.judul)}</b>${n ? `<span class="rk-mini" aria-hidden="true"><i style="width:${ok / n * 100}%"></i></span>` : ''}<span class="rk-km">${k.tenggat ? `<span class="${telat(k) ? 'bad' : ''}">${telat(k) ? 'Terlambat, ' : ''}${tgl(k.tenggat)}</span>` : ''}${n ? `<span>${ok}/${n} checklist</span>` : ''}${k.nKomentar ? `<span>${k.nKomentar} komentar</span>` : ''}${k.nTanya ? `<span class="warn">${k.nTanya} pertanyaan</span>` : ''}${av(k.pic)}</span></button></li>`;
   }
   const opsi = (l, v) => l.map(([a, b]) => `<option value="${esc(a)}"${a === v ? ' selected' : ''}>${esc(b)}</option>`).join('');
   // Orang yang sudah tidak aktif tetap muncul bila masih memegang kartu.
@@ -75,11 +123,11 @@
   function vPapan() {
     const l = saring(), S14 = Date.now() - 14 * 864e5;
     if (!D.kartu.length && !D.program.length) return kosong('Belum ada tugas', kelola() ? 'Mulai dengan membuat program. Setiap tindakannya otomatis menjadi kartu di papan ini.' : 'Tugas akan muncul di sini setelah manajer membuat program.', kelola() ? '<button type="button" class="rk-btn" data-rk="progBaru">Buat program</button>' : '');
-    return `<div class="rk-saring"><label>Program<select data-rk-pilih="prog">${opsi([['', 'Semua program aktif'], ...D.program.map(p => [p.id, p.nama + (p.status === 'selesai' ? ' (selesai)' : '')]), ['-', 'Di luar program']], S.prog)}</select></label><label>PIC<select data-rk-pilih="orang">${opsi([['', 'Semua orang'], [D.saya.uid, 'Tugas saya'], ...semuaOrang().filter(x => x[0] !== D.saya.uid), ['-', 'Belum ada PIC']], S.orang)}</select></label></div>
+    return `${ringkas()}<div class="rk-saring"><label>Program<select data-rk-pilih="prog">${opsi([['', 'Semua program aktif'], ...D.program.map(p => [p.id, p.nama + (p.status === 'selesai' ? ' (selesai)' : '')]), ['-', 'Di luar program']], S.prog)}</select></label><label>PIC<select data-rk-pilih="orang">${opsi([['', 'Semua orang'], [D.saya.uid, 'Tugas saya'], ...semuaOrang().filter(x => x[0] !== D.saya.uid), ['-', 'Belum ada PIC']], S.orang)}</select></label>${S.prog || S.orang || S.fokus ? '<button type="button" class="rk-link" data-rk="bersih">Hapus saringan</button>' : ''}</div>
     <div class="rk-papan">${KOLOM.map(([id, nm]) => {
       let x = urutkan(l.filter(k => k.kolom === id)), sisa = 0;
       if (id === 'selesai') { x.sort((a, b) => b.selesaiPada - a.selesaiPada); if (!S.selesai) { const y = x.filter(k => k.selesaiPada >= S14); sisa = x.length - y.length; x = y; } }
-      return `<section class="rk-kol" data-kol="${id}" aria-label="${nm}"><h3>${nm}<i>${x.length + sisa}</i></h3><ul>${x.map(kartuHtml).join('') || `<li class="rk-nol">Tidak ada tugas</li>`}</ul>${sisa ? `<button type="button" class="rk-link" data-rk="lama">Tampilkan ${sisa} yang lebih lama</button>` : ''}</section>`; }).join('')}</div>`;
+      return `<section class="rk-kol" data-kol="${id}" aria-label="${nm}"><h3><i class="rk-status"></i>${nm}<i>${x.length + sisa}</i></h3><ul>${x.map(kartuHtml).join('') || `<li class="rk-nol">Tidak ada tugas</li>`}</ul>${sisa ? `<button type="button" class="rk-link" data-rk="lama">Tampilkan ${sisa} yang lebih lama</button>` : ''}</section>`; }).join('')}</div>`;
   }
   const kosong = (j, t, b = '') => `<div class="rk-kartu rk-kosong"><b>${j}</b><p>${t}</p>${b}</div>`;
 
@@ -88,7 +136,7 @@
   function vProgram() {
     if (!D.program.length) return kosong('Belum ada program', kelola() ? 'Isi target, tindakan, PIC, dan jadwalnya. Progres dihitung dari tindakan yang selesai.' : 'Program akan muncul di sini setelah dibuat manajer.', kelola() ? '<button type="button" class="rk-btn" data-rk="progBaru">Buat program</button>' : '');
     const l = [...D.program].sort((a, b) => (a.status === 'selesai') - (b.status === 'selesai') || (a.tenggat || '9').localeCompare(b.tenggat || '9') || b.dibuat - a.dibuat);
-    return `<div class="rk-prog">${l.map(p => { const m = maju(p); return `<article class="rk-kartu${p.status === 'selesai' ? ' tutup' : ''}"><header><div><h3>${esc(p.nama)}</h3><p>${rentang(p)}${p.pj ? ` · ${esc(p.pj.nama)}` : ''}</p></div>${p.status === 'selesai' ? '<span class="rk-chip ok">Selesai</span>' : m.telat ? `<span class="rk-chip bad">${m.telat} terlambat</span>` : ''}</header>${p.target ? `<p class="rk-target"><span>Target</span>${esc(p.target)}</p>` : ''}${p.tujuan ? `<p class="rk-tujuan">${taut(p.tujuan)}</p>` : ''}<div class="rk-maju">${bar(m)}<span>${m.t ? `${m.n} dari ${m.t} tindakan selesai` : 'Belum ada tindakan'}</span></div><footer><button type="button" class="rk-btn garis" data-rk="keProg" data-id="${p.id}">Lihat papan</button>${kelola() ? `<button type="button" class="rk-link" data-rk="kartuBaru" data-id="${p.id}">Tambah tindakan</button><button type="button" class="rk-link" data-rk="progUbah" data-id="${p.id}">Ubah</button><button type="button" class="rk-link" data-rk="progStatus" data-id="${p.id}">${p.status === 'selesai' ? 'Aktifkan lagi' : 'Tandai selesai'}</button><button type="button" class="rk-link bad" data-rk="progHapus" data-id="${p.id}">Hapus</button>` : ''}</footer></article>`; }).join('')}</div>`;
+    return `<div class="rk-prog">${l.map(p => { const m = maju(p); return `<article class="rk-kartu${p.status === 'selesai' ? ' tutup' : ''}"${warna(p.id)}><header><div><h3><i class="rk-titik"></i>${esc(p.nama)}</h3><p>${rentang(p)}${p.pj ? ` · ${esc(p.pj.nama)}` : ''}</p></div>${p.status === 'selesai' ? '<span class="rk-chip ok">Selesai</span>' : m.telat ? `<span class="rk-chip bad">${m.telat} terlambat</span>` : ''}</header>${p.target ? `<p class="rk-target"><span>Target</span>${esc(p.target)}</p>` : ''}${p.tujuan ? `<p class="rk-tujuan">${taut(p.tujuan)}</p>` : ''}<div class="rk-maju">${bar(m)}<span>${m.t ? `${m.n} dari ${m.t} tindakan selesai` : 'Belum ada tindakan'}</span></div><footer><button type="button" class="rk-btn garis" data-rk="keProg" data-id="${p.id}">Lihat papan</button>${kelola() ? `<button type="button" class="rk-link" data-rk="kartuBaru" data-id="${p.id}">Tambah tindakan</button><button type="button" class="rk-link" data-rk="progUbah" data-id="${p.id}">Ubah</button><button type="button" class="rk-link" data-rk="progStatus" data-id="${p.id}">${p.status === 'selesai' ? 'Aktifkan lagi' : 'Tandai selesai'}</button><button type="button" class="rk-link bad" data-rk="progHapus" data-id="${p.id}">Hapus</button>` : ''}</footer></article>`; }).join('')}</div>`;
   }
 
   // ---------- pesan (ruang tanya & komentar kartu memakai bentuk yang sama) ----------
@@ -109,10 +157,10 @@
   // ---------- monitoring ----------
   const baris = (k, ket) => `<li><button type="button" data-rk="buka" data-id="${k.id}">${av(k.pic)}<span><b>${esc(k.judul)}</b><small>${esc([k.pic?.nama || 'Belum ada PIC', progIni(k.program)?.nama].filter(Boolean).join(' · '))}</small></span><em>${ket}</em></button></li>`;
   function vMonitor() {
-    const h = wib(), h7 = geserHari(h, 7), jalan = D.kartu.filter(k => k.kolom !== 'selesai' && progIni(k.program)?.status !== 'selesai'), hari = t => Math.round((Date.parse(h) - Date.parse(t)) / 864e5), byT = (a, b) => a.tenggat.localeCompare(b.tenggat);
-    const T = jalan.filter(telat).sort(byT), C = urutkan(jalan.filter(k => k.kolom === 'cek')), M = jalan.filter(k => k.tenggat >= h && k.tenggat <= h7).sort(byT), X = jalan.filter(k => !k.pic || !k.tenggat);
+    const h = wib(), h7 = geserHari(h, 7), J = D.kartu.filter(jalan), hari = t => Math.round((Date.parse(h) - Date.parse(t)) / 864e5), byT = (a, b) => a.tenggat.localeCompare(b.tenggat);
+    const T = J.filter(telat).sort(byT), C = urutkan(J.filter(k => k.kolom === 'cek')), M = J.filter(k => k.tenggat >= h && k.tenggat <= h7).sort(byT), X = J.filter(k => !k.pic || !k.tenggat);
     const blok = (j, l, ket, nol) => `<article class="rk-kartu"><h3>${j}<i>${l.length}</i></h3>${l.length ? `<ul class="rk-baris">${l.map(k => baris(k, ket(k))).join('')}</ul>` : `<p class="rk-sub">${nol}</p>`}</article>`;
-    const o = semuaOrang().map(([uid, nama]) => { const a = jalan.filter(k => k.pic?.uid === uid); return { uid, nama, a: a.length, t: a.filter(telat).length, c: a.filter(k => k.kolom === 'cek').length, s: D.kartu.filter(k => k.pic?.uid === uid && k.kolom === 'selesai' && k.selesaiPada >= Date.now() - 30 * 864e5).length }; }).sort((a, b) => b.a - a.a || a.nama.localeCompare(b.nama)), mx = Math.max(1, ...o.map(x => x.a));
+    const o = semuaOrang().map(([uid, nama]) => { const a = J.filter(k => k.pic?.uid === uid); return { uid, nama, a: a.length, t: a.filter(telat).length, c: a.filter(k => k.kolom === 'cek').length, s: D.kartu.filter(k => k.pic?.uid === uid && k.kolom === 'selesai' && k.selesaiPada >= Date.now() - 30 * 864e5).length }; }).sort((a, b) => b.a - a.a || a.nama.localeCompare(b.nama)), mx = Math.max(1, ...o.map(x => x.a));
     return `<div class="rk-mon">${blok('Terlambat', T, k => `<span class="bad">${hari(k.tenggat)} hari</span>`, 'Tidak ada tugas yang terlambat.')}${blok('Menunggu dicek', C, () => 'Periksa', 'Tidak ada tugas yang menunggu dicek.')}${blok('Tenggat 7 hari ke depan', M, k => k.tenggat === h ? 'Hari ini' : tgl(k.tenggat), 'Tidak ada tenggat dalam 7 hari ke depan.')}${blok('Belum lengkap', X, k => !k.pic && !k.tenggat ? 'PIC dan tenggat' : !k.pic ? 'PIC kosong' : 'Tenggat kosong', 'Semua tugas sudah punya PIC dan tenggat.')}
     <article class="rk-kartu lebar"><h3>Beban tugas tiap orang</h3><table class="rk-beban"><thead><tr><th>Nama</th><th>Tugas berjalan</th><th>Terlambat</th><th>Perlu dicek</th><th>Selesai 30 hari</th></tr></thead><tbody>${o.map(x => `<tr><td><button type="button" class="rk-link" data-rk="keOrang" data-id="${esc(x.uid)}">${esc(x.nama)}</button></td><td><span class="rk-bb"><i style="width:${x.a / mx * 100}%"></i></span>${x.a}</td><td class="${x.t ? 'bad' : ''}">${x.t}</td><td>${x.c}</td><td>${x.s}</td></tr>`).join('')}</tbody></table></article></div>`;
   }
@@ -186,11 +234,17 @@
   function klik(e) {
     const b = e.target.closest('[data-rk]'); if (!b) return; const { id, k, kartu } = b.dataset, a = b.dataset.rk;
     if (a === 'ulang') { galat = ''; gambar(); return muat(); }
-    if (a === 'sub') { S.sub = k; return gambar(); }
+    if (a === 'sub') { S.sub = k; gambar(); return scrollTo(0, 0); }
+    if (a === 'tema') { const g = !gelap(); document.documentElement.dataset.rkTema = g ? 'gelap' : 'terang'; try { localStorage.setItem('rk-tema', g ? 'gelap' : 'terang'); } catch {} gambar(); return EL.querySelector('[data-rk=tema]')?.focus(); }
+    if (a === 'keluar') return O.keluar();
+    if (a === 'fokus') { S.fokus = S.fokus === k ? '' : k; return gambar(); }
+    if (a === 'bersih') { S.prog = S.orang = S.fokus = ''; return gambar(); }
+    if (a === 'zoom') { S.zoom = k; S.geser = 0; return gambar(); }
+    if (a === 'lgeser') { S.geser = +k ? S.geser + +k : 0; return gambar(); }
     if (a === 'tanyaF') { S.tanya = k; return gambar(); }
     if (a === 'lama') { S.selesai = true; return gambar(); }
-    if (a === 'keProg') { S.sub = 'papan'; S.prog = id; S.orang = ''; return gambar(); }
-    if (a === 'keOrang') { S.sub = 'papan'; S.prog = ''; S.orang = id; return gambar(); }
+    if (a === 'keProg') { S.sub = 'papan'; S.prog = id; S.orang = S.fokus = ''; return gambar(); }
+    if (a === 'keOrang') { S.sub = 'papan'; S.prog = S.fokus = ''; S.orang = id; return gambar(); }
     if (a === 'buka') return bukaKartu(id);
     if (a === 'tutup') { if (bolehTutup()) tutup(); return; }
     if (a === 'progBaru') return formProgram();
@@ -236,6 +290,7 @@
   }
 
   window.RuangKerja = {
+    lepas() { tutup(); O = D = null; galat = ''; },   // dipanggil saat akun keluar
     pasang(el, o) {
       if (!O || O.kunci !== o.kunci || O.divisi !== o.divisi) { tutup(); D = null; galat = ''; S = awal(); muatJalan = null; }
       O = O && O.kunci === o.kunci && O.divisi === o.divisi ? Object.assign(O, o) : { ...o };

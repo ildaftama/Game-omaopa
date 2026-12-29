@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Ruang Kerja Marketing · Oma Opa Cakery</title>
+<link rel="icon" href="/logo-omaopa.webp">
+<script>try{document.documentElement.dataset.rkTema=localStorage.getItem('rk-tema')||'terang'}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="/ruang-kerja.css?v=2">
+</head>
+<body>
+<div id="rk"><p class="rk-muat">Membuka Ruang Kerja…</p></div>
+<script src="/ruang-kerja.js?v=2"></script>
+<script type="module">
+// Ruang Kerja Marketing (owner 29 Des 2026). Sesi login sama dengan /marketing, jadi yang sudah masuk di sana langsung masuk di sini.
+import { getApps, getApp, initializeApp } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-functions.js';
+const ap = getApps().some(a => a.name === '[DEFAULT]') ? getApp() : initializeApp({ apiKey: 'AIzaSyAJ8gae4YgP8FOk1VAA6EC2dFlwhzhV9wg', authDomain: 'oma-opa-game.firebaseapp.com', projectId: 'oma-opa-game', appId: '1:737187594894:web:07e8fdd4dbb2e5fa903fdf' });
+const auth = getAuth(ap), panggil = httpsCallable(getFunctions(ap, 'asia-southeast2'), 'ruangKerja'), el = document.getElementById('rk');
+const formMasuk = () => {
+  el.innerHTML = `<div class="rk rk-gerbang"><section><img src="/logo-omaopa.webp" alt="Oma Opa Cakery" width="64" height="64"><h1>Ruang Kerja<br>Marketing</h1><p>Rencana, tugas, dan diskusi tim marketing di satu tempat.</p></section>
+  <form action="javascript:void 0" novalidate><h2>Masuk</h2><p>Pakai akun yang sama dengan halaman Marketing.</p><label>ID akun atau nomor HP<input name="id" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40"></label><label>Password atau PIN<input name="pw" type="password" autocomplete="current-password" maxlength="64"></label><p class="rk-err" role="alert"></p><button type="submit" class="rk-btn utama">Masuk</button><a href="/marketing/">Belum punya akun? Daftar di halaman Marketing</a></form></div>`;
+  const f = el.querySelector('form'), b = f.querySelector('button'), say = m => { f.querySelector('.rk-err').textContent = m; };
+  f.onsubmit = async e => {
+    e.preventDefault(); const id = f.elements.id.value.trim().toLowerCase(), pw = f.elements.pw.value; if (!id || !pw) return say('Isi ID dan password dulu.');
+    let hp = /^\+?[\d\s-]{9,}$/.test(id) ? id.replace(/\D/g, '') : ''; if (hp.startsWith('0')) hp = '62' + hp.slice(1); else if (hp.startsWith('8')) hp = '62' + hp;
+    b.disabled = true; say('');
+    try { await signInWithEmailAndPassword(auth, hp ? hp + '@phone.omaopa.fun' : id + '@forecast.omaopa.fun', pw); }
+    catch (x) { say(/network/.test(x?.code) ? 'Koneksi sedang bermasalah. Coba lagi.' : /too-many/.test(x?.code) ? 'Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.' : 'ID atau password tidak cocok.'); b.disabled = false; }
+  };
+};
+onAuthStateChanged(auth, u => {
+  el.replaceChildren(); window.RuangKerja.lepas(); if (!u) return formMasuk();
+  const box = document.createElement('div'); el.append(box);
+  window.RuangKerja.pasang(box, { divisi: 'marketing', nama: 'Marketing', kunci: u.uid, kembali: ['/marketing/', 'Kembali ke halaman Marketing'], keluar: () => signOut(auth), panggil: d => panggil(d).then(r => r.data) });
+});
+</script>
+</body>
+</html>

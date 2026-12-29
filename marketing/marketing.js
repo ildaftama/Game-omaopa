@@ -38,7 +38,7 @@ const ATUR_DEF = { balasTarget: 50, telpTurun: 20, dilihatAmbang: 5, merekAmbang
 let ATUR = { ...ATUR_DEF };
 const PREF_DEF = { tabAwal: 'ringkasan', cmpAwal: 'ly' };
 const pref = () => { try { return { ...PREF_DEF, ...JSON.parse(localStorage.getItem('mk-pref') || '{}') }; } catch { return { ...PREF_DEF }; } };
-const FORM_TABS = ['akun', 'atur', 'buat', 'biaya', 'aktif', 'akai', 'ruang'];
+const FORM_TABS = ['akun', 'atur', 'buat', 'biaya', 'aktif', 'akai'];
 const gate = $('#mk-gate'), app = $('#mk-app');
 let lastViewTab = null;   // tab yang terakhir digambar (animasi muncul hanya saat pindah tab)
 app.addEventListener('animationend', () => app.classList.remove('mk-fade'));
@@ -326,19 +326,14 @@ if (DEV) {
   }, 20e3);
 }
 
-// ---------- Ruang Kerja (owner 29 Des 2026) — tampilan di /ruang-kerja.js, data lewat Cloud Function ruangKerja ----------
-function vRuang(el) {
-  if (!window.RuangKerja) { el.innerHTML = '<article class="mk-card"><p class="mk-empty">Ruang Kerja belum termuat. Muat ulang halaman ini.</p></article>'; return; }
-  const box = document.createElement('div'); el.append(box);
-  window.RuangKerja.pasang(box, { divisi: 'marketing', kunci: ME?.uid || '', panggil: d => CALL('ruangKerja', d) });
-}
-
 // ---------- akun & hak akses (khusus Master) — lewat Cloud Function mkAkses ----------
 // Owner 2026-12-15: Master membuat akun sesuai jenisnya (Admin Marketing, Staf, Tim Outlet, Pemantau, atau jenis
 // buatan sendiri); tiap jenis punya hak tab & menulis draf balasan; tiap akun bisa dibatasi satu area.
 // Menyetujui & mengirim balasan ulasan ke Google: khusus Master.
 let AK = null, akMsg = '', akBusy = false;
-const ALL_TABS = [['ringkasan', 'Ringkasan'], ['perhatian', 'Perlu perhatian'], ['maps', 'Google Maps'], ['ulasan', 'Ulasan'], ['ig', 'Instagram'], ['iklan', 'Iklan Meta'], ['ruang', 'Ruang Kerja']];
+const ALL_TABS = [['ringkasan', 'Ringkasan'], ['perhatian', 'Perlu perhatian'], ['maps', 'Google Maps'], ['ulasan', 'Ulasan'], ['ig', 'Instagram'], ['iklan', 'Iklan Meta']];
+// Hak yang bisa dicentang per jenis akun: semua tab + Ruang Kerja (halaman sendiri: /ruangkerjamarketing, owner 29 Des 2026).
+const HAK_TABS = [...ALL_TABS, ['ruang', 'Ruang Kerja']];
 const ROLE_NAME = { master: 'Master', factory: 'Factory Manager', spv: 'SPV Logistik', forecaster: 'Forecaster', analyst: 'Data Analis', esbadmin: 'Admin ESB', guest: 'Tamu', accounting: 'Accounting', cs: 'Admin CS', marketing: 'Marketing' };
 const canTab = t => t === 'akai' ? canBuat() && canTab('aktif') : t === 'biaya' ? isPenyetuju() : t === 'buat' || t === 'atur' || !ME?.jenis || ME.master || ME.jenis.tabs.includes(t === 'perhatian' && !(ME.jenis.tabsV >= 2) ? 'ringkasan' : t === 'cari' ? 'maps' : t === 'aktif' ? 'iklan' : t);
 const canDraft = () => !!ME && (ME.master || ME.jenis?.draf);
@@ -353,6 +348,7 @@ const KIRIM_OPT = [['tidak', 'Tidak boleh'], ['positif', 'Hanya bintang 4–5'],
 function applyAccess() {
   // Ulasan sekarang bagian dari tab Google Maps (owner 15 Des): tombol Maps tampil bila salah satu boleh.
   document.querySelectorAll('.mk-tabs [data-tab]').forEach(b => { const t = b.dataset.tab; b.hidden = t !== 'akun' && !(t === 'maps' ? canTab('maps') || canTab('ulasan') : canTab(t)); });
+  $('#mk-ruang').hidden = !canTab('ruang');
   if (S.tab !== 'akun' && !canTab(S.tab)) S.tab = ALL_TABS.map(x => x[0]).find(canTab) || 'ringkasan';
   if (ME?.area) S.area = ME.area;
 }
@@ -391,8 +387,8 @@ function vAkun(el) {
       <div class="ak-tools"><input type="search" id="ak-q" placeholder="Cari nama atau ID" value="${esc(S.akQ || '')}"><div class="mk-seg" id="ak-f">${(M ? [['', 'Semua'], ['mk', 'Marketing'], ['fc', 'Forecast'], ['off', 'Nonaktif']] : [['', 'Semua'], ['off', 'Nonaktif']]).map(([k, l]) => `<button type="button" data-f2="${k}" class="${fl === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       ${rows.length ? rows.slice(pg.from, pg.to).map(row).join('') : '<p class="mk-empty">Tidak ada akun.</p>'}${pg.html}</article>
     <article class="mk-card"><div class="mk-card-head"><div><h2>Jenis akun & hak akses</h2><p>${M ? '' : '<b>Hanya Master yang bisa mengubah tabel ini.</b> '}Atur tab yang boleh dibuka tiap jenis, siapa yang boleh menulis draf, dan siapa yang boleh <b>mengirim balasan ke Google</b> tanpa lewat Master. Balasan tampil publik atas nama outlet — beri izin kirim hanya ke orang yang dipercaya. Master selalu boleh semuanya.</p></div></div>
-      <div class="mk-table-wrap"><table class="mk-table ak-jt"><thead><tr><th>Jenis akun</th>${ALL_TABS.map(([, l]) => `<th>${l}</th>`).join('')}<th title="Menulis draf balasan ulasan, serta membuat & mengajukan iklan">Tulis draf<br><small>balasan & iklan</small></th><th class="tl">Kirim ke Google</th><th title="Maksimal balasan yang boleh dikirim satu akun per hari; 0 = tanpa batas">Batas kirim / hari</th><th title="Hanya boleh mengirim balasan untuk outlet di area akunnya (area diatur per akun di atas)">Hanya area sendiri</th><th title="Boleh membuat & mengatur akun Marketing tim (tidak bisa memberi jenis yang juga boleh kelola akun)">Kelola akun tim</th><th>Dipakai</th><th></th></tr></thead><tbody>
-      ${(S.akJ || J).map((j, i) => `<tr data-ji="${i}"><td><input class="ak-jn" value="${esc(j.nama)}" maxlength="30" aria-label="Nama jenis"><input class="ak-jk" value="${esc(j.ket || '')}" maxlength="120" placeholder="Keterangan" aria-label="Keterangan"></td>${ALL_TABS.map(([t]) => `<td><input type="checkbox" data-jt="${t}"${j.tabs.includes(t) ? ' checked' : ''} aria-label="${t}"></td>`).join('')}<td><input type="checkbox" data-jd${j.draf ? ' checked' : ''} aria-label="Tulis draf"></td><td class="tl"><select data-jkirim aria-label="Kirim ke Google">${KIRIM_OPT.map(([v, l]) => `<option value="${v}"${(j.kirim || 'tidak') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td><td><input type="number" class="ak-jb" data-jbatas min="0" max="500" step="1" value="${j.batas ?? 0}" aria-label="Batas kirim per hari"></td><td><input type="checkbox" data-jarea${j.areaSaja ? ' checked' : ''} aria-label="Hanya area sendiri"></td><td><input type="checkbox" data-jkelola${j.kelolaAkun ? ' checked' : ''} aria-label="Kelola akun tim"></td><td>${fmt(AK.akun.filter(u => u.status !== 'pending' && u.role !== 'master' && jenisOf(u) === j.id).length)}</td><td>${(S.akJ || J).length > 1 ? `<button type="button" class="mk-quiet" data-jdel="${i}" aria-label="Hapus jenis">Hapus</button>` : ''}</td></tr>`).join('')}
+      <div class="mk-table-wrap"><table class="mk-table ak-jt"><thead><tr><th>Jenis akun</th>${HAK_TABS.map(([, l]) => `<th>${l}</th>`).join('')}<th title="Menulis draf balasan ulasan, serta membuat & mengajukan iklan">Tulis draf<br><small>balasan & iklan</small></th><th class="tl">Kirim ke Google</th><th title="Maksimal balasan yang boleh dikirim satu akun per hari; 0 = tanpa batas">Batas kirim / hari</th><th title="Hanya boleh mengirim balasan untuk outlet di area akunnya (area diatur per akun di atas)">Hanya area sendiri</th><th title="Boleh membuat & mengatur akun Marketing tim (tidak bisa memberi jenis yang juga boleh kelola akun)">Kelola akun tim</th><th>Dipakai</th><th></th></tr></thead><tbody>
+      ${(S.akJ || J).map((j, i) => `<tr data-ji="${i}"><td><input class="ak-jn" value="${esc(j.nama)}" maxlength="30" aria-label="Nama jenis"><input class="ak-jk" value="${esc(j.ket || '')}" maxlength="120" placeholder="Keterangan" aria-label="Keterangan"></td>${HAK_TABS.map(([t]) => `<td><input type="checkbox" data-jt="${t}"${j.tabs.includes(t) ? ' checked' : ''} aria-label="${t}"></td>`).join('')}<td><input type="checkbox" data-jd${j.draf ? ' checked' : ''} aria-label="Tulis draf"></td><td class="tl"><select data-jkirim aria-label="Kirim ke Google">${KIRIM_OPT.map(([v, l]) => `<option value="${v}"${(j.kirim || 'tidak') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td><td><input type="number" class="ak-jb" data-jbatas min="0" max="500" step="1" value="${j.batas ?? 0}" aria-label="Batas kirim per hari"></td><td><input type="checkbox" data-jarea${j.areaSaja ? ' checked' : ''} aria-label="Hanya area sendiri"></td><td><input type="checkbox" data-jkelola${j.kelolaAkun ? ' checked' : ''} aria-label="Kelola akun tim"></td><td>${fmt(AK.akun.filter(u => u.status !== 'pending' && u.role !== 'master' && jenisOf(u) === j.id).length)}</td><td>${(S.akJ || J).length > 1 ? `<button type="button" class="mk-quiet" data-jdel="${i}" aria-label="Hapus jenis">Hapus</button>` : ''}</td></tr>`).join('')}
       </tbody></table></div>${M ? `<div class="ak-jbar"><button type="button" class="mk-quiet" data-jadd>+ Tambah jenis</button><button type="button" class="mk-btn" data-jsave${akBusy ? ' disabled' : ''}>Simpan jenis akun</button></div>` : ''}</article>`;
     if (!M) { el.querySelectorAll('.ak-jt input, .ak-jt select').forEach(x => { x.disabled = true; }); el.querySelectorAll('[data-jdel]').forEach(x => x.remove()); }
   };
@@ -408,7 +404,7 @@ function vAkun(el) {
   el.onclick = async e => {
     if (e.target.closest('[data-gen]')) { el.querySelector('#ak-new [name=password]').value = genPass(); return; }
     const f2 = e.target.closest('[data-f2]'); if (f2) { S.akF = f2.dataset.f2; S.pg.akun = 0; return draw(); }
-    if (e.target.closest('[data-jadd]')) { S.akJ = readJ(); S.akJ.push({ id: 'jenis' + Date.now().toString(36).slice(-4), nama: 'Jenis baru', ket: '', tabsV: 3, tabs: ALL_TABS.map(x => x[0]).filter(t => t !== 'ruang'), draf: false, kirim: 'tidak', batas: 10, areaSaja: false }); return draw(); }
+    if (e.target.closest('[data-jadd]')) { S.akJ = readJ(); S.akJ.push({ id: 'jenis' + Date.now().toString(36).slice(-4), nama: 'Jenis baru', ket: '', tabsV: 3, tabs: ALL_TABS.map(x => x[0]), draf: false, kirim: 'tidak', batas: 10, areaSaja: false }); return draw(); }
     const jd = e.target.closest('[data-jdel]'); if (jd) { S.akJ = readJ(); S.akJ.splice(+jd.dataset.jdel, 1); return draw(); }
     if (e.target.closest('[data-jsave]')) { const list = readJ(); if (list.some(j => !j.nama)) return say('Nama jenis akun tidak boleh kosong.'); await call({ aksi: 'simpanJenis', list }, 'Jenis akun tersimpan.'); S.akJ = null; return draw(); }
     const x = e.target.closest('[data-akx]'); if (!x) return; const box = x.closest('[data-uid]'), uid = box.dataset.uid, u = AK.akun.find(a => a.uid === uid), act = x.dataset.akx;
@@ -939,7 +935,7 @@ function render() {
   if (!LIVE.at && canTab('aktif')) liveLoad(); else akBadges();
   // Badge dihitung setelah halaman tampil (dulu ±200 ms menahan tampilan pertama).
   const ab = $('#mk-att-badge'); if (ab) requestAnimationFrame(() => setTimeout(() => { const an = attCount(); ab.hidden = !an; ab.textContent = an; }, 0));
-  const fn = { ringkasan: vRingkasan, perhatian: vPerhatian, maps: vMaps, cari: vCari, ulasan: vUlasan, ig: vIg, iklan: vIklan, aktif: vAktif, akai: vAkAI, akun: vAkun, atur: vAtur, buat: vBuat, biaya: vBiaya, ruang: vRuang }[S.tab] || vRingkasan;
+  const fn = { ringkasan: vRingkasan, perhatian: vPerhatian, maps: vMaps, cari: vCari, ulasan: vUlasan, ig: vIg, iklan: vIklan, aktif: vAktif, akai: vAkAI, akun: vAkun, atur: vAtur, buat: vBuat, biaya: vBiaya }[S.tab] || vRingkasan;
   // Animasi muncul hanya saat pindah tab; klik/filter/data baru di tab yang sama langsung diganti tanpa kedip,
   // tinggi & posisi gulir dijaga supaya halaman tidak melompat (owner 15 Des).
   const v = view(), y = scrollY, fade = lastViewTab !== S.tab; lastViewTab = S.tab;
