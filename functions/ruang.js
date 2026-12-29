@@ -1,6 +1,7 @@
 // Ruang Kerja divisi (owner 29 Des 2026): program, papan tugas, diskusi, dan monitoring dalam satu tempat.
 // Semua lewat fungsi server ruangKerja, jadi tidak perlu aturan Firestore baru. Data per divisi:
-//   ruangKerja/{divisi}                         = { rev, tema } rev naik setiap ada perubahan (halaman cukup membaca ini untuk tahu ada yang baru)
+//   ruangKerja/{divisi}                         = { rev, av, tema, kal } rev naik setiap ada perubahan (halaman cukup membaca ini untuk tahu ada yang baru), av naik bila daftar staf berubah
+//   Google Calendar dan email staf: lihat kalender.js
 //   ruangKerja/{divisi}/program/{id}            = program: nama, tujuan, target (kalimat) + ukur { kata, apa, dari, ke } + hasil [{ t, v, uid, nama }], penanggung jawab, jadwal, status
 //   ruangKerja/{divisi}/kartu/{id}              = tindakan / kartu papan (program '' = tugas di luar program)
 //   ruangKerja/{divisi}/kartu/{id}/komentar/{id} dan ruangKerja/{divisi}/tanya/{id} = pesan + balasan
@@ -8,6 +9,7 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const admin = require('firebase-admin');
 const mk = require('./marketing');
+const kalender = require('./kalender');
 const db = () => admin.firestore();
 const NAIK = (n) => admin.firestore.FieldValue.increment(n);
 
@@ -46,27 +48,28 @@ const DIVISI = {
   },
 };
 
-exports.ruangKerja = onCall(async (req) => {
+exports.ruangKerja = onCall({ secrets: kalender.RAHASIA }, async (req) => {
   const d = req.data || {}, aksi = String(d.aksi || ''), nd = String(d.divisi || '');
   if (!Object.prototype.hasOwnProperty.call(DIVISI, nd)) gagal('invalid-argument', 'Divisi tidak dikenal.');
   const div = DIVISI[nd], saya = await div.kenali(req), kelola = saya.peran !== 'staf';
-  const akar = db().doc('ruangKerja/' + nd), PR = akar.collection('program'), KR = akar.collection('kartu');
+  const akar = db().doc('ruangKerja/' + nd), PR = akar.collection('program'), KR = akar.collection('kartu'), ST = akar.collection('staf'), kal = kalender.buat(nd, akar);
   const naikkan = (t) => t.set(akar, { rev: NAIK(1) }, { merge: true });
   const butuhKelola = () => { if (!kelola) gagal('permission-denied', 'Hanya manajer dan Master yang bisa melakukan ini.'); };
   const isi = (s) => ({ ...s.data(), id: s.id });
-  const orang = async () => { const l = await div.anggota(); if (!l.some((x) => x.uid === saya.uid)) l.push({ uid: saya.uid, nama: saya.nama }); return l.sort((a, b) => a.nama.localeCompare(b.nama)); };
+  // Anggota = pemilik akun web + staf yang ditambahkan manajer tanpa akun. Email hanya untuk manajer dan Master.
+  const orang = async () => { const [l, st] = await Promise.all([div.anggota(), ST.get()]); st.forEach((x) => { const v = x.data(), a = l.find((y) => y.uid === x.id); if (a) a.email = v.email || ''; else if (v.manual) l.push({ uid: x.id, nama: v.nama, email: v.email || '', manual: true }); }); if (!l.some((x) => x.uid === saya.uid)) l.push({ uid: saya.uid, nama: saya.nama }); return l.sort((a, b) => a.nama.localeCompare(b.nama)); };
   let _orang = null;
   // `lama` = orang yang sudah tercatat: tetap boleh walau akunnya kini nonaktif, supaya kartu lama masih bisa diubah.
-  const cariOrang = async (uid, lama) => { uid = teks(uid, 128); if (!uid) return null; if (lama && lama.uid === uid) return lama; _orang = _orang || await orang(); return _orang.find((x) => x.uid === uid) || gagal('invalid-argument', 'Orang yang dipilih bukan anggota Ruang Kerja ini.'); };
+  const cariOrang = async (uid, lama) => { uid = teks(uid, 128); if (!uid) return null; if (lama && lama.uid === uid) return lama; _orang = _orang || await orang(); const x = _orang.find((y) => y.uid === uid) || gagal('invalid-argument', 'Orang yang dipilih bukan anggota Ruang Kerja ini.'); return { uid, nama: x.nama }; };
   const ambilKartu = async (t, id) => { const r = KR.doc(idBersih(id)), s = await t.get(r); if (!s.exists) gagal('not-found', 'Kartu ini sudah dihapus.'); return { r, k: isi(s) }; };
   const milik = (k) => kelola || (k.pic && k.pic.uid === saya.uid) || gagal('permission-denied', 'Kartu ini bukan tugasmu. Tulis komentar kalau ada masukan.');
 
   if (aksi === 'muat') {
-    const m = await akar.get(), rev = (m.exists && m.get('rev')) || 0;
+    const m = await akar.get(), rev = (m.exists && m.get('rev')) || 0, av = (m.exists && m.get('av')) || 0, kl = m.exists && m.get('kal');
     if (d.rev === rev) return { sama: true };
-    const [p, k, baru, buka, a] = await Promise.all([PR.get(), KR.get(), akar.collection('tanya').orderBy('pada', 'desc').limit(150).get(), akar.collection('tanya').where('buka', '==', true).get(), d.anggota ? orang() : null]);
+    const [p, k, baru, buka, a] = await Promise.all([PR.get(), KR.get(), akar.collection('tanya').orderBy('pada', 'desc').limit(150).get(), akar.collection('tanya').where('buka', '==', true).get(), d.anggota || d.av !== av ? orang() : null]);
     const tn = new Map(); [...baru.docs, ...buka.docs].forEach((x) => tn.set(x.id, isi(x)));
-    return { saya, rev, tema: m.get('tema') || 'navy', program: p.docs.map(isi), kartu: k.docs.map(isi), tanya: [...tn.values()].sort((x, y) => y.pada - x.pada), ...(a ? { anggota: a } : {}) };
+    return { saya, rev, av, kal: kl ? (kelola ? kl : { st: kl.st }) : null, tema: m.get('tema') || 'navy', program: p.docs.map(isi), kartu: k.docs.map(isi), tanya: [...tn.values()].sort((x, y) => y.pada - x.pada), ...(a ? { anggota: a.map(({ email, ...x }) => (kelola ? { ...x, email: email || '' } : x)) } : {}) };
   }
 
   // Tema warna berlaku untuk semua anggota divisi. Daftar temanya di hris-tema.js; halaman memakai Navy bila tidak dikenal.
@@ -74,6 +77,32 @@ exports.ruangKerja = onCall(async (req) => {
     butuhKelola(); if (!/^[a-z]{2,20}$/.test(String(d.tema || ''))) gagal('invalid-argument', 'Tema tidak dikenal.');
     await akar.set({ rev: NAIK(1), tema: String(d.tema) }, { merge: true }); return { ok: true };
   }
+
+  // ---------------------------------------------------------------- staf dan Google Calendar
+  if (aksi === 'simpanStaf') {
+    butuhKelola(); const l = await orang(), baru = [], buang = new Set((Array.isArray(d.hapus) ? d.hapus : []).map(String));
+    for (const x of (Array.isArray(d.list) ? d.list : []).slice(0, 60)) {
+      const uid = teks(x && x.uid, 128), a = uid && l.find((y) => y.uid === uid), nama = a && !a.manual ? a.nama : teks(x && x.nama, 60), email = teks(x && x.email, 120).toLowerCase();
+      if (uid && !a) gagal('not-found', 'Ada staf yang sudah dihapus. Tutup lalu buka lagi daftarnya.');
+      if (!nama) gagal('invalid-argument', 'Isi nama stafnya dulu.');
+      if (email && !/^[^\s@<>(),;:"\\[\]]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email)) gagal('invalid-argument', `Email ${nama} belum benar.`);
+      baru.push({ uid: uid || 's-' + idKecil() + idKecil(), nama, email, manual: !a || !!a.manual, lama: a });
+    }
+    const akhir = [...l.filter((x) => !(x.manual && buang.has(x.uid)) && !baru.some((y) => y.uid === x.uid)), ...baru], ada = new Map();
+    for (const x of akhir) if (x.email) { if (ada.has(x.email)) gagal('invalid-argument', `Email ${x.nama} sama dengan email ${ada.get(x.email)}.`); ada.set(x.email, x.nama); }
+    const hapus = l.filter((x) => x.manual && buang.has(x.uid)), beda = baru.filter((x) => !x.lama || x.lama.email !== x.email || x.lama.nama !== x.nama), ganti = beda.filter((x) => x.lama && x.lama.nama !== x.nama);
+    const w = db().batch(); hapus.forEach((x) => w.delete(ST.doc(x.uid)));
+    beda.forEach((x) => w.set(ST.doc(x.uid), x.manual ? { nama: x.nama, email: x.email, manual: true } : { email: x.email }));
+    w.set(akar, { rev: NAIK(1), av: NAIK(1) }, { merge: true }); await w.commit();
+    const kena = (await KR.get()).docs.filter((x) => { const u = x.get('pic') && x.get('pic').uid; return u && [...hapus, ...beda].some((y) => y.uid === u); });
+    for (const x of kena) { const g = ganti.find((y) => y.uid === x.get('pic').uid); if (g) await x.ref.update({ 'pic.nama': g.nama }); }
+    await kal.sinkron(kena.map((x) => x.id)); return { ok: true };
+  }
+  if (aksi === 'kalMulai') { butuhKelola(); return kal.mulai(saya); }
+  if (aksi === 'kalSambung') { butuhKelola(); return kal.sambung(saya, d); }
+  if (aksi === 'kalPutus') { butuhKelola(); return kal.putus(); }
+  if (aksi === 'kalSegar') return kal.segar();
+  const kartuProgram = async (id) => (await KR.where('program', '==', id).get()).docs.map((x) => x.id);
 
   // ---------------------------------------------------------------- program
   if (aksi === 'simpanProgram') {
@@ -89,13 +118,13 @@ exports.ruangKerja = onCall(async (req) => {
       const tl = (Array.isArray(d.tindakan) ? d.tindakan : []).filter((x) => x && teks(x.judul, 160)).slice(0, 40);
       for (let i = 0; i < tl.length; i++) w.set(KR.doc(), { program: r.id, judul: teks(tl[i].judul, 160), ket: '', pic: await cariOrang(tl[i].pic), ...jadwal(tl[i]), cek: [], tautan: [], kolom: 'belum', urut: now + i, nKomentar: 0, nTanya: 0, selesaiPada: 0, dibuat: now, dibuatOleh: { uid: saya.uid, nama: saya.nama } });
     }
-    naikkan(w); await w.commit(); return { ok: true, id: r.id };
+    naikkan(w); await w.commit(); await kal.sinkron(await kartuProgram(r.id)); return { ok: true, id: r.id };
   }
   if (aksi === 'statusProgram') {
     butuhKelola(); if (!['aktif', 'selesai'].includes(d.status)) gagal('invalid-argument', 'Status tidak dikenal.');
     const r = PR.doc(idBersih(d.id));
     await db().runTransaction(async (t) => { if (!(await t.get(r)).exists) gagal('not-found', 'Program ini sudah dihapus.'); t.update(r, { status: d.status, diubah: Date.now(), diubahOleh: saya.nama }); naikkan(t); });
-    return { ok: true };
+    await kal.sinkron(await kartuProgram(r.id)); return { ok: true };
   }
   // Hasil terbaru dari target berangka: satu catatan per tanggal. Dicatat manajer, Master, atau penanggung jawab program.
   if (aksi === 'catatHasil' || aksi === 'hapusHasil') {
@@ -114,7 +143,7 @@ exports.ruangKerja = onCall(async (req) => {
   if (aksi === 'hapusProgram') {
     butuhKelola(); const id = idBersih(d.id), k = await KR.where('program', '==', id).get();
     for (const x of k.docs) await db().recursiveDelete(x.ref);
-    const w = db().batch(); w.delete(PR.doc(id)); naikkan(w); await w.commit(); return { ok: true, kartu: k.size };
+    const w = db().batch(); w.delete(PR.doc(id)); naikkan(w); await w.commit(); await kal.buangAcara(k.docs.map((x) => x.data())); return { ok: true, kartu: k.size };
   }
 
   // ---------------------------------------------------------------- kartu
@@ -135,17 +164,17 @@ exports.ruangKerja = onCall(async (req) => {
       else t.set(r, { ...data, kolom: KOLOM.includes(d.kolom) ? d.kolom : 'belum', urut: Date.now(), nKomentar: 0, nTanya: 0, selesaiPada: d.kolom === 'selesai' ? Date.now() : 0, dibuat: Date.now(), dibuatOleh: { uid: saya.uid, nama: saya.nama } });
       naikkan(t);
     });
-    return { ok: true, id: r.id };
+    await kal.sinkron([r.id]); return { ok: true, id: r.id };
   }
   if (aksi === 'geser') {
-    if (!KOLOM.includes(d.kolom)) gagal('invalid-argument', 'Kolom tidak dikenal.');
+    if (!KOLOM.includes(d.kolom)) gagal('invalid-argument', 'Kolom tidak dikenal.'); let selesai = false;
     await db().runTransaction(async (t) => {
       const { r, k } = await ambilKartu(t, d.id); milik(k);
       if (!kelola && (d.kolom === 'selesai' || k.kolom === 'selesai') && d.kolom !== k.kolom) gagal('permission-denied', 'Pindahkan ke "Perlu dicek" dulu. Manajer yang menandai selesai.');
       const urut = Number.isFinite(d.urut) ? d.urut : Date.now();
-      t.update(r, { kolom: d.kolom, urut, selesaiPada: d.kolom === 'selesai' ? k.selesaiPada || Date.now() : 0 }); naikkan(t);
+      t.update(r, { kolom: d.kolom, urut, selesaiPada: d.kolom === 'selesai' ? k.selesaiPada || Date.now() : 0 }); naikkan(t); selesai = (d.kolom === 'selesai') !== (k.kolom === 'selesai');
     });
-    return { ok: true };
+    if (selesai) await kal.sinkron([idBersih(d.id)]); return { ok: true };
   }
   if (aksi === 'centang') {
     await db().runTransaction(async (t) => { const { r, k } = await ambilKartu(t, d.id); milik(k); t.update(r, { cek: (k.cek || []).map((x) => (x.id === d.cek ? { ...x, ok: !!d.ok } : x)) }); naikkan(t); });
@@ -157,7 +186,7 @@ exports.ruangKerja = onCall(async (req) => {
     return { ok: true };
   }
   if (aksi === 'hapusKartu') {
-    butuhKelola(); await db().recursiveDelete(KR.doc(idBersih(d.id))); await akar.set({ rev: NAIK(1) }, { merge: true }); return { ok: true };
+    butuhKelola(); const r = KR.doc(idBersih(d.id)), s = await r.get(); await db().recursiveDelete(r); await akar.set({ rev: NAIK(1) }, { merge: true }); if (s.exists) await kal.buangAcara([s.data()]); return { ok: true };
   }
 
   // ---------------------------------------------------------------- diskusi (di kartu, atau di ruang tanya bila kartu kosong)
