@@ -31,6 +31,7 @@ const ukuran = (u) => {
 const tautan = (l) => (Array.isArray(l) ? l : []).slice(0, 10).map((x) => ({ t: teks(x && x.t, 80), u: teks(x && x.u, 500) })).filter((x) => x.u).map((x) => (/^https?:\/\/[^\s]+$/i.test(x.u) ? x : gagal('invalid-argument', 'Tautan harus diawali https://')));
 
 // Divisi yang punya Ruang Kerja. Divisi baru cukup menambah satu entri: siapa pemanggilnya dan siapa anggotanya.
+// GM dan Master bukan staf divisi, jadi tidak masuk daftar anggota (owner 29 Des 2026); aksesnya tetap penuh.
 const DIVISI = {
   marketing: {
     async kenali(req) {
@@ -43,7 +44,7 @@ const DIVISI = {
       const punya = {}; ak.forEach((x) => { punya[x.id] = x.get('jenis'); });
       return us.docs.map((x) => {
         const v = x.data(), j = jenis.find((y) => y.id === punya[x.id]) || jenis.find((y) => y.id === (v.role === 'marketing' ? 'staf' : 'pemantau'));
-        return v.role === 'master' || (v.role && j && j.tabs.includes('ruang')) ? { uid: x.id, nama: teks(v.name || v.id, 60) } : null;
+        return v.role !== 'master' && v.role && j && j.tabs.includes('ruang') ? { uid: x.id, nama: teks(v.name || v.id, 60) } : null;
       }).filter(Boolean);
     },
   },
@@ -53,23 +54,25 @@ const DIVISI = {
     async kenali(req) {
       if (!req.auth) gagal('unauthenticated', 'Masuk dulu ya.');
       const uid = req.auth.uid, [st, kw, daftar] = await Promise.all([db().doc('staff/' + uid).get(), db().doc('karyawan/' + uid).get(), peranHrd()]);
-      const id = P.peranEfektif(st.data(), kw.data(), daftar, String((req.auth.token && req.auth.token.email) || '')), puncak = id === 'master' || id === 'gm';
+      const id = P.peranEfektif(st.data(), kw.data(), daftar, String((req.auth.token && req.auth.token.email) || '')), puncak = atas(id);
       if (!puncak && (!daftar[id].izin.aksesHrd || kw.get('active') === false)) gagal('permission-denied', 'Ruang Kerja ini untuk tim HRD. Peranmu belum boleh membuka halaman HRD.');
       return { uid, nama: namaHrd(st.data(), kw.data(), id), peran: puncak ? 'master' : daftar[id].tingkat === 'manajer' ? 'manajer' : 'staf' };
     },
     async anggota() {
-      const daftar = await peranHrd(), ids = Object.keys(daftar).filter((x) => daftar[x].izin.aksesHrd), KW = db().collection('karyawan'), SF = db().collection('staff'), bagi = [];
+      const daftar = await peranHrd(), ids = Object.keys(daftar).filter((x) => !atas(x) && daftar[x].izin.aksesHrd), KW = db().collection('karyawan'), SF = db().collection('staff'), bagi = [];
       for (let i = 0; i < ids.length; i += 30) bagi.push(KW.where('peran', 'in', ids.slice(i, i + 30)).get());
-      const [m, h, ...k] = await Promise.all([SF.where('master', '==', true).get(), SF.where('hrd', '==', true).get(), ...bagi]);
-      const sf = new Map([...m.docs, ...h.docs].map((x) => [x.id, x.data()])), kw = new Map(k.flatMap((x) => x.docs).map((x) => [x.id, x.data()]));
-      const kurang = [...sf.keys()].filter((x) => !kw.has(x)); if (kurang.length) (await db().getAll(...kurang.map((x) => KW.doc(x)))).forEach((x) => { if (x.exists) kw.set(x.id, x.data()); });
+      const [h, ...k] = await Promise.all([SF.where('hrd', '==', true).get(), ...bagi]), sf = new Map(h.docs.map((x) => [x.id, x.data()])), kw = new Map(k.flatMap((x) => x.docs).map((x) => [x.id, x.data()]));
+      const kurang = [...sf.keys()].filter((x) => !kw.has(x)), stKurang = [...kw.keys()].filter((x) => !sf.has(x));
+      const [a, b] = await Promise.all([[kurang, KW], [stKurang, SF]].map(([l, c]) => (l.length ? db().getAll(...l.map((x) => c.doc(x))) : [])));
+      a.forEach((x) => { if (x.exists) kw.set(x.id, x.data()); }); b.forEach((x) => { if (x.exists) sf.set(x.id, x.data()); });
       return [...new Set([...sf.keys(), ...kw.keys()])].map((uid) => {
-        const s = sf.get(uid), v = kw.get(uid), id = P.peranEfektif(s, v, daftar, ''), puncak = id === 'master' || id === 'gm';
-        return puncak || (daftar[id].izin.aksesHrd && !(v && v.active === false)) ? { uid, nama: namaHrd(s, v, id), id } : null;
-      }).filter(Boolean).map(({ id, ...x }, i, l) => (id === 'master' && l.some((y) => y.uid !== x.uid && y.nama === x.nama) ? { ...x, nama: x.nama + ' (Master)' } : x));   // akun Master nomor HP dan akun GM bisa milik orang yang sama
+        const s = sf.get(uid), v = kw.get(uid), id = P.peranEfektif(s, v, daftar, '');
+        return !atas(id) && daftar[id].izin.aksesHrd && !(v && v.active === false) ? { uid, nama: namaHrd(s, v, id) } : null;
+      }).filter(Boolean);
     },
   },
 };
+const atas = (id) => id === 'master' || id === 'gm';
 async function peranHrd() { const s = await db().doc('settings/peranAkses').get(); return P.daftarPeran((s.exists && s.get('peran')) || {}); }
 const namaHrd = (staff, karyawan, id) => teks((karyawan && karyawan.namaLengkap) || (staff && (staff.name || staff.nama)), 60) || (id === 'master' ? 'Master' : 'Tanpa nama');
 
@@ -82,7 +85,7 @@ exports.ruangKerja = onCall({ secrets: kalender.RAHASIA }, async (req) => {
   const butuhKelola = () => { if (!kelola) gagal('permission-denied', 'Hanya manajer dan Master yang bisa melakukan ini.'); };
   const isi = (s) => ({ ...s.data(), id: s.id });
   // Anggota = pemilik akun web + staf yang ditambahkan manajer tanpa akun. Email hanya untuk manajer dan Master.
-  const orang = async () => { const [l, st] = await Promise.all([div.anggota(), ST.get()]); st.forEach((x) => { const v = x.data(), a = l.find((y) => y.uid === x.id); if (a) a.email = v.email || ''; else if (v.manual) l.push({ uid: x.id, nama: v.nama, email: v.email || '', manual: true }); }); if (!l.some((x) => x.uid === saya.uid)) l.push({ uid: saya.uid, nama: saya.nama }); return l.sort((a, b) => a.nama.localeCompare(b.nama)); };
+  const orang = async () => { const [l, st] = await Promise.all([div.anggota(), ST.get()]); st.forEach((x) => { const v = x.data(), a = l.find((y) => y.uid === x.id); if (a) a.email = v.email || ''; else if (v.manual) l.push({ uid: x.id, nama: v.nama, email: v.email || '', manual: true }); }); if (saya.peran !== 'master' && !l.some((x) => x.uid === saya.uid)) l.push({ uid: saya.uid, nama: saya.nama }); return l.sort((a, b) => a.nama.localeCompare(b.nama)); };
   let _orang = null;
   // `lama` = orang yang sudah tercatat: tetap boleh walau akunnya kini nonaktif, supaya kartu lama masih bisa diubah.
   const cariOrang = async (uid, lama) => { uid = teks(uid, 128); if (!uid) return null; if (lama && lama.uid === uid) return lama; _orang = _orang || await orang(); const x = _orang.find((y) => y.uid === uid) || gagal('invalid-argument', 'Orang yang dipilih bukan anggota Ruang Kerja ini.'); return { uid, nama: x.nama }; };
