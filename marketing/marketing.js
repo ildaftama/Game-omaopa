@@ -321,7 +321,7 @@ if (DEV) {
     // data harian (±06.00 WIB): baca ulang hanya bila data di layar sudah >20 jam, paling sering 30 menit sekali
     if (Date.now() - new Date(D.updatedAt) > 20 * 36e5 && Date.now() - dataAt > 30 * 60e3 && idle > 60e3 && !busyNow()) {
       dataAt = Date.now();
-      try { const s = await getDoc(doc(db, 'forecastPlans', KEY)); if (s.exists() && s.data().sha256 !== D.raw._sha) { const x = withArchive(await decode(s.data())); x._sha = s.data().sha256; const y = scrollY; S.tf[S.tab] = pickF(); D = prep(x); HI_AT = ''; hiSync(); render(); scrollTo(0, y); } } catch {}
+      try { const s = await getDoc(doc(db, 'forecastPlans', KEY)); if (s.exists() && s.data().sha256 !== D.raw._sha) { try { const sa = await getDoc(doc(db, 'forecastPlans', ARC_KEY)); if (sa.exists()) ARC = await decode(sa.data(), 'marketing-archive'); } catch {} const x = withArchive(await decode(s.data())); x._sha = s.data().sha256; const y = scrollY; S.tf[S.tab] = pickF(); D = prep(x); HI_AT = ''; hiSync(); render(); scrollTo(0, y); } } catch {}
     }
   }, 20e3);
 }
@@ -502,8 +502,13 @@ const IX = [['dir', 'Klik rute'], ['call', 'Telepon'], ['web', 'Klik situs'], ['
 const AREAS = { 1: 'Area 1 · Jogja & sekitarnya', 2: 'Area 2 · Solo Raya', 3: 'Area 3 · Semarang & sekitarnya' };
 function areaOf(l) { const c = `${l.city || ''} ${l.title || ''}`; if (/semarang|salatiga|ambarawa/i.test(c)) return '3'; if (/surakarta|solo|sukoharjo|karanganyar|sragen|boyolali|nusukan/i.test(c)) return '2'; return '1'; }
 // Sambungkan arsip di depan deret harian Google (hanya hari sebelum jendela data utama).
+// Alamat gambar postingan IG & iklan juga dititipkan di dokumen arsip (owner 30 Des): data utama tidak muat lagi.
 function withArchive(x) {
-  const g = x?.gbp, a = ARC;
+  const g = x?.gbp, a = ARC, gb = a?.gambar;
+  if (gb) {
+    for (const p of x?.meta?.ig?.posts || []) { if (!p.img && gb.ig?.[p.id]) p.img = gb.ig[p.id]; if (!p.vid && gb.vid?.[p.id]) p.vid = gb.vid[p.id]; }
+    for (const i of x?.meta?.ads?.ads || []) if (!i.thumb && gb.ads?.[i.id]) i.thumb = gb.ads[i.id];
+  }
   if (!g?.perLoc || !g.start || !a?.perLoc || !a.start || a.start >= g.start) return x;
   const k = daysBetween(a.start, g.start);
   for (const [id, s] of Object.entries(g.perLoc)) {
