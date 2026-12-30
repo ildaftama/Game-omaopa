@@ -180,13 +180,21 @@
   function badge(){ if(!el) return; var no=el.querySelector('.hc-online'); if(no){ var n=orang.filter(function(p){ return online(p)&&p.uid!==saya; }).length; no.textContent=n?n+' online':''; no.hidden=!n; } var b=el.querySelector('.hc-badge'); b.textContent=unread>99?'99+':String(unread); b.hidden=!unread; el.querySelector('.hc-btn').setAttribute('aria-label',unread?'Chat HRD, '+unread+' pesan baru':'Chat HRD'); }
   function tandaiBaca(){ var t=lastAt(); unread=0; badge(); if(t && t>Math.max(aku().lastRead||0,bacaKirim)){ bacaKirim=t; ambil(); } }
 
+  // ---- keadaan akun ini untuk panel status Master/GM (hrd-online.js): a aktif, i idle >= 5 menit, h halaman tidak dilihat ----
+  var IDLE=5*60e3, gerak=Date.now(), sembunyi=document.hidden?Date.now():0, stKirim='', tutup=false;
+  function keadaan(){ var st=sembunyi?'h':Date.now()-gerak>=IDLE?'i':'a'; stKirim=st; return { st:st, diam:Date.now()-(st==='h'?sembunyi:gerak), tab:C.tabKini?C.tabKini():'' }; }
+  function bergerak(){ gerak=Date.now(); if(stKirim==='i' && C){ stKirim='a'; ambil(); } }
+  ['pointerdown','keydown','wheel','touchstart','scroll'].forEach(function(n){ window.addEventListener(n,bergerak,{ passive:true, capture:true }); });
+  var mm=0; window.addEventListener('mousemove',function(){ if(Date.now()-mm>5e3){ mm=Date.now(); bergerak(); } },{ passive:true });
+
   // ---- ambil data dari server (polling: cepat saat chat terbuka, lambat saat tertutup / tab tersembunyi) ----
   var sedang=false, antri=false;
   async function ambil(){
-    if(sedang){ antri=true; return; } sedang=true;
+    if(tutup) return; if(sedang){ antri=true; return; } sedang=true;
     try{
-      var r=await C.O.chatAmbil({ dibacaSampai:bacaKirim||0, notifDibacaSampai:notifKirim||0 });
+      var r=await C.O.chatAmbil(Object.assign(keadaan(),{ dibacaSampai:bacaKirim||0, notifDibacaSampai:notifKirim||0 }));
       gagal=0; saya=r.saya; bolehSys=!!r.bolehSystem; orang=r.orang||[];
+      window.dispatchEvent(new CustomEvent('hrd-status',{ detail:{ orang:orang, saya:saya, boleh:bolehSys, geser:(r.waktu||Date.now())-Date.now(), tabLabel:tabLabel } }));
       var kenal={}; msgs.forEach(function(m){ kenal[m.id]=1; });
       var baru=pertama?[]:(r.pesan||[]).filter(function(m){ return !kenal[m.id] && m.by!==saya; });
       msgs=r.pesan||[]; rev=r.rev;
@@ -233,7 +241,7 @@
     el.querySelector('.hc-close').onclick=function(){ setOpen(false); btn.focus(); };
     document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&open&&!editing&&panel.contains(document.activeElement)){ if(peopleOpen){ peopleOpen=false; el.querySelector('.hc-people-wrap').innerHTML=daftarOrang(); return; } setOpen(false); } });
     document.addEventListener('click',function(e){ if(peopleOpen && el && !e.target.closest('.hc-people')){ peopleOpen=false; el.querySelector('.hc-people-wrap').innerHTML=daftarOrang(); } });
-    document.addEventListener('visibilitychange',function(){ if(!document.hidden){ ambil(); if(open) tandaiBaca(); } jadwal(); });
+    document.addEventListener('visibilitychange',function(){ if(!C) return; sembunyi=document.hidden?Date.now():0; if(!document.hidden) gerak=Date.now(); ambil(); if(!document.hidden&&open) tandaiBaca(); jadwal(); });
     // kirim pesan
     async function kirim(){ var t=ta.value.trim(); if(!t||busy) return; busy=true; err.textContent='';
       try{ await C.O.chatKirim({ teks:t }); ta.value=''; ta.style.height=''; await ambil(); tandaiBaca(); }catch(e){ err.textContent=(e&&e.message)||'Pesan belum terkirim. Coba lagi.'; }
@@ -270,8 +278,10 @@
   window.HrdChat={
     start:function(cfg){ if(C) return; C=cfg; pasang(); ambil().then(jadwal); },
     stop:function(){ clearTimeout(timer); clearInterval(tick); if(C&&C.O) C.O.chatAmbil({ online:false }).catch(function(){});
-      if(el) el.remove(); if(bell) bell.remove(); var md=document.querySelector('.hc-modal'); if(md) md.remove(); el=bell=C=null; msgs=[]; orang=[]; open=bellOpen=false; pertama=true; unread=0; bacaKirim=notifKirim=0; }
+      window.dispatchEvent(new CustomEvent('hrd-status',{ detail:null })); if(el) el.remove(); if(bell) bell.remove(); var md=document.querySelector('.hc-modal'); if(md) md.remove(); el=bell=C=null; msgs=[]; orang=[]; open=bellOpen=false; pertama=true; unread=0; bacaKirim=notifKirim=0; }
   };
   // tandai offline saat halaman ditutup (sebisanya)
-  window.addEventListener('pagehide',function(){ if(C&&C.O) try{ C.O.chatAmbil({ online:false }); }catch(e){} });
+  // saat halaman ditutup, browser mengirim visibilitychange sesudah pagehide: 'tutup' mencegah akun tercatat online lagi
+  window.addEventListener('pageshow',function(e){ if(e.persisted&&C){ tutup=false; ambil(); } });
+  window.addEventListener('pagehide',function(){ tutup=true; if(C&&C.O) try{ C.O.chatAmbil({ online:false }); }catch(e){} });
 })();
