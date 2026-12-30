@@ -3218,6 +3218,13 @@ exports.chatAmbil = onCall(async (req) => {
   const bacaSampai = Number(d.dibacaSampai) || 0, upd = {};
   if (now - (aku.at || 0) > 20000 || d.online === false) upd.at = now;
   if (d.online === false) upd.online = false; else if (aku.online === false) upd.online = true;
+  // Status akun untuk panel Master/GM (owner 30 Des 2026): st = a aktif, i idle, h halaman tidak dilihat; sejak = awal keadaan itu
+  // (untuk a & i: aktivitas terakhir); tab = bagian yang dibuka; login = kapan terakhir memasukkan ID dan password.
+  if (d.online !== false && /^[aih]$/.test(d.st || '')) {
+    const tab = /^[a-z]{2,20}$/.test(d.tab || '') ? d.tab : '', diam = Math.min(864e5, Math.max(0, Number(d.diam) || 0));
+    if (upd.at || upd.online || d.st !== aku.st || tab !== (aku.tab || '')) Object.assign(upd, { at: now, st: d.st, sejak: now - diam, tab });
+  }
+  const login = ((req.auth.token && Number(req.auth.token.auth_time)) || 0) * 1000; if (login > (aku.login || 0)) upd.login = login;
   if (bacaSampai > (aku.lastRead || 0)) { upd.lastRead = bacaSampai; upd.readLog = (aku.readLog || []).concat([{ m: bacaSampai, s: now }]).slice(-60); }
   const notifSampai = Number(d.notifDibacaSampai) || 0;
   if (notifSampai > (aku.notifRead || 0)) { upd.notifRead = notifSampai; upd.notifLog = (aku.notifLog || []).concat([{ m: notifSampai, s: now }]).slice(-40); }
@@ -3225,8 +3232,9 @@ exports.chatAmbil = onCall(async (req) => {
     const isi = Object.assign({}, aku, upd, { name: p.namaTampil, peran: p.nama, at: upd.at || aku.at || now });
     await PRES().set({ u: { [p.uid]: isi } }, { merge: true }); semua[p.uid] = isi;
   }
-  const orang = Object.keys(semua).map((uid) => { const v = semua[uid]; return { uid, name: v.name || '', peran: v.peran || '', at: v.at || 0, online: v.online !== false, lastRead: v.lastRead || 0, readLog: v.readLog || [], notifRead: v.notifRead || 0, notifLog: v.notifLog || [] }; });
-  return { pesan, orang, saya: p.uid, bolehSystem: p.peran === 'master' || p.peran === 'gm', waktu: now, rev: (ps.exists && ps.get('rev')) || 0 };
+  const puncak = p.peran === 'master' || p.peran === 'gm';
+  const orang = Object.keys(semua).map((uid) => { const v = semua[uid]; return { ...(puncak ? { st: v.st || '', sejak: v.sejak || 0, tab: v.tab || '', login: v.login || 0 } : {}), uid, name: v.name || '', peran: v.peran || '', at: v.at || 0, online: v.online !== false, lastRead: v.lastRead || 0, readLog: v.readLog || [], notifRead: v.notifRead || 0, notifLog: v.notifLog || [] }; });
+  return { pesan, orang, saya: p.uid, bolehSystem: puncak, waktu: now, rev: (ps.exists && ps.get('rev')) || 0 };
 });
 exports.chatEdit = onCall(async (req) => {
   const p = await pengirimChat(req), d = req.data || {}, teks = String(d.teks || '').trim().slice(0, 2000);
