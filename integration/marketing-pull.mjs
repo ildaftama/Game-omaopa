@@ -393,23 +393,24 @@ export async function main(argv = process.argv.slice(2)) {
     if (lo) log(`Lost sales: ${Object.keys(lo.byLoc).length} outlet, ${lo.from} s.d. ${lo.to}`);
     if (v) log(`Kunjungan (transaksi kasir): ${Object.keys(v.byLoc).length} outlet s.d. ${v.last}` + (v.unmapped.length ? `; tanpa profil Maps: ${v.unmapped.join(', ')}` : ''));
   }
-  // Arsip performa harian Google: gabungkan jendela hari ini ke arsip lama lalu simpan.
-  if (gbp?.perLoc && gbp.start) {
+  const doc = { kind: 'marketing', schema: 1, updatedAt: new Date().toISOString(), until, meta: metaPart, gbp }, gambar = pisahGambar(doc);
+  // Arsip performa harian Google: gabungkan jendela hari ini ke arsip lama lalu simpan. Alamat gambar ikut di dokumen ini.
+  if (gambar || (gbp?.perLoc && gbp.start)) {
     const arcFile = outFile ? outFile.replace(/\.json$/, '') + '-arsip.json' : null;
     try {
       const old = arcFile ? (fs.existsSync(arcFile) ? JSON.parse(fs.readFileSync(arcFile, 'utf8')) : null) : auth ? await readSmallDoc(ARCHIVE_KEY, auth.idToken) : null;
-      const arc = mergeArchive(old, gbp);
+      const arc = gbp?.perLoc && gbp.start ? mergeArchive(old, gbp) : { ...old };
       // Pengaman: arsip pertama dimulai 23 Jun 2025. Bila arsip lama gagal terbaca, hasil gabungan akan mulai lebih
       // lambat dari itu -> jangan menimpa (arsip lama tetap utuh, dicoba lagi besok).
-      if (arc.start > ARCHIVE_FLOOR) throw Error(`arsip lama tidak terbaca (hasil mulai ${arc.start}), tidak ditimpa`);
+      if (!(arc.start <= ARCHIVE_FLOOR)) throw Error(`arsip lama tidak terbaca (hasil mulai ${arc.start}), tidak ditimpa`);
+      // Yang tidak terambil hari ini (Meta gagal) memakai gambar kemarin.
+      const lama = old?.gambar, gb = gambar || lama; if (gb) muatGambar(arc, { ig: { ...lama?.ig, ...gb.ig }, vid: gb.vid, ads: { ...lama?.ads, ...gb.ads } }, doc, until);
       if (arcFile) fs.writeFileSync(arcFile, JSON.stringify(arc)); else if (auth) await writeSmallDoc(ARCHIVE_KEY, arc, auth.idToken, auth.uid);
       log(`Arsip Google harian: ${arc.start} s.d. ${arc.last} (${Object.keys(arc.perLoc).length} lokasi, ${(zlib.gzipSync(Buffer.from(JSON.stringify(arc))).length / 1024).toFixed(0)} KB terkemas)`);
     } catch (e) { log('Arsip Google harian gagal: ' + e.message); }
   }
-  const doc = { kind: 'marketing', schema: 1, updatedAt: new Date().toISOString(), until, meta: metaPart, gbp };
-  fitMedia(doc, until);
-  const size = Buffer.byteLength(JSON.stringify(doc));
-  log(`Ukuran data: ${(size / 1024).toFixed(0)} KB (mentah)`);
+  const mentah = Buffer.from(JSON.stringify(doc));
+  log(`Ukuran data: ${(mentah.length / 1024).toFixed(0)} KB (mentah), ${(zlib.gzipSync(mentah).toString('base64').length / 1024).toFixed(0)} KB terkemas (batas 684)`);
   if (outFile) { fs.writeFileSync(outFile, JSON.stringify(doc)); log('Tersimpan ke ' + outFile); return; }
   await writeSmallDoc(MARKETING_KEY, doc, auth.idToken, auth.uid);
   log('Tersimpan ke Firestore.');
@@ -434,20 +435,26 @@ export function mergeArchive(arc, gbp) {
   return { kind: 'marketing-archive', schema: 1, updatedAt: new Date().toISOString(), start, last, perLoc };
 }
 
-// Gambar postingan IG & thumbnail iklan (owner 15 Des) memakai alamat CDN Meta yang panjang & kedaluwarsa (diperbarui tiap pagi).
-// Dokumen harus muat satu chunk (700 KB base64 gzip): simpan gambar hanya untuk 150 hari terakhir, persempit bila masih terlalu besar.
-function fitMedia(doc, until) {
-  const size = () => zlib.gzipSync(Buffer.from(JSON.stringify(doc))).toString('base64').length;
-  const posts = doc.meta?.ig?.posts || [], ads = doc.meta?.ads?.ads || [];
-  // Urutan pangkas: thumbnail iklan lama dulu, baru gambar postingan.
-  // Owner 16 Des: iklan winning/boros (belanja ≥ Rp100rb dalam 12 bulan) selalu dipertahankan gambarnya — dipangkas paling akhir.
-  const m12 = addDays(until, -365).slice(0, 7), penting = new Set(ads.filter((a) => Object.entries(a.mo || {}).reduce((t, [m, v]) => t + (m >= m12 ? Number(v?.[0]) || 0 : 0), 0) >= 100000).map((a) => a.id));
-  for (const [pd, ad, all] of [[150, 9999], [150, 365], [150, 240], [150, 150], [120, 120], [90, 90], [60, 60], [30, 30], [0, 0], [0, 0, 1]]) {
-    const cut = addDays(until, -pd), cm = addDays(until, -ad).slice(0, 7);
-    for (const p of posts) if (p.d < cut) delete p.img;
-    for (const a of ads) { const last = Object.keys(a.mo || {}).sort().at(-1) || ''; if (last < cm && (all || !penting.has(a.id))) delete a.thumb; }
-    const n = size(); if (n <= 660000) { log(`Gambar: ${posts.filter(p => p.img).length} postingan (${pd} hari) & ${ads.filter(a => a.thumb).length} iklan, ${(n / 1024).toFixed(0)} KB terkemas`); return; }
+// Gambar postingan IG & iklan (owner 15 Des) memakai alamat CDN Meta yang panjang & kedaluwarsa (diperbarui tiap pagi).
+// Owner 30 Des: data utama sudah hampir penuh (maks. 700 KB) sehingga semua gambar postingan IG terpangkas. Alamat gambar
+// & video kini disimpan di dokumen arsip (masih lega), jadi data utama tidak perlu memangkas gambar lagi.
+export function pisahGambar(doc) {
+  const g = { ig: {}, vid: {}, ads: {} };
+  for (const p of doc.meta?.ig?.posts || []) { if (p.img) g.ig[p.id] = p.img; if (p.vid) g.vid[p.id] = p.vid; delete p.img; delete p.vid; }
+  for (const a of doc.meta?.ads?.ads || []) { if (a.thumb) g.ads[a.id] = a.thumb; delete a.thumb; }
+  return Object.keys(g.ig).length || Object.keys(g.ads).length ? g : null;
+}
+// Menaruh gambar ke arsip sampai batas ukuran. Urutan pangkas: iklan lama yang belanjanya kecil, lalu postingan & iklan lama.
+export function muatGambar(arc, g, doc, until, batas = 640000) {
+  const ukur = () => zlib.gzipSync(Buffer.from(JSON.stringify(arc))).toString('base64').length;
+  const m12 = addDays(until, -365).slice(0, 7), ads = new Map((doc.meta?.ads?.ads || []).map(a => [a.id, { akhir: Object.keys(a.mo || {}).sort().at(-1) || '', penting: Object.entries(a.mo || {}).reduce((t, [m, v]) => t + (m >= m12 ? num(v?.[0]) : 0), 0) >= 100000 }]));
+  const tgl = new Map((doc.meta?.ig?.posts || []).map(p => [p.id, p.d]));
+  for (const [igHari, adHari, semua] of [[9999, 150], [9999, 60], [9999, 0], [730, 0], [365, 0], [365, 150, 1], [150, 60, 1], [60, 30, 1]]) {
+    const cut = addDays(until, -igHari), cm = addDays(until, -adHari).slice(0, 7), saring = (o, f) => Object.fromEntries(Object.entries(o || {}).filter(([id]) => f(id)));
+    arc.gambar = { ig: saring(g.ig, id => (tgl.get(id) || '') >= cut), vid: g.vid || {}, ads: saring(g.ads, id => { const a = ads.get(id); return !!a && (a.akhir >= cm || (a.penting && !semua)); }) };
+    const n = ukur(); if (n <= batas) { log(`Gambar: ${Object.keys(arc.gambar.ig).length} dari ${tgl.size} postingan & ${Object.keys(arc.gambar.ads).length} iklan, arsip ${(n / 1024).toFixed(0)} KB terkemas`); return arc; }
   }
+  delete arc.gambar; log('::warning title=Gambar marketing tidak tersimpan::Arsip terlalu besar'); return arc;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(e => { console.error('Tarikan marketing gagal: ' + e.message); process.exitCode = 1; });
