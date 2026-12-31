@@ -1397,9 +1397,10 @@ window.ForecastDashboard=(()=>{
   weatherHighlights(outletId).then(html=>{if(weatherKey===key){weatherHtml=html;window.dispatchEvent(new Event('forecast-operations-changed'));}});
  }
  // Ringkasan omzet per bulan di bawah grafik -- jawaban langsung untuk "berapa total omzet
- // bulan ini/bulan depan" tanpa harus menjumlah titik grafik. "Perkiraan akhir bulan" =
- // omzet real untuk hari yang sudah lewat + prediksi untuk sisa harinya (beda dari "prediksi
- // sebulan" yang murni angka mesin untuk SEMUA hari, termasuk yang sudah lewat).
+ // bulan ini/bulan depan" tanpa harus menjumlah titik grafik. Owner 2026-12-31: angka utama bulan
+ // berjalan = omzet real untuk hari yang sudah lewat + prediksi untuk sisa harinya, jadi ikut turun/naik
+ // mengikuti real. Sebelumnya angka utamanya jumlah prediksi SEMUA hari; prediksi hari yang lewat dibekukan,
+ // jadi angka itu nyaris tidak bergerak walau real jauh di bawahnya. Jumlah itu sekarang hanya pembanding.
  function monthSummaryHtml(trend){
   const sum=(rows,k)=>rows.reduce((s,r)=>s+(r[k]||0),0);
   const cards=[trend.ym,trend.ymNext].map(ym=>{
@@ -1410,11 +1411,13 @@ window.ForecastDashboard=(()=>{
    const real=sum(elapsed,'actualTotal'),projected=real+sum(rows.filter(r=>!elapsed.includes(r)),'forecastTotal');
    const title=months[Number(ym.slice(5,7))-1]+' '+ym.slice(0,4);
    const line=(k,v,sub)=>`<div class="fd-month-line"><span>${k}</span><b title="${esc(money(Math.round(v)))}">${moneyBig(v)}</b>${sub?`<small>${sub}</small>`:''}</div>`;
-   return `<div class="fd-month-card"><div class="fd-month-head"><b>${title}</b></div>
-    ${line('Prediksi sebulan',pred,`tanpa pesanan ${moneyBig(pure)}`)}
-    ${elapsed.length?line(`Real s.d. ${dateLabelShort(elapsed.at(-1).date)}`,real,`${elapsed.length} hari`):''}
-    ${elapsed.length?line('Perkiraan akhir bulan',projected,'real + prediksi sisa hari'):''}
-</div>`;
+   const card=body=>`<div class="fd-month-card"><div class="fd-month-head"><b>${title}</b></div>${body}</div>`;
+   if(!elapsed.length)return card(line('Prediksi sebulan',pred,`tanpa pesanan ${moneyBig(pure)}`));
+   const left=rows.length-elapsed.length,predPast=sum(elapsed,'forecastTotal'),gap=predPast>0?(real/predPast-1)*100:null;
+   const gapTxt=gap==null?'':Math.abs(gap)<.05?' · real sama dengan prediksi':` · real ${pct(Math.abs(gap))} ${gap<0?'di bawah':'di atas'} prediksi`;
+   return card(line('Prediksi akhir bulan',projected,left?`real ${elapsed.length} hari + prediksi ${left} hari sisa`:'real sebulan penuh')
+    +line(`Real s.d. ${dateLabelShort(elapsed.at(-1).date)}`,real,`${elapsed.length} hari${gapTxt}`)
+    +line('Jumlah prediksi harian',pred,'pembanding, tidak berubah mengikuti real'));
   }).filter(Boolean);
   if(!cards.length)return '';
   return `<div class="fd-month-summary">${cards.join('')}</div>`;
