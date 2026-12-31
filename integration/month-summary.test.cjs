@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const dir=path.join(__dirname,'..','forecast'),planner=require('../forecast/forecast-planner-model.js');
 const PRICE=20000;
 // Penjualan 100 pcs/hari sejak 2025; Desember 2026 hanya decQty pcs/hari.
-function html(now,decQty,intraday){
+function html(now,decQty,intraday,lost){
  const today=now.slice(0,10),days=[],coveredDates=[];
  for(let d='2025-01-01';d<today;d=planner.shift(d,1)){const q=Array(12).fill(0);q[2]=d>='2026-12-01'?decQty:100;days.push({date:d,id:'a',complete:true,mappingVersion:2,qty:q});coveredDates.push(d);}
  class FakeDate extends Date{constructor(...a){super(...(a.length?a:[now]));}static now(){return Date.parse(now);}}
@@ -13,6 +13,7 @@ function html(now,decQty,intraday){
  vm.runInContext(fs.readFileSync(path.join(dir,'pcs-math.js'),'utf8'),ctx);if(!w.PcsMath)throw Error('PcsMath tidak termuat');
  w.ForecastPlanner=planner;w.FORECAST_REALIZED_PRICES={outlets:{a:{'Malmil Cheese':{price:PRICE}}}};
  w.PcsPanels={data:()=>({sales:{days,outletIds:['a'],intraday},orders:{days:[],coveredDates,blockedDates:[]}})};
+ if(lost)w.ForecastWasteLost={lostRpDay:()=>lost};
  w.ForecastSettings={get:()=>({thresholds:{trendWindow:3,omzetHighlight:5,wasteLostHighlight:5,waste:3.5,lostSales:4.5,openHours:14},weather:{highRiskProb:60},display:{trend:false,wasteLost:false,accuracy:false,weather:false,events:false,operations:false}})};
  vm.runInContext(fs.readFileSync(path.join(dir,'forecast-dashboard.js'),'utf8'),ctx);
  return w.ForecastDashboard.render('__all__');
@@ -39,6 +40,10 @@ test('hari ini memakai estimasi sampai tutup, bukan prediksi H-1 yang terkunci',
 test('real di atas prediksi menaikkan prediksi akhir bulan',()=>{
  const [dec]=lines(html('2026-12-20T02:40:00Z',130));
  assert.match(dec['Real s.d. 19 Des'].sub,/di atas prediksi/);assert.ok(dec['Prediksi akhir bulan'].v>dec['Jumlah prediksi harian'].v);
+});
+test('prediksi bulan depan = titik tengah pola penjualan dan prediksi permintaan',()=>{
+ const J=lines(html('2026-12-31T02:40:00Z',100,null,600000))[1]['Prediksi sebulan'],sales=31*100*PRICE,demand=31*(100*PRICE+300000);
+ assert.ok(Math.abs(J.v/((sales+demand)/2)-1)<.01,`${J.v} vs ${(sales+demand)/2}`);assert.match(J.sub,/^titik tengah Rp62 jt \(pola penjualan\) dan Rp71,3 jt/);
 });
 test('hari pertama bulan, belum ada real: satu angka prediksi sebulan',()=>{
  const [dec]=lines(html('2026-12-01T02:40:00Z',70));assert.deepEqual(Object.keys(dec),['Prediksi sebulan']);

@@ -882,6 +882,12 @@ window.ForecastDashboard=(()=>{
   const kF=date=>ratioBefore(lastActual&&date>lastActual?planner.shift(lastActual,1):date);
   const conv=(v,k)=>v==null?null:v*k;
   const rows=rowsGross.map(r=>{const a=kA(r.date);return {...r,actualPure:conv(r.actualPure,a),actualTotal:conv(r.actualTotal,a),actualPesanan:conv(r.actualPesanan,a),};});
+  // Titik tengah untuk total bulanan (owner 2026-12-31: "ambil titik tengahnya aja"): prediksi harian dikalibrasi ke
+  // permintaan (terjual + setengah lost), jadi sebagai perkiraan OMZET cenderung ketinggian; kalibrasi penjualan saja
+  // (K=0) terlalu rendah. Uji 16-30 Des omzet reguler: bias +5,8% vs -7,8%, tengahnya sekitar -1%.
+  // Hanya untuk kartu bulanan -- garis grafik, predict() dan Buat forecast tetap memakai prediksi permintaan.
+  for(const r of rows){r.forecastMid=r.forecastTotal;if(r.date<DEM_FROM||isPast(r.date)||!(r.forecastPure>0)||r.forecastTotal==null)continue;
+   const c=calibUsed(r.date),k=c>0?calib(r.date,0)/c:1;if(k>0)r.forecastMid=r.forecastTotal-r.forecastPure*(1-k)/2;}
   const netRatio=kF(t);
   // Satu angka ringkas pengganti paragraf metodologi: berapa persen pesanan biasanya menambah
   // omzet murni, dipakai sebagai catatan singkat di bawah grafik.
@@ -1418,11 +1424,12 @@ window.ForecastDashboard=(()=>{
    const elapsed=trend.lastActual?rows.filter(r=>r.date<=trend.lastActual&&r.actualTotal!=null):[];
    const real=sum(elapsed,'actualTotal'),rest=rows.filter(r=>!elapsed.includes(r));
    const est=rest.some(r=>r.date===trend.today)?todayEstimate(trend,scope):null;
-   const projected=real+(est||0)+sum(est?rest.filter(r=>r.date!==trend.today):rest,'forecastTotal');
+   const projected=real+(est||0)+sum(est?rest.filter(r=>r.date!==trend.today):rest,'forecastMid');
    const title=months[Number(ym.slice(5,7))-1]+' '+ym.slice(0,4);
    const line=(k,v,sub)=>`<div class="fd-month-line"><span>${k}</span><b title="${esc(money(Math.round(v)))}">${moneyBig(v)}</b>${sub?`<small>${sub}</small>`:''}</div>`;
    const card=body=>`<div class="fd-month-card"><div class="fd-month-head"><b>${title}</b></div>${body}</div>`;
-   if(!elapsed.length)return card(line('Prediksi sebulan',pred,`tanpa pesanan ${moneyBig(pure)}`));
+   if(!elapsed.length){const mid=sum(rows,'forecastMid'),low=2*mid-pred;
+    return card(line('Prediksi sebulan',mid,Math.abs(pred-mid)<pred*.005?`tanpa pesanan ${moneyBig(pure)}`:`titik tengah ${moneyBig(low)} (pola penjualan) dan ${moneyBig(pred)} (bila stok lebih cukup)`));}
    const left=rest.length-(est?1:0),predPast=sum(elapsed,'forecastTotal'),gap=predPast>0?(real/predPast-1)*100:null;
    const gapTxt=gap==null?'':Math.abs(gap)<.05?' · real sama dengan prediksi':` · real ${pct(Math.abs(gap))} ${gap<0?'di bawah':'di atas'} prediksi`;
    return card(line('Prediksi akhir bulan',projected,rest.length?`real ${elapsed.length} hari${est?` + estimasi hari ini ${moneyBig(est)}`:''}${left?` + prediksi ${left} hari sisa`:''}`:'real sebulan penuh')
