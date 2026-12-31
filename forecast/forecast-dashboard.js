@@ -1398,29 +1398,39 @@ window.ForecastDashboard=(()=>{
  }
  // Ringkasan omzet per bulan di bawah grafik -- jawaban langsung untuk "berapa total omzet
  // bulan ini/bulan depan" tanpa harus menjumlah titik grafik. Owner 2026-12-31: angka utama bulan
- // berjalan = omzet real untuk hari yang sudah lewat + prediksi untuk sisa harinya, jadi ikut turun/naik
- // mengikuti real. Sebelumnya angka utamanya jumlah prediksi SEMUA hari; prediksi hari yang lewat dibekukan,
- // jadi angka itu nyaris tidak bergerak walau real jauh di bawahnya. Jumlah itu sekarang hanya pembanding.
- function monthSummaryHtml(trend){
+ // berjalan = omzet real hari yang sudah lewat + estimasi sampai tutup untuk HARI INI + prediksi sisa
+ // hari. Sebelumnya hari ini memakai prediksi H-1 yang terkunci, jadi angkanya tidak ikut turun walau
+ // penjualan hari ini jauh di bawah prediksi (31 Des: 75,9 jt vs estimasi 62,7 jt). "Jumlah prediksi
+ // harian" (semua hari, yang lewat dibekukan) hanya pembanding.
+ // Estimasi hari ini hanya dipakai kalau tarikan ESB mencakup semua outlet di tampilan itu; kalau tidak,
+ // jumlahnya terlalu kecil dan kembali ke prediksi.
+ function todayEstimate(trend,scope){
+  try{const it=intradayNow();if(!it||it.date!==trend.today)return null;
+   const ids=outletIds(scope,window.PcsPanels.data().sales),rows=it.rows.filter(r=>ids.includes(r.id));if(!rows.length||rows.length<ids.length)return null;
+   const e=closeEstimate(it,rows,liveNet(rows,trend),trend.rows.find(x=>x.date===it.date)?.forecastTotal,trend)?.est;return e>0?e:null;}catch{return null;}
+ }
+ function monthSummaryHtml(trend,scope){
   const sum=(rows,k)=>rows.reduce((s,r)=>s+(r[k]||0),0);
   const cards=[trend.ym,trend.ymNext].map(ym=>{
    const rows=trend.rows.filter(r=>r.date.startsWith(ym));
    const pred=sum(rows,'forecastTotal'),pure=sum(rows,'forecastPure');
    if(!(pred>0))return '';
    const elapsed=trend.lastActual?rows.filter(r=>r.date<=trend.lastActual&&r.actualTotal!=null):[];
-   const real=sum(elapsed,'actualTotal'),projected=real+sum(rows.filter(r=>!elapsed.includes(r)),'forecastTotal');
+   const real=sum(elapsed,'actualTotal'),rest=rows.filter(r=>!elapsed.includes(r));
+   const est=rest.some(r=>r.date===trend.today)?todayEstimate(trend,scope):null;
+   const projected=real+(est||0)+sum(est?rest.filter(r=>r.date!==trend.today):rest,'forecastTotal');
    const title=months[Number(ym.slice(5,7))-1]+' '+ym.slice(0,4);
    const line=(k,v,sub)=>`<div class="fd-month-line"><span>${k}</span><b title="${esc(money(Math.round(v)))}">${moneyBig(v)}</b>${sub?`<small>${sub}</small>`:''}</div>`;
    const card=body=>`<div class="fd-month-card"><div class="fd-month-head"><b>${title}</b></div>${body}</div>`;
    if(!elapsed.length)return card(line('Prediksi sebulan',pred,`tanpa pesanan ${moneyBig(pure)}`));
-   const left=rows.length-elapsed.length,predPast=sum(elapsed,'forecastTotal'),gap=predPast>0?(real/predPast-1)*100:null;
+   const left=rest.length-(est?1:0),predPast=sum(elapsed,'forecastTotal'),gap=predPast>0?(real/predPast-1)*100:null;
    const gapTxt=gap==null?'':Math.abs(gap)<.05?' · real sama dengan prediksi':` · real ${pct(Math.abs(gap))} ${gap<0?'di bawah':'di atas'} prediksi`;
-   return card(line('Prediksi akhir bulan',projected,left?`real ${elapsed.length} hari + prediksi ${left} hari sisa`:'real sebulan penuh')
+   return card(line('Prediksi akhir bulan',projected,rest.length?`real ${elapsed.length} hari${est?` + estimasi hari ini ${moneyBig(est)}`:''}${left?` + prediksi ${left} hari sisa`:''}`:'real sebulan penuh')
     +line(`Real s.d. ${dateLabelShort(elapsed.at(-1).date)}`,real,`${elapsed.length} hari${gapTxt}`)
     +line('Jumlah prediksi harian',pred,'pembanding, tidak berubah mengikuti real'));
   }).filter(Boolean);
   if(!cards.length)return '';
-  return `<div class="fd-month-summary">${cards.join('')}</div>`;
+  return `<div class="fd-month-summary" data-fd-month="${esc(scope)}">${cards.join('')}</div>`;
  }
  // Akurasi bulan berjalan di puncak dashboard: prediksi sistem (versi H-1 yang dibekukan, jadi
  // ini akurasi yang jujur -- angka yang memang tampil sebelum harinya) vs omzet real, plus
@@ -1557,7 +1567,8 @@ window.ForecastDashboard=(()=>{
   return {est:sum+base*(1-share)*used,share,pace};
  }
  function intradayCard(trend,outletId){return `<div data-fd-today="${esc(outletId)}" style="display:contents">${intradayInner(trend,outletId)}</div>`;}
- for(const ev of ['forecast-intraday','forecast-stock-live'])window.addEventListener(ev,()=>{if(!lastTrend)return;document.querySelectorAll('[data-fd-today]').forEach(el=>{const t=revenueTrend(el.dataset.fdToday)||lastTrend;el.innerHTML=intradayInner(t,el.dataset.fdToday);});});
+ for(const ev of ['forecast-intraday','forecast-stock-live'])window.addEventListener(ev,()=>{if(!lastTrend)return;document.querySelectorAll('[data-fd-today]').forEach(el=>{const t=revenueTrend(el.dataset.fdToday)||lastTrend;el.innerHTML=intradayInner(t,el.dataset.fdToday);});
+  document.querySelectorAll('[data-fd-month]').forEach(el=>{const t=revenueTrend(el.dataset.fdMonth);const h=t&&monthSummaryHtml(t,el.dataset.fdMonth);if(h)el.outerHTML=h;});});
  function intradayInner(trend,outletId){
   const it=intradayNow();if(!it)return '';
   const ids=outletIds(outletId,window.PcsPanels.data().sales),rows=it.rows.filter(r=>ids.includes(r.id));if(!rows.length)return '';
@@ -1646,7 +1657,7 @@ window.ForecastDashboard=(()=>{
   const sel=`<label class="fd-scope"><span>Lihat</span><select data-fd-scope aria-label="Filter grafik omzet">${trendScopeOptions(scope)}</select></label>`;
   if(!trend)return `<div class="pcs-chart-title"><h3>Tren omzet</h3>${sel}</div><div class="pcs-chart-empty"><p>Data outlet ini belum tersedia.</p></div>`;
   lastTrend=trend;
-  return `<div class="pcs-chart-title"><h3>Tren omzet · ${months2(trend.ym)} &amp; ${months2(trend.ymNext)}</h3><div class="fd-scope-row">${sel}${trendBadgeHtml(trend.trendNow)}</div></div><div id="fd-chart-slot">${trend.hasHistory?chart(trend):'<div class="pcs-chart-empty"><p>Riwayat penjualan belum cukup untuk grafik.</p></div>'}</div>${trendScopeChips(scope)}${monthSummaryHtml(trend)}`;
+  return `<div class="pcs-chart-title"><h3>Tren omzet · ${months2(trend.ym)} &amp; ${months2(trend.ymNext)}</h3><div class="fd-scope-row">${sel}${trendBadgeHtml(trend.trendNow)}</div></div><div id="fd-chart-slot">${trend.hasHistory?chart(trend):'<div class="pcs-chart-empty"><p>Riwayat penjualan belum cukup untuk grafik.</p></div>'}</div>${trendScopeChips(scope)}${monthSummaryHtml(trend,scope)}`;
  }
  function click(e){
   const sb=e.target.closest('[data-fd-scope-btn]');if(sb){setTrendScope(sb.dataset.fdScopeBtn);return false;}
